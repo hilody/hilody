@@ -11,7 +11,7 @@ import 'support/online_hls_live.dart';
 ///
 /// `hermetic`: fake SoundCloud-shaped streams from an https fixture (hosts
 /// `*.example.test`): open and pins, a seek, far seeks on a 371-segment mix,
-/// gapless, crafted segments, log hygiene. Linux only until the fixture is
+/// gapless, crafted segments, an expiring link, log hygiene. Linux only until the fixture is
 /// tried on the phone: the https fixture and the pinned client run in the app
 /// process, which is untested on Android.
 ///
