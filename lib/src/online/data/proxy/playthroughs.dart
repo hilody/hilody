@@ -11,6 +11,7 @@ import 'failure_log.dart';
 import 'failure_memory.dart';
 import 'install_view.dart';
 import 'lock_gate.dart';
+import 'network_wake.dart';
 import 'open_call.dart';
 import 'playthrough.dart';
 import 'playthrough_open.dart';
@@ -41,6 +42,7 @@ class Playthroughs {
     this.limits = const ProxyLimits(),
     this.onCut = _noCut,
     this.failureLog,
+    this.wake,
   });
 
   final ProxyToken token;
@@ -55,6 +57,9 @@ class Playthroughs {
 
   /// Where an open's failure is written to the plugin log; null writes none.
   final ProxyFailureLog? failureLog;
+
+  /// Wakes a waiting reconnect when the network is back; null = never.
+  final NetworkWake? wake;
 
   final _live = <String, Playthrough>{};
   var _seq = 0;
@@ -138,6 +143,7 @@ class Playthroughs {
         limits: limits,
         clock: clock,
         left: left,
+        wake: wake,
         urgent: !p.prepared,
         beforeUrgent: () =>
             endPrepares(p.installId, resolvingOnly: true, exceptUrl: p.url),

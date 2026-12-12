@@ -58,6 +58,7 @@ abstract class BodyStream with BodyPace {
       gone: () => _stopped || p.ended,
       cut: cut,
       pos: () => _pos,
+      onExtra: () => grantExtraTry(),
     );
     _out = StreamController<List<int>>(
       onListen: () {
@@ -112,6 +113,12 @@ abstract class BodyStream with BodyPace {
   bool get stopped => _stopped;
 
   Stream<List<int>> get stream => _out.stream;
+
+  /// A network event started an extra try: pay for it from a fresh part of
+  /// the budget. 4 = one request plus every redirect hop it may follow, so
+  /// the normal schedule keeps all the requests it had. The HLS body counts
+  /// its own budget and overrides this.
+  void grantExtraTry() => src.grant(1 + hub.limits.maxRedirects);
 
   /// Sends the body (through [send]) and returns when it is all sent or the
   /// source stopped; the caller closes the stream.

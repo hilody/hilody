@@ -40,6 +40,8 @@ class ProxyLimits {
     this.refreshReserve = const Duration(seconds: 8),
     this.reconnectDelay = const Duration(milliseconds: 500),
     this.reconnectDelayCap = const Duration(seconds: 4),
+    this.wakeTries = 3,
+    this.wakeMinWait = const Duration(seconds: 1),
     this.prepareKeep = const Duration(minutes: 2),
     this.startLostAfter = const Duration(seconds: 3),
     this.preparedPerInstall = 1,
@@ -125,6 +127,11 @@ class ProxyLimits {
   /// [reconnectDelayCap].
   final Duration reconnectDelay;
   final Duration reconnectDelayCap;
+
+  /// Extra tries a "network is back" event may buy in one incident, and the
+  /// shortest wait it may cut short (the first waits of 0.5 s and 1 s stay).
+  final int wakeTries;
+  final Duration wakeMinWait;
 
   // Prepare.
   /// How long a prepared stream the engine never opened is kept.

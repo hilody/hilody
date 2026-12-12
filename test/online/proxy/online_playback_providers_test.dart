@@ -7,6 +7,7 @@ import 'package:kanaru/src/online/data/playback/remote_playback_impl.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/online_playback_providers.dart';
+import 'package:kanaru/src/platform/state/network_cost_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
@@ -15,11 +16,15 @@ import '../../lyrics/support/fake_plugin_runner.dart';
 import '../../support/async_settle.dart';
 import 'support/impl_rig.dart';
 import 'support/proxy_net.dart';
+import 'support/scripted_network_cost.dart';
 
 void main() {
   late ProviderContainer container;
+  late ScriptedCost cost;
 
   setUp(() {
+    // The real source would open the system bus: a fake keeps tests off it.
+    cost = ScriptedCost();
     final db = openTestDb();
     addTearDown(db.close);
     container = ProviderContainer(
@@ -33,6 +38,7 @@ void main() {
         ),
         onlineStreamingLocksProvider.overrideWithValue(() async => {}),
         onlineProxyLimitsProvider.overrideWithValue(implLimits),
+        networkCostProvider.overrideWithValue(cost),
       ],
     );
   });
@@ -65,5 +71,22 @@ void main() {
       timeout: const Duration(seconds: 2),
       what: 'the port to refuse connections',
     );
+  });
+
+  test('the network source is read once, listened to and not disposed', () {
+    expect(cost.hasListener, isFalse, reason: 'nothing reads it before');
+    container.read(onlineRemotePlaybackProvider);
+    expect(cost.hasListener, isTrue, reason: 'the proxy listens to it');
+    final impl =
+        container.read(onlineRemotePlaybackProvider) as OnlineRemotePlayback;
+    expect(impl.wake, isNotNull);
+    expect(
+      impl.playthroughs.wake,
+      same(impl.wake),
+      reason: 'the registry must get the wake, or no body ever wakes',
+    );
+    container.dispose();
+    expect(cost.hasListener, isFalse, reason: 'the proxy let go of it');
+    expect(cost.disposeCalls, 0, reason: 'its own provider owns it');
   });
 }

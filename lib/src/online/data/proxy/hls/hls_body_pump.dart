@@ -47,6 +47,11 @@ class HlsBodyPump extends BodyStream {
   /// a far seek is a new body with a new budget). Never refilled.
   late final RequestBudget _budget;
 
+  // Same grant as the progressive body (see `BodyStream.grantExtraTry`), on
+  // the budget this body counts itself.
+  @override
+  void grantExtraTry() => _budget.grant(1 + hub.limits.maxRedirects);
+
   /// Retryable failures of the slot being served, since its last 403.
   int _transient = 0;
 

@@ -1,18 +1,17 @@
-import 'dart:async';
-
 import 'package:logging/logging.dart';
 
-import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../../playback/domain/remote_playback.dart' show RemoteFailure;
 import '../../../../plugins/data/net/plugin_http.dart';
 import '../../../domain/contract/stream_answer.dart' show StreamContainer;
 import '../attempt.dart';
+import '../network_wake.dart';
 import '../playthrough.dart';
 import '../proxy_limits.dart';
 import '../proxy_refusal.dart';
 import '../recover_action.dart';
+import '../reconnect_wait.dart';
 import '../refresh_result.dart';
 import 'hls_layout_match.dart';
 import 'hls_open.dart';
@@ -32,6 +31,7 @@ RefreshAdopt adoptHls(
   required PluginHttpClient client,
   required ProxyLimits limits,
   required OpenClock clock,
+  NetworkWake? wake,
 }) => (answer, {required view, required deadline, required cancel}) async {
   Err<void Function(), RemoteFailure?> changed() => Err(
     failureOfRefusal(
@@ -41,58 +41,53 @@ RefreshAdopt adoptHls(
     ),
   );
   if (answer.container != StreamContainer.hls) return changed();
-  for (var attempt = 1; ; attempt++) {
-    final opened = await openHls(
-      answer,
-      view,
-      client: client,
-      limits: limits,
-      clock: clock.now,
-      cancel: cancel,
-      left: () => deadline.difference(clock.now()),
-    );
-    switch (opened) {
-      case Ok(:final value):
-        if (cancel.isCancelled) return const Err(null);
-        if (!sameFlatStream(p.hls!, value)) {
-          _log.info('hls refresh layout changed (${p.installId})');
-          return changed();
-        }
-        return Ok(() {
-          p.answer = answer;
-          p.hls = value;
-        });
-      case Err(:final error):
-        if (error == null || cancel.isCancelled) return const Err(null);
-        final retry =
-            classifySetback(Setback(error, gen: p.answerGen)) ==
-            RecoverAction.retry;
-        final wait = limits.reconnectWait(attempt);
-        // A wait that leaves no time to try again: report the failure
-        // itself, not a bare timeout.
-        if (!retry || deadline.difference(clock.now()) <= wait) {
-          return Err(error);
-        }
-        _log.info(
-          'hls reload retry $attempt ${error.code ?? error.kind.name} '
-          '(${p.installId})',
-        );
-        if (!await _sleep(clock, wait, cancel)) return const Err(null);
+  // One backoff per adopt run. A cancel ends a sleeping wait at once; the
+  // wait leaves no timer or listener behind on any exit.
+  final backoff = ReconnectWait(limits: limits, clock: clock, wake: wake);
+  final unlink = cancel.listen(backoff.stop);
+  try {
+    for (;;) {
+      final opened = await openHls(
+        answer,
+        view,
+        client: client,
+        limits: limits,
+        clock: clock.now,
+        cancel: cancel,
+        left: () => deadline.difference(clock.now()),
+      );
+      switch (opened) {
+        case Ok(:final value):
+          if (cancel.isCancelled) return const Err(null);
+          if (!sameFlatStream(p.hls!, value)) {
+            _log.info('hls refresh layout changed (${p.installId})');
+            return changed();
+          }
+          return Ok(() {
+            p.answer = answer;
+            p.hls = value;
+          });
+        case Err(:final error):
+          if (error == null || cancel.isCancelled) return const Err(null);
+          final retry =
+              classifySetback(Setback(error, gen: p.answerGen)) ==
+              RecoverAction.retry;
+          final wait = backoff.next();
+          // A wait that leaves no time to try again: report the failure
+          // itself, not a bare timeout.
+          if (!retry || deadline.difference(clock.now()) <= wait) {
+            return Err(error);
+          }
+          _log.info(
+            'hls reload retry ${backoff.attempt} ${error.code ?? error.kind.name} '
+            '(${p.installId})',
+          );
+          await backoff.wait(deadline.difference(clock.now()));
+          if (cancel.isCancelled) return const Err(null);
+      }
     }
+  } finally {
+    unlink();
+    backoff.stop();
   }
 };
-
-/// Waits [d] on [clock]; false when [cancel] fires first. No timer is left.
-Future<bool> _sleep(OpenClock clock, Duration d, CancelToken cancel) {
-  final done = Completer<bool>();
-  final timer = clock.timer(d, () {
-    if (!done.isCompleted) done.complete(true);
-  });
-  final unlink = cancel.listen(() {
-    if (!done.isCompleted) done.complete(false);
-  });
-  return done.future.whenComplete(() {
-    timer.cancel();
-    unlink();
-  });
-}

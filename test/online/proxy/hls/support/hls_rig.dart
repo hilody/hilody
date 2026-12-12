@@ -6,6 +6,7 @@ import 'package:kanaru/src/online/data/proxy/loopback_listener.dart';
 import 'package:kanaru/src/online/data/proxy/playthroughs.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_handler.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/platform/domain/network_cost.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
@@ -57,9 +58,10 @@ class HlsRig {
     int segments = 4,
     ProxyLimits limits = hlsRigLimits,
     OpenClock clock = const SystemOpenClock(),
+    NetworkCost? cost,
   }) async {
     final up = await HlsUpstream.start();
-    final w = await ProxyWorld.start(limits: limits, clock: clock);
+    final w = await ProxyWorld.start(limits: limits, clock: clock, cost: cost);
     final rig = HlsRig._(w, up);
     up.text('/media.m3u8', mediaText(segments: segments));
     up.put('/init.mp4', buildInit());
@@ -81,6 +83,7 @@ class HlsRig {
       memory: w.memory,
       clock: w.clock,
       limits: limits,
+      wake: w.wake,
       onCut: (p, offset, failure) =>
           w.cuts.add((url: p.url, offset: offset, failure: failure)),
     );
