@@ -103,7 +103,7 @@ void main() {
     expect(await typed(), {'present.flac'});
   });
 
-  test('the statusIndex: false form keeps the same rows', () async {
+  test('the useIndex: false form keeps the same rows', () async {
     await addTrack(
       db,
       local,
@@ -114,12 +114,12 @@ void main() {
     await db.customStatement(
       "UPDATE tracks SET dup_hidden = 1 WHERE locator = 'dup.flac'",
     );
-    Future<Set<String>> plain(bool statusIndex) async => {
+    Future<Set<String>> plain(bool useIndex) async => {
       for (final r
           in await db
               .customSelect(
                 'SELECT t.locator FROM tracks t WHERE '
-                "${visibleTrackWhere('t', statusIndex: statusIndex)}",
+                "${visibleTrackWhere('t', useIndex: useIndex)}",
               )
               .get())
         r.read<String>('locator'),
@@ -130,8 +130,39 @@ void main() {
     expect(withIndex, isNot(contains('hidden.flac')));
     expect(withIndex, isNot(contains('missing.flac')));
     expect(withIndex, isNot(contains('dup.flac')));
-    expect(visibleTrackWhere('t', statusIndex: false), startsWith('+t.status'));
+    expect(visibleTrackWhere('t', useIndex: false), '+t.lib = 1');
+    expect(visibleTrackWhere('t'), 't.lib = 1');
   });
+
+  test(
+    'localFileWhere keeps present rows only, and rejects a bad alias',
+    () async {
+      final onlineId = await addTrack(
+        db,
+        plugin,
+        locator: 'remote-2',
+        status: TrackStatus.remote,
+      );
+      await db.customStatement(
+        'UPDATE tracks SET in_library = 1 WHERE id = ?',
+        [onlineId],
+      );
+      Future<Set<String>> locators(String where) async => {
+        for (final r
+            in await db
+                .customSelect('SELECT t.locator FROM tracks t WHERE $where')
+                .get())
+          r.read<String>('locator'),
+      };
+      expect(await locators(visibleTrackWhere('t')), contains('remote-2'));
+      expect(await locators(localFileWhere('t')), {
+        'present.flac',
+        'removed.flac',
+        'disabled.flac',
+      });
+      expect(() => localFileWhere('t; DROP'), throwsArgumentError);
+    },
+  );
 
   test('SQL and typed forms return the same rows', () async {
     expect(await sql(), await typed());

@@ -63,7 +63,8 @@ const _nextSavedAt =
 /// [contextKind] / [contextRef] / [contextLabel]. The comparison and the
 /// insert run in SQL over one JSON array, so a 10 000 track queue never
 /// travels back and forth. Watchers of `playlists` and `playlist_entries`
-/// are notified only when something was written.
+/// are notified only when something was written; `tracks` watchers never are
+/// (a saved queue does not put online songs in the Library).
 Future<SavedQueueOutcome> recordSavedQueue(
   AppDatabase db, {
   required List<int> trackIds,
@@ -138,7 +139,7 @@ Future<SavedQueueOutcome> recordSavedQueue(
       contextRef: contextRef,
       contextLabel: contextLabel,
     );
-    await appendEntries(db, id, keptIds, now);
+    await appendEntries(db, id, keptIds, now, libraryEntry: false);
     await _pruneSavedQueues(db);
     return SavedQueueOutcome.saved;
   });

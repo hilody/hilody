@@ -100,7 +100,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 | `present` | In the library. | Scanner only. |
 | `missing` | File of a scanned source that was not seen in a complete scan of a reachable root. `missing_since` is set. | Scanner, on `present` rows only. |
 | `hidden` | The user took it out of the library: source removed, mount disabled, or folder excluded. One meaning only. | Lifecycle helpers. |
-| `remote` | Row of a reference-only source (`sources.kind = 'plugin'`). Never in the library. | `upsertTrackSnapshot`, `upsertTrackSnapshots`. |
+| `remote` | Row of a reference-only source (`sources.kind = 'plugin'`). In the library only while `in_library = 1` (see [Library membership](#library-membership)). | `upsertTrackSnapshot`, `upsertTrackSnapshots`. |
 
 - A rescan upsert keeps `hidden`.
 - `missing` rows may also be created by a playlist import (`createImportedPlaylist`): an M3U line for a file under a live local music folder with no `tracks` row gets a placeholder (snapshot of its `#EXTINF` title, artist and duration, `missing_since = now`; `hidden` instead when a live exclusion covers it) so the entry keeps its place. The next scan that finds the file upserts the same `(source_id, locator)` row and it returns to `present`; if the file never shows, the row ages out like any `missing` row (GC after `missingGraceMs`, unless a playlist entry still points at it).
@@ -128,6 +128,19 @@ The full list is in [Foreign key list](#foreign-key-list).
 - Helpers accept a `DatabaseConnectionUser`, so any database object can call them inside its own transaction.
 - Last write wins on snapshot columns. User columns are untouched.
 
+### Library membership
+
+`tracks.lib` says whether library views show a row. It is `1` when `dup_hidden = 0` and either the row is `present` and `excluded_at IS NULL`, or it is `remote` and `in_library = 1`; else `0`. Every library read tests the one literal term `lib = 1` (`visibleTrackWhere`, `isVisibleTrack`), and the partial index `tracks_visible` is `WHERE lib = 1`.
+
+- **Why a plain column kept by triggers, not a generated one.** SQLite never uses an index on a generated column as covering, so the Genres probe and the counts would read the wide rows again (measured at 125k rows: genre probe 63 to 194 ms, counts 4 to 20 ms). A partial index matches only the exact term, so one literal `lib = 1` is also what every builder writes.
+- **Who writes it.** Only the triggers `tracks_lib_insert` and `tracks_lib_update` (`tables/library_membership_triggers.drift`). The bulk writers that change `status` or `dup_hidden` (`removeSource`, `setMountEnabled`, folder exclusion, `markTracksMissing`, `applyDuplicateHiding`) set `lib` in the same `UPDATE` (`libraryMembershipCore` in `track_visibility.dart`, kept equal to the trigger text by a test), so the trigger finds it right and each row is written once; the snapshot upserts reject `lib`. `tracks_lib_update` fires on `UPDATE OF status, dup_hidden, excluded_at, in_library, lib` (a hand-written wrong `lib` heals) and has a `WHEN new.lib IS NOT (expression)` guard, so a write that leaves the value right costs no second write, and the guard ends the correcting update's own firing under `recursive_triggers = ON`. `lib` defaults to `1`, so the scanner insert of a `present` row never runs the correcting update. 
+- **`in_library`** (remote rows): `1` = the user put the song in the Library (a favorite or an entry of a playlist of theirs). User column: no snapshot upsert writes it, so a plugin refresh keeps it. Local rows keep `0`.
+- **`excluded_at`** (local rows; nothing writes it yet, the exclusion writer comes later): when the user excluded the file (Loại); `NULL` = not excluded. A user column too, kept by rescans. Loại does not use `status = 'hidden'`: the lifecycle restore (`unhideTracks`) would show the row again and the GC would collect it after `hiddenGraceMs`, so a rescan would bring it back. This deviates from the handoff wording "remove from library = missing / hidden" in the column used, not in spirit (no row is deleted).
+- **Writable rule.** The triggers `playlist_entries_library_insert` (an entry inserted with `deleted_at IS NULL`) and `playlist_entries_library_revive` (`deleted_at` goes from a value to `NULL`) put a `remote` row in the Library (`in_library = 1`, `added_at = entry.added_at`) only when the playlist is live and writable: `deleted_at IS NULL AND (kind IS NULL OR kind = 'favorites')`. This is `writablePlaylistPredicate` (`library/data/playlists/playlist_sql.dart`), copied into the trigger SQL; a test keeps the two in step. Both triggers also skip a song that is already visible (`AND NOT EXISTS (SELECT 1 FROM tracks v WHERE v.id BETWEEN new.track_id AND new.track_id AND v.lib = 1)`, a covering probe (written as a range: `v.id = x` makes the planner take the rowid and read the wide row) of `tracks_visible`, after the playlist `EXISTS` so saved queues stop there); the `UPDATE`'s own `WHERE` stays the guard. Saved queues (`kind = 'queue'`, written on every queue replace), mood playlists and deleted playlists never add. A local row and a row already in the Library are not touched, so a song keeps the date it entered. Drift would derive a `playlist_entries` to `tracks` write rule from these triggers without reading their `WHEN`, which would reload every `tracks` reader on every heart, reorder and saved-queue write; `AppDatabase.streamUpdateRules` drops those two rules, and the writers that can flip `in_library` call `notifyLibraryEntry` (`playlist_entry_sql.dart`: one probe of `tracks_online_library` (`INDEXED BY`), run after the entries are written, only when the playlist is writable; the saved queue never calls it). `test/database/library_entry_notify_test.dart` pins both.
+- **Duplicate hiding** (`dup_hidden`) hides a copy in every view, whatever its other flags; switching it off shows a row again only when the rest of the rule holds (an excluded file stays out).
+- Writers of the watched columns and what covers them: the two upserts (`upsertTrackSnapshot`, `upsertTrackSnapshots`), `markTracksMissing`, the lifecycle helpers (`removeSource`, `setMountEnabled`, `reviveSource`, `unhideTracks`), the folder exclusion helpers, `applyDuplicateHiding`, and the two `playlist_entries` triggers. `test/database/track_lib_triggers_test.dart` runs all of them against the old text condition and the truth table; `test/database/library_membership_triggers_test.dart` covers the playlist triggers. A `playlist_entries` write through a Pro database object on the shared connection runs the trigger but not drift's rules: call `tracks` notification (`notifyUpdates`) after such a write.
+- Cost: a writer that does not set `lib` itself writes the row twice (the column, then the trigger's correction).
+
 ### Garbage collection
 
 `collectOrphanTracks(now)` deletes unreferenced track rows. Rules, in order:
@@ -142,7 +155,9 @@ The full list is in [Foreign key list](#foreign-key-list).
    |---|---|
    | `missing` | `missing_since <= now - missingGraceMs` (7 days). |
    | `hidden` | `updated_at <= now - hiddenGraceMs` (7 days: undo window for remove and exclude), and not in a live source whose mount is disabled. A disabled NAS mount keeps its rows. |
-   | `remote` | `updated_at <= now - remoteGraceMs` (24 h). Keeps the now-playing and queued online track. |
+   | `remote` | `in_library = 0` and `updated_at <= now - remoteGraceMs` (24 h). Keeps the now-playing and queued online track. An online song in the Library is user data and is never collected. |
+
+   A row with `excluded_at` set is kept while it is `present` or `hidden` (a rescan must not bring an excluded file back); once it is `missing` the exclusion goes with the file and the normal `missingGraceMs` applies.
 
 6. `present` rows are never deleted.
 7. The helper notifies streams for `tracks`, `track_details`, `play_stats`, `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `lyrics_pins`, `lyrics_rejects`, `track_translation_prefs` and `track_search` (the FTS delete trigger writes it), only when rows were deleted. It returns the number of deleted tracks.
@@ -153,8 +168,10 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 
 ### Library reads and search
 
-- Library views read `status = 'present' AND dup_hidden = 0` only. The SQL form is `visibleTrackWhere(alias)`, the typed form is `isVisibleTrack(tracks)`. Both must agree (a test checks it).
-- `visibleTrackWhere(alias, statusIndex: false)` writes the status test as `+status`, so SQLite cannot choose the `tracks_status` index. Use it when another condition is far more selective, as in the owner-filtered album queries (an album key list): the app never runs `ANALYZE`, and without statistics SQLite would scan every visible track by status instead of looking the albums up. The rows returned are the same as the default form (a test checks it). The artist, genre and composer song scopes use it too (`visibleScopeWhere` in `library/data/browse/scope_sql.dart`, so song ids, the song list, counts, totals, folders, and the album and artist lists of those scopes): their condition is `t.id IN (SELECT track_id FROM <child table> WHERE <key> = ?)`, and without statistics SQLite read every visible track by status (24-27 ms at 100k tracks) instead of driving from the child-table primary key (0.8-2 ms). `test/library/browse/scope_child_key_plan_test.dart` freezes those plans on the production builders. Default is `true`; leave it unless a plan test shows the status index wins wrongly.
+- Library views read `lib = 1` only (see [Library membership](#library-membership)): present local files that are not excluded or duplicate-hidden, and online songs the user put in the Library. The SQL form is `visibleTrackWhere(alias)`, the typed form is `isVisibleTrack(tracks)`. Both must agree (a test checks it). `localFileWhere(alias)` is `lib = 1 AND status = 'present'` for reads that only make sense for files on disk (the folder tree, a folder's songs, the folders of a scope). The folder tree uses `tracks_status (status, source_id)`; a folder's songs use the unique `(source_id, locator)` index; `presentFileWhere(alias, useIndex: false)` is the `+status` form.
+- `visibleTrackWhere(alias, useIndex: false)` writes the term as `+lib = 1`, so SQLite cannot choose the `tracks_visible` index for it (a hand-written `+alias.lib = 1` elsewhere hides the partial index from that query too). Use it when another condition is far more selective, as in the owner-filtered album queries (an album key list): the app never runs `ANALYZE`, and without statistics SQLite would walk every visible track instead of looking the albums up. The rows returned are the same as the default form (a test checks it). The artist, genre and composer song scopes use it too (`visibleScopeWhere` in `library/data/browse/scope_sql.dart`, so song ids, the song list, counts, totals, folders, and the album and artist lists of those scopes): their condition is `t.id IN (SELECT track_id FROM <child table> WHERE <key> = ?)`, and without statistics SQLite read every visible track by status (24-27 ms at 100k tracks) instead of driving from the child-table primary key (0.8-2 ms). The folders of such a scope add `+t.status = 'present'` (local files only) with the same hint; folders of the whole library add `t.status = 'present'` and keep `tracks_status`. `test/library/browse/scope_child_key_plan_test.dart` freezes those plans on the production builders. Default is `true`; leave it unless a plan test shows another index wins wrongly.
+- **Whole-library lists start from the songs.** The Albums list, the album count, the Artists and the Composers list read the visible songs in table order and sort (`INDEXED BY tracks_visible`, or a `CROSS JOIN` from `tracks`). Left alone, SQLite walks the key index and looks every song up in between. That is quick when the songs of an album or artist lie next to each other, but in a library that grew over the years they do not, and each song is another page that misses the 2 MB page cache: at 100k songs with scattered albums the Albums list makes 108 000 page reads instead of 10 000 and is 15 % slower than from the songs; the Artists list makes 84 000 instead of 29 000 and was 15 % slower on a phone. Album artists stay in key order, which saves the sort and was measured faster than before on both kinds of library. `album_artist_plan_test.dart` and `library_inventory_plan_test.dart` freeze these plans. Measure a change here on scattered songs too, not only on a freshly scanned library.
+- Whole-library reads that must not walk a key index: the song list by date added orders by `+t.added_at` (`songOrderTerm`, shared by ids, sections and type-ahead) and the language counts group by `+t.language`, so SQLite reads the visible rows once through `tracks_visible` and sorts, instead of walking `tracks_added_at` / `tracks_language` and reading every wide row in key order (about 1.4x slower at 100k). `tracks_visible` stays on `(id)`: adding `status` to it made the Genres probe 4-5x slower. `test/library/browse/library_inventory_plan_test.dart` freezes these plans.
 - Duplicate hiding: `applyDuplicateHiding(db, enabled:, rules:)` (`track_duplicates.dart`, not exported by `database.dart`; import the file) runs in one transaction. When enabled it sets `dup_hidden = 1` on every present row ranked below the first of its `name_key` (written with the row by the scanner; rows with a NULL key never merge); when disabled it shows every hidden row again. Only rows whose value changes are written, and `tracks` streams are notified only when at least one row changed. Ranking: lossless first (`codec`, or the extension of `rel_path` when the codec is NULL), higher `bitrate` (NULL last), music folder listed first (`source_mounts.root`, then source id, as the scan lists folders), lower `id`. Only `present` rows take part. Nothing is deleted or marked missing. The lossless sets come from the library layer because `database` cannot import it. Favorites follows the rule (user decision): its list, count, duration and auto cover (`loadDetail`, `summarySql` in `playlist_reads.dart`) skip rows with `dup_hidden = 1`, so a favourited hidden copy leaves Favorites while the switch is on and returns when it is off; the shown copy is listed only if it is itself favourited. The heart state (`FavoritesRepository.watchIds`), writes and regular playlists are unchanged and still include hidden copies.
 - History, playlists and Pro views show any referenced row through its snapshot. Whether it can be played comes from the playback resolver, not from `status`.
 - Search: the MATCH input goes only through `ftsPrefixQuery(input)`. It splits on whitespace, wraps each token in double quotes (inner `"` doubled) and appends `*`. Example: `ab "cd` becomes `"ab"* """cd"*`. Empty input means no MATCH clause.
@@ -198,7 +215,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 
 - Stable for `kanaru-pro`: the key columns of `tracks`, `sources`, `playlists`, `playlist_entries` and `play_log`. They are never renamed or dropped.
 - `tracks.status` values are `present`, `missing`, `hidden`, `remote`. A new value is an API change.
-- Pro views of online tracks expect `remote`. Library-style views use the visibility helper (`present` only).
+- Pro views of online tracks expect `remote`. Library-style views use the visibility helper (`lib = 1`: present files and online songs in the Library).
 - Albums are derived, with no table. History is `play_log`.
 - Pro tables live in `kanaru-pro` (per-track translation config, smart playlists). They are versioned in `extension_schema`, and any foreign key into `tracks` is `RESTRICT`.
 - Extensions never add indexes or triggers to public tables.
@@ -367,6 +384,16 @@ The snapshot upsert rewrites the scan columns its companion carries, like snapsh
 
 User columns survive every snapshot upsert.
 
+#### tracks: library membership
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `in_library` | INTEGER | NOT NULL | `0` | CHECK in (0, 1). Remote rows: 1 = the user put the song in the Library. User column; no snapshot upsert writes it. |
+| `excluded_at` | INTEGER | NULL | | Local rows: when the user excluded the file (Loại); NULL = not excluded. User column; no snapshot upsert writes it. |
+| `lib` | INTEGER | NOT NULL | `1` | CHECK in (0, 1). Whether library views show the row, kept by the triggers `tracks_lib_insert` and `tracks_lib_update`; never written by Dart. See [Library membership](#library-membership). |
+
+Triggers on `tracks`: `tracks_lib_insert`, `tracks_lib_update`. Triggers on `playlist_entries` that touch `tracks`: `playlist_entries_library_insert`, `playlist_entries_library_revive` (writable playlists only). All four live in `tables/library_membership_triggers.drift`.
+
 #### tracks: lifecycle
 
 | Column | Type | Null | Default | Notes |
@@ -386,7 +413,9 @@ User columns survive every snapshot upsert.
 | `tracks_language` | `(language)` | |
 | `tracks_cover_version` | `(cover_scan_version) WHERE status = 'present'` | Scanner: rows with an old cover pass. |
 | `tracks_name_key` | `(name_key) WHERE status = 'present'` | Finds names held by two or more present rows in `applyDuplicateHiding`. |
-| `tracks_visible` | `(id) WHERE status = 'present' AND dup_hidden = 0` | Covering probe of the Genres list: visibility of a track without reading its row. |
+| `tracks_visible` | `(id) WHERE lib = 1` | Covering probe of the Genres list and the library counts: visibility of a track without reading its row. The one literal term `lib = 1` is what lets SQLite use it. |
+| `tracks_online_library` | `(id) WHERE status = 'remote' AND in_library = 1` | Online songs in the Library. `notOnlineLibraryWhere` leaves them out of local-only reads (Home artists) while `lib = 1` stays a covering read of `tracks_visible`. |
+| `tracks_excluded` | `(excluded_at) WHERE excluded_at IS NOT NULL` | Finds the excluded local files (the list of excluded songs) without scanning `tracks`. |
 
 The UNIQUE `(source_id, locator)` also creates an implicit index.
 
@@ -858,7 +887,7 @@ Dart API of the coded groups. `lib/src/database/database.dart` is the barrel; th
 | queue | `readQueue(db, {shuffled})`, `replaceQueue(db, trackIds, now)` |
 | source lifecycle | `removeSource(db, sourceId, now)`, `setMountEnabled(db, sourceId, enabled, now)`, `reviveSource(db, sourceId, now, {name, account, configJson, credentialRef})`, `unhideTracks(db, sourceId, now, {locatorFrom, locatorTo})` |
 | play stats | `runPlayStatsBulk(db, write)` |
-| reads | `visibleTrackWhere(alias)`, `isVisibleTrack(tracks)`, `applyDuplicateHiding(db, {enabled, rules})` (`track_duplicates.dart`), `ftsPrefixQuery(input)` (null for empty input) |
+| reads | `visibleTrackWhere(alias, {useIndex})`, `localFileWhere(alias)`, `isVisibleTrack(tracks)`, `applyDuplicateHiding(db, {enabled, rules})` (`track_duplicates.dart`), `ftsPrefixQuery(input)` (null for empty input) |
 | maintenance | `collectOrphanTracks(db, now:)`; `verifyDevSchema`, `dumpSchema` (`schema_guard.dart`, not exported) |
 
 Database helpers live in `lib/src/database/`. `database.dart` exports the tables (`Sources`, `SourceMounts`, `ExcludedFolders`, `Tracks`, `TrackDetails`, `TrackArtists`, `TrackLyricsChoices`, `CoverColors`, `CustomCovers`, `PlayLog`, `PlayStats`, `QueueEntries`, `Playlists`, `PlaylistEntries`, `SavedItems`, `ExtensionSchema`) and the helpers above. It does not export the `play_stats_ctl` type (the generated `playStatsCtl` getter on `AppDatabase` is internal) and exports only `runPlayStatsBulk` from the bulk file.

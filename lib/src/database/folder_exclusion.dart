@@ -54,7 +54,7 @@ Future<int> applyFolderExclusion(
       ],
     );
     await db.customStatement(
-      "UPDATE tracks SET status = '${TrackStatus.hidden}', updated_at = ? "
+      "UPDATE tracks SET status = '${TrackStatus.hidden}', lib = 0, updated_at = ? "
       "WHERE source_id = ? AND status IN ('${TrackStatus.present}', "
       "'${TrackStatus.missing}')"
       '${range == null ? '' : ' AND locator >= ? AND locator < ?'}',
@@ -104,7 +104,7 @@ Future<void> removeFolderExclusion(
     // The removed exclusion is tombstoned above, so it no longer counts.
     final covered = liveExclusionCovers('?1', 'tracks.locator');
     await db.customUpdate(
-      "UPDATE tracks SET status = '${TrackStatus.missing}', "
+      "UPDATE tracks SET status = '${TrackStatus.missing}', lib = 0, "
       'missing_since = ?2, updated_at = ?2 '
       "WHERE source_id = ?1 AND status = '${TrackStatus.hidden}' "
       '${range == null ? '' : 'AND locator >= ?3 AND locator < ?4 '}'

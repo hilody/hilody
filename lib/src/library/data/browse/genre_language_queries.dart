@@ -31,15 +31,18 @@ Future<List<GenreSummary>> genreSummaries(AppDatabase db) async {
   ];
 }
 
+/// The grouping read of [languageSummaries]. `+` hides `tracks_language`:
+/// walking that index reads every wide row in language order; the visible rows
+/// by rowid plus a temp b-tree is cheaper.
+final String languageSummariesSql =
+    'SELECT t.language AS code, COUNT(*) AS tracks '
+    "FROM tracks t WHERE ${visibleTrackWhere('t')} GROUP BY +t.language";
+
 /// Languages of visible tracks; the group of tracks without a language has a
 /// null code. Unordered: the caller orders (unknown last).
 Future<List<LanguageSummary>> languageSummaries(AppDatabase db) async {
   final rows = await db
-      .customSelect(
-        'SELECT t.language AS code, COUNT(*) AS tracks '
-        "FROM tracks t WHERE ${visibleTrackWhere('t')} GROUP BY t.language",
-        readsFrom: {db.tracks},
-      )
+      .customSelect(languageSummariesSql, readsFrom: {db.tracks})
       .get();
   return [
     for (final r in rows)

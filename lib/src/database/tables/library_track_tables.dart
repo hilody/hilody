@@ -14,7 +14,8 @@ abstract final class TrackStatus {
   /// folder excluded).
   static const hidden = 'hidden';
 
-  /// Row of a reference-only (plugin) source; never in the library.
+  /// Row of a reference-only (plugin) source; in the library only with
+  /// `in_library = 1`.
   static const remote = 'remote';
 
   static const Set<String> values = {present, missing, hidden, remote};
@@ -39,10 +40,22 @@ abstract final class TrackStatus {
   "WHERE status = 'present'",
 )
 // Covers the visibility probe of the Genres list: one tiny b-tree answers
-// "is this track visible" without reading the wide `tracks` row.
+// "is this track visible" without reading the wide `tracks` row. The WHERE
+// is the single literal term `lib = 1`: SQLite matches a partial index only
+// against the exact term, and an index on a generated column is never used
+// as covering.
+@TableIndex.sql('CREATE INDEX tracks_visible ON tracks (id) WHERE lib = 1')
+// Online songs the user put in the Library: lets reads that want local files
+// only leave them out (`notOnlineLibraryWhere`) without reading wide rows.
 @TableIndex.sql(
-  'CREATE INDEX tracks_visible ON tracks (id) '
-  "WHERE status = 'present' AND dup_hidden = 0",
+  'CREATE INDEX tracks_online_library ON tracks (id) '
+  "WHERE status = 'remote' AND in_library = 1",
+)
+// Local rows the user took out of the library (Loại): lets the "excluded"
+// page find them without scanning `tracks`. Nothing reads it yet.
+@TableIndex.sql(
+  'CREATE INDEX tracks_excluded ON tracks (excluded_at) '
+  'WHERE excluded_at IS NOT NULL',
 )
 class Tracks extends Table {
   // Identity
@@ -158,6 +171,34 @@ class Tracks extends Table {
   IntColumn get ratingUpdatedAt => integer().nullable()();
   IntColumn get lyricsOffsetMs => integer().withDefault(const Constant(0))();
   IntColumn get lyricsOffsetUpdatedAt => integer().nullable()();
+
+  // Library membership
+  /// Remote rows: 1 = the user put the song in the Library (♥ or a playlist
+  /// of theirs). Never written by the snapshot upserts, so a rescan or a
+  /// plugin refresh keeps it.
+  IntColumn get inLibrary => integer()
+      .withDefault(const Constant(0))
+      // A drift column check refers to its own column.
+      // ignore: recursive_getters
+      .check(inLibrary.isIn(const [0, 1]))();
+
+  /// Local rows: time the user excluded the file from the Library (Loại);
+  /// NULL = not excluded. Kept apart from `status = 'hidden'` because the
+  /// lifecycle restore would un-hide the row and the GC would collect it.
+  IntColumn get excludedAt => integer().nullable()();
+
+  /// Whether library views show the row. Kept by the triggers of
+  /// `library_membership_triggers.drift`. Bulk writers that change `status`
+  /// or `dup_hidden` set it in the same UPDATE (`libraryMembershipCore`), so
+  /// the trigger finds it right; nothing else writes it. A plain
+  /// column and not a generated one: SQLite never uses an index on a
+  /// generated column as covering. Defaults to 1 so scanner inserts of
+  /// `present` rows fire no correcting update.
+  IntColumn get lib => integer()
+      .withDefault(const Constant(1))
+      // A drift column check refers to its own column.
+      // ignore: recursive_getters
+      .check(lib.isIn(const [0, 1]))();
 
   // Lifecycle
   TextColumn get status => text()

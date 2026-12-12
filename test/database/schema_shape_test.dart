@@ -116,8 +116,10 @@ void main() {
       'tracks_added_at',
       'tracks_album_key',
       'tracks_cover_version',
+      'tracks_excluded',
       'tracks_language',
       'tracks_name_key',
+      'tracks_online_library',
       'tracks_status',
       'tracks_visible',
     ]);
@@ -151,6 +153,8 @@ void main() {
         'tracks_cover_version',
         'tracks_name_key',
         'tracks_visible',
+        'tracks_online_library',
+        'tracks_excluded',
         'track_artists_track',
         'track_composers_track',
         'track_album_artists_track',
@@ -256,4 +260,60 @@ void main() {
       }
     },
   );
+
+  test(
+    'library membership: columns, defaults, triggers and partial indexes',
+    () async {
+      final cols = {
+        for (final r in await rows(
+          "SELECT name, dflt_value, \"notnull\" AS nn FROM pragma_table_info('tracks')",
+        ))
+          r['name']! as String: r,
+      };
+      expect(cols['in_library']!['dflt_value'], '0');
+      expect(cols['in_library']!['nn'], 1);
+      expect(cols['excluded_at']!['nn'], 0);
+      expect(cols['lib']!['dflt_value'], '1');
+      expect(cols['lib']!['nn'], 1);
+      // A plain column: a generated one is never used as a covering index.
+      final hidden = await rows(
+        "SELECT name FROM pragma_table_xinfo('tracks') WHERE hidden <> 0",
+      );
+      expect(hidden, isEmpty);
+
+      expect(
+        await names('trigger'),
+        containsAll({
+          'tracks_lib_insert',
+          'tracks_lib_update',
+          'playlist_entries_library_insert',
+          'playlist_entries_library_revive',
+        }),
+      );
+      final index = {
+        for (final r in await rows(
+          "SELECT name, sql FROM sqlite_master WHERE name IN ('tracks_visible', 'tracks_excluded')",
+        ))
+          r['name']! as String: r['sql']! as String,
+      };
+      expect(index['tracks_visible'], endsWith('WHERE lib = 1'));
+      expect(
+        index['tracks_excluded'],
+        endsWith('WHERE excluded_at IS NOT NULL'),
+      );
+    },
+  );
+
+  test('the update trigger of lib watches lib too, so a hand write heals', () async {
+    final sql =
+        (await rows(
+              "SELECT sql FROM sqlite_master WHERE name = 'tracks_lib_update'",
+            )).single['sql']!
+            as String;
+    final header = sql.substring(0, sql.indexOf(' ON tracks'));
+    expect(
+      header,
+      contains('UPDATE OF status, dup_hidden, excluded_at, in_library, lib'),
+    );
+  });
 }

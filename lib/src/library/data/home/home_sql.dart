@@ -1,8 +1,12 @@
 // SQL of the Home reads, nothing else. Two predicates decide which tracks a
 // shelf may show:
 //
-// * library: a visible local song (`visibleTrackWhere`). Mới thêm, the
-//   newest-added probe, `hasTracks` and everything of Album / Nghệ sĩ gần đây.
+// * library: a visible song (`visibleTrackWhere`, `lib = 1`: a local file or an
+//   online song the user put in the Library). Mới thêm, the newest-added
+//   probe and `hasTracks`. Album / Nghệ sĩ gần đây count local songs only
+//   (online songs have no album page there): the album keys add
+//   `status = 'present'`, the artist keys add `notOnlineLibraryWhere` (it
+//   keeps the covering `tracks_visible` read).
 // * played: the library predicate or a `remote` row. Nghe gần đây and Kí ức.
 //
 // No query knows the state of a plugin: a locked or removed plugin's song
@@ -12,12 +16,12 @@
 // Plans (a test runs EXPLAIN on each statement, with and without stats):
 // recent walks `play_stats_last`; added / newest walk `tracks_added_at`
 // (named with INDEXED BY: without `sqlite_stat1` the planner picks
-// `tracks_status` and sorts every present row); memories walk
+// `tracks_visible` and sorts every visible row); memories walk
 // `play_log_played_at`.
 
 import '../../../database/track_visibility.dart';
 
-/// Library songs of table alias [alias].
+/// Library songs (`lib = 1`) of table alias [alias].
 String libraryWhere(String alias) => visibleTrackWhere(alias);
 
 /// Library songs and every `remote` row of table alias [alias]. Wrapped in
@@ -26,6 +30,8 @@ String playedWhere(String alias) =>
     "(${visibleTrackWhere(alias)} OR $alias.status = 'remote')";
 
 final _library = libraryWhere('t');
+final _localLibrary = localFileWhere('t');
+final _localLibraryCovered = '$_library AND ${notOnlineLibraryWhere('t')}';
 final _played = playedWhere('t');
 
 /// Newest played songs, `?1` = limit. `CROSS JOIN` keeps `play_stats` the
@@ -92,19 +98,20 @@ final homeAlbumKeysSql =
     'WITH w AS ($_recentWindow) '
     'SELECT t.album_artist_key AS artist_key, t.album_title_key AS title_key, '
     'max(w.last) AS last FROM w CROSS JOIN tracks t ON t.id = w.track_id '
-    'WHERE $_library AND t.album_artist_key IS NOT NULL '
-    'AND t.album_title_key IS NOT NULL '
+    'WHERE $_localLibrary '
+    'AND t.album_artist_key IS NOT NULL AND t.album_title_key IS NOT NULL '
     'GROUP BY t.album_artist_key, t.album_title_key '
     'ORDER BY last DESC, t.album_artist_key, t.album_title_key LIMIT ?2';
 
 /// Library artists (`track_artists` keys) by the newest play of one of their
-/// library songs among the window, `?1` = window size, `?2` = limit.
+/// local library songs among the window, `?1` = window size, `?2` = limit.
+/// Online songs are left out through the covering indexes, not `status`.
 final homeArtistKeysSql =
     'WITH w AS ($_recentWindow) '
     'SELECT ta.artist_key AS key, max(w.last) AS last '
     'FROM w CROSS JOIN tracks t ON t.id = w.track_id '
     'CROSS JOIN track_artists ta ON ta.track_id = t.id '
-    'WHERE $_library GROUP BY ta.artist_key '
+    'WHERE $_localLibraryCovered GROUP BY ta.artist_key '
     'ORDER BY last DESC, ta.artist_key LIMIT ?2';
 
 /// Every statement, by name, for the plan test.

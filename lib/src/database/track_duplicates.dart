@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import 'app_database.dart';
 import 'tables.dart';
+import 'track_visibility.dart';
 
 /// What `applyDuplicateHiding` needs from the layers above the database.
 class DuplicateRules {
@@ -46,7 +47,9 @@ Future<void> applyDuplicateHiding(
     final int changed;
     if (!enabled) {
       changed = await db.customUpdate(
-        'UPDATE tracks SET dup_hidden = 0 WHERE dup_hidden = 1',
+        'UPDATE tracks SET dup_hidden = 0, '
+        'lib = CASE WHEN $libraryMembershipCore THEN 1 ELSE 0 END '
+        'WHERE dup_hidden = 1',
       );
     } else {
       changed = await db.customUpdate(
@@ -64,7 +67,13 @@ Future<void> applyDuplicateHiding(
         "WHERE status = '${TrackStatus.present}' AND name_key <> '' "
         'GROUP BY name_key HAVING COUNT(*) > 1)) '
         'WHERE rn > 1) '
-        'UPDATE tracks SET dup_hidden = (id IN (SELECT id FROM losers)) '
+        // The WHERE keeps only rows whose flag flips, so the new flag is the
+        // old one inverted and `losers` (a window query) is read once. The
+        // SET expressions see the old values: a row that was not hidden
+        // becomes hidden (lib 0); a hidden row is shown by its membership.
+        'UPDATE tracks SET dup_hidden = 1 - dup_hidden, '
+        'lib = CASE WHEN dup_hidden = 0 THEN 0 '
+        'WHEN $libraryMembershipCore THEN 1 ELSE 0 END '
         'WHERE dup_hidden <> (id IN (SELECT id FROM losers))',
         variables: [
           for (final c in codecs) Variable<String>(c),
