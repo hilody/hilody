@@ -5,6 +5,7 @@
   "playbackPause": "Pause",
   "playbackPauseLoading": "Pause, loading",
   "playbackLoadingText": "Loading…",
+  "playbackOpenSongInfo": "Open song info",
   "playbackRowLoading": "loading",
   "playbackAnnounceLoading": "Loading {title}",
   "@playbackAnnounceLoading": {

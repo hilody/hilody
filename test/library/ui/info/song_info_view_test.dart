@@ -13,7 +13,120 @@ import 'song_info_harness.dart';
 
 Finder get _page => find.byType(KOverlayPageScope);
 
+/// Opens the info with a lyrics-like section above Audio whose height is
+/// [lyricsHeight]; returns the page's scroll position.
+Future<(InfoHarness, ValueNotifier<double>)> _openAt(
+  WidgetTester tester, {
+  String? group = 'audio',
+  Size size = const Size(390, 600),
+}) async {
+  final height = ValueNotifier<double>(120);
+  addTearDown(height.dispose);
+  final h = await pumpInfo(tester, openIt: false, size: size, group: group);
+  h.registry.addSongDetailSection(
+    SongDetailSection(
+      id: 'lyrics',
+      order: 1,
+      build: (_, id) => ValueListenableBuilder<double>(
+        valueListenable: height,
+        builder: (_, value, _) => SizedBox(height: value),
+      ),
+    ),
+  );
+  await tester.tap(find.text('open'));
+  await tester.pump();
+  h.details.add(fullDetails(id: 7));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  return (h, height);
+}
+
+/// A few frames: each realignment lands on a frame, and a layout that
+/// follows can ask for the next.
+Future<void> _frames(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump();
+  }
+}
+
+ScrollPosition _scroll(WidgetTester tester) =>
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+/// Distance of the Audio title under the top of the list.
+double _audioFromTop(WidgetTester tester) =>
+    tester.getTopLeft(find.text('Audio')).dy -
+    tester.getTopLeft(find.byType(ListView)).dy;
+
 void main() {
+  group('opening at a group', () {
+    testWidgets(
+      'stands at Audio and stays there while lyrics above fill late',
+      (tester) async {
+        final (_, height) = await _openAt(tester);
+        expect(_scroll(tester).pixels, greaterThan(0));
+        expect(_audioFromTop(tester), lessThan(40));
+        height.value = 600;
+        await _frames(tester);
+        expect(_audioFromTop(tester), lessThan(40));
+        // Much later: no timer ends it.
+        await tester.pump(const Duration(seconds: 5));
+        height.value = 1400;
+        await _frames(tester);
+        expect(_audioFromTop(tester), lessThan(40));
+      },
+    );
+
+    testWidgets('a finger on the list ends it for good', (tester) async {
+      final (_, height) = await _openAt(tester);
+      final at = _scroll(tester).pixels;
+      final g = await tester.startGesture(const Offset(200, 300));
+      await g.up();
+      await tester.pump();
+      height.value = 900;
+      await _frames(tester);
+      expect(_scroll(tester).pixels, at);
+    });
+
+    testWidgets('a key press ends it for good', (tester) async {
+      final (_, height) = await _openAt(tester);
+      final at = _scroll(tester).pixels;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      height.value = 900;
+      await _frames(tester);
+      final after = _scroll(tester).pixels;
+      await _frames(tester);
+      height.value = 1500;
+      await _frames(tester);
+      expect(_scroll(tester).pixels, after);
+      expect(after, greaterThanOrEqualTo(at));
+    });
+
+    testWidgets('an unknown group stays at the top', (tester) async {
+      final (_, height) = await _openAt(tester, group: 'nope');
+      height.value = 900;
+      await _frames(tester);
+      expect(_scroll(tester).pixels, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no group given stays at the top', (tester) async {
+      await _openAt(tester, group: null);
+      expect(_scroll(tester).pixels, 0);
+    });
+
+    testWidgets('in the desktop box it stands at the group too', (
+      tester,
+    ) async {
+      final (_, height) = await _openAt(tester, size: const Size(1300, 600));
+      final scope = tester.widget<KOverlayPageScope>(_page);
+      expect(scope.kind, KOverlayKind.box);
+      height.value = 900;
+      await _frames(tester);
+      expect(_audioFromTop(tester), lessThan(40));
+    });
+  });
+
   group('loading, gone and error', () {
     testWidgets('loading shows six bars; with animations off nothing runs', (
       tester,

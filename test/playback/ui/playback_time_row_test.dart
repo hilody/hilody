@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
+import 'package:kanaru/src/playback/ui/play_mark_for.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/state/playback_scrub_provider.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/playback_time_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart' show Size;
+import 'package:material_ui/material_ui.dart' show Size, VoidCallback;
 
 import '../../support/async_settle.dart';
 import '../support/ui_host.dart';
@@ -28,13 +29,18 @@ void main() {
   Future<UiHost> pump(
     WidgetTester tester, {
     int? sampleRate,
+    bool noFormat = false,
+    bool loading = false,
     PlaybackPosition? first,
     int? trackMs,
+    VoidCallback? onFormat,
+    double tail = 0,
   }) => pumpWithPlayer(
     tester,
-    const PlaybackTimeRow(),
+    PlaybackTimeRow(onFormat: onFormat, tail: tail),
     size: const Size(1000, 800),
     overrides: [
+      if (loading) loadingShownProvider.overrideWithValue(true),
       playbackPositionProvider.overrideWith((ref) async* {
         yield first ?? _at(10);
         yield* positions.stream;
@@ -46,10 +52,10 @@ void main() {
             title: 'Shape of You',
             status: TrackAvailability.present,
             relPath: 'a.flac',
-            format: 'FLAC',
-            bitDepth: 16,
-            sampleRate: sampleRate ?? 44100,
-            bitrate: 1114,
+            format: noFormat ? null : 'FLAC',
+            bitDepth: noFormat ? null : 16,
+            sampleRate: noFormat ? null : sampleRate ?? 44100,
+            bitrate: noFormat ? null : 1114,
             durationMs: trackMs,
           ),
         ),
@@ -109,5 +115,62 @@ void main() {
     await settleIo(tester);
     expect(find.text('–:––'), findsOneWidget);
     expect(find.text('0:10'), findsOneWidget);
+  });
+
+  testWidgets(
+    'with onFormat the format line is a button with a spoken action',
+    (tester) async {
+      var taps = 0;
+      await pump(tester, onFormat: () => taps++, tail: 8);
+      await settleIo(tester);
+      final handle = tester.ensureSemantics();
+      final line = find.text('FLAC · 16-bit · 44.1 kHz · 1114 kbps');
+      final row = tester.getRect(find.byType(KTimeRow));
+      expect(row.height, 24, reason: 'the row plus the tail under it');
+      expect(
+        find.bySemanticsLabel(
+          'FLAC · 16-bit · 44.1 kHz · 1114 kbps Open song info',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(line);
+      // The tail under the row is part of the button.
+      await tester.tapAt(Offset(row.center.dx, row.bottom - 2));
+      expect(taps, 2);
+      // The times do nothing.
+      await tester.tap(find.text('0:10'));
+      await tester.tap(find.text('1:02:33'));
+      expect(taps, 2);
+      handle.dispose();
+    },
+  );
+
+  testWidgets('without onFormat the format line does not react', (
+    tester,
+  ) async {
+    await pump(tester);
+    await settleIo(tester);
+    expect(tester.widget<KTimeRow>(find.byType(KTimeRow)).onDetails, isNull);
+  });
+
+  testWidgets('an empty format line has nothing to tap', (tester) async {
+    var taps = 0;
+    await pump(tester, onFormat: () => taps++, tail: 8, noFormat: true);
+    await settleIo(tester);
+    final row = tester.getRect(find.byType(KTimeRow));
+    expect(tester.widget<KTimeRow>(find.byType(KTimeRow)).details, isEmpty);
+    await tester.tapAt(row.center);
+    await tester.tapAt(Offset(row.center.dx, row.bottom - 2));
+    expect(taps, 0);
+  });
+
+  testWidgets('the loading text has nothing to tap', (tester) async {
+    var taps = 0;
+    await pump(tester, onFormat: () => taps++, tail: 8, loading: true);
+    await settleIo(tester);
+    final row = tester.getRect(find.byType(KTimeRow));
+    expect(find.text('Loading…'), findsOneWidget);
+    await tester.tapAt(row.center);
+    expect(taps, 0);
   });
 }

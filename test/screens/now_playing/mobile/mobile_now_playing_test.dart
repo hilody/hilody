@@ -2,12 +2,16 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kanaru/src/extension/state/extension_providers.dart';
+import 'package:kanaru/src/extension/state/extension_registry.dart';
+import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
@@ -36,8 +40,8 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../support/async_settle.dart';
+import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
 import '../../../support/icon_button_finders.dart';
-import '../support/play_strip_checks.dart';
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -427,13 +431,14 @@ void main() {
       );
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingHeader)).height, 56);
-      // Band, time row (16 high), gap 8, controls 72, gap 20, button row.
+      // Band, time row (16 high) with the 8 of the format button under it,
+      // controls 72, gap 20, button row.
       final seek = tester.getRect(find.byType(NowPlayingSeekSlot));
       final time = tester.getRect(find.byType(KTimeRow));
       final play = tester.getRect(find.byType(PlayPauseButton));
       expect(time.top, seek.bottom);
-      expect(time.height, closeTo(16, 0.01));
-      expect(play.top, time.bottom + 8);
+      expect(time.height, closeTo(24, 0.01));
+      expect(play.top, time.bottom);
       expect(
         tester.getRect(find.byType(NowPlayingButtonRow)).top,
         play.bottom + 20,
@@ -933,7 +938,9 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(KTimeRow),
-        matching: find.bySemanticsLabel('FLAC · 44.1 kHz · 900 kbps'),
+        matching: find.bySemanticsLabel(
+          'FLAC · 44.1 kHz · 900 kbps Open song info',
+        ),
       ),
       findsOneWidget,
     );
@@ -1413,11 +1420,136 @@ void main() {
     }
   });
 
-  testWidgets('the strip above the play disc plays; the band still seeks', (
-    tester,
-  ) async {
-    final host = await _open(tester);
-    await _loadDuration(tester, host);
-    await checkPlayStrip(tester, host);
+  group('the format line', () {
+    // What the song info page reads besides the database.
+    List<Override> infoOverrides() => [
+      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+      fileManagerProvider.overrideWithValue(FakeFileManager()),
+    ];
+
+    Finder format() => find.descendant(
+      of: find.byType(KTimeRow),
+      matching: find.textContaining('FLAC'),
+    );
+
+    Future<UiHost> openWithFormat(WidgetTester tester) async {
+      final host = await _open(tester, overrides: infoOverrides());
+      await _loadDuration(tester, host);
+      await host.run(
+        tester,
+        () async => host.h.db.customUpdate(
+          "UPDATE tracks SET codec = 'FLAC', sample_rate = 44100, "
+          "bitrate = 900 WHERE title = 'T0'",
+          updates: {host.h.db.tracks},
+        ),
+      );
+      await settleIo(tester);
+      return host;
+    }
+
+    Future<void> tapAt(WidgetTester tester, UiHost host, Offset at) async {
+      host.h.engine.commands.clear();
+      await tester.runAsync(() async {
+        await tester.tapAt(at);
+        await host.h.settle();
+      });
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> settleInfo(WidgetTester tester) async {
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('opens the song info straight; Back returns to Now Playing', (
+      tester,
+    ) async {
+      final host = await openWithFormat(tester);
+      await tapAt(tester, host, tester.getCenter(format()));
+      await settleInfo(tester);
+      expect(find.byType(SongInfoView), findsOneWidget);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      // Straight: ← and ⋮ in its header.
+      expect(
+        find.descendant(
+          of: find.byType(KOverlayPageScope),
+          matching: byIconButton('Back'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(KOverlayPageScope),
+          matching: byIconButton('More options'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(KOverlayPageScope),
+          matching: byIconButton('Back'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+    });
+
+    testWidgets('two quick taps open one info', (tester) async {
+      final host = await openWithFormat(tester);
+      final at = tester.getCenter(format());
+      await tester.runAsync(() async {
+        await tester.tapAt(at);
+        await tester.tapAt(at);
+        await host.h.settle();
+      });
+      await settleInfo(tester);
+      expect(find.byType(KOverlayPageScope), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(KOverlayPageScope),
+          matching: byIconButton('Back'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(KOverlayPageScope), findsNothing);
+    });
+
+    testWidgets('the row has a tap area of the row plus 8, no play strip', (
+      tester,
+    ) async {
+      await openWithFormat(tester);
+      expect(find.byKey(NowPlayingSeekControls.stripKey), findsNothing);
+      final row = tester.getRect(find.byType(KTimeRow));
+      expect(
+        row.height,
+        KTimeRow.heightFor(tester.element(find.byType(KTimeRow))) + 8,
+      );
+      final disc = tester.getRect(find.byType(PlayPauseButton));
+      expect(row.bottom, disc.top, reason: 'the tail ends at the controls');
+    });
+
+    testWidgets('a tap in the band seeks; the times do nothing', (
+      tester,
+    ) async {
+      final host = await openWithFormat(tester);
+      final band = tester.getRect(find.byType(NowPlayingSeekSlot));
+      final row = tester.getRect(find.byType(KTimeRow));
+      await tapAt(tester, host, Offset(band.center.dx, band.bottom - 1));
+      expect(_seeks(host), isNotEmpty);
+      expect(find.byType(SongInfoView), findsNothing);
+      for (final at in [
+        Offset(row.left + 4, row.center.dy),
+        Offset(row.right - 4, row.center.dy),
+      ]) {
+        await tapAt(tester, host, at);
+        expect(_seeks(host), isEmpty);
+        expect(
+          host.h.engine.commands.where((c) => c == 'play' || c == 'pause'),
+          isEmpty,
+        );
+        expect(find.byType(SongInfoView), findsNothing);
+      }
+    });
   });
 }

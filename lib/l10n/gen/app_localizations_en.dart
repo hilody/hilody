@@ -610,6 +610,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackLoadingText => 'Loading…';
 
   @override
+  String get playbackOpenSongInfo => 'Open song info';
+
+  @override
   String get playbackRowLoading => 'loading';
 
   @override

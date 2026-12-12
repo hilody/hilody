@@ -20,6 +20,8 @@ double nowPlayingTimeBlockHeight(BuildContext context) =>
 /// misses the disc by a little plays instead of doing nothing. The strip takes
 /// none of the band: every tap on the band seeks.
 ///
+/// With [onFormat] the strip is replaced by the format button.
+///
 /// The strip adds no semantics, so the two times and the format line stay
 /// reachable for a screen reader.
 class NowPlayingSeekControls extends ConsumerWidget {
@@ -27,6 +29,7 @@ class NowPlayingSeekControls extends ConsumerWidget {
     super.key,
     required this.controls,
     required this.discSize,
+    this.onFormat,
   });
 
   /// Key of the strip, for tests.
@@ -39,6 +42,11 @@ class NowPlayingSeekControls extends ConsumerWidget {
   /// Width of the play disc, which the strip matches.
   final double discSize;
 
+  /// Tap on the format line. Given: the format line is a button, its tap area
+  /// is the row plus the gap under it, and there is no play strip (the strip
+  /// would sit on the same place). Null: the strip, as on the lyrics screen.
+  final VoidCallback? onFormat;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Stack(
@@ -47,30 +55,38 @@ class NowPlayingSeekControls extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const NowPlayingSeekSlot(),
-            const PlaybackTimeRow(),
-            const SizedBox(height: nowPlayingTimeControlsGap),
+            if (onFormat == null) ...[
+              const PlaybackTimeRow(),
+              const SizedBox(height: nowPlayingTimeControlsGap),
+            ] else
+              // The gap belongs to the format button's tap area.
+              PlaybackTimeRow(
+                onFormat: onFormat,
+                tail: nowPlayingTimeControlsGap,
+              ),
             controls,
           ],
         ),
-        Positioned(
-          top: nowPlayingSeekSlotHeight,
-          height: nowPlayingTimeBlockHeight(context),
-          left: 0,
-          right: 0,
-          child: Center(
-            child: ExcludeSemantics(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () => ref.read(playerControllerProvider).playPause(),
-                child: SizedBox(
-                  key: stripKey,
-                  width: discSize,
-                  height: nowPlayingTimeBlockHeight(context),
+        if (onFormat == null)
+          Positioned(
+            top: nowPlayingSeekSlotHeight,
+            height: nowPlayingTimeBlockHeight(context),
+            left: 0,
+            right: 0,
+            child: Center(
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => ref.read(playerControllerProvider).playPause(),
+                  child: SizedBox(
+                    key: stripKey,
+                    width: discSize,
+                    height: nowPlayingTimeBlockHeight(context),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
   }

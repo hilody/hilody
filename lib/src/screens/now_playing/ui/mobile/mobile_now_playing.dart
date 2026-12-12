@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../../../../library/ui/info/open_song_info.dart';
 import '../../../../lyrics/ui/lyrics_card.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
@@ -172,6 +173,19 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             height: _seekControlsHeight(context),
                             child: NowPlayingSeekControls(
                               discSize: nowPlayingControlsHeight,
+                              // Always given: this page has no play strip,
+                              // not even while a new song's info loads.
+                              onFormat: () {
+                                if (info == null) return;
+                                unawaited(
+                                  openSongInfo(
+                                    context,
+                                    info,
+                                    group: 'audio',
+                                    beforeNavigate: widget.onClose,
+                                  ),
+                                );
+                              },
                               controls: NowPlayingControls(
                                 flight: widget.flight,
                               ),

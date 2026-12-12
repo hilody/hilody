@@ -944,6 +944,12 @@ abstract class AppLocalizations {
   /// **'Loading…'**
   String get playbackLoadingText;
 
+  /// No description provided for @playbackOpenSongInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Open song info'**
+  String get playbackOpenSongInfo;
+
   /// No description provided for @playbackRowLoading.
   ///
   /// In en, this message translates to:

@@ -166,6 +166,52 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets(
+    'opened straight: a link runs the caller\'s beforeNavigate once',
+    (tester) async {
+      final h = await _pump(tester);
+      var calls = 0;
+      unawaited(
+        openSongInfo(
+          _tile(tester),
+          _firstTile(tester).info,
+          beforeNavigate: () => calls++,
+        ),
+      );
+      await pumpMenu(tester);
+      await tester.tap(link('Amber'));
+      await pumpMenu(tester);
+      expect(calls, 1);
+      expect(_info, findsNothing);
+      expect(h.location, startsWith('/library/albums/'));
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'opened straight: "Go to" in the ⋮ closes the info and runs beforeNavigate once',
+    (tester) async {
+      final h = await _pump(tester);
+      var calls = 0;
+      unawaited(
+        openSongInfo(
+          _tile(tester),
+          _firstTile(tester).info,
+          beforeNavigate: () => calls++,
+        ),
+      );
+      await pumpMenu(tester);
+      await tester.tap(_infoMore());
+      await pumpMenu(tester);
+      await tester.tap(find.text('Go to album'));
+      await pumpMenu(tester);
+      expect(calls, 1);
+      expect(_info, findsNothing);
+      expect(h.location, startsWith('/library/albums/'));
+      await unmountApp(tester);
+    },
+  );
+
   testWidgets('a second open while one is open does nothing', (tester) async {
     await _pump(tester);
     final info = _firstTile(tester).info;

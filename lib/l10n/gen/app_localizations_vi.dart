@@ -550,6 +550,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackLoadingText => 'Đang tải…';
 
   @override
+  String get playbackOpenSongInfo => 'Mở Thông tin bài';
+
+  @override
   String get playbackRowLoading => 'đang tải';
 
   @override

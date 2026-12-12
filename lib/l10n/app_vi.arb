@@ -313,6 +313,7 @@
   "playbackPause": "Tạm dừng",
   "playbackPauseLoading": "Tạm dừng, đang tải",
   "playbackLoadingText": "Đang tải…",
+  "playbackOpenSongInfo": "Mở Thông tin bài",
   "playbackRowLoading": "đang tải",
   "playbackAnnounceLoading": "Đang tải {title}",
   "@playbackAnnounceLoading": {
