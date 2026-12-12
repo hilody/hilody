@@ -1407,6 +1407,7 @@ A port of the old app's screen (`~/dev/kanaru/lib/features/player/now_playing/`)
   the 72 dp seek slot, the shared `PlaybackTimeRow` (elapsed, format line, total) and a `KTransportRow`: Shuffle 24 · Previous 32 ·
   Play (filled disc 48, icon 24) · Next 32 (20 apart) · Repeat 24, whose menu opens upwards. The Repeat button sits in its own `Semantics`
   group: merged into the column's nodes it trips a semantics assertion when the header fades out while a snack bar goes.
+  Ctrl+R (`handleDesktopPlaybackKey`) steps the Repeat mode like a tap (one step per press, same guards as Ctrl+S).
 - **Side pane** (`desktop_side_pane.dart`): only the lyrics, titled like one tab with no other tab; the body is `LyricsBody(surface: tab,
   coverColumnShown: coverColumnShownProvider)`: sizes 28 / 40 with the cover column, 36 / 12 % without, 22 / 24 below a 900 dp pane. The queue is not here: it is the shell's right panel (see UI: widgets and shell). The player bar's Lyrics, cover and
   expand buttons open the screen.

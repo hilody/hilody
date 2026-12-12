@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -20,11 +22,11 @@ void resetDesktopPlaybackKeysThrottle() {
 }
 
 /// Desktop transport keys: Space plays or pauses, Left/Right seek by
-/// [desktopSeekStep], Ctrl+S toggles shuffle. Returns true when [event] was
-/// one of them and was acted on.
+/// [desktopSeekStep], Ctrl+S toggles shuffle, Ctrl+R steps the repeat mode.
+/// Returns true when [event] was one of them and was acted on.
 ///
 /// Left alone (false): a text field has focus, other modifiers are held,
-/// nothing is queued. Space and Ctrl+S act once per press, not per
+/// nothing is queued. Space, Ctrl+S and Ctrl+R act once per press, not per
 /// auto-repeat; the arrows repeat at most once per [desktopSeekRepeatInterval].
 /// The caller decides whether a modal, menu or sheet owns the focus.
 bool handleDesktopPlaybackKey(KeyEvent event, PlayerController player) {
@@ -46,7 +48,8 @@ bool handleDesktopPlaybackKey(KeyEvent event, PlayerController player) {
       key == LogicalKeyboardKey.arrowRight;
   final wanted =
       (plain && (key == LogicalKeyboardKey.space || isArrow)) ||
-      (ctrlOnly && key == LogicalKeyboardKey.keyS);
+      (ctrlOnly &&
+          (key == LogicalKeyboardKey.keyS || key == LogicalKeyboardKey.keyR));
   if (!wanted) return false;
   // Space on a focused icon button activates it; elsewhere it plays or pauses.
   if (key == LogicalKeyboardKey.space && KIconButton.ownsPrimaryFocus()) {
@@ -70,6 +73,8 @@ bool handleDesktopPlaybackKey(KeyEvent event, PlayerController player) {
   } else if (event is KeyDownEvent) {
     if (key == LogicalKeyboardKey.space) {
       player.playPause();
+    } else if (key == LogicalKeyboardKey.keyR) {
+      unawaited(player.cycleRepeat());
     } else {
       player.setShuffle(!player.queueState.shuffled);
     }

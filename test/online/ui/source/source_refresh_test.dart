@@ -1,5 +1,8 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/online/ui/source/refresh_keys.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,32 +17,42 @@ Future<void> _ctrlR(WidgetTester tester) async {
 
 final _outside = FocusNode();
 
+/// A Now Playing panel that starts open.
+class _OpenPanel extends NowPlayingPanel {
+  @override
+  NowPlayingPanelState build() => const NowPlayingPanelState(open: true);
+}
+
 /// [RefreshKeys] alone, with a button to take focus outside it.
 Future<ValueNotifier<int>> _pumpKeys(
   WidgetTester tester, {
   bool ticking = true,
+  List<Override> overrides = const [],
 }) async {
   final count = ValueNotifier(0);
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: Column(
-          children: [
-            TextButton(
-              focusNode: _outside,
-              onPressed: () {},
-              child: const Text('outside'),
-            ),
-            Expanded(
-              child: TickerMode(
-                enabled: ticking,
-                child: RefreshKeys(
-                  onRefresh: () => count.value++,
-                  child: const SizedBox.expand(),
+    ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              TextButton(
+                focusNode: _outside,
+                onPressed: () {},
+                child: const Text('outside'),
+              ),
+              Expanded(
+                child: TickerMode(
+                  enabled: ticking,
+                  child: RefreshKeys(
+                    onRefresh: () => count.value++,
+                    child: const SizedBox.expand(),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -66,18 +79,17 @@ void main() {
     expect(find.byType(RefreshProgressIndicator), findsNothing);
   });
 
-  testWidgets(
-    'F5 and Ctrl+R with the focus inside the page refresh once each',
-    (tester) async {
-      final h = await pumpSource(tester, tabsPage(2));
-      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
-      expect(h.page.refreshes, 1);
-      await _ctrlR(tester);
-      expect(h.page.refreshes, 2);
-    },
-  );
+  testWidgets('F5 with the focus inside the page refreshes, Ctrl+R does not', (
+    tester,
+  ) async {
+    final h = await pumpSource(tester, tabsPage(2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    expect(h.page.refreshes, 1);
+    await _ctrlR(tester);
+    expect(h.page.refreshes, 1);
+  });
 
-  testWidgets('F5 and Ctrl+R with the focus outside the page refresh', (
+  testWidgets('F5 with the focus outside the page refreshes, Ctrl+R does not', (
     tester,
   ) async {
     final node = FocusNode();
@@ -93,7 +105,26 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
     expect(h.page.refreshes, 1);
     await _ctrlR(tester);
-    expect(h.page.refreshes, 2);
+    expect(h.page.refreshes, 1);
+  });
+
+  testWidgets('F5 does nothing while Now Playing is open, focus in or out', (
+    tester,
+  ) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    final h = await pumpSource(
+      tester,
+      tabsPage(2),
+      overrides: [nowPlayingPanelProvider.overrideWith(_OpenPanel.new)],
+      outside: Focus(focusNode: node, child: const SizedBox(height: 4)),
+    );
+    // Focus inside the page (the shortcut map), then outside (the handler).
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    node.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    expect(h.page.refreshes, 0);
   });
 
   testWidgets('building the page does not take focus', (tester) async {
@@ -139,17 +170,19 @@ void main() {
     final count = ValueNotifier(0);
     late BuildContext ctx;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (c) {
-            ctx = c;
-            return Scaffold(
-              body: RefreshKeys(
-                onRefresh: () => count.value++,
-                child: const SizedBox.expand(),
-              ),
-            );
-          },
+      ProviderScope(
+        child: MaterialApp(
+          home: Builder(
+            builder: (c) {
+              ctx = c;
+              return Scaffold(
+                body: RefreshKeys(
+                  onRefresh: () => count.value++,
+                  child: const SizedBox.expand(),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
