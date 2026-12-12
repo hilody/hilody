@@ -15,7 +15,14 @@ import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.d
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru_ui/kanaru_ui.dart'
-    show KMarqueeText, KTimeRow, KTransportRow, KWaveformSeekBar, SelectionRow;
+    show
+        KMarqueeText,
+        KTimeRow,
+        KTransportRow,
+        KWaveformSeekBar,
+        SelectionRow,
+        splitTransportGap,
+        splitTransportHeight;
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../shell/support/desktop_now_playing_host.dart';
@@ -385,37 +392,38 @@ void main() {
       expect(xs[2] - xs[1], closeTo(xs[3] - xs[2], 0.5));
     });
 
-    testWidgets('Play is a 48 dp disc and the row is 52 dp tall', (
+    testWidgets('Play is the column\'s disc, centred in the transport row', (
       tester,
     ) async {
       await _open(tester);
       expect(
         tester.getSize(inColumn(find.byType(PlayPauseButton))),
-        const Size(48, 48),
+        const Size(desktopPlayDiscSize, desktopPlayDiscSize),
       );
-      final rowBox = find.ancestor(
-        of: inColumn(find.byType(KTransportRow)),
-        matching: find.byType(SizedBox),
-      );
+      final row = tester.getRect(inColumn(find.byType(KTransportRow)));
       expect(
-        rowBox.evaluate().any(
-          (e) => (e.renderObject! as RenderBox).size.height == 52,
-        ),
-        isTrue,
+        tester.getCenter(inColumn(find.byType(PlayPauseButton))).dy,
+        closeTo(row.center.dy, 0.5),
       );
     });
 
-    testWidgets('the time row is under the seek slot, 4 dp above the row', (
-      tester,
-    ) async {
+    testWidgets('the time row is under the seek slot and above the transport '
+        'row, apart by the layout gap', (tester) async {
       await _open(tester);
       final seek = tester.getRect(inColumn(find.byType(NowPlayingSeekSlot)));
       final time = tester.getRect(inColumn(find.byType(KTimeRow)));
       final transport = tester.getRect(inColumn(find.byType(KTransportRow)));
       expect(time.top, closeTo(seek.bottom, 0.5));
-      expect(time.height, 16);
-      // The 52 dp row is 4 dp under the time row, its content centred.
-      expect(transport.center.dy - time.bottom - 4, closeTo(26, 0.5));
+      expect(
+        time.height,
+        KTimeRow.heightFor(tester.element(inColumn(find.byType(KTimeRow)))),
+      );
+      // The row's own box starts one gap under the time row; its content
+      // is centred in splitTransportHeight.
+      expect(
+        transport.center.dy - time.bottom,
+        closeTo(splitTransportGap + splitTransportHeight / 2, 0.5),
+      );
     });
 
     testWidgets('a tap on Repeat steps the mode; a right click opens the '

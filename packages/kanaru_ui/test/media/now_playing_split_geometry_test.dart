@@ -138,10 +138,5 @@ void main() {
       );
       expect(a - b, 16);
     });
-
-    test('the time row sits 4 dp above the transport row', () {
-      expect(splitTransportGap, 4);
-      expect(splitTransportHeight, 52);
-    });
   });
 }

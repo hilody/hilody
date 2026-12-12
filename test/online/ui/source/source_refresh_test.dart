@@ -17,6 +17,23 @@ Future<void> _ctrlR(WidgetTester tester) async {
 
 final _outside = FocusNode();
 
+/// Moves the primary focus onto the page's own focus node, so F5 goes through
+/// the shortcut map and not the keyboard handler.
+Future<void> _focusPage(WidgetTester tester) async {
+  final node = tester
+      .widgetList<Focus>(
+        find.descendant(
+          of: find.byType(RefreshKeys),
+          matching: find.byType(Focus),
+        ),
+      )
+      .map((f) => f.focusNode)
+      .firstWhere((n) => n?.debugLabel == 'online source page')!;
+  node.requestFocus();
+  await tester.pump();
+  expect(node.hasPrimaryFocus, isTrue);
+}
+
 /// A Now Playing panel that starts open.
 class _OpenPanel extends NowPlayingPanel {
   @override
@@ -83,6 +100,7 @@ void main() {
     tester,
   ) async {
     final h = await pumpSource(tester, tabsPage(2));
+    await _focusPage(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
     expect(h.page.refreshes, 1);
     await _ctrlR(tester);
@@ -120,7 +138,9 @@ void main() {
       outside: Focus(focusNode: node, child: const SizedBox(height: 4)),
     );
     // Focus inside the page (the shortcut map), then outside (the handler).
+    await _focusPage(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    expect(h.page.refreshes, 0);
     node.requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);

@@ -146,7 +146,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return true;
   }
 
-  /// Transport keys (Space, arrows, Ctrl+S) while nobody inside the shell is
+  /// Transport keys (Space, arrows, Ctrl+S, Ctrl+R) while nobody inside the shell is
   /// focused. With focus inside, the widget below gets them first and the
   /// shell's focus handler takes what is left (a slider keeps its arrows); a
   /// dialog, sheet or menu owns its keys.

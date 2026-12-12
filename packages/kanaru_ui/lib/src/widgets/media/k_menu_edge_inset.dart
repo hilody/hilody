@@ -113,12 +113,35 @@ class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
   /// Whether the measured menu fits between the safe area and the anchor.
   bool _fitsAbove = false;
 
+  /// A context inside the open menu, for finding the menu's focus scope.
+  BuildContext? _menuContext;
+
   void _opened() {
     _open = true;
     if (widget.above) setState(() => _height = null);
+    SchedulerBinding.instance.addPostFrameCallback((_) => _claimFocus());
   }
 
-  void _closed() => _open = false;
+  /// `MenuAnchor` moves the focus into the menu only through the anchor's own
+  /// focus scope, which leaves the primary focus alone when that scope has no
+  /// focus (the last click was in a text field or outside the page). Then
+  /// Esc and the shortcuts would go to whatever is behind the menu. When
+  /// neither the anchor's scope nor the menu has the focus, give it to the
+  /// menu; where it returns on close is left to `MenuAnchor`.
+  void _claimFocus() {
+    final menuContext = _menuContext;
+    if (!mounted || !_open || menuContext == null || !menuContext.mounted) {
+      return;
+    }
+    final menuScope = FocusScope.of(menuContext);
+    if (menuScope.hasFocus || FocusScope.of(context).hasFocus) return;
+    menuScope.requestFocus();
+  }
+
+  void _closed() {
+    _open = false;
+    _menuContext = null;
+  }
 
   void _measure() {
     if (!mounted || !_open || !widget.above) return;
@@ -200,7 +223,14 @@ class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
           : KMenuEdgeInset.alignmentOffset,
       onOpen: _opened,
       onClose: _closed,
-      menuChildren: [_closeOnBack(surface)],
+      menuChildren: [
+        Builder(
+          builder: (menuContext) {
+            _menuContext = menuContext;
+            return _closeOnBack(surface);
+          },
+        ),
+      ],
       builder: widget.builder,
     );
   }

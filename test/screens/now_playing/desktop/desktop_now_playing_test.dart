@@ -70,6 +70,19 @@ List<Override> _lyricsOverrides() => [
   songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
 ];
 
+/// Ctrl+R as one press; the repeat step is a player command, so it runs in
+/// real time.
+Future<void> _ctrlR(WidgetTester tester, DesktopHost host) async {
+  await tester.runAsync(() async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await host.h.settle();
+  });
+  await tester.pump();
+}
+
 Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyEvent(key);
   await tester.pump();
@@ -199,6 +212,16 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(DesktopSidePane), findsOneWidget);
+  });
+
+  testWidgets('Ctrl+R with the screen open and focused steps Repeat once', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'Now Playing');
+    await _ctrlR(tester, host);
+    expect(host.container.read(repeatSettingProvider), RepeatMode.all);
+    expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
   });
 
   testWidgets('Esc closes the screen', (tester) async {
@@ -508,6 +531,32 @@ void main() {
         await hideAfter(tester);
         expect(fade(tester).opacity, 0);
       });
+
+      testWidgets(
+        'with the focus outside Now Playing, Ctrl+R does not step and Esc '
+        'closes the menu only',
+        (tester) async {
+          final host = await _open(tester);
+          // What a click in a text field does when it drops its focus: the
+          // focus goes to the enclosing scope, outside Now Playing.
+          final scope = FocusScope.of(
+            tester.element(find.byType(DesktopNowPlaying)),
+          );
+          scope.parent!.requestFocus();
+          await tester.pump();
+          expect(scope.hasFocus, isFalse);
+
+          await openMenu(tester);
+          await _ctrlR(tester, host);
+          expect(host.container.read(repeatSettingProvider), RepeatMode.off);
+          expect(find.byType(SelectionRow), findsNWidgets(5));
+
+          await _key(tester, LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(find.byType(SelectionRow), findsNothing);
+          expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
+        },
+      );
 
       testWidgets('V is ignored while it is open', (tester) async {
         await _open(tester);

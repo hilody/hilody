@@ -259,7 +259,7 @@ The body of the root for a source whose manifest declares `home` (plan U1a, 2026
 
 **Last tab.** The tab each source was left on is saved by title under the setting `online.lastTabs` (install id to title, newest last, capped at 50) and restored when the page opens again; a title the plugin no longer has falls back to the first tab.
 
-**Refresh.** Pull-to-refresh and F5 (desktop) reload the shown tab (Ctrl+R is the Repeat key of the shell; F5 does nothing while Now Playing is open, because `RefreshKeys` stays attached under it) (`refresh()` always completes; a single-page `home` runs `home` again).
+**Refresh.** Pull-to-refresh and F5 (desktop) reload the shown tab (`refresh()` always completes; a single-page `home` runs `home` again). Ctrl+R is the Repeat key of the shell, not a refresh key. F5 does nothing while Now Playing is open, because `RefreshKeys` stays attached under it.
 
 **Widgets** (`ui/source/`): `SourcePage` (tab bar over the pager, or the plugin-wide state), `SourceTabBar` (two tabs or more; overflow fade, desktop ‹ ›), `SourceTabPager` (swipe between tabs on the phone only; the desktop does not page by dragging), `TabPage` with `tab_sections.dart`, `flat_tab.dart`, `lazy_section.dart` and its skeleton, `tab_failure_view.dart`, `tab_play_bar.dart` (play and shuffle row of a flat tab), `RefreshKeys`, `source_page_states.dart` (`SourcePageStateView`, `sourcePageBlocksSearch`). Shelves carry ‹ › on desktop on the source page and on search results alike. Play from a row uses `OnlinePlayAction` (see Play from a list).
 
