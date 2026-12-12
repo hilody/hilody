@@ -1,5 +1,4 @@
 {
-  "playbackCover": "Cover art",
   "playbackNavQueue": "Queue",
   "playbackPlay": "Play",
   "playbackPause": "Pause",
@@ -165,8 +164,6 @@
   "playbackUndo": "Undo",
   "playbackRowPlay": "Play this track",
   "playbackRowPlayNext": "Play next",
-  "playbackGoAlbum": "Go to album",
-  "playbackGoArtist": "Go to artist",
   "playbackAskAi": "Ask AI",
   "playbackSound": "Sound",
   "playbackRemoveFromQueue": "Remove from queue",
@@ -189,7 +186,6 @@
   "playbackLyricsSource": "Lyrics source",
   "playbackTranslateLyrics": "Translate lyrics…",
   "playbackVisualEffects": "Visual effects",
-  "playbackTrackInfo": "Track info",
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {

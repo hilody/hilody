@@ -51,9 +51,12 @@ class _LyricsCardState extends ConsumerState<LyricsCard> {
     final shown = lyrics is LyricsShown;
     final source = shown ? lyricsLabelOf(l10n, lyrics, short: true) : '';
     final online = shown ? onlineShownOf(lyrics) : null;
-    final label = source.isEmpty
+    // Lyrics without times show their source and still have an action.
+    final named = source.isEmpty
         ? lyricStateLabel(l10n, state)
         : l10n.lyricsCardLabel(l10n.playbackLyricsCard, source);
+    final action = state.action;
+    final label = source.isEmpty || action == null ? named : '$named. $action';
     final button = state.target != LyricTapTarget.none;
     final open = widget.onOpen;
     final onTap = open == null || !button

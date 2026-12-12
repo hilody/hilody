@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/extension/state/registry_entries.dart';
@@ -57,6 +59,28 @@ double _audioFromTop(WidgetTester tester) =>
     tester.getTopLeft(find.text('Audio')).dy -
     tester.getTopLeft(find.byType(ListView)).dy;
 
+SemanticsOwner _semanticsOwner(WidgetTester tester) =>
+    tester.renderObject(find.byType(Scrollable).first).owner!.semanticsOwner!;
+
+/// The semantics node that offers scrolling down: what a screen reader drives.
+SemanticsNode _scrollableNode(WidgetTester tester) {
+  SemanticsNode? found;
+  void visit(SemanticsNode n) {
+    if (found != null) return;
+    if (n.getSemanticsData().hasAction(SemanticsAction.scrollDown)) {
+      found = n;
+      return;
+    }
+    n.visitChildren((c) {
+      visit(c);
+      return found == null;
+    });
+  }
+
+  visit(_semanticsOwner(tester).rootSemanticsNode!);
+  return found!;
+}
+
 void main() {
   group('opening at a group', () {
     testWidgets(
@@ -85,6 +109,33 @@ void main() {
       height.value = 900;
       await _frames(tester);
       expect(_scroll(tester).pixels, at);
+    });
+
+    testWidgets('a touchpad scroll is the user and is not undone', (
+      tester,
+    ) async {
+      await _openAt(tester);
+      final before = _scroll(tester).pixels;
+      final g = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await g.panZoomStart(const Offset(200, 300));
+      await g.panZoomUpdate(const Offset(200, 300), pan: const Offset(0, 150));
+      await g.panZoomEnd();
+      await _frames(tester);
+      expect(_scroll(tester).pixels, lessThan(before));
+    });
+
+    testWidgets('a screen reader scroll is the user and is not undone', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _openAt(tester);
+      final before = _scroll(tester).pixels;
+      final node = _scrollableNode(tester);
+      _semanticsOwner(tester)
+          .performAction(node.id, SemanticsAction.scrollDown);
+      await _frames(tester);
+      expect(_scroll(tester).pixels, lessThan(before));
+      semantics.dispose();
     });
 
     testWidgets('a key press ends it for good', (tester) async {

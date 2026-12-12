@@ -128,6 +128,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
             Transform.translate(offset: Offset(0, _pull.value), child: child),
         child: Scaffold(
           backgroundColor: Colors.transparent,
+          // The page has no text field; a keyboard of a dialog over it must
+          // not resize it (the cover would shrink and the line turn into the
+          // card behind the scrim).
+          resizeToAvoidBottomInset: false,
           body: SafeArea(
             child: Column(
               children: [

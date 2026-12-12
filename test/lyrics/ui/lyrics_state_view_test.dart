@@ -180,7 +180,7 @@ void main() {
   testWidgets('instrumental: the button searches again', (tester) async {
     final pressed = await _pump(tester, _instrumental);
     expect(find.text('Instrumental song'), findsOneWidget);
-    await tester.tap(_button('Not right? Find lyrics online…'));
+    await tester.tap(_button('Not instrumental? Find lyrics online…'));
     expect(pressed, ['find']);
   });
 

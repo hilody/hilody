@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:kanaru/src/library/ui/menus/menu_page_presenter.dart'
+    show menuLoadLimit;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
@@ -194,6 +196,8 @@ void main() {
       expect(find.byType(NowPlayingPage), findsNothing);
       info.complete(null);
       await settle(tester);
+      // The read's wait ends at its limit; nobody is left to tell.
+      await tester.pump(menuLoadLimit);
       expect(toast('This is no longer in your library.'), isFalse);
       expect(find.text('New playlist…'), findsNothing);
     });
@@ -203,15 +207,25 @@ void main() {
         tester,
         overrides: [
           trackInfoProvider.overrideWith(
-            (ref, id) => Stream.error(StateError('read failed')),
+            (ref, id) => Stream.error(Exception('read failed')),
           ),
         ],
       );
       await tester.tap(_playlistTile);
       await tester.pump();
-      await pumpFlowUntil(tester, () => toast('Could not read the song info'));
+      // A database error is an Exception, which the provider would retry for
+      // about 38 s: the tap stops waiting at the menus' limit.
+      await pumpUntil(
+        tester,
+        () => toast('Could not read the song info'),
+        step: const Duration(milliseconds: 500),
+        maxFake: menuLoadLimit + const Duration(seconds: 2),
+        what: 'the failed-read toast',
+      );
       await settle(tester);
       expect(find.text('New playlist…'), findsNothing);
+      // Let the provider's own retries run out.
+      await tester.pump(const Duration(minutes: 1));
     });
   });
 

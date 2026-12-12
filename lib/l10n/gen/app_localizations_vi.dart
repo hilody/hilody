@@ -532,9 +532,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scanFolderPickerStorage => 'Bộ nhớ';
 
   @override
-  String get playbackCover => 'Ảnh bìa';
-
-  @override
   String get playbackNavQueue => 'Hàng đợi';
 
   @override
@@ -779,12 +776,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackRowPlayNext => 'Phát tiếp theo';
 
   @override
-  String get playbackGoAlbum => 'Đến album';
-
-  @override
-  String get playbackGoArtist => 'Đến nghệ sĩ';
-
-  @override
   String get playbackAskAi => 'Hỏi AI';
 
   @override
@@ -821,9 +812,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackVisualEffects => 'Hiệu ứng hình ảnh';
-
-  @override
-  String get playbackTrackInfo => 'Thông tin bài';
 
   @override
   String playbackInfoSampleRate(String khz) {

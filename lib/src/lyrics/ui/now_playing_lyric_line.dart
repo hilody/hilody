@@ -69,9 +69,8 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
             ),
       radius: KRadius.xs,
       // The sung line is left out: it would be read again at every change.
-      semanticLabel: lyrics is LyricsShown
-          ? l10n.playbackLyricsCard
-          : lyricStateLabel(l10n, state),
+      // (synced lyrics have no state words: the label is the title alone).
+      semanticLabel: lyricStateLabel(l10n, state),
       semanticHint: state.action ?? l10n.lyricsCardOpenHint,
       child: SizedBox(
         height: height,

@@ -417,6 +417,25 @@ void main() {
             }
           }
           expect(lines, greaterThan(100));
+          // Heights where the leftover is a whole dp and the cover takes all
+          // of it: only the last bit of the sum decides there.
+          var whole = 0;
+          for (var side = 200.0; side <= 296; side++) {
+            tester.view.physicalSize = Size(
+              width,
+              8 + 24 + line + 8 + reserved + 16 + side,
+            );
+            await tester.pump();
+            if (find.text('line').evaluate().isEmpty) continue;
+            whole++;
+            if (_position(tester).maxScrollExtent != 0) {
+              fail(
+                'scrolls by ${_position(tester).maxScrollExtent} '
+                'at $width x cover $side',
+              );
+            }
+          }
+          expect(whole, greaterThan(50));
         }
       });
     }

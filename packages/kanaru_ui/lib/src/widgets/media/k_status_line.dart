@@ -3,16 +3,15 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_shape.dart';
-import '../k_press_surface.dart';
 
 /// One row that says a short state and, optionally, offers an action:
-/// `[leading] text [action]`. The whole row is one button ([onTap]); the
-/// action is a tinted label inside it, not a button of its own.
+/// `[leading] text [action]`. The row has no tap of its own: it sits inside
+/// the button that acts, and the action is a tinted label, not a button.
+/// Its spoken name is "text. action".
 ///
 /// A text that does not fit ends with an ellipsis; the action is never cut (one
 /// wider than the row by itself is drawn smaller).
-/// The row grows with the text scale (32 dp at 100 %). [onTap] null: a plain
-/// line with no interaction.
+/// The row grows with the text scale (32 dp at 100 %).
 class KStatusLine extends StatelessWidget {
   const KStatusLine({
     super.key,
@@ -20,7 +19,6 @@ class KStatusLine extends StatelessWidget {
     this.leading,
     this.action,
     this.centered = false,
-    this.onTap,
   });
 
   /// Icon or ring before the text; drawn 18 dp wide. An [Icon] without a size
@@ -33,7 +31,6 @@ class KStatusLine extends StatelessWidget {
 
   /// Centre the content when it is narrower than the row.
   final bool centered;
-  final VoidCallback? onTap;
 
   static const double _leadingSize = 18;
   static const double _gap = 6;
@@ -117,15 +114,6 @@ class KStatusLine extends StatelessWidget {
       child: row,
     );
     if (centered) row = Center(child: row);
-    if (onTap == null) {
-      return Semantics(label: label, excludeSemantics: true, child: row);
-    }
-    return KPressSurface(
-      onPressed: onTap,
-      radius: KRadius.sm,
-      semanticLabel: label,
-      builder: (context, overlay, pressed) =>
-          Opacity(opacity: pressed ? 0.6 : 1, child: row),
-    );
+    return Semantics(label: label, excludeSemantics: true, child: row);
   }
 }

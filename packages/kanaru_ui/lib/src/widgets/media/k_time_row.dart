@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/drawn_text_style.dart';
 import '../../tokens/k_shape.dart';
-import '../k_press_surface.dart';
+import '../k_press_dim.dart';
 
 /// The one-line row under the seek band: [start] (elapsed), [details]
 /// (format) centred in what is left, [end] (total).
@@ -193,14 +193,13 @@ class _KTimeRowState extends State<KTimeRow> {
                             child: line,
                           );
                         }
-                        return KPressSurface(
+                        return KPressDim(
                           onPressed: onDetails,
                           radius: KRadius.xxs,
                           semanticLabel:
                               '${details.first} ${widget.detailsActionLabel}'
                                   .trim(),
-                          builder: (context, overlay, pressed) =>
-                              Opacity(opacity: pressed ? 0.6 : 1, child: line),
+                          child: line,
                         );
                       },
                     ),

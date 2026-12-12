@@ -193,7 +193,7 @@
   "lyricsAddSource": "Add an online lyrics source",
   "lyricsInstrumentalTitle": "Instrumental",
   "lyricsInstrumentalMessage": "The lyrics source says this song is instrumental.",
-  "lyricsInstrumentalFindOnline": "Not right? Find lyrics online…",
+  "lyricsInstrumentalFindOnline": "Not instrumental? Find lyrics online…",
   "lyricsFailNetwork": "Network error searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
   "@lyricsFailNetwork": {
     "placeholders": {

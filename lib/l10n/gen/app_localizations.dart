@@ -908,12 +908,6 @@ abstract class AppLocalizations {
   /// **'Storage'**
   String get scanFolderPickerStorage;
 
-  /// No description provided for @playbackCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Cover art'**
-  String get playbackCover;
-
   /// No description provided for @playbackNavQueue.
   ///
   /// In en, this message translates to:
@@ -1334,18 +1328,6 @@ abstract class AppLocalizations {
   /// **'Play next'**
   String get playbackRowPlayNext;
 
-  /// No description provided for @playbackGoAlbum.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to album'**
-  String get playbackGoAlbum;
-
-  /// No description provided for @playbackGoArtist.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to artist'**
-  String get playbackGoArtist;
-
   /// No description provided for @playbackAskAi.
   ///
   /// In en, this message translates to:
@@ -1417,12 +1399,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Visual effects'**
   String get playbackVisualEffects;
-
-  /// No description provided for @playbackTrackInfo.
-  ///
-  /// In en, this message translates to:
-  /// **'Track info'**
-  String get playbackTrackInfo;
 
   /// No description provided for @playbackInfoSampleRate.
   ///
@@ -8935,7 +8911,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsInstrumentalFindOnline.
   ///
   /// In en, this message translates to:
-  /// **'Not right? Find lyrics online…'**
+  /// **'Not instrumental? Find lyrics online…'**
   String get lyricsInstrumentalFindOnline;
 
   /// No description provided for @lyricsFailNetwork.

@@ -279,13 +279,29 @@ void main() {
         );
         expect(
           tester.getSemantics(block),
-          button('Lyrics · Network error while searching', 'Try again'),
+          button(
+            'Lyrics · Network error while searching. Try again',
+            'Try again',
+          ),
         );
         host.play(1, const LyricsSearching(1));
         await tester.pump();
         expect(
           tester.getSemantics(block),
           button('Lyrics · Searching for lyrics…', 'Open the lyrics screen'),
+        );
+        // The action is in the name too: iOS ignores the tap hint.
+        host.play(1, LyricsShown(plainLyrics(3)));
+        await tester.pump();
+        expect(
+          tester.getSemantics(block),
+          button(
+            // The card names the source of lyrics that show; the line the state.
+            name == 'card'
+                ? 'Lyrics · LRC file. Show all'
+                : 'Lyrics · Lyrics don’t follow the song. Show all',
+            'Show all',
+          ),
         );
         handle.dispose();
       });

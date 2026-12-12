@@ -157,11 +157,15 @@ class NowPlayingLyricState {
 }
 
 /// What a screen reader says for the lyrics of Now Playing in [state]:
-/// "Lời bài hát · Đang tìm lời…", or the title alone without words.
-String lyricStateLabel(AppLocalizations l10n, NowPlayingLyricState state) =>
-    state.text.isEmpty
-    ? l10n.playbackLyricsCard
-    : l10n.lyricsCardLabel(l10n.playbackLyricsCard, state.text);
+/// "Lời bài hát · Đang tìm lời…", with the action as the last words when there
+/// is one ("… Thử lại"), or the title alone without words. The action is in
+/// the name because iOS ignores the tap hint.
+String lyricStateLabel(AppLocalizations l10n, NowPlayingLyricState state) {
+  if (state.text.isEmpty) return l10n.playbackLyricsCard;
+  final named = l10n.lyricsCardLabel(l10n.playbackLyricsCard, state.text);
+  final action = state.action;
+  return action == null ? named : '$named. $action';
+}
 
 /// The row of a [NowPlayingLyricState], on the line and on the card. It takes
 /// the same height with and without words.

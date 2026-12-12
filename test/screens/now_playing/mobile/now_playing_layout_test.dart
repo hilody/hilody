@@ -131,6 +131,31 @@ void main() {
     });
   }
 
+  testWidgets('a keyboard opened over the page does not resize it', (
+    tester,
+  ) async {
+    await _open(tester, size: const Size(393, 873), bars: (24, 24));
+    final cover = _cover(tester);
+    final title = tester.getRect(find.byType(KMarqueeText).first);
+    final controls = tester.getRect(find.byType(PlayPauseButton));
+    expect(find.byType(NowPlayingLyricLine), findsOneWidget);
+    // What Android reports with a 300 dp keyboard: the insets take the
+    // navigation bar's place in `padding`, `viewPadding` keeps it.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.resetViewInsets);
+    addTearDown(tester.view.resetViewPadding);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(NowPlayingLyricLine), findsOneWidget);
+    expect(find.byType(LyricsCard), findsNothing);
+    expect(_cover(tester), cover);
+    expect(tester.getRect(find.byType(KMarqueeText).first), title);
+    expect(tester.getRect(find.byType(PlayPauseButton)), controls);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [360.0, 393.0]) {
     for (final scale in [1.0, 1.1, 1.15, 1.3, 1.5, 2.0]) {
       // The scroll page's own test goes through every half dp; here the real
@@ -142,16 +167,20 @@ void main() {
           await _open(tester, size: Size(width, 560), textScale: scale);
           var lines = 0;
           var cards = 0;
-          for (var height = 560.0; height <= 1000; height += 10.5) {
-            tester.view.physicalSize = Size(width, height);
-            await tester.pump();
-            if (find.byType(NowPlayingLyricLine).evaluate().isEmpty) {
-              cards++;
-              continue;
-            }
-            lines++;
-            if (_page(tester).maxScrollExtent != 0) {
-              fail('scrolls by ${_page(tester).maxScrollExtent} at $height');
+          // Steps of 10.5 end in .0 or .5; steps of 10.2 in every even tenth:
+          // leftovers with and without a fraction.
+          for (final step in [10.5, 10.2]) {
+            for (var height = 560.0; height <= 1000; height += step) {
+              tester.view.physicalSize = Size(width, height);
+              await tester.pump();
+              if (find.byType(NowPlayingLyricLine).evaluate().isEmpty) {
+                cards++;
+                continue;
+              }
+              lines++;
+              if (_page(tester).maxScrollExtent != 0) {
+                fail('scrolls by ${_page(tester).maxScrollExtent} at $height');
+              }
             }
           }
           expect(lines, greaterThan(0));

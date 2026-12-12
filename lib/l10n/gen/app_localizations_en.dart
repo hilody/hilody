@@ -592,9 +592,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanFolderPickerStorage => 'Storage';
 
   @override
-  String get playbackCover => 'Cover art';
-
-  @override
   String get playbackNavQueue => 'Queue';
 
   @override
@@ -852,12 +849,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackRowPlayNext => 'Play next';
 
   @override
-  String get playbackGoAlbum => 'Go to album';
-
-  @override
-  String get playbackGoArtist => 'Go to artist';
-
-  @override
   String get playbackAskAi => 'Ask AI';
 
   @override
@@ -894,9 +885,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackVisualEffects => 'Visual effects';
-
-  @override
-  String get playbackTrackInfo => 'Track info';
 
   @override
   String playbackInfoSampleRate(String khz) {
@@ -6524,7 +6512,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The lyrics source says this song is instrumental.';
 
   @override
-  String get lyricsInstrumentalFindOnline => 'Not right? Find lyrics online…';
+  String get lyricsInstrumentalFindOnline =>
+      'Not instrumental? Find lyrics online…';
 
   @override
   String lyricsFailNetwork(int count) {

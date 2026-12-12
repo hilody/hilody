@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/ask_ai_target.dart';
 import '../../../../library/ui/menus/ask_ai_entry.dart';
+import '../../../../library/ui/menus/menu_page_presenter.dart'
+    show menuLoadLimit;
 import '../../../../media/domain/track_info.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/sleep_estimates.dart';
@@ -107,7 +109,11 @@ Future<void> _addPlayingToPlaylist(BuildContext context) async {
   if (id == null) return;
   final TrackInfo? info;
   try {
-    info = await container.read(trackInfoProvider(id).future);
+    // A failing read is retried by the provider for about 38 s: stop waiting
+    // at the limit the song menus use.
+    info = await container
+        .read(trackInfoProvider(id).future)
+        .timeout(menuLoadLimit);
   } on Object catch (e, s) {
     _log.warning('reading the playing song failed', e, s);
     if (context.mounted && root.mounted) {
