@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../domain/hls/hls_limits.dart' show hlsMaxPlaylistBytes;
 
 /// Every size, time and count the proxy works with. One const object so a
@@ -38,6 +40,8 @@ class ProxyLimits {
     this.refreshReserve = const Duration(seconds: 8),
     this.reconnectDelay = const Duration(milliseconds: 500),
     this.reconnectDelayCap = const Duration(seconds: 4),
+    this.wakeTries = 3,
+    this.wakeMinWait = const Duration(seconds: 1),
     this.prepareKeep = const Duration(minutes: 2),
     this.startLostAfter = const Duration(seconds: 3),
     this.preparedPerInstall = 1,
@@ -89,8 +93,8 @@ class ProxyLimits {
   final int maxInitBytes;
   final int maxSegmentBytes;
 
-  /// How long one body, or one HLS segment demand, may go without a byte
-  /// (retry, refresh and refetch included) before it is cut. Stays under
+  /// How long one body may go without a byte (retry, refresh and refetch
+  /// included) before it is cut. Stays under
   /// mpv's `network-timeout` (45 s).
   final Duration demandBudget;
 
@@ -124,6 +128,11 @@ class ProxyLimits {
   final Duration reconnectDelay;
   final Duration reconnectDelayCap;
 
+  /// Extra tries a "network is back" event may buy in one incident, and the
+  /// shortest wait it may cut short (the first waits of 0.5 s and 1 s stay).
+  final int wakeTries;
+  final Duration wakeMinWait;
+
   // Prepare.
   /// How long a prepared stream the engine never opened is kept.
   final Duration prepareKeep;
@@ -133,6 +142,13 @@ class ProxyLimits {
 
   /// Playthroughs of one install that may still be opening (resolving).
   final int streamRunsPerInstall;
+
+  /// The wait before reconnect number [attempt] (1, 2, ...): [reconnectDelay]
+  /// doubled each time, up to [reconnectDelayCap].
+  Duration reconnectWait(int attempt) {
+    final scaled = reconnectDelay * (1 << math.min(attempt - 1, 10));
+    return scaled > reconnectDelayCap ? reconnectDelayCap : scaled;
+  }
 
   /// Upstream requests one playthrough may make: four per chunk (head,
   /// redirects, one retry) plus a fixed allowance.

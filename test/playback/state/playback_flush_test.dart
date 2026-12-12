@@ -228,6 +228,20 @@ void main() {
       expect(h.engine.commands.last, 'pause');
     });
 
+    test('is an immediate pause: no fade-out while the app closes', () async {
+      await h.settings.write('playback.fade_out_ms', 1000);
+      container.read(playerControllerProvider);
+      await h.play();
+      await h.settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+      await h.settle();
+      h.engine.commands.clear();
+      await pausePlaybackOnExitHook(container);
+      await h.settle();
+      expect(h.engine.commands, ['pause']);
+      expect(h.ticker.active, 0);
+    });
+
     test('a pause racing the flush is safe', () async {
       container.read(playerControllerProvider);
       await h.play();

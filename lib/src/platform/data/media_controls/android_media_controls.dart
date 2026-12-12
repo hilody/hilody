@@ -18,9 +18,10 @@ final _log = Logger('android.media_controls');
 /// there is no notification.
 ///
 /// Audio focus: [activate] runs before every transition to playing. A focus
-/// loss that asks for a pause pauses the player and remembers it, so a call
-/// that ends hands the music back; a pause the user made before or during the
-/// interruption is never undone. Unplugging headphones pauses.
+/// loss that asks for a pause pauses the player at once (no fade-out) and, when
+/// the player was playing, remembers it, so a call that ends hands the music
+/// back; a pause the user made before or during the interruption is never
+/// undone. Unplugging headphones pauses at once too.
 class AndroidMediaControls implements MediaControls {
   AndroidMediaControls(
     this._handler,
@@ -28,7 +29,9 @@ class AndroidMediaControls implements MediaControls {
     this.stillClockWhileLoading = false,
   }) {
     _subs.add(_session.interruptions.listen(_onInterruption));
-    _subs.add(_session.becomingNoisy.listen((_) => _post(const Pause())));
+    _subs.add(
+      _session.becomingNoisy.listen((_) => _post(const Pause(immediate: true))),
+    );
   }
 
   final AndroidMediaHandler _handler;
@@ -60,10 +63,11 @@ class AndroidMediaControls implements MediaControls {
     if (event.begin) {
       // A duck lowers the volume for a moment; the system does it for us.
       if (event.type == AudioInterruptionType.duck) return;
-      if (_wasPlaying) {
-        _resumeAfterInterruption = true;
-        _post(const Pause());
-      }
+      // Posted whenever something has played, not only while `_wasPlaying`
+      // says so: that flag lags the player by up to 150 ms, and a fading
+      // pause must still be cut short. It only decides about resuming.
+      if (_state?.started ?? false) _post(const Pause(immediate: true));
+      if (_wasPlaying) _resumeAfterInterruption = true;
     } else {
       final resume =
           _resumeAfterInterruption && event.type == AudioInterruptionType.pause;

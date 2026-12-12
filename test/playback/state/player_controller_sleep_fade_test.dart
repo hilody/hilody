@@ -277,6 +277,7 @@ void main() {
       'setVolume': (_) => h.c.setVolume(70),
       'toggleMute': (_) => h.c.toggleMute(),
       'changeVolumeBy': (_) => h.c.changeVolumeBy(-10),
+      'setOwnVolume': (_) => h.c.setOwnVolume(true),
       'setRepeat': (_) => h.c.setRepeat(RepeatMode.all),
       'cycleRepeat': (_) => h.c.cycleRepeat(),
       'setRepeatTimes': (_) => h.c.setRepeatTimes(2),
@@ -294,11 +295,14 @@ void main() {
       'sleepPause': (_) => h.c.sleepPause(),
     };
 
-    /// Commands of the sleep timer that leave a running fade alone.
+    /// Commands that leave a running fade alone: the sleep timer's own, and
+    /// the speed.
     final keeping = <String, Future<void> Function()>{
       'setSleepStopPolicy': () => h.c.setSleepStopPolicy(null),
       'sleepPolicyChanged': () => h.c.sleepPolicyChanged(),
       'fadeOutForSleep': () => h.c.fadeOutForSleep(ten),
+      'setSpeed': () => h.c.setSpeed(1.5),
+      'changeSpeedBy': () => h.c.changeSpeedBy(2),
     };
 
     /// `endSleepFade` ends the fade itself; the rest are not commands.
@@ -342,7 +346,7 @@ void main() {
       }
     });
 
-    test('the sleep commands that keep a fade leave it running', () async {
+    test('the commands that keep a fade leave it running', () async {
       for (final entry in keeping.entries) {
         await fadingWithToken();
         await entry.value();

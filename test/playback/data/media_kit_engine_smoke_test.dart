@@ -121,6 +121,39 @@ void main() {
     expect(await engine.get('replaygain-clip'), 'no');
   }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
 
+  test('speed and audio-pitch-correction read back and survive a load, a '
+      'next and a stop', () async {
+    final engine = await newEngine();
+    addTearDown(engine.dispose);
+    Future<double> speed() async => double.parse(await engine.get('speed'));
+    await engine.setSpeed(1.25);
+    await engine.load(m(1, 'a.wav'), next: m(2, 'b.wav'), play: true);
+    await engine.events
+        .firstWhere((e) => e is EngineLoaded)
+        .timeout(const Duration(seconds: 5));
+    expect(await speed(), 1.25);
+    expect(await engine.get('audio-pitch-correction'), 'yes');
+    // A load of another file.
+    await engine.load(m(3, 'b.wav'), play: true);
+    await engine.position
+        .firstWhere((p) => p > Duration.zero)
+        .timeout(const Duration(seconds: 5));
+    expect(await speed(), 1.25);
+    // A change while playing, then the gapless advance.
+    await engine.setSpeed(2);
+    expect(await speed(), 2.0);
+    await engine.load(m(1, 'a.wav'), next: m(2, 'b.wav'), play: true);
+    await engine.seek(const Duration(milliseconds: 2400));
+    await engine.events
+        .firstWhere((e) => e is EngineAdvanced)
+        .timeout(const Duration(seconds: 5));
+    expect(await speed(), 2.0);
+    await engine.stop();
+    expect(await speed(), 2.0);
+    await engine.setSpeed(0.5);
+    expect(await speed(), 0.5);
+  }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
+
   test('a reload while playing does not fail', () async {
     final engine = await newEngine();
     addTearDown(engine.dispose);
@@ -623,6 +656,23 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       scan(Directory.systemTemp, 0);
       note('case 6: scanned $scanned temp files created since the group began');
       expect(leaks, isEmpty);
+    }, skip: _enabled ? false : skipMsg);
+
+    test('8. the speed survives a raw remote loadfile', () async {
+      final port = SmokeRemotePort();
+      final url = server.urlOf(newToken(), 'shape-of-you');
+      port.allow(url);
+      final rig = await newRig(port);
+      await rig.engine.setSpeed(1.5);
+      await rig.engine.load(remote(1, url), play: true);
+      await rig.rec.waitFor<EngineLoaded>((e) => e.token.entryId == 1);
+      expect(double.parse(await rig.engine.get('speed')), 1.5);
+      expect(await rig.engine.get('audio-pitch-correction'), 'yes');
+      // A second remote open replaces the first: still the same speed.
+      await rig.engine.load(remote(2, url), play: true);
+      await rig.rec.waitFor<EngineLoaded>((e) => e.token.entryId == 2);
+      expect(double.parse(await rig.engine.get('speed')), 1.5);
+      expect(rig.rec.of<EngineFailed>(), isEmpty);
     }, skip: _enabled ? false : skipMsg);
 
     test('7. mpv cache numbers for a loopback stream', () async {

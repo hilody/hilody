@@ -1,9 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/platform/state/system_audio_provider.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../playback/support/controller_harness.dart';
+import '../../support/fake_system_audio.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/settings_host.dart';
 
@@ -32,7 +36,7 @@ void main() {
   Future<SettingsHarness> open(WidgetTester tester, {Size size = tall}) =>
       pumpSettings(tester, location: SettingsPaths.playback, size: size);
 
-  testWidgets('shows the three blocks; some play rows are soon', (
+  testWidgets('shows the three blocks; gapless and crossfade are soon', (
     tester,
   ) async {
     await open(tester);
@@ -51,8 +55,8 @@ void main() {
     }
     // Output device is desktop only.
     expect(find.text('Output device'), findsNothing);
-    // Gapless, fade in, fade out, crossfade.
-    expect(find.text('Coming soon'), findsNWidgets(4));
+    // Gapless and crossfade.
+    expect(find.text('Coming soon'), findsNWidgets(2));
   });
 
   testWidgets('dependent sound rows are hidden while ReplayGain is off', (
@@ -74,7 +78,7 @@ void main() {
   ) async {
     await open(tester, size: const Size(1400, 1800));
     expect(find.text('Output device'), findsOneWidget);
-    expect(find.text('Coming soon'), findsNWidgets(5));
+    expect(find.text('Coming soon'), findsNWidgets(3));
   });
 
   group('ReplayGain', () {
@@ -156,6 +160,114 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.store.read('playback.replay_gain_prevent_clipping'), false);
       expect(clippingRow(tester).value, isFalse);
+    });
+  });
+
+  group('Fades', () {
+    String? valueOf(WidgetTester tester, String title) {
+      final row = tester.widget<SetupValueRow>(
+        find.ancestor(
+          of: find.text(title),
+          matching: find.byType(SetupValueRow),
+        ),
+      );
+      return (row.value as Text).data;
+    }
+
+    for (final (name, size) in [
+      ('mobile', const Size(400, 1800)),
+      ('desktop', const Size(1400, 1800)),
+    ]) {
+      testWidgets('both rows are live and Off by default, $name', (
+        tester,
+      ) async {
+        await open(tester, size: size);
+        for (final title in ['Fade in when playing', 'Fade out when pausing']) {
+          expect(valueOf(tester, title), 'Off', reason: title);
+          expect(
+            tester
+                .widget<SetupValueRow>(
+                  find.ancestor(
+                    of: find.text(title),
+                    matching: find.byType(SetupValueRow),
+                  ),
+                )
+                .enabled,
+            isTrue,
+            reason: title,
+          );
+        }
+      });
+    }
+
+    testWidgets('the fade-in slider steps through the lengths and saves', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await tester.tap(find.text('Fade in when playing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
+      expect(bySliderValue('Off'), findsOneWidget);
+      for (final (ms, label) in [
+        (100, '100 ms'),
+        (200, '200 ms'),
+        (300, '300 ms'),
+        (500, '500 ms'),
+        (1000, '1 second'),
+      ]) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(bySliderValue(label), findsOneWidget, reason: label);
+        expect(h.store.read('playback.fade_in_ms'), ms);
+        expect(valueOf(tester, 'Fade in when playing'), label);
+      }
+      // The other row is untouched.
+      expect(valueOf(tester, 'Fade out when pausing'), 'Off');
+      expect(h.store.read('playback.fade_out_ms'), isNull);
+    });
+
+    testWidgets('the fade-out slider writes its own key', (tester) async {
+      final h = await open(tester);
+      await tester.tap(find.text('Fade out when pausing'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_out_ms'), 1000);
+      expect(valueOf(tester, 'Fade out when pausing'), '1 second');
+      expect(h.store.read('playback.fade_in_ms'), isNull);
+
+      // Back to Off.
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_out_ms'), 0);
+      expect(valueOf(tester, 'Fade out when pausing'), 'Off');
+    });
+
+    testWidgets('dragging a fade slider saves once the user lets go', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await tester.tap(find.text('Fade in when playing'));
+      await tester.pumpAndSettle();
+      final slider = find.byType(Slider);
+      final drag = await tester.startGesture(tester.getCenter(slider));
+      await drag.moveTo(tester.getRect(slider).centerRight);
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_in_ms'), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_in_ms'), 1000);
+    });
+
+    testWidgets('a stored length off the presets shows the nearest one', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await h.store.write('playback.fade_in_ms', 450);
+      await h.store.write('playback.fade_out_ms', 'x');
+      await tester.pumpAndSettle();
+      expect(valueOf(tester, 'Fade in when playing'), '500 ms');
+      expect(valueOf(tester, 'Fade out when pausing'), 'Off');
     });
   });
 
@@ -261,6 +373,118 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.store.read('playback.history_enabled'), true);
       expect(_row(tester).enabled, isTrue);
+    });
+  });
+
+  group('Own volume', () {
+    const title = "Hilody's own volume";
+
+    KSwitchRow ownRow(WidgetTester tester) => tester.widget<KSwitchRow>(
+      find.ancestor(of: find.text(title), matching: find.byType(KSwitchRow)),
+    );
+
+    testWidgets('absent where the system has no volume of its own', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text(title), findsNothing);
+      await open(tester, size: const Size(1400, 1800));
+      expect(find.text(title), findsNothing);
+    });
+
+    for (final (name, size) in [
+      ('mobile', const Size(400, 1800)),
+      ('desktop', const Size(1400, 1800)),
+    ]) {
+      testWidgets('first row of the sound block with its line, $name', (
+        tester,
+      ) async {
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.playback,
+          size: size,
+          overrides: [systemAudioProvider.overrideWithValue(FakeSystemAudio())],
+        );
+        expect(find.text(title), findsOneWidget);
+        expect(
+          find.text(
+            'Finer control, and other apps\' volume stays as it is. The '
+            "phone's volume buttons still change the system volume.",
+          ),
+          findsOneWidget,
+        );
+        expect(find.byIcon(KIcons.ownVolume), findsOneWidget);
+        expect(ownRow(tester).value, isFalse);
+        double top(String text) => tester.getTopLeft(find.text(text)).dy;
+        expect(top('Sound'), lessThan(top(title)));
+        expect(top(title), lessThan(top('ReplayGain')));
+        if (size.width > 1000) {
+          expect(top(title), lessThan(top('Output device')));
+        }
+        expect(
+          find.text('Coming soon'),
+          findsNWidgets(size.width > 1000 ? 3 : 2),
+        );
+      });
+    }
+
+    testWidgets('the switch sets the setting and the engine level follows', (
+      tester,
+    ) async {
+      final h = (await tester.runAsync(
+        () => Harness.create(systemVolume: true),
+      ))!;
+      addTearDown(() => tester.runAsync(h.close));
+      await tester.runAsync(() async {
+        await h.play();
+        await h.c.setVolume(40);
+        await h.settle();
+      });
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.playback,
+        size: const Size(400, 1800),
+        store: h.settings,
+        overrides: [
+          systemAudioProvider.overrideWithValue(FakeSystemAudio()),
+          playerControllerProvider.overrideWithValue(h.c),
+        ],
+      );
+      List<String> volumes() =>
+          h.engine.commands.where((c) => c.startsWith('volume:')).toList();
+      h.engine.commands.clear();
+      await tester.runAsync(() async {
+        await tester.tap(find.text(title));
+        await h.settle();
+      });
+      await tester.pumpAndSettle();
+      expect(h.settings.read('playback.own_volume'), isTrue);
+      expect(volumes(), ['volume:40'], reason: 'the own level is back on');
+      expect(ownRow(tester).value, isTrue);
+      await tester.runAsync(() async {
+        await tester.tap(find.text(title));
+        await h.settle();
+      });
+      await tester.pumpAndSettle();
+      expect(h.settings.read('playback.own_volume'), isFalse);
+      expect(volumes().last, 'volume:100', reason: 'the system level rules');
+      expect(ownRow(tester).value, isFalse);
+    });
+
+    testWidgets('building the page creates no player', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.playback,
+        size: const Size(400, 1800),
+        overrides: [
+          systemAudioProvider.overrideWithValue(FakeSystemAudio()),
+          playerControllerProvider.overrideWith(
+            (ref) => throw StateError('the player must not be created'),
+          ),
+        ],
+      );
+      expect(find.text(title), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

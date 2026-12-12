@@ -5,18 +5,16 @@ const _fadeTick = Duration(milliseconds: 50);
 
 /// The sleep fade-out: a ramp of the engine volume to silence that leaves the
 /// play state alone. The ramp is the controller's `_gain` (1 = the user's
-/// volume, 0 = silent); the engine gets `_volume * _gain`, and the user's
-/// volume setting is never written by it.
+/// volume, 0 = silent); the engine gets the level of `_outVolume`, and the
+/// user's volume setting is never written by it.
 ///
 /// Every step runs as a task of the command chain, so it stays in order with
-/// the commands. Any other command ends the fade (see `_cmd`) by bumping
+/// the commands. A command other than the sleep and speed ones ends the fade
+/// (see `_cmd`) by bumping
 /// `_fadeGen`, which makes every step still queued drop itself.
 extension _SleepFade on PlayerController {
   /// A ramp is running, or it ended and left the engine silent.
   bool get _fadeActive => _fadeTimer != null || _gain < 1;
-
-  /// What the engine gets: the user's volume under the ramp.
-  double get _outVolume => _volume * _gain;
 
   /// Runs a sleep command: a no-op after [dispose], and a failure is logged
   /// and swallowed, so the sleep timer never sees an error.
@@ -85,6 +83,7 @@ extension _SleepFade on PlayerController {
   void _endFadeDeferred() {
     if (!_fadeActive) return;
     _cancelRamp();
+    _sleepGainEnded = _gain;
     _gain = 1;
     _restoreVolumePending = true;
   }
@@ -114,6 +113,7 @@ extension _SleepFade on PlayerController {
       }
     }
     _restoreVolumePending = false;
+    _sleepGainEnded = 1;
   }
 
   /// [_restoreVolume] for a command that has no reconcile after it. While a

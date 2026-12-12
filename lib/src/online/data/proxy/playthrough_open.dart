@@ -3,9 +3,11 @@ import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../domain/contract/stream_answer.dart' show StreamContainer;
 import '../run/streaming_run_client.dart';
+import 'hls/hls_adopt.dart';
 import 'hls/hls_play_open.dart';
 import 'hls/hls_timing.dart';
 import 'install_view.dart';
+import 'network_wake.dart';
 import 'answer_validity.dart';
 import 'open_retry.dart';
 import 'playthrough.dart';
@@ -32,6 +34,7 @@ Future<OpenOutcome> openPlaythrough(
   required ProxyLimits limits,
   required OpenClock clock,
   required Duration Function() left,
+  NetworkWake? wake,
   bool urgent = true,
   void Function()? beforeUrgent,
 }) async {
@@ -48,6 +51,7 @@ Future<OpenOutcome> openPlaythrough(
       limits: limits,
       clock: clock,
       left: left,
+      wake: wake,
       fresh: fresh,
       urgent: urgent,
       beforeUrgent: beforeUrgent,
@@ -64,6 +68,7 @@ Future<OpenOutcome> _openOnce(
   required ProxyLimits limits,
   required OpenClock clock,
   required Duration Function() left,
+  required NetworkWake? wake,
   required bool fresh,
   required bool urgent,
   required void Function()? beforeUrgent,
@@ -95,16 +100,38 @@ Future<OpenOutcome> _openOnce(
   }
   if (p.token.isCancelled) return _cancelled;
   p.answer = stream.answer;
+  // The segment fetch the open of an HLS stream starts reads this.
+  p.answerGen = 1;
+  // The refresh exists once the open succeeded: the early renewal and the
+  // reaction to a 403 both start from the answer the open used.
+  void arm(RefreshAdopt adopt) {
+    p.validUntil = validUntil(stream.answer, clock.now(), limits.expiryMargin);
+    p.refresh = StreamRefresh(
+      p,
+      runs: runs,
+      installs: installs,
+      clock: clock,
+      limits: limits,
+      adopt: adopt,
+      beforeUrgent: beforeUrgent,
+    );
+  }
+
   if (stream.answer.container == StreamContainer.hls) {
     logHlsTiming('resolve', resolveTimer.elapsedMilliseconds);
-    return openHlsPlaythrough(
+    final out = await openHlsPlaythrough(
       p,
       view,
+      installs: installs,
       http: http,
       limits: limits,
       clock: clock,
       left: left,
     );
+    if (out is OpenDone) {
+      arm(adoptHls(p, client: http, limits: limits, clock: clock, wake: wake));
+    }
+    return out;
   }
   final origin = UpstreamTarget(stream.answer.url, stream.answer.headers);
   final chunk = await openChunk(
@@ -131,23 +158,7 @@ Future<OpenOutcome> _openOnce(
   try {
     if (p.token.isCancelled) return _cancelled;
     final out = await sniffPlaythrough(p, view, open, limits, left);
-    if (out is OpenDone) {
-      p.answerGen = 1;
-      p.validUntil = validUntil(
-        stream.answer,
-        clock.now(),
-        limits.expiryMargin,
-      );
-      p.refresh = StreamRefresh(
-        p,
-        runs: runs,
-        installs: installs,
-        clock: clock,
-        limits: limits,
-        adopt: adoptProgressive(p, view.name),
-        beforeUrgent: beforeUrgent,
-      );
-    }
+    if (out is OpenDone) arm(adoptProgressive(p));
     return out;
   } finally {
     await open.handle.close();

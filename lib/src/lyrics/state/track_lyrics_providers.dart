@@ -27,6 +27,7 @@ import 'online/lyrics_sources_provider.dart';
 import 'online/online_lookup_providers.dart';
 import 'online/playback_started_provider.dart';
 import 'online/playing_source_provider.dart';
+import 'online/search_once_provider.dart';
 
 export 'lyrics_facts_provider.dart';
 
@@ -100,6 +101,17 @@ final trackLyricsProvider = Provider.family<TrackLyrics, TrackId>(
   isAutoDispose: true,
 );
 
+/// "Thử lại" for the playing track: lifts the wait of every source and looks
+/// the track up again. A track that found every source still waiting has no
+/// job and no recorded end to drop, and its state only reads the waits, so it
+/// is recomputed here.
+final lyricsRetryProvider = Provider<void Function(TrackId)>(
+  (ref) => (id) {
+    ref.read(onlineLookupsProvider).retryAll();
+    ref.invalidate(trackLyricsProvider(id));
+  },
+);
+
 /// The body of [trackLyricsProvider] and `storedTrackLyricsProvider`. With
 /// [lookup] false nothing is ever started: no lookup driver is watched, no
 /// retry timer is armed and the playing track is not special, so the result is
@@ -168,6 +180,12 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
           removed: keepsRemoved ? removedOwn : null,
         )
       : const <LyricsSource>[];
+  // The user may ask for one song while the automatic search is off. The
+  // stored view starts nothing, so it does not know about that.
+  final autoOn =
+      ref.watch(lyricsAutoSearchProvider) ||
+      (lookup &&
+          ref.watch(lyricsSearchOnceProvider.select((s) => s.contains(id))));
   final resolution = resolveTrackLyrics(
     choice: f == null
         ? null
@@ -180,7 +198,7 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     local: pick.shown,
     cache: [...?cache.value, ...?ownCache?.value],
     sources: sourceList,
-    autoOn: ref.watch(lyricsAutoSearchProvider),
+    autoOn: autoOn,
     autoSearchable: target?.searchable ?? false,
     now: now,
     started: started,

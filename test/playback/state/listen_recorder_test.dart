@@ -48,6 +48,7 @@ void main() {
       int pos, {
       bool playing = true,
       int length = 100,
+      double speed = 1,
     }) => ListenObservation(
       token: token(gen),
       trackId: track,
@@ -55,6 +56,7 @@ void main() {
       position: secs(pos),
       length: secs(length),
       playing: playing,
+      speed: speed,
     );
 
     /// One observation per second from [from] to [to] of load [gen].
@@ -71,6 +73,44 @@ void main() {
           in await db.customSelect('SELECT * FROM play_log ORDER BY id').get())
         r.data,
     ];
+
+    /// A song of 100 s heard at [speed] up to [to] s of the song, one
+    /// observation per clock second.
+    Future<void> heardAt(double speed, int to) async {
+      // A tick every 4 clock seconds: 8 s of song at 2×, beyond the slack.
+      for (var clock = 0; clock * speed <= to; clock += 4) {
+        mono = secs(clock);
+        now = 1000 + clock * 1000;
+        rec.observe(obs(1, (clock * speed).round(), speed: speed));
+      }
+      await rec.flush();
+    }
+
+    for (final speed in [0.5, 1.0, 2.0]) {
+      test('a song heard to 60 % counts the same at $speed×', () async {
+        await heardAt(speed, 60);
+        final r = await rows();
+        expect(r, hasLength(1));
+        expect(r.single['listened_ms'], inInclusiveRange(52000, 60000));
+      });
+    }
+
+    test('below the threshold at 2× is still no row', () async {
+      await heardAt(2, 40);
+      expect(await rows(), isEmpty);
+    });
+
+    test('a seek at 2× is still not counted', () async {
+      for (var clock = 0; clock <= 10; clock++) {
+        mono = secs(clock);
+        rec.observe(obs(1, clock * 2, speed: 2));
+      }
+      // A jump of 60 s of song in one second of clock.
+      mono = secs(11);
+      rec.observe(obs(1, 80, speed: 2));
+      await rec.flush();
+      expect(await rows(), isEmpty, reason: '20 s + 2 s heard, not 82 s');
+    });
 
     test('no row below the threshold', () async {
       run(1, 0, 49);
@@ -130,6 +170,7 @@ void main() {
           position: Duration.zero,
           length: secs(100),
           playing: true,
+          speed: 1,
         ),
       );
       await rec.flush();
@@ -235,6 +276,7 @@ void main() {
                 position: Duration(milliseconds: ms),
                 length: secs(100),
                 playing: true,
+                speed: 1,
               ),
             );
           }

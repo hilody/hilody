@@ -39,6 +39,29 @@ void main() {
       );
     });
 
+    test(
+      'song_speeds.speed_pct accepts 50 and 200, rejects 49 and 201',
+      () async {
+        final id = await addTrack(db, sourceId, locator: 'sp.flac');
+        for (final v in [50, 200]) {
+          await db.customStatement(
+            'INSERT OR REPLACE INTO song_speeds (track_id, speed_pct, updated_at) VALUES (?, ?, 1)',
+            [id, v],
+          );
+        }
+        for (final v in [49, 201]) {
+          await expectLater(
+            db.customStatement(
+              'INSERT OR REPLACE INTO song_speeds (track_id, speed_pct, updated_at) VALUES (?, ?, 1)',
+              [id, v],
+            ),
+            throwsConstraint('CHECK constraint failed'),
+            reason: '$v',
+          );
+        }
+      },
+    );
+
     test('language_detected accepts 0 and 1, rejects 2', () async {
       final id = await addTrack(db, sourceId, locator: 'a.flac');
       for (final v in [0, 1]) {

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +65,7 @@ String? _drawn(WidgetTester tester) {
 }
 
 void main() {
+  tappableTests();
   testWidgets('draws the longest candidate when all fits', (tester) async {
     await tester.pumpWidget(_row());
     expect(_drawn(tester), _full);
@@ -182,6 +184,108 @@ void main() {
       await tester.pumpWidget(row(width: width, bold: true));
       expect(find.text(_full), findsNothing);
       expect(find.text(_noRate), findsOneWidget);
+    });
+  });
+}
+
+Widget _tappable({
+  List<String> details = _lines,
+  VoidCallback? onDetails,
+  double tail = 8,
+  double scale = 1,
+}) => host(
+  Align(
+    alignment: Alignment.topLeft,
+    child: SizedBox(
+      width: 700,
+      child: KTimeRow(
+        start: const Text('0:12', key: Key('start')),
+        end: const Text('3:45', key: Key('end')),
+        details: details,
+        onDetails: onDetails,
+        detailsActionLabel: 'Open song info',
+        tail: tail,
+      ),
+    ),
+  ),
+  textScale: scale,
+);
+
+void tappableTests() {
+  group('tappable middle', () {
+    testWidgets('tail is reserved with or without a format or a tap', (
+      tester,
+    ) async {
+      double heightOf(Widget w) {
+        return tester.getSize(find.byType(KTimeRow)).height;
+      }
+
+      await tester.pumpWidget(_tappable(onDetails: () {}));
+      final tappable = heightOf(const SizedBox());
+      expect(tappable, 24);
+      await tester.pumpWidget(_tappable());
+      expect(heightOf(const SizedBox()), tappable);
+      await tester.pumpWidget(_tappable(details: const [], onDetails: () {}));
+      expect(heightOf(const SizedBox()), tappable);
+      await tester.pumpWidget(_tappable(scale: 2, onDetails: () {}));
+      expect(heightOf(const SizedBox()), 40);
+    });
+
+    testWidgets('a tap on the middle, also in the tail, acts; times do not', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(_tappable(onDetails: () => taps++));
+      final fmt = tester.getRect(find.text(_full));
+      await tester.tapAt(fmt.center);
+      expect(taps, 1);
+      await tester.tapAt(Offset(fmt.center.dx, fmt.bottom + 6));
+      expect(taps, 2);
+      await tester.tap(find.byKey(const Key('start')));
+      await tester.tap(find.byKey(const Key('end')));
+      expect(taps, 2);
+    });
+
+    testWidgets('an empty format is not tappable', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        _tappable(details: const [], onDetails: () => taps++),
+      );
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(KTimeRow)) + const Offset(350, 8),
+      );
+      expect(taps, 0);
+    });
+
+    testWidgets('one button named with the format and the action', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_tappable(onDetails: () {}));
+      expect(find.bySemanticsLabel('$_full Open song info'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('pressing shows 60 % opacity', (tester) async {
+      await tester.pumpWidget(_tappable(onDetails: () {}));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(_full)),
+      );
+      await tester.pump();
+      final opacity = tester.widget<Opacity>(
+        find.ancestor(of: find.text(_full), matching: find.byType(Opacity)),
+      );
+      expect(opacity.opacity, 0.6);
+      await gesture.up();
+    });
+
+    testWidgets('Enter on the focused middle acts', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(_tappable(onDetails: () => taps++));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(taps, 1);
     });
   });
 }

@@ -89,22 +89,30 @@ class QueueView {
 }
 
 /// The transport state the system media controls follow: what the user asked
-/// for (play, pause, stop) and the volume. Playing and paused look the same
-/// in `NowPlaying` for a stop, so this tells them apart.
+/// for (play, pause, stop), the volume and the speed. Playing and paused look the
+/// same in `NowPlaying` for a stop, so this tells them apart.
 class TransportView {
-  const TransportView({this.intent = PlayIntent.paused, this.volume = 100});
+  const TransportView({
+    this.intent = PlayIntent.paused,
+    this.volume = 100,
+    this.speed = 1,
+  });
 
   final PlayIntent intent;
 
   /// 0-100.
   final int volume;
 
+  /// Playback speed, 0.5..2.
+  final double speed;
+
   @override
   bool operator ==(Object other) =>
       other is TransportView &&
       other.intent == intent &&
-      other.volume == volume;
+      other.volume == volume &&
+      other.speed == speed;
 
   @override
-  int get hashCode => Object.hash(intent, volume);
+  int get hashCode => Object.hash(intent, volume, speed);
 }

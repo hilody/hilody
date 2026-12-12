@@ -51,6 +51,7 @@ void main() {
             installId: rig.w.installId,
             sourceName: 'Test',
           ),
+          gen: 1,
         );
       },
       rig.w.limits,

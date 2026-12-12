@@ -14,15 +14,18 @@ class LibraryCounts {
 }
 
 /// SQL select list (no `SELECT`, no trailing comma) of the visible library
-/// counts `tracks`, `albums` and `artists`: present tracks, distinct albums
+/// counts `tracks`, `albums` and `artists`: visible tracks (`lib = 1`), distinct albums
 /// (album artist key and album title key both set; the Albums tab groups the
 /// same way) and distinct artists of those tracks (the Artists tab's rows).
 /// Shared by the scan summary and the library overview so both count alike.
+/// The albums are counted from the visible songs in table order: walking the
+/// album key index instead jumps to another page for every song of an album
+/// that is spread over the table.
 String visibleCountsSelect() {
   final visible = visibleTrackWhere('t');
   return '(SELECT COUNT(*) FROM tracks t WHERE $visible) AS tracks, '
       '(SELECT COUNT(*) FROM (SELECT DISTINCT t.album_artist_key, '
-      't.album_title_key FROM tracks t WHERE $visible '
+      't.album_title_key FROM tracks t INDEXED BY tracks_visible WHERE $visible '
       'AND t.album_artist_key IS NOT NULL '
       'AND t.album_title_key IS NOT NULL)) AS albums, '
       '(SELECT COUNT(DISTINCT a.artist_key) FROM track_artists a '

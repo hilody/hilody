@@ -25,11 +25,12 @@ class SilentAudioEngine implements AudioEngine {
   bool _isPlaying = false;
   bool _disposed = false;
   Timer? _timer;
+  double _speed = 1;
 
   void _setPlaying(bool v) {
     _isPlaying = v;
     _timer?.cancel();
-    _timer = v ? Timer.periodic(tick, (_) => _advance(tick)) : null;
+    _timer = v ? Timer.periodic(tick, (_) => _advance(tick * _speed)) : null;
     if (!_playing.isClosed) _playing.add(v);
     // Nothing is opened slowly here: it sounds exactly while it plays.
     if (v != _isSounding) {
@@ -118,6 +119,11 @@ class SilentAudioEngine implements AudioEngine {
 
   @override
   Future<void> setVolume(double volume0to100) async {}
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    if (!_disposed) _speed = speed;
+  }
 
   @override
   Stream<EngineEvent> get events => _events.stream;

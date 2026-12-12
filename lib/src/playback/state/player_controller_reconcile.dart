@@ -8,6 +8,9 @@ extension _Reconcile on PlayerController {
     try {
       await _reconcile();
       await _restoreVolume();
+      // A fade-out the reconcile did not need (nothing played) is not kept
+      // for a later, unrelated pause.
+      _fadeOutAsked = false;
     } on Object catch (e, st) {
       _log.warning('reconcile failed: $e', e, st);
       // A pause that failed is tried again by the next reconcile, which then
@@ -23,6 +26,7 @@ extension _Reconcile on PlayerController {
   /// [releaseFocus] false keeps the audio focus (a pause that stopped a
   /// load): releasing it would drop the resume after a phone call.
   Future<void> _halt({bool releaseFocus = true}) async {
+    await _settleForStop();
     _stopLoadOf = null;
     final engine = _engine;
     _startAt = _position;
@@ -79,6 +83,7 @@ extension _Reconcile on PlayerController {
               !_loadedOk ||
               _forceReload ||
               !_enginePlaying ||
+              _jumpPending ||
               _cutChecking) {
             return;
           }
@@ -88,6 +93,7 @@ extension _Reconcile on PlayerController {
           final seekPending = _seekTarget != null;
           final moved = p > _progressPos;
           if (_staleAfterSeek(p)) return;
+          if (_jumpedAhead(p)) return _checkJump();
           _position = p;
           if (p > _furthest) _furthest = p;
           _noteProgress(p);
@@ -105,6 +111,17 @@ extension _Reconcile on PlayerController {
       _subs.add(engine.sounding.listen(_setSounding));
     });
     unawaited(engine.setVolume(_outVolume));
+    // Right after the volume: the engine runs its calls in order, so this
+    // lands before the first load.
+    unawaited(
+      engine
+          .setSpeed(_speed)
+          .then<void>(
+            (_) {},
+            onError: (Object e) =>
+                _log.warning('speed failed: ${e.runtimeType}'),
+          ),
+    );
     return engine;
   }
 
@@ -126,10 +143,12 @@ extension _Reconcile on PlayerController {
 
   Future<void> _reconcile() async {
     if (_queue.current == null || _queue.items.isEmpty) {
+      await _settleForStop();
       if (_loaded != null || _engine != null) await _halt();
       return;
     }
     if (_intent == PlayIntent.stopped) {
+      await _settleForStop();
       if (_loaded != null) await _halt();
       return;
     }
@@ -205,6 +224,8 @@ extension _Reconcile on PlayerController {
       if (play && !await _activateFocus()) {
         _intent = PlayIntent.paused;
         _notice(const FocusDenied());
+        // The old song stays at its level until it is stopped or replaced.
+        await _settleForStop();
         play = false;
         if (playable is RemoteStream) {
           // A remote entry opens only on a play intent: keep it unopened.
@@ -213,6 +234,12 @@ extension _Reconcile on PlayerController {
           if (_loaded != null) await _halt();
           return;
         }
+      }
+      // The new load ends only the fade of the old file (the fade-in this
+      // same Play armed stays), after the focus answered: until then the old
+      // song goes on at its own level.
+      if (_playFade != _PlayFade.off && _playFade != _PlayFade.armed) {
+        await _settlePlayFade();
       }
       _generation++;
       _handoff++;
@@ -252,6 +279,13 @@ extension _Reconcile on PlayerController {
       final currentMedia = _mediaOf(token, playable);
       _pruneRemote();
       _startStallWatch();
+      // A load that starts paused fades nothing in; a playing one starts at
+      // level 0 and the ramp follows the first sound.
+      if (play && _playFade == _PlayFade.armed) {
+        await _enterWaiting(engine);
+      } else {
+        _disarmPlayFade();
+      }
       await engine.load(
         currentMedia,
         next: nextMedia,
@@ -264,6 +298,9 @@ extension _Reconcile on PlayerController {
     // Same entry: hand a different next, or flip play/pause. A remote next
     // is handed over only once the focus is granted.
     final wantPlay = _intent == PlayIntent.playing;
+    // The engine already plays this entry, or nobody wants it to: there is
+    // nothing to fade in.
+    if (_enginePlaying || !wantPlay) _disarmPlayFade();
     bool? granted;
     if (wantPlay && !_enginePlaying && nextEntry?.media is RemoteStream) {
       granted = await _activateFocus();
@@ -294,20 +331,15 @@ extension _Reconcile on PlayerController {
         _enginePlaying = true;
         _resetProgress();
         _startStallWatch();
+        if (_playFade == _PlayFade.armed) await _enterWaiting(engine);
         await engine.play();
       } else {
         _intent = PlayIntent.paused;
         _notice(const FocusDenied());
+        await _settlePlayFade();
       }
     } else if (!wantPlay && _enginePlaying) {
-      _enginePlaying = false;
-      try {
-        await engine.pause();
-      } on Object {
-        // Still playing as far as the engine is concerned: retried later.
-        _enginePlaying = true;
-        rethrow;
-      }
+      await _pauseEngine(engine);
     }
   }
 

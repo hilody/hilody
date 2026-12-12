@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/platform/domain/setting.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru/src/playback/domain/fade_lengths.dart';
 import 'package:kanaru/src/playback/domain/playback_settings.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/domain/replay_gain.dart';
@@ -99,6 +100,46 @@ void main() {
       expect(c.read(volumeSettingProvider), 100);
     },
   );
+
+  group('fade and own-volume settings', () {
+    test('keys and defaults: Off, own level off', () {
+      expect(fadeInMsSetting.key, 'playback.fade_in_ms');
+      expect(fadeOutMsSetting.key, 'playback.fade_out_ms');
+      expect(ownVolumeSetting.key, 'playback.own_volume');
+      expect(fadeInMsSetting.defaultValue, 0);
+      expect(fadeOutMsSetting.defaultValue, 0);
+      expect(ownVolumeSetting.defaultValue, isFalse);
+    });
+
+    test('the presets are Off, 100, 200, 300, 500 ms and 1 second', () {
+      expect(fadeLengthPresets, [0, 100, 200, 300, 500, 1000]);
+      for (final ms in fadeLengthPresets) {
+        expect(roundTrip(fadeInMsSetting, ms), ms);
+        expect(roundTrip(fadeOutMsSetting, ms), ms);
+      }
+      expect(roundTrip(ownVolumeSetting, true), isTrue);
+    });
+
+    test('an unknown length snaps to the nearest preset on decode', () {
+      expect(fadeInMsSetting.decode(140), 100);
+      expect(fadeInMsSetting.decode(160), 200);
+      expect(fadeInMsSetting.decode(450), 500);
+      expect(fadeOutMsSetting.decode(9999), 1000);
+      expect(fadeOutMsSetting.decode(-5), 0);
+      // A tie goes to the shorter fade.
+      expect(snapFadeLength(400), 300);
+      expect(fadeInMsSetting.decode(1000.0), 1000);
+    });
+
+    test('bad json throws, so the default is used', () {
+      expect(() => fadeInMsSetting.decode('fast'), throwsFormatException);
+      expect(() => fadeOutMsSetting.decode(null), throwsFormatException);
+      expect(() => ownVolumeSetting.decode(1), throwsFormatException);
+      final store = MemorySettingsStore();
+      store.write('playback.fade_in_ms', 'fast');
+      expect(readSetting(store, fadeInMsSetting), 0);
+    });
+  });
 
   group('replay gain settings', () {
     test('keys and defaults', () {

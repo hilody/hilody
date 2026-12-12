@@ -737,4 +737,89 @@ void main() {
     );
     handle.dispose();
   });
+
+  group('menu open and close callbacks', () {
+    /// A button that counts its callbacks; [shown] false removes it.
+    Future<(UiHost, List<String>, ValueNotifier<bool>)> pumpCounting(
+      WidgetTester tester,
+    ) async {
+      final calls = <String>[];
+      final shown = ValueNotifier(true);
+      final host = await pumpWithPlayer(
+        tester,
+        ValueListenableBuilder<bool>(
+          valueListenable: shown,
+          builder: (_, on, _) => on
+              ? Align(
+                  alignment: Alignment.bottomCenter,
+                  child: RepeatButton(
+                    onMenuOpen: () => calls.add('open'),
+                    onMenuClose: () => calls.add('close'),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+        size: const Size(1280, 700),
+      );
+      addTearDown(shown.dispose);
+      return (host, calls, shown);
+    }
+
+    testWidgets('a tap steps and calls neither', (tester) async {
+      final (host, calls, _) = await pumpCounting(tester);
+      await host.tap(tester, find.byType(RepeatButton));
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('open once on a hold, close once on Esc', (tester) async {
+      final (host, calls, _) = await pumpCounting(tester);
+      await _open(host, tester);
+      expect(calls, ['open']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNothing);
+      expect(calls, ['open', 'close']);
+    });
+
+    testWidgets('a choice closes the menu and calls close once', (
+      tester,
+    ) async {
+      final (host, calls, _) = await pumpCounting(tester);
+      await _open(host, tester);
+      await host.tap(tester, find.text(_one));
+      await tester.pumpAndSettle();
+      expect(calls, ['open', 'close']);
+    });
+
+    testWidgets('a tap on the button while open closes it: one close', (
+      tester,
+    ) async {
+      final (host, calls, _) = await pumpCounting(tester);
+      await _open(host, tester);
+      await host.tap(tester, find.byType(RepeatButton));
+      await tester.pumpAndSettle();
+      expect(calls, ['open', 'close']);
+    });
+
+    testWidgets('the button leaving under an open menu calls close once', (
+      tester,
+    ) async {
+      final (host, calls, shown) = await pumpCounting(tester);
+      await _open(host, tester);
+      shown.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNothing);
+      expect(calls, ['open', 'close']);
+    });
+
+    testWidgets('open again after a close calls open again', (tester) async {
+      final (host, calls, _) = await pumpCounting(tester);
+      await _open(host, tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await _open(host, tester);
+      expect(calls, ['open', 'close', 'open']);
+    });
+  });
 }

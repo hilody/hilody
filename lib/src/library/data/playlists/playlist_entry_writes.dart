@@ -222,7 +222,22 @@ Future<int> undoRemovalWrite(
     updates: {db.playlistEntries},
     updateKind: UpdateKind.update,
   );
-  if (revived > 0) await touchPlaylist(db, playlistId, now);
+  if (revived > 0) {
+    await touchPlaylist(db, playlistId, now);
+    final tracks = await db
+        .customSelect(
+          'SELECT track_id FROM playlist_entries WHERE playlist_id = ? '
+          'AND uid IN $jsonEach AND deleted_at IS NULL',
+          variables: [
+            Variable.withInt(playlistId),
+            jsonList(removal.entryUids),
+          ],
+        )
+        .get();
+    await notifyLibraryEntry(db, playlistId, [
+      for (final r in tracks) r.read<int>('track_id'),
+    ]);
+  }
   return revived;
 }
 

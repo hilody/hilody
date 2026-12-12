@@ -26,7 +26,7 @@ import '../states/paged_play.dart';
 
 /// The "Trang có more" page: the whole section behind a plugin's `more`
 /// script, paged like the genre page (rows with a play bar, or a card grid),
-/// with pull-to-refresh and F5 / Ctrl+R. The call comes from the route.
+/// with pull-to-refresh and F5. The call comes from the route.
 class OnlineMorePage extends StatelessWidget {
   const OnlineMorePage({
     super.key,

@@ -15,8 +15,12 @@ import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/track_cover.dart';
 import '../favorite_button.dart';
-import 'now_playing_header.dart'
-    show nowPlayingHeaderHeight, nowPlayingHeaderTallHeight;
+
+/// Height of the lyrics screen header.
+const double _headerHeight = 56;
+
+/// Height from 200 % text on, so the title and artist lines fit.
+const double _headerTallHeight = 72;
 
 /// Header of the lyrics screen: `[⌄] · cover 40 · title / artist · [source]
 /// [Dịch] · [♥]`. The source button opens "Lời cho bài này" for the playing
@@ -37,7 +41,7 @@ class LyricsScreenHeader extends ConsumerWidget {
     final info = id == null ? null : ref.watch(trackInfoProvider(id)).value;
     final tall = MediaQuery.textScalerOf(context).scale(1) >= 2;
     return SizedBox(
-      height: tall ? nowPlayingHeaderTallHeight : nowPlayingHeaderHeight,
+      height: tall ? _headerTallHeight : _headerHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: KLayout.mobileHeaderEdge,

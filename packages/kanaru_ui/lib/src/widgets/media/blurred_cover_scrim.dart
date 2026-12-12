@@ -1,6 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
+
+import 'colour_contrast.dart';
 
 /// Opacity of the white line ink (second / third line) on the card.
 const blurredCoverLineAlpha = 0.85;
@@ -38,15 +38,10 @@ double blurredCoverScrimAlpha(
       white.withValues(alpha: blurredCoverLineAlpha),
       bg,
     );
-    if ([white, ...inks].every((c) => _contrast(c, bg) >= _minContrast) &&
-        _contrast(line, bg) >= _minContrast) {
+    if ([white, ...inks].every((c) => contrastRatio(c, bg) >= _minContrast) &&
+        contrastRatio(line, bg) >= _minContrast) {
       return alpha;
     }
   }
   return _maxAlpha;
-}
-
-double _contrast(Color a, Color b) {
-  final la = a.computeLuminance(), lb = b.computeLuminance();
-  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }

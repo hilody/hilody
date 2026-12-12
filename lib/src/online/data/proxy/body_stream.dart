@@ -28,8 +28,8 @@ final _log = Logger('online.proxy');
 ///
 /// [src] belongs to every body: its token is the body's cancel token (linked
 /// to the playthrough's, cancelled by [stop]) and it makes the refusals.
-/// Only [BodyPump] opens chunks through it, and recovers through [recover]
-/// inside the one silence [deadline] of the body.
+/// Both kinds of body recover through [recover] inside the one silence
+/// [deadline] of the body; only [BodyPump] opens chunks through [src].
 abstract class BodyStream with BodyPace {
   BodyStream(
     this.hub,
@@ -38,7 +38,8 @@ abstract class BodyStream with BodyPace {
     required this.end,
     this.onClosed,
   }) : _from = from,
-       _pos = from {
+       _pos = from,
+       _cutsAtStart = p.cuts {
     p.bodyStarted(from);
     deadline = SilenceDeadline(this);
     src = PumpSource(
@@ -58,6 +59,7 @@ abstract class BodyStream with BodyPace {
       gone: () => _stopped || p.ended,
       cut: cut,
       pos: () => _pos,
+      onExtra: () => grantExtraTry(),
     );
     _out = StreamController<List<int>>(
       onListen: () {
@@ -101,6 +103,10 @@ abstract class BodyStream with BodyPace {
   late final Timer _guard;
 
   final int _from;
+
+  /// [Playthrough.cuts] when this body started, or when it last began a
+  /// request that upstream then answered (see [reached]).
+  int _cutsAtStart;
   int _pos;
 
   /// The next byte offset to send.
@@ -113,6 +119,12 @@ abstract class BodyStream with BodyPace {
 
   Stream<List<int>> get stream => _out.stream;
 
+  /// A network event started an extra try: pay for it from a fresh part of
+  /// the budget. 4 = one request plus every redirect hop it may follow, so
+  /// the normal schedule keeps all the requests it had. The HLS body counts
+  /// its own budget and overrides this.
+  void grantExtraTry() => src.grant(1 + hub.limits.maxRedirects);
+
   /// Sends the body (through [send]) and returns when it is all sent or the
   /// source stopped; the caller closes the stream.
   Future<void> serve();
@@ -124,13 +136,25 @@ abstract class BodyStream with BodyPace {
   void emit(Uint8List piece) {
     _out.add(piece);
     _pos += piece.length;
-    // A body that started at or before an older cut and went past it: the
-    // song went on, so that cut is no longer the end of it.
+    // Clear rule: a cut record goes when a body sends past the cut point and
+    // upstream has answered a request that body began after the cut (its own
+    // start counts). Bytes an older body already held at the cut prove
+    // nothing, so they never clear it.
     final cutAt = p.cutAt;
-    if (cutAt != null && p.dead == null && _from <= cutAt && _pos > cutAt) {
+    if (cutAt != null &&
+        _cutsAtStart == p.cuts &&
+        p.dead == null &&
+        _from <= cutAt &&
+        _pos > cutAt) {
       p.cutAt = null;
       hub.memory.clearCut(p.url, p.seq);
     }
+  }
+
+  /// Upstream answered a request this body began when [cuts] cuts were
+  /// recorded: the network worked after those.
+  void reached(int cuts) {
+    if (cuts > _cutsAtStart) _cutsAtStart = cuts;
   }
 
   /// Ends the work. Owner-initiated, so a read error that follows is ignored.
@@ -180,6 +204,7 @@ abstract class BodyStream with BodyPace {
     if (record) {
       hub.memory.record(p.url, failure, seq: p.seq);
       p.cutAt = _pos;
+      p.cuts++;
     }
     _announce(failure);
     stop();
@@ -197,7 +222,8 @@ abstract class BodyStream with BodyPace {
       unawaited(_out.close());
       // The last byte of the file went out: an older cut is not the end of
       // the track any more.
-      if (end >= p.total - 1 && p.dead == null) {
+      // Not by a body from before the latest cut: its bytes were buffered.
+      if (end >= p.total - 1 && p.dead == null && _cutsAtStart == p.cuts) {
         hub.memory.clearCut(p.url, p.seq);
       }
     } on Object catch (e) {

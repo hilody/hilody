@@ -3,14 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/online/ui/source/refresh_keys.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/shell/state/right_panel.dart';
 import 'package:kanaru/src/shell/ui/desktop_playback_keys.dart';
 import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
@@ -143,8 +145,92 @@ void main() {
         );
         expect(host.container.read(shuffleSettingProvider), isFalse);
       });
+
+      testWidgets('Ctrl+R steps the repeat mode once per press', (
+        tester,
+      ) async {
+        final host = await pumpDesktopShell(tester);
+        if (focused) await _focusShell(tester);
+        RepeatMode mode() => host.container.read(repeatSettingProvider);
+        expect(mode(), RepeatMode.off);
+
+        for (final next in [RepeatMode.all, RepeatMode.one, RepeatMode.off]) {
+          await _key(
+            tester,
+            host,
+            LogicalKeyboardKey.keyR,
+            modifier: LogicalKeyboardKey.controlLeft,
+            repeat: true,
+          );
+          expect(mode(), next);
+        }
+      });
     });
   }
+
+  testWidgets('Ctrl+R with an empty queue does nothing', (tester) async {
+    final host = await pumpDesktopShell(tester, play: false);
+    await _key(
+      tester,
+      host,
+      LogicalKeyboardKey.keyR,
+      modifier: LogicalKeyboardKey.controlLeft,
+    );
+    expect(host.container.read(repeatSettingProvider), RepeatMode.off);
+  });
+
+  group('Ctrl+R on a page that refreshes with F5', () {
+    for (final inside in [true, false]) {
+      testWidgets('steps the repeat mode once and does not refresh, focus '
+          '${inside ? 'inside' : 'outside'} the page', (tester) async {
+        var refreshes = 0;
+        final pageFocus = FocusNode();
+        addTearDown(pageFocus.dispose);
+        final host = await pumpDesktopShell(
+          tester,
+          routes: [
+            GoRoute(
+              path: '/online',
+              builder: (_, _) => RefreshKeys(
+                onRefresh: () => refreshes++,
+                child: Center(
+                  child: TextButton(
+                    focusNode: pageFocus,
+                    onPressed: () {},
+                    child: const Text('page button'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+        host.routerRef.go('/online');
+        await tester.pumpAndSettle();
+        if (inside) {
+          pageFocus.requestFocus();
+          await tester.pump();
+          expect(pageFocus.hasPrimaryFocus, isTrue);
+        } else {
+          pageFocus.unfocus();
+          await tester.pump();
+          expect(pageFocus.hasFocus, isFalse);
+        }
+
+        await _key(
+          tester,
+          host,
+          LogicalKeyboardKey.keyR,
+          modifier: LogicalKeyboardKey.controlLeft,
+        );
+        expect(host.container.read(repeatSettingProvider), RepeatMode.all);
+        expect(refreshes, 0);
+
+        await _key(tester, host, LogicalKeyboardKey.f5);
+        expect(refreshes, 1);
+        expect(host.container.read(repeatSettingProvider), RepeatMode.all);
+      });
+    }
+  });
 
   testWidgets(
     'Space while a button has focus plays/pauses without pressing the button; '
@@ -360,7 +446,7 @@ void main() {
     },
   );
 
-  testWidgets('focused EditableText keeps Space, arrows and Ctrl+S', (
+  testWidgets('focused EditableText keeps Space, arrows, Ctrl+S and Ctrl+R', (
     tester,
   ) async {
     final host = await pumpDesktopShell(
@@ -396,7 +482,14 @@ void main() {
     );
     expect(host.h.c.intent, PlayIntent.paused);
     expect(_position(host), Duration.zero);
+    await _key(
+      tester,
+      host,
+      LogicalKeyboardKey.keyR,
+      modifier: LogicalKeyboardKey.controlLeft,
+    );
     expect(host.container.read(shuffleSettingProvider), isFalse);
+    expect(host.container.read(repeatSettingProvider), RepeatMode.off);
     expect(host.h.engine.commands.length, commandsBefore);
   });
 
@@ -411,9 +504,16 @@ void main() {
         LogicalKeyboardKey.keyS,
         modifier: LogicalKeyboardKey.controlLeft,
       );
+      await _key(
+        tester,
+        host,
+        LogicalKeyboardKey.keyR,
+        modifier: LogicalKeyboardKey.controlLeft,
+      );
       expect(host.h.c.intent, PlayIntent.paused);
       expect(_position(host), Duration.zero);
       expect(host.container.read(shuffleSettingProvider), isFalse);
+      expect(host.container.read(repeatSettingProvider), RepeatMode.off);
       expect(host.h.engine.commands.length, commandsBefore);
     }
 

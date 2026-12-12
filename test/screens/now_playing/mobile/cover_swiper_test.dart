@@ -8,6 +8,7 @@ Widget _swiper({
   required int entry,
   bool hasPrevious = true,
   bool hasNext = true,
+  double? heightBudget,
   required List<String> events,
 }) => MaterialApp(
   theme: buildKanaruTheme(brightness: Brightness.light),
@@ -18,7 +19,9 @@ Widget _swiper({
       hasNext: hasNext,
       onPrevious: () => events.add('previous'),
       onNext: () => events.add('next'),
+      heightBudget: heightBudget,
       child: NowPlayingCoverBox(
+        heightBudget: heightBudget,
         builder: (context, side) => ColoredBox(
           key: const ValueKey('cover'),
           color: Colors.teal,
@@ -60,6 +63,45 @@ void main() {
     );
     await tester.pump();
     expect(events, ['next']);
+  });
+
+  testWidgets('a cover made smaller by the height is measured as drawn', (
+    tester,
+  ) async {
+    final events = <String>[];
+    // 200 dp drawn, 336 allowed by the width: 25 % is 50 dp.
+    await _pumpApp(
+      tester,
+      _swiper(entry: 1, heightBudget: 200, events: events),
+    );
+    expect(tester.getSize(find.byKey(const ValueKey('cover'))).width, 200);
+    Future<void> drag(double dx) async {
+      await tester.timedDrag(
+        find.byKey(const ValueKey('cover')),
+        Offset(dx, 0),
+        const Duration(seconds: 1),
+      );
+      await _settle(tester);
+    }
+
+    await drag(-45);
+    expect(events, isEmpty);
+    await drag(-60);
+    expect(events, ['next']);
+
+    // With nowhere to go it moves 30 % of the same width.
+    await tester.pumpWidget(
+      _swiper(entry: 1, hasNext: false, heightBudget: 200, events: events),
+    );
+    await _settle(tester);
+    final g = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('cover'))),
+    );
+    await g.moveBy(const Offset(-180, 0));
+    await tester.pump();
+    expect(_x(tester), closeTo((400 - 200) / 2 - 60, 0.5));
+    await g.up();
+    await _settle(tester);
   });
 
   testWidgets('a slow drag short of 25 % springs back', (tester) async {

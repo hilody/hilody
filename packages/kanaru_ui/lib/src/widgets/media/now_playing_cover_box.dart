@@ -13,11 +13,16 @@ class NowPlayingCoverBox extends StatelessWidget {
     super.key,
     required this.builder,
     this.heightBudget,
+    this.minSideGiveUp = 0,
   });
 
   /// The cover never shrinks below this to make room (the page scrolls
-  /// instead), unless the width allows less.
-  static const double minSide = 200;
+  /// instead), unless the width allows less. A page that gives up more room
+  /// to another block says how much with [minSideGiveUp].
+  static const double minSide = 184;
+
+  /// The lyric line stands under the cover only where the cover keeps this.
+  static const double lineMinSide = 200;
 
   /// Widest cover.
   static const double maxSide = 420;
@@ -30,17 +35,27 @@ class NowPlayingCoverBox extends StatelessWidget {
       math.max(0, math.min(maxSide, width - sideMargin));
 
   /// Side of the cover in a column [width] wide when at most [heightBudget]
-  /// dp of height are left for it: between [minSide] and [sideFor], following
-  /// the budget. A null budget gives [sideFor].
-  static double sideWithin(double width, double? heightBudget) {
+  /// dp of height are left for it: between [minSide] less [giveUp] and
+  /// [sideFor], following the budget, down to a whole dp, so a page that just
+  /// fits has no hair to scroll. A null budget gives [sideFor].
+  static double sideWithin(
+    double width,
+    double? heightBudget, {
+    double giveUp = 0,
+  }) {
     final cap = sideFor(width);
     if (heightBudget == null) return cap;
-    return heightBudget.clamp(math.min(minSide, cap), cap).toDouble();
+    final least = math.max(0.0, minSide - giveUp);
+    return heightBudget.clamp(math.min(least, cap), cap).floorToDouble();
   }
 
   /// Height left for the cover, or null for no limit: the cover takes what it
   /// needs up to its cap.
   final double? heightBudget;
+
+  /// How far below [minSide] the cover may go to make room: the height the
+  /// page hands to another fixed block that its old rule did not count.
+  final double minSideGiveUp;
 
   /// Builds the cover itself at [side] dp (the box adds clipping and shadow).
   final Widget Function(BuildContext context, double side) builder;
@@ -49,7 +64,11 @@ class NowPlayingCoverBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final side = sideWithin(box.maxWidth, heightBudget);
+        final side = sideWithin(
+          box.maxWidth,
+          heightBudget,
+          giveUp: minSideGiveUp,
+        );
         final scheme = Theme.of(context).colorScheme;
         return Center(
           child: DecoratedBox(

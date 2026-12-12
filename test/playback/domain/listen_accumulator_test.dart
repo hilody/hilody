@@ -20,6 +20,163 @@ void play(ListenAccumulator a, {required int from, required int steps}) {
 }
 
 void main() {
+  group('speed', () {
+    /// One sample every 4 clock seconds (ticks that come late), position
+    /// moving [speed] s per second: at 2× that is 8 s of song per sample,
+    /// beyond the seek slack.
+    void heard(ListenAccumulator a, double speed, int clockSeconds) {
+      for (var c = 0; c <= clockSeconds; c += 4) {
+        a.sample(
+          position: Duration(milliseconds: (c * speed * 1000).round()),
+          clock: secs(c),
+          playing: true,
+          wallMs: 0,
+          speed: speed,
+        );
+      }
+    }
+
+    test('time is song time at 0.5×, 1× and 2×', () {
+      for (final speed in [0.5, 1.0, 2.0]) {
+        final a = ListenAccumulator();
+        heard(a, speed, 20);
+        expect(a.listened, Duration(seconds: (20 * speed).round()));
+      }
+    });
+
+    test('late ticks at 2× are not cut short', () {
+      final a = ListenAccumulator();
+      a.sample(
+        position: secs(0),
+        clock: secs(0),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      // 6 s of clock with no tick, then the tick: 12 s of song.
+      a.sample(
+        position: secs(12),
+        clock: secs(6),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      expect(a.listened, secs(12));
+    });
+
+    test('a seek at 2× adds only the clock time times the speed', () {
+      final a = ListenAccumulator();
+      a.sample(
+        position: secs(0),
+        clock: secs(0),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      a.sample(
+        position: secs(60),
+        clock: secs(1),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      expect(a.listened, secs(2));
+    });
+
+    test('the same jump at 1× adds one second', () {
+      final a = ListenAccumulator();
+      a.sample(position: secs(0), clock: secs(0), playing: true, wallMs: 0);
+      a.sample(position: secs(60), clock: secs(1), playing: true, wallMs: 0);
+      expect(a.listened, secs(1));
+    });
+
+    test('a change in the middle adds no time and looks like no seek', () {
+      final a = ListenAccumulator();
+      heard(a, 1, 8); // 8 s of song, clock 8
+      // Speed 2 from here: positions keep moving 2 s per clock second.
+      for (var c = 4; c <= 20; c += 4) {
+        a.sample(
+          position: secs(8 + c * 2),
+          clock: secs(8 + c),
+          playing: true,
+          wallMs: 0,
+          speed: 2,
+        );
+      }
+      expect(a.listened, secs(8 + 40));
+    });
+
+    test('a sample that carries the new speed first is not a seek', () {
+      final a = ListenAccumulator();
+      a.sample(position: secs(10), clock: secs(10), playing: true, wallMs: 0);
+      // The tick before the change came late: 4 s of song in 2 s of clock.
+      a.sample(
+        position: secs(14),
+        clock: secs(12),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      expect(a.listened, secs(4));
+    });
+
+    test('2× to 1× with a late tick: the faster speed sets the limit', () {
+      final a = ListenAccumulator();
+      a.sample(
+        position: secs(0),
+        clock: secs(0),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      // The tick before the change came 4 s late: 8 s of song at 2×.
+      a.sample(position: secs(8), clock: secs(4), playing: true, wallMs: 0);
+      expect(a.listened, secs(8));
+    });
+
+    test('a seek across a change credits the clock at the slower speed', () {
+      final a = ListenAccumulator();
+      a.sample(position: secs(0), clock: secs(0), playing: true, wallMs: 0);
+      a.sample(
+        position: secs(90),
+        clock: secs(2),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      expect(a.listened, secs(2));
+      final b = ListenAccumulator();
+      b.sample(
+        position: secs(0),
+        clock: secs(0),
+        playing: true,
+        wallMs: 0,
+        speed: 2,
+      );
+      b.sample(position: secs(90), clock: secs(2), playing: true, wallMs: 0);
+      expect(b.listened, secs(2));
+    });
+
+    test('a speed that is not usable counts as 1×', () {
+      final a = ListenAccumulator();
+      a.sample(
+        position: secs(0),
+        clock: secs(0),
+        playing: true,
+        wallMs: 0,
+        speed: double.nan,
+      );
+      a.sample(
+        position: secs(1),
+        clock: secs(1),
+        playing: true,
+        wallMs: 0,
+        speed: 0,
+      );
+      expect(a.listened, secs(1));
+    });
+  });
+
   group('threshold', () {
     test('half of the track, at most four minutes', () {
       expect(listenRequiredFor(secs(100)), secs(50));

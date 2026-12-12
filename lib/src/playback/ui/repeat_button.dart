@@ -22,19 +22,24 @@ import 'repeat_menu.dart';
 class RepeatButton extends ConsumerStatefulWidget {
   const RepeatButton({
     super.key,
-    this.padding,
     this.iconSize,
     this.menuAbove = false,
+    this.onMenuOpen,
+    this.onMenuClose,
   });
-
-  /// Around the glyph; the default of `KToggleIconButton` when null.
-  final EdgeInsetsGeometry? padding;
 
   /// Glyph size; the default of `KToggleIconButton` when null.
   final double? iconSize;
 
   /// Opens the menu above the button (when there is room) instead of below.
   final bool menuAbove;
+
+  /// Called when the button opens its menu, and, once per call, [onMenuClose]
+  /// when that menu is gone again: closed by a choice, a tap outside, Esc or
+  /// Back, or taken with the button when it leaves the tree. For a host that
+  /// must stay put while the menu is open (a header that would hide).
+  final VoidCallback? onMenuOpen;
+  final VoidCallback? onMenuClose;
 
   @override
   ConsumerState<RepeatButton> createState() => _RepeatButtonState();
@@ -46,8 +51,31 @@ class _RepeatButtonState extends ConsumerState<RepeatButton> {
   /// Number the counted row arms with while no count runs.
   int _draft = 1;
 
+  /// Whether [RepeatButton.onMenuOpen] was called and its close is still owed.
+  bool _held = false;
+
+  void _hold() {
+    if (_held) return;
+    _held = true;
+    widget.onMenuOpen?.call();
+  }
+
+  void _release() {
+    if (!_held) return;
+    _held = false;
+    widget.onMenuClose?.call();
+  }
+
   void _openMenu() {
-    if (!_menu.isOpen) _menu.open();
+    if (_menu.isOpen) return;
+    _hold();
+    _menu.open();
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
   }
 
   /// A press while the menu is open closes it, as it always did; otherwise it
@@ -88,55 +116,89 @@ class _RepeatButtonState extends ConsumerState<RepeatButton> {
       controller: _menu,
       color: scheme.surfaceContainerHighest,
       above: widget.menuAbove,
-      menu: RepeatMenuRows(
-        mode: mode,
-        times: counting ? times : 0,
-        stopped: stopped || empty,
-        draft: _draft,
-        onMode: (m) {
-          _menu.close();
-          ref.read(playerControllerProvider).setRepeat(m);
-        },
-        onCount: (n) {
-          if (empty) return;
-          _menu.close();
-          ref.read(playerControllerProvider).setRepeatTimes(n);
-        },
-        onStep: (n) {
-          if (empty) return;
-          if (counting) {
+      // The rows exist only while the menu is open: their end is the close.
+      menu: _MenuLifetime(
+        onGone: _release,
+        child: RepeatMenuRows(
+          mode: mode,
+          times: counting ? times : 0,
+          stopped: stopped || empty,
+          draft: _draft,
+          onMode: (m) {
+            _menu.close();
+            ref.read(playerControllerProvider).setRepeat(m);
+          },
+          onCount: (n) {
+            if (empty) return;
+            _menu.close();
             ref.read(playerControllerProvider).setRepeatTimes(n);
-          } else {
-            setState(() => _draft = n);
-          }
-        },
+          },
+          onStep: (n) {
+            if (empty) return;
+            if (counting) {
+              ref.read(playerControllerProvider).setRepeatTimes(n);
+            } else {
+              setState(() => _draft = n);
+            }
+          },
+        ),
       ),
       // Right click, Menu key and Shift+F10 open the menu; the hold is the
       // button's own (with its haptic).
-      builder: (context, controller, _) => KContextRegion(
-        longPressOpens: false,
-        onOpen: (_) {
-          if (!empty) _openMenu();
-        },
-        child: KToggleIconButton(
-          iconWidget: KRepeatIcon(
-            glyph: counting ? KRepeatGlyph.counted : repeatGlyph(mode),
-            count: counting ? times : 0,
-          ),
-          active: counting || mode != RepeatMode.off,
-          iconSize: widget.iconSize,
-          padding:
-              widget.padding ??
-              const EdgeInsets.symmetric(horizontal: KSpace.x2),
-          tooltip: repeatLabel(l10n, mode, counting ? times : 0),
-          onPressed: empty ? null : _cycle,
-          onLongPress: _openMenu,
-          customSemanticsActions: {
-            CustomSemanticsAction(label: l10n.playbackRepeatAllModes):
-                _openMenu,
+      // Its own semantics group. The region's gesture handler sits above the
+      // button's node; without a group boundary that node is re-parented
+      // when a sibling's semantics change (a header fading out while a snack
+      // bar goes), and the semantics tree asserts `!child.attached`.
+      // Shown by `translate_entry_test`, "right-click and T toggle
+      // translation", with this wrapper removed.
+      builder: (context, controller, _) => Semantics(
+        container: true,
+        child: KContextRegion(
+          longPressOpens: false,
+          onOpen: (_) {
+            if (!empty) _openMenu();
           },
+          child: KToggleIconButton(
+            iconWidget: KRepeatIcon(
+              glyph: counting ? KRepeatGlyph.counted : repeatGlyph(mode),
+              count: counting ? times : 0,
+            ),
+            active: counting || mode != RepeatMode.off,
+            iconSize: widget.iconSize,
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+            tooltip: repeatLabel(l10n, mode, counting ? times : 0),
+            onPressed: empty ? null : _cycle,
+            onLongPress: _openMenu,
+            customSemanticsActions: {
+              CustomSemanticsAction(label: l10n.playbackRepeatAllModes):
+                  _openMenu,
+            },
+          ),
         ),
       ),
     );
   }
+}
+
+/// Tells [onGone] when it leaves the tree. The menu's rows are built only
+/// while the menu is open, so this is the moment it closed, whichever way.
+class _MenuLifetime extends StatefulWidget {
+  const _MenuLifetime({required this.onGone, required this.child});
+
+  final VoidCallback onGone;
+  final Widget child;
+
+  @override
+  State<_MenuLifetime> createState() => _MenuLifetimeState();
+}
+
+class _MenuLifetimeState extends State<_MenuLifetime> {
+  @override
+  void dispose() {
+    widget.onGone();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

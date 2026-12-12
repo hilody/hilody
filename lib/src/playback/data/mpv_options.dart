@@ -20,6 +20,9 @@ const Map<String, String> mpvOptions = {
   // Prefetch would open the next URL before `on_load` could pin it: the
   // per-file pins are the barrier, so it stays off.
   'prefetch-playlist': 'no',
+  // Speed keeps the pitch (scaletempo2). On by default; set so another
+  // libmpv with other defaults shows in the log.
+  'audio-pitch-correction': 'yes',
 };
 
 /// Demuxer cache of a remote entry on a phone (Android, iOS). media_kit 1.2.6 sets
@@ -44,6 +47,7 @@ const Map<String, String> mpvExpected = {
   'prefetch-playlist': 'no',
   'demuxer-lavf-o': 'protocol_whitelist=file',
   'keep-open': 'yes',
+  'audio-pitch-correction': 'yes',
 };
 
 /// Reads/writes mpv properties; the media_kit player in production.

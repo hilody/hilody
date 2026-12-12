@@ -122,6 +122,10 @@ abstract interface class AudioEngine {
   /// [volume0to100] in 0..100.
   Future<void> setVolume(double volume0to100);
 
+  /// [speed] as a multiple of normal (0.5..2), pitch kept. Stays set across
+  /// loads, a stop and a next.
+  Future<void> setSpeed(double speed);
+
   Stream<EngineEvent> get events;
   Stream<Duration> get position;
 

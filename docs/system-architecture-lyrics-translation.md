@@ -183,7 +183,8 @@ legend **Dịch**.
   (`LineTranslation`: text, pending, replace, rtl). A chunk that arrives
   rebuilds only the built lines whose text it covers; the views never watch the
   whole view. No watch happens while `translationLayoutProvider` is null, so
-  translation off asks for nothing.
+  translation off asks for nothing. `SungLine` makes the same select for its one
+  line.
 - **Line widget.** `LyricsLine` takes one optional `LineTranslation`;
   `TranslatedLineText` draws it in the ambient (main) style: original with the
   translation under it, or the translation as the main line over a small dim
@@ -208,9 +209,14 @@ legend **Dịch**.
   re-anchors and invalidates its extents when the size changes.
 
   The card shows one fixed row under the sung line while translation is on
-  (blank for a gap), so the card keeps its height. `SyncedLyricsView`,
-  `PlainLyricsView`, `CardSyncedLines` and the modal preview each watch
-  `translationSizeProvider` once where the style is built (not per line);
+  (blank for a gap), so the card keeps its height. The sung line under the cover
+  (`SungLine`, where the page shows it instead of the card) has a block of
+  fixed height: the translation is one row in the card's font size with a line
+  height of 20, or takes the line's own place and size under a small original
+  (Thay dòng). `SyncedLyricsView`,
+  `PlainLyricsView`, `CardSyncedLines`, `NowPlayingLyricLine` and the modal
+  preview each watch `translationSizeProvider` once where the style is built
+  (not per line);
   `SyncedLyricsView` also uses `size.translation` in its estimated line height.
 - **Pending.** `TranslationPlaceholder`: a bar 55 % wide, one translation line
   high, a light sweep of `KMotion.slow * 3`; still with animations off. Shown
@@ -288,8 +294,8 @@ Now Playing only places these widgets; what they show comes from one provider.
   only while a lyrics view of the playing track is open (user decision D11 /
   V12), so the pill, the button and the ⋮ subtitle never watch
   `trackTranslationProvider`. The lyrics views (`SyncedLyricsView`,
-  `PlainLyricsView`, `CardSyncedLines`) and the modal wrap themselves in
-  `TranslationPresence`, which, while translation is on and it is mounted,
+  `PlainLyricsView`, `CardSyncedLines`, `SungLine`) and the modal wrap
+  themselves in `TranslationPresence`, which, while translation is on and it is mounted,
   publishes the view they show to `shownTranslationProvider` (keep-alive,
   by track, cleared when the last view of the track unmounts).
   `translateEntryProvider` (autoDispose) reads `playingLyricsProvider`

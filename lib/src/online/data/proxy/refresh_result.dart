@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import '../../../foundation/async/cancel_token.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../domain/contract/stream_answer.dart';
+import 'install_view.dart';
+import 'upstream_fetch.dart' show UpstreamResult;
 
 /// Why a refresh was asked: the answer is near its expiry (background), or
 /// the origin refused it (a 403 / 410 the caller is waiting on).
@@ -38,12 +41,14 @@ final class RefreshAbandoned extends RefreshResult {
   const RefreshAbandoned();
 }
 
-/// Swaps the playthrough's state to [answer]. May await (HLS reloads its
-/// playlists), bounded by [deadline]; must make its swap in one synchronous
-/// step at its end, after its own ended / dead check. Null = adopted. A
-/// callback with nothing to await returns synchronously, so the refresh bumps
-/// the generation in the same step as the swap.
-typedef RefreshAdopt = FutureOr<RemoteFailure?> Function(
-  StreamAnswer answer,
-  DateTime deadline,
-);
+/// Turns a fresh answer into the swap that installs it. May await (HLS reloads
+/// its playlists) within [deadline] and stops when [cancel] fires. It changes
+/// nothing itself: the refresh runs the returned swap and bumps the generation
+/// in one synchronous step, and only when the run was not dropped meanwhile.
+/// `Err(null)` = cancelled.
+typedef RefreshAdopt = FutureOr<UpstreamResult<void Function()>> Function(
+  StreamAnswer answer, {
+  required InstallView view,
+  required DateTime deadline,
+  required CancelToken cancel,
+});

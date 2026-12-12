@@ -561,7 +561,7 @@ replace the running queue with it; `playIds` answers `false` then.
 `PlayableQueue` is the ordered, de-duplicated id list of the playable songs of a
 list, with the place of each. The SQL twin is `playableTrackWhere` in
 `database/track_visibility.dart` (playlist to Favorites); a test keeps the two
-in step. Browse lists still show on-disk songs only (`visibleTrackWhere`).
+in step. Browse lists show the songs with `tracks.lib = 1` (`visibleTrackWhere`): local files that are present, not excluded and not duplicate-hidden, and online songs the user put in the Library (see the database spec, Library membership).
 
 ## Saved queues (data)
 
@@ -914,11 +914,14 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   language), `folder(sourceId, folderKey, direct:)` (a locator range from
   `folderLocatorRange`; `direct` = no further `/`, so `Live` never matches
   `Live Albums`). `addScope` in `scope_sql.dart` turns a scope into `WHERE`
-  clauses on `tracks t`; every value is a bound variable. `scopeTables(db,
+  clauses on `tracks t`; every value is a bound variable. A folder scope, the
+  folder tree input (`folderRows`) and the folders of a scope read local files
+  only (`localFileWhere`: `lib = 1 AND status = 'present'`); the folder tree
+  uses `tracks_status`, a folder's songs the `(source_id, locator)` index. `scopeTables(db,
   scope)` names the child table a scope reads (`track_artists`, `track_genres`,
   `track_composers`, `track_album_artists`): every scoped query lists it in `readsFrom` and its
   provider watches it.
-- `songIds(db, scope, sort, filter)`: ids of visible (`present`) tracks. Sort
+- `songIds(db, scope, sort, filter)`: ids of visible (`lib = 1`) tracks. Sort
   keys: title `title_sort`, artist `artist_search`, album `album_search`, year,
   date added, play count (`LEFT JOIN play_stats`, only for this criterion),
   duration, track number (`disc_no, track_no`, both flip when descending).
@@ -1163,7 +1166,7 @@ album, artist, genre, language and playlist pages are covered too (below).
 
 ## Track search and visibility lookup
 
-Two read APIs in `library/domain/search/`, implemented in `library/data/search/` and exposed by `library/state/track_search_provider.dart` (`trackSearchProvider`, `trackLookupProvider`). Both return `TrackHit {id, title, artist, album, year}`, not `TrackSnapshot`, and both use `visibleTrackWhere` (present, not duplicate-hidden; missing, hidden and remote rows never show).
+Two read APIs in `library/domain/search/`, implemented in `library/data/search/` and exposed by `library/state/track_search_provider.dart` (`trackSearchProvider`, `trackLookupProvider`). Both return `TrackHit {id, title, artist, album, year}`, not `TrackSnapshot`, and both use `visibleTrackWhere` (`lib = 1`: present and not excluded, or an online song in the Library, and not duplicate-hidden; missing and hidden rows, and online songs outside the Library, never show).
 
 - `TrackSearch.searchTracks(query, {offset, limit})` is the shared search backend (AI tools now, the search screen later). It matches `ftsPrefixQuery(searchForm(query))` against `track_search`, best `bm25(track_search, 10, 6, 4, 3, 1, 0.5)` first (title, artist, album, album artist, genre, composer: a composer-only match ranks last), ties by `title_sort` then id. The query is cut to its first 16 words and 200 characters (an AND of thousands of prefix terms would block the single connection). Accents, case and spacing are folded like the indexed columns (`dung` finds `Đừng`). Count and page are read in one transaction. `limit` is clamped to 1..50, a negative `offset` is 0, `total` counts all matches. A blank query or one with no word gives an empty result without touching SQL. FTS operators are plain text (quoted by `ftsPrefixQuery`).
 - `TrackLookup.visibleOf(ids)` splits ids into `visible` (input order, each track once) and `absent` (hidden, missing, remote, dup-hidden or unknown ids, input order, once). Reads in chunks of 900 ids. Every tool, chip and variable that takes a track id goes through it before reaching a store or the player.
@@ -2432,9 +2435,11 @@ in the header and what play / shuffle start), read in pages of 50
 (`homeSeeAllPage`). `HomeStore` (domain) is implemented by `HomeRepository`
 (`home_sql.dart`, `home_reads.dart`); no OFFSET anywhere.
 
-- **Two predicates** (`home_sql.dart`). *Library* = `visibleTrackWhere`: Mới
-  thêm, the newest-added probe, `hasTracks` and everything of Album / Nghệ sĩ
-  gần đây. *Played* = library or `status = 'remote'`, in outer brackets because
+- **Two predicates** (`home_sql.dart`). *Library* = `visibleTrackWhere` (`lib = 1`): Mới
+  thêm, the newest-added probe and `hasTracks`; the Album / Nghệ sĩ gần đây
+  key reads count local songs only: albums add `status = 'present'`, artists
+  add `notOnlineLibraryWhere` (online songs of the Library out, covering
+  `tracks_visible` kept). *Played* = library or `status = 'remote'`, in outer brackets because
   it follows `AND`: Nghe gần đây and Kí ức. No query knows the state of a
   plugin: a song of a locked or removed plugin stays, and its card shows the
   state (`trackBlockOf`). Removed (tombstoned) and skipped plays never count; a
@@ -2444,8 +2449,8 @@ in the header and what play / shuffle start), read in pages of 50
   `play_log_played_at` in `[start, end)`, grouped by track, plays desc then
   last play desc then id; the played predicate sits inside the limited read, so
   a gone song never shortens the list. Added: `tracks_added_at` named with
-  `INDEXED BY` (without `sqlite_stat1` the planner picks `tracks_status` and
-  sorts every present row; a dropped index is a hard error the plan test
+  `INDEXED BY` (without `sqlite_stat1` the planner picks `tracks_visible` and
+  sorts every visible row; a dropped index is a hard error the plan test
   catches), `added_at DESC, id DESC`, bounds `[since, until)`. Albums and
   artists: one window of the newest `homeRecencyCap` (5000) played songs, joined
   to library tracks (`track_artists` for artists), grouped by key; an online

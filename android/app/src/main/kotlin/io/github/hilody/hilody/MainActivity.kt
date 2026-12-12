@@ -1,6 +1,7 @@
 package io.github.hilody.hilody
 
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,6 +13,14 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         restored = savedInstanceState != null
         super.onCreate(savedInstanceState)
+        // The hardware keys move the media level also while nothing plays.
+        volumeControlStream = AudioManager.STREAM_MUSIC
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The system broadcasts for volume changes are not public API: read again.
+        SystemAudioChannel.refresh()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -19,6 +28,7 @@ class MainActivity : AudioServiceActivity() {
         MediaStoreChannel.register(flutterEngine, applicationContext)
         LinkChannel.register(flutterEngine, applicationContext)
         NetworkCostChannel.register(flutterEngine, applicationContext)
+        SystemAudioChannel.register(flutterEngine, applicationContext)
         DocumentChannel.attach(flutterEngine, this, restored)
     }
 

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/extension/state/extension_registry.dart';
+import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:kanaru/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
@@ -17,6 +18,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_song_menu.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -445,6 +447,143 @@ void main() {
       expect(closed, 1);
       expect(node.hasFocus, isFalse);
       expect(tester.takeException(), isNull);
+    });
+  });
+  group('from the format line', () {
+    Future<UiHost> pumpWithFormat(WidgetTester tester) async {
+      final host = await _pump(tester, open: false);
+      await host.run(
+        tester,
+        () async => host.h.db.customUpdate(
+          "UPDATE tracks SET codec = 'FLAC', sample_rate = 44100, "
+          "bitrate = 900 WHERE title = 'T0'",
+          updates: {host.h.db.tracks},
+        ),
+      );
+      await settleIo(tester);
+      return host;
+    }
+
+    Future<void> openInfo(WidgetTester tester, UiHost host) async {
+      final at = tester.getCenter(
+        find.descendant(
+          of: find.byType(KTimeRow),
+          matching: find.textContaining('FLAC'),
+        ),
+      );
+      await tester.runAsync(() async {
+        await tester.tapAt(at);
+        await host.h.settle();
+      });
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(SongInfoView), findsOneWidget);
+    }
+
+    void expectOnAlbumPage(UiHost host) {
+      expect(
+        _location(host),
+        LibraryLocations.album(AlbumKey('art one', 'alb')),
+      );
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(find.text('album page'), findsOneWidget);
+    }
+
+    Future<void> backToHome(WidgetTester tester, UiHost host) async {
+      expect(host.router!.canPop(), isTrue);
+      host.router!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('home'), findsOneWidget);
+      expect(host.router!.canPop(), isFalse);
+    }
+
+    testWidgets('an album link in the info closes both, one Back goes home', (
+      tester,
+    ) async {
+      final host = await pumpWithFormat(tester);
+      await openInfo(tester, host);
+      // The page stands at Audio: the album link is above the fold.
+      await tester.ensureVisible(link('Alb').first);
+      await tester.pump();
+      await tester.tap(link('Alb').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      // The link's destination is read from the database first.
+      await settleIo(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expectOnAlbumPage(host);
+      await backToHome(tester, host);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Go to album in the info menu closes both too', (tester) async {
+      final host = await pumpWithFormat(tester);
+      await openInfo(tester, host);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(KOverlayPageScope),
+          matching: byIconButton('More options'),
+        ),
+      );
+      await menuLoads(tester, until: find.text('Go to album'));
+      await tester.tap(find.text('Go to album'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expectOnAlbumPage(host);
+      await backToHome(tester, host);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('widening with the info open leaves nothing blank behind', (
+      tester,
+    ) async {
+      final host = await pumpWithFormat(tester);
+      await openInfo(tester, host);
+      tester.view.physicalSize = const Size(1300, 900);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(host.router!.canPop(), isFalse);
+      expect(find.text('home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('an emptied queue with the info open closes both', (
+      tester,
+    ) async {
+      final host = await pumpWithFormat(tester);
+      await openInfo(tester, host);
+      await host.run(tester, host.h.c.clearQueue);
+      await settleIo(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(host.router!.canPop(), isFalse);
+      expect(find.text('home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('widening while the page is on its way out keeps the app', (
+      tester,
+    ) async {
+      final host = await pumpWithFormat(tester);
+      host.router!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      tester.view.physicalSize = const Size(1300, 900);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(find.text('home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
     });
   });
 }

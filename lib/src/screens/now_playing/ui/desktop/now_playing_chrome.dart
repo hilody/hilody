@@ -1,9 +1,10 @@
 import 'now_playing_auto_hide.dart';
 
 /// The auto-hide controller of Now Playing, which also knows how many floating
-/// surfaces (the ⋮ song menu, the sleep timer modal) hold it open. The `V`
-/// shortcut ignores keys that come from a floating surface, but not while the
-/// pointer merely rests on the header (that pins too).
+/// surfaces (the ⋮ song menu, the Repeat menu, the sleep timer, lyrics and
+/// translate modals) hold it open. The `V`, `L` and `T` shortcuts ignore keys
+/// while one is open, but not while the pointer merely rests on the header
+/// (that pins too).
 class NowPlayingChrome extends AutoHideController {
   int _floating = 0;
 
@@ -13,6 +14,8 @@ class NowPlayingChrome extends AutoHideController {
   /// Keeps the header shown until the matching [unpinFloating].
   void pinFloating() {
     _floating++;
+    // A pending hide from a drag that left is over once a menu is open.
+    pointerBack();
     pin();
   }
 

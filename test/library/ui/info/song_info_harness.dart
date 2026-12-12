@@ -58,6 +58,8 @@ Future<InfoHarness> pumpInfo(
   bool routed = false,
   bool viaKeyboard = false,
   TrackInfo? info,
+  String? group,
+  void Function()? beforeNavigate,
 }) async {
   final h = InfoHarness._();
   tester.view.physicalSize = size;
@@ -81,6 +83,8 @@ Future<InfoHarness> pumpInfo(
             context,
             info ?? trackInfo(id: 7),
             viaKeyboard: viaKeyboard,
+            group: group,
+            beforeNavigate: beforeNavigate,
           ),
           child: const Text('open'),
         ),

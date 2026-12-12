@@ -90,6 +90,22 @@ void main() {
     );
   });
 
+  test('a song with its own speed is kept until the speed goes', () async {
+    final remote = await addAgedTrack(db, plugin, 'r', TrackStatus.remote);
+    final missing = await addAgedTrack(db, local, 'm', TrackStatus.missing);
+    for (final id in [remote, missing]) {
+      await db.customStatement(
+        'INSERT INTO song_speeds (track_id, speed_pct, updated_at) VALUES (?, 125, 1)',
+        [id],
+      );
+    }
+    expect(await collectOrphanTracks(db, now: _now), 0);
+    expect(await remaining(), {remote, missing});
+    await db.customStatement('DELETE FROM song_speeds');
+    expect(await collectOrphanTracks(db, now: _now), 2);
+    expect(await remaining(), isEmpty);
+  });
+
   test('the kept lyrics and rejects of a live track stay', () async {
     final id = await addAgedTrack(db, local, 'q', TrackStatus.present);
     await db.customStatement(
@@ -181,5 +197,71 @@ void main() {
     );
     expect(await collectOrphanTracks(db, now: _now), 0);
     expect(await remaining(), {id});
+  });
+
+  test(
+    'an online song in the Library is kept past grace, one outside is not',
+    () async {
+      final inLibrary = await addAgedTrack(
+        db,
+        plugin,
+        'in',
+        TrackStatus.remote,
+      );
+      final outside = await addAgedTrack(db, plugin, 'out', TrackStatus.remote);
+      await db.customStatement(
+        'UPDATE tracks SET in_library = 1 WHERE id = ?',
+        [inLibrary],
+      );
+      expect(await collectOrphanTracks(db, now: _now), 1);
+      expect(await remaining(), {inLibrary});
+      expect(await remaining(), isNot(contains(outside)));
+    },
+  );
+
+  test('an excluded file is kept while present or hidden', () async {
+    final present = await addAgedTrack(db, local, 'p', TrackStatus.present);
+    final hidden = await addAgedTrack(db, local, 'h', TrackStatus.hidden);
+    final plainHidden = await addAgedTrack(db, local, 'x', TrackStatus.hidden);
+    await db.customStatement(
+      'UPDATE tracks SET excluded_at = 5 WHERE id IN (?, ?)',
+      [present, hidden],
+    );
+    // The row that is not excluded is collected, so the survival of the
+    // excluded one comes from the guard and not from the grace period.
+    expect(await collectOrphanTracks(db, now: _now), 1);
+    expect(await remaining(), {present, hidden});
+    expect(await remaining(), isNot(contains(plainHidden)));
+  });
+
+  test('an excluded file that went missing is collected after grace', () async {
+    final missing = await addAgedTrack(db, local, 'm', TrackStatus.missing);
+    final young = await addAgedTrack(
+      db,
+      local,
+      'y',
+      TrackStatus.missing,
+      at: _now - missingGraceMs + 1,
+    );
+    await db.customStatement(
+      'UPDATE tracks SET excluded_at = 5 WHERE id IN (?, ?)',
+      [missing, young],
+    );
+    expect(await collectOrphanTracks(db, now: _now), 1);
+    expect(await remaining(), {young});
+  });
+
+  test('a remote row is collected whatever flags it carries, unless in the Library', () async {
+    final stray = await addAgedTrack(db, plugin, 'a', TrackStatus.remote);
+    final kept = await addAgedTrack(db, plugin, 'b', TrackStatus.remote);
+    await db.customStatement(
+      'UPDATE tracks SET excluded_at = 5 WHERE id IN (?, ?)',
+      [stray, kept],
+    );
+    await db.customStatement('UPDATE tracks SET in_library = 1 WHERE id = ?', [
+      kept,
+    ]);
+    expect(await collectOrphanTracks(db, now: _now), 1);
+    expect(await remaining(), {kept});
   });
 }

@@ -53,12 +53,21 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
     _lyricsRoute = showLyricsScreen(context);
   }
 
-  void _pop() {
+  void _pop({bool closeRoutesAbove = false}) {
     // The lyrics screen sits above this page: remove it first, so the pop
     // below always takes `/now-playing` and never the lyrics route.
     final lyrics = _lyricsRoute;
     if (lyrics != null) closeLyricsScreen(lyrics, animated: false);
     _lyricsRoute = null;
+    if (closeRoutesAbove) {
+      // The page leaves by itself, so whatever the user opened over it (the
+      // song info, its menu, a picker) goes first: otherwise the pop below
+      // takes that route and leaves a blank `/now-playing` behind.
+      final own = ModalRoute.of(context);
+      if (own != null) {
+        Navigator.of(context).popUntil((route) => route == own);
+      }
+    }
     final router = GoRouter.of(context);
     if (router.canPop()) {
       router.pop();
@@ -84,7 +93,10 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
       if (toDesktopPanel) {
         ref.read(nowPlayingPanelProvider.notifier).open();
       }
-      _pop();
+      // Already popped (system Back) and only sliding out: nothing to leave,
+      // and clearing down to a route that is gone would pop the shell too.
+      if (ModalRoute.of(context)?.isActive != true) return;
+      _pop(closeRoutesAbove: true);
     });
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../playback/domain/remote_playback.dart';
+import '../../platform/state/network_cost_provider.dart';
 import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
@@ -38,6 +39,8 @@ final onlineRemotePlaybackProvider = Provider<RemotePlayback>((ref) {
     http: ref.read(pluginHttpClientProvider),
     lockedIds: ref.read(onlineStreamingLocksProvider),
     limits: ref.read(onlineProxyLimitsProvider),
+    // Read, not watched: the network source belongs to its own provider.
+    networkCost: ref.read(networkCostProvider),
   );
   ref.onDispose(() => unawaited(impl.close()));
   return impl;

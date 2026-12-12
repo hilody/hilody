@@ -45,6 +45,7 @@ MediaControlsState state({
   bool loading = false,
   bool canSeek = true,
   Duration position = Duration.zero,
+  double speed = 1,
 }) => MediaControlsState(
   playing: playing,
   stopped: false,
@@ -55,6 +56,7 @@ MediaControlsState state({
   canSeek: canSeek,
   position: position,
   loading: loading,
+  speed: speed,
 );
 
 void main() {
@@ -101,6 +103,8 @@ void main() {
         SetRepeat,
         SetRepeat,
       ]);
+      // The notification and the headset pause are the user's: they fade.
+      expect((seen[1] as Pause).immediate, isFalse);
       expect((seen[5] as SetShuffle).on, isTrue);
       expect((seen[6] as SetShuffle).on, isFalse);
       expect(
@@ -309,12 +313,39 @@ void main() {
       });
     });
 
+    test('the real speed once there is sound, 0 only while loading', () async {
+      await still.update(_item, state(speed: 1.5));
+      expect(stillHandler.playbackState.value.speed, 1.5);
+      await still.update(_item, state(loading: true, speed: 1.5));
+      expect(stillHandler.playbackState.value.speed, 0);
+      await still.update(_item, state(speed: 1.5));
+      expect(stillHandler.playbackState.value.speed, 1.5);
+    });
+
+    test('a speed change publishes at the position it came with', () async {
+      await still.update(_item, state(position: const Duration(seconds: 30)));
+      await still.update(
+        _item,
+        state(position: const Duration(seconds: 31), speed: 1.5),
+      );
+      final s = stillHandler.playbackState.value;
+      expect(s.speed, 1.5);
+      expect(s.updatePosition, const Duration(seconds: 31));
+    });
+
     test('without the flag (iOS) the speed stays 1', () async {
       await controls.update(_item, state(loading: true));
       final s = handler.playbackState.value;
       expect(s.speed, 1);
       expect(s.playing, isTrue);
       expect(s.processingState, AudioProcessingState.ready);
+    });
+
+    test('iOS keeps the real speed while loading, never 0', () async {
+      await controls.update(_item, state(loading: true, speed: 1.5));
+      final s = handler.playbackState.value;
+      expect(s.speed, 1.5);
+      expect(s.playing, isTrue);
     });
   });
 
@@ -370,13 +401,36 @@ void main() {
       },
     );
 
-    test('an end after a user pause does nothing', () async {
+    test('an end after a user pause sends no Play', () async {
       await controls.update(_item, state(playing: false));
+      session.interruption.add(begin());
+      session.interruption.add(end());
+      await pumpEventQueue();
+      expect(seen.whereType<Play>(), isEmpty);
+      // The player may still be fading its own pause out: the interruption
+      // cuts that short.
+      expect((seen.single as Pause).immediate, isTrue);
+    });
+
+    test('before anything has played an interruption sends nothing', () async {
+      await controls.update(_item, state(playing: false, started: false));
       session.interruption.add(begin());
       session.interruption.add(end());
       await pumpEventQueue();
       expect(seen, isEmpty);
     });
+
+    test(
+      'an interruption pause is immediate; the headset pause is not',
+      () async {
+        await controls.update(_item, state());
+        session.interruption.add(begin());
+        await pumpEventQueue();
+        handler.pause();
+        await pumpEventQueue();
+        expect(seen.cast<Pause>().map((c) => c.immediate), [true, false]);
+      },
+    );
 
     test('an end that says do not resume does nothing', () async {
       await controls.update(_item, state());
@@ -445,10 +499,10 @@ void main() {
       expect(seen.whereType<Play>(), hasLength(1));
     });
 
-    test('becoming noisy pauses', () async {
+    test('becoming noisy pauses at once', () async {
       session.noisy.add(null);
       await pumpEventQueue();
-      expect(seen.single, isA<Pause>());
+      expect((seen.single as Pause).immediate, isTrue);
     });
   });
 

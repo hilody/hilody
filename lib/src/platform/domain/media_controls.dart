@@ -143,7 +143,12 @@ class Play extends MediaCommand {
 }
 
 class Pause extends MediaCommand {
-  const Pause();
+  /// [immediate] cuts any fade-out short: the sound stops at once. Set for
+  /// pauses the system forces (headphones unplugged, a call), never for the
+  /// user's own.
+  const Pause({this.immediate = false});
+
+  final bool immediate;
 }
 
 class PlayPause extends MediaCommand {
@@ -190,6 +195,20 @@ class SetRepeat extends MediaCommand {
 class SetVolume extends MediaCommand {
   const SetVolume(this.volume);
   final double volume;
+}
+
+/// The playback speed the system controls may ask for. The same range as the
+/// player's own speed (a test keeps them equal; platform cannot import it).
+abstract final class MediaRate {
+  static const double min = 0.5;
+  static const double max = 2;
+}
+
+/// A new playback speed. Already inside [MediaRate.min]..[MediaRate.max]; the
+/// player snaps it to its own grid.
+class SetSpeed extends MediaCommand {
+  const SetSpeed(this.speed);
+  final double speed;
 }
 
 /// The system side of playback, one implementation per platform. Never

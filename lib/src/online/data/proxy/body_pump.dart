@@ -51,9 +51,11 @@ class BodyPump extends BodyStream {
     await waitResumed();
     if (stopped) return const AttemptOver();
     final to = math.min(pos + hub.limits.chunkBytes - 1, end);
+    final cuts = p.cuts;
     final o = await src.open(pos, to);
     final chunk = o.chunk;
     if (chunk == null) return o.stop!;
+    reached(cuts);
     final r = await src.consume(chunk, to - pos + 1, send);
     src.closeHandle();
     return r.end;

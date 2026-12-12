@@ -126,8 +126,8 @@ class PlayProbe {
   /// measures the landing the way the spike did: the first `time-pos` mpv
   /// reports once `seeking` is `no` and the position is near [target]. The
   /// entry is loaded first, so the number is a landing and not the load; a
-  /// seek sent before the load is its own step (`seekBeforeLoad`). [ms] is the
-  /// time until that first position.
+  /// seek sent while the song opens is ignored by the player and has its own
+  /// step (`seekBeforeLoad`). [ms] is the time until that first position.
   Future<({double timePos, int ms})> seekSettled(Duration target) async {
     final want = target.inMilliseconds / 1000;
     await waitLoaded();

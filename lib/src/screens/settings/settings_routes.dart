@@ -16,6 +16,7 @@ import 'ui/appearance/seek_bar_style_page.dart';
 import 'ui/library/artist_split_page.dart';
 import 'ui/library/library_settings_page.dart';
 import 'ui/lyrics/lyrics_settings_page.dart';
+import '../../playback/ui/playback_settings_link.dart';
 import 'ui/playback/playback_settings_page.dart';
 import 'ui/root/settings_root_page.dart';
 
@@ -29,7 +30,7 @@ abstract final class SettingsPaths {
   static const seekBar = '/settings/appearance/seek-bar';
   static const library = '/settings/library';
   static const artistSplit = '/settings/library/artist-split';
-  static const playback = '/settings/playback';
+  static const playback = playbackSettingsLocation;
   static const lyrics = lyricsSettingsLocation;
   static const ai = aiSettingsLocation;
   static const aiPromptNew = '$aiSettingsLocation/prompt/new';

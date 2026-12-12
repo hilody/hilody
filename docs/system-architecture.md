@@ -90,6 +90,15 @@ main.dart
   `kanaru_media` and `kanaru_plugin_runtime` stay plain Rust.
 - **Extensions**: contribute through `ExtensionRegistry`; downstream builds
   can supply more through `packages/kanaru_extensions`.
+- **System audio**: `SystemAudio` (`platform/domain/system_audio.dart`) is the phone's own
+  media volume and output: `SystemAudioState` (index, min, max, muted, fixed, output kind and
+  name), `watch()`, `setVolume`, `step`, `setMuted` (each answers with the state read back),
+  `showVolumePanel`, `openOutputSwitcher`. Android only (`AndroidSystemAudio`, channels
+  `kanaru/system_audio` and `kanaru/system_audio/events`, `SystemAudioChannel.kt`); the native
+  side watches the system (volume, mute and device broadcasts, audio device callback, media
+  router) only while Dart listens, and the output switcher tries the system dialog by Android
+  version, then Bluetooth settings (`OutputSwitcher.kt`). Linux and iOS: `NoSystemAudio`
+  (`available` false, no channel call). `systemAudioProvider` picks it by platform.
 
 ## Cross-module contracts
 

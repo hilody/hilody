@@ -9,11 +9,13 @@ import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/online/data/proxy/failure_memory.dart';
 import 'package:kanaru/src/online/data/proxy/install_watcher.dart';
 import 'package:kanaru/src/online/data/proxy/lock_gate.dart';
+import 'package:kanaru/src/online/data/proxy/network_wake.dart';
 import 'package:kanaru/src/online/data/proxy/playthroughs.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_token.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
+import 'package:kanaru/src/platform/domain/network_cost.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
@@ -46,10 +48,14 @@ const streamUrl = 'https://stream.example.test/a.mp3';
 /// Everything the playthrough tests need, wired like production but for the
 /// network (a fixture upstream) and the clock.
 class ProxyWorld {
-  ProxyWorld._(this.limits, this.clock);
+  ProxyWorld._(this.limits, this.clock, NetworkCost? cost)
+    : wake = cost == null ? null : NetworkWake(cost);
 
   final ProxyLimits limits;
   final OpenClock clock;
+
+  /// The wake over the test's network source; null = no source.
+  final NetworkWake? wake;
   late AppDatabase db;
   late PluginRows rows;
   late String installId;
@@ -83,8 +89,9 @@ class ProxyWorld {
     Uint8List? body,
     ProxyLimits limits = worldLimits,
     OpenClock? clock,
+    NetworkCost? cost,
   }) async {
-    final w = ProxyWorld._(limits, clock ?? ManualOpenClock());
+    final w = ProxyWorld._(limits, clock ?? ManualOpenClock(), cost);
     await w._init(body ?? mp3Stream(10000));
     return w;
   }
@@ -128,6 +135,7 @@ class ProxyWorld {
       memory: memory,
       clock: clock,
       limits: limits,
+      wake: wake,
       onCut: (p, offset, failure) =>
           cuts.add((url: p.url, offset: offset, failure: failure)),
     );
@@ -230,6 +238,7 @@ class ProxyWorld {
 
   Future<void> close() async {
     playthroughs.close();
+    wake?.close();
     gate.close();
     await watcher.close();
     if (fixture.holdHead?.isCompleted == false) fixture.holdHead!.complete();

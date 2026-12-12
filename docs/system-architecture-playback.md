@@ -374,7 +374,7 @@ sets `listened_ms`. Rows are only inserted and updated, never replaced; the trig
 ## Audio engine
 
 `domain/audio_engine.dart` (no media_kit import): `AudioEngine` with `load(current, next?, play, start)`,
-`setNext`, `play`, `pause`, `stop`, `seek`, `setVolume`, and streams `events`, `position`, `playing`, `sounding`.
+`setNext`, `play`, `pause`, `stop`, `seek`, `setVolume`, `setSpeed` (mpv `speed`, pitch kept; stays set across loads, a stop and a next), and streams `events`, `position`, `playing`, `sounding`.
 Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `EngineEnded`, `EngineSeeked`.
 `EngineToken{entryId, generation, handoff}`: `generation` grows on every `load`, `handoff` on every
 `load` and `setNext`, so two loops of one entry (repeat one) carry different tokens.
@@ -389,7 +389,9 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   fails a slow first byte; it covers only the GET after `on_load`, which the proxy serves from the chunk it already
   sniffed, never the open wait) and `prefetch-playlist=no` (prefetch would open the next URL before `on_load` could pin
   it: while per-file pins are the barrier it stays off). Read back with a warning: `gapless-audio`, `demuxer`,
-  `prefetch-playlist`, `demuxer-lavf-o`, `keep-open` (must be `yes`, media_kit's own).
+  `prefetch-playlist`, `demuxer-lavf-o`, `keep-open` (must be `yes`, media_kit's own) and
+  `audio-pitch-correction` (`yes`: a speed other than 1 keeps the pitch through `scaletempo2`; set so a libmpv
+  with other defaults shows in the log).
 - **keep-open / end of file:** at the end of the last entry mpv pauses with `eof-reached` instead of
   going idle. `Ended` fires once for that entry when nothing is handed after it; the pause flip is
   not a user pause. A `setNext` that arrives after the end of file appends, then `playlist-next`,
@@ -460,7 +462,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     took longer; `dispose` bounds each wait (unobserve, subscriptions, the command chain, the player) at 5 s, and skips
     `unobserveProperty` when init never finished, so a hung init cannot wedge teardown.
 - **Test engines:** `SilentAudioEngine` (no native library, synthetic 180 s duration, ticks only
-  while playing) is the default under `flutter test` (`FLUTTER_TEST=true`) through
+  while playing, the position moving tick x speed) is the default under `flutter test` (`FLUTTER_TEST=true`) through
   `audioEngineFactoryProvider`. `test/playback/support/fake_audio_engine.dart` is the scripted one;
   `fake_remote_playback.dart` and `fake_mpv_console.dart` (which models media_kit's real contract: `set` never throws,
   `get` returns `""` on error) serve the remote unit tests.
@@ -475,7 +477,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 
 `state/player_controller.dart` implements `PlaybackCommands` and adds transport (`play`, `pause`,
 `playPause`, `stop`, `next`, `previous`, `previousPressed`, `playEntry`, `seek`, `seekRelative`, `setVolume`,
-`setShuffle`, `reshuffleUpcoming`, `setRepeat`, `setRepeatTimes`) and queue edits (`remove`,
+`setOwnVolume`, `setSpeed`, `changeSpeedBy`, `setShuffle`, `reshuffleUpcoming`, `setRepeat`, `setRepeatTimes`) and queue edits (`remove`,
 `cleanup`, `undo`, `move`) and `clearQueue`.
 
 - **Clear queue:** `clearQueue` empties `queue_entries` in one transaction (a database error leaves
@@ -509,8 +511,8 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   play or pause to match the intent. Entries are resolved in windows of 50 (one query), so skipping
   many dead entries costs a few lookups. The next entry is the following one (the same entry under
   repeat one or while a counted repeat has plays left, the first one under repeat all, none at the end of a reshuffled pass); unplayable or failed entries after the current are
-  passed over (looking at most 50 ahead), and the skip is announced when the engine arrives. `seek`
-  and `setVolume` do not trigger a reconcile.
+  passed over (looking at most 50 ahead), and the skip is announced when the engine arrives. `seek`,
+  `setVolume`, `setSpeed` and `changeSpeedBy` do not trigger a reconcile.
 - **Position:** a load starts at `_startAt`, set by commands (a jump, an undo, a restore), never at the
   live position. Ticks are ignored while a reload is pending and until the new token reports it
   opened, so an old file's tick cannot become the next start.
@@ -564,6 +566,17 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     late `EngineEnded` is dropped); no record asks again 5 s later, and after 50 s without progress it pauses as source
     busy at the furthest position (saved). The task re-checks token, generation and activity first, so a user move queued
     before it wins; a pending flag keeps one task at a time.
+  - **Jump check** (`player_controller_cut.dart`, `_jumpedAhead` / `_checkJump`): when a seek of a remote entry cannot be
+    opened (the proxy cut the request after its silence budget), ffmpeg can fall back to its old connection and mpv
+    plays on where it had read, far past the target. The target of the last seek (`_unheardSeek`, with its file) stays
+    armed until a tick lies 2 s or more past it (real play) or the file changes. A tick more than 5 s past it, before
+    that, makes one chain task ask `failureOf` (ticks held while the port is asked). A record: the position is set back
+    to the target and the cut rule runs (network / source class pause there with the notice, a track class skips the
+    entry, as the cut rule does). No record: the position is accepted. A newer seek (`_seekSerial`) or another file
+    drops the check. Clear rule of a record: it goes when a body sends past the cut point and upstream has answered a request
+    that body began after the cut (`Playthrough.cuts`; HLS: a segment fetched after the cut, not one read ahead before
+    it), so an old connection sending buffered bytes never erases it, but one that really fetches again does. Ticks are
+    held (`_jumpPending`) from the jump until the check ends. Local entries never arm it.
   - **Start lost** (same file): the ticker also runs while the current entry is remote and the engine should play, opened
     or not (it starts at a load and at a promote, so a file whose kept window was dropped gets it too). Each tick asks
     `RemotePlayback.startLost(uri)`, in memory: "this stream got no byte from upstream and could not reach the network for
@@ -613,19 +626,80 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   engine finished by itself (accepted or replaced advance, a loop, `Ended` with or without a next;
   `queueEnded` when nothing followed; `sleepStop` when the policy stopped it), emitted after the
   handler's publish. Never for failures, next, previous, jumps, seeks or plays.
+- **Volume factors** (`_outVolume`, `player_controller_play_fade.dart`): every engine volume call sends
+  `_baseVolume * _gain * _playGain` from this one getter (`_applyVolume`, the sleep step, the restore, a new
+  engine, the play / pause ramp); no site computes its own level and none writes `volumeSetting`.
+  `_baseVolume` is 100 when the constructor flag `systemVolume` is set (a platform with a system volume;
+  `playerControllerProvider` passes `SystemAudio.available`, so Android plays at engine level 100) and the own-volume setting is off, else `_volume`. `setOwnVolume(bool)` switches it
+  and writes `playback.own_volume`; `_volume` is never changed by the switch, so the own level is
+  remembered. `_gain` is the sleep fade, `_playGain` the play / pause fade.
+- **Play / pause fade** (`player_controller_play_fade.dart`): settings `playback.fade_in_ms` and
+  `playback.fade_out_ms`, each Off (0, default), 100, 200, 300, 500 or 1000 ms. One state `_playFade`
+  (`off`, `armed`, `waiting`, `fadingIn`, `fadingOut`) and `_playGain` (1 except in `waiting` 0, `fadingIn`,
+  `fadingOut`). Ramp ticks (25 ms) come from the same injected periodic factory as the sleep fade, made in
+  the home zone; each tick queues at most one chain step that computes the level from the monotonic clock
+  and drops itself when its generation (`_playGen`) is stale. With both settings Off the engine calls are
+  the old ones.
+  - **Pause.** The intent flips at once. The reconcile's pause branch decides: a remote load whose loading
+    state is published is stopped as before (no ramp); any other silence (`!_loadedOk || !_sounding`: a file
+    opening, the first 0.5 s) gets `engine.pause()` at once, then the level back; an open, sounding song
+    with a fade-out set ramps down instead (`_enginePlaying` stays true until the end, then `pause`, gain 1,
+    level sent, position saved and emitted on `seeks`). Length = setting x current gain, at most `time left / speed - 1000 ms`
+    of clock time (mpv moves on to the next entry some 300 to 380 ms of clock time before the audible end on desktop and up to 650 ms on Android, counted from the app's own position;
+    the rest of the 1000 ms is headroom for a ramp step and a slower output, not measured on Bluetooth, so
+    the ramp must be over by then); under 50 ms is a plain pause. A ramp that runs makes later reconciles (enqueue,
+    reorder) do nothing there. A sleep fade's level is taken over by the ramp, so the level only goes down.
+    A step that finds `_sounding` false ends the ramp at once. The stall watch (`_watchActive`,
+    `_stallActive`) is off while `fadingOut`; turning around starts it again.
+  - **Play.** `_startPlaying` arms the fade-in when the intent was not playing before the call, also when it was stopped after the queue ended (Play, `playPause`, Retry; not
+    `playTracks`, `playEntry`, Next, Previous). The reconcile sends level 0 first, forgets the sound
+    (`_sounding = false`, so the next report or forward position tick counts as proof even when the
+    engine says nothing on a quick pause and play), starts the **fallback timer** (2 s, from the constructor's
+    `oneShot`) and calls `engine.play()` or loads (`waiting`). The ramp starts from `_setSounding(true)`,
+    with the time of the event. Fallback: an open file the engine plays ramps; a file still opening waits
+    again, up to 10 s in total, then the level comes back without a ramp. A reconcile that finds the engine
+    already playing the entry disarms `armed` only. Play during `fadingOut` turns the ramp around over the
+    matching share of the time, with no engine call and no focus request.
+  - **Settle** (`_settlePlayFade`) is the only way out: it pauses the engine when a fade-out waited for its
+    pause, cancels the ramp and fallback timers, sets gain 1 and sends base x sleep gain. Called by `_seekTo`,
+    `_halt` (so Stop, an emptied queue, a paused source, a paused load), the failure, advance and end
+    handlers, a denied focus, a held remote entry and a reload of another file; `dispose` only cancels the
+    timers. An advance during a fade-out settles, then rests at the start of the new entry like a sleep
+    stop. A pause that fails (at the end of a ramp or in settle) keeps today's rule: the engine stays silent,
+    the restore stays pending and the controller is marked dirty, so the next reconcile pauses again and only
+    then restores (a volume change or seek in between cannot make the song audible). A last ramp step whose
+    level send fails marks the restore pending and dirty too. Before the engine is emptied (`_halt`, the
+    stopped and empty-queue branches, a held remote entry) only a fade-out is settled at once; any other fade
+    is reset and the level comes back after the stop (`_settleForStop`), and a reload of another file settles
+    after the focus answered, right before `load`, so the old song is never heard at full level first. After
+    `dispose` no ramp or fallback timer is made.
+  - **Immediate pause.** `pause({immediate})`, and `Pause({immediate})` in `MediaCommand`: the engine is
+    paused at once and a fade that runs is cut short, whatever the intent. Immediate: headphones unplugged
+    and focus loss or a call (`AndroidMediaControls`, Android and iOS, posted for every interruption that
+    asks for a pause once something has played), the exit hook, `sleepPause`. Not immediate: the
+    notification and headset, MPRIS `Pause` and `Rate` 0, `playPause`.
+- **Speed** (`playback.speed`, `domain/playback_speed.dart`): one number for every song, 0.5 to 2 on a grid
+  of 0.05, default 1. `PlaybackSpeed` counts whole steps (x20), so 1.1 stays 1.1 after any number of key
+  repeats; a stored value is snapped on read and a non-finite one reads 1. `setSpeed(double)` and
+  `changeSpeedBy(int steps)` read and change `_speed` inside the chain, write the setting, send
+  `AudioEngine.setSpeed` and publish; no reconcile, `keepsSleepFade: true`, so a sleep fade or a play /
+  pause fade goes on and nothing flashes the loading state. `_ensureEngine` sends the speed right after the
+  volume, so it is set before the first `load`. The pause fade-out near the end divides the song time left
+  by the speed (the ramp runs on the clock). Media time stays what the app shows (ticks are mpv's own
+  media time). MPRIS publishes `Rate` from the state, and a write to `Rate` sets it (see MPRIS).
 - **Sleep fade** (`player_controller_sleep_fade.dart`): `fadeOutForSleep(length)` ramps a gain (1 to 0) over
-  `length`; the engine gets `volume * gain`, play state, position and media controls are untouched, and
+  `length`; the engine gets `_outVolume` (so `volume * gain` without a play / pause fade), play state, position and media controls are untouched, and
   `volumeSetting` is never written. Ticks (50 ms) come from an injected `Timer Function(Duration, void
   Function())` (`sleepTickerProvider`, shared with the sleep timer); each tick queues one chain step that
   computes the level from the controller's clock (`nowMs`) and drops itself when its generation is stale.
   Ignored while not playing. `endSleepFade()` ends it at once (gain 1, user volume sent). `sleepPause()` is
   `pause()` for the timer. **Every command ends the fade** (`_cmd` prologue), except `setSleepStopPolicy`,
-  `sleepPolicyChanged`, `fadeOutForSleep` and `endSleepFade`; engine events do not, so a track change keeps
+  `sleepPolicyChanged`, `fadeOutForSleep`, `endSleepFade`, `setSpeed` and `changeSpeedBy`; engine events do not, so a track change keeps
   fading. Ending it from a command cancels the ramp and marks the volume restore pending; the user's volume
   is sent only after the reconcile finished (so after `pause`/`stop`/`load`), or, for commands without a
   reconcile (`seek`, `setVolume`...), after their body. If `pause` throws, the restore is skipped (the
   engine stays silent), `_enginePlaying` stays true and the next reconcile retries the pause, then restores.
-  A new engine gets `volume * gain`. Sleep methods never throw and complete at once after `dispose`;
+  A new engine gets `_outVolume`. Sleep methods never throw and complete at once after `dispose`;
   `dispose` stops the ticker first.
 - **Intent** (`PlayIntent`: playing, paused, stopped) is the only source of play/pause. Stop empties
   the engine and gives focus back; the entry stays.
@@ -635,7 +709,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 - **Undo:** `remove`/`cleanup` return an `UndoToken`; `undo` works for 4 s and only for the latest
   token; replacing the queue drops it. It restores ids, keys, the current entry and the position. If
   the removal emptied the player (intent stopped), the intent comes back from the token.
-- **Streams:** `nowPlaying`, `queueView` and `transport` (`TransportView`: intent and volume, which tell
+- **Streams:** `nowPlaying`, `queueView` and `transport` (`TransportView`: intent, volume and speed; the intent tells
   a stop from a pause) are replay-1 and distinct; `position` ticks apart from `nowPlaying`; `seeks`
   carries the position after each explicit seek; `notices` is a broadcast stream of `PlaybackNotice`.
 - **Providers:** `playerControllerProvider` (reads, not watches, its dependencies, so a rebuild of the
@@ -811,7 +885,8 @@ Figures for the timer UI; they change no engine behaviour.
   the two cannot disagree.
 - **`playback/state/sleep_estimates.dart`**, all `autoDispose`, null until `playerCreatedProvider`:
   `currentTrackLeftProvider` and `currentTrackPlayedProvider` (whole seconds, selected from
-  `playbackPositionProvider`, so one rebuild per second like the time labels);
+  `playbackPositionProvider`, so one rebuild per second like the time labels; the "left" time is divided by the
+  playback speed, the "played" one is song time);
   `albumRunProvider` (`AsyncValue<AlbumRun?>`: `tracks` of the run with the current entry, at most 100
   with `capped` for "100+" or a one-album repeat all queue, `restDuration` after the current entry,
   `noAlbum`). Keys come from the engine's source (`queueRowInfosProvider` first, the loader for the
@@ -819,7 +894,8 @@ Figures for the timer UI; they change no engine behaviour.
   or a change of the infos, never on a position tick; a failure is an `AsyncError`, logged once with the
   exception type. `albumLeftProvider` (current seconds plus `restDuration`) and `queueLeftProvider`
   (`(tracks, time)`: entries from the current one on, with `currentTrackLeft` plus
-  `queueRemainingProvider`) are cheap providers over these, so a second tick never queries.
+  `queueRemainingProvider`), both with the rest divided by the speed (`speedProvider`). All are cheap providers over these, so a second tick never
+  queries. The track counts and the queue header's own length are not divided.
 
 ### Sleep timer UI
 
@@ -909,7 +985,7 @@ Pure `Setting<T>` constants in `playback/domain/playback_settings.dart`; one top
 `settingNotifierProvider` per key a widget watches in `playback/state/playback_settings_providers.dart`
 (`shuffleSettingProvider`, `repeatSettingProvider`, `volumeSettingProvider`).
 The UI only reads the queue, shuffle, repeat and volume keys. (`shell.right_panel` is the shell's own key, see UI: widgets and shell.) Their changes go through a player controller command, which writes
-`SettingsStore` (single writer). The last four keys below are preferences the Settings page writes itself through `SettingNotifier`; the player reads them from the store when it needs them. A bad stored value reads as the default.
+`SettingsStore` (single writer). The keys from `playback.previous_button` on are preferences the Settings page writes itself through `SettingNotifier`; the player reads them from the store when it needs them. A bad stored value reads as the default.
 
 | Key | Setting | Holds |
 |---|---|---|
@@ -921,6 +997,7 @@ The UI only reads the queue, shuffle, repeat and volume keys. (`shell.right_pane
 | `playback.repeat_count` | `repeatCountSetting` | Plays of the loaded entry still to come under a counted repeat, 0-99 (default 0; clamped; ignored on restore while the mode is `one`) |
 | `playback.context` | `contextSetting` | `{kind, ref, label}` of the `PlayContext`; an unknown kind reads as a plain `queue` without its label and ref |
 | `playback.volume` | `volumeSetting` | 0-100 (default 100; out of range is clamped) |
+| `playback.speed` | `speedSetting` | 0.5-2 on a 0.05 grid (default 1; snapped on read, non-finite reads 1) |
 | `playback.volume_before_mute` | `volumeBeforeMuteSetting` | Level 1-100 to restore on unmute when muted (null otherwise) |
 | `playback.seek_bar_style` | `seekBarStyleSetting` (built-in names) / `seekStyleChoiceSetting` (`SeekStyleChoice`) | `bars` (default), `dots`, `line`, `mirror`, `squiggle`, `flat`, or `plugin:<installId>`; a stored `'waveform'` reads as `bars`; a plugin value with a bad id shape reads the default (never rewritten on read) |
 | `playback.seek_bar_fallback` | `seekBarFallbackSetting` / `seekFallbackChoiceSetting` (`SeekFallbackChoice`) | `squiggle` or `flat` (default), or `plugin:<installId>`: the style shown while the chosen one has no waveform |
@@ -929,6 +1006,9 @@ The UI only reads the queue, shuffle, repeat and volume keys. (`shell.right_pane
 | `playback.previous_button` | `previousButtonSetting` | `'alwaysPrevious'` (default) or `'restartAfter3s'`; read by `previousPressed()` when it runs |
 | `playback.listen_rule` | `listenRuleSetting` | `{afterMs, percent}` (default 240000 / 50; snapped to the stops; a non-map, missing or non-finite number reads as the default) |
 | `playback.history_enabled` | `historyEnabledSetting` | Bool, default on; off stops new `play_log` rows |
+| `playback.fade_in_ms` | `fadeInMsSetting` | 0 (Off, default), 100, 200, 300, 500 or 1000; a stored number is snapped to the nearest preset (`fade_lengths.dart`); read when Play runs |
+| `playback.fade_out_ms` | `fadeOutMsSetting` | Same presets, for a user's pause |
+| `playback.own_volume` | `ownVolumeSetting` | Bool, default off; written by `setOwnVolume`; counts only where the controller has a system volume (`systemVolume`). Settings › Playback › Âm thanh shows it as the first row of the block ("Âm lượng riêng cho Hilody", `KSwitchRow`) only where `SystemAudio.available` (Android), never by form factor; the switch calls `setOwnVolume`, so the engine level follows (the own level back on, 100 off), and building the page never creates the player. The block is a `KRevealTarget` for `?section=sound` (`playback_settings_link.dart`) |
 
 ## Restore
 
@@ -969,7 +1049,9 @@ The controller's position follows engine ticks only while playing (a paused open
 - One accumulator per full `EngineToken` (entry, generation, handoff), so each loop of repeat one, each
   pass over a one-entry queue with repeat all and each side of a gapless advance is its own listen.
 - Time counts between two playing samples whose position moved forward; a position jump beyond the
-  clock by more than 1 s (a seek) counts only the clock time. The track length is locked at the first
+  clock (times the playback speed) by more than 1 s (a seek) counts only the clock time (times the speed). Listening time is
+  song time: each observation carries the speed, and across a speed change the faster one sets the limit and the slower one
+  the credit of a jump. The track length is locked at the first
   value seen (gapless reports the next track's length at the end).
 - A listen counts when the track is longer than 30 s and was heard for the earlier of `afterMs` and
   `percent` of its length (kept below the length minus 1 s). The rule is `playback.listen_rule`
@@ -1007,7 +1089,7 @@ The controller's position follows engine ticks only while playing (a paused open
 
 `screens/now_playing/now_playing_registration.dart` registers three hooks:
 
-- `addBeforeExitHook(pausePlaybackOnExitHook)`: pauses the controller (exit only, before the normal
+- `addBeforeExitHook(pausePlaybackOnExitHook)`: pauses the controller at once, no fade-out (exit only, before the normal
   flush, within half the 2 s cap). It goes through the chain, so a command stuck on the engine leaves
   it running in the background; a pause racing the flush is harmless.
 - `addFlushHook(playbackFlushHook)`: does nothing (and creates nothing) if the controller does not
@@ -1035,7 +1117,8 @@ to the track of the entry whose token the accumulator was made for.
 `updatePosition`, `seeked`, `commands`, `activate`, `deactivate`, `cancelPendingResume`, `dispose`; `MediaControlsItem`
 (id = queue entry id, title, artists, album, duration, `file:` art), `MediaControlsState` (equality
 ignores the position) and the sealed `MediaCommand` (`Play`, `Pause`, `PlayPause`, `Stop`, `Next`,
-`Previous`, `Seek(offset)`, `SetPosition(id, position)`, `SetShuffle`, `SetRepeat`, `SetVolume`).
+`Previous`, `Seek(offset)`, `SetPosition(id, position)`, `SetShuffle`, `SetRepeat`, `SetVolume`, `SetSpeed`). `MediaRate` holds the speed range the controls may ask for (0.5 to 2; platform cannot import `PlaybackSpeed`, a test keeps them equal). `Pause`
+carries `immediate`: true for pauses the system forces (unplug, call), which skip the fade-out.
 `updatePosition` is silent: the live position for readers that ask (MPRIS `Position`); it is never
 signalled.
 
@@ -1087,15 +1170,17 @@ signalled.
 - Root: `Identity` Hilody, `DesktopEntry` `io.github.hilody.hilody`, `CanRaise` false,
   `CanQuit` false, `HasTrackList` false, empty scheme and MIME lists.
 - Player: `PlaybackStatus` (Stopped comes from the app state), `LoopStatus` (see Repeat mapping), `Shuffle`, `Volume`,
-  `Rate`/`MinimumRate`/`MaximumRate` 1, `Position` (microseconds, live), `Can*`, `CanControl`.
+  `Rate` (from the state's speed), `MinimumRate`/`MaximumRate` 0.5 and 2 (`MediaRate`), `Position` (microseconds, live), `Can*`, `CanControl`.
   Metadata keys: `mpris:trackid` (object path of the entry), `mpris:length` (only when > 0),
   `xesam:title`, `xesam:artist` (array), `xesam:album`, `mpris:artUrl` (`file://` only, `#` and other
   characters escaped); empty strings are left out.
 - Every handler is guarded and replies at once; a throw answers `Failed`. Methods check their
   signatures (`InvalidArgs`) and post a command. `Seek` past the end is `Next`, before the start goes
   to the start, `SetPosition` is ignored for another track id or a position outside the track.
-  `Set`: `LoopStatus`, `Shuffle`, `Volume` are validated; `Rate` 1 is accepted, 0 pauses, anything else
-  is `InvalidArgs`; other properties are read-only.
+  `Set`: `LoopStatus`, `Shuffle`, `Volume` are validated; `Rate` 0 pauses, a negative or non-finite value or a non-double is
+  `InvalidArgs`, any other value is clamped to 0.5 to 2 and posted as `SetSpeed`, which the bridge sends to
+  `setSpeed` (the controller snaps it to 0.05); `PropertiesChanged` carries the new `Rate` once the speed
+  changed. Android has no speed command and the notification gets no speed button. Other properties are read-only.
 - Introspection marks `Position` and `CanControl` with `EmitsChangedSignal=false`; `Position` is never
   in `PropertiesChanged`. `Seeked` goes out after pending properties.
 - Loading: `PlaybackStatus` stays `Playing` (MPRIS has no loading status, Paused would show Play) and
@@ -1133,9 +1218,10 @@ runs over a wrapping base only ends the count. Same mapping as the old app.
 - `AndroidMediaControls.update` publishes the `MediaItem` and a `PlaybackState` (previous, play or
   pause, next; the seek action; `idle` until started). Identical updates publish nothing.
 - **Audio focus:** `activate()` = `setActive(true)`, before every transition to playing (denied: stay
-  paused with a `FocusDenied` notice); `deactivate()` on stop. Becoming noisy pauses. An interruption
-  that asks for a pause pauses and remembers it only if playback was running; its end with "resume"
-  plays again. A user pause before or during the interruption is never undone. `cancelPendingResume()`
+  paused with a `FocusDenied` notice); `deactivate()` on stop. Becoming noisy pauses, at once (immediate).
+  An interruption that asks for a pause pauses at once whenever something has played (`state.started`) and
+  remembers it only if playback was running (`_wasPlaying`, which lags by up to 150 ms); its end with
+  "resume" plays again. A user pause before or during the interruption is never undone. `cancelPendingResume()`
   clears that memory, so the end plays nothing. Ducking is left to the system.
 - Commands that arrive before anyone listens are held (the last, if younger than 10 s) and replayed to
   the first listener (`CommandBuffer`).
@@ -1154,9 +1240,10 @@ Playback widgets and where each lives (UI layers import `state/`, never `data/`;
 |---|---|---|
 | `KProgressLine`, `KSeekBar`, `KToggleIconButton`, `KRepeatIcon`, `KCountStepper`, `CoverTintBackground` | `packages/kanaru_ui/.../widgets/media/` | Flat 2 dp line; flat 4 dp seek bar (tap, drag, Left/Right 5 s, `onSeek` once per drag); toggle with a dot when on; cover tint (see "Cover tint"). No app imports. |
 | `MiniPlayer({onOpen, onOpenQueue})` | `playback/ui/mini_player.dart` | Mobile, 72 dp card on a `KFloatingBlock` (radius 24 = `KRadius.floating`, soft shared shadow, no elevation); cover 56 with radius 16 (`MiniPlayerBody.coverRadius`, also the carousel's neighbours, the empty slot and the queue flight's `FlightLook`; song rows keep `KMediaCard.coverRadius` 10), text 15/13, text scale capped so it never grows; a 6 dp strip after Next (`MiniPlayer.endPadding`) belongs to the card, so a tap there opens Now Playing. The whole card (not Play/Next) takes: tap/Enter/Space or swipe up > 30 dp open; long press 500 ms (cancelled by a 10 dp move) gives a haptic and opens the queue; the rest of that touch (a drag, its release) does nothing. The touch layer is `MiniCardLayer`; every drag on it is decided by one `MiniCardDragRecognizer` (`mini_card_drag.dart`): after 10 dp it locks to `x`, `up` or `down` and wins the arena, so the tap never also fires; released earlier it gives up and the tap wins. It does not take a touch that starts in the seek band (track has a duration) or inside `MediaQuery.systemGestureInsets` left/right (touch only), and follows only the first finger of a touch (`MiniCardLayer` ignores every other pointer until it lifts: no lock reset, no long press from it). `MiniSeekBand` (16 dp strip at the card's bottom edge, inside the tap layer) is drag only: a tap falls to the card. Its line grows up from the edge (2 rest, 4 hover or keyboard focus, 6 drag), clipped by a `ClipRRect` as tall as the whole card (bottom aligned, the card's radius 24; the band's hit area stays 16); a 12 dp thumb centred on the line shows while hovering, dragging or focused (never clipped, at most 5 dp below the card), and a time bubble floats above the card in the overlay while dragging. Seeks on release; ±5 s from the keyboard and the slider semantics. Only the band listens to the position. `MiniPlayerCarousel` (cover and text only; Play, Next and the band stay put, the area clips itself to the card's left corners) follows an `x` lock: left = Next, right = Previous, the neighbour peeking in 12 dp away. Neighbours come from `neighboursOf` (`domain/queue_neighbours.dart`), which reuses `nextIndex(auto: false)` / `previousIndex`: known entry, none (rubber band to 40 dp; a release that is a real swipe, the same third / fling threshold on the raw finger distance, runs the button command: "end of the queue", or back to 0 with the "first track" notice; a shorter release springs back with no command), or unknown (last entry of a reshuffled pass: a bare cover). A release past a third of the width, or faster than 0.5 px/ms, runs `next()` / `previous()` at once and slides the neighbour in with `KSpring.gentle`; the three entries are pinned from the lock until the entry id changed and the slide is done (1 s give-up), and the release is dropped (no command, also towards a missing neighbour) when the entry changed under the finger. Only the current body hosts the flight pieces; no drag while the queue sheet is up. `MiniPlayerVertical` moves the whole card: down follows the finger and fades (fully gone at 120 dp); past 48 dp or a fling over 0.5 px/ms `clearQueue()` runs at release on the controller taken before any await (so a card removed mid-drop still stops playback) while the card drops out (`KSpring.snappy`, visual only; a new entry arriving resets the card to its place and it takes touches again), and "Playback stopped" is announced to screen readers (`SemanticsService.sendAnnouncement`); no question, undo or snack bar; a failing clear logs and the card comes back. Up follows at most 30 dp (never below the start), opens past it, and the card springs back. Semantics actions: open Now Playing, Queue, Next, Previous, "Stop playback" (clear without the drop). |
+| Sound sheet: `showSoundSheet(context)` | `playback/ui/sound/` | Bottom sheet over the whole window (`alwaysBottom`), title "Âm thanh" fixed, the sections scroll. `SoundVolumeSection` (mute `KIconButton`, exclusive `KSlider` on `volumeViewProvider` / `volumeControlsProvider`, percent; with the own volume on Android a "system volume" line opens the phone's panel), `SoundSpeedSection(value, onChanged, lockedReason)` (value field that types in place, − / + around an exclusive slider with `KHoldRepeat`, ends, `PlaybackSpeed.chips`; it reads no provider, reports once on release, a tap, key, typed number or chip at once), `SoundSpeedBinding` (connects it to `speedProvider` and `setSpeed`, keeps the wanted speed until the setting has caught up), `SoundOutputSection` (Android only: current output row, opens the system picker), `SoundReplayGainRow` (leads to `playbackSoundSettingsLocation`, `playback_settings_link.dart`; the sheet closes itself and Now Playing first). Sizes come from the container through `SoundDensityScope` (`SoundDensity.sheet`), never the window width. `replayGainModeLabel` is shared with Settings › Playback. `NowPlayingSoundBar` (speaker mute, a sideways-only volume strip, the options button that opens the sheet and shows the speed when it is not 1x; 48 high, never dimmed, a fixed-volume output makes it do nothing) is the bar of the Now Playing page; its sizes (`height`, `gap`, `overhang`, `blockHeight`) are constants of the widget. |
 | `PlayPauseButton`, `NextButton`, `PreviousButton`, `ShuffleButton` | `playback/ui/` | Watch narrow providers; call the controller with `ref.read` on tap. |
 | `RepeatButton` (`repeat_button.dart`), `RepeatMenuRows` (`repeat_menu.dart`) | `playback/ui/` | One button for the player bar, both Now Playing shells (the mini player and the queue head have no repeat control). A tap calls `cycleRepeat()` (a tap while the menu is open closes it instead); a hold (haptic) opens the menu and a `KContextRegion` adds right click, the Menu key and Shift+F10; none of them step (custom semantics action "All repeat modes…"; no hint text; `iconSize`, `padding`). A `KEdgeInsetMenu` (`MenuAnchor` plus `KMenuEdgeInset`; `menuAbove: true` measures the menu and puts its lower edge at the button's top, below when there is no room above; while open, system Back closes only the menu through a `BackButtonListener` in its overlay content) opens five `SelectionRow`s: Stop at the end, Repeat this song, Repeat this song N more times (the row carries the count; a `KCountStepper` minus/plus inside it, 1-99, dimmed while stopped), Repeat the whole queue, Repeat the whole queue reshuffled every pass. Rows are dense (sort dropdown size: 40 dp rows, 36 dp tint, no gap, width 200-360 following the content). Selected row = tonal fill + bold title, no check mark; the surface comes from `KMenuEdgeInset` so it stays 16 dp from the window's side edges. A counted repeat selects the counted row, not the base row. The number the row arms with while no count runs (`draft`) lives in the button state. Icon: `KRepeatIcon` (plain arrows, repeat-one, arrows with a shuffle badge, the remaining count in a circle) inside `KToggleIconButton(iconWidget:)`; lit (primary + dot) unless the mode is stop-at-the-end; disabled with an empty queue. Tooltip = the mode label. |
-| `PlaybackTimeLabel`, `PlaybackSeekBar`, `VolumeControl` | `playback/ui/` | Labels select whole seconds. Volume is the persisted setting; mute remembers the last level. `PlaybackSeekBar` is the flat bar (mini player, player bar); `PlaybackWaveformSeekBar` is the Now Playing one (see Waveform). |
+| `PlaybackTimeLabel`, `PlaybackSeekBar`, `VolumeControl` | `playback/ui/` | Labels select whole seconds. Volume goes through the volume facade (below). `PlaybackSeekBar` is the flat bar (mini player, player bar); `PlaybackWaveformSeekBar` is the Now Playing one (see Waveform). |
 | `FavoriteButton(trackId)` | `screens/now_playing/ui/` | `isFavoriteProvider` + the library's `FavoriteToggle` mixin (`library/ui/favorite_toggle.dart`): ignores a tap while its write runs, shows a failure. |
 | `PlayerBar` | `shell/ui/player_bar.dart` | Desktop, 88 dp, under the page. Left part < 1000 dp: no volume, sleep timer, heart; < 760: no shuffle/repeat. Lyrics, cover and expand open Now Playing (the bar is offstage while it is open); Queue toggles the shell's right panel and is tonal while it is open. The heart sits right after the title/artist block (the text takes only the width it needs; user decision, matches 02) and goes with the volume and sleep timer under 1000 dp. |
 | `PlaybackNoticeListener` | `shell/ui/` | Wraps both shells. `AppShell` creates the player and calls `start()` in the same post-frame callback, so no notice falls between the two (a test or another host leaves `autoStart` on and it starts after its first frame). Listens for good, track or not, so a notice raised as the last track goes is not lost; the child never moves. Only the remove/undo toast belongs to the UI action (the controller emits no notice for it). "Queue is empty" (Play or play/pause with nothing queued, also from media keys and MPRIS) comes from the controller like the other notices. The listener subscribes to the controller's `notices` stream directly, so the same notice twice in a row shows twice. Online notices (data shape and snack bars only; nothing emits them yet): `TrackFailed` takes optional `sourceName`, `cause` (`RemoteFailureCause`), `code` and `retry`; the sealed `PlaybackPaused` (`PausedOffline`, `PausedRateLimited`, `PausedNeedsConfig`, `PausedSourceBusy`) means playback paused at the same entry, nothing skipped. The emitter supplies every callback (`retry`, `installId`). `noticeText` holds the words, `noticeAction` the action (Thử lại, or Mở cài đặt which pushes `PluginPaths.plugin`). `PausedRateLimited` shows a countdown snack bar (`showCountdownSnackBar` in `kanaru_ui`, `app_snack_bar_countdown.dart`): the sentence ticks each second, Thử lại is disabled until 0:00, the bar stays until the count ends plus 4 s. |
@@ -1313,11 +1400,39 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
   the frame); at desktop width it first calls `nowPlayingPanelProvider.open()`, so a resize drag across 1200 dp ends
   with the panel open and no route. While the player has not answered yet it does not leave. The panel state lives in
   `playback/state/now_playing_panel.dart` so `screens/` can reach it.
-- `MobileNowPlaying` (`ui/mobile/`): header (56, 72 from 200 % text; `[⌄]` left, `[⋮]` right, each side slot one 40 dp button wide so the
-  title block is centred on the full width; no sleep timer ring) with a drag-to-close area covering all of
-  the space between the side slots (release past 120 dp closes, less
-  springs back), cover (the only flexible block, inside `NowPlayingScrollPage` of kanaru_ui: the cover gets viewport height - 8 - 24 - `reservedBelow` (title to button row, time row and its gap included) - 16, clamped to 200..`min(420, width - 64)` by `NowPlayingCoverBox`; at 200 and still too tall the page scrolls; a `CustomScrollView` with one box, because `SingleChildScrollView` snaps an iOS overscroll back on every relayout), title row (always two lines: an empty artist line keeps its height), `NowPlayingSeekControls` (seek slot, `PlaybackTimeRow`, gap 8, controls; shared with the lyrics footer: a translucent strip exactly over the time row and the gap, as wide as the play disc and taking none of the band, plays / pauses on a tap; every tap on the band seeks; the strip adds no semantics), controls (`NowPlayingControls` in a `KTransportRow`: `[Previous 32 · Play 72 · Next 32]` centred, Previous and Next `prominent` (`onSurface` at rest, also in the lyrics footer; the player bar, mini player and desktop column keep `onSurfaceVariant`; the flying Next of the queue sheet blends the two with the flight progress when it starts from the page, `FlightLook.prominentNext`), gap 12, Shuffle and Repeat 24 each centred between the column edge and the outer glyph; Repeat opens its menu above), button row (`NowPlayingButtonRow`: a `KActionTileRow` of four 56 dp `KActionTile`s, icon 24, gap 4, caption under it: Hàng đợi, Hỏi AI, Hẹn giờ, Âm thanh (disabled, "Âm thanh · Sắp có"); captions show on all four or none, never an ellipsis; the row's captions list holds the widest sleep value so the row rebuilds only when that changes, not on a tick), lyrics
-  card (`LyricsCard`, a button that opens the lyrics screen through `NowPlayingPage`), info card (`TrackInfoCard`: two one-line rows, album · artist and the play count, ellipsized; the format is on the time row; `KSkeletonLine`s while the info loads; two empty lines of the same height when the track row is gone or the read failed). Every block has a height fixed per text scale, so nothing moves between songs. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
+- `MobileNowPlaying` (`ui/mobile/`), from top to bottom:
+  - Header (`NowPlayingHeader`): 56 at every text size, two bare `onSurface` buttons `[⌄]` and `[⋮]`, no text. The whole middle is the
+    drag-to-close area (release past 120 dp closes, less springs back).
+  - Cover: the only flexible block. `NowPlayingScrollPage` (kanaru_ui) gives it what the viewport leaves after the fixed blocks, and
+    `NowPlayingCoverBox.sideWithin` clamps that to 184..`min(420, width - 64)`, down to a whole dp; the page hands over `giveUp` = 44 (the
+    sound bar block of 64 less the old gap of 20), so the least cover is 140. With V the viewport height, B the title
+    block to the tiles with the sound bar in it (`reservedBelow`, 359.2 at 100 % text) and L the height of the lyric line (60 at 100 %):
+    `withLine = V - 8 - 24 - L - 8 - B - 16`; the line shows where that is at least 200, so the bar's 44 count against it.
+  - **Line or card.** `withLine >= 200`: the sung line (`NowPlayingLyricLine`) stands 24 under the cover and 8 above the title, in a tight box
+    with its own `RepaintBoundary`; the page then fits exactly (`maxScrollExtent` 0) and takes no drag. Else there is no line: the cover gets
+    `V - 8 - 24 - B - 16`, the `LyricsCard` stands 20 under the tiles and the page scrolls. The scroll page decides, for every window (landscape
+    and 600 to 1199 wide too), and builds only one of them, because a mounted lyrics view asks for the translation. Both do what their state
+    offers, else open the lyrics screen through `NowPlayingPage` (see `system-architecture-lyrics.md`).
+    It is a `CustomScrollView` with one box, because `SingleChildScrollView` snaps an iOS overscroll back on every relayout.
+  - Title block: always three lines, title, artist, album; a missing one keeps its empty line, a long one scrolls (`KMarqueeText`). The ♥ is
+    at its end. The queue flight carries title and artist; the album and the ♥ hide meanwhile.
+  - `NowPlayingSeekControls`: seek slot, `PlaybackTimeRow`, gap 8, controls. On this page the format line in the time row is a button
+    (`onFormat`, the row and the gap under it) that opens the song info at its audio group; every tap on the band seeks, the two times do
+    nothing. The lyrics footer has no such button: there a translucent strip exactly over the time row and the gap, as wide as the play disc,
+    plays / pauses on a tap and adds no semantics.
+  - Controls (`NowPlayingControls` in a `KTransportRow`: `[Previous 32 · Play 72 · Next 32]` centred, Previous and Next `prominent` (`onSurface` at rest, also in the lyrics footer; the player bar, mini player and desktop column keep `onSurfaceVariant`; the flying Next of the queue sheet blends the two with the flight progress when it starts from the page, `FlightLook.prominentNext`), gap 12, Shuffle and Repeat 24 each centred between the column edge and the outer glyph; Repeat opens its menu above).
+  - Sound bar (`NowPlayingSoundBar`, `playback/ui/sound/`): between the controls and the tiles, 8 above and 8 below (`blockHeight` 64),
+    48 high, no ground, always shown on every system, never locked or dimmed. It reaches 12 outside the 24 column of the tiles on both
+    sides (the page pads it by 12) and is tappable there. Mute speaker, a volume strip that changes only by a sideways drag (a drag that is
+    more vertical than sideways never changes the level, it scrolls the page where there is something to scroll; a tap does nothing; it does not swipe the cover; on a fixed-volume output the strip and the speaker look the same but take no finger, focus or reader step, and the level is still read; the bar has its own repaint boundary), and the options button that opens the sound sheet
+    (`showSoundSheet`, focus back on the button) and shows `1,25×` (the speed always has two decimals: `1,00×`, `0,50×`) when the speed is not 1,00×. The window keeps the hold of the bottom bar
+    while a keyboard is up (`SafeArea.maintainBottomViewPadding`), so the cover does not grow behind a dialog's keyboard.
+  - Tiles (`NowPlayingButtonRow`): a `KActionTileRow` of four 56 dp `KActionTile`s, icon 24, gap 4, caption under it: the place in the queue
+    (`2/11`), Hỏi AI (disabled), Hẹn giờ, Playlist (adds the playing song). Captions show on all four or none, never an ellipsis; the row's
+    captions list holds the widest queue place and sleep value, so nothing is measured again on a tick.
+
+  There is no card with the play count; that is in the song info. Every block has a height fixed per text scale, so nothing moves between
+  songs, lyrics lines or lyrics states. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
   It owns a `FlightSource` (cover, text, play, next pieces) for the queue flights.
 - **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): an opaque full-screen
   `ModalRoute` on the root navigator that slides up (`KMotion.pageIn`, none under reduced motion) over `/now-playing`, on the cover tint.
@@ -1332,7 +1447,7 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
 - The cover box is `kanaru_ui` `NowPlayingCoverBox` (`min(420, width - 64)`, radius 20); the page gives it the full
   width and pads the other rows.
 - `CoverSwiper` is a plain widget (entry id, has previous/next, callbacks): left = next, right = previous; 25 % of the
-  cover width or a fling over 160 dp/s commits; where there is no track to go to the cover moves at most 30 % and
+  width of the drawn cover (`heightBudget`, as the cover box) or a fling over 160 dp/s commits; where there is no track to go to the cover moves at most 30 % and
   springs back (the buttons raise the notices). With either repeat-all mode the last entry's left swipe wraps to the first, like Next (reshuffled: a new pass); under plain repeat all the first entry's right swipe goes to the last, like Previous. The new cover slides in when the entry id changes; if it never does, the
   cover comes back after 800 ms.
 - **⋮ = the song menu** (`now_playing_song_menu.dart`, `openNowPlayingSongMenu`; both shells, the old "More" sheet and dropdown are gone): `openSongMenu` for the
@@ -1389,26 +1504,58 @@ A port of the old app's screen (`~/dev/kanaru/lib/features/player/now_playing/`)
   (`AppShell` closes the panel and pushes the mobile page once, guarded by a flag; `DesktopShell.dispose` does nothing).
   Widening with the mobile page open is the page's job (see Now Playing mobile).
 - **Screen** (`screens/now_playing/ui/desktop/`): `DesktopNowPlaying` (focus, Esc, `V`, tint, transparent `Scaffold`) over
-  `DesktopNowPlayingBody` (auto-hiding header, then the split or the side pane alone, 300 ms cross-fade, the outgoing body ignores
-  pointer and focus). `V` flips the cover column only with no modifier, no menu open and no text field focused; the choice lives in
-  `coverColumnShownProvider` for the session. `T` turns lyrics translation on or off with the same guards (ignored without lyrics).
-- **Header** (`desktop_now_playing_header.dart`, 64 dp): `[⌄] [cover column] | [♥] [add to playlist] [Translate chip, soon]`
-  and `[repeat] [sleep timer] [volume] [⋮]`. No Shuffle, no window buttons. The ⋮ (a `KIconButton`) opens the song menu (a 400 dp dialog) inside `NowPlayingChrome.whilePinned`,
+  `DesktopNowPlayingBody` (auto-hiding header, then the body of the current view, 300 ms cross-fade, the outgoing body ignores
+  pointer and focus). Three views, `NowPlayingViewMode` (`state/desktop_view.dart`): split (column + lyrics), lyrics only (lyrics with
+  the strip) and cover only (the column over the whole body). `V` and the header button go to the next one, only with no modifier, no
+  menu open, no text field focused and no pointer held on a seek bar; the choice lives in `nowPlayingViewModeProvider` for the session
+  and a new container starts in split. `L` and `T` work in every view (the lyrics modal and the translation setting do not need the
+  lyrics on screen); `T` is ignored without lyrics, both with the same guards. Ctrl+R (`handleDesktopPlaybackKey`) steps the Repeat
+  mode like a tap (one step per press, same guards as Ctrl+S). A view switch with the focus inside the leaving body gives the focus to
+  the screen first, so it does not fall back to some other button.
+- **Header** (`desktop_now_playing_header.dart`, 64 dp): `[⌄] [view button: icon = view on screen, tooltip = next view (V)] | [♥] [sleep timer] [volume]`
+  and, on the right, `[add to playlist] [lyrics source] [Translate chip] [ask AI] [⋮]` (Tab follows this order). No Shuffle or Repeat (they are in the track column), no window buttons. The ⋮ (a `KIconButton`) opens the song menu (a 400 dp dialog) inside `NowPlayingChrome.whilePinned`,
   so the header stays shown until the menu and any dialog opened from it close (dismissed, chosen, or the header disposed). `now_playing_auto_hide.dart` is the old controller
   as it was: hides after 3 s still, shows on a move (throttled to 300 ms) or any key, pinned while the pointer is on the header or the
-  track column or a menu is open, hidden at once when the pointer leaves the window.
+  track column or a menu is open, hidden at once when the pointer leaves the window; after a seek drag that left it hides at the release, unless the pointer came back
+  (`pointerBack`); a menu or dialog over the screen is no reason, its close starts the usual 3 s; a touch shows it too (touch sends no hover).
+  A pointer pressed on the column or the strip is a hold (`AutoHidePin.holdPointer`, `AutoHideController.holdPointer` / `releasePointer`):
+  from the press to its up or cancel, or until the area leaves the tree, the chrome stays shown wherever the pointer goes and `V` and
+  the view button and the strip's cover button do nothing (`isHeld`), so a seek drag can neither fade away nor outlive its body. In the cover-only
+  view only the block (cover, text, controls) pins, not the empty sides of a wide body. The Repeat menu lies outside the column, so
+  `RepeatButton.onMenuOpen` / `onMenuClose` (`NowPlayingChrome.pinFloating` / `unpinFloating`) hold the header while it is open; `V`, `L` and `T`
+  ignore keys meanwhile.
 - **Split geometry** (`kanaru_ui` `now_playing_split_geometry.dart`, `now_playing_split_layout.dart`): column 42 % of the body clamped
-  to 300..600; padding 24 / 16; cover side = min(column inner width, 500, body height - reserve - padding), at least 96; gaps 24 / 16 / 8;
-  transport row 52; the text reserve counts two title lines (26 bold), an artist line and an album line under the text scale. The
+  to 300..600; padding 24 / 16; cover side = min(column inner width, 500, body height - reserve - padding), at least 96; gaps 24 / 16, time row (16 dp, grows with the text scale; `KTimeRow.heightFor`) right under the seek slot, 4 dp to the
+  transport row of 52; the text reserve counts two title lines (26 bold), an artist line and an album line under the text scale. The
   reserve is fixed, so a wrapping title or a late album moves nothing; a window too short even for 96 scales the block down
   (`FittedBox`). `DesktopTrackColumn` draws cover (radius 32, shadow), title, artist and album lines (each a link to the library),
-  the 72 dp seek slot, and elapsed | previous, play, next | total.
-- **Side pane** (`desktop_side_pane.dart`): only the lyrics, titled like one tab with no other tab; the body is `LyricsBody(surface: tab,
-  coverColumnShown: coverColumnShownProvider)`: sizes 28 / 40 with the cover column, 36 / 12 % without, 22 / 24 below a 900 dp pane. The queue is not here: it is the shell's right panel (see UI: widgets and shell). The player bar's Lyrics, cover and
+  the 72 dp seek slot, the shared `PlaybackTimeRow` (elapsed, format line, total) and a `KTransportRow`: Shuffle 24 · Previous 32 ·
+  Play (filled disc 48, icon 24) · Next 32 (20 apart) · Repeat 24, whose menu opens upwards. `RepeatButton` wraps itself in a
+  `Semantics(container: true)` group: its `KContextRegion` gesture handler above the button's node otherwise trips a semantics assertion
+  (`!child.attached`) when a sibling's semantics change, e.g. the header fading out while a snack bar goes (`translate_entry_test`,
+  "right-click and T toggle translation", fails without it). The time row has its own repaint layer.
+  `SplitMetrics` carries two widths: `blockWidth` (cover and title) and `seekWidth` (band, time row, transport row); equal in the split
+  view. The seek length is `splitSeekWidth(bodyWidth)` (`clamp(0.42 x width, 300, 600) - 48`) in every view.
+- **Cover only** (`now_playing_cover_only_layout.dart`): the column over the whole body; cover as large as the height allows (side
+  margin 32, at least 96, no 500 cap, radius 32); cover and title in a block `max(cover, 560)` wide, the seek band, time row and
+  transport row at the shared length, centred in it. They stay shown when the header hides. Toasts stand above the seek band there, above
+  the strip in lyrics only, beside the column in split (`DesktopSnackBarTheme`; cover only: `coverOnlyControlsInset`, from the same
+  geometry as the layout, so it also holds when the block is scaled down or has room under it).
+- **Lyrics only** (`desktop_lyrics_strip.dart`): `DesktopSidePane(mode: lyricsOnly)` (no tab bar, lines 36, margin 12 %) with the
+  strip height free under it (`KNowPlayingStrip.heightFor`, kept when the strip hides). `KNowPlayingStrip` (`kanaru_ui`) over the
+  bottom: gradient clear to 85 % surface at a quarter; cover button 48 (back to split), title 16 and artist 12 taking the room left,
+  elapsed, the shared-length seek band, total, Shuffle, Previous, Play, Next, Repeat (menu upwards, holds the chrome). The seek group is
+  centred in the body while both sides fit. A narrow body (780 with the chat open) gives way in order: the title is cut and dropped below
+  72, the group moves off centre, only then the bar shortens (not under 160); times and controls are never cut (`KStripPlan`). Height =
+  `max(72, two text lines)`. Play has 8 dp of air on each side. The strip is inside `AutoHide(holdPointer, excludeWhenHidden)`: hidden,
+  it is not clickable or read by a screen reader and Tab skips it (a button that already has the focus keeps it, so its first key acts and
+  shows the strip). The cover button is a `KPressable` with the keyboard ring. Nothing is shown without a song.
+- **Side pane** (`desktop_side_pane.dart`): only the lyrics, titled like one tab with no other tab in split view; the body is `LyricsBody(surface: tab,
+  coverColumnShown: mode == split)` (the pane takes its `mode` as a parameter, so a fading pane keeps its look): sizes 28 / 40 with the cover column, 36 / 12 % without, 22 / 24 below a 900 dp pane. The queue is not here: it is the shell's right panel (see UI: widgets and shell). The player bar's Lyrics, cover and
   expand buttons open the screen.
 - **Queue nav item**: a dimmed "Coming soon" on both shells (saved queues, no mockup yet). The live queue is the right panel (desktop;
   top bar or player bar button) and the sheet (mobile; mini player long press, Queue button of Now Playing).
-- **Left out of the port**: the cover-only mode, the narrow tabs layout (it is the mobile page).
+- **Left out of the port**: the narrow tabs layout (it is the mobile page).
 - **Waveform**: `NowPlayingSeekSlot` holds `PlaybackWaveformSeekBar` in a 72 dp slot (`nowPlayingSeekSlotHeight = seekBandHeight`), the same on the mobile page, the desktop track column and the lyrics screen footer (see Waveform).
 
 ## Waveform
@@ -1732,3 +1879,46 @@ track. Domain: `playback/domain/replay_gain.dart` (`ReplayGainMode`, `ReplayGain
 ### Lottie thumb (`kanaru_ui`)
 
 `KLottieThumb implements KSkinThumb` (`widgets/media/lottie_skin_thumb.dart`, the only file that imports `lottie`). `decode(bytes)` wraps `LottieComposition.fromBytes` (null on error or timeout); `configured(...)` applies the plugin's size, anchor, recolor and paused frame and shares the parse and drawables with the original, so a skin rebuild builds nothing new. Frame: reduced motion (`motion` false) shows frame 0; while playing `floor(time * fr) mod (op - ip)`; paused shows the integer `paused` frame, or with `"freeze"` the frame of the clock time it stopped at (the `SeekClock` time only moves while energy > 0). Colours: `resolveSkinColours` returns `KResolvedSkinColours.recolor` (name to `Color`, by the colour source rule: own colours, Màu của tôi, or the page's); `SkinOverlayPainter.thumbRecolor` hands it to `paint(recolorColours:)`, which keeps one `LottieDrawable` per resolved colour set (at most 4, oldest dropped) with `ValueDelegate.color` and `strokeColor` on `['**', name, '**']`, so delegates are rebuilt only when the colours change (cover theme), and a settings card and Now Playing under different schemes never share a drawable. The drawable draws `BoxFit.contain` into the thumb rect the overlay already capped and anchored. `Lottie.network` / `Lottie.asset` are never used.
+
+### Volume controls
+
+Every volume control (the player bar's `VolumeControl`, the sound sheet and bar, the hover slider and the keys)
+talks to one facade in `playback/state/`: `volumeViewProvider` (what to draw) and
+`volumeControlsProvider.notifier` (`set`, `toggleMute`, `stepBy`). Widgets never call the controller or
+`SystemAudio` for the level. Files: `volume_controls.dart` (providers, the notifier), `_core` (state shared by
+both modes), `_system`, `_app` (parts of it), `_view` (`VolumeView`), `_writer` (`SystemVolumeWriter`).
+
+- **Mode.** System mode is `SystemAudio.available` with the own-volume setting off (Android): level, range
+  and mute are the phone's (`SystemAudioState`). App mode is everything else (Linux, iOS, own volume on): the
+  0-100 `volumeSetting`, changed through the controller (`setVolume`, `toggleMute`, `changeVolumeBy`).
+  `volumeIconFor` (`playback/ui`) picks the icon: off when muted or 0, low under 50 %, full from 50 %, the
+  plain speaker while the level is unknown.
+- **View.** `VolumeView` holds mode, value, min, max, divisions (system only; the app level is any whole
+  number), muted, enabled, key / wheel step and the level a muted change counts from. System mode is locked
+  for a fixed-volume output and until the first state is read. Reading it never creates the player.
+- **Wanted value.** A command shows its target at once in both modes (the slider contract: the parent brings
+  the value back in the next frame). It carries its mode, so one mode never clears or shows the other's, and a
+  switch of the own-volume setting drops it with the queue. System: it stays until the last reply (an answer
+  never replaces it while something newer waits); a failed call falls back to the last known state. App: it also
+  carries the level before a mute (the setting is written later, inside the controller's chain) and stays while
+  commands are pending and until the setting caught up.
+- **System commands.** With a state known, `set` and `stepBy` are both "set level N", counted from the shown
+  value and clamped (a muted step counts from the remembered level). The writer keeps one call in flight and at
+  most one waiting level and one waiting mute, in that order: a level waiting when a mute comes is sent before
+  it, a newer mute replaces the waiting mute, a newer level replaces both. Mute is `setMuted(true)` and
+  remembers the level on screen, sent or not. Unmute is native first (`setMuted(false)`: the phone knows the
+  level of its output); only if the answer is still at 0 or still muted, the remembered level (the last one asked
+  for or seen above 0 on this output) is set, else a third of the range. A new output or range forgets the
+  remembered level and drops the wanted level and the waiting level (Android keeps a level per output); a waiting
+  mute is for the whole stream and is still sent. When the last watcher leaves and the last state is not muted,
+  the remembered level is forgotten too (what the phone does after that is not seen, and a step from an old loud
+  level would jump: the next one starts from a third of the range); a mute seen while watched keeps its level.
+  Each system-mode command ends a running sleep fade, only if the player already exists; hardware keys and
+  events do not. App-mode commands end it in the controller.
+- **Listening.** `SystemAudio.watch()` is listened to only while a view watches in system mode (a feed provider
+  that listens to the stream itself, so events arrive in order and a hidden page keeps only the newest state) or
+  something watches `systemAudioStateProvider` (auto-dispose; the sound sheet reads it in app mode too for the
+  system level and the output). When the last watcher leaves the state is dropped, so a new watcher's first frames are `VolumeView.unknown()` (locked) until the phone answers; the sound bar draws them quietly; a command with no state first
+  reads one from the stream (0.5 s; commands that come together share the read, and its listener goes away when it ends, times out, the mode switches or the facade is disposed), and if none comes makes one bare native call (`step`, `setMuted`, `setVolume`).
+- **Engine level.** `playerControllerProvider` passes `systemVolume: SystemAudio.available`: in system mode the
+  engine plays at 100 and the stored app level stays untouched for when own volume is turned on.

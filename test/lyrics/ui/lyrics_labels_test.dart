@@ -108,8 +108,8 @@ void main() {
   });
 
   test('short labels name the source and say nothing when there is none', () {
-    expect(lyricsSummaryLabel(en, LyricsSummary.off, short: true), 'Off');
     for (final summary in [
+      LyricsSummary.off,
       LyricsSummary.none,
       LyricsSummary.unavailable,
       LyricsSummary.loading,

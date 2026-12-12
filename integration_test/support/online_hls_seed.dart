@@ -62,11 +62,15 @@ extension HlsFakePlugin on HlsHarness {
       final item = input['id']! as String;
       // A cached answer (no `fresh`) of a stale item is a dead link.
       final stale = staleItems.contains(item) && input['fresh'] != true;
+      if (input['fresh'] == true && movedItems.containsKey(item)) {
+        movedSeen.add(item);
+      }
+      final dir = movedSeen.contains(item)
+          ? movedItems[item]!
+          : (stale ? '$item-stale' : item);
       return RunOk(
         jsonEncode({
-          'url':
-              'https://stream.example.test/${stale ? '$item-stale' : item}'
-              '/media.m3u8',
+          'url': 'https://stream.example.test/$dir/media.m3u8',
           'mimeType': 'application/vnd.apple.mpegurl',
         }),
       );

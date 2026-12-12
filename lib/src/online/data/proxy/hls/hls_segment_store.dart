@@ -5,7 +5,6 @@ import 'package:logging/logging.dart';
 
 import '../../../../plugins/domain/net/cancel_token.dart';
 import '../proxy_limits.dart';
-import '../../../../playback/domain/remote_playback.dart';
 import 'hls_segment_fetch.dart';
 import 'hls_timing.dart' show HlsStartKind;
 
@@ -18,6 +17,9 @@ class _Flight {
 
   final CancelToken token;
   final done = Completer<SegmentRead>();
+
+  /// Cuts recorded when this fetch began.
+  int cutsAtStart = 0;
 
   /// Bodies awaiting this fetch.
   int waiters = 0;
@@ -38,21 +40,26 @@ class SegmentStore {
     this._parent, {
     this.onThrow,
     this.onFetched,
+    this.cuts,
   });
+
+  /// The playthrough's cut count; a fetch remembers it from its start.
+  final int Function()? cuts;
 
   final SegmentFetch _fetch;
   final ProxyLimits _limits;
   final CancelToken _parent;
 
-  /// The failure a fetch that threw becomes (recorded by the body that
-  /// waited); null leaves it a silent cut.
-  final RemoteFailure Function()? onThrow;
+  /// The cut a fetch that threw becomes (recorded by the body that waited);
+  /// null leaves it a silent cut.
+  final SegmentCut Function()? onThrow;
 
   /// Called when a segment arrived from upstream (not when one is read from
   /// memory): the playthrough counts it as feeding the stream.
   final void Function()? onFetched;
 
   final _kept = <int, Uint8List>{};
+  final _keptCuts = <int, int>{};
   final _flights = <int, _Flight>{};
   var _keptBytes = 0;
   var _disposed = false;
@@ -86,11 +93,11 @@ class SegmentStore {
     bool Function()? takeRequest,
     CancelToken? giveUp,
   }) async {
-    if (_disposed) return const SegmentCut(null);
+    if (_disposed) return const SegmentCut.cancelled();
     final kept = _kept.remove(k);
     if (kept != null) {
       _kept[k] = kept; // most recent last
-      return SegmentOk(kept);
+      return SegmentOk(kept, cuts: _keptCuts[k] ?? 0);
     }
     final flight = _flights[k] ?? _start(k, takeRequest, force: true)!;
     flight.waiters++;
@@ -106,7 +113,7 @@ class SegmentStore {
       if (!answer.isCompleted) answer.complete(r);
     }
 
-    final unlink = giveUp?.listen(() => finish(const SegmentCut(null)));
+    final unlink = giveUp?.listen(() => finish(const SegmentCut.cancelled()));
     unawaited(flight.done.future.then(finish));
     try {
       return await answer.future;
@@ -151,6 +158,7 @@ class SegmentStore {
     }
     final flight = _Flight(CancelToken());
     flight.unlink = _parent.listen(flight.token.cancel);
+    flight.cutsAtStart = cuts?.call() ?? 0;
     _flights[k] = flight;
     unawaited(_run(k, flight, takeRequest));
     return flight;
@@ -162,29 +170,31 @@ class SegmentStore {
       result = await _fetch(k, cancel: flight.token, takeRequest: take);
     } on Object catch (e) {
       _log.warning('segment fetch threw (${e.runtimeType})');
-      final failure = onThrow?.call();
-      result = SegmentCut(failure);
+      result = onThrow?.call() ?? const SegmentCut.cancelled();
     }
     flight.unlink?.call();
     if (identical(_flights[k], flight)) _flights.remove(k);
     if (_disposed || flight.token.isCancelled) {
-      result = const SegmentCut(null);
+      result = const SegmentCut.cancelled();
     } else if (result is SegmentOk) {
-      _keep(k, result.bytes);
+      result = SegmentOk(result.bytes, cuts: flight.cutsAtStart);
+      _keep(k, result.bytes, flight.cutsAtStart);
       onFetched?.call();
     }
     flight.done.complete(result);
   }
 
-  void _keep(int k, Uint8List bytes) {
+  void _keep(int k, Uint8List bytes, int cutsAtStart) {
     _keptBytes -= _kept.remove(k)?.length ?? 0;
     _kept[k] = bytes;
+    _keptCuts[k] = cutsAtStart;
     _keptBytes += bytes.length;
     while (_kept.length > 1 &&
         (_kept.length > _limits.segmentsKept ||
             _keptBytes > _limits.segmentStoreBytes)) {
       final oldest = _kept.keys.first;
       _keptBytes -= _kept.remove(oldest)!.length;
+      _keptCuts.remove(oldest);
     }
   }
 
@@ -196,6 +206,7 @@ class SegmentStore {
       f.token.cancel();
     }
     _kept.clear();
+    _keptCuts.clear();
     _keptBytes = 0;
   }
 }

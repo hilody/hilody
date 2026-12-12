@@ -1,6 +1,3 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:logging/logging.dart';
 
 import '../../../playback/domain/remote_playback.dart';
@@ -8,6 +5,7 @@ import 'attempt.dart';
 import 'playthrough.dart';
 import 'playthroughs.dart';
 import 'proxy_refusal.dart';
+import 'reconnect_wait.dart';
 import 'recover_action.dart';
 import 'silence_deadline.dart';
 import 'stream_refresh.dart';
@@ -26,7 +24,13 @@ class PumpRecover {
     required this.gone,
     required this.cut,
     required this.pos,
-  });
+    void Function()? onExtra,
+  }) : _wait = ReconnectWait(
+         limits: hub.limits,
+         clock: hub.clock,
+         wake: hub.wake,
+         onExtra: onExtra,
+       );
 
   final Playthroughs hub;
   final Playthrough p;
@@ -36,25 +40,23 @@ class PumpRecover {
 
   final int Function() pos; // next byte the client has not received
 
-  int _attempts = 0;
+  final ReconnectWait _wait;
   RemoteFailure? _lastTransient;
   int? _refreshedGen;
-  Timer? _timer;
-  Completer<void>? _sleeping;
+
+  /// The try now running (or just failed) was started by a network event,
+  /// not by the schedule. Read and cleared in [_after].
+  bool _extraTry = false;
 
   /// Bytes went out: the next trouble starts a new incident.
   void progress() {
-    _attempts = 0;
+    _wait.reset();
     _lastTransient = null;
     _refreshedGen = null;
   }
 
   void stop() {
-    _timer?.cancel();
-    _timer = null;
-    final s = _sleeping;
-    _sleeping = null;
-    if (s != null && !s.isCompleted) s.complete();
+    _wait.stop();
   }
 
   /// Runs [attempt] until it is done. False when the body is over (cut,
@@ -65,6 +67,8 @@ class PumpRecover {
       if (gone()) return false;
       switch (a) {
         case AttemptDone():
+          // A try that worked ends the extra-try mark, for both bodies.
+          _extraTry = false;
           return true;
         case AttemptOver():
           return false;
@@ -108,14 +112,29 @@ class PumpRecover {
 
   Future<bool> _after(Setback s) async {
     if (gone()) return false;
-    if (s.failure.code == codeUnreachable) {
-      p.noteUnreachable();
-    } else {
-      p.noteSetback();
+    final extra = _extraTry;
+    _extraTry = false;
+    // A try the network event started may run before the link works. Its
+    // failure must not count towards "start lost", or the song would be
+    // reported lost sooner than the schedule would have said.
+    if (!extra) {
+      if (s.failure.code == codeUnreachable) {
+        p.noteUnreachable();
+      } else {
+        p.noteSetback();
+      }
     }
     if (s.spent) {
-      final last = _lastTransient;
-      return last != null ? fail(last, dead: false) : fail(s.failure);
+      // A spent request budget makes the failing try itself meaningless ("no
+      // request left"): the failure before it is the real one. A spent try
+      // that is a real retryable failure (the HLS body before the song is
+      // open) is itself the last one.
+      final last = classifySetback(s) == RecoverAction.retry
+          ? s.failure
+          : _lastTransient;
+      return last != null
+          ? fail(last, dead: false)
+          : fail(s.failure, dead: !s.partial);
     }
     switch (classifySetback(s)) {
       case RecoverAction.retry:
@@ -127,7 +146,7 @@ class PumpRecover {
         // reloads at the position. Without a refresh the file is wrong.
         return p.answerGen > 1 ? _retire() : fail(s.failure);
       case RecoverAction.cut:
-        return fail(s.failure);
+        return fail(s.failure, dead: !s.partial);
     }
   }
 
@@ -137,32 +156,16 @@ class PumpRecover {
     final left = deadline.left();
     // A try that only ran into the deadline: keep the failure before it.
     if (left <= Duration.zero) return fail(prior ?? s.failure, dead: false);
-    _attempts++;
-    final limits = hub.limits;
-    final scaled = limits.reconnectDelay * (1 << math.min(_attempts - 1, 10));
-    final delay = scaled > limits.reconnectDelayCap
-        ? limits.reconnectDelayCap
-        : scaled;
+    _wait.next();
     _log.info(
-      'reconnect $_attempts ${s.failure.code ?? s.failure.kind.name} '
+      'reconnect ${_wait.attempt} ${s.failure.code ?? s.failure.kind.name} '
       'at ${pos()} (${p.installId})',
     );
-    await _sleep(delay < left ? delay : left);
+    final woke = await _wait.wait(left);
     if (gone()) return false;
+    _extraTry = woke;
     if (deadline.left() <= Duration.zero) return fail(s.failure, dead: false);
     return true;
-  }
-
-  Future<void> _sleep(Duration d) {
-    final c = _sleeping = Completer<void>();
-    _timer = hub.clock.timer(d, () {
-      if (!c.isCompleted) c.complete();
-    });
-    return c.future.whenComplete(() {
-      _timer?.cancel();
-      _timer = null;
-      _sleeping = null;
-    });
   }
 
   Future<bool> _forbidden(Setback s) async {
@@ -181,7 +184,13 @@ class PumpRecover {
         _refreshedGen = gen;
         return true;
       case RefreshFailed(:final failure):
-        return fail(failure);
+        // A refresh that ended on the network, not on the answer, says
+        // nothing about the track.
+        return switch (classifySetback(Setback(failure, gen: s.gen))) {
+          RecoverAction.sizeChanged => _retire(),
+          RecoverAction.retry => fail(failure, dead: false),
+          _ => fail(failure),
+        };
       case RefreshAbandoned():
         return _over();
       case RefreshRefused(:final why):

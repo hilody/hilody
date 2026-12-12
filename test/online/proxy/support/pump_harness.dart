@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/body_pump.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/platform/domain/network_cost.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
@@ -83,9 +84,15 @@ class PumpHarness {
     ProxyLimits limits = pumpLimits,
     Uint8List? data,
     OpenClock clock = const SystemOpenClock(),
+    NetworkCost? cost,
   }) async {
     body = data ?? mp3Stream(10000);
-    w = await ProxyWorld.start(body: body, limits: limits, clock: clock);
+    w = await ProxyWorld.start(
+      body: body,
+      limits: limits,
+      clock: clock,
+      cost: cost,
+    );
     _started = true;
   }
 

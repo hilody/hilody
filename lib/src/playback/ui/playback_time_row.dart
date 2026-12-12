@@ -15,8 +15,18 @@ import 'track_format_lines.dart';
 /// Only the track's format fields are watched here; the two labels select
 /// whole seconds themselves, so a position tick never rebuilds this widget
 /// or measures the format again.
+///
+/// With [onFormat] the format line is a button (it opens the song info); the
+/// empty line and the loading text never react. [tail] is the room under the
+/// row that belongs to the button.
 class PlaybackTimeRow extends ConsumerWidget {
-  const PlaybackTimeRow({super.key});
+  const PlaybackTimeRow({super.key, this.onFormat, this.tail = 0});
+
+  /// Tap on the format line; null keeps it plain text.
+  final VoidCallback? onFormat;
+
+  /// Height under the row that is part of the format line's tap area.
+  final double tail;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,6 +60,9 @@ class PlaybackTimeRow extends ConsumerWidget {
       start: const PlaybackTimeLabel(followScrub: true),
       end: const PlaybackTimeLabel(total: true, textAlign: TextAlign.end),
       details: lines,
+      onDetails: loading ? null : onFormat,
+      detailsActionLabel: l10n.playbackOpenSongInfo,
+      tail: tail,
     );
   }
 }

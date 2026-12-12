@@ -8,9 +8,10 @@ import '../browse/browse_items.dart';
 /// caller's order, dropping what no longer exists.
 ///
 /// Two predicates (see `docs/system-architecture-library.md`, Home reads):
-/// the **library** one (a visible local song) for Mới thêm, [hasTracks] and
-/// every album and artist read; the **played** one (library or a `remote`
-/// row) for Nghe gần đây and Kí ức. The plugin state is never a part of a
+/// the **library** one (a visible song, local or an online song in the
+/// Library) for Mới thêm and [hasTracks]; the album and artist reads count
+/// local songs only; the **played** one (library or a `remote` row) for
+/// Nghe gần đây and Kí ức. The plugin state is never a part of a
 /// query: a locked or removed plugin's song stays.
 abstract interface class HomeStore {
   /// Songs by their newest counted play, newest first; at most [limit].
@@ -47,6 +48,7 @@ abstract interface class HomeStore {
 
   Future<List<TrackInfo>> trackInfos(List<TrackId> ids);
   Future<List<AlbumSummary>> albumSummaries(List<String> keys);
+
   /// Artist cards: key, name, song count and photo (equal to the Artists
   /// page); album count and duration are 0, a card does not show them.
   Future<List<ArtistSummary>> artistSummaries(List<String> keys);

@@ -8,6 +8,7 @@ import '../../../playback/data/remote_open_coordinator.dart'
 import '../../../playback/domain/playable.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
+import '../../../platform/domain/network_cost.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
 import '../../domain/contract/item_ref.dart';
 import '../proxy/failure_log.dart';
@@ -15,6 +16,7 @@ import '../proxy/failure_memory.dart';
 import '../proxy/install_watcher.dart';
 import '../proxy/lock_gate.dart';
 import '../proxy/loopback_listener.dart';
+import '../proxy/network_wake.dart';
 import '../proxy/playthroughs.dart';
 import '../proxy/prepare_flow.dart';
 import '../proxy/proxy_handler.dart';
@@ -38,6 +40,7 @@ class OnlineRemotePlayback implements RemotePlayback {
     required Future<Set<String>> Function() lockedIds,
     this.limits = const ProxyLimits(),
     this.clock = const SystemOpenClock(),
+    NetworkCost? networkCost,
     BindServer? bind,
   }) {
     gate = LockGate(lockedIds, clock: clock, limits: limits);
@@ -47,6 +50,7 @@ class OnlineRemotePlayback implements RemotePlayback {
       onDrop: (id) => playthroughs.dropInstall(id),
     );
     final failureLog = ProxyFailureLog.forRuns(runs, clock);
+    wake = networkCost == null ? null : NetworkWake(networkCost);
     playthroughs = Playthroughs(
       token: token,
       installs: watcher,
@@ -57,6 +61,7 @@ class OnlineRemotePlayback implements RemotePlayback {
       clock: clock,
       limits: limits,
       failureLog: failureLog,
+      wake: wake,
       onCut: failureLog.noteCut,
     );
     final handler = ProxyHandler(
@@ -81,6 +86,10 @@ class OnlineRemotePlayback implements RemotePlayback {
   late final FailureMemory memory;
   late final InstallWatcher watcher;
   late final Playthroughs playthroughs;
+
+  /// The one subscription to the network level; this class closes it. Null
+  /// when no network source was given: reconnects then only follow the clock.
+  late final NetworkWake? wake;
   late final LoopbackListener listener;
   var _closed = false;
 
@@ -198,6 +207,7 @@ class OnlineRemotePlayback implements RemotePlayback {
     if (_closed) return;
     _closed = true;
     playthroughs.close();
+    wake?.close();
     gate.close();
     await watcher.close();
     await listener.close();

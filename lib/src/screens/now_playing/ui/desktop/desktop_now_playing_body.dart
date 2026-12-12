@@ -2,45 +2,75 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../now_playing_seek_slot.dart';
+import '../../state/desktop_view.dart';
+import 'desktop_lyrics_strip.dart';
 import 'desktop_now_playing_header.dart';
 import 'desktop_side_pane.dart';
 import 'desktop_track_column.dart';
 import 'now_playing_auto_hide.dart';
 import 'now_playing_chrome.dart';
 
-/// How long a switch between split and pane-only takes to cross-fade.
+/// How long a switch between two views takes to cross-fade.
 const Duration desktopBodyFadeDuration = Duration(milliseconds: 300);
 
-/// The auto-hiding header over the body: the split (track column + side pane)
-/// or the side pane alone. A switch cross-fades (at once under reduced
-/// motion); the outgoing body ignores pointer and focus while it fades.
+/// The auto-hiding header over the body of the current view: the split (track
+/// column + side pane), the lyrics with a strip under them, or the cover with
+/// its controls. A switch cross-fades (at once under reduced motion); the
+/// outgoing body ignores pointer and focus while it fades.
 class DesktopNowPlayingBody extends StatelessWidget {
   const DesktopNowPlayingBody({
     super.key,
     required this.chrome,
-    required this.columnShown,
-    required this.onToggleColumn,
+    required this.mode,
+    required this.onCycleMode,
+    required this.onShowSplit,
     required this.onClose,
+    this.bodyKey,
   });
 
   final NowPlayingChrome chrome;
-  final bool columnShown;
-  final VoidCallback onToggleColumn;
+  final NowPlayingViewMode mode;
+
+  /// The header button: the next view.
+  final VoidCallback onCycleMode;
+
+  /// The strip's cover button: back to the split view.
+  final VoidCallback onShowSplit;
   final VoidCallback onClose;
 
+  /// Key of the area under the header that holds the current view, so the
+  /// screen can tell whether the focus is inside it.
+  final GlobalKey? bodyKey;
+
   Widget _body(BuildContext context) {
-    if (!columnShown) {
-      return const DesktopSidePane(key: ValueKey('pane only'));
-    }
-    return NowPlayingSplitLayout(
-      key: const ValueKey('split'),
-      titleStyle: desktopTitleStyle(context),
-      lineStyle: desktopLineStyle(context),
-      seekHeight: nowPlayingSeekSlotHeight,
-      columnBuilder: (context, metrics) =>
-          DesktopTrackColumn(chrome: chrome, metrics: metrics),
-      pane: const DesktopSidePane(),
-    );
+    Widget column(BuildContext context, SplitMetrics metrics) =>
+        DesktopTrackColumn(
+          chrome: chrome,
+          metrics: metrics,
+          pinBlockOnly: mode == NowPlayingViewMode.coverOnly,
+        );
+    return switch (mode) {
+      NowPlayingViewMode.split => NowPlayingSplitLayout(
+        key: ValueKey(mode),
+        titleStyle: desktopTitleStyle(context),
+        lineStyle: desktopLineStyle(context),
+        seekHeight: nowPlayingSeekSlotHeight,
+        columnBuilder: column,
+        pane: const DesktopSidePane(),
+      ),
+      NowPlayingViewMode.lyricsOnly => DesktopLyricsOnlyBody(
+        key: ValueKey(mode),
+        chrome: chrome,
+        onShowSplit: onShowSplit,
+      ),
+      NowPlayingViewMode.coverOnly => NowPlayingCoverOnlyLayout(
+        key: ValueKey(mode),
+        titleStyle: desktopTitleStyle(context),
+        lineStyle: desktopLineStyle(context),
+        seekHeight: nowPlayingSeekSlotHeight,
+        columnBuilder: column,
+      ),
+    };
   }
 
   /// Fades the body; the outgoing one cannot be reached while it goes.
@@ -73,12 +103,13 @@ class DesktopNowPlayingBody extends StatelessWidget {
             controller: chrome,
             child: DesktopNowPlayingHeader(
               onClose: onClose,
-              columnShown: columnShown,
-              onToggleColumn: onToggleColumn,
+              mode: mode,
+              onCycleMode: onCycleMode,
               chrome: chrome,
             ),
           ),
           Expanded(
+            key: bodyKey,
             child: AnimatedSwitcher(
               key: ValueKey(duration),
               duration: duration,

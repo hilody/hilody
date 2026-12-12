@@ -47,14 +47,17 @@ Finder get _headerDot => find.descendant(
 );
 
 void main() {
-  testWidgets('no timer icon in the header: a running timer moves nothing', (
+  testWidgets('the header holds no text, and a running timer moves nothing', (
     tester,
   ) async {
     final host = await _open(tester);
-    final handle = tester.ensureSemantics();
-    final title = find.text('1/6');
-    final before = tester.getRect(title);
-    final semanticsBefore = tester.getSemantics(title).rect;
+    final header = find.byType(NowPlayingHeader);
+    expect(
+      find.descendant(of: header, matching: find.byType(Text)),
+      findsNothing,
+    );
+    final close = tester.getRect(byIconButton('Minimise'));
+    final more = tester.getRect(byIconButton('More'));
     for (final state in [
       runningMinutes(),
       runningTracks(),
@@ -63,16 +66,16 @@ void main() {
       _timer(host).set(state);
       await tester.pump();
       expect(_headerDot, findsNothing);
-      expect(tester.getRect(title), before);
-      expect(tester.getSemantics(title).rect, semanticsBefore);
+      expect(tester.getRect(byIconButton('Minimise')), close);
+      expect(tester.getRect(byIconButton('More')), more);
     }
-    handle.dispose();
   });
 
-  testWidgets('the title is centred on the screen and the icons start 24 '
-      'from its edges', (tester) async {
+  testWidgets('the icons start 24 from the edges, in onSurface, and the '
+      'pull area takes everything between them', (tester) async {
     await _open(tester);
-    expect(tester.getCenter(find.text('1/6')).dx, closeTo(195, 0.5));
+    final scheme = Theme.of(tester.element(find.byType(NowPlayingHeader)))
+        .colorScheme;
     final header = tester.getRect(find.byType(NowPlayingHeader));
     final close = tester.getRect(byIconButton('Minimise'));
     final more = tester.getRect(byIconButton('More'));
@@ -84,7 +87,14 @@ void main() {
     final moreIcon = tester.getRect(find.byIcon(KIcons.moreVert));
     expect(closeIcon.left, closeTo(header.left + 24, 0.01));
     expect(moreIcon.right, closeTo(header.right - 24, 0.01));
-    // The title area (the drag handle) takes everything between them.
+    expect(
+      tester.widget<Icon>(find.byIcon(KIcons.collapse)).color,
+      scheme.onSurface,
+    );
+    expect(
+      tester.widget<Icon>(find.byIcon(KIcons.moreVert)).color,
+      scheme.onSurface,
+    );
     final handle = tester.getRect(
       find
           .descendant(
@@ -95,11 +105,37 @@ void main() {
     );
     expect(handle.left, close.right);
     expect(handle.right, more.left);
+    expect(handle.height, header.height);
   });
 
-  testWidgets('a pull that starts at 25 % width, with no album, closes', (
-    tester,
-  ) async {
+  testWidgets('the pull area is out of the accessibility tree; the two '
+      'buttons are in it', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester);
+    final header = find.byType(NowPlayingHeader);
+    final pull = find.descendant(
+      of: header,
+      matching: find.byType(GestureDetector),
+    );
+    expect(
+      find.ancestor(
+        of: pull.first,
+        matching: find.byWidgetPredicate(
+          (w) => w is ExcludeSemantics && w.excluding,
+        ),
+      ),
+      findsWidgets,
+    );
+    for (final tooltip in ['Minimise', 'More']) {
+      expect(
+        tester.getSemantics(byIconButton(tooltip)),
+        isSemantics(label: tooltip, isButton: true, hasTapAction: true),
+      );
+    }
+    handle.dispose();
+  });
+
+  testWidgets('a pull that starts at 25 % width closes', (tester) async {
     final host = await _open(tester);
     final top = tester.getTopLeft(find.byType(NowPlayingHeader));
     final start = Offset(390 * 0.25, top.dy + nowPlayingHeaderHeight / 2);
@@ -114,17 +150,15 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('at 200 % text the header grows and nothing overflows', (
-    tester,
-  ) async {
-    final host = await _open(tester, textScale: 2);
-    expect(tester.takeException(), isNull);
-    expect(
-      tester.getSize(find.byType(NowPlayingHeader)).height,
-      nowPlayingHeaderTallHeight,
-    );
-    _timer(host).set(runningMinutes());
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-  });
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the header is 56 high at ${scale * 100} % text, nothing '
+        'overflows', (tester) async {
+      final host = await _open(tester, textScale: scale);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(NowPlayingHeader)).height, 56);
+      _timer(host).set(runningMinutes());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

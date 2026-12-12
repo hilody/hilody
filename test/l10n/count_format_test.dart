@@ -21,7 +21,6 @@ void main() {
     expect(vi.playbackQueueRemovedMany(1200), 'Đã bỏ 1.200 bài');
     expect(vi.playbackQueuePanelShort(2400), '2.400 bài');
     expect(vi.scanSetupFolderSongs(1500), '1.500 bài');
-    expect(en.playbackInfoPlays(1500), '1,500 plays');
   });
 
   test('counts below 1000 stay plain', () {

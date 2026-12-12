@@ -20,6 +20,7 @@ class KPressSurface extends StatefulWidget {
     required this.onPressed,
     required this.radius,
     required this.semanticLabel,
+    this.semanticHint,
     required this.builder,
     this.selected,
     this.inMutuallyExclusiveGroup = false,
@@ -34,6 +35,9 @@ class KPressSurface extends StatefulWidget {
 
   /// Spoken name of the button.
   final String semanticLabel;
+
+  /// What a screen reader says the tap does, when the name does not tell.
+  final String? semanticHint;
 
   /// Reported as the semantics `selected` flag when not null (a segment).
   final bool? selected;
@@ -78,6 +82,7 @@ class _KPressSurfaceState extends State<KPressSurface> {
       selected: widget.selected,
       inMutuallyExclusiveGroup: widget.inMutuallyExclusiveGroup ? true : null,
       label: widget.semanticLabel,
+      onTapHint: enabled ? widget.semanticHint : null,
       onTap: widget.onPressed,
       child: ExcludeSemantics(
         child: FocusableActionDetector(

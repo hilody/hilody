@@ -9,6 +9,7 @@ import '../domain/queue_logic.dart';
 import '../domain/sleep_policies.dart';
 import 'playback_position_provider.dart';
 import 'playback_providers.dart';
+import 'playback_settings_providers.dart';
 import 'player_ready.dart';
 import 'queue_row_infos.dart';
 import 'queue_totals_provider.dart';
@@ -21,14 +22,22 @@ final _log = Logger('SleepEstimates');
 /// as "100+" ([AlbumRun.capped]).
 const int albumRunWindow = 100;
 
-/// Whole seconds left in the loaded entry, null while nothing is loaded, its
-/// length is not known or the player is not created yet. It rebuilds once a
-/// second, not on every position tick, like the time labels.
+/// Time of the music divided by the playback speed: the wall-clock time it
+/// takes. The sleep timer counts minutes of the clock, so its estimates of
+/// "when does it stop" use this; song counts and the queue's own length do not.
+Duration _atSpeed(Duration music, double speed) =>
+    Duration(microseconds: (music.inMicroseconds / speed).round());
+
+/// Whole seconds left in the loaded entry at the current speed (wall-clock
+/// time), null while nothing is loaded, its length is not known or the player
+/// is not created yet. It rebuilds once a second, not on every position tick,
+/// like the time labels.
 final currentTrackLeftProvider = Provider.autoDispose<int?>((ref) {
   final played = ref.watch(currentTrackPlayedProvider);
   if (played == null) return null;
+  final speed = ref.watch(speedProvider);
   final left = played.total - played.played;
-  return left < 0 ? 0 : left;
+  return left < 0 ? 0 : (left / speed).round();
 });
 
 /// Whole seconds played and in total of the loaded entry (the same rounding
@@ -197,7 +206,8 @@ final albumLeftProvider = Provider.autoDispose<Duration?>((ref) {
   final left = ref.watch(currentTrackLeftProvider);
   final run = ref.watch(albumRunProvider).value;
   if (left == null || run == null) return null;
-  return Duration(seconds: left) + run.restDuration;
+  final speed = ref.watch(speedProvider);
+  return Duration(seconds: left) + _atSpeed(run.restDuration, speed);
 });
 
 /// Entries in the queue from the loaded one on (it included) and the time
@@ -216,9 +226,12 @@ final queueLeftProvider = Provider.autoDispose<QueueLeft?>((ref) {
   if (tracks == null) return null;
   final left = ref.watch(currentTrackLeftProvider);
   final rest = ref.watch(queueRemainingProvider).value;
+  final speed = ref.watch(speedProvider);
   return (
     tracks: tracks,
-    time: left == null || rest == null ? null : Duration(seconds: left) + rest,
+    time: left == null || rest == null
+        ? null
+        : Duration(seconds: left) + _atSpeed(rest, speed),
   );
 });
 

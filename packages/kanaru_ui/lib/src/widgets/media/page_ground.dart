@@ -39,6 +39,12 @@ class KPageGroundPaint extends ChangeNotifier {
   /// The colour under the gradient.
   Color get base => _base;
 
+  /// The gradient stops before [strength] is applied.
+  List<Color> get stops => _stops;
+
+  /// Alpha multiplier (0-1) of the stops.
+  double get strength => _strength;
+
   /// Whether the ground draws anything yet. False before the first palette
   /// of a fading-in ground: what is behind it shows, so a continuation falls
   /// back to the surface.

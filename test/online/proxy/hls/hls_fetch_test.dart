@@ -23,6 +23,7 @@ void main() {
     Map<String, String> headers = const {},
     ProxyLimits limits = const ProxyLimits(),
     Duration deadline = const Duration(seconds: 5),
+    Duration? headDeadline,
     CancelToken? cancel,
     UpstreamSite site = testSite,
   }) => fetchWhole(
@@ -34,6 +35,7 @@ void main() {
     limits: limits,
     cap: cap,
     deadline: deadline,
+    headDeadline: headDeadline,
     cancel: cancel ?? CancelToken(),
   );
 
@@ -155,6 +157,39 @@ void main() {
     up.holds['/a'] = Completer<void>();
     final r = await fetch(url, deadline: const Duration(milliseconds: 300));
     expect(codeOf(r), 'timeout');
+  });
+
+  test('a head that never comes ends after the head deadline', () async {
+    up.put('/a', data);
+    up.holds['/a'] = Completer<void>();
+    final took = Stopwatch()..start();
+    final r = await fetch(
+      url,
+      deadline: const Duration(seconds: 30),
+      headDeadline: const Duration(milliseconds: 300),
+    );
+    expect(codeOf(r), 'timeout');
+    expect(took.elapsed, lessThan(const Duration(seconds: 5)));
+    expect(await up.settledSockets(), 0);
+  });
+
+  test('the head deadline does not cut a body that is coming', () async {
+    up.put('/a', List.filled(2000, 1));
+    up
+      ..omitLength = true
+      ..stallAfter = 100;
+    final took = Stopwatch()..start();
+    final r = await fetch(
+      url,
+      limits: const ProxyLimits(stall: Duration(milliseconds: 600)),
+      headDeadline: const Duration(milliseconds: 150),
+    );
+    expect(codeOf(r), 'timeout');
+    expect(
+      took.elapsed,
+      greaterThanOrEqualTo(const Duration(milliseconds: 500)),
+      reason: 'ended by the stall limit of the body, not by the head limit',
+    );
   });
 
   test('cancel gives a null failure and closes the socket', () async {

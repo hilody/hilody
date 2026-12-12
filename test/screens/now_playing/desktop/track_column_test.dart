@@ -4,15 +4,26 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
+import 'package:kanaru/src/playback/ui/playback_time_row.dart';
 import 'package:kanaru/src/playback/ui/playback_time_label.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KMarqueeText, KWaveformSeekBar;
-import 'package:material_ui/material_ui.dart';
+import 'package:kanaru_ui/kanaru_ui.dart'
+    show
+        KMarqueeText,
+        KTimeRow,
+        KTransportRow,
+        KWaveformSeekBar,
+        SelectionRow,
+        splitTransportGap,
+        splitTransportHeight;
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../shell/support/desktop_now_playing_host.dart';
 import '../../../support/async_settle.dart';
@@ -132,13 +143,14 @@ void main() {
       find.descendant(of: column, matching: find.byType(PlaybackTimeLabel)),
       findsNWidgets(2),
     );
-    // Top to bottom: cover, title, seek, transport.
+    // Top to bottom: cover, title, seek, time row, transport.
     double y(Finder f) =>
         tester.getTopLeft(find.descendant(of: column, matching: f).first).dy;
     final ys = [
       y(find.byType(TrackCover)),
       y(find.text('T0')),
       y(find.byType(NowPlayingSeekSlot)),
+      y(find.byType(PlaybackTimeRow)),
       y(find.byType(PlayPauseButton)),
     ];
     expect(ys, [...ys]..sort());
@@ -357,5 +369,135 @@ void main() {
       1,
     );
     await mouse.removePointer();
+  });
+
+  group('the transport row', () {
+    Finder inColumn(Finder f) =>
+        find.descendant(of: find.byType(DesktopTrackColumn), matching: f);
+
+    testWidgets('has Shuffle, Previous, Play, Next, Repeat in that order, '
+        'the three in the middle centred', (tester) async {
+      await _open(tester);
+      final xs = [
+        tester.getCenter(inColumn(find.byType(ShuffleButton))).dx,
+        tester.getCenter(inColumn(find.byType(PreviousButton))).dx,
+        tester.getCenter(inColumn(find.byType(PlayPauseButton))).dx,
+        tester.getCenter(inColumn(find.byType(NextButton))).dx,
+        tester.getCenter(inColumn(find.byType(RepeatButton))).dx,
+      ];
+      expect(xs, [...xs]..sort());
+      final row = tester.getRect(inColumn(find.byType(KTransportRow)));
+      expect(xs[2], closeTo(row.center.dx, 0.5));
+      // Previous and Next are the same distance from Play.
+      expect(xs[2] - xs[1], closeTo(xs[3] - xs[2], 0.5));
+    });
+
+    testWidgets('Play is the column\'s disc, centred in the transport row', (
+      tester,
+    ) async {
+      await _open(tester);
+      expect(
+        tester.getSize(inColumn(find.byType(PlayPauseButton))),
+        const Size(desktopPlayDiscSize, desktopPlayDiscSize),
+      );
+      final row = tester.getRect(inColumn(find.byType(KTransportRow)));
+      expect(
+        tester.getCenter(inColumn(find.byType(PlayPauseButton))).dy,
+        closeTo(row.center.dy, 0.5),
+      );
+    });
+
+    testWidgets('the time row is under the seek slot and above the transport '
+        'row, apart by the layout gap', (tester) async {
+      await _open(tester);
+      final seek = tester.getRect(inColumn(find.byType(NowPlayingSeekSlot)));
+      final time = tester.getRect(inColumn(find.byType(KTimeRow)));
+      final transport = tester.getRect(inColumn(find.byType(KTransportRow)));
+      expect(time.top, closeTo(seek.bottom, 0.5));
+      expect(
+        time.height,
+        KTimeRow.heightFor(tester.element(inColumn(find.byType(KTimeRow)))),
+      );
+      // The row's own box starts one gap under the time row; its content
+      // is centred in splitTransportHeight.
+      expect(
+        transport.center.dy - time.bottom,
+        closeTo(splitTransportGap + splitTransportHeight / 2, 0.5),
+      );
+    });
+
+    testWidgets('a tap on Repeat steps the mode; a right click opens the '
+        'menu and picks one', (tester) async {
+      final host = await _open(tester);
+      final repeat = inColumn(find.byType(RepeatButton));
+      await host.tap(tester, repeat);
+      await tester.pumpAndSettle();
+      expect(host.container.read(repeatSettingProvider), RepeatMode.all);
+      expect(find.byType(SelectionRow), findsNothing);
+      await tester.tap(repeat, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+      await host.tap(tester, find.text('Repeat this song'));
+      await tester.pumpAndSettle();
+      expect(host.container.read(repeatSettingProvider), RepeatMode.one);
+    });
+
+    testWidgets('the Repeat menu opens above its button even where it would '
+        'fit below (2560 x 1440)', (tester) async {
+      await _open(tester, size: const Size(2560, 1440));
+      final button = tester.getRect(inColumn(find.byType(RepeatButton)));
+      await tester.tap(
+        inColumn(find.byType(RepeatButton)),
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      final rows = find.byType(SelectionRow);
+      expect(rows, findsNWidgets(5));
+      var bottom = 0.0;
+      for (var i = 0; i < 5; i++) {
+        bottom = bottom < tester.getRect(rows.at(i)).bottom
+            ? tester.getRect(rows.at(i)).bottom
+            : bottom;
+      }
+      expect(bottom, lessThanOrEqualTo(button.top + 0.5));
+    });
+  });
+
+  for (final size in const [
+    Size(1200, 600),
+    Size(1280, 720),
+    Size(1920, 1080),
+  ]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('no overflow at ${size.width.toInt()} x '
+          '${size.height.toInt()}, text ×$scale', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _open(tester, size: size, tagged: true);
+        expect(tester.takeException(), isNull);
+        final box = tester.getRect(find.byType(DesktopTrackColumn));
+        final play = tester.getRect(find.byType(PlayPauseButton));
+        expect(box.contains(play.center), isTrue);
+        expect(box.contains(tester.getCenter(find.byType(KTimeRow))), isTrue);
+      });
+    }
+  }
+
+  testWidgets('a late album and a wrapped title do not move the time row or '
+      'the transport row', (tester) async {
+    final host = await _open(tester);
+    final time = tester.getTopLeft(find.byType(KTimeRow));
+    final transport = tester.getTopLeft(find.byType(KTransportRow));
+    await host.run(tester, () async {
+      await host.h.db.customUpdate(
+        "UPDATE tracks SET album = 'Alb', artist = 'Art', "
+        "title = '${'A very long song title ' * 6}' WHERE title = 'T0'",
+        updates: {host.h.db.tracks},
+      );
+    });
+    await settleIo(tester);
+    expect(find.text('Alb'), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(KTimeRow)), time);
+    expect(tester.getTopLeft(find.byType(KTransportRow)), transport);
   });
 }

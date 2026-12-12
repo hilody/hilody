@@ -21,7 +21,9 @@ export 'hls_whole_result.dart';
 /// [cap], or a `200` whose `content-length` (when sent) is at most [cap]; an
 /// encoded body is refused. Reads in `limits.readBytes` pieces, each waiting
 /// at most `limits.stall`, the whole fetch (connect included) within
-/// [deadline]. The handle is closed on every path. Nothing is thrown.
+/// [deadline]. A [headDeadline] shorter than that bounds the connect and the
+/// head only, so a socket that connects and never answers is cut early. The
+/// handle is closed on every path. Nothing is thrown.
 Future<WholeResult> fetchWhole(
   Uri url,
   Map<String, String> headers, {
@@ -32,6 +34,7 @@ Future<WholeResult> fetchWhole(
   required int cap,
   required Duration deadline,
   required CancelToken cancel,
+  Duration? headDeadline,
   bool Function()? takeRequest,
 }) async {
   RemoteFailure refusal(ProxyRefusal why) => failureOfRefusal(
@@ -48,7 +51,9 @@ Future<WholeResult> fetchWhole(
     originHost: originHost,
     client: client,
     limits: limits,
-    deadline: deadline,
+    deadline: headDeadline != null && headDeadline < deadline
+        ? headDeadline
+        : deadline,
     cancel: cancel,
     takeRequest: takeRequest,
   );

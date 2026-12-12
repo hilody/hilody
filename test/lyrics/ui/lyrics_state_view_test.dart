@@ -1,8 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_state_view.dart';
+import 'package:kanaru/src/lyrics/ui/now_playing_lyric_state.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';
@@ -114,7 +119,7 @@ void main() {
     tester,
   ) async {
     final pressed = await _pump(tester, const LyricsNotFound(asked: 2, off: 2));
-    expect(find.text('Lyrics not found'), findsOneWidget);
+    expect(find.text('Searched, no lyrics found'), findsOneWidget);
     expect(
       find.text('Searched 2 enabled sources. 2 other sources are off.'),
       findsOneWidget,
@@ -159,7 +164,7 @@ void main() {
       tester,
       const LyricsNoSource(missedAt: 'ZingMP3'),
     );
-    expect(find.text('No lyrics'), findsOneWidget);
+    expect(find.text('No online lyrics source yet'), findsOneWidget);
     expect(
       find.text(
         'ZingMP3 (the playing source) has no lyrics for this song and no '
@@ -174,8 +179,8 @@ void main() {
 
   testWidgets('instrumental: the button searches again', (tester) async {
     final pressed = await _pump(tester, _instrumental);
-    expect(find.text('Instrumental'), findsOneWidget);
-    await tester.tap(_button('Not right? Find lyrics online…'));
+    expect(find.text('Instrumental song'), findsOneWidget);
+    await tester.tap(_button('Not instrumental? Find lyrics online…'));
     expect(pressed, ['find']);
   });
 
@@ -191,7 +196,7 @@ void main() {
           retryAt: retry,
         ),
       );
-      expect(find.text('Couldn’t find lyrics'), findsOneWidget);
+      expect(find.text('Network error while searching'), findsOneWidget);
       expect(
         find.text(
           'Network error searching 2 enabled sources · trying again at '
@@ -239,7 +244,7 @@ void main() {
       tester,
       LyricsLookupPaused(DateTime(2030, 1, 1, 21, 5)),
     );
-    expect(find.text('Lyrics sources are paused'), findsOneWidget);
+    expect(find.text('Lyrics sources are busy'), findsOneWidget);
     expect(
       find.text(
         'The lyrics sources are paused until 21:05: the server reported '
@@ -286,6 +291,38 @@ void main() {
     await _pump(tester, const LyricsLoading());
     expect(find.byType(Text), findsNothing);
   });
+
+  for (final (title, lyrics) in <(String, TrackLyrics)>[
+    ('Searching for lyrics…', const LyricsSearching(1)),
+    ('No lyrics on this device', const LyricsNone()),
+    ('No lyrics', const LyricsNone(reason: LyricsNoneReason.notSearchable)),
+    ('No lyrics', const LyricsUnavailable(UnplayableReason.unknownTrack)),
+    ('Searched, no lyrics found', const LyricsNotFound(asked: 1, off: 1)),
+    ('Lyrics sources are off', const LyricsNotFound(asked: 0, off: 1)),
+    for (final (title, reason) in [
+      ('Network error while searching', LookupFailReason.network),
+      ('Lyrics sources didn’t answer', LookupFailReason.noAnswer),
+      ('Lyrics sources need setup', LookupFailReason.needsConfig),
+    ])
+      (title, LyricsLookupFailed(reason: reason, asked: 1)),
+    ('Lyrics sources are busy', LyricsLookupPaused(DateTime(2030, 1, 1, 21))),
+    ('No online lyrics source yet', const LyricsNoSource()),
+    ('Instrumental song', _instrumental),
+    ('Lyrics are off for this song', const LyricsOff(null)),
+  ]) {
+    for (final desktop in [false, true]) {
+      testWidgets('${lyrics.runtimeType} "$title": the words of Now Playing, '
+          '${desktop ? 'desktop tab' : 'lyrics screen'}', (tester) async {
+        await _pump(tester, lyrics, desktop: desktop);
+        final row = NowPlayingLyricState.of(
+          AppLocalizationsEn(),
+          PlayingLyrics(entryId: 1, trackId: const TrackId(1), lyrics: lyrics),
+        );
+        expect(find.text(title), findsOneWidget);
+        expect(row.text, startsWith(title));
+      });
+    }
+  }
 
   for (final (name, lyrics) in <(String, TrackLyrics)>[
     ('searching', const LyricsSearching(3)),

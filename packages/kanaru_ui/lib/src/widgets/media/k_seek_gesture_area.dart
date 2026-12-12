@@ -303,7 +303,10 @@ class _KSeekGestureAreaState extends State<KSeekGestureArea> {
 
   @override
   Widget build(BuildContext context) {
+    // A node of its own: otherwise the labels beside the bar (elapsed, format,
+    // total) can be merged into the slider's and are no longer read apart.
     return Semantics(
+      container: true,
       slider: true,
       enabled: _seekable,
       label: widget.semanticLabel,

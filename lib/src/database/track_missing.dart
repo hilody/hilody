@@ -27,7 +27,7 @@ Future<int> markTracksMissing(
         i + _chunk > ids.length ? ids.length : i + _chunk,
       );
       total += await db.customUpdate(
-        "UPDATE tracks SET status = '${TrackStatus.missing}', "
+        "UPDATE tracks SET status = '${TrackStatus.missing}', lib = 0, "
         "missing_since = ?, updated_at = ? "
         "WHERE status = '${TrackStatus.present}' "
         'AND id IN (${List.filled(part.length, '?').join(', ')})',

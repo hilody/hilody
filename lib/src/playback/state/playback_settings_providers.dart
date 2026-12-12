@@ -3,14 +3,19 @@ import '../domain/playback_settings.dart';
 
 /// Read side of the playback settings. Widgets only watch these; every change
 /// goes through a player controller command, which is the single writer.
-/// Exception: the last three are plain preferences the Settings
-/// page writes itself; the player reads them from the store when it needs them.
+/// Exception: the ones from [previousButtonProvider] on are plain preferences
+/// the Settings page writes itself; the player reads them from the store when
+/// it needs them.
 final shuffleSettingProvider = settingNotifierProvider(shuffleSetting);
 final repeatSettingProvider = settingNotifierProvider(repeatSetting);
 final volumeSettingProvider = settingNotifierProvider(volumeSetting);
 final volumeBeforeMuteSettingProvider = settingNotifierProvider(
   volumeBeforeMuteSetting,
 );
+
+/// Where the platform has a system volume, the app keeps a level of its own
+/// instead of following it.
+final ownVolumeSettingProvider = settingNotifierProvider(ownVolumeSetting);
 
 final previousButtonProvider = settingNotifierProvider(previousButtonSetting);
 final listenRuleProvider = settingNotifierProvider(listenRuleSetting);
@@ -23,3 +28,7 @@ final replayGainPreampProvider = settingNotifierProvider(
 final replayGainPreventClippingProvider = settingNotifierProvider(
   replayGainPreventClippingSetting,
 );
+
+final speedProvider = settingNotifierProvider(speedSetting);
+final fadeInMsProvider = settingNotifierProvider(fadeInMsSetting);
+final fadeOutMsProvider = settingNotifierProvider(fadeOutMsSetting);

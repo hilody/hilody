@@ -20,6 +20,7 @@ import 'silence_deadline.dart';
 import 'stream_refresh.dart';
 import 'upstream_chunk.dart';
 
+part 'pump_admit.dart';
 part 'pump_read.dart';
 
 final _log = Logger('online.proxy');
@@ -81,69 +82,19 @@ class PumpSource {
     if (h != null) unawaited(h.close());
   }
 
+  /// Adds [n] requests to this body's budget.
+  void grant(int n) => _budget.grant(n);
+
   Setback _setback(RemoteFailure f, int gen, {bool transient = false}) =>
       Setback(f, gen: gen, transient: transient, spent: _budget.spent);
-
-  /// Starts a background refresh when the answer is near its expiry. The
-  /// open goes on at once with the current answer.
-  void _refreshEarly() {
-    final refresh = _p.refresh;
-    final answer = _p.answer;
-    final now = _hub.clock.now();
-    // An answer past its expiry is renewed by the 403 it will get, urgent.
-    if (refresh == null ||
-        answer == null ||
-        expired(answer, now) ||
-        !earlyDue(_p.validUntil, now)) {
-      return;
-    }
-    final limits = _hub.limits;
-    unawaited(
-      refresh
-          .refresh(
-            RefreshCause.early,
-            deadline: now.add(limits.resolveDeadline + limits.refreshReserve),
-          )
-          .then(
-            (r) =>
-                _log.fine('refresh early ${r.runtimeType} (${_p.installId})'),
-          ),
-    );
-  }
 
   /// Opens `from..to` of the stream, after the lock check and with one
   /// request of the budget: the chunk, or why there is none ([Setback], or
   /// [AttemptOver] after a cut or when the body is over).
   Future<({ChunkOpen? chunk, Attempt? stop})> open(int from, int to) async {
     const over = (chunk: null, stop: AttemptOver());
-    final gen0 = _p.answerGen;
-    if (gone()) return over;
-    if (deadline.left() <= Duration.zero) {
-      return (
-        chunk: null,
-        stop: _setback(refusal(ProxyRefusal.timeout), gen0, transient: true),
-      );
-    }
-    // A lock or a drop is recorded by the check itself.
-    final servable = await deadline.within(_hub.servableNow(_p.url));
-    if (gone()) return over;
-    if (servable == null) {
-      return (
-        chunk: null,
-        stop: _setback(refusal(ProxyRefusal.timeout), gen0, transient: true),
-      );
-    }
-    if (!servable) {
-      // Recorded already by the check, unless nothing was found wrong.
-      final recorded = _hub.memory.of(_p.url);
-      final known = recorded ?? _p.dead;
-      cut(
-        known ?? refusal(ProxyRefusal.gateUnavailable),
-        record: recorded == null,
-      );
-      return over;
-    }
-    _refreshEarly();
+    final stop = await admit();
+    if (stop != null) return (chunk: null, stop: stop);
     final view = _hub.installs.view(_p.installId);
     final answer = _p.answer;
     if (view == null || answer == null) {

@@ -199,14 +199,25 @@ class MprisObject extends DBusObject {
         }
         _post(SetVolume(value.value.clamp(0, 1).toDouble()));
       case 'Rate':
-        // Only 1.0 is supported; the spec says 0.0 means Pause.
-        if (value is! DBusDouble || (value.value != 1 && value.value != 0)) {
+        // 0 means Pause (MPRIS); a negative or non-finite rate is invalid;
+        // anything else is clamped into the supported range.
+        if (value is! DBusDouble || !value.value.isFinite || value.value < 0) {
           return DBusMethodErrorResponse.invalidArgs();
         }
-        if (value.value == 0) _post(const Pause());
+        if (value.value == 0) {
+          _post(const Pause());
+        } else {
+          _post(
+            SetSpeed(
+              value.value.clamp(MediaRate.min, MediaRate.max).toDouble(),
+            ),
+          );
+        }
       default:
-        return mprisPlayerProperties(null, const MediaControlsState())
-                .containsKey(name)
+        return mprisPlayerProperties(
+              null,
+              const MediaControlsState(),
+            ).containsKey(name)
             ? DBusMethodErrorResponse.propertyReadOnly()
             : DBusMethodErrorResponse.unknownProperty();
     }

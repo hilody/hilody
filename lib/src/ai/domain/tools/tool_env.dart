@@ -3,7 +3,8 @@
 /// playback, lyrics and history APIs; tests use fakes.
 ///
 /// Every track id a model sends goes through [LibraryPort.visibleOf] first
-/// (a hidden, missing, remote or duplicate-hidden track is "not found"), or
+/// (a hidden, missing, duplicate-hidden or not-in-the-Library online track
+/// is "not found"), or
 /// [LibraryPort.playableOf] for the tools that play or queue songs (online
 /// songs count, the others stay "not found").
 library;

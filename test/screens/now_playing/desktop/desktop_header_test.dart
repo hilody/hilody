@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -10,8 +9,6 @@ import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:kanaru/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:kanaru/src/lyrics/ui/translation/translate_pill.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/playback/ui/volume_control.dart';
@@ -23,7 +20,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/song_menu_pump.dart';
 
-import 'package:material_ui/material_ui.dart' hide RepeatMode;
+import 'package:material_ui/material_ui.dart';
 
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
@@ -94,20 +91,60 @@ Finder _in(Finder inside, Finder f) => find.descendant(of: inside, matching: f);
 void main() {
   final header = find.byType(DesktopNowPlayingHeader);
 
-  testWidgets(
-    'left group: close, cover column, favourite, playlist, translate',
-    (tester) async {
-      await _open(tester);
-      final xs = [
-        _x(tester, _in(header, find.byIcon(KIcons.collapse))),
-        _x(tester, _in(header, find.byIcon(KIcons.sidebarCover))),
-        _x(tester, _in(header, find.byType(FavoriteButton))),
-        _x(tester, _in(header, find.byIcon(KIcons.playlistAdd))),
-        _x(tester, _in(header, find.text('Translate'))),
-      ];
-      expect(xs, [...xs]..sort());
-    },
-  );
+  testWidgets('left: close, view button | favourite, sleep timer, volume; '
+      'right: playlist, lyrics source, translate, more', (tester) async {
+    await _open(tester);
+    final xs = [
+      _x(tester, _in(header, find.byIcon(KIcons.collapse))),
+      _x(tester, _in(header, find.byIcon(KIcons.sidebarCover))),
+      _x(tester, _in(header, find.byType(FavoriteButton))),
+      _x(tester, _in(header, find.byIcon(KIcons.sleepTimer))),
+      _x(tester, _in(header, find.byType(VolumeControl))),
+      _x(tester, _in(header, find.byIcon(KIcons.playlistAdd))),
+      _x(tester, _in(header, find.byType(LyricsSourceButton))),
+      _x(tester, _in(header, find.text('Translate'))),
+      _x(tester, _in(header, find.byIcon(KIcons.moreVert))),
+    ];
+    expect(xs, [...xs]..sort());
+    // The two groups are apart: the volume ends well before the playlist.
+    final volumeEnd = tester.getTopRight(
+      _in(header, find.byType(VolumeControl)),
+    );
+    final playlist = tester.getTopLeft(
+      _in(header, find.byIcon(KIcons.playlistAdd)),
+    );
+    expect(playlist.dx, greaterThan(volumeEnd.dx));
+  });
+
+  testWidgets('Tab walks the header in its screen order', (tester) async {
+    await _open(tester);
+    Focus.of(tester.element(_in(header, find.byIcon(KIcons.collapse))))
+        .requestFocus();
+    await tester.pump();
+    final xs = <double>[];
+    double focusedX() {
+      final box =
+          FocusManager.instance.primaryFocus!.context!.findRenderObject()!
+              as RenderBox;
+      return box.localToGlobal(box.size.center(Offset.zero)).dx;
+    }
+
+    final headerRight = tester.getRect(header).right;
+    xs.add(focusedX());
+    // Close, view button, heart, sleep, mute, slider, playlist, lyrics
+    // source, translate, more: ten stops, all inside the header.
+    for (var i = 0; i < 9; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      xs.add(focusedX());
+    }
+    expect(xs, [...xs]..sort());
+    expect(xs.last, lessThan(headerRight));
+    expect(
+      xs.last,
+      closeTo(_x(tester, _in(header, find.byIcon(KIcons.moreVert))), 1),
+    );
+  });
 
   testWidgets(
     'the lyrics source button sits after playlist, before Translate',
@@ -130,44 +167,11 @@ void main() {
     },
   );
 
-  testWidgets('right group: repeat, sleep timer, volume, more', (tester) async {
+  testWidgets('there is no Shuffle and no Repeat in the header', (
+    tester,
+  ) async {
     await _open(tester);
-    final xs = [
-      _x(tester, _in(header, find.byType(RepeatButton))),
-      _x(tester, _in(header, find.byIcon(KIcons.sleepTimer))),
-      _x(tester, _in(header, find.byType(VolumeControl))),
-      _x(tester, _in(header, find.byIcon(KIcons.moreVert))),
-    ];
-    expect(xs, [...xs]..sort());
-    // The right group sits right of the left one.
-    expect(
-      xs.first,
-      greaterThan(_x(tester, _in(header, find.text('Translate')))),
-    );
-  });
-
-  testWidgets('the header repeat button: a tap steps, a right click opens '
-      'the repeat menu', (tester) async {
-    final host = await _open(tester);
-    await host.tap(tester, _in(header, find.byType(RepeatButton)));
-    await tester.pumpAndSettle();
-    expect(host.container.read(repeatSettingProvider), RepeatMode.all);
-    expect(find.byType(SelectionRow), findsNothing);
-    await tester.tap(
-      _in(header, find.byType(RepeatButton)),
-      buttons: kSecondaryButton,
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(SelectionRow), findsNWidgets(5));
-    await host.tap(tester, find.text('Repeat this song'));
-    await tester.pumpAndSettle();
-    expect(host.container.read(repeatSettingProvider), RepeatMode.one);
-    expect(_in(header, find.byIcon(KIcons.repeatOne)), findsOneWidget);
-    expect(_in(header, find.byKey(KToggleIconButton.dotKey)), findsOneWidget);
-  });
-
-  testWidgets('there is no Shuffle in the header', (tester) async {
-    await _open(tester);
+    expect(_in(header, find.byType(RepeatButton)), findsNothing);
     expect(_in(header, find.byType(ShuffleButton)), findsNothing);
     expect(_in(header, find.byIcon(KIcons.shuffle)), findsNothing);
   });
@@ -205,9 +209,12 @@ void main() {
     final pill = tester.widget<KPill>(_in(header, find.byType(KPill)));
     expect(pill.label, '23:41');
     expect(pill.placement, KPillPlacement.standard);
-    // Between repeat and volume.
+    // Between the heart and the volume.
     final x = _x(tester, _in(header, find.byType(KPill)));
-    expect(x, greaterThan(_x(tester, _in(header, find.byType(RepeatButton)))));
+    expect(
+      x,
+      greaterThan(_x(tester, _in(header, find.byType(FavoriteButton)))),
+    );
     expect(x, lessThan(_x(tester, _in(header, find.byType(VolumeControl)))));
   });
 
@@ -340,21 +347,30 @@ void main() {
     );
   });
 
-  testWidgets('the cover-column button reflects and flips the view', (
+  testWidgets('the view button shows the view on screen and names the next', (
     tester,
   ) async {
     await _open(tester);
-    expect(find.byKey(const ValueKey('split')), findsOneWidget);
-    await tester.tap(_in(header, find.byIcon(KIcons.sidebarCover)));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const ValueKey('split')), findsNothing);
-    expect(find.byKey(const ValueKey('pane only')), findsOneWidget);
+    // The view button is the one whose tooltip names the next view.
+    Finder icon(String next, IconData icon) =>
+        find.descendant(of: byIconButton(next), matching: find.byIcon(icon));
+    Future<void> press(String tooltip) async {
+      await tester.tap(byIconButton(tooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // Split on screen: the split icon, the next view is lyrics only.
+    expect(icon('Lyrics only (V)', KIcons.sidebarCover), findsOneWidget);
+    await press('Lyrics only (V)');
+    expect(icon('Cover only (V)', KIcons.lyrics), findsOneWidget);
+    await press('Cover only (V)');
+    expect(icon('Split view (V)', KIcons.image), findsOneWidget);
+    await press('Split view (V)');
+    expect(icon('Lyrics only (V)', KIcons.sidebarCover), findsOneWidget);
   });
 
-  testWidgets('the heart is 16 dp after the cover-column button', (
-    tester,
-  ) async {
+  testWidgets('the heart is 16 dp after the view button', (tester) async {
     await _open(tester);
     final toggle = tester.getTopRight(
       _in(

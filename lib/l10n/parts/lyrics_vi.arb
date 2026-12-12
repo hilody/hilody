@@ -7,11 +7,8 @@
   "lyricsLabelNone": "Không có lời",
   "lyricsLabelShortTag": "Trong tag",
   "lyricsLabelShortLrc": "Tệp .lrc",
-  "lyricsLabelShortOff": "Tắt",
   "lyricsPlainNote": "Lời thường, không có mốc thời gian: không tự cuộn.",
-  "lyricsNoneTitle": "Không có lời",
   "lyricsNoneMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài.",
-  "lyricsOffTitle": "Lời đang tắt cho bài này",
   "lyricsOffMessageDesktop": "Chuột phải nút lời để bật lại nhanh.",
   "lyricsOffMessageMobile": "Bạn chọn “Không hiện lời” trong Lời cho bài này.",
   "lyricsOffOpenChoice": "Lời cho bài này",
@@ -25,8 +22,6 @@
     }
   },
   "lyricsGapLabel": "Khoảng nhạc không lời",
-  "lyricsCardNone": "Không có lời cho bài này",
-  "lyricsCardOff": "Lời đang tắt cho bài này",
   "lyricsCardOpenHint": "Mở màn lời",
   "lyricsCardLabel": "{title} · {source}",
   "@lyricsCardLabel": {
@@ -39,6 +34,38 @@
       }
     }
   },
+  "lyricsStatePlain": "Lời không chạy theo bài",
+  "lyricsStatePlainAction": "Xem cả lời",
+  "lyricsStateNotFound": "Đã tìm, không thấy lời",
+  "lyricsStateFindMore": "Tìm thêm",
+  "lyricsStateAllOff": "Nguồn lời đang tắt",
+  "lyricsStateNoneLocal": "Chưa có lời trong máy",
+  "lyricsStateSearchOnline": "Tìm trực tuyến",
+  "lyricsStateNone": "Không có lời",
+  "lyricsStateNetwork": "Lỗi mạng khi tìm lời",
+  "lyricsStateNoAnswer": "Nguồn lời không trả lời",
+  "lyricsStateRetry": "Thử lại",
+  "lyricsStateNeedsConfig": "Nguồn lời cần cấu hình",
+  "lyricsStateOpenSettings": "Mở cài đặt",
+  "lyricsStatePaused": "Nguồn lời đang bận",
+  "lyricsStatePausedUntil": "{title} · thử lại {time}",
+  "@lyricsStatePausedUntil": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStateNoSource": "Chưa cài nguồn lời trực tuyến",
+  "lyricsStateInstall": "Cài",
+  "lyricsStateInstrumental": "Bài nhạc không lời",
+  "lyricsStateNotInstrumental": "Không phải?",
+  "lyricsStateOff": "Đã tắt lời cho bài này",
+  "lyricsStateTurnOn": "Bật",
+  "lyricsToastTurnedOn": "Đã bật lời cho bài này",
   "lyricsForTrackTitle": "Lời cho bài này",
   "lyricsModalClose": "Đóng",
   "lyricsModalNoneOnDevice": "Không có lời trên máy",
@@ -145,7 +172,6 @@
   },
   "lyricsNoneAutoOffMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài. Tự tìm đang tắt.",
   "lyricsFindManually": "Tìm thủ công…",
-  "lyricsNotFoundTitle": "Không tìm thấy lời",
   "lyricsNotFoundAsked": "{count, plural, other{Đã tìm ở {count} nguồn đang bật.}}",
   "@lyricsNotFoundAsked": {
     "placeholders": {
@@ -168,7 +194,6 @@
   "lyricsInstrumentalTitle": "Nhạc không lời",
   "lyricsInstrumentalMessage": "Nguồn lời ghi bài này là nhạc không lời.",
   "lyricsInstrumentalFindOnline": "Không phải? Tìm lời trực tuyến…",
-  "lyricsFailedTitle": "Chưa tìm được lời",
   "lyricsFailNetwork": "{count, plural, other{Lỗi mạng khi tìm ở {count} nguồn đang bật}}",
   "@lyricsFailNetwork": {
     "placeholders": {
@@ -198,7 +223,6 @@
       }
     }
   },
-  "lyricsPausedTitle": "Nguồn lời đang tạm dừng",
   "lyricsPausedMessage": "Các nguồn lời đang tạm dừng tới {time}: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.",
   "@lyricsPausedMessage": {
     "placeholders": {
@@ -223,22 +247,6 @@
   "lyricsLabelSearching": "Đang tìm…",
   "lyricsLabelFailed": "Chưa tìm được lời",
   "lyricsLabelPaused": "Nguồn lời tạm dừng",
-  "lyricsCardFailedRetry": "Chưa tìm được lời · thử lại lúc {time}",
-  "@lyricsCardFailedRetry": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsCardPaused": "Nguồn lời tạm dừng tới {time}",
-  "@lyricsCardPaused": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsChoiceOnline": "Bản trực tuyến",
   "lyricsOnlineAuto": "tự tìm",
   "lyricsOnlineRemoved": "plugin đã gỡ",

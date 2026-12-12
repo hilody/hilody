@@ -160,11 +160,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       _handingOverChat = false;
       if (!mounted || FormFactor.of(context) != FormFactor.desktop) return;
       final router = GoRouter.of(context);
-      if (!chatPageOnTop(router)) return;
-      if (router.canPop()) {
-        router.pop();
-      } else {
-        router.go('/');
+      // A page below that left on its own (Now Playing) may have taken the
+      // chat page with it; the panel still takes over.
+      if (chatPageOnTop(router)) {
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          router.go('/');
+        }
       }
       ref.read(rightPanelProvider.notifier).show(RightPanelKind.chat);
     });

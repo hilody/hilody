@@ -234,6 +234,77 @@ void main() {
     });
   });
 
+  group('KEdgeInsetMenu and a click outside', () {
+    late MenuController controller;
+    late int behind;
+    late int onAnchor;
+
+    Future<void> pumpMenu(WidgetTester tester) async {
+      useWindow(tester, const Size(600, 600));
+      controller = MenuController();
+      behind = 0;
+      onAnchor = 0;
+      await tester.pumpWidget(
+        host(
+          Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const Key('behind'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => behind++,
+                ),
+              ),
+              Align(
+                child: KEdgeInsetMenu(
+                  controller: controller,
+                  color: const Color(0xFFEEEEEE),
+                  menu: const SizedBox(width: 160, height: 100),
+                  builder: (context, controller, _) => GestureDetector(
+                    key: const Key('anchor'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      onAnchor++;
+                      controller.isOpen
+                          ? controller.close()
+                          : controller.open();
+                    },
+                    child: const SizedBox.square(dimension: 48),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      controller.open();
+      await tester.pumpAndSettle();
+      expect(controller.isOpen, isTrue);
+    }
+
+    testWidgets('a click outside only closes the menu', (tester) async {
+      await pumpMenu(tester);
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(controller.isOpen, isFalse);
+      expect(behind, 0);
+      // Closed, the same click reaches what is behind.
+      await tester.tapAt(const Offset(20, 20));
+      expect(behind, 1);
+    });
+
+    testWidgets('a press on the anchor closes it and nothing else', (
+      tester,
+    ) async {
+      await pumpMenu(tester);
+      await tester.tap(find.byKey(const Key('anchor')));
+      await tester.pumpAndSettle();
+      expect(controller.isOpen, isFalse);
+      expect(onAnchor, 1);
+      expect(behind, 0);
+    });
+  });
+
   group('KEdgeInsetMenu and system Back', () {
     late int shellBacks;
     late MenuController controller;

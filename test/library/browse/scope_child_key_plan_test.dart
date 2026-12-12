@@ -15,9 +15,9 @@ import '../../database/support/test_db.dart';
 
 /// Freezes the plans of the artist, genre and composer scopes. The app never
 /// runs `ANALYZE`, so on a fresh database SQLite would otherwise read every
-/// visible track through `tracks_status` and test the child-table key per
+/// visible track through the visible-track index and test the child-table key per
 /// row (24-27 ms at 100k tracks instead of 0.8 ms). Every query below is a
-/// production builder, so reverting the status-index hint fails them.
+/// production builder, so reverting the `+lib` hint fails them.
 final _scopes = <String, ({SongScope scope, String lookup})>{
   'artist': (
     scope: SongScope.artist(ArtistKey('a')),
@@ -114,13 +114,51 @@ void main() {
     });
   }
 
-  test('scopes without a short key list keep the status index', () {
+  test('scopes without a short key list keep the visible-track index', () {
     for (final scope in [
       const SongScope.all(),
       const SongScope.language('en'),
       SongScope.album(AlbumKey('a', 't')),
     ]) {
-      expect(scopedVisibleWhere(scope).sql, startsWith('t.status'));
+      expect(scopedVisibleWhere(scope).sql, startsWith('t.lib = 1'));
+    }
+    for (final scope in _scopes.values.map((s) => s.scope)) {
+      expect(scopedVisibleWhere(scope).sql, startsWith('+t.lib = 1'));
     }
   });
+
+  test(
+    'folders of an album or a language are driven by their own key',
+    () async {
+      final album = await _plan(
+        db,
+        foldersOfQuery(SongScope.album(AlbumKey('a', 't'))),
+      );
+      expect(album.where((d) => d.startsWith('SEARCH t ')), [
+        'SEARCH t USING INDEX tracks_album_key '
+            '(album_artist_key=? AND album_title_key=?)',
+      ], reason: '$album');
+      final language = await _plan(
+        db,
+        foldersOfQuery(const SongScope.language('en')),
+      );
+      expect(language.where((d) => d.startsWith('SEARCH t ')), [
+        'SEARCH t USING INDEX tracks_language (language=?)',
+      ], reason: '$language');
+    },
+  );
+
+  test(
+    'folders of a scope read local files and keep the status index',
+    () async {
+      final all = await _plan(db, foldersOfQuery(const SongScope.all()));
+      expect(all.where((d) => d.startsWith('SEARCH t ')), [
+        'SEARCH t USING INDEX tracks_status (status=?)',
+      ], reason: '$all');
+      expect(
+        foldersOfQuery(const SongScope.all()).sql,
+        contains("t.status = 'present'"),
+      );
+    },
+  );
 }

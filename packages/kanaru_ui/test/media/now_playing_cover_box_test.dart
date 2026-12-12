@@ -53,4 +53,39 @@ void main() {
     );
     expect((decoration.decoration as BoxDecoration).boxShadow, isNotEmpty);
   });
+
+  test('a page that gives room away lets the cover go below minSide', () {
+    // Without a give-up the old minimum holds.
+    expect(NowPlayingCoverBox.sideWithin(360, 100), NowPlayingCoverBox.minSide);
+    expect(
+      NowPlayingCoverBox.sideWithin(360, 100, giveUp: 44),
+      NowPlayingCoverBox.minSide - 44,
+    );
+    // Above the lowered minimum the budget rules, down to a whole dp.
+    expect(NowPlayingCoverBox.sideWithin(360, 150.9, giveUp: 44), 150);
+    expect(NowPlayingCoverBox.sideWithin(360, 1000, giveUp: 44), 296);
+    // A narrow column keeps its own cap; a huge give-up never goes negative.
+    expect(NowPlayingCoverBox.sideWithin(200, 100, giveUp: 44), 136);
+    expect(NowPlayingCoverBox.sideWithin(360, 0, giveUp: 500), 0);
+  });
+
+  testWidgets('the box follows the give-up it is handed', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 900);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      host(
+        NowPlayingCoverBox(
+          heightBudget: 100,
+          minSideGiveUp: 44,
+          builder: (context, side) => ColoredBox(
+            key: const ValueKey('cover'),
+            color: Colors.red,
+            child: Text('$side'),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byKey(const ValueKey('cover'))).width, 140);
+  });
 }

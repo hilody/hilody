@@ -5,6 +5,10 @@ import 'tables.dart';
 /// Child tables whose rows are owned by the track (one-to-one or one-to-many,
 /// e.g. `track_artists`). The GC ignores them when deciding whether a track is
 /// referenced and deletes them together with the track.
+///
+/// `song_speeds` is left out on purpose: a song with its own speed is kept
+/// like a rated one. As an owned row it would be deleted together with an
+/// online song that left the queue, losing the user's choice.
 const trackOwnedChildTables = {
   'track_details',
   'play_stats',
@@ -82,13 +86,20 @@ String _candidateSql(List<_Reference> refs) {
   return '''
     SELECT id FROM main.tracks
     WHERE rating IS NULL AND lyrics_offset_ms = 0
+      -- A file the user excluded stays excluded while it is present or hidden:
+      -- a rescan must not bring it back. Once it is missing the exclusion
+      -- goes with the file. (Only local files are excluded; a remote row
+      -- carrying the flag is not protected by it.)
+      AND (excluded_at IS NULL OR status IN ('${TrackStatus.missing}', '${TrackStatus.remote}'))
       AND (
         (status = '${TrackStatus.missing}' AND missing_since <= ?1 - $missingGraceMs)
         OR (status = '${TrackStatus.hidden}' AND updated_at <= ?1 - $hiddenGraceMs
             AND NOT EXISTS (
               SELECT 1 FROM main.sources s JOIN main.source_mounts sm ON sm.source_id = s.id
               WHERE s.id = tracks.source_id AND s.deleted_at IS NULL AND sm.enabled = 0))
-        OR (status = '${TrackStatus.remote}' AND updated_at <= ?1 - $remoteGraceMs)
+        -- An online song in the Library is user data, never collected.
+        OR (status = '${TrackStatus.remote}' AND in_library = 0
+            AND updated_at <= ?1 - $remoteGraceMs)
       )
       ${unreferenced.join('\n      ')}
   ''';

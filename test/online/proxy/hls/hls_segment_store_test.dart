@@ -128,6 +128,7 @@ void main() {
         installId: 'plugin-x',
         sourceName: 'Test',
       ),
+      gen: 1,
     );
     store.prefetch(5);
     await until(
@@ -194,7 +195,7 @@ void main() {
     expect(store.startKind(2), HlsStartKind.seek);
   });
 
-  test('a fetch that throws becomes the recorded bad answer', () async {
+  test('a fetch that throws becomes the cut with its generation', () async {
     final failure = failureOfRefusal(
       ProxyRefusal.badAnswer,
       installId: 'plugin-x',
@@ -204,10 +205,11 @@ void main() {
       (k, {required cancel, takeRequest}) async => throw StateError('boom'),
       const ProxyLimits(),
       parent,
-      onThrow: () => failure,
+      onThrow: () => SegmentCut(failure, gen: 4),
     );
     final r = await store.demand(0);
     expect((r as SegmentCut).failure, same(failure));
+    expect(r.gen, 4);
     expect(store.inFlight, 0);
   });
 }

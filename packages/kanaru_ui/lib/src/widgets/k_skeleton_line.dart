@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens/k_shape.dart';
 
 /// One placeholder line drawn while its text is not known yet (a list row
-/// still loading, the Now Playing info card before the track's info): a
+/// still loading, a line of text before its data arrives): a
 /// rounded bar in a box exactly one text line high, so the text that replaces
 /// it moves nothing.
 ///

@@ -71,7 +71,7 @@ Future<UiHost> _openFromNowPlaying(
   await tester.pump();
   await _frames(tester, 5);
   await settleIo(tester);
-  await tester.tap(byActionTile('Queue'));
+  await tester.tap(byQueueTile());
   await tester.pump();
   await _frames(tester);
   await settleIo(tester);
@@ -156,7 +156,7 @@ void main() {
     expect(_sheet, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
-    await tester.tap(byActionTile('Queue'));
+    await tester.tap(byQueueTile());
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -273,7 +273,7 @@ void main() {
           )
           .first,
     );
-    await tester.tap(byActionTile('Queue'));
+    await tester.tap(byQueueTile());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     final mid = tester.getRect(find.byType(StripCover));
@@ -452,7 +452,7 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
-    await tester.tap(byActionTile('Queue'));
+    await tester.tap(byQueueTile());
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -575,7 +575,7 @@ void main() {
     await settleIo(tester);
     final scheme = Theme.of(tester.element(find.byType(MobileNowPlaying)))
         .colorScheme;
-    await tester.tap(byActionTile('Queue'));
+    await tester.tap(byQueueTile());
     await tester.pump();
     final colours = await nextColours(tester, 40);
     await _frames(tester);
@@ -656,7 +656,7 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
-    await tester.tap(byActionTile('Queue'));
+    await tester.tap(byQueueTile());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // The sheet is at its final place at once (the route animation is

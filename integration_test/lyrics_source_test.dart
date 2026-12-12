@@ -33,6 +33,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' show Dialog, Navigator;
 
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 /// "Lời cho bài này" (the lyrics source modal), the source button, the intro
 /// gap and the `L` key on the real app, Linux. One launch: the window starts
@@ -171,19 +172,6 @@ void main() {
       );
     }
 
-    Future<void> openLyricsScreen() async {
-      await tester.scrollUntilVisible(
-        find.byType(LyricsCard),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.byType(LyricsCard));
-      await app.pumpUntil(
-        () => find.byType(LyricsScreen).evaluate().isNotEmpty,
-        what: 'the lyrics screen',
-      );
-    }
-
     Future<void> back(bool Function() done, String what) async {
       await tester.binding.handlePopRoute();
       await app.pumpUntil(done, what: what);
@@ -224,7 +212,7 @@ void main() {
 
     await playPaused([syltId]);
     await openMobileNowPlaying();
-    await openLyricsScreen();
+    await openLyricsScreen(tester, app);
     await app.pumpUntil(
       () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
       what: 'the synced view',
@@ -252,7 +240,7 @@ void main() {
       () => find.byType(LyricsStateView).evaluate().isNotEmpty,
       what: 'the off state',
     );
-    expect(find.text(l10n().lyricsOffTitle), findsOneWidget);
+    expect(find.text(l10n().lyricsStateOff), findsOneWidget);
     expect(find.byType(SyncedLyricsView), findsNothing);
     final openChoice = find.text(l10n().lyricsOffOpenChoice);
     expect(openChoice, findsOneWidget);
@@ -368,7 +356,12 @@ void main() {
             l.lyrics.lines[1].time == const Duration(seconds: 6),
         'the gap lyrics: a gap line at 0, then the line at 6 s',
       );
-      // The card (Now Playing page).
+      // The card (Now Playing page): only a low window has it.
+      tester.view.physicalSize = const Size(500, 600);
+      await app.pumpUntil(
+        () => find.byType(LyricsCard).evaluate().isNotEmpty,
+        what: 'the lyrics card in a low window',
+      );
       await tester.scrollUntilVisible(
         find.byType(LyricsCard),
         200,
@@ -389,7 +382,7 @@ void main() {
       await shot('mobile-07-card-intro-gap');
 
       // The lyrics screen.
-      await openLyricsScreen();
+      await openLyricsScreen(tester, app);
       await app.pumpUntil(
         () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
         what: 'the synced view (gap song)',
@@ -471,7 +464,7 @@ void main() {
     await waitLyrics(syltId, (l) => l is LyricsOff, 'right-click: off');
     expect(modal, findsNothing, reason: 'right-click must not open the modal');
     await app.pumpUntil(
-      () => find.text(l10n().lyricsOffTitle).evaluate().isNotEmpty,
+      () => find.text(l10n().lyricsStateOff).evaluate().isNotEmpty,
       what: 'the off state on desktop',
     );
     await shot('desktop-03-off-state');

@@ -118,6 +118,10 @@ class Harness {
     /// Asked before a play replaces the queue; null = no guard. Gets the
     /// harness, so it can read its database.
     StartGuard Function(Harness h)? startGuard,
+
+    /// The platform has a system volume (Android): the engine level is 100
+    /// unless the own-volume setting is on.
+    bool systemVolume = false,
   }) async {
     final db = openTestDb();
     final ids = <TrackId>[];
@@ -163,6 +167,7 @@ class Harness {
     h._remote = remote;
     h._durations = durations;
     h._startGuard = startGuard?.call(h);
+    h._systemVolume = systemVolume;
     await prepare?.call(h);
     h._makeController();
     return h;
@@ -174,6 +179,7 @@ class Harness {
   RemotePlayback? _remote;
   RemoteDurationStore? _durations;
   StartGuard? _startGuard;
+  bool _systemVolume = false;
 
   void _makeController() {
     final real = _remote == null
@@ -204,6 +210,7 @@ class Harness {
       remote: _remote ?? const NoRemotePlayback(),
       durations: _durations ?? RemoteDurationWriter(db),
       startGuard: _startGuard,
+      systemVolume: _systemVolume,
       oneShot: failureTicker.call,
       stallTicker: stallTicker.call,
       loadingTimer: loadingTicker.call,
