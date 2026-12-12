@@ -84,14 +84,13 @@ String endLine(
     'problems=$problems${only.isEmpty ? '' : ' only=${only.join(',')}'}';
 
 /// Prints the lines. On Android `print` goes through logcat, which drops
-/// lines written faster than it reads, so a few milliseconds pass every ten
-/// lines there.
+/// lines written faster than it reads (and one dropped line costs the whole
+/// round), so 20 ms pass after every line there.
 class BenchOutput {
   BenchOutput({void Function(String line)? printLine})
     : _print = printLine ?? _stdoutLine;
 
   final void Function(String) _print;
-  int _lines = 0;
 
   static void _stdoutLine(String line) {
     // ignore: avoid_print
@@ -100,8 +99,8 @@ class BenchOutput {
 
   Future<void> line(String text) async {
     _print(text);
-    if (Platform.isAndroid && ++_lines % 10 == 0) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+    if (Platform.isAndroid) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }
 

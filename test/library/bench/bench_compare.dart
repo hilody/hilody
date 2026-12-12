@@ -27,11 +27,13 @@ class Limit {
   }
 }
 
-/// The limit of statement [stmt]; null when it is only reported (setting
-/// `in_library` is the feature, so a user-playlist add of online songs has no
-/// limit).
+/// The limit of statement [stmt]; null when it is only reported: a
+/// user-playlist add of online songs (setting `in_library` is the feature)
+/// and the control statements.
 Limit? limitFor(String stmt) {
-  if (stmt == 'write.playlistAddRemote') return null;
+  if (stmt == 'write.playlistAddRemote' || stmt.startsWith('control.')) {
+    return null;
+  }
   if (stmt == 'write.scanInsert' || stmt == 'write.scanReread') {
     return const Limit(0.05);
   }
@@ -102,6 +104,9 @@ class Side {
       if (r[key] != null) r[key]!,
   ];
 
+  /// How many extra rounds hold [key].
+  int extraCount(String key) => extraRounds.where((r) => r[key] != null).length;
+
   /// Names of the main rounds that lack [key].
   List<String> missingIn(String key) => [
     for (var i = 0; i < rounds.length; i++)
@@ -166,7 +171,11 @@ List<Row> compare(Side before, Side after, {required bool sameShape}) {
     final b = before.linesOf(key);
     final a = after.linesOf(key);
     final stmt = key.split('@').first;
-    final limit = limitFor(stmt);
+    // Two shapes: the folder statements read the local rows only, which
+    // differ by the shapes' own sizes; S0 gates them.
+    final folder =
+        !sameShape && (stmt.contains('.folder.') || stmt == 'folderRows.local');
+    final limit = folder ? null : limitFor(stmt);
     // CPU time of the thread when every round on both sides has it (waiting
     // for other processes is not the query's cost), else wall time.
     final cpu = [...b, ...a].every((l) => l.warmCpuMs != null);
@@ -206,7 +215,14 @@ List<Row> compare(Side before, Side after, {required bool sameShape}) {
           !limit.allows(row.beforeCold!, row.afterCold!)) {
         row.failures.add('cold over the limit');
       }
+      // A write path's disk waits are not in CPU time: when only wall is over
+      // the limit, somebody must look.
+      final wallOver =
+          stmt.startsWith('write.') &&
+          row.clock == 'cpu' &&
+          !limit.allows(row.wallBefore!, row.wallAfter!);
       row.noisy =
+          wallOver ||
           limit.noisy(bw) ||
           limit.noisy(aw) ||
           limit.noisy(bc) ||
@@ -224,7 +240,7 @@ List<Row> compare(Side before, Side after, {required bool sameShape}) {
       if (row.sameRows == false) {
         row.failures.add('rows differ: ${bd.single} vs ${ad.single}');
       }
-    } else if (!stmt.startsWith('write.')) {
+    } else if (limit != null && !stmt.startsWith('write.')) {
       final hi = math.max(row.rowsBefore!, row.rowsAfter!);
       final diff = (row.rowsBefore! - row.rowsAfter!).abs();
       if (hi >= 50 && diff / hi > 0.02) {
@@ -245,3 +261,33 @@ List<Row> compare(Side before, Side after, {required bool sameShape}) {
   });
   return rows;
 }
+
+/// How much the control statements moved between the two sides: the median of
+/// their best-round ratios, warm and cold. Null when there is none. A value
+/// outside 0.97-1.03 means the machine was not the same on both sides.
+({double? warm, double? cold, int count}) controlDrift(
+  List<Row> rows, {
+  required bool sameShape,
+}) {
+  final warm = <double>[];
+  final cold = <double>[];
+  for (final r in rows) {
+    final id = r.key.split('@').first;
+    if (!id.startsWith('control.') || r.beforeWarm == null) continue;
+    // Two shapes: only the controls that do not depend on the local rows.
+    if (!sameShape && !id.startsWith('control.play')) continue;
+    if (r.beforeWarm! > 0) warm.add(r.afterWarm! / r.beforeWarm!);
+    if (r.beforeCold != null && r.beforeCold! > 0) {
+      cold.add(r.afterCold! / r.beforeCold!);
+    }
+  }
+  return (
+    warm: warm.isEmpty ? null : median(warm),
+    cold: cold.isEmpty ? null : median(cold),
+    count: warm.length,
+  );
+}
+
+/// Whether the controls say the machine differed between the sides.
+bool controlsMoved(({double? warm, double? cold, int count}) d) =>
+    [d.warm, d.cold].any((v) => v != null && (v < 0.97 || v > 1.03));

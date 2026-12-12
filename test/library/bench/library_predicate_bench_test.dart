@@ -8,7 +8,9 @@ import 'library_write_bench.dart';
 /// Local benchmark of every statement that reads the "visible library track"
 /// predicate, and of the write paths that maintain it. Not a CI gate: it
 /// prints `BENCH` / `PLAN` lines (and a `BENCH end` line per part) for
-/// `compare_bench.dart` and asserts only that every case ran and found rows.
+/// `compare_bench.dart` and asserts only that every case ran and found rows. The `control.*`
+/// statements read no `tracks` column: `compare_bench` uses them to tell a
+/// slow machine from a slow change.
 ///
 /// ```
 /// BENCH=1 flutter test test/library/bench/library_predicate_bench_test.dart
@@ -16,7 +18,8 @@ import 'library_write_bench.dart';
 /// Switches: `BENCH_SHAPE` (S0 default, S0-105k, S1, all), `BENCH_PART` (read,
 /// write, scan, all; `all` includes the scan, minutes long), `BENCH_TRACKS`
 /// (local row count instead of 100 000, scaling the rest), `BENCH_ONLY`
-/// (comma list of id prefixes: rerun some statements only). CI has no `BENCH`
+/// (comma list of id prefixes, `#n` for one statement of a case: rerun some
+/// statements only; a part that selects nothing is a problem). CI has no `BENCH`
 /// and skips it. The phone runs `integration_test/library_predicate_bench_test.dart`.
 void main() {
   registerLibraryPredicateBench(BenchConfig.fromEnvironment());

@@ -61,6 +61,9 @@ class StateChecker {
     return state();
   }
 
+  /// Songs the Library counts say it holds.
+  Future<int> visible() async => (await countsForFinished(db)).tracks;
+
   Future<int> count(String where) async {
     final row = await db
         .customSelect('SELECT count(*) AS n FROM tracks WHERE $where')

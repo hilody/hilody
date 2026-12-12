@@ -35,8 +35,20 @@ class BenchConfig {
   bool get writes => part == BenchPart.write || part == BenchPart.all;
   bool get scans => part == BenchPart.scan || part == BenchPart.all;
 
-  /// Whether the statement or write path [id] is part of this run.
-  bool selects(String id) => only.isEmpty || only.any(id.startsWith);
+  /// Whether the case or write group [id] is part of this run. A pattern
+  /// matches both ways (`write.dupHiding` for a run asking for
+  /// `write.dupHidingOn`), and `#2` of a pattern is dropped: it narrows the
+  /// statements, not the case (see [selectsStatement]).
+  bool selects(String id) =>
+      only.isEmpty ||
+      only.any((p) {
+        final q = p.split('#').first;
+        return id.startsWith(q) || q.startsWith(id);
+      });
+
+  /// Whether the statement or record [id] (`name#2` for the second statement
+  /// of a case) is part of this run.
+  bool selectsStatement(String id) => only.isEmpty || only.any(id.startsWith);
 
   static const _defBench = String.fromEnvironment('BENCH');
   static const _defShape = String.fromEnvironment('BENCH_SHAPE');

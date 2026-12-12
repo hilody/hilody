@@ -65,13 +65,18 @@ Future<List<String>> runScanBench(BenchConfig config, BenchOutput out) async {
           ('scanInsert', [for (final s in scans) s.insert]),
           ('scanReread', [for (final s in scans) s.reread]),
         ]) {
-          if (config.selects('write.$name')) {
+          if (config.selectsStatement('write.$name')) {
             records.add(writeRecord(name, shape.name, ms, shape.local, state));
           }
         }
       }
     } finally {
       await dir.delete(recursive: true);
+    }
+    if (config.only.isNotEmpty &&
+        records.isEmpty &&
+        config.part != BenchPart.all) {
+      shapeProblems.add('BENCH_ONLY selected no scan path');
     }
     await out.publish(
       records,
@@ -100,6 +105,11 @@ Future<List<String>> runWriteBench(BenchConfig config, BenchOutput out) async {
       records = await _writeShape(shape, dir, config, out, shapeProblems);
     } finally {
       await dir.delete(recursive: true);
+    }
+    if (config.only.isNotEmpty &&
+        records.isEmpty &&
+        config.part != BenchPart.all) {
+      shapeProblems.add('BENCH_ONLY selected no write path');
     }
     await out.publish(
       records,
@@ -140,24 +150,37 @@ Future<List<BenchRecord>> _writeShape(
     await out.line('BENCH seeded writes shape=${shape.name}');
     final check = StateChecker(db, seeded.hasLibraryColumns, problems);
     await check.check('seeded');
-    final records = <BenchRecord>[
-      if (config.selects('write.dupHiding'))
-        ...await _dupHiding(db, shape, check),
-      if (config.selects('write.source'))
-        ...await _sourceRemoval(db, seeded.localSourceId, shape, check),
-      if (config.selects('write.savedQueue'))
-        ...await savedQueues(db, shape, check),
-    ];
-    await check.check('after the saved queues');
+    final records = <BenchRecord>[];
+    if (config.selects('write.dupHiding')) {
+      records.addAll(await _dupHiding(db, shape, check));
+    }
+    if (config.selects('write.source')) {
+      records.addAll(
+        await _sourceRemoval(db, seeded.localSourceId, shape, check),
+      );
+    }
+    final visibleBefore = await check.visible();
+    if (config.selects('write.savedQueue')) {
+      records.addAll(await savedQueues(db, shape, check));
+    }
+    // A saved queue is not a user playlist: the Library holds what it held
+    // before the queues.
+    final afterQueues = await check.visible();
+    if (afterQueues != visibleBefore) {
+      problems.add(
+        'saved queues changed the Library: $visibleBefore -> $afterQueues',
+      );
+    }
     if (config.selects('write.playlistAdd')) {
       records.addAll(await playlistAdds(db, shape, seeded, check));
+      await check.check('after the playlist adds');
     }
     await out.line(
       'BENCH done writes shape=${shape.name} in ${started.elapsed.inSeconds}s',
     );
     return [
       for (final r in records)
-        if (config.selects(r.stmt)) r,
+        if (config.selectsStatement(r.stmt)) r,
     ];
   } finally {
     await bench.close();

@@ -118,9 +118,9 @@ String hex64(int h) =>
 /// FNV-1a start value.
 const int fnvOffset = 0xcbf29ce484222325;
 
-/// FNV-1a 64 bit over the UTF-16 code units of [s]; Dart ints wrap at 64 bits
-/// on the VM, which is what FNV wants (the phone is a 64-bit VM too).
-/// Folds [s] into the FNV hash [h].
+/// Folds the UTF-16 code units of [s] into the FNV-1a 64 bit hash [h]. Dart
+/// ints wrap at 64 bits on the VM, which is what FNV wants (the phone is a
+/// 64-bit VM too).
 int fnv(int h, String s) {
   var x = h;
   for (final c in s.codeUnits) {

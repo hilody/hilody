@@ -7,6 +7,7 @@ import 'bench_config.dart';
 import 'bench_db.dart';
 import 'bench_output.dart';
 import 'library_browse_cases.dart';
+import 'library_control_cases.dart';
 import 'library_scale_fixture.dart';
 import 'library_song_cases.dart';
 import 'query_capture.dart';
@@ -125,7 +126,11 @@ Future<List<BenchRecord>> _readShape(
     );
     final picks = await pickTargets(db, seeded, shape);
     final cases = [
-      for (final c in [...songListCases(db, picks), ...browseCases(db, picks)])
+      for (final c in [
+        ...songListCases(db, picks),
+        ...browseCases(db, picks),
+        ...controlCases(db),
+      ])
         if (config.selects(c.id)) c,
     ];
     for (final c in cases) {
@@ -138,10 +143,14 @@ Future<List<BenchRecord>> _readShape(
       }
       final many = got.statements.length > 1;
       for (var i = 0; i < got.statements.length; i++) {
-        planned.add(
-          _Planned(many ? '${c.id}#${i + 1}' : c.id, got.statements[i]),
-        );
+        final id = many ? '${c.id}#${i + 1}' : c.id;
+        if (config.selectsStatement(id)) {
+          planned.add(_Planned(id, got.statements[i]));
+        }
       }
+    }
+    if (config.only.isNotEmpty && planned.isEmpty) {
+      problems.add('BENCH_ONLY selected no statement');
     }
   } finally {
     await seedDb.close();

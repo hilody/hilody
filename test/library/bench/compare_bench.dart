@@ -4,7 +4,7 @@
 //   dart test/library/bench/compare_bench.dart \
 //     --before a.log,b.log,c.log --after d.log,e.log,f.log \
 //     [--before-shape S0-105k --after-shape S1] [--md out.md] \
-//     [--expect read,write,scan] [--allow-few-rounds] \
+//     --expect read,write,scan [--allow-few-rounds] \
 //     [--before-extra x.log] [--after-extra y.log]
 //
 // One log is one round (a Linux run, or the phone's run.log; the lines may
@@ -18,12 +18,22 @@
 // per side this is not computable (`1 round`). The spread column (all rounds)
 // is information only.
 //
-// A log is evidence only when every part ended (`BENCH end` line), reported
-// no problems and holds the records the end line counts; the parts of all logs
-// must be the same (or the `--expect` list), and so must their `only=` list.
-// Otherwise exit 2 naming the file. Rounds: at least 3 per side. The extra
-// logs (a rerun of some statements, for the same side) only add rounds to the
-// statements they hold.
+// A log is evidence only when it does not report "Some tests failed.", every
+// part ended (`BENCH end` line), reported no problems and holds the records
+// the end line counts. `--expect` is required: the parts every log must hold
+// (a part that crashes in all logs would otherwise never be missed); their
+// `only=` lists must agree. Otherwise exit 2 naming the file. At least 3
+// rounds per side, and a statement must have the same number of rounds on both
+// sides (the lowest round can only get lower with more rounds): a rerun of
+// some statements is a before / after pair given as `--before-extra` /
+// `--after-extra`, which add rounds to the statements they hold.
+//
+// Control statements (`control.*`) read no `tracks` column; their best-round
+// ratio is the machine's drift between the sides. When the median of those
+// ratios is outside 0.97-1.03 (warm or cold) the whole comparison is NOISY
+// (exit 3): rerun, do not believe a pass or a fail. The median is printed in
+// the header. Between two shapes only the controls that do not depend on the
+// local row count are used, and the folder statements are only shown.
 //
 // Judged by the CPU time of the thread that ran the query (`warm_cpu_ms`,
 // `cold_cpu_ms`) when every round on both sides has it, else by wall time; the
@@ -34,10 +44,12 @@
 //
 // Limits, warm and cold alike: reads and other writes +10 %; scan insert /
 // re-read +5 %; source hide / unhide and duplicate hiding +25 %; saved queue
-// +10 %; a user-playlist add of remote songs is only shown. A baseline under
-// 2 ms is judged by +0.2 ms. A row whose rounds spread more than its limit
-// (from 4 rounds on without the lowest and highest) is NOISY: rerun it.
-// Exit: 2 bad input, 1 a failure, 3 only NOISY rows, 0 clean.
+// +10 %; a user-playlist add of remote songs and the controls are only shown.
+// A baseline under 2 ms is judged by +0.2 ms. A write path whose CPU time
+// passes but whose wall time is over the limit (disk waits are not in CPU
+// time) is NOISY too.
+// Exit: 2 bad input, 1 a failure, 3 only NOISY rows or controls that moved,
+// 0 clean.
 import 'dart:io';
 
 import 'bench_compare.dart';
@@ -63,12 +75,21 @@ String renderMarkdown(
   required int beforeRounds,
   required int afterRounds,
   required bool sameShape,
+  ({double? warm, double? cold, int count})? drift,
 }) {
   final out = StringBuffer()
     ..writeln(
       'Rounds: $beforeRounds before, $afterRounds after. Judged by '
       '${rows.where((r) => !r.failed || r.beforeWarm != null).where((r) => r.clock == 'cpu').length} '
       'cpu, ${rows.where((r) => r.beforeWarm != null && r.clock == 'wall').length} wall.',
+    )
+    ..writeln(
+      drift == null || drift.count == 0
+          ? 'Controls: none.'
+          : 'Controls (${drift.count}): median ratio warm '
+                '${drift.warm?.toStringAsFixed(3)}, cold '
+                '${drift.cold?.toStringAsFixed(3)}'
+                '${controlsMoved(drift) ? ' - MOVED, comparison is NOISY' : ''}.',
     )
     ..writeln()
     ..writeln(
@@ -188,7 +209,14 @@ List<String> validate(
   final am = [for (final f in afterFiles) load(f)];
   final be = [for (final f in files('--before-extra')) load(f)];
   final ae = [for (final f in files('--after-extra')) load(f)];
-  final expect = opts['--expect']?.split(',').toSet();
+  final expectOpt = opts['--expect'];
+  if (expectOpt == null) {
+    return (
+      code: 2,
+      out: '--expect is required (e.g. --expect read,write,scan)\n',
+    );
+  }
+  final expect = expectOpt.split(',').toSet();
   final problems = [
     if (!flags.contains('--allow-few-rounds'))
       for (final (name, n) in [('before', bm.length), ('after', am.length)])
@@ -201,22 +229,38 @@ List<String> validate(
   final bs = opts['--before-shape'];
   final as = opts['--after-shape'];
   final sameShape = bs == as;
-  final rows = compare(
-    Side(bm, be, bs),
-    Side(am, ae, as),
-    sameShape: sameShape,
-  );
+  final beforeSide = Side(bm, be, bs);
+  final afterSide = Side(am, ae, as);
+  // A round missing from a main log is a failure of that statement; extra
+  // rounds must come in pairs.
+  final unequal = [
+    for (final k in beforeSide.keys.intersection(afterSide.keys))
+      if (beforeSide.extraCount(k) != afterSide.extraCount(k))
+        '$k: ${beforeSide.extraCount(k)} extra rounds before, '
+            '${afterSide.extraCount(k)} after',
+  ];
+  if (unequal.isNotEmpty) {
+    return (
+      code: 2,
+      out:
+          'a statement needs the same rounds on both sides:\n'
+          '${unequal.take(10).join('\n')}\n',
+    );
+  }
+  final rows = compare(beforeSide, afterSide, sameShape: sameShape);
+  final drift = controlDrift(rows, sameShape: sameShape);
   final md = renderMarkdown(
     rows,
     beforeRounds: bm.length + be.length,
     afterRounds: am.length + ae.length,
     sameShape: sameShape,
+    drift: drift,
   );
   final mdPath = opts['--md'];
   if (mdPath != null) File(mdPath).writeAsStringSync(md);
   final code = rows.isEmpty || rows.any((r) => r.failed)
       ? 1
-      : rows.any((r) => r.noisy)
+      : rows.any((r) => r.noisy) || controlsMoved(drift)
       ? 3
       : 0;
   return (code: code, out: md);

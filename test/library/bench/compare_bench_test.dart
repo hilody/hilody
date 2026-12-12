@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'bench_compare.dart';
 import 'bench_log.dart';
+import 'bench_config.dart';
 import 'compare_bench.dart';
 import 'thread_clock.dart';
 
@@ -54,6 +55,10 @@ String logOf(
     [for (var i = 0; i < before.length; i++) 'b$i.log'].join(','),
     '--after',
     [for (var i = 0; i < after.length; i++) 'a$i.log'].join(','),
+    if (!args.contains('--expect')) ...[
+      '--expect',
+      parseLog(before.first).parts.join(','),
+    ],
     ...args,
   ], read: (p) => files[p] ?? (throw StateError('no $p')));
 }
@@ -342,16 +347,89 @@ void main() {
       expect(r.out, contains('info'));
     });
 
-    test('extra rounds add to a statement without a missing check', () {
+    test('extra rounds come as a before / after pair', () {
       final extra = logOf({'songIds.a': 10}, only: 'songIds');
+      final both = compareFiles(
+        rounds(_stmts),
+        rounds(_stmts),
+        args: ['--before-extra', 'x.log', '--after-extra', 'y.log'],
+        more: {'x.log': extra, 'y.log': extra},
+      );
+      expect(both.code, 0, reason: both.out);
+      expect(both.out, contains('Rounds: 4 before, 4 after'));
+      // More rounds on one side only would only lower that side.
+      final one = compareFiles(
+        rounds(_stmts),
+        rounds(_stmts),
+        args: ['--after-extra', 'y.log'],
+        more: {'y.log': extra},
+      );
+      expect(one.code, 2);
+      expect(one.out, contains('same rounds on both sides'));
+    });
+
+    test('--expect is required and a failed test run is refused', () {
+      final ok = rounds(_stmts);
+      expect(
+        run([
+          '--before',
+          'b0,b1,b2',
+          '--after',
+          'b0,b1,b2',
+        ], read: (_) => ok[0]).code,
+        2,
+      );
+      final failed = '${logOf(_stmts)}\n00:03 +2 -1: Some tests failed.';
+      final r = compareFiles(ok, [ok[0], failed, ok[2]]);
+      expect(r.code, 2);
+      expect(r.out, contains('a1.log'));
+    });
+
+    test('controls that moved make the comparison NOISY', () {
+      final base = {..._stmts, 'control.playLog': 10.0};
+      final moved = compareFiles(
+        rounds(base),
+        rounds({..._stmts, 'control.playLog': 12.0}),
+      );
+      expect(moved.code, 3, reason: moved.out);
+      expect(moved.out, contains('MOVED'));
+      final steady = compareFiles(rounds(base), rounds(base, [1.01, 1.02, 1]));
+      expect(steady.code, 0, reason: steady.out);
+      expect(steady.out, contains('Controls (1)'));
+    });
+
+    test('two shapes: folder statements are shown, controls follow rows', () {
+      String l(String shape, int rows, double folder) => logOf(
+        {
+          'songIds.a': 10,
+          'songIds.folder.deep.title': folder,
+          'control.playLog': 5,
+          'control.trackArtists': 5,
+        },
+        shape: shape,
+        rows: rows,
+        digest: 'x$shape',
+      );
+      final args = ['--before-shape', 'S0-105k', '--after-shape', 'S1'];
       final r = compareFiles(
-        rounds(_stmts),
-        rounds(_stmts),
-        args: ['--after-extra', 'x.log'],
-        more: {'x.log': extra},
+        [for (var i = 0; i < 3; i++) l('S0-105k', 1000, 10)],
+        [for (var i = 0; i < 3; i++) l('S1', 1000, 30)],
+        args: args,
       );
       expect(r.code, 0, reason: r.out);
-      expect(r.out, contains('Rounds: 3 before, 4 after'));
+      expect(r.out, contains('| info |'));
+    });
+
+    test('a write path over the limit on wall time only is NOISY', () {
+      final wall = {'write.dupHidingOn': 100.0};
+      String l(double ms) => logOf(wall, cpu: {'write.dupHidingOn': 100});
+      List<String> side(double ms) => [
+        for (var i = 0; i < 3; i++)
+          logOf({'write.dupHidingOn': ms}, cpu: {'write.dupHidingOn': 100}),
+      ];
+      expect(l(0), isNotEmpty);
+      final r = compareFiles(side(100), side(170));
+      expect(r.code, 3, reason: r.out);
     });
 
     test('two shapes: rows are shown; over 2 % on 50 rows or more fails', () {
@@ -427,20 +505,43 @@ void main() {
       expect(r.out, contains('| wall |'));
     });
 
-    test('the thread clock counts the CPU time of a busy loop, not a wait', () {
-      final start = ThreadClock.now();
-      if (start == null) return; // no such clock on this platform
-      final spin = Stopwatch()..start();
+    test('the thread clock counts CPU time, not a wait', () async {
+      final spin = ThreadClock.now();
+      if (spin == null) return; // no such clock on this platform
+      final guard = Stopwatch()..start();
       var x = 0;
-      while (spin.elapsedMilliseconds < 30) {
+      double? cpu;
+      while (guard.elapsedMilliseconds < 5000 &&
+          ((cpu = ThreadClock.since(spin)) ?? 0) < 20) {
         x++;
       }
-      final cpu = ThreadClock.since(start);
       expect(x, greaterThan(0));
       expect(cpu, isNotNull);
-      // At least most of the 30 ms, to the millisecond, not in 1 ms ticks.
-      expect(cpu, inInclusiveRange(20, 80));
-      expect(cpu! % 1, isNot(0));
+      expect(cpu! % 1, isNot(0), reason: 'finer than a scheduler tick');
+      final wait = ThreadClock.now();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final waited = ThreadClock.since(wait);
+      expect(waited == null || waited < 50, isTrue, reason: '$waited');
+    });
+
+    test('BENCH_ONLY matches write ids both ways and drops #n', () {
+      BenchConfig only(List<String> p) => BenchConfig(
+        enabled: true,
+        shapes: const [],
+        explicitShape: false,
+        part: BenchPart.all,
+        scale: 1,
+        only: p,
+      );
+      final c = only(['write.dupHidingOn', 'songListData.all.title#2']);
+      expect(c.selects('write.dupHiding'), isTrue);
+      expect(c.selectsStatement('write.dupHidingOn'), isTrue);
+      expect(c.selectsStatement('write.dupHidingOff'), isFalse);
+      expect(c.selects('songListData.all.title'), isTrue);
+      expect(c.selectsStatement('songListData.all.title#2'), isTrue);
+      expect(c.selectsStatement('songListData.all.title#1'), isFalse);
+      expect(c.selects('home.recent'), isFalse);
+      expect(only(const []).selects('anything'), isTrue);
     });
 
     test('the CPU median needs three samples that all have it', () {

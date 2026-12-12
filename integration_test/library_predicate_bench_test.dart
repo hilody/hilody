@@ -21,7 +21,8 @@ import '../test/library/bench/library_predicate_bench_test.dart';
 /// that is killed (timeout) leaves its `hilody-bench-*` directory in the
 /// system temp directory. The test uses its own database file there, never
 /// the app's data, and prints one line per statement; `compare_bench.dart`
-/// needs the `BENCH end` line of every part, which a cut-off run lacks.
+/// needs the `BENCH end` line of every part, which a cut-off run lacks, and
+/// `--expect read,write,scan` (the parts every log must hold).
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   registerLibraryPredicateBench(BenchConfig.fromEnvironment());

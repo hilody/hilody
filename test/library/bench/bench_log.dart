@@ -48,6 +48,9 @@ class ParsedLog {
   final lines = <BenchLine>[];
   final ends = <EndLine>[];
 
+  /// The test runner reported a failed test.
+  bool failedRun = false;
+
   /// `stmt@shape` -> plan text (parts joined in order; an alias resolved to
   /// the plan of the statement it shares).
   final plans = <String, String>{};
@@ -85,6 +88,7 @@ ParsedLog parseLog(String text, {String path = 'log'}) {
   final parts = <String, Map<int, String>>{};
   final aliases = <String, String>{};
   for (final line in const LineSplitter().convert(text)) {
+    if (line.contains('Some tests failed.')) log.failedRun = true;
     final e = _endRe.firstMatch(line);
     if (e != null) {
       log.ends.add(
@@ -140,6 +144,7 @@ ParsedLog parseLog(String text, {String path = 'log'}) {
 /// the lines that were parsed (a cut or thinned log does not match).
 List<String> checkLog(ParsedLog log) {
   if (log.ends.isEmpty) return ['no "BENCH end" line (run cut off or failed)'];
+  if (log.failedRun) return ['the run reports "Some tests failed."'];
   final seen = <String, Set<String>>{};
   for (final l in log.lines) {
     seen.putIfAbsent('${partOf(l.stmt)}@${l.shape}', () => {}).add(l.stmt);
