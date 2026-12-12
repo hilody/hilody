@@ -364,8 +364,8 @@ void main() {
       expect(h.ticker.active, 1);
     });
 
-    test('1x: the same 300 ms of song is a plain pause', () async {
-      await nearEnd(1, const Duration(milliseconds: 300));
+    test('1x: the same 550 ms of song is a plain pause', () async {
+      await nearEnd(1, const Duration(milliseconds: 550));
       expect(h.engine.commands, ['pause']);
     });
 
