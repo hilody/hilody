@@ -916,8 +916,8 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   `Live Albums`). `addScope` in `scope_sql.dart` turns a scope into `WHERE`
   clauses on `tracks t`; every value is a bound variable. A folder scope, the
   folder tree input (`folderRows`) and the folders of a scope read local files
-  only (`localFileWhere`: `lib = 1 AND status = 'present'`), so `tracks_status`
-  stays their access path. `scopeTables(db,
+  only (`localFileWhere`: `lib = 1 AND status = 'present'`); the folder tree
+  uses `tracks_status`, a folder's songs the `(source_id, locator)` index. `scopeTables(db,
   scope)` names the child table a scope reads (`track_artists`, `track_genres`,
   `track_composers`, `track_album_artists`): every scoped query lists it in `readsFrom` and its
   provider watches it.

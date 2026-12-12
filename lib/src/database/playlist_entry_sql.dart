@@ -27,15 +27,46 @@ Future<String?> maxSortKey(AppDatabase db, int playlistId) async {
   return row.readNullable<String>('k');
 }
 
+/// Tells `tracks` readers that an online song may have entered the Library:
+/// the membership triggers flip `in_library` of a `remote` row when an entry
+/// of a live user playlist (or Favorites) is written, and drift cannot know
+/// that from the trigger text. Notifies only when one of [trackIds] is
+/// `remote` and [playlistId] is writable (`writablePlaylistPredicate`), with
+/// one indexed probe per id, so a heart of a local song, a reorder or a saved
+/// queue wakes no `tracks` reader. Call it inside the writer's transaction,
+/// after the entries are written.
+Future<void> notifyLibraryEntry(
+  AppDatabase db,
+  int playlistId,
+  Iterable<int> trackIds,
+) async {
+  final ids = trackIds.toSet();
+  if (ids.isEmpty) return;
+  final row = await db
+      .customSelect(
+        'SELECT EXISTS (SELECT 1 FROM playlists p WHERE p.id = ? '
+        "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites') "
+        'AND EXISTS (SELECT 1 FROM tracks t WHERE t.id IN $jsonEach '
+        "AND t.status = 'remote')) AS hit",
+        variables: [Variable.withInt(playlistId), jsonList(ids)],
+      )
+      .getSingle();
+  if (row.read<int>('hit') != 0) {
+    db.notifyUpdates({const TableUpdate('tracks', kind: UpdateKind.update)});
+  }
+}
+
 /// Appends one entry per id of [trackIds] (repeats kept, any track status)
 /// after every existing row of the playlist, in one statement. Does not touch
-/// `playlists.updated_at`. Runs inside the caller's transaction.
+/// `playlists.updated_at`. Runs inside the caller's transaction. A saved
+/// queue passes `libraryEntry: false`: it never adds to the Library.
 Future<void> appendEntries(
   AppDatabase db,
   int playlistId,
   List<int> trackIds,
-  int now,
-) async {
+  int now, {
+  bool libraryEntry = true,
+}) async {
   if (trackIds.isEmpty) return;
   final keys = generateNKeysBetween(
     await maxSortKey(db, playlistId),
@@ -60,6 +91,7 @@ Future<void> appendEntries(
     updates: {db.playlistEntries},
     updateKind: UpdateKind.insert,
   );
+  if (libraryEntry) await notifyLibraryEntry(db, playlistId, trackIds);
 }
 
 /// Inserts a live playlist row and returns its id. [kind], [savedAt] and the

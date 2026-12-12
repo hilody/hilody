@@ -302,7 +302,7 @@ void main() {
     },
   );
 
-  test('the update trigger of lib never lists lib itself', () async {
+  test('the update trigger of lib watches lib too, so a hand write heals', () async {
     final sql =
         (await rows(
               "SELECT sql FROM sqlite_master WHERE name = 'tracks_lib_update'",
@@ -311,9 +311,7 @@ void main() {
     final header = sql.substring(0, sql.indexOf(' ON tracks'));
     expect(
       header,
-      contains('UPDATE OF status, dup_hidden, excluded_at, in_library'),
+      contains('UPDATE OF status, dup_hidden, excluded_at, in_library, lib'),
     );
-    expect(header, isNot(contains('lib,')));
-    expect(header, isNot(endsWith(' lib')));
   });
 }

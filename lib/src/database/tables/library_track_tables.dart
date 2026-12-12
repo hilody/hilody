@@ -46,7 +46,7 @@ abstract final class TrackStatus {
 // as covering.
 @TableIndex.sql('CREATE INDEX tracks_visible ON tracks (id) WHERE lib = 1')
 // Local rows the user took out of the library (Loại): lets the "excluded"
-// page and the GC guard find them without scanning `tracks`.
+// page find them without scanning `tracks`. Nothing reads it yet.
 @TableIndex.sql(
   'CREATE INDEX tracks_excluded ON tracks (excluded_at) '
   'WHERE excluded_at IS NOT NULL',
@@ -182,7 +182,9 @@ class Tracks extends Table {
   IntColumn get excludedAt => integer().nullable()();
 
   /// Whether library views show the row. Kept by the triggers of
-  /// `library_membership_triggers.drift`, never written by Dart. A plain
+  /// `library_membership_triggers.drift`. Bulk writers that change `status`
+  /// or `dup_hidden` set it in the same UPDATE (`libraryMembershipCore`), so
+  /// the trigger finds it right; nothing else writes it. A plain
   /// column and not a generated one: SQLite never uses an index on a
   /// generated column as covering. Defaults to 1 so scanner inserts of
   /// `present` rows fire no correcting update.

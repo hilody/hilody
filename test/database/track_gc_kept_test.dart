@@ -234,4 +234,18 @@ void main() {
     expect(await collectOrphanTracks(db, now: _now), 1);
     expect(await remaining(), {young});
   });
+
+  test('a remote row is collected whatever flags it carries, unless in the Library', () async {
+    final stray = await addAgedTrack(db, plugin, 'a', TrackStatus.remote);
+    final kept = await addAgedTrack(db, plugin, 'b', TrackStatus.remote);
+    await db.customStatement(
+      'UPDATE tracks SET excluded_at = 5 WHERE id IN (?, ?)',
+      [stray, kept],
+    );
+    await db.customStatement('UPDATE tracks SET in_library = 1 WHERE id = ?', [
+      kept,
+    ]);
+    expect(await collectOrphanTracks(db, now: _now), 1);
+    expect(await remaining(), {kept});
+  });
 }

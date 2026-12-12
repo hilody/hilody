@@ -6,6 +6,12 @@ import '../domain/playlists/playlist_ids.dart';
 import 'playlists/playlist_sql.dart';
 import 'scan/library_counts.dart';
 
+/// Total duration of the visible tracks: the one scan of the overview that
+/// reads a wide column (a plan test pins it).
+final String overviewDurationSql =
+    'SELECT COALESCE(SUM(t.duration_ms), 0) FROM tracks t '
+    "WHERE ${visibleTrackWhere('t')}";
+
 /// [LibraryOverviewReader] on the app database: one round trip.
 class LibraryOverviewQuery implements LibraryOverviewReader {
   LibraryOverviewQuery(this._db);
@@ -17,8 +23,7 @@ class LibraryOverviewQuery implements LibraryOverviewReader {
     final row = await _db
         .customSelect(
           'SELECT ${visibleCountsSelect()}, '
-          '(SELECT COALESCE(SUM(t.duration_ms), 0) FROM tracks t '
-          "WHERE ${visibleTrackWhere('t')}) AS duration, "
+          '($overviewDurationSql) AS duration, '
           // Same set `list_playlists` offers, without Favorites.
           '(SELECT COUNT(*) FROM playlists WHERE uid != ? '
           'AND $writablePlaylistPredicate) AS playlists',

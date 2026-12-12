@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/database/playlist_entry_sql.dart';
 import 'package:kanaru/src/library/data/playlists/favorite_entries.dart';
 import 'package:kanaru/src/library/data/playlists/playlist_import_writes.dart';
 import 'package:kanaru/src/library/data/playlists/playlist_sql.dart'
@@ -70,7 +71,15 @@ void main() {
                 .getSingle())
             .read<String>('sql'),
       );
-      expect(sql, contains(squash(writablePlaylistPredicate)), reason: name);
+      // The whole guard, start to end: an extra term or a shortened rule fails.
+      expect(
+        sql,
+        contains(
+          'EXISTS(SELECT1FROMplaylistsASpWHEREid=new.playlist_idAND'
+          '${squash(writablePlaylistPredicate)})BEGIN',
+        ),
+        reason: name,
+      );
     }
   });
 
@@ -110,7 +119,7 @@ void main() {
         'UPDATE playlist_entries SET deleted_at = 2500 WHERE id = ?',
         [entry],
       );
-      // The song left the Library by hand (the removal flow, later).
+      // The song left the Library by hand (the removal of an online song from the Library, which no writer does yet).
       await db.customStatement(
         'UPDATE tracks SET in_library = 0, added_at = 1000 WHERE id = ?',
         [remote],
@@ -161,7 +170,9 @@ void main() {
           .watchSingle()
           .listen((t) => seen.add(t.lib));
       await pumpEventQueue();
-      await addEntry(db, await normalPlaylist(), remote, sortKey: 'a');
+      await db.transaction(
+        () async => appendEntries(db, await normalPlaylist(), [remote], 1000),
+      );
       await pumpEventQueue();
       await sub.cancel();
       expect(seen, [0, 1]);

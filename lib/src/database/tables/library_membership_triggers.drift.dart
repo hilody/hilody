@@ -7,7 +7,7 @@ i0.Trigger get tracksLibInsert => i0.Trigger(
   'tracks_lib_insert',
 );
 i0.Trigger get tracksLibUpdate => i0.Trigger(
-  'CREATE TRIGGER tracks_lib_update AFTER UPDATE OF status, dup_hidden, excluded_at, in_library ON tracks WHEN new.lib IS NOT(CASE WHEN new.dup_hidden = 0 AND((new.status = \'present\' AND new.excluded_at IS NULL)OR(new.status = \'remote\' AND new.in_library = 1))THEN 1 ELSE 0 END)BEGIN UPDATE tracks SET lib =(CASE WHEN new.dup_hidden = 0 AND((new.status = \'present\' AND new.excluded_at IS NULL)OR(new.status = \'remote\' AND new.in_library = 1))THEN 1 ELSE 0 END)WHERE id = new.id;END',
+  'CREATE TRIGGER tracks_lib_update AFTER UPDATE OF status, dup_hidden, excluded_at, in_library, lib ON tracks WHEN new.lib IS NOT(CASE WHEN new.dup_hidden = 0 AND((new.status = \'present\' AND new.excluded_at IS NULL)OR(new.status = \'remote\' AND new.in_library = 1))THEN 1 ELSE 0 END)BEGIN UPDATE tracks SET lib =(CASE WHEN new.dup_hidden = 0 AND((new.status = \'present\' AND new.excluded_at IS NULL)OR(new.status = \'remote\' AND new.in_library = 1))THEN 1 ELSE 0 END)WHERE id = new.id;END',
   'tracks_lib_update',
 );
 i0.Trigger get playlistEntriesLibraryInsert => i0.Trigger(

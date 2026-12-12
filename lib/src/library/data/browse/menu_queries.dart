@@ -108,13 +108,13 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
 /// The exact statement [foldersOf] runs; public for the plan test.
 ({String sql, List<Variable> vars}) foldersOfQuery(SongScope scope) {
   // Only local files have a folder: a remote row in the Library has none.
-  // The status term keeps `tracks_status` as the access path, except for a
-  // scope driven by a child-table key (artist, genre), where the `+` hides
-  // it; the folder scope already carries the term.
+  // Only local files have a folder. The status term keeps `tracks_status` for
+  // the whole library; every narrower scope (an album, a language, a
+  // child-table key) hides it with `+` so its own key drives the query. The
+  // folder scope already carries the term.
   final where = scopedVisibleWhere(scope);
   if (scope is! FolderSongs) {
-    final plus = scopeIsKeyDriven(scope) ? '+' : '';
-    where.add("${plus}t.status = 'present'");
+    where.add(presentFileWhere('t', useIndex: scope is AllSongs));
   }
   return (
     sql:

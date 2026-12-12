@@ -7,8 +7,11 @@ import 'library_track_tables.dart';
 -- The expression is written out in each trigger: the indexes and queries
 -- only ever test the literal term `lib = 1`. The WHEN clause skips the
 -- correcting UPDATE when the column is already right (every scanner insert
--- of a present row). `UPDATE OF` does not list `lib`, so the correcting
--- UPDATE fires no trigger again under `recursive_triggers = ON`.
+-- of a present row). `UPDATE OF` lists `lib` too, so a hand-written value is
+-- corrected as well; the WHEN guard ends the correcting UPDATE's own firing
+-- under `recursive_triggers = ON`. Bulk writers set `lib` in their own UPDATE
+-- (`libraryMembershipCore` in `track_visibility.dart`), which this WHEN then
+-- finds right.
 CREATE TRIGGER tracks_lib_insert AFTER INSERT ON tracks
 WHEN new.lib IS NOT (CASE WHEN new.dup_hidden = 0
     AND ((new.status = 'present' AND new.excluded_at IS NULL)
@@ -19,7 +22,7 @@ WHEN new.lib IS NOT (CASE WHEN new.dup_hidden = 0
   WHERE id = new.id;
 END;
 
-CREATE TRIGGER tracks_lib_update AFTER UPDATE OF status, dup_hidden, excluded_at, in_library ON tracks
+CREATE TRIGGER tracks_lib_update AFTER UPDATE OF status, dup_hidden, excluded_at, in_library, lib ON tracks
 WHEN new.lib IS NOT (CASE WHEN new.dup_hidden = 0
     AND ((new.status = 'present' AND new.excluded_at IS NULL)
       OR (new.status = 'remote' AND new.in_library = 1)) THEN 1 ELSE 0 END) BEGIN

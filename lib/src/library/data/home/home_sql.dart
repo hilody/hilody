@@ -14,7 +14,7 @@
 // Plans (a test runs EXPLAIN on each statement, with and without stats):
 // recent walks `play_stats_last`; added / newest walk `tracks_added_at`
 // (named with INDEXED BY: without `sqlite_stat1` the planner picks
-// `tracks_status` and sorts every present row); memories walk
+// `tracks_visible` and sorts every visible row); memories walk
 // `play_log_played_at`.
 
 import '../../../database/track_visibility.dart';
@@ -28,6 +28,7 @@ String playedWhere(String alias) =>
     "(${visibleTrackWhere(alias)} OR $alias.status = 'remote')";
 
 final _library = libraryWhere('t');
+final _localLibrary = localFileWhere('t');
 final _played = playedWhere('t');
 
 /// Newest played songs, `?1` = limit. `CROSS JOIN` keeps `play_stats` the
@@ -94,7 +95,7 @@ final homeAlbumKeysSql =
     'WITH w AS ($_recentWindow) '
     'SELECT t.album_artist_key AS artist_key, t.album_title_key AS title_key, '
     'max(w.last) AS last FROM w CROSS JOIN tracks t ON t.id = w.track_id '
-    "WHERE $_library AND t.status = 'present' "
+    'WHERE $_localLibrary '
     'AND t.album_artist_key IS NOT NULL AND t.album_title_key IS NOT NULL '
     'GROUP BY t.album_artist_key, t.album_title_key '
     'ORDER BY last DESC, t.album_artist_key, t.album_title_key LIMIT ?2';
@@ -106,7 +107,7 @@ final homeArtistKeysSql =
     'SELECT ta.artist_key AS key, max(w.last) AS last '
     'FROM w CROSS JOIN tracks t ON t.id = w.track_id '
     'CROSS JOIN track_artists ta ON ta.track_id = t.id '
-    "WHERE $_library AND t.status = 'present' GROUP BY ta.artist_key "
+    'WHERE $_localLibrary GROUP BY ta.artist_key '
     'ORDER BY last DESC, ta.artist_key LIMIT ?2';
 
 /// Every statement, by name, for the plan test.

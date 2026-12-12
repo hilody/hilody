@@ -81,6 +81,7 @@ Future<({List<int> added, List<int> skipped})> appendFavoriteEntries(
       reviveColumns: {'sort_key', 'added_at'},
     );
   }
+  await notifyLibraryEntry(db, playlist.id, missing);
   return (added: missing, skipped: skipped);
 }
 

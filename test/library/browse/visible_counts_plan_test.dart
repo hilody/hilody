@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/track_visibility.dart';
+import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
+import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/library/data/scan/library_counts.dart';
 
 import '../../database/support/test_db.dart';
@@ -13,8 +14,7 @@ void main() {
     addTearDown(db.close);
     final rows = await db
         .customSelect(
-          'EXPLAIN QUERY PLAN SELECT COUNT(*) FROM tracks t '
-          'WHERE ${visibleTrackWhere('t')}',
+          'EXPLAIN QUERY PLAN ${songCountQuery(const SongScope.all()).sql}',
         )
         .get();
     final plan = [for (final r in rows) r.read<String>('detail')];

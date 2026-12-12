@@ -128,6 +128,27 @@ void main() {
   });
 
   test(
+    'folders of an album or a language are driven by their own key',
+    () async {
+      final album = await _plan(
+        db,
+        foldersOfQuery(SongScope.album(AlbumKey('a', 't'))),
+      );
+      expect(album.where((d) => d.startsWith('SEARCH t ')), [
+        'SEARCH t USING INDEX tracks_album_key '
+            '(album_artist_key=? AND album_title_key=?)',
+      ], reason: '$album');
+      final language = await _plan(
+        db,
+        foldersOfQuery(const SongScope.language('en')),
+      );
+      expect(language.where((d) => d.startsWith('SEARCH t ')), [
+        'SEARCH t USING INDEX tracks_language (language=?)',
+      ], reason: '$language');
+    },
+  );
+
+  test(
     'folders of a scope read local files and keep the status index',
     () async {
       final all = await _plan(db, foldersOfQuery(const SongScope.all()));

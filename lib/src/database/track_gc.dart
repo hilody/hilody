@@ -84,8 +84,9 @@ String _candidateSql(List<_Reference> refs) {
     WHERE rating IS NULL AND lyrics_offset_ms = 0
       -- A file the user excluded stays excluded while it is present or hidden:
       -- a rescan must not bring it back. Once it is missing the exclusion
-      -- goes with the file.
-      AND (excluded_at IS NULL OR status = '${TrackStatus.missing}')
+      -- goes with the file. (Only local files are excluded; a remote row
+      -- carrying the flag is not protected by it.)
+      AND (excluded_at IS NULL OR status IN ('${TrackStatus.missing}', '${TrackStatus.remote}'))
       AND (
         (status = '${TrackStatus.missing}' AND missing_since <= ?1 - $missingGraceMs)
         OR (status = '${TrackStatus.hidden}' AND updated_at <= ?1 - $hiddenGraceMs

@@ -187,23 +187,95 @@ void main() {
     expect(await libOf(id), 1);
   });
 
-  test(
-    'the correcting update does not loop under recursive triggers',
-    () async {
-      final rec = await db
-          .customSelect('PRAGMA recursive_triggers')
-          .getSingle();
-      expect(rec.read<int>('recursive_triggers'), 1);
-      // Would throw "too many levels of trigger recursion" if the update of lib
-      // fired the trigger again.
-      await insertRaw((
-        status: TrackStatus.hidden,
-        dup: 1,
-        excluded: 1,
-        inLib: 0,
-      ), lib: 1);
-    },
-  );
+  test('a hand-written lib is corrected and the correction ends', () async {
+    final rec = await db.customSelect('PRAGMA recursive_triggers').getSingle();
+    expect(rec.read<int>('recursive_triggers'), 1);
+    final id = await insertRaw((
+      status: TrackStatus.hidden,
+      dup: 1,
+      excluded: 1,
+      inLib: 0,
+    ), lib: 1);
+    expect(await libOf(id), 0);
+    await db.customStatement('UPDATE tracks SET lib = 1 WHERE id = ?', [id]);
+    expect(await libOf(id), 0, reason: 'a wrong hand write is healed');
+    final ok = await insertRaw((
+      status: TrackStatus.present,
+      dup: 0,
+      excluded: null,
+      inLib: 0,
+    ), lib: 1);
+    await db.customStatement('UPDATE tracks SET lib = 0 WHERE id = ?', [ok]);
+    expect(await libOf(ok), 1);
+  });
+
+  test('libraryMembershipCore is the membership text of the trigger', () async {
+    String squash(String s) => s.replaceAll(RegExp(r'\s+|\bnew\.'), '');
+    final sql =
+        (await db
+                .customSelect(
+                  "SELECT sql FROM sqlite_master WHERE name = 'tracks_lib_update'",
+                )
+                .getSingle())
+            .read<String>('sql');
+    expect(squash(sql), contains(squash(libraryMembershipCore)));
+  });
+
+  test('bulk writers set lib themselves, without the trigger', () async {
+    await upsertTrackSnapshots(db, db.tracks, [
+      row(local, 'a/x.flac'),
+      row(local, 'a/y.flac'),
+      row(local, 'b/x.mp3'),
+      row(local, 'c/w.flac'),
+    ]);
+    await db.customStatement(
+      "UPDATE tracks SET name_key = CASE WHEN locator IN ('a/x.flac', 'b/x.mp3') "
+      "THEN 'x' ELSE locator END",
+    );
+    final remote = await upsertTrackSnapshot(db, db.tracks, row(plugin, 'rr'));
+    await db.customStatement('UPDATE tracks SET in_library = 1 WHERE id = ?', [
+      remote,
+    ]);
+    // With the trigger gone, only the writers' own `lib` is left.
+    await db.customStatement('DROP TRIGGER tracks_lib_update');
+    Future<void> same(String step) async {
+      expect(
+        await ids('lib = 1'),
+        await ids(
+          "dup_hidden = 0 AND ((status = 'present' AND excluded_at IS NULL) "
+          "OR (status = 'remote' AND in_library = 1))",
+        ),
+        reason: step,
+      );
+    }
+
+    await applyDuplicateHiding(db, enabled: true, rules: libraryDuplicateRules);
+    expect(await ids('dup_hidden = 1'), isNotEmpty);
+    await same('dup on');
+    await applyDuplicateHiding(
+      db,
+      enabled: false,
+      rules: libraryDuplicateRules,
+    );
+    await same('dup off');
+    await markTracksMissing(db, [
+      (await ids("locator = 'c/w.flac'")).single,
+    ], 2);
+    await same('missing');
+    await applyFolderExclusion(
+      db,
+      sourceId: local,
+      folderKey: 'a',
+      displayPath: '/m/a',
+      now: 3,
+    );
+    await same('exclusion');
+    await removeFolderExclusion(db, sourceId: local, folderKey: 'a', now: 4);
+    await same('exclusion removed');
+    await removeSource(db, local, 5);
+    await same('source removed');
+    expect(await ids('lib = 1'), {remote});
+  });
 
   group('lib = 1 equals the old text condition without flags', () {
     Future<void> sameRows(String step) async {

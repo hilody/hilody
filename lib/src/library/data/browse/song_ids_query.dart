@@ -142,7 +142,11 @@ String songOrderTerm(SortCriterion criterion, bool d, {bool grouped = false}) {
     SortCriterion.artist => _nameNullsLast(c('t.artist_search'), d),
     SortCriterion.album => _nameNullsLast(c('t.album_search'), d),
     SortCriterion.year => _nullsLast(c('t.year'), d),
-    SortCriterion.dateAdded => '${c('t.added_at')}$dir',
+    // `+` keeps SQLite from walking `tracks_added_at` and reading every wide
+    // row in date order: the visible rows are read once and sorted, as for
+    // the other criteria. Grouped (sections) keeps MIN(..).
+    SortCriterion.dateAdded =>
+      '${grouped ? c('t.added_at') : '+t.added_at'}$dir',
     SortCriterion.playCount => '${c('coalesce(ps.play_count, 0)')}$dir',
     SortCriterion.duration => _nullsLast(c('t.duration_ms'), d),
     SortCriterion.trackNumber =>

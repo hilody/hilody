@@ -137,7 +137,7 @@ void main() {
     expect(
       q.sql,
       'SELECT t.id FROM tracks t WHERE t.lib = 1 '
-      'ORDER BY t.added_at DESC, t.title_sort, t.id',
+      'ORDER BY +t.added_at DESC, t.title_sort, t.id',
     );
   });
 }

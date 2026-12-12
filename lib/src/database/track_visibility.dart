@@ -2,6 +2,17 @@ import 'package:drift/drift.dart';
 
 import 'tables.dart';
 
+/// The membership part of the `lib` rule that does not depend on
+/// `dup_hidden`: a `present` row that is not excluded, or a `remote` row the
+/// user put in the Library. Bulk writers that change `status` or `dup_hidden`
+/// set `lib` in the same `UPDATE` with it, so the `tracks_lib_update` trigger
+/// finds the column right and skips its correcting write (each row is written
+/// once, not twice). A test keeps it equal to the trigger text; the triggers
+/// stay the guard for every other writer.
+const libraryMembershipCore =
+    "((status = 'present' AND excluded_at IS NULL) "
+    "OR (status = 'remote' AND in_library = 1))";
+
 final _aliasPattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
 
 /// SQL condition for library views: rows of `tracks` (aliased [alias]) that
@@ -25,16 +36,27 @@ String visibleTrackWhere(String alias, {bool useIndex = true}) {
   return '${useIndex ? '' : '+'}$alias.lib = 1';
 }
 
-/// SQL condition for visible rows that are local files: `lib = 1` and
-/// `status = 'present'`. Folder reads use it: a remote row has no folder, and
-/// the `status` term keeps `tracks_status (status, source_id)` usable for the
-/// folder lookups.
+/// SQL condition for rows that are files on disk (`status = 'present'`); the
+/// term of [localFileWhere] without `lib`. With [useIndex] false it is written
+/// `+status`, so SQLite cannot choose `tracks_status` (a scope that is already
+/// narrowed by a more selective key: an album, a language, a child-table key).
 ///
 /// Throws [ArgumentError] when [alias] is not a plain SQL identifier.
-String localFileWhere(String alias) {
+String presentFileWhere(String alias, {bool useIndex = true}) {
   _checkAlias(alias);
-  return "$alias.lib = 1 AND $alias.status = '${TrackStatus.present}'";
+  return "${useIndex ? '' : '+'}$alias.status = '${TrackStatus.present}'";
 }
+
+/// SQL condition for visible rows that are local files: `lib = 1` and
+/// `status = 'present'`. Reads that only make sense for files on disk use it
+/// (the folder tree, a folder's songs): a remote row has no folder. For the
+/// folder tree the `status` term keeps `tracks_status (status, source_id)` as
+/// the access path; a folder's songs use the unique `(source_id, locator)`
+/// index.
+///
+/// Throws [ArgumentError] when [alias] is not a plain SQL identifier.
+String localFileWhere(String alias) =>
+    '${visibleTrackWhere(alias)} AND ${presentFileWhere(alias)}';
 
 void _checkAlias(String alias) {
   if (!_aliasPattern.hasMatch(alias)) {
