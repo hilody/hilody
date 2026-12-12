@@ -59,6 +59,7 @@ void configureConnection(CommonDatabase db) {
     LyricsTranslations,
     TrackTranslationPrefs,
     QueueEntries,
+    SongSpeeds,
     Playlists,
     PlaylistEntries,
     SavedItems,

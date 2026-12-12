@@ -5,6 +5,10 @@ import 'tables.dart';
 /// Child tables whose rows are owned by the track (one-to-one or one-to-many,
 /// e.g. `track_artists`). The GC ignores them when deciding whether a track is
 /// referenced and deletes them together with the track.
+///
+/// `song_speeds` is left out on purpose: a song with its own speed is kept
+/// like a rated one. As an owned row it would be deleted together with an
+/// online song that left the queue, losing the user's choice.
 const trackOwnedChildTables = {
   'track_details',
   'play_stats',

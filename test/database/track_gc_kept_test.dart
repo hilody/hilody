@@ -90,6 +90,22 @@ void main() {
     );
   });
 
+  test('a song with its own speed is kept until the speed goes', () async {
+    final remote = await addAgedTrack(db, plugin, 'r', TrackStatus.remote);
+    final missing = await addAgedTrack(db, local, 'm', TrackStatus.missing);
+    for (final id in [remote, missing]) {
+      await db.customStatement(
+        'INSERT INTO song_speeds (track_id, speed_pct, updated_at) VALUES (?, 125, 1)',
+        [id],
+      );
+    }
+    expect(await collectOrphanTracks(db, now: _now), 0);
+    expect(await remaining(), {remote, missing});
+    await db.customStatement('DELETE FROM song_speeds');
+    expect(await collectOrphanTracks(db, now: _now), 2);
+    expect(await remaining(), isEmpty);
+  });
+
   test('the kept lyrics and rejects of a live track stay', () async {
     final id = await addAgedTrack(db, local, 'q', TrackStatus.present);
     await db.customStatement(

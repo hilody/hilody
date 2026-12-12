@@ -35,7 +35,12 @@ void main() {
     final tables = (await intoTracks()).map((r) => r['tbl']).toSet();
     expect(
       tables,
-      containsAll({'play_log', 'playlist_entries', 'queue_entries'}),
+      containsAll({
+        'play_log',
+        'playlist_entries',
+        'queue_entries',
+        'song_speeds',
+      }),
     );
     expect(tables, containsAll(trackOwnedChildTables));
   });
@@ -71,6 +76,10 @@ void main() {
         ),
         'track_translation_prefs': (id) => db.customStatement(
           "INSERT INTO track_translation_prefs (track_id, target_lang, updated_at) VALUES (?, 'vi', 1)",
+          [id],
+        ),
+        'song_speeds': (id) => db.customStatement(
+          'INSERT INTO song_speeds (track_id, speed_pct, updated_at) VALUES (?, 125, 1)',
           [id],
         ),
       };

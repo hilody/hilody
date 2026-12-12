@@ -21,9 +21,10 @@ import 'package:kanaru/src/database/tables/extension_tables.drift.dart' as i10;
 import 'package:kanaru/src/database/tables/lyrics_tables.drift.dart' as i11;
 import 'package:kanaru/src/database/tables/lyrics_translation_tables.drift.dart'
     as i12;
-import 'package:kanaru/src/database/tables/plugin_tables.drift.dart' as i13;
-import 'package:kanaru/src/database/tables/ai_tables.drift.dart' as i14;
-import 'package:drift/internal/modular.dart' as i15;
+import 'package:kanaru/src/database/tables/song_speed_tables.drift.dart' as i13;
+import 'package:kanaru/src/database/tables/plugin_tables.drift.dart' as i14;
+import 'package:kanaru/src/database/tables/ai_tables.drift.dart' as i15;
+import 'package:drift/internal/modular.dart' as i16;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {
   $AppDatabase(i0.QueryExecutor e) : super(e);
@@ -65,14 +66,15 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
       .$LyricsTranslationsTable(this);
   late final i12.$TrackTranslationPrefsTable trackTranslationPrefs = i12
       .$TrackTranslationPrefsTable(this);
-  late final i13.$PluginReposTable pluginRepos = i13.$PluginReposTable(this);
-  late final i13.$PluginsTable plugins = i13.$PluginsTable(this);
-  late final i13.$PluginDataTable pluginData = i13.$PluginDataTable(this);
-  late final i14.$AiConversationsTable aiConversations = i14
+  late final i13.$SongSpeedsTable songSpeeds = i13.$SongSpeedsTable(this);
+  late final i14.$PluginReposTable pluginRepos = i14.$PluginReposTable(this);
+  late final i14.$PluginsTable plugins = i14.$PluginsTable(this);
+  late final i14.$PluginDataTable pluginData = i14.$PluginDataTable(this);
+  late final i15.$AiConversationsTable aiConversations = i15
       .$AiConversationsTable(this);
-  late final i14.$AiMessagesTable aiMessages = i14.$AiMessagesTable(this);
+  late final i15.$AiMessagesTable aiMessages = i15.$AiMessagesTable(this);
   i1.PlaybackStatsDrift get playbackStatsDrift =>
-      i15.ReadDatabaseContainer(this)
+      i16.ReadDatabaseContainer(this)
           .accessor<i1.PlaybackStatsDrift>(i1.PlaybackStatsDrift.new);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -148,15 +150,16 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     onlineLyrics,
     lyricsTranslations,
     trackTranslationPrefs,
+    songSpeeds,
     pluginRepos,
     plugins,
     pluginData,
     aiConversations,
     aiMessages,
     i12.lyricsTranslationsLookup,
-    i13.pluginsRepoEntry,
-    i14.aiConversationsLastMessage,
-    i14.aiMessagesConversationSeq,
+    i14.pluginsRepoEntry,
+    i15.aiConversationsLastMessage,
+    i15.aiMessagesConversationSeq,
   ];
   @override
   i0.StreamQueryUpdateRules get streamUpdateRules =>
@@ -349,14 +352,16 @@ class $AppDatabaseManager {
       i12.$$LyricsTranslationsTableTableManager(_db, _db.lyricsTranslations);
   i12.$$TrackTranslationPrefsTableTableManager get trackTranslationPrefs => i12
       .$$TrackTranslationPrefsTableTableManager(_db, _db.trackTranslationPrefs);
-  i13.$$PluginReposTableTableManager get pluginRepos =>
-      i13.$$PluginReposTableTableManager(_db, _db.pluginRepos);
-  i13.$$PluginsTableTableManager get plugins =>
-      i13.$$PluginsTableTableManager(_db, _db.plugins);
-  i13.$$PluginDataTableTableManager get pluginData =>
-      i13.$$PluginDataTableTableManager(_db, _db.pluginData);
-  i14.$$AiConversationsTableTableManager get aiConversations =>
-      i14.$$AiConversationsTableTableManager(_db, _db.aiConversations);
-  i14.$$AiMessagesTableTableManager get aiMessages =>
-      i14.$$AiMessagesTableTableManager(_db, _db.aiMessages);
+  i13.$$SongSpeedsTableTableManager get songSpeeds =>
+      i13.$$SongSpeedsTableTableManager(_db, _db.songSpeeds);
+  i14.$$PluginReposTableTableManager get pluginRepos =>
+      i14.$$PluginReposTableTableManager(_db, _db.pluginRepos);
+  i14.$$PluginsTableTableManager get plugins =>
+      i14.$$PluginsTableTableManager(_db, _db.plugins);
+  i14.$$PluginDataTableTableManager get pluginData =>
+      i14.$$PluginDataTableTableManager(_db, _db.pluginData);
+  i15.$$AiConversationsTableTableManager get aiConversations =>
+      i15.$$AiConversationsTableTableManager(_db, _db.aiConversations);
+  i15.$$AiMessagesTableTableManager get aiMessages =>
+      i15.$$AiMessagesTableTableManager(_db, _db.aiMessages);
 }
