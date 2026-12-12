@@ -74,6 +74,7 @@ Future<OpenOutcome> openHlsPlaythrough(
         p.token,
         onThrow: fetcher.thrown,
         onFetched: p.noteFetched,
+        cuts: () => p.cuts,
       );
       // Segment 0 starts now, not when mpv sends its first GET: a next entry
       // is opened minutes ahead but mpv only reaches it as the current one

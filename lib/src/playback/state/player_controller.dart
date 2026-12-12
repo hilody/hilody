@@ -202,6 +202,11 @@ class PlayerController implements PlaybackCommands {
   EngineToken? _unheardFile;
   int _seekSerial = 0;
 
+  /// A jump check is queued or running: ticks do not count, so the jumped
+  /// position is neither shown nor saved while another command holds the
+  /// chain.
+  bool _jumpPending = false;
+
   /// Past this much of the track, a "previous" button press restarts it (when
   /// the setting asks for that).
   static const _previousRestartAfter = Duration(seconds: 3);

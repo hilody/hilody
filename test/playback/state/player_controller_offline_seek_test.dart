@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
+import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/playback_settings.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
@@ -16,6 +20,20 @@ const _offline = RemoteFailure(
   sourceName: 'Zing',
 );
 
+/// A resolver that can be held: a command that reads through it keeps the
+/// chain busy.
+class _HeldResolver implements PlayableResolver {
+  _HeldResolver(this.inner);
+  final PlayableResolver inner;
+  Completer<void>? gate;
+
+  @override
+  Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async {
+    await gate?.future;
+    return inner.resolve(ids);
+  }
+}
+
 /// A seek to a place that is not cached, while offline: mpv's request is cut
 /// by the proxy after 40 s of silence and mpv goes on from its old read edge.
 void main() {
@@ -27,9 +45,16 @@ void main() {
     await h.settle();
   }
 
+  _HeldResolver? resolver;
+
   Future<void> start({int remote = 2, int local = 0}) async {
     port = FakeRemotePlayback();
-    h = await Harness.create(tracks: local, remoteTracks: remote, remote: port);
+    h = await Harness.create(
+      tracks: local,
+      remoteTracks: remote,
+      remote: port,
+      wrapResolver: (r) => resolver = _HeldResolver(r),
+    );
     addTearDown(h.close);
     await h.play();
     await settle();
@@ -210,5 +235,56 @@ void main() {
     await tickAt(1661);
     expect(h.notices, isEmpty);
     expect((await h.c.position.first).position, _s(1661));
+  });
+
+  /// A jump that arrives while another command holds the chain: the jumped
+  /// position is neither shown nor saved, then the check pauses at the target.
+  for (final landing in [1660, 6300]) {
+    test(
+      'a jump to $landing during a busy chain is not shown or saved',
+      () async {
+        await seekOffline(815);
+        final shown = <Duration>[];
+        final sub = h.c.position.listen((p) => shown.add(p.position));
+        addTearDown(sub.cancel);
+        resolver!.gate = Completer<void>();
+        final busy = h.c.setShuffle(true);
+        await pumpEventQueue();
+        h.engine.tickPosition(_s(landing));
+        await pumpEventQueue();
+        h.engine.tickPosition(_s(landing + 1));
+        await pumpEventQueue();
+        expect(shown.where((p) => p >= _s(landing)), isEmpty);
+        expect(h.settings.read(positionMsSetting.key), isNot(landing * 1000));
+        expect(
+          h.settings.read(positionMsSetting.key),
+          isNot((landing + 1) * 1000),
+        );
+        resolver!.gate!.complete();
+        await busy;
+        await settle();
+        pausedAt(815);
+      },
+    );
+  }
+
+  test('ticks are held while the stall check asks the port', () async {
+    await start();
+    await tickAt(1268); // real play: the seek is heard
+    final shown = <Duration>[];
+    final sub = h.c.position.listen((p) => shown.add(p.position));
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+    shown.clear(); // the replay of the last value
+    port.failureNever = true;
+    h.stallMs += 6000;
+    h.stallTicker.fire(); // the stall check now waits for the port
+    await pumpEventQueue();
+    h.engine.tickPosition(_s(1270));
+    await pumpEventQueue();
+    final during = List.of(shown);
+    h.failureTicker.fire();
+    await settle();
+    expect(during, isEmpty, reason: 'a tick counted while the port was asked');
   });
 }

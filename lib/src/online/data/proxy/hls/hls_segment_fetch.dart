@@ -25,9 +25,13 @@ sealed class SegmentRead {
 
 /// A checked, stripped segment: what goes first in its slot.
 final class SegmentOk extends SegmentRead {
-  const SegmentOk(this.bytes);
+  const SegmentOk(this.bytes, {this.cuts = 0});
 
   final Uint8List bytes;
+
+  /// [Playthrough.cuts] when the request that fetched it began (see
+  /// [BodyStream.reached]).
+  final int cuts;
 
   @override
   String toString() => 'SegmentOk(${bytes.length} bytes)';

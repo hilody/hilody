@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/async_settle.dart';
 import 'support/pump_harness.dart';
 
 /// A cut record is cleared only by a body that started after the cut: the
@@ -13,41 +14,56 @@ void main() {
   setUp(() => pr.start(limits: stallLimits));
   tearDown(pr.close);
 
-  test('an older body that still sends does not clear the cut', () async {
+  /// An older body held after its first piece (its first chunk is fetched),
+  /// then a newer body from further on cut by the fixture; [recovered] says
+  /// whether the upstream works again when the older body goes on.
+  Future<
+    ({
+      Uri u,
+      int Function() got,
+      Future<void> ended,
+      StreamSubscription<List<int>> sub,
+    })
+  >
+  olderAfterCut({required bool recovered}) async {
     final u = await pr.opened();
-    // The older body, from the start, is read one piece and then held: mpv's
-    // old connection, paused with its first chunk already fetched.
     var older = 0;
-    final olderDone = Completer<void>();
+    final ended = Completer<void>();
     final gotFirst = Completer<void>();
     late final StreamSubscription<List<int>> sub;
-    sub = pr
-        .pumpOf(u)
-        .stream
-        .listen(
-          (c) {
-            older += c.length;
-            if (!gotFirst.isCompleted) {
-              sub.pause();
-              gotFirst.complete();
-            }
-          },
-          onError: (Object _) => olderDone.complete(),
-          onDone: olderDone.complete,
-        );
+    sub = pr.pumpOf(u).stream.listen((c) {
+      older += c.length;
+      if (!gotFirst.isCompleted) {
+        sub.pause();
+        gotFirst.complete();
+      }
+    }, onError: (Object _) {});
     await gotFirst.future;
-    final heldAt = older;
+    expect(older, lessThan(3000), reason: 'held before the cut point');
     // A newer body from further on is cut after 200 bytes.
     pr.w.fixture.stallAfter = 200;
-    final newer = await pr.drain(pr.pumpOf(u, from: 2000));
+    final newer = await pr.drain(pr.pumpOf(u, from: 3000));
     expect(newer.cut, isTrue);
     expect(pr.w.failureOf(u), isNotNull);
-    pr.w.fixture.stallAfter = null;
-    // The older body goes on past the cut point: the record stays.
+    if (recovered) pr.w.fixture.stallAfter = null;
     sub.resume();
-    await olderDone.future;
-    expect(older, greaterThan(2200), reason: 'held at $heldAt');
-    expect(pr.w.failureOf(u), isNotNull);
+    return (u: u, got: () => older, ended: ended.future, sub: sub);
+  }
+
+  test('offline: an older body that cannot fetch does not clear it', () async {
+    final r = await olderAfterCut(recovered: false);
+    // Its next request is stalled too: it ends, or waits, and clears nothing.
+    await r.ended.timeout(const Duration(seconds: 2), onTimeout: () {});
+    await r.sub.cancel();
+    expect(pr.w.failureOf(r.u), isNotNull);
+  });
+
+  test('recovered: an older body that fetches again clears the cut', () async {
+    final r = await olderAfterCut(recovered: true);
+    // Into the second chunk, a request begun after the cut.
+    await until(() => r.got() > 5300, what: 'the older body fetching again');
+    await r.sub.cancel();
+    expect(pr.w.failureOf(r.u), isNull);
   });
 
   test('a newer body that goes past the cut clears it', () async {

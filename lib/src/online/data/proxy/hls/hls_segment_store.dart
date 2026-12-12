@@ -18,6 +18,9 @@ class _Flight {
   final CancelToken token;
   final done = Completer<SegmentRead>();
 
+  /// Cuts recorded when this fetch began.
+  int cutsAtStart = 0;
+
   /// Bodies awaiting this fetch.
   int waiters = 0;
   void Function()? unlink;
@@ -37,7 +40,11 @@ class SegmentStore {
     this._parent, {
     this.onThrow,
     this.onFetched,
+    this.cuts,
   });
+
+  /// The playthrough's cut count; a fetch remembers it from its start.
+  final int Function()? cuts;
 
   final SegmentFetch _fetch;
   final ProxyLimits _limits;
@@ -52,6 +59,7 @@ class SegmentStore {
   final void Function()? onFetched;
 
   final _kept = <int, Uint8List>{};
+  final _keptCuts = <int, int>{};
   final _flights = <int, _Flight>{};
   var _keptBytes = 0;
   var _disposed = false;
@@ -89,7 +97,7 @@ class SegmentStore {
     final kept = _kept.remove(k);
     if (kept != null) {
       _kept[k] = kept; // most recent last
-      return SegmentOk(kept);
+      return SegmentOk(kept, cuts: _keptCuts[k] ?? 0);
     }
     final flight = _flights[k] ?? _start(k, takeRequest, force: true)!;
     flight.waiters++;
@@ -150,6 +158,7 @@ class SegmentStore {
     }
     final flight = _Flight(CancelToken());
     flight.unlink = _parent.listen(flight.token.cancel);
+    flight.cutsAtStart = cuts?.call() ?? 0;
     _flights[k] = flight;
     unawaited(_run(k, flight, takeRequest));
     return flight;
@@ -168,21 +177,24 @@ class SegmentStore {
     if (_disposed || flight.token.isCancelled) {
       result = const SegmentCut.cancelled();
     } else if (result is SegmentOk) {
-      _keep(k, result.bytes);
+      result = SegmentOk(result.bytes, cuts: flight.cutsAtStart);
+      _keep(k, result.bytes, flight.cutsAtStart);
       onFetched?.call();
     }
     flight.done.complete(result);
   }
 
-  void _keep(int k, Uint8List bytes) {
+  void _keep(int k, Uint8List bytes, int cutsAtStart) {
     _keptBytes -= _kept.remove(k)?.length ?? 0;
     _kept[k] = bytes;
+    _keptCuts[k] = cutsAtStart;
     _keptBytes += bytes.length;
     while (_kept.length > 1 &&
         (_kept.length > _limits.segmentsKept ||
             _keptBytes > _limits.segmentStoreBytes)) {
       final oldest = _kept.keys.first;
       _keptBytes -= _kept.remove(oldest)!.length;
+      _keptCuts.remove(oldest);
     }
   }
 
@@ -194,6 +206,7 @@ class SegmentStore {
       f.token.cancel();
     }
     _kept.clear();
+    _keptCuts.clear();
     _keptBytes = 0;
   }
 }

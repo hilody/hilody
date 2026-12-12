@@ -573,8 +573,10 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     that, makes one chain task ask `failureOf` (ticks held while the port is asked). A record: the position is set back
     to the target and the cut rule runs (network / source class pause there with the notice, a track class skips the
     entry, as the cut rule does). No record: the position is accepted. A newer seek (`_seekSerial`) or another file
-    drops the check. A record is cleared only by a body that started after the cut (`Playthrough.cuts`), so the old
-    connection sending buffered bytes does not erase it. Local entries never arm it.
+    drops the check. Clear rule of a record: it goes when a body sends past the cut point and upstream has answered a request
+    that body began after the cut (`Playthrough.cuts`; HLS: a segment fetched after the cut, not one read ahead before
+    it), so an old connection sending buffered bytes never erases it, but one that really fetches again does. Ticks are
+    held (`_jumpPending`) from the jump until the check ends. Local entries never arm it.
   - **Start lost** (same file): the ticker also runs while the current entry is remote and the engine should play, opened
     or not (it starts at a load and at a promote, so a file whose kept window was dropped gets it too). Each tick asks
     `RemotePlayback.startLost(uri)`, in memory: "this stream got no byte from upstream and could not reach the network for

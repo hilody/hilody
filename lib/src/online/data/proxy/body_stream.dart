@@ -104,8 +104,9 @@ abstract class BodyStream with BodyPace {
 
   final int _from;
 
-  /// [Playthrough.cuts] when this body started.
-  final int _cutsAtStart;
+  /// [Playthrough.cuts] when this body started, or when it last began a
+  /// request that upstream then answered (see [reached]).
+  int _cutsAtStart;
   int _pos;
 
   /// The next byte offset to send.
@@ -135,9 +136,10 @@ abstract class BodyStream with BodyPace {
   void emit(Uint8List piece) {
     _out.add(piece);
     _pos += piece.length;
-    // A body that started after a cut, at or before it, and went past it: the
-    // song went on, so that cut is no longer the end of it. A body from before
-    // the cut (the old connection mpv falls back to) does not count.
+    // Clear rule: a cut record goes when a body sends past the cut point and
+    // upstream has answered a request that body began after the cut (its own
+    // start counts). Bytes an older body already held at the cut prove
+    // nothing, so they never clear it.
     final cutAt = p.cutAt;
     if (cutAt != null &&
         _cutsAtStart == p.cuts &&
@@ -147,6 +149,12 @@ abstract class BodyStream with BodyPace {
       p.cutAt = null;
       hub.memory.clearCut(p.url, p.seq);
     }
+  }
+
+  /// Upstream answered a request this body began when [cuts] cuts were
+  /// recorded: the network worked after those.
+  void reached(int cuts) {
+    if (cuts > _cutsAtStart) _cutsAtStart = cuts;
   }
 
   /// Ends the work. Owner-initiated, so a read error that follows is ignored.

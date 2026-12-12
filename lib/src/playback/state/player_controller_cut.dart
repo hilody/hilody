@@ -43,6 +43,7 @@ extension _Cut on PlayerController {
     final target = _unheardSeek!;
     final serial = _seekSerial;
     _unheardSeek = null;
+    _jumpPending = true;
     // Another file, a reload or a dispose is caught by [_cutOf] itself.
     bool stale() => serial != _seekSerial;
     _chain
@@ -69,7 +70,8 @@ extension _Cut on PlayerController {
               _log.warning('jump check failed: $e');
             }
           },
-        );
+        )
+        .whenComplete(() => _jumpPending = false);
   }
 
   /// The record of a cut of [c], or null when [c] ended for real: not an

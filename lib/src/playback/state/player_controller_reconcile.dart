@@ -83,6 +83,7 @@ extension _Reconcile on PlayerController {
               !_loadedOk ||
               _forceReload ||
               !_enginePlaying ||
+              _jumpPending ||
               _cutChecking) {
             return;
           }
