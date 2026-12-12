@@ -1414,7 +1414,7 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
     48 high, no ground, always shown on every system, never locked or dimmed. It reaches 12 outside the 24 column of the tiles on both
     sides (the page pads it by 12) and is tappable there. Mute speaker, a volume strip that changes only by a sideways drag (a drag that is
     more vertical than sideways never changes the level, it scrolls the page where there is something to scroll; a tap does nothing; it does not swipe the cover; on a fixed-volume output the strip and the speaker look the same but take no finger, focus or reader step, and the level is still read; the bar has its own repaint boundary), and the options button that opens the sound sheet
-    (`showSoundSheet`, focus back on the button) and shows `1,25×` when the speed is not 1×. The window keeps the hold of the bottom bar
+    (`showSoundSheet`, focus back on the button) and shows `1,25×` (the speed always has two decimals: `1,00×`, `0,50×`) when the speed is not 1,00×. The window keeps the hold of the bottom bar
     while a keyboard is up (`SafeArea.maintainBottomViewPadding`), so the cover does not grow behind a dialog's keyboard.
   - Tiles (`NowPlayingButtonRow`): a `KActionTileRow` of four 56 dp `KActionTile`s, icon 24, gap 4, caption under it: the place in the queue
     (`2/11`), Hỏi AI (disabled), Hẹn giờ, Playlist (adds the playing song). Captions show on all four or none, never an ellipsis; the row's

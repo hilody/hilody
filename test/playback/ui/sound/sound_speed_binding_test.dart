@@ -61,7 +61,7 @@ void main() {
         child: const SoundSpeedBinding(),
       ),
     );
-    await tester.tap(find.widgetWithText(KChip, '1.5×'));
+    await tester.tap(find.widgetWithText(KChip, '1.50'));
     // Frames pass while the command runs: the page keeps the wanted speed.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -85,7 +85,7 @@ void main() {
       final gate = (await tester.runAsync(() async => Completer<void>()))!;
       host.h.engine.speedGate = gate.future;
       await tester.runAsync(
-        () => tester.tap(find.widgetWithText(KChip, '1.5×')),
+        () => tester.tap(find.widgetWithText(KChip, '1.50')),
       );
       await tester.pump();
       expect(sliderOf(tester).value, 1.5, reason: 'wanted while it is busy');
@@ -115,7 +115,7 @@ void main() {
         child: const SoundSpeedBinding(),
       ),
     );
-    await tester.tap(find.widgetWithText(KChip, '1.5×'));
+    await tester.tap(find.widgetWithText(KChip, '1.50'));
     await tester.pump();
     await tester.pump();
     await tester.pump();

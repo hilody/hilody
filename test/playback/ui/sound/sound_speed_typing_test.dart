@@ -139,7 +139,7 @@ void main() {
     await pumpTyping(tester);
     await startTyping(tester);
     await tester.enterText(find.byType(TextField), '1.8');
-    await tester.tap(find.widgetWithText(KChip, '0.75×'));
+    await tester.tap(find.widgetWithText(KChip, '0.75'));
     await tester.pump();
     expect(reports, [1.8, 0.75]);
     expect(find.byType(TextField), findsNothing);
@@ -173,9 +173,9 @@ void main() {
     'locked: plain text, nothing to tap, controls off, reason shown',
     (tester) async {
       await pumpTyping(tester, locked: 'No speed on live radio.');
-      expect(find.text('1×'), findsWidgets);
+      expect(find.text('1.00×'), findsWidgets);
       expect(find.text('No speed on live radio.'), findsOneWidget);
-      await tester.tap(find.text('1×').first, warnIfMissed: false);
+      await tester.tap(find.text('1.00×').first, warnIfMissed: false);
       await tester.pump();
       expect(find.byType(TextField), findsNothing);
       expect(sliderOf(tester).onChanged, isNull);

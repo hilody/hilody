@@ -107,7 +107,7 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
   void _begin() {
     _done = false;
     _keyboardSeen = _inset > 0;
-    final text = formatSpeed(context, widget.speed).replaceAll('×', '');
+    final text = formatSpeedNumber(context, widget.speed);
     _controller.value = TextEditingValue(
       text: text,
       selection: TextSelection(baseOffset: 0, extentOffset: text.length),

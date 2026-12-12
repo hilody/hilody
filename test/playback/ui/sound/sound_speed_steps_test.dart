@@ -61,11 +61,11 @@ void main() {
         tester.getCenter(find.byType(KHoldRepeat).last),
       );
       await tester.pump(const Duration(milliseconds: 399));
-      expect(_field('1×'), findsOneWidget, reason: 'a press is no step yet');
+      expect(_field('1.00×'), findsOneWidget, reason: 'a press is no step yet');
       await tester.pump(const Duration(milliseconds: 2));
       expect(_field('1.05×'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(_field('1.2×'), findsOneWidget, reason: 'the number follows');
+      expect(_field('1.20×'), findsOneWidget, reason: 'the number follows');
       expect(
         sliderOf(tester).value,
         closeTo(1.2, 1e-9),
@@ -95,7 +95,7 @@ void main() {
     expect(_field('1.15×'), findsOneWidget, reason: 'no extra step');
     expect(reports, isEmpty, reason: 'nothing applied while still held');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(_field('1.2×'), findsOneWidget, reason: 'the hold goes on');
+    expect(_field('1.20×'), findsOneWidget, reason: 'the hold goes on');
     await first.up();
     await tester.pump();
     expect(reports, [1.2], reason: 'applied once, on the first finger');
@@ -115,7 +115,7 @@ void main() {
     await g.up();
     await tester.pump();
     expect(reports, isEmpty);
-    expect(_field('1×'), findsOneWidget);
+    expect(_field('1.00×'), findsOneWidget);
   });
 
   testWidgets('the button keeps its tooltip off while held', (tester) async {

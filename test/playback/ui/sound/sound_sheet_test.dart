@@ -139,7 +139,7 @@ void main() {
     final host = await _pumpSheet(tester);
     final base = host.h.engine.speeds.length;
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(KChip, '1.5×'));
+      await tester.tap(find.widgetWithText(KChip, '1.50'));
       await host.h.settle();
     });
     await tester.pump();
@@ -166,7 +166,7 @@ void main() {
     final gate = (await tester.runAsync(() async => Completer<void>()))!;
     host.h.engine.speedGate = gate.future;
     // The commands wait on the engine; the taps themselves must not.
-    await tester.runAsync(() => tester.tap(find.widgetWithText(KChip, '1.5×')));
+    await tester.runAsync(() => tester.tap(find.widgetWithText(KChip, '1.50')));
     await tester.pump();
     await tester.runAsync(() => tester.tap(find.byType(KHoldRepeat).last));
     await tester.pump(const Duration(milliseconds: 100));
@@ -180,7 +180,7 @@ void main() {
     tester,
   ) async {
     await _pumpSheet(tester);
-    await tester.tap(find.text('1×').first);
+    await tester.tap(find.text('1.00×').first);
     await tester.pump();
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
@@ -189,7 +189,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(SoundSheet), findsOneWidget, reason: 'sheet stays');
 
-    await tester.tap(find.text('1×').first);
+    await tester.tap(find.text('1.00×').first);
     await tester.pump();
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
@@ -223,7 +223,7 @@ void main() {
         textScale: 2,
         audio: RecordingSystemAudio(),
       );
-      await tester.tap(find.text('1×').first);
+      await tester.tap(find.text('1.00×').first);
       await tester.pump();
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
@@ -326,7 +326,7 @@ void main() {
       final sheet = tester.getSize(find.byType(SoundSheet));
       final volume = tester.getTopLeft(find.text('Volume'));
       final speed = tester.getTopLeft(find.text('Speed'));
-      await tester.tap(find.text('1×').first);
+      await tester.tap(find.text('1.00×').first);
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
       expect(tester.getSize(find.byType(SoundSheet)), sheet);
@@ -338,7 +338,7 @@ void main() {
   group('the on-screen keyboard of the speed field', () {
     Future<UiHost> typeWithKeyboard(WidgetTester tester) async {
       final host = await _pumpSheet(tester);
-      await tester.tap(find.text('1×').first);
+      await tester.tap(find.text('1.00×').first);
       await tester.pump();
       await tester.pump();
       await tester.enterText(find.byType(TextField), '1.17');
@@ -360,7 +360,7 @@ void main() {
       final base = host.h.engine.speeds.length;
       await hideKeyboard(tester);
       expect(find.byType(TextField), findsNothing);
-      expect(find.text('1×'), findsWidgets);
+      expect(find.text('1.00×'), findsWidgets);
       expect(find.byType(SoundSheet), findsOneWidget);
       expect(_sent(host, base), isEmpty, reason: 'nothing was set');
       await tester.pump(const Duration(seconds: 1));
@@ -396,7 +396,7 @@ void main() {
         'crashes nor sets', (tester) async {
       final host = await _pumpSheet(tester);
       final base = host.h.engine.speeds.length;
-      await tester.tap(find.text('1×').first);
+      await tester.tap(find.text('1.00×').first);
       await tester.pump();
       await tester.pump();
       await tester.enterText(find.byType(TextField), '1.17');

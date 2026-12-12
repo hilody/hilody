@@ -68,11 +68,11 @@ void main() {
 
   group('shown value and chips', () {
     for (final (speed, text) in [
-      (1.0, '1×'),
+      (1.0, '1.00×'),
       (1.25, '1.25×'),
-      (1.1, '1.1×'),
-      (0.5, '0.5×'),
-      (2.0, '2×'),
+      (1.1, '1.10×'),
+      (0.5, '0.50×'),
+      (2.0, '2.00×'),
     ]) {
       testWidgets('speed $text', (tester) async {
         await pumpSpeed(tester, start: speed);
@@ -84,13 +84,19 @@ void main() {
         expect(value, speed);
         // Only an exact quick pick is tinted; 1.1 tints none.
         final on = [
-          for (final c in const ['0.75×', '1×', '1.25×', '1.5×', '2×'])
+          for (final c in const ['0.75', '1.00', '1.25', '1.50', '2.00'])
             if (_chipOn(tester, c)) c,
         ];
         expect(
           on,
-          const ['0.75×', '1×', '1.25×', '1.5×', '2×'].contains(text)
-              ? [text]
+          const [
+                '0.75',
+                '1.00',
+                '1.25',
+                '1.50',
+                '2.00',
+              ].contains(text.replaceAll('×', ''))
+              ? [text.replaceAll('×', '')]
               : isEmpty,
         );
         expect(
@@ -113,11 +119,11 @@ void main() {
       expect(slider.drag, KSliderDrag.exclusive);
       final box = tester.getRect(find.byType(KSlider));
       expect(
-        tester.getTopLeft(find.text('0.5×').first).dx,
+        tester.getTopLeft(find.text('0.50×').first).dx,
         closeTo(box.left, 1),
       );
       expect(
-        tester.getTopRight(find.text('2×').first).dx,
+        tester.getTopRight(find.text('2.00×').first).dx,
         closeTo(box.right, 1),
       );
     });
@@ -126,8 +132,8 @@ void main() {
       await pumpSpeed(tester, start: 1.25, locale: const Locale('vi'));
       expect(find.text('Tốc độ'), findsOneWidget);
       expect(find.text('1,25×'), findsWidgets);
-      expect(find.text('0,5×'), findsOneWidget);
-      expect(find.text('0,75×'), findsOneWidget);
+      expect(find.text('0,50×'), findsOneWidget);
+      expect(find.text('0,75'), findsOneWidget);
       expect(find.text('Chậm hơn 0,05'), findsNothing, reason: 'a tooltip');
       expect(
         find.bySemanticsLabel('Tốc độ 1,25×, chạm để nhập số'),
@@ -148,7 +154,7 @@ void main() {
     testWidgets('animations off still draws everything', (tester) async {
       await pumpPlain(tester, _Host(reports: reports), disableAnimations: true);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('1.5×'));
+      await tester.tap(find.text('1.50'));
       await tester.pump();
       expect(reports, [1.5]);
     });
@@ -157,14 +163,18 @@ void main() {
   group('chips and the slider', () {
     testWidgets('a chip applies at once and tints', (tester) async {
       await pumpSpeed(tester);
-      await tester.tap(find.widgetWithText(KChip, '1.5×'));
+      await tester.tap(find.widgetWithText(KChip, '1.50'));
       await tester.pump();
       expect(reports, [1.5]);
-      expect(_chipOn(tester, '1.5×'), isTrue);
-      await tester.tap(find.widgetWithText(KChip, '1×'));
+      expect(_chipOn(tester, '1.50'), isTrue);
+      await tester.tap(find.widgetWithText(KChip, '1.00'));
       await tester.pump();
       expect(reports, [1.5, 1]);
-      expect(_chipOn(tester, '1×'), isTrue, reason: 'the reset is the 1× chip');
+      expect(
+        _chipOn(tester, '1.00'),
+        isTrue,
+        reason: 'the reset is the 1× chip',
+      );
     });
 
     testWidgets('a drag moves the number with the finger, reports on release', (
@@ -177,7 +187,7 @@ void main() {
       );
       await g.moveTo(Offset(box.right - 1, box.center.dy));
       await tester.pump();
-      expect(find.bySemanticsLabel(RegExp('Speed 2×')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Speed 2.00×')), findsOneWidget);
       expect(
         reports,
         isEmpty,

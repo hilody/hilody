@@ -17,7 +17,7 @@ import 'sound_speed_steps.dart';
 /// a held − / + moves the shown number with the finger and reports once, on
 /// release; a tap, key, wheel step, typed number or chip reports at once.
 /// [value] must come back as the reported speed in the next frame. With
-/// [lockedReason] the controls are off, the value reads 1× and the reason is
+/// [lockedReason] the controls are off, the value reads 1,00× and the reason is
 /// written under them.
 class SoundSpeedSection extends StatefulWidget {
   const SoundSpeedSection({
@@ -114,6 +114,17 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
     }
   }
 
+  /// One end label under the slider. It shrinks only when large text leaves
+  /// less room than the two numbers need.
+  Widget _end(String text, TextStyle? style, AlignmentGeometry alignment) =>
+      Flexible(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: alignment,
+          child: Text(text, style: style),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -125,6 +136,7 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
       color: muted,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    const tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
     return PopScope(
       // Back while typing ends the typing only; the next Back closes.
       canPop: !_editing,
@@ -211,13 +223,15 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
+                  _end(
                     formatSpeed(context, PlaybackSpeed.min),
-                    style: endStyle,
+                    endStyle,
+                    AlignmentDirectional.centerStart,
                   ),
-                  Text(
+                  _end(
                     formatSpeed(context, PlaybackSpeed.max),
-                    style: endStyle,
+                    endStyle,
+                    AlignmentDirectional.centerEnd,
                   ),
                 ],
               ),
@@ -236,7 +250,11 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
               children: [
                 for (final chip in PlaybackSpeed.chips)
                   KChip(
-                    label: Text(formatSpeed(context, chip)),
+                    label: Text(
+                      formatSpeedNumber(context, chip),
+                      style: tabular,
+                    ),
+                    semanticLabel: formatSpeed(context, chip),
                     selected:
                         !_locked &&
                         PlaybackSpeed.stepsOf(chip) ==

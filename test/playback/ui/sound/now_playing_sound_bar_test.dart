@@ -91,7 +91,7 @@ void main() {
   testWidgets('a speed with two decimals is not rounded: 1.1x', (tester) async {
     final host = await _pump(tester);
     await host.run(tester, () => host.h.c.setSpeed(1.1));
-    expect(find.text('1.1×'), findsOneWidget);
+    expect(find.text('1.10×'), findsOneWidget);
   });
 
   testWidgets('the decimal separator follows the language', (tester) async {

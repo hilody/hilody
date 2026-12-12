@@ -9,8 +9,16 @@ String soundDecimalSeparator(BuildContext context) =>
         .symbols
         .DECIMAL_SEP;
 
-/// "1,25×" / "1.25×" for [speed] in the app's language.
+/// "1,25×" / "1.25×" (always two decimals) for [speed] in the app's language.
 String formatSpeed(BuildContext context, double speed) => PlaybackSpeed.format(
   speed,
   decimalSeparator: soundDecimalSeparator(context),
 );
+
+/// [formatSpeed] without the times sign ("1,25"): the quick picks and the
+/// typing field start from it.
+String formatSpeedNumber(BuildContext context, double speed) =>
+    PlaybackSpeed.formatNumber(
+      speed,
+      decimalSeparator: soundDecimalSeparator(context),
+    );
