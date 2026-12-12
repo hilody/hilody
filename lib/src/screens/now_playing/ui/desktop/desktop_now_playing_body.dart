@@ -25,6 +25,7 @@ class DesktopNowPlayingBody extends StatelessWidget {
     required this.onCycleMode,
     required this.onShowSplit,
     required this.onClose,
+    this.bodyKey,
   });
 
   final NowPlayingChrome chrome;
@@ -37,9 +38,17 @@ class DesktopNowPlayingBody extends StatelessWidget {
   final VoidCallback onShowSplit;
   final VoidCallback onClose;
 
+  /// Key of the area under the header that holds the current view, so the
+  /// screen can tell whether the focus is inside it.
+  final GlobalKey? bodyKey;
+
   Widget _body(BuildContext context) {
     Widget column(BuildContext context, SplitMetrics metrics) =>
-        DesktopTrackColumn(chrome: chrome, metrics: metrics);
+        DesktopTrackColumn(
+          chrome: chrome,
+          metrics: metrics,
+          pinBlockOnly: mode == NowPlayingViewMode.coverOnly,
+        );
     return switch (mode) {
       NowPlayingViewMode.split => NowPlayingSplitLayout(
         key: ValueKey(mode),
@@ -100,6 +109,7 @@ class DesktopNowPlayingBody extends StatelessWidget {
             ),
           ),
           Expanded(
+            key: bodyKey,
             child: AnimatedSwitcher(
               key: ValueKey(duration),
               duration: duration,

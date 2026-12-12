@@ -34,7 +34,8 @@ String viewModeName(AppLocalizations l10n, NowPlayingViewMode mode) =>
 /// Height of the header strip across the top of Now Playing.
 const double desktopNowPlayingHeaderHeight = 64;
 
-/// Left: close, the view button (icon = view on screen) | favourite, sleep timer, volume.
+/// Left: close, the view button (icon = view on screen) | favourite, sleep
+/// timer, volume.
 /// Right: add to playlist, lyrics source, translate pill, ask AI, more.
 /// Shuffle and Repeat are in the track column, not here, and there are no
 /// window buttons (they are on the top bar).

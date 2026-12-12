@@ -6,6 +6,10 @@ import 'package:kanaru/src/lyrics/ui/lyrics_body.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_scrub_provider.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/ui/play_pause_button.dart';
+import 'package:kanaru/src/playback/ui/playback_time_label.dart';
+import 'package:kanaru/src/playback/ui/transport_buttons.dart'
+    show RepeatButton;
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru/src/screens/now_playing/state/desktop_view.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
@@ -83,12 +87,11 @@ void main() {
   test('a new container starts in the split view', () {
     final c = ProviderContainer();
     addTearDown(c.dispose);
+    final other = ProviderContainer();
+    addTearDown(other.dispose);
     expect(c.read(nowPlayingViewModeProvider), NowPlayingViewMode.split);
     c.read(nowPlayingViewModeProvider.notifier).cycle();
-    expect(
-      ProviderContainer().read(nowPlayingViewModeProvider),
-      NowPlayingViewMode.split,
-    );
+    expect(other.read(nowPlayingViewModeProvider), NowPlayingViewMode.split);
   });
 
   for (final width in [1200.0, 1280.0, 1920.0]) {
@@ -130,27 +133,23 @@ void main() {
       );
       expect(cover.width, cover.height);
       expect(cover.width, greaterThan(500));
-      // The cover plus the reserve fills the body less the 16 dp above and
-      // below.
-      final body = tester.getSize(find.byType(DesktopNowPlayingBody)).height;
+      // The cover is what the column's height leaves after the fixed reserve
+      // and the 16 dp above and below.
       final column = tester.getRect(find.byType(DesktopTrackColumn));
-      expect(column.height, closeTo(body - 64, 1));
+      final reserve = splitReserveIn(
+        tester.element(find.byType(DesktopTrackColumn)),
+        titleStyle: desktopTitleStyle(
+          tester.element(find.byType(DesktopTrackColumn)),
+        ),
+        lineStyle: desktopLineStyle(
+          tester.element(find.byType(DesktopTrackColumn)),
+        ),
+        seekHeight: nowPlayingSeekSlotHeight,
+      );
+      expect(cover.height, closeTo(column.height - reserve - 32, 1));
       expect(cover.width, lessThanOrEqualTo(size.width - 64));
     });
   }
-
-  testWidgets('cover only at 1200: the title block is 560 wide', (
-    tester,
-  ) async {
-    await _open(tester, size: const Size(1200, 800));
-    await _v(tester);
-    await _v(tester);
-    final block = find.descendant(
-      of: find.byType(DesktopTrackColumn),
-      matching: find.byType(FittedBox),
-    );
-    expect(tester.getSize(block).width, 560);
-  });
 
   for (final mode in [1, 2]) {
     testWidgets('chat open (780) at 200 % text: no overflow, view $mode', (
@@ -168,8 +167,39 @@ void main() {
         final slot = tester.getRect(find.byType(NowPlayingSeekSlot));
         expect(slot.width, greaterThanOrEqualTo(160));
         expect(slot.right, lessThan(strip.right));
-        final times = find.byType(KNowPlayingStrip);
-        expect(times, findsOneWidget);
+        // The times and the controls are whole: all there, none under another.
+        final times = find.descendant(
+          of: find.byType(KNowPlayingStrip),
+          matching: find.byType(PlaybackTimeLabel),
+        );
+        expect(times, findsNWidgets(2));
+        final repeat = find.descendant(
+          of: find.byType(KNowPlayingStrip),
+          matching: find.byType(RepeatButton),
+        );
+        expect(repeat, findsOneWidget);
+        final rects = [
+          tester.getRect(times.first),
+          slot,
+          tester.getRect(times.last),
+          tester.getRect(repeat),
+        ];
+        for (final r in rects) {
+          expect(
+            strip.contains(r.topLeft) && strip.contains(r.bottomRight),
+            isTrue,
+            reason: '$r inside $strip',
+          );
+        }
+        for (var i = 0; i < rects.length; i++) {
+          for (var j = i + 1; j < rects.length; j++) {
+            expect(
+              rects[i].overlaps(rects[j]),
+              isFalse,
+              reason: '${rects[i]} over ${rects[j]}',
+            );
+          }
+        }
       }
     });
   }
@@ -284,6 +314,41 @@ void main() {
         await host.h.settle();
       });
       await tester.pump();
+    });
+  });
+
+  group('cover only pins the block, not the empty sides', () {
+    testWidgets('the header hides with the mouse beside the cover', (
+      tester,
+    ) async {
+      await _open(tester, size: const Size(1920, 1080));
+      await _v(tester);
+      await _v(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(60, 540));
+      await mouse.moveTo(const Offset(62, 540));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_headerOpacity(tester), 0);
+      await mouse.removePointer();
+    });
+
+    testWidgets('the mouse resting on Play keeps it', (tester) async {
+      await _open(tester, size: const Size(1920, 1080));
+      await _v(tester);
+      await _v(tester);
+      final play = tester.getCenter(
+        find.descendant(
+          of: find.byType(KTransportRow),
+          matching: find.byType(PlayPauseButton),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: play);
+      await mouse.moveTo(play + const Offset(1, 0));
+      await tester.pump(const Duration(seconds: 6));
+      expect(_headerOpacity(tester), 1);
+      await mouse.removePointer();
     });
   });
 }

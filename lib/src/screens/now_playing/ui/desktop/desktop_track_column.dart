@@ -29,11 +29,13 @@ TextStyle? desktopLineStyle(BuildContext context) =>
 /// Width and height of the Play disc in the transport row.
 const double desktopPlayDiscSize = 48;
 
-/// The column of the split body, or the whole cover-only body: the cover, title with artist and album,
-/// the seek slot, the time row (elapsed, format line, total) and the transport
-/// row (Shuffle, Previous, Play, Next, Repeat). It keeps the header shown
-/// while the pointer is on it, while a pointer is held on it (a seek drag)
-/// and while the Repeat menu is open.
+/// The column of the split body, or the whole cover-only body: the cover,
+/// title with artist and album, the seek slot, the time row (elapsed, format
+/// line, total) and the transport row (Shuffle, Previous, Play, Next, Repeat).
+/// It keeps the header shown while the pointer is on it, while a pointer is
+/// held on it (a seek drag) and while the Repeat menu is open. With
+/// [pinBlockOnly] only the block (cover, text, controls) does, not the empty
+/// sides of a wide body.
 ///
 /// It is a block of fixed height ([SplitMetrics.blockHeight]) centred in the
 /// column, so nothing moves when a title wraps or the album arrives late; a
@@ -43,10 +45,15 @@ class DesktopTrackColumn extends ConsumerWidget {
     super.key,
     required this.chrome,
     required this.metrics,
+    this.pinBlockOnly = false,
   });
 
   final NowPlayingChrome chrome;
   final SplitMetrics metrics;
+
+  /// Pin the chrome only while the pointer is on the block itself, not on the
+  /// whole column (the cover-only view, where the column is the whole body).
+  final bool pinBlockOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,50 +67,55 @@ class DesktopTrackColumn extends ConsumerWidget {
       titleStyle: desktopTitleStyle(context),
       lineStyle: desktopLineStyle(context),
     );
-    return AutoHidePin(
-      controller: chrome,
-      // A drag on the seek bar keeps the header shown until it ends.
-      holdPointer: true,
-      child: Padding(
-        padding: splitColumnPadding,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: metrics.blockWidth,
-              height: metrics.blockHeight,
+    final block = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: metrics.blockWidth,
+        height: metrics.blockHeight,
+        child: Column(
+          children: [
+            _Artwork(trackId: trackId, side: metrics.coverSide),
+            const SizedBox(height: splitCoverGap),
+            SizedBox(
+              height: textReserve,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: _TitleBlock(trackId: trackId),
+              ),
+            ),
+            const SizedBox(height: splitSeekGap),
+            // Band, time row and transport row share one length, which is
+            // shorter than the block in the cover-only view.
+            SizedBox(
+              width: metrics.seekWidth,
               child: Column(
                 children: [
-                  _Artwork(trackId: trackId, side: metrics.coverSide),
-                  const SizedBox(height: splitCoverGap),
-                  SizedBox(
-                    height: textReserve,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: _TitleBlock(trackId: trackId),
-                    ),
-                  ),
-                  const SizedBox(height: splitSeekGap),
-                  // Band, time row and transport row share one length, which
-                  // is shorter than the block in the cover-only view.
-                  SizedBox(
-                    width: metrics.seekWidth,
-                    child: Column(
-                      children: [
-                        const NowPlayingSeekSlot(),
-                        // Its own layer: the times repaint every second, not
-                        // the cover and the title above.
-                        const RepaintBoundary(child: PlaybackTimeRow()),
-                        const SizedBox(height: splitTransportGap),
-                        _TransportRow(chrome: chrome),
-                      ],
-                    ),
-                  ),
+                  const NowPlayingSeekSlot(),
+                  // Its own layer: the times repaint every second, not the
+                  // cover and the title above.
+                  const RepaintBoundary(child: PlaybackTimeRow()),
+                  const SizedBox(height: splitTransportGap),
+                  _TransportRow(chrome: chrome),
                 ],
               ),
             ),
-          ),
+          ],
         ),
+      ),
+    );
+    // A drag on the seek bar keeps the header shown until it ends.
+    Widget pin(Widget child) =>
+        AutoHidePin(controller: chrome, holdPointer: true, child: child);
+    if (pinBlockOnly) {
+      return Padding(
+        padding: splitColumnPadding,
+        child: Center(child: pin(block)),
+      );
+    }
+    return pin(
+      Padding(
+        padding: splitColumnPadding,
+        child: Center(child: block),
       ),
     );
   }

@@ -139,4 +139,49 @@ void main() {
       expect(a - b, 16);
     });
   });
+
+  group('cover-only controls inset', () {
+    final reserve = _reserve(TextScaler.noScaling);
+    final controls = splitControlsHeight(seekHeight: 48, timeRowHeight: 16);
+
+    test('the controls are the end of the reserve', () {
+      expect(controls, lessThan(reserve));
+      expect(controls, 48 + 16 + splitTransportGap + splitTransportHeight);
+    });
+
+    test('a block that fills the body: padding plus the controls', () {
+      final inset = coverOnlyControlsInset(
+        bodyWidth: 1920,
+        bodyHeight: 1000,
+        reserve: reserve,
+        controlsHeight: controls,
+      );
+      expect(inset, 16 + controls);
+    });
+
+    test('a cover held back by the width leaves room under the block', () {
+      final inset = coverOnlyControlsInset(
+        bodyWidth: 700,
+        bodyHeight: 2000,
+        reserve: reserve,
+        controlsHeight: controls,
+      );
+      final block = 700 - 2 * coverOnlySideMargin + reserve;
+      expect(inset, closeTo(16 + (2000 - 32 - block) / 2 + controls, 1e-9));
+      expect(inset, greaterThan(16 + controls));
+    });
+
+    test('a block scaled down to a short body scales the controls too', () {
+      final inset = coverOnlyControlsInset(
+        bodyWidth: 1920,
+        bodyHeight: 400,
+        reserve: reserve,
+        controlsHeight: controls,
+      );
+      final block = splitCoverMinSide + reserve;
+      final scale = (400 - 32) / block;
+      expect(inset, closeTo(16 + controls * scale, 1e-9));
+      expect(inset, lessThan(16 + controls));
+    });
+  });
 }

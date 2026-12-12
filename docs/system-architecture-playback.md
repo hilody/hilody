@@ -1394,15 +1394,19 @@ A port of the old app's screen (`~/dev/kanaru/lib/features/player/now_playing/`)
   the strip) and cover only (the column over the whole body). `V` and the header button go to the next one, only with no modifier, no
   menu open, no text field focused and no pointer held on a seek bar; the choice lives in `nowPlayingViewModeProvider` for the session
   and a new container starts in split. `L` and `T` work in every view (the lyrics modal and the translation setting do not need the
-  lyrics on screen); `T` is ignored without lyrics, both with the same guards.
+  lyrics on screen); `T` is ignored without lyrics, both with the same guards. Ctrl+R (`handleDesktopPlaybackKey`) steps the Repeat
+  mode like a tap (one step per press, same guards as Ctrl+S). A view switch with the focus inside the leaving body gives the focus to
+  the screen first, so it does not fall back to some other button.
 - **Header** (`desktop_now_playing_header.dart`, 64 dp): `[⌄] [view button: icon = view on screen, tooltip = next view (V)] | [♥] [sleep timer] [volume]`
   and, on the right, `[add to playlist] [lyrics source] [Translate chip] [ask AI] [⋮]` (Tab follows this order). No Shuffle or Repeat (they are in the track column), no window buttons. The ⋮ (a `KIconButton`) opens the song menu (a 400 dp dialog) inside `NowPlayingChrome.whilePinned`,
   so the header stays shown until the menu and any dialog opened from it close (dismissed, chosen, or the header disposed). `now_playing_auto_hide.dart` is the old controller
   as it was: hides after 3 s still, shows on a move (throttled to 300 ms) or any key, pinned while the pointer is on the header or the
-  track column or a menu is open, hidden at once when the pointer leaves the window (or, when something pins it then, at the release).
+  track column or a menu is open, hidden at once when the pointer leaves the window; after a seek drag that left it hides at the release, unless the pointer came back
+  (`pointerBack`); a menu or dialog over the screen is no reason, its close starts the usual 3 s; a touch shows it too (touch sends no hover).
   A pointer pressed on the column or the strip is a hold (`AutoHidePin.holdPointer`, `AutoHideController.holdPointer` / `releasePointer`):
   from the press to its up or cancel, or until the area leaves the tree, the chrome stays shown wherever the pointer goes and `V` and
-  the view button do nothing (`isHeld`), so a seek drag can neither fade away nor outlive its body. The Repeat menu lies outside the column, so
+  the view button and the strip's cover button do nothing (`isHeld`), so a seek drag can neither fade away nor outlive its body. In the cover-only
+  view only the block (cover, text, controls) pins, not the empty sides of a wide body. The Repeat menu lies outside the column, so
   `RepeatButton.onMenuOpen` / `onMenuClose` (`NowPlayingChrome.pinFloating` / `unpinFloating`) hold the header while it is open; `V`, `L` and `T`
   ignore keys meanwhile.
 - **Split geometry** (`kanaru_ui` `now_playing_split_geometry.dart`, `now_playing_split_layout.dart`): column 42 % of the body clamped
@@ -1419,16 +1423,18 @@ A port of the old app's screen (`~/dev/kanaru/lib/features/player/now_playing/`)
   view. The seek length is `splitSeekWidth(bodyWidth)` (`clamp(0.42 x width, 300, 600) - 48`) in every view.
 - **Cover only** (`now_playing_cover_only_layout.dart`): the column over the whole body; cover as large as the height allows (side
   margin 32, at least 96, no 500 cap, radius 32); cover and title in a block `max(cover, 560)` wide, the seek band, time row and
-  transport row at the shared length, centred in it. They stay shown when the header hides.
+  transport row at the shared length, centred in it. They stay shown when the header hides. Toasts stand above the seek band there, above
+  the strip in lyrics only, beside the column in split (`DesktopSnackBarTheme`; cover only: `coverOnlyControlsInset`, from the same
+  geometry as the layout, so it also holds when the block is scaled down or has room under it).
 - **Lyrics only** (`desktop_lyrics_strip.dart`): `DesktopSidePane(mode: lyricsOnly)` (no tab bar, lines 36, margin 12 %) with the
   strip height free under it (`KNowPlayingStrip.heightFor`, kept when the strip hides). `KNowPlayingStrip` (`kanaru_ui`) over the
   bottom: gradient clear to 85 % surface at a quarter; cover button 48 (back to split), title 16 and artist 12 taking the room left,
   elapsed, the shared-length seek band, total, Shuffle, Previous, Play, Next, Repeat (menu upwards, holds the chrome). The seek group is
   centred in the body while both sides fit. A narrow body (780 with the chat open) gives way in order: the title is cut and dropped below
   72, the group moves off centre, only then the bar shortens (not under 160); times and controls are never cut (`KStripPlan`). Height =
-  `max(72, two text lines)`. The strip is inside `AutoHide(holdPointer, excludeWhenHidden)`: hidden, it is not clickable, focusable or
-  read by a screen reader. Nothing is shown without a song.
-  Ctrl+R (`handleDesktopPlaybackKey`) steps the Repeat mode like a tap (one step per press, same guards as Ctrl+S).
+  `max(72, two text lines)`. Play has 8 dp of air on each side. The strip is inside `AutoHide(holdPointer, excludeWhenHidden)`: hidden,
+  it is not clickable or read by a screen reader and Tab skips it (a button that already has the focus keeps it, so its first key acts and
+  shows the strip). The cover button is a `KPressable` with the keyboard ring. Nothing is shown without a song.
 - **Side pane** (`desktop_side_pane.dart`): only the lyrics, titled like one tab with no other tab in split view; the body is `LyricsBody(surface: tab,
   coverColumnShown: mode == split)` (the pane takes its `mode` as a parameter, so a fading pane keeps its look): sizes 28 / 40 with the cover column, 36 / 12 % without, 22 / 24 below a 900 dp pane. The queue is not here: it is the shell's right panel (see UI: widgets and shell). The player bar's Lyrics, cover and
   expand buttons open the screen.

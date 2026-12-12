@@ -143,6 +143,31 @@ void main() {
     expect(chrome.visible.value, isTrue);
   });
 
+  testWidgets('leaving over a menu does not hide when the menu closes', (
+    tester,
+  ) async {
+    final chrome = await _pump(tester);
+    chrome.pin();
+    chrome.hideNow();
+    expect(chrome.visible.value, isTrue);
+    chrome.unpin();
+    await tester.pump();
+    // Not at once: the usual countdown starts.
+    expect(chrome.visible.value, isTrue);
+    await tester.pump(const Duration(milliseconds: 3100));
+    expect(chrome.visible.value, isFalse);
+  });
+
+  testWidgets('a touch shows the hidden chrome', (tester) async {
+    final chrome = await _pump(tester);
+    chrome.poke();
+    await tester.pump(const Duration(seconds: 4));
+    expect(chrome.visible.value, isFalse);
+    await tester.tapAt(const Offset(300, 300));
+    expect(chrome.visible.value, isTrue);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('reduced motion: no fade', (tester) async {
     final chrome = await _pump(tester, reduceMotion: true);
     chrome.poke();
@@ -265,7 +290,7 @@ void main() {
         tester.getCenter(find.byKey(const ValueKey('area'))),
       );
       chrome.hideNow();
-      chrome.poke();
+      chrome.pointerBack();
       await g.up();
       await tester.pump();
       expect(chrome.visible.value, isTrue);
@@ -299,18 +324,19 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       await tester.pump(const Duration(milliseconds: 300));
       expect(read(), isFalse);
-      final focus = find.descendant(
-        of: find.byType(AutoHide),
-        matching: find.byType(ExcludeFocus),
-      );
-      expect(
-        tester.widgetList<ExcludeFocus>(focus).any((w) => w.excluding),
-        isTrue,
-      );
+      Iterable<FocusNode> traversable() =>
+          FocusScope.of(
+            tester.element(find.byType(TextButton)),
+          ).traversalDescendants.where(
+            (n) =>
+                n.context?.findAncestorWidgetOfExactType<TextButton>() != null,
+          );
+      expect(traversable(), isEmpty);
       chrome.poke();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(read(), isTrue);
+      expect(traversable(), isNotEmpty);
       await tester.pump(const Duration(seconds: 4));
       handle.dispose();
     });

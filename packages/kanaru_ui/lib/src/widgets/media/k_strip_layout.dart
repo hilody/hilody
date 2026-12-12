@@ -106,9 +106,9 @@ class _RenderStrip extends RenderBox
     final height = constraints.hasBoundedHeight
         ? constraints.maxHeight
         : constraints.minHeight;
-    final tight = BoxConstraints.loose(Size(double.infinity, height));
+    final loose = BoxConstraints.loose(Size(double.infinity, height));
     for (final c in [leading, elapsed, total, controls]) {
-      c.layout(tight, parentUsesSize: true);
+      c.layout(loose, parentUsesSize: true);
     }
     // Both labels get the room of the wider one, so the bar does not move
     // when the elapsed time gains a digit.

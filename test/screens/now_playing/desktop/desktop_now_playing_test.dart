@@ -437,6 +437,19 @@ void main() {
         await expectPinnedThenReleased(tester);
       });
 
+      testWidgets('L opens it in the cover-only view too', (tester) async {
+        final host = await openLyricsHost(tester);
+        host.container
+            .read(nowPlayingViewModeProvider.notifier)
+            .show(NowPlayingViewMode.coverOnly);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(DesktopTrackColumn), findsOneWidget);
+        await _key(tester, LogicalKeyboardKey.keyL);
+        await tester.pumpAndSettle();
+        await expectPinnedThenReleased(tester);
+      });
+
       testWidgets('L is ignored with a modifier', (tester) async {
         await openLyricsHost(tester);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

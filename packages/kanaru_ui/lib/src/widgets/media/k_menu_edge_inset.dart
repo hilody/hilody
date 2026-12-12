@@ -71,7 +71,9 @@ abstract final class KMenuEdgeInset {
 /// that one frame) and placed with the lower edge of its surface at the top
 /// edge of the anchor. When there is not enough room above (the anchor is too
 /// near the top of the overlay or the safe area) it opens below instead, as
-/// without [above]. Sideways, [KMenuEdgeInset] keeps the surface
+/// without [above]. A click outside the open menu only closes it; a press on
+/// the anchor itself is the anchor's own (it closes the menu when its handler
+/// says so). Sideways, [KMenuEdgeInset] keeps the surface
 /// [KMenuEdgeInset.inset] from both window edges in either placement. System
 /// Back closes the open menu first (when a `Router` is above).
 class KEdgeInsetMenu extends StatefulWidget {
@@ -221,6 +223,9 @@ class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
               KMenuEdgeInset.shadowRoom - height,
             )
           : KMenuEdgeInset.alignmentOffset,
+      // A click outside only closes the menu, as for the app's other
+      // dropdowns: it must not also act on what lies under the pointer.
+      consumeOutsideTap: true,
       onOpen: _opened,
       onClose: _closed,
       menuChildren: [

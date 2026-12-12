@@ -34,6 +34,7 @@ class DesktopNowPlaying extends ConsumerStatefulWidget {
 class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
   final _focus = FocusNode(debugLabel: 'Now Playing');
   final _chrome = NowPlayingChrome();
+  final _bodyKey = GlobalKey(debugLabel: 'Now Playing body');
 
   @override
   void initState() {
@@ -113,13 +114,34 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
   /// The next view, unless a pointer is held down on a seek bar.
   void _cycleView() {
     if (_chrome.isHeld) return;
+    _keepFocusOnScreen();
     ref.read(nowPlayingViewModeProvider.notifier).cycle();
   }
 
+  /// The strip's cover button: back to the split view, unless a pointer is
+  /// held down on a seek bar.
   void _showSplit() {
+    if (_chrome.isHeld) return;
+    _keepFocusOnScreen();
     ref
         .read(nowPlayingViewModeProvider.notifier)
         .show(NowPlayingViewMode.split);
+  }
+
+  /// A view that is about to leave must not hand the focus to some other
+  /// button (Flutter returns it to the one that had it before): when it is
+  /// inside the body, the screen takes it, so keys keep working and nothing
+  /// is activated by accident.
+  void _keepFocusOnScreen() {
+    final body = _bodyKey.currentContext;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (body == null || focus == null) return;
+    var inBody = false;
+    focus.visitAncestorElements((e) {
+      inBody = e == body;
+      return !inBody;
+    });
+    if (inBody) _focus.requestFocus();
   }
 
   @override
@@ -141,6 +163,7 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
               onCycleMode: _cycleView,
               onShowSplit: _showSplit,
               onClose: _close,
+              bodyKey: _bodyKey,
             ),
           ),
         ),

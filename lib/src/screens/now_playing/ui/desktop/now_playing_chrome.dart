@@ -14,6 +14,8 @@ class NowPlayingChrome extends AutoHideController {
   /// Keeps the header shown until the matching [unpinFloating].
   void pinFloating() {
     _floating++;
+    // A pending hide from a drag that left is over once a menu is open.
+    pointerBack();
     pin();
   }
 

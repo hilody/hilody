@@ -44,7 +44,8 @@ double splitColumnWidth(double bodyWidth) => (bodyWidth * splitColumnShare)
     .clamp(splitColumnMinWidth, splitColumnMaxWidth);
 
 /// Length of the seek band in every view mode: the inner width of the split
-/// column. Chỉ lời's strip and Chỉ bìa use the same length.
+/// column. The strip of the lyrics-only view and the cover-only view use the
+/// same length.
 double splitSeekWidth(double bodyWidth) =>
     splitColumnWidth(bodyWidth) - splitColumnPadding.horizontal;
 
@@ -114,9 +115,16 @@ double splitTextReserve(
       line;
 }
 
-/// Everything under the cover that has a fixed height; [seekHeight] is the
+/// The seek slot, the time row and the transport row with the gap between the
+/// last two: what stays at the bottom of the track column. [seekHeight] is the
 /// seek slot's and [timeRowHeight] the time row's (it grows with the text
 /// scale).
+double splitControlsHeight({
+  required double seekHeight,
+  required double timeRowHeight,
+}) => seekHeight + timeRowHeight + splitTransportGap + splitTransportHeight;
+
+/// Everything under the cover that has a fixed height.
 double splitReserve(
   TextScaler scaler, {
   required TextStyle? titleStyle,
@@ -127,10 +135,34 @@ double splitReserve(
     splitCoverGap +
     splitTextReserve(scaler, titleStyle: titleStyle, lineStyle: lineStyle) +
     splitSeekGap +
-    seekHeight +
-    timeRowHeight +
-    splitTransportGap +
-    splitTransportHeight;
+    splitControlsHeight(seekHeight: seekHeight, timeRowHeight: timeRowHeight);
+
+/// Distance from the bottom of the cover-only body to the top of its seek
+/// band: where anything that must not cover the controls (a notice) stops.
+///
+/// The block (cover plus [reserve], [controlsHeight] of it at the bottom) is
+/// centred between the column's vertical padding; one taller than that room
+/// is scaled down to it (the controls with it), and one shorter (the cover is
+/// held back by the width) leaves room under it. Both are counted here, so
+/// the answer follows the layout and not a sum that holds only when the block
+/// fills the body.
+double coverOnlyControlsInset({
+  required double bodyWidth,
+  required double bodyHeight,
+  required double reserve,
+  required double controlsHeight,
+}) {
+  final side = coverOnlySide(
+    bodyWidth: bodyWidth,
+    bodyHeight: bodyHeight,
+    reserve: reserve,
+  );
+  final blockHeight = side + reserve;
+  final room = math.max(0.0, bodyHeight - splitColumnPadding.vertical);
+  final scale = blockHeight > room ? room / blockHeight : 1.0;
+  final below = (room - blockHeight * scale) / 2;
+  return splitColumnPadding.vertical / 2 + below + controlsHeight * scale;
+}
 
 /// Side of the cover for a column [innerWidth] wide in a body [bodyHeight]
 /// high: the narrowest of the width, 500 and what the fixed reserve leaves,

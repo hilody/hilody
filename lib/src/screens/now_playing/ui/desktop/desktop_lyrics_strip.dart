@@ -92,10 +92,13 @@ class DesktopLyricsStrip extends ConsumerWidget {
         children: [
           const ShuffleButton(iconSize: KIconSize.md),
           const PreviousButton(iconSize: KIconSize.lg, prominent: true),
-          const PlayPauseButton(
-            filled: true,
-            iconSize: KIconSize.md,
-            size: desktopPlayDiscSize,
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: KSpace.x1),
+            child: PlayPauseButton(
+              filled: true,
+              iconSize: KIconSize.md,
+              size: desktopPlayDiscSize,
+            ),
           ),
           const NextButton(iconSize: KIconSize.lg, prominent: true),
           RepeatButton(
@@ -121,22 +124,22 @@ class _CoverButton extends ConsumerWidget {
     final label = AppLocalizations.of(context).playbackViewBackToSplit;
     final info = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     final art = info == null ? null : ref.watch(trackInfoProvider(info)).value;
-    const radius = BorderRadius.all(Radius.circular(8));
     return Semantics(
       button: true,
       label: label,
-      excludeSemantics: true,
       onTap: onTap,
       child: Tooltip(
         message: label,
-        child: InkWell(
-          borderRadius: radius,
+        excludeFromSemantics: true,
+        child: KPressable(
+          radius: KRadius.xs,
+          focusRing: true,
           onTap: onTap,
           child: TrackCover(
             art: TrackArt.ofOrNone(art),
-            size: CoverSize.full,
+            size: CoverSize.thumb,
             dimension: 48,
-            radius: radius,
+            radius: KRadius.xs,
           ),
         ),
       ),
