@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -14,12 +13,6 @@ const desktopSeekStep = Duration(seconds: 5);
 const desktopSeekRepeatInterval = Duration(milliseconds: 80);
 
 int _lastArrowSeekMs = 0;
-
-/// Resets the repeat throttle timer (for tests).
-@visibleForTesting
-void resetDesktopPlaybackKeysThrottle() {
-  _lastArrowSeekMs = 0;
-}
 
 /// Desktop transport keys: Space plays or pauses, Left/Right seek by
 /// [desktopSeekStep], Ctrl+S toggles shuffle, Ctrl+R steps the repeat mode.

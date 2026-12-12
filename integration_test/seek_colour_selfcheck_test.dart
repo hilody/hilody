@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
@@ -36,6 +35,7 @@ import 'package:path_provider/path_provider.dart'
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 const _p = 'SEEKCOLOUR-CHECK';
 
@@ -628,14 +628,7 @@ void main() {
     }
 
     Future<void> openLyrics() async {
-      final card = find.byType(LyricsCard);
-      await tester.ensureVisible(card.first);
-      await settle();
-      await tester.tap(card.first, warnIfMissed: false);
-      await app.pumpUntil(
-        () => find.byType(LyricsScreen).evaluate().isNotEmpty,
-        what: 'the lyrics screen',
-      );
+      await openLyricsScreen(tester, app);
       await settle();
     }
 

@@ -1387,11 +1387,32 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
   the frame); at desktop width it first calls `nowPlayingPanelProvider.open()`, so a resize drag across 1200 dp ends
   with the panel open and no route. While the player has not answered yet it does not leave. The panel state lives in
   `playback/state/now_playing_panel.dart` so `screens/` can reach it.
-- `MobileNowPlaying` (`ui/mobile/`): header (56, 72 from 200 % text; `[⌄]` left, `[⋮]` right, each side slot one 40 dp button wide so the
-  title block is centred on the full width; no sleep timer ring) with a drag-to-close area covering all of
-  the space between the side slots (release past 120 dp closes, less
-  springs back), cover (the only flexible block, inside `NowPlayingScrollPage` of kanaru_ui: the cover gets viewport height - 8 - 24 - `reservedBelow` (title to button row, time row and its gap included) - 16, clamped to 200..`min(420, width - 64)` by `NowPlayingCoverBox`; at 200 and still too tall the page scrolls; a `CustomScrollView` with one box, because `SingleChildScrollView` snaps an iOS overscroll back on every relayout), title row (always two lines: an empty artist line keeps its height), `NowPlayingSeekControls` (seek slot, `PlaybackTimeRow`, gap 8, controls; shared with the lyrics footer: a translucent strip exactly over the time row and the gap, as wide as the play disc and taking none of the band, plays / pauses on a tap; every tap on the band seeks; the strip adds no semantics), controls (`NowPlayingControls` in a `KTransportRow`: `[Previous 32 · Play 72 · Next 32]` centred, Previous and Next `prominent` (`onSurface` at rest, also in the lyrics footer; the player bar, mini player and desktop column keep `onSurfaceVariant`; the flying Next of the queue sheet blends the two with the flight progress when it starts from the page, `FlightLook.prominentNext`), gap 12, Shuffle and Repeat 24 each centred between the column edge and the outer glyph; Repeat opens its menu above), button row (`NowPlayingButtonRow`: a `KActionTileRow` of four 56 dp `KActionTile`s, icon 24, gap 4, caption under it: Hàng đợi, Hỏi AI, Hẹn giờ, Âm thanh (disabled, "Âm thanh · Sắp có"); captions show on all four or none, never an ellipsis; the row's captions list holds the widest sleep value so the row rebuilds only when that changes, not on a tick), lyrics
-  card (`LyricsCard`, a button that opens the lyrics screen through `NowPlayingPage`), info card (`TrackInfoCard`: two one-line rows, album · artist and the play count, ellipsized; the format is on the time row; `KSkeletonLine`s while the info loads; two empty lines of the same height when the track row is gone or the read failed). Every block has a height fixed per text scale, so nothing moves between songs. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
+- `MobileNowPlaying` (`ui/mobile/`), from top to bottom:
+  - Header (`NowPlayingHeader`): 56 at every text size, two bare `onSurface` buttons `[⌄]` and `[⋮]`, no text. The whole middle is the
+    drag-to-close area (release past 120 dp closes, less springs back).
+  - Cover: the only flexible block. `NowPlayingScrollPage` (kanaru_ui) gives it what the viewport leaves after the fixed blocks, and
+    `NowPlayingCoverBox.sideWithin` clamps that to 184..`min(420, width - 64)`, down to a whole dp. With V the viewport height, B the title
+    block to the tiles (`reservedBelow`, 315.2 at 100 % text) and L the height of the lyric line (60 at 100 %):
+    `withLine = V - 8 - 24 - L - 8 - B - 16`.
+  - **Line or card.** `withLine >= 200`: the sung line (`NowPlayingLyricLine`) stands 24 under the cover and 8 above the title, in a tight box
+    with its own `RepaintBoundary`; the page then fits exactly (`maxScrollExtent` 0) and takes no drag. Else there is no line: the cover gets
+    `V - 8 - 24 - B - 16`, the `LyricsCard` stands 20 under the tiles and the page scrolls. The scroll page decides, for every window (landscape
+    and 600 to 1199 wide too), and builds only one of them, because a mounted lyrics view asks for the translation. Both do what their state
+    offers, else open the lyrics screen through `NowPlayingPage` (see `system-architecture-lyrics.md`).
+    It is a `CustomScrollView` with one box, because `SingleChildScrollView` snaps an iOS overscroll back on every relayout.
+  - Title block: always three lines, title, artist, album; a missing one keeps its empty line, a long one scrolls (`KMarqueeText`). The ♥ is
+    at its end. The queue flight carries title and artist; the album and the ♥ hide meanwhile.
+  - `NowPlayingSeekControls`: seek slot, `PlaybackTimeRow`, gap 8, controls. On this page the format line in the time row is a button
+    (`onFormat`, the row and the gap under it) that opens the song info at its audio group; every tap on the band seeks, the two times do
+    nothing. The lyrics footer has no such button: there a translucent strip exactly over the time row and the gap, as wide as the play disc,
+    plays / pauses on a tap and adds no semantics.
+  - Controls (`NowPlayingControls` in a `KTransportRow`: `[Previous 32 · Play 72 · Next 32]` centred, Previous and Next `prominent` (`onSurface` at rest, also in the lyrics footer; the player bar, mini player and desktop column keep `onSurfaceVariant`; the flying Next of the queue sheet blends the two with the flight progress when it starts from the page, `FlightLook.prominentNext`), gap 12, Shuffle and Repeat 24 each centred between the column edge and the outer glyph; Repeat opens its menu above).
+  - Tiles (`NowPlayingButtonRow`): a `KActionTileRow` of four 56 dp `KActionTile`s, icon 24, gap 4, caption under it: the place in the queue
+    (`2/11`), Hỏi AI (disabled), Hẹn giờ, Playlist (adds the playing song). Captions show on all four or none, never an ellipsis; the row's
+    captions list holds the widest queue place and sleep value, so nothing is measured again on a tick.
+
+  There is no card with the play count; that is in the song info. Every block has a height fixed per text scale, so nothing moves between
+  songs, lyrics lines or lyrics states. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
   It owns a `FlightSource` (cover, text, play, next pieces) for the queue flights.
 - **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): an opaque full-screen
   `ModalRoute` on the root navigator that slides up (`KMotion.pageIn`, none under reduced motion) over `/now-playing`, on the cover tint.
@@ -1406,7 +1427,7 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
 - The cover box is `kanaru_ui` `NowPlayingCoverBox` (`min(420, width - 64)`, radius 20); the page gives it the full
   width and pads the other rows.
 - `CoverSwiper` is a plain widget (entry id, has previous/next, callbacks): left = next, right = previous; 25 % of the
-  cover width or a fling over 160 dp/s commits; where there is no track to go to the cover moves at most 30 % and
+  width of the drawn cover (`heightBudget`, as the cover box) or a fling over 160 dp/s commits; where there is no track to go to the cover moves at most 30 % and
   springs back (the buttons raise the notices). With either repeat-all mode the last entry's left swipe wraps to the first, like Next (reshuffled: a new pass); under plain repeat all the first entry's right swipe goes to the last, like Previous. The new cover slides in when the entry id changes; if it never does, the
   cover comes back after 800 ms.
 - **⋮ = the song menu** (`now_playing_song_menu.dart`, `openNowPlayingSongMenu`; both shells, the old "More" sheet and dropdown are gone): `openSongMenu` for the

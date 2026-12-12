@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +19,7 @@ import '../menus/link_rows.dart' show folderLocation;
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_actions.dart';
 import '../menus/online_song_entry.dart';
+import 'song_info_group_aligner.dart';
 import 'song_info_groups.dart';
 import 'song_info_hero.dart';
 import 'song_info_notice.dart';
@@ -30,13 +33,22 @@ import 'song_info_web_actions.dart';
 /// groups. The head of a box (cover, name) is [SongInfoHero] drawn by the
 /// frame; on a page the hero is the first item here.
 class SongInfoView extends ConsumerWidget {
-  const SongInfoView({super.key, required this.info, required this.onOpen});
+  const SongInfoView({
+    super.key,
+    required this.info,
+    required this.onOpen,
+    this.group,
+  });
 
   final TrackInfo info;
 
   /// A link or "go to folder" was chosen: the opener closes the route and
   /// opens the page at this location.
   final SongInfoOpenCallback onOpen;
+
+  /// Id of the group the page stands at once the details are shown; null or
+  /// unknown: the top.
+  final String? group;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -66,6 +78,7 @@ class SongInfoView extends ConsumerWidget {
         details: async.value!,
         page: page,
         onOpen: onOpen,
+        group: group,
       );
     }
     return child;
@@ -129,21 +142,38 @@ SongInfoOnline _watchOnline(WidgetRef ref, SongDetails details) {
   );
 }
 
-class _Loaded extends ConsumerWidget {
+/// How far the list builds ahead while it looks for the group to stand at.
+const double _groupCacheExtent = 4000;
+
+class _Loaded extends ConsumerStatefulWidget {
   const _Loaded({
     required this.info,
     required this.details,
     required this.page,
     required this.onOpen,
+    required this.group,
   });
 
   final TrackInfo info;
   final SongDetails details;
   final bool page;
   final SongInfoOpenCallback onOpen;
+  final String? group;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Loaded> createState() => _LoadedState();
+}
+
+class _LoadedState extends ConsumerState<_Loaded> {
+  final _groupKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final info = widget.info;
+    final details = widget.details;
+    final page = widget.page;
+    final onOpen = widget.onOpen;
+    final group = widget.group;
     final l10n = AppLocalizations.of(context);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final showEmpty = ref.watch(songInfoShowEmptyProvider);
@@ -185,7 +215,11 @@ class _Loaded extends ConsumerWidget {
     // A full page runs under the system navigation bar (its frame leaves the
     // bottom alone), so its last row clears it; other frames already do.
     final tail = KSpace.x6 + (page ? MediaQuery.paddingOf(context).bottom : 0);
-    return ListView(
+    final list = ListView(
+      // The group may sit far down a lazy list: build far enough to find it.
+      scrollCacheExtent: group == null
+          ? null
+          : const ScrollCacheExtent.pixels(_groupCacheExtent),
       padding: EdgeInsets.fromLTRB(side, KSpace.x2, side, tail),
       children: [
         if (page) ...[
@@ -195,6 +229,7 @@ class _Loaded extends ConsumerWidget {
         SongInfoNotice(details: details, online: online),
         for (final g in groups) ...[
           KInfoGroup(
+            key: g.id == group && g.rows.isNotEmpty ? _groupKey : null,
             title: g.title,
             icon: g.icon,
             children: [
@@ -212,5 +247,8 @@ class _Loaded extends ConsumerWidget {
         ],
       ],
     );
+    return group == null
+        ? list
+        : SongInfoGroupAligner(groupKey: _groupKey, child: list);
   }
 }

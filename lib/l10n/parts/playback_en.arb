@@ -1,10 +1,10 @@
 {
-  "playbackCover": "Cover art",
   "playbackNavQueue": "Queue",
   "playbackPlay": "Play",
   "playbackPause": "Pause",
   "playbackPauseLoading": "Pause, loading",
   "playbackLoadingText": "Loading…",
+  "playbackOpenSongInfo": "Open song info",
   "playbackRowLoading": "loading",
   "playbackAnnounceLoading": "Loading {title}",
   "@playbackAnnounceLoading": {
@@ -164,8 +164,6 @@
   "playbackUndo": "Undo",
   "playbackRowPlay": "Play this track",
   "playbackRowPlayNext": "Play next",
-  "playbackGoAlbum": "Go to album",
-  "playbackGoArtist": "Go to artist",
   "playbackAskAi": "Ask AI",
   "playbackSound": "Sound",
   "playbackRemoveFromQueue": "Remove from queue",
@@ -173,19 +171,21 @@
   "playbackPickArtist": "Choose an artist",
   "playbackLyricsCard": "Lyrics",
   "playbackAddToPlaylist": "Add to playlist",
-  "playbackLyricsSource": "Lyrics source",
-  "playbackTranslateLyrics": "Translate lyrics…",
-  "playbackVisualEffects": "Visual effects",
-  "playbackTrackInfo": "Track info",
-  "playbackInfoPlays": "{count, plural, one{1 play} other{{count} plays}}",
-  "@playbackInfoPlays": {
+  "playbackPlaylistCaption": "Playlist",
+  "playbackQueuePosition": "Queue, song {index} of {total}",
+  "@playbackQueuePosition": {
     "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   },
+  "playbackLyricsSource": "Lyrics source",
+  "playbackTranslateLyrics": "Translate lyrics…",
+  "playbackVisualEffects": "Visual effects",
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {

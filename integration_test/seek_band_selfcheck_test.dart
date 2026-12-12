@@ -6,7 +6,8 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
+import 'package:kanaru/src/library/ui/info/song_info_view.dart';
+import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
@@ -36,6 +37,7 @@ import 'package:kanaru_ui/kanaru_ui.dart'
         KFlatStyledSeekBar,
         KIconButton,
         KSquiggleSeekBar,
+        KTimeRow,
         KWaveformSeekBar,
         KWaveformStatus,
         NowPlayingCoverBox,
@@ -45,6 +47,7 @@ import 'package:path_provider/path_provider.dart'
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 const _p = 'SEEKBAND-CHECK';
 
@@ -256,9 +259,23 @@ void main() {
           side >= min - 0.5 && side <= cap + 0.5,
           '$label: cover ${f1(side)} outside ${f1(min)}..${f1(cap)}',
         );
+        // With the lyric line the page fits whole and the cover keeps 200.
+        final line = find.descendant(
+          of: scope,
+          matching: find.byType(NowPlayingLyricLine),
+        );
+        final hasLine = line.evaluate().isNotEmpty;
+        sb2.write(' lyrics=${hasLine ? 'line' : 'card'}');
+        if (hasLine) {
+          check(
+            side >= math.min(NowPlayingCoverBox.lineMinSide, cap) &&
+                extent == 0,
+            '$label: lyric line with cover ${f1(side)}, scrolls by $extent',
+          );
+        }
         // While the cover is above its minimum, the first screen holds the
         // whole block down to the button row (the page scrolls only for the
-        // cards under it).
+        // lyrics card under it).
         final row = find.descendant(
           of: scope,
           matching: find.byType(NowPlayingButtonRow),
@@ -372,6 +389,70 @@ void main() {
         'strip $label: a tap on the band toggled playback',
       );
       await rewind();
+    }
+
+    /// The page has no play strip: the format line under the band opens the
+    /// song info (and Back returns), and a tap in the band's lower margin
+    /// still seeks without toggling playback.
+    Future<void> formatCheck(String label, Finder scope) async {
+      final row = find.descendant(of: scope, matching: find.byType(KTimeRow));
+      final dur = duration();
+      if (row.evaluate().isEmpty || dur == null) {
+        debugPrint('$_p format $label: SKIP (no time row or duration)');
+        return;
+      }
+      final strip = find.descendant(
+        of: scope,
+        matching: find.byKey(NowPlayingSeekControls.stripKey),
+      );
+      check(strip.evaluate().isEmpty, 'format $label: a play strip is drawn');
+      final rect = tester.getRect(row.first);
+      final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+      if (rect.top < 50 || rect.bottom + 20 > view.height) {
+        debugPrint('$_p format $label: SKIP (time row off screen)');
+        return;
+      }
+      if (playing()) await player.pause();
+      await player.seek(dur * 0.25);
+      await settle();
+      final before = playing();
+      await tester.tapAt(Offset(rect.center.dx, rect.top - 11));
+      var sought = false;
+      try {
+        await app.pumpUntil(
+          () =>
+              (position() - dur * 0.25).inMilliseconds.abs() >
+              dur.inMilliseconds * 0.1,
+          what: 'seek after a tap on the band',
+          timeout: const Duration(seconds: 4),
+        );
+        sought = true;
+      } on TestFailure {
+        sought = false;
+      }
+      check(sought, 'format $label: a tap on the band did not seek');
+      check(
+        playing() == before,
+        'format $label: a tap on the band toggled playback',
+      );
+      await tester.tapAt(rect.center);
+      final info = find.byType(SongInfoView);
+      var opened = false;
+      try {
+        await app.pumpUntil(
+          () => info.evaluate().isNotEmpty,
+          what: 'the song info after a tap on the format line',
+          timeout: const Duration(seconds: 4),
+        );
+        opened = true;
+      } on TestFailure {
+        opened = false;
+      }
+      check(opened, 'format $label: the format line did not open the info');
+      if (opened) {
+        await Navigator.of(tester.element(info.first)).maybePop();
+        await settle();
+      }
     }
 
     /// Waits for the waveform of the band under [scope] when the style draws it.
@@ -497,18 +578,11 @@ void main() {
         // Every style at the first config (the real size, text 100 %).
         await everyStyle('$prefix-np', page);
         await useStyle(SeekBarStyle.bars, page);
-        await stripCheck('$prefix-np', page);
+        await formatCheck('$prefix-np', page);
 
         // Lyrics screen: bars and squiggle, strip check.
-        final card = find.byType(LyricsCard);
-        await tester.ensureVisible(card.first);
-        await settle();
-        await tester.tap(card.first, warnIfMissed: false);
+        await openLyricsScreen(tester, app);
         final lyrics = find.byType(LyricsScreen);
-        await app.pumpUntil(
-          () => lyrics.evaluate().isNotEmpty,
-          what: 'the lyrics screen',
-        );
         await settle();
         geo('$prefix-lyrics', lyrics);
         await shot('$prefix-lyrics');
@@ -543,7 +617,7 @@ void main() {
               : '$prefix-np-${size.width.toInt()}x${size.height.toInt()}-x${scale.toStringAsFixed(0)}';
           geo(label, page);
           await shot(label);
-          await stripCheck(label, page);
+          await formatCheck(label, page);
           // Scroll fallback: show the end of the page too.
           final scroll = find.descendant(
             of: page,
@@ -562,15 +636,8 @@ void main() {
         }
         // 200 % text on the lyrics screen and the Thanh tua page.
         await setView(extraSize, 2);
-        final card2 = find.byType(LyricsCard);
-        await tester.ensureVisible(card2.first);
-        await settle();
-        await tester.tap(card2.first, warnIfMissed: false);
+        await openLyricsScreen(tester, app);
         final lyrics2 = find.byType(LyricsScreen);
-        await app.pumpUntil(
-          () => lyrics2.evaluate().isNotEmpty,
-          what: 'the lyrics screen at 200 %',
-        );
         await settle();
         geo('$prefix-lyrics-x2', lyrics2);
         await shot('$prefix-lyrics-x2');

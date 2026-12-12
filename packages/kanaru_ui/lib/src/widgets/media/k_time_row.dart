@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/drawn_text_style.dart';
+import '../../tokens/k_shape.dart';
+import '../k_press_dim.dart';
 
 /// The one-line row under the seek band: [start] (elapsed), [details]
 /// (format) centred in what is left, [end] (total).
@@ -10,12 +12,18 @@ import '../../layout/drawn_text_style.dart';
 /// to the shortest; the first that fits the space left is drawn, else the last
 /// one, ellipsized. The full first candidate is the accessible text whichever
 /// is drawn. The row is as high with an empty [details] as with a format.
+///
+/// With [onDetails] the whole middle (between the two times, [tail] taller
+/// than the row) is one button; the times do not react.
 class KTimeRow extends StatefulWidget {
   const KTimeRow({
     super.key,
     required this.start,
     required this.end,
     this.details = const [],
+    this.onDetails,
+    this.detailsActionLabel = '',
+    this.tail = 0,
   });
 
   final Widget start;
@@ -23,6 +31,16 @@ class KTimeRow extends StatefulWidget {
 
   /// Candidate texts, longest first. Empty: nothing between the times.
   final List<String> details;
+
+  /// Tap on the middle. Active only while [details] is not empty.
+  final VoidCallback? onDetails;
+
+  /// Spoken after the first candidate: what the tap does.
+  final String detailsActionLabel;
+
+  /// Height under the row that belongs to the tap area. Always reserved, so
+  /// the layout is the same with and without a format or a tap.
+  final double tail;
 
   /// Smallest width of each time slot.
   static const double minTimeWidth = 32;
@@ -119,19 +137,27 @@ class _KTimeRowState extends State<KTimeRow> {
     final direction = Directionality.of(context);
     final locale = Localizations.maybeLocaleOf(context);
     final details = widget.details;
+    final onDetails = details.isEmpty ? null : widget.onDetails;
+    final rowHeight = KTimeRow.heightFor(context);
+    Widget time(Widget child, {AlignmentGeometry? align}) => SizedBox(
+      height: rowHeight,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: KTimeRow.minTimeWidth),
+        child: Align(
+          alignment: align ?? AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          child: child,
+        ),
+      ),
+    );
     return SizedBox(
-      height: KTimeRow.heightFor(context),
+      height: rowHeight + widget.tail,
       child: DefaultTextStyle.merge(
         style: style,
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: KTimeRow.minTimeWidth,
-              ),
-              child: widget.start,
-            ),
+            time(widget.start),
             const SizedBox(width: KTimeRow.gap),
             Expanded(
               child: details.isEmpty
@@ -145,32 +171,41 @@ class _KTimeRowState extends State<KTimeRow> {
                           direction,
                           locale,
                         );
-                        return Semantics(
-                          label: details.first,
-                          excludeSemantics: true,
-                          child: Center(
-                            child: Text(
-                              text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              softWrap: false,
-                              style: style,
+                        final line = Align(
+                          alignment: Alignment.topCenter,
+                          child: SizedBox(
+                            height: rowHeight,
+                            child: Center(
+                              child: Text(
+                                text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                style: style,
+                              ),
                             ),
                           ),
+                        );
+                        if (onDetails == null) {
+                          return Semantics(
+                            label: details.first,
+                            excludeSemantics: true,
+                            child: line,
+                          );
+                        }
+                        return KPressDim(
+                          onPressed: onDetails,
+                          radius: KRadius.xxs,
+                          semanticLabel:
+                              '${details.first} ${widget.detailsActionLabel}'
+                                  .trim(),
+                          child: line,
                         );
                       },
                     ),
             ),
             const SizedBox(width: KTimeRow.gap),
-            ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: KTimeRow.minTimeWidth,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: widget.end,
-              ),
-            ),
+            time(widget.end, align: AlignmentDirectional.centerEnd),
           ],
         ),
       ),

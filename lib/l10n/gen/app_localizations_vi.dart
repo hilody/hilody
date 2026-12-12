@@ -532,9 +532,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scanFolderPickerStorage => 'Bộ nhớ';
 
   @override
-  String get playbackCover => 'Ảnh bìa';
-
-  @override
   String get playbackNavQueue => 'Hàng đợi';
 
   @override
@@ -548,6 +545,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackLoadingText => 'Đang tải…';
+
+  @override
+  String get playbackOpenSongInfo => 'Mở Thông tin bài';
 
   @override
   String get playbackRowLoading => 'đang tải';
@@ -776,12 +776,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackRowPlayNext => 'Phát tiếp theo';
 
   @override
-  String get playbackGoAlbum => 'Đến album';
-
-  @override
-  String get playbackGoArtist => 'Đến nghệ sĩ';
-
-  @override
   String get playbackAskAi => 'Hỏi AI';
 
   @override
@@ -803,6 +797,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackAddToPlaylist => 'Thêm vào playlist';
 
   @override
+  String get playbackPlaylistCaption => 'Playlist';
+
+  @override
+  String playbackQueuePosition(int index, int total) {
+    return 'Hàng đợi, bài $index trên $total';
+  }
+
+  @override
   String get playbackLyricsSource => 'Nguồn lời bài';
 
   @override
@@ -810,18 +812,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackVisualEffects => 'Hiệu ứng hình ảnh';
-
-  @override
-  String get playbackTrackInfo => 'Thông tin bài';
-
-  @override
-  String playbackInfoPlays(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString lượt nghe';
-  }
 
   @override
   String playbackInfoSampleRate(String khz) {
@@ -5602,21 +5592,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsLabelShortLrc => 'Tệp .lrc';
 
   @override
-  String get lyricsLabelShortOff => 'Tắt';
-
-  @override
   String get lyricsPlainNote =>
       'Lời thường, không có mốc thời gian: không tự cuộn.';
 
   @override
-  String get lyricsNoneTitle => 'Không có lời';
-
-  @override
   String get lyricsNoneMessage =>
       'Không có lời trong tệp hay tệp .lrc cạnh bài.';
-
-  @override
-  String get lyricsOffTitle => 'Lời đang tắt cho bài này';
 
   @override
   String get lyricsOffMessageDesktop => 'Chuột phải nút lời để bật lại nhanh.';
@@ -5640,18 +5621,80 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override
-  String get lyricsCardNone => 'Không có lời cho bài này';
-
-  @override
-  String get lyricsCardOff => 'Lời đang tắt cho bài này';
-
-  @override
   String get lyricsCardOpenHint => 'Mở màn lời';
 
   @override
   String lyricsCardLabel(String title, String source) {
     return '$title · $source';
   }
+
+  @override
+  String get lyricsStatePlain => 'Lời không chạy theo bài';
+
+  @override
+  String get lyricsStatePlainAction => 'Xem cả lời';
+
+  @override
+  String get lyricsStateNotFound => 'Đã tìm, không thấy lời';
+
+  @override
+  String get lyricsStateFindMore => 'Tìm thêm';
+
+  @override
+  String get lyricsStateAllOff => 'Nguồn lời đang tắt';
+
+  @override
+  String get lyricsStateNoneLocal => 'Chưa có lời trong máy';
+
+  @override
+  String get lyricsStateSearchOnline => 'Tìm trực tuyến';
+
+  @override
+  String get lyricsStateNone => 'Không có lời';
+
+  @override
+  String get lyricsStateNetwork => 'Lỗi mạng khi tìm lời';
+
+  @override
+  String get lyricsStateNoAnswer => 'Nguồn lời không trả lời';
+
+  @override
+  String get lyricsStateRetry => 'Thử lại';
+
+  @override
+  String get lyricsStateNeedsConfig => 'Nguồn lời cần cấu hình';
+
+  @override
+  String get lyricsStateOpenSettings => 'Mở cài đặt';
+
+  @override
+  String get lyricsStatePaused => 'Nguồn lời đang bận';
+
+  @override
+  String lyricsStatePausedUntil(String title, String time) {
+    return '$title · thử lại $time';
+  }
+
+  @override
+  String get lyricsStateNoSource => 'Chưa cài nguồn lời trực tuyến';
+
+  @override
+  String get lyricsStateInstall => 'Cài';
+
+  @override
+  String get lyricsStateInstrumental => 'Bài nhạc không lời';
+
+  @override
+  String get lyricsStateNotInstrumental => 'Không phải?';
+
+  @override
+  String get lyricsStateOff => 'Đã tắt lời cho bài này';
+
+  @override
+  String get lyricsStateTurnOn => 'Bật';
+
+  @override
+  String get lyricsToastTurnedOn => 'Đã bật lời cho bài này';
 
   @override
   String get lyricsForTrackTitle => 'Lời cho bài này';
@@ -5915,9 +5958,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsFindManually => 'Tìm thủ công…';
 
   @override
-  String get lyricsNotFoundTitle => 'Không tìm thấy lời';
-
-  @override
   String lyricsNotFoundAsked(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5959,9 +5999,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsInstrumentalFindOnline => 'Không phải? Tìm lời trực tuyến…';
 
   @override
-  String get lyricsFailedTitle => 'Chưa tìm được lời';
-
-  @override
   String lyricsFailNetwork(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5988,9 +6025,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsPausedTitle => 'Nguồn lời đang tạm dừng';
-
-  @override
   String lyricsPausedMessage(String time) {
     return 'Các nguồn lời đang tạm dừng tới $time: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.';
   }
@@ -6014,16 +6048,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsLabelPaused => 'Nguồn lời tạm dừng';
-
-  @override
-  String lyricsCardFailedRetry(String time) {
-    return 'Chưa tìm được lời · thử lại lúc $time';
-  }
-
-  @override
-  String lyricsCardPaused(String time) {
-    return 'Nguồn lời tạm dừng tới $time';
-  }
 
   @override
   String get lyricsChoiceOnline => 'Bản trực tuyến';

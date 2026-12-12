@@ -3,6 +3,7 @@ import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
+import 'package:kanaru/src/lyrics/ui/lyrics_spinner.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,17 +79,17 @@ void main() {
   ) async {
     await _pump(tester, const LyricsSearching(2));
     expect(find.text('Searching for lyrics…'), findsOneWidget);
-    expect(byLyricsSpinner(), findsOneWidget);
+    expect(find.byType(LyricsSpinner), findsOneWidget);
     expect(find.byType(KSourceAvatar), findsNothing);
   });
 
   testWidgets('searching with animations off: a still arc', (tester) async {
     await _pump(tester, const LyricsSearching(2), disableAnimations: true);
-    expect(byLyricsSpinner(), findsOneWidget);
+    expect(find.byType(LyricsSpinner), findsOneWidget);
     await expectStill(tester);
   });
 
-  testWidgets('failed: one line with the retry time, no spinner', (
+  testWidgets('failed: one row without the retry time, no spinner', (
     tester,
   ) async {
     await _pump(
@@ -99,28 +100,22 @@ void main() {
         retryAt: DateTime(2030, 1, 1, 21, 5),
       ),
     );
-    expect(
-      find.text('Couldn’t find lyrics · trying again at 21:05'),
-      findsOneWidget,
-    );
-    expect(byLyricsSpinner(), findsNothing);
-  });
-
-  testWidgets('failed with nothing scheduled: no time', (tester) async {
-    await _pump(
-      tester,
-      const LyricsLookupFailed(reason: LookupFailReason.needsConfig, asked: 1),
-    );
-    expect(find.text('Couldn’t find lyrics'), findsOneWidget);
+    expect(find.text('Network error while searching'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.textContaining('21:05'), findsNothing);
+    expect(find.byType(LyricsSpinner), findsNothing);
   });
 
   testWidgets('paused: until when', (tester) async {
     await _pump(tester, LyricsLookupPaused(DateTime(2030, 1, 1, 21, 5)));
-    expect(find.text('Lyrics sources paused until 21:05'), findsOneWidget);
+    expect(
+      find.text('Lyrics sources are busy · retry at 21:05'),
+      findsOneWidget,
+    );
   });
 
   for (final (lyrics, text) in <(TrackLyrics, String)>[
-    (const LyricsNotFound(asked: 1, off: 0), 'Lyrics not found'),
+    (const LyricsNotFound(asked: 1, off: 0), 'Searched, no lyrics found'),
     (
       const LyricsInstrumental(
         OnlineLyricsRef(
@@ -130,13 +125,19 @@ void main() {
           how: OnlineHow.auto,
         ),
       ),
-      'Instrumental',
+      'Instrumental song',
     ),
-    (const LyricsNoSource(), 'No lyrics for this song'),
+    (
+      const LyricsLookupFailed(reason: LookupFailReason.needsConfig, asked: 1),
+      'Lyrics sources need setup',
+    ),
+    (const LyricsNoSource(), 'No online lyrics source yet'),
   ]) {
-    testWidgets('${lyrics.runtimeType}: one status line', (tester) async {
+    testWidgets('$text: one row, no plugin named', (tester) async {
       await _pump(tester, lyrics);
       expect(find.text(text), findsOneWidget);
+      expect(find.text('NetEase'), findsNothing);
+      expect(find.byType(KSourceAvatar), findsNothing);
     });
   }
 

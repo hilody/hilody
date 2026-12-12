@@ -22,15 +22,11 @@ import 'repeat_menu.dart';
 class RepeatButton extends ConsumerStatefulWidget {
   const RepeatButton({
     super.key,
-    this.padding,
     this.iconSize,
     this.menuAbove = false,
     this.onMenuOpen,
     this.onMenuClose,
   });
-
-  /// Around the glyph; the default of `KToggleIconButton` when null.
-  final EdgeInsetsGeometry? padding;
 
   /// Glyph size; the default of `KToggleIconButton` when null.
   final double? iconSize;
@@ -169,9 +165,7 @@ class _RepeatButtonState extends ConsumerState<RepeatButton> {
             ),
             active: counting || mode != RepeatMode.off,
             iconSize: widget.iconSize,
-            padding:
-                widget.padding ??
-                const EdgeInsets.symmetric(horizontal: KSpace.x2),
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
             tooltip: repeatLabel(l10n, mode, counting ? times : 0),
             onPressed: empty ? null : _cycle,
             onLongPress: _openMenu,

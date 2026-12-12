@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
@@ -12,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
 import '../../../support/async_settle.dart';
+import '../support/lyrics_block.dart';
+import '../support/song_with_lyrics.dart';
 import '../../../support/icon_button_finders.dart';
 
 final _routes = <RouteBase>[
@@ -45,7 +46,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await settleIo(tester);
-    await tester.tap(byActionTile('Queue'));
+    await tester.tap(byQueueTile());
     await tester.pump();
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -68,6 +69,7 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
+      overrides: songWithLyrics(),
       routes: _routes,
       size: const Size(390, 844),
     );
@@ -77,12 +79,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await settleIo(tester);
-    await tester.scrollUntilVisible(
-      find.byType(LyricsCard),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.byType(LyricsCard));
+    await tapLyrics(tester);
     await tester.pump();
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -140,6 +137,7 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
+      overrides: songWithLyrics(),
       routes: _routes,
       size: const Size(390, 844),
     );
@@ -149,12 +147,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await settleIo(tester);
-    await tester.scrollUntilVisible(
-      find.byType(LyricsCard),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.byType(LyricsCard));
+    await tapLyrics(tester);
     await tester.pump();
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));

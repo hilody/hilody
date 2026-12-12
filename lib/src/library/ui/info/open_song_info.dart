@@ -40,7 +40,9 @@ Route<dynamic>? _openRoute;
 /// Opens the info of [info] straight (a swipe, Alt+Enter): no menu below, so
 /// its header has ⋮, which opens the song menu over it with the page's own
 /// rows ([playlistGroup], [favoriteRow]) and [origin]. Back returns to where
-/// the user was.
+/// the user was. [group] (an id of `buildSongInfoGroups`) is where the page
+/// stands when it opens; [beforeNavigate] runs before a link, or "go to" in
+/// its ⋮, opens its page (the info closes first).
 Future<void> openSongInfo(
   BuildContext context,
   TrackInfo info, {
@@ -48,6 +50,8 @@ Future<void> openSongInfo(
   List<MenuItemSpec> playlistGroup = const [],
   bool favoriteRow = true,
   bool viaKeyboard = false,
+  String? group,
+  VoidCallback? beforeNavigate,
 }) => showSongInfo(
   context,
   info,
@@ -55,14 +59,17 @@ Future<void> openSongInfo(
   playlistGroup: playlistGroup,
   favoriteRow: favoriteRow,
   viaKeyboard: viaKeyboard,
+  group: group,
+  beforeNavigate: beforeNavigate,
 );
 
 /// Shows the info route of [info] on the root navigator. With [menuBelow] the
 /// song menu is the route right under it (the `›` of its header): the header
 /// has no ⋮, closing returns to the menu, and a link closes the menu too.
 /// [beforeNavigate] runs before a link opens its page, so whatever sits over
-/// the app (Now Playing, the queue sheet) closes first. Only the menu passes
-/// it (its own, with [menuBelow]); a straight open ([openSongInfo]) has none.
+/// the app (Now Playing, the queue sheet) closes first: the menu passes its
+/// own (with [menuBelow]), a straight open the caller's, which the ⋮ inside
+/// runs after closing the info. [group] scrolls the page to that group.
 Future<void> showSongInfo(
   BuildContext context,
   TrackInfo info, {
@@ -72,6 +79,7 @@ Future<void> showSongInfo(
   bool menuBelow = false,
   bool viaKeyboard = false,
   VoidCallback? beforeNavigate,
+  String? group,
 }) async {
   if (_openRoute?.isActive ?? false) return;
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -100,7 +108,8 @@ Future<void> showSongInfo(
     closeTooltip: l10n.libraryInfoClose,
     backTooltip: l10n.libraryMenuBack,
     onRoute: (route) => infoRoute = _openRoute = route,
-    builder: (_) => SongInfoView(info: info, onOpen: openLocation),
+    builder: (_) =>
+        SongInfoView(info: info, onOpen: openLocation, group: group),
     boxHeader: (_) => SongInfoBoxHeader(info: info),
     actions: [
       SongInfoEyeButton(id: info.id),
@@ -114,7 +123,10 @@ Future<void> showSongInfo(
               playlistGroup: playlistGroup,
               favoriteRow: favoriteRow,
               headerCloses: true,
-              beforeNavigate: closeInfo,
+              beforeNavigate: () {
+                closeInfo();
+                beforeNavigate?.call();
+              },
             ),
           ),
         ),

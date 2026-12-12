@@ -17,7 +17,10 @@ class NowPlayingCoverBox extends StatelessWidget {
 
   /// The cover never shrinks below this to make room (the page scrolls
   /// instead), unless the width allows less.
-  static const double minSide = 200;
+  static const double minSide = 184;
+
+  /// The lyric line stands under the cover only where the cover keeps this.
+  static const double lineMinSide = 200;
 
   /// Widest cover.
   static const double maxSide = 420;
@@ -31,11 +34,12 @@ class NowPlayingCoverBox extends StatelessWidget {
 
   /// Side of the cover in a column [width] wide when at most [heightBudget]
   /// dp of height are left for it: between [minSide] and [sideFor], following
-  /// the budget. A null budget gives [sideFor].
+  /// the budget, down to a whole dp, so a page that just fits has no hair to
+  /// scroll. A null budget gives [sideFor].
   static double sideWithin(double width, double? heightBudget) {
     final cap = sideFor(width);
     if (heightBudget == null) return cap;
-    return heightBudget.clamp(math.min(minSide, cap), cap).toDouble();
+    return heightBudget.clamp(math.min(minSide, cap), cap).floorToDouble();
   }
 
   /// Height left for the cover, or null for no limit: the cover takes what it

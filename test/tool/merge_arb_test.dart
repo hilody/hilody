@@ -64,8 +64,8 @@ void main() {
   test('a key outside its part prefix fails', () {
     final dir = _l10n({
       ..._okParts,
-      'scan_en': '{"playbackCover": "x"}',
-      'scan_vi': '{"playbackCover": "x"}',
+      'scan_en': '{"libraryExample": "x"}',
+      'scan_vi': '{"libraryExample": "x"}',
     });
     expect(
       () => mergeArbParts(dir),

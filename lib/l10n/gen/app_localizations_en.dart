@@ -592,9 +592,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanFolderPickerStorage => 'Storage';
 
   @override
-  String get playbackCover => 'Cover art';
-
-  @override
   String get playbackNavQueue => 'Queue';
 
   @override
@@ -608,6 +605,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackLoadingText => 'Loading…';
+
+  @override
+  String get playbackOpenSongInfo => 'Open song info';
 
   @override
   String get playbackRowLoading => 'loading';
@@ -849,12 +849,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackRowPlayNext => 'Play next';
 
   @override
-  String get playbackGoAlbum => 'Go to album';
-
-  @override
-  String get playbackGoArtist => 'Go to artist';
-
-  @override
   String get playbackAskAi => 'Ask AI';
 
   @override
@@ -876,6 +870,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackAddToPlaylist => 'Add to playlist';
 
   @override
+  String get playbackPlaylistCaption => 'Playlist';
+
+  @override
+  String playbackQueuePosition(int index, int total) {
+    return 'Queue, song $index of $total';
+  }
+
+  @override
   String get playbackLyricsSource => 'Lyrics source';
 
   @override
@@ -883,24 +885,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackVisualEffects => 'Visual effects';
-
-  @override
-  String get playbackTrackInfo => 'Track info';
-
-  @override
-  String playbackInfoPlays(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString plays',
-      one: '1 play',
-    );
-    return '$_temp0';
-  }
 
   @override
   String playbackInfoSampleRate(String khz) {
@@ -6119,21 +6103,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsLabelShortLrc => 'LRC file';
 
   @override
-  String get lyricsLabelShortOff => 'Off';
-
-  @override
   String get lyricsPlainNote =>
       'Plain lyrics, no time marks: they do not scroll by themselves.';
 
   @override
-  String get lyricsNoneTitle => 'No lyrics';
-
-  @override
   String get lyricsNoneMessage =>
       'No lyrics in the file or in an .lrc file next to the song.';
-
-  @override
-  String get lyricsOffTitle => 'Lyrics are off for this song';
 
   @override
   String get lyricsOffMessageDesktop =>
@@ -6158,18 +6133,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsGapLabel => 'Instrumental break';
 
   @override
-  String get lyricsCardNone => 'No lyrics for this song';
-
-  @override
-  String get lyricsCardOff => 'Lyrics are off for this song';
-
-  @override
   String get lyricsCardOpenHint => 'Open the lyrics screen';
 
   @override
   String lyricsCardLabel(String title, String source) {
     return '$title · $source';
   }
+
+  @override
+  String get lyricsStatePlain => 'Lyrics don’t follow the song';
+
+  @override
+  String get lyricsStatePlainAction => 'Show all';
+
+  @override
+  String get lyricsStateNotFound => 'Searched, no lyrics found';
+
+  @override
+  String get lyricsStateFindMore => 'Search more';
+
+  @override
+  String get lyricsStateAllOff => 'Lyrics sources are off';
+
+  @override
+  String get lyricsStateNoneLocal => 'No lyrics on this device';
+
+  @override
+  String get lyricsStateSearchOnline => 'Search online';
+
+  @override
+  String get lyricsStateNone => 'No lyrics';
+
+  @override
+  String get lyricsStateNetwork => 'Network error while searching';
+
+  @override
+  String get lyricsStateNoAnswer => 'Lyrics sources didn’t answer';
+
+  @override
+  String get lyricsStateRetry => 'Try again';
+
+  @override
+  String get lyricsStateNeedsConfig => 'Lyrics sources need setup';
+
+  @override
+  String get lyricsStateOpenSettings => 'Open settings';
+
+  @override
+  String get lyricsStatePaused => 'Lyrics sources are busy';
+
+  @override
+  String lyricsStatePausedUntil(String title, String time) {
+    return '$title · retry at $time';
+  }
+
+  @override
+  String get lyricsStateNoSource => 'No online lyrics source yet';
+
+  @override
+  String get lyricsStateInstall => 'Install';
+
+  @override
+  String get lyricsStateInstrumental => 'Instrumental song';
+
+  @override
+  String get lyricsStateNotInstrumental => 'Not instrumental?';
+
+  @override
+  String get lyricsStateOff => 'Lyrics are off for this song';
+
+  @override
+  String get lyricsStateTurnOn => 'Turn on';
+
+  @override
+  String get lyricsToastTurnedOn => 'Lyrics turned on for this song';
 
   @override
   String get lyricsForTrackTitle => 'Lyrics for this song';
@@ -6435,9 +6472,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsFindManually => 'Search manually…';
 
   @override
-  String get lyricsNotFoundTitle => 'Lyrics not found';
-
-  @override
   String lyricsNotFoundAsked(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6478,10 +6512,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The lyrics source says this song is instrumental.';
 
   @override
-  String get lyricsInstrumentalFindOnline => 'Not right? Find lyrics online…';
-
-  @override
-  String get lyricsFailedTitle => 'Couldn’t find lyrics';
+  String get lyricsInstrumentalFindOnline =>
+      'Not instrumental? Find lyrics online…';
 
   @override
   String lyricsFailNetwork(int count) {
@@ -6511,9 +6543,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lyricsPausedTitle => 'Lyrics sources are paused';
-
-  @override
   String lyricsPausedMessage(String time) {
     return 'The lyrics sources are paused until $time: the server reported too many requests. Hilody searches again then.';
   }
@@ -6537,16 +6566,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsLabelPaused => 'Lyrics sources paused';
-
-  @override
-  String lyricsCardFailedRetry(String time) {
-    return 'Couldn’t find lyrics · trying again at $time';
-  }
-
-  @override
-  String lyricsCardPaused(String time) {
-    return 'Lyrics sources paused until $time';
-  }
 
   @override
   String get lyricsChoiceOnline => 'Online lyrics';

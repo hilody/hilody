@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../../../../library/ui/info/open_song_info.dart';
+import '../../../../lyrics/state/translation/translation_settings.dart';
 import '../../../../lyrics/ui/lyrics_card.dart';
+import '../../../../lyrics/ui/now_playing_lyric_line.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
@@ -27,13 +30,12 @@ import 'now_playing_controls.dart';
 import 'now_playing_header.dart';
 import 'queue_strip.dart'
     show nowPlayingArtistLineHeight, nowPlayingTitleLineHeight;
-import 'track_info_card.dart';
 import 'now_playing_text_styles.dart';
 
 /// Pull of the header, in dp, past which letting go closes the page.
 const double nowPlayingCloseDistance = 120;
 
-/// Gaps of the block between the cover and the lyrics card, named once so the
+/// Gaps of the block from the title to the button row, named once so the
 /// column and the height reserved for the cover read the same numbers.
 const double _titleSeekGap = KSpace.x2;
 const double _controlsButtonsGap = KSpace.x5;
@@ -54,9 +56,11 @@ double _reservedBelow(BuildContext context) =>
     _controlsButtonsGap +
     nowPlayingButtonRowHeight;
 
-/// The mobile Now Playing page: header, cover, title, seek, controls, button
-/// row, lyrics card and info card, on the cover's tint. It is one scrolling
-/// column; it never watches the whole now-playing value, only narrow selects.
+/// The mobile Now Playing page: header, cover, the line being sung, title,
+/// seek, controls and button row, on the cover's tint. Where the line has no
+/// room the lyrics card stands under the buttons instead and the page scrolls
+/// ([NowPlayingScrollPage] decides). It never watches the whole now-playing
+/// value, only narrow selects.
 class MobileNowPlaying extends ConsumerStatefulWidget {
   const MobileNowPlaying({
     super.key,
@@ -71,7 +75,7 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
   /// The Queue button; null leaves it inert.
   final VoidCallback? onQueue;
 
-  /// The lyrics card: opens the lyrics screen; null leaves it inert.
+  /// The lyric line or card: opens the lyrics screen; null leaves it inert.
   final VoidCallback? onOpenLyrics;
 
   /// The pieces that fly to the queue strip.
@@ -111,14 +115,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
-    final infoState = trackId == null
+    final info = trackId == null
         ? null
-        : ref.watch(trackInfoProvider(trackId));
-    final info = infoState?.value;
-    // Loading only until the first value or error: a track whose row is gone
-    // (null) or whose read failed shows empty lines, not a skeleton forever.
-    final infoLoading =
-        infoState != null && !infoState.hasValue && !infoState.hasError;
+        : ref.watch(trackInfoProvider(trackId)).value;
     final cover = ref.watch(playingCoverColorsProvider);
     return CoverTintBackground(
       palette: cover.palette,
@@ -129,6 +128,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
             Transform.translate(offset: Offset(0, _pull.value), child: child),
         child: Scaffold(
           backgroundColor: Colors.transparent,
+          // The page has no text field; a keyboard of a dialog over it must
+          // not resize it (the cover would shrink and the line turn into the
+          // card behind the scrim).
+          resizeToAvoidBottomInset: false,
           body: SafeArea(
             child: Column(
               children: [
@@ -153,6 +156,18 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     reservedBelow: _reservedBelow(context),
                     cover: (context, budget) =>
                         _Cover(flight: widget.flight, heightBudget: budget),
+                    lineHeight: NowPlayingLyricLine.heightFor(
+                      context,
+                      ref.watch(translationSizeProvider),
+                    ),
+                    line: _Padded(
+                      child: NowPlayingLyricLine(
+                        onOpenLyrics: widget.onOpenLyrics,
+                      ),
+                    ),
+                    card: _Padded(
+                      child: LyricsCard(onOpen: widget.onOpenLyrics),
+                    ),
                     below: _Padded(
                       child: Column(
                         children: [
@@ -160,6 +175,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             flight: widget.flight,
                             title: info?.title ?? '',
                             artist: info?.artist,
+                            album: info?.album,
                             trackId: trackId,
                           ),
                           const SizedBox(height: _titleSeekGap),
@@ -171,6 +187,19 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             height: _seekControlsHeight(context),
                             child: NowPlayingSeekControls(
                               discSize: nowPlayingControlsHeight,
+                              // Always given: this page has no play strip,
+                              // not even while a new song's info loads.
+                              onFormat: () {
+                                if (info == null) return;
+                                unawaited(
+                                  openSongInfo(
+                                    context,
+                                    info,
+                                    group: 'audio',
+                                    beforeNavigate: widget.onClose,
+                                  ),
+                                );
+                              },
                               controls: NowPlayingControls(
                                 flight: widget.flight,
                               ),
@@ -178,11 +207,6 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                           ),
                           const SizedBox(height: _controlsButtonsGap),
                           NowPlayingButtonRow(onQueue: widget.onQueue),
-                          const SizedBox(height: KSpace.x5),
-                          LyricsCard(onOpen: widget.onOpenLyrics),
-                          const SizedBox(height: KSpace.x3),
-                          TrackInfoCard(info: info, loading: infoLoading),
-                          const SizedBox(height: KSpace.x6),
                         ],
                       ),
                     ),
@@ -243,6 +267,7 @@ class _Cover extends ConsumerWidget {
           ((wraps && (length ?? 0) > 1) || index < (length ?? 0) - 1),
       onPrevious: () => ref.read(playerControllerProvider).previous(),
       onNext: () => ref.read(playerControllerProvider).next(),
+      heightBudget: heightBudget,
       child: NowPlayingCoverBox(
         heightBudget: heightBudget,
         builder: (context, side) => FlightPieceHost(
@@ -264,16 +289,19 @@ class _TitleRow extends StatelessWidget {
     required this.flight,
     required this.title,
     required this.artist,
+    required this.album,
     required this.trackId,
   });
 
-  /// The text flies to the queue strip from here; the ♥ hides with it.
+  /// The text flies to the queue strip from here; the album and the ♥ hide
+  /// with it.
   final FlightSource flight;
   final String title;
   final String? artist;
+  final String? album;
   final TrackId? trackId;
 
-  /// Height of the two reserved lines at the current text scale.
+  /// Height of the three reserved lines at the current text scale.
   static double heightFor(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
@@ -284,7 +312,8 @@ class _TitleRow extends StatelessWidget {
         _lineExtent(
           scaler,
           coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-        );
+        ) +
+        _lineExtent(scaler, coverAlbumStyle(text));
   }
 
   @override
@@ -298,63 +327,96 @@ class _TitleRow extends StatelessWidget {
       height: nowPlayingArtistLineHeight,
       color: scheme.onSurfaceVariant,
     );
-    // Always two lines high at the current text scale: a song without an
-    // artist keeps an empty second line, and the ♥ never sets the height, so
-    // the seek bar below never moves between songs.
+    final albumStyle = coverAlbumStyle(text)
+        ?.copyWith(color: scheme.onSurfaceVariant);
+    // Always three lines high at the current text scale: a song without an
+    // artist or an album keeps its empty line, and the ♥ never sets the
+    // height, so the seek bar below never moves between songs.
     final titleExtent = _lineExtent(scaler, titleStyle);
     final artistExtent = _lineExtent(scaler, artistStyle);
+    final albumExtent = _lineExtent(scaler, albumStyle);
     final a = artist;
+    final al = album;
     return SizedBox(
-      height: titleExtent + artistExtent,
+      height: titleExtent + artistExtent + albumExtent,
       child: Row(
         children: [
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.topStart,
-              // The flight's text piece covers only the lines drawn (the
-              // title, plus the artist when there is one): the flying text
-              // centres what it draws in this rect, so it starts and ends
-              // exactly on the title. The empty artist slot stays outside.
-              child: FlightPieceHost(
-                source: flight,
-                piece: FlightPiece.text,
-                child: _RouteSettled(
-                  builder: (context, settled) => ValueListenableBuilder<bool>(
-                    valueListenable: flight.hidden,
-                    builder: (context, hidden, _) {
-                      final active = settled && !hidden;
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _OneLine(
-                            text: title,
-                            style: titleStyle,
-                            height: titleExtent,
-                            active: active,
+              child: _RouteSettled(
+                builder: (context, settled) => ValueListenableBuilder<bool>(
+                  valueListenable: flight.hidden,
+                  builder: (context, hidden, _) {
+                    final active = settled && !hidden;
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // The flight's text piece covers only the lines drawn
+                        // (the title, plus the artist when there is one): the
+                        // flying text centres what it draws in this rect, so
+                        // it starts and ends exactly on the title. The empty
+                        // artist slot and the album stay outside.
+                        FlightPieceHost(
+                          source: flight,
+                          piece: FlightPiece.text,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _OneLine(
+                                text: title,
+                                style: titleStyle,
+                                height: titleExtent,
+                                active: active,
+                              ),
+                              if (a != null)
+                                _OneLine(
+                                  text: a,
+                                  style: artistStyle,
+                                  height: artistExtent,
+                                  active: active,
+                                ),
+                            ],
                           ),
-                          if (a != null)
-                            _OneLine(
-                              text: a,
-                              style: artistStyle,
-                              height: artistExtent,
-                              active: active,
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+                        ),
+                        if (a == null) SizedBox(height: artistExtent),
+                        // Gone while the text flies, as the ♥ is.
+                        Opacity(
+                          opacity: hidden ? 0 : 1,
+                          child: al == null
+                              ? SizedBox(height: albumExtent)
+                              : _OneLine(
+                                  text: al,
+                                  style: albumStyle,
+                                  height: albumExtent,
+                                  active: active,
+                                ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
           ),
           if (trackId != null)
-            // Hidden with the text while the queue sheet flies it, as before.
-            ValueListenableBuilder<bool>(
-              valueListenable: flight.hidden,
-              builder: (context, hidden, child) =>
-                  Opacity(opacity: hidden ? 0 : 1, child: child),
-              child: FavoriteButton(trackId: trackId!, iconSize: KIconSize.lg),
+            // Beside the artist and album lines, hidden with the text while
+            // the queue sheet flies it. It never sets the height.
+            Padding(
+              padding: EdgeInsets.only(top: titleExtent),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: flight.hidden,
+                builder: (context, hidden, child) =>
+                    Opacity(opacity: hidden ? 0 : 1, child: child),
+                child: Align(
+                  child: FavoriteButton(
+                    trackId: trackId!,
+                    iconSize: KIconSize.lg,
+                  ),
+                ),
+              ),
             ),
         ],
       ),

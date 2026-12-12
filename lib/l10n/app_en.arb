@@ -307,12 +307,12 @@
     }
   },
   "scanFolderPickerStorage": "Storage",
-  "playbackCover": "Cover art",
   "playbackNavQueue": "Queue",
   "playbackPlay": "Play",
   "playbackPause": "Pause",
   "playbackPauseLoading": "Pause, loading",
   "playbackLoadingText": "Loading…",
+  "playbackOpenSongInfo": "Open song info",
   "playbackRowLoading": "loading",
   "playbackAnnounceLoading": "Loading {title}",
   "@playbackAnnounceLoading": {
@@ -472,8 +472,6 @@
   "playbackUndo": "Undo",
   "playbackRowPlay": "Play this track",
   "playbackRowPlayNext": "Play next",
-  "playbackGoAlbum": "Go to album",
-  "playbackGoArtist": "Go to artist",
   "playbackAskAi": "Ask AI",
   "playbackSound": "Sound",
   "playbackRemoveFromQueue": "Remove from queue",
@@ -481,19 +479,21 @@
   "playbackPickArtist": "Choose an artist",
   "playbackLyricsCard": "Lyrics",
   "playbackAddToPlaylist": "Add to playlist",
-  "playbackLyricsSource": "Lyrics source",
-  "playbackTranslateLyrics": "Translate lyrics…",
-  "playbackVisualEffects": "Visual effects",
-  "playbackTrackInfo": "Track info",
-  "playbackInfoPlays": "{count, plural, one{1 play} other{{count} plays}}",
-  "@playbackInfoPlays": {
+  "playbackPlaylistCaption": "Playlist",
+  "playbackQueuePosition": "Queue, song {index} of {total}",
+  "@playbackQueuePosition": {
     "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   },
+  "playbackLyricsSource": "Lyrics source",
+  "playbackTranslateLyrics": "Translate lyrics…",
+  "playbackVisualEffects": "Visual effects",
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {
@@ -4194,11 +4194,8 @@
   "lyricsLabelNone": "No lyrics",
   "lyricsLabelShortTag": "In tag",
   "lyricsLabelShortLrc": "LRC file",
-  "lyricsLabelShortOff": "Off",
   "lyricsPlainNote": "Plain lyrics, no time marks: they do not scroll by themselves.",
-  "lyricsNoneTitle": "No lyrics",
   "lyricsNoneMessage": "No lyrics in the file or in an .lrc file next to the song.",
-  "lyricsOffTitle": "Lyrics are off for this song",
   "lyricsOffMessageDesktop": "Right-click the lyrics button to turn them back on.",
   "lyricsOffMessageMobile": "You chose “Don’t show lyrics” in Lyrics for this song.",
   "lyricsOffOpenChoice": "Lyrics for this song",
@@ -4212,8 +4209,6 @@
     }
   },
   "lyricsGapLabel": "Instrumental break",
-  "lyricsCardNone": "No lyrics for this song",
-  "lyricsCardOff": "Lyrics are off for this song",
   "lyricsCardOpenHint": "Open the lyrics screen",
   "lyricsCardLabel": "{title} · {source}",
   "@lyricsCardLabel": {
@@ -4226,6 +4221,38 @@
       }
     }
   },
+  "lyricsStatePlain": "Lyrics don’t follow the song",
+  "lyricsStatePlainAction": "Show all",
+  "lyricsStateNotFound": "Searched, no lyrics found",
+  "lyricsStateFindMore": "Search more",
+  "lyricsStateAllOff": "Lyrics sources are off",
+  "lyricsStateNoneLocal": "No lyrics on this device",
+  "lyricsStateSearchOnline": "Search online",
+  "lyricsStateNone": "No lyrics",
+  "lyricsStateNetwork": "Network error while searching",
+  "lyricsStateNoAnswer": "Lyrics sources didn’t answer",
+  "lyricsStateRetry": "Try again",
+  "lyricsStateNeedsConfig": "Lyrics sources need setup",
+  "lyricsStateOpenSettings": "Open settings",
+  "lyricsStatePaused": "Lyrics sources are busy",
+  "lyricsStatePausedUntil": "{title} · retry at {time}",
+  "@lyricsStatePausedUntil": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStateNoSource": "No online lyrics source yet",
+  "lyricsStateInstall": "Install",
+  "lyricsStateInstrumental": "Instrumental song",
+  "lyricsStateNotInstrumental": "Not instrumental?",
+  "lyricsStateOff": "Lyrics are off for this song",
+  "lyricsStateTurnOn": "Turn on",
+  "lyricsToastTurnedOn": "Lyrics turned on for this song",
   "lyricsForTrackTitle": "Lyrics for this song",
   "lyricsModalClose": "Close",
   "lyricsModalNoneOnDevice": "No lyrics on this device",
@@ -4332,7 +4359,6 @@
   },
   "lyricsNoneAutoOffMessage": "No lyrics in the file or in an .lrc file next to the song. Automatic search is off.",
   "lyricsFindManually": "Search manually…",
-  "lyricsNotFoundTitle": "Lyrics not found",
   "lyricsNotFoundAsked": "Searched {count, plural, =1{1 enabled source} other{{count} enabled sources}}.",
   "@lyricsNotFoundAsked": {
     "placeholders": {
@@ -4354,8 +4380,7 @@
   "lyricsAddSource": "Add an online lyrics source",
   "lyricsInstrumentalTitle": "Instrumental",
   "lyricsInstrumentalMessage": "The lyrics source says this song is instrumental.",
-  "lyricsInstrumentalFindOnline": "Not right? Find lyrics online…",
-  "lyricsFailedTitle": "Couldn’t find lyrics",
+  "lyricsInstrumentalFindOnline": "Not instrumental? Find lyrics online…",
   "lyricsFailNetwork": "Network error searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
   "@lyricsFailNetwork": {
     "placeholders": {
@@ -4385,7 +4410,6 @@
       }
     }
   },
-  "lyricsPausedTitle": "Lyrics sources are paused",
   "lyricsPausedMessage": "The lyrics sources are paused until {time}: the server reported too many requests. Hilody searches again then.",
   "@lyricsPausedMessage": {
     "placeholders": {
@@ -4410,22 +4434,6 @@
   "lyricsLabelSearching": "Searching…",
   "lyricsLabelFailed": "Couldn’t find lyrics",
   "lyricsLabelPaused": "Lyrics sources paused",
-  "lyricsCardFailedRetry": "Couldn’t find lyrics · trying again at {time}",
-  "@lyricsCardFailedRetry": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsCardPaused": "Lyrics sources paused until {time}",
-  "@lyricsCardPaused": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsChoiceOnline": "Online lyrics",
   "lyricsOnlineAuto": "found automatically",
   "lyricsOnlineRemoved": "plugin removed",

@@ -44,7 +44,10 @@ void main() {
                 budget = b;
                 return const SizedBox(height: 100);
               },
+              lineHeight: 60,
+              line: const SizedBox(),
               below: const SizedBox(height: 50),
+              card: const SizedBox(),
             ),
           ),
         ),
@@ -55,6 +58,11 @@ void main() {
     expect(NowPlayingCoverBox.sideWithin(360, 100), NowPlayingCoverBox.minSide);
     expect(NowPlayingCoverBox.sideWithin(360, 1000), 296);
     expect(NowPlayingCoverBox.sideWithin(360, 250), 250);
+    // Down to a whole dp.
+    expect(NowPlayingCoverBox.sideWithin(360, 250.9), 250);
+    expect(NowPlayingCoverBox.sideWithin(375.5, 1000), 311);
+    // A window narrower than the smallest cover.
+    expect(NowPlayingCoverBox.sideWithin(200, 100), 136);
   });
 
   testWidgets('a scale outside (0, 1] is refused', (tester) async {

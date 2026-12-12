@@ -191,16 +191,37 @@ void main() {
     expect(find.text('LRC file'), findsOneWidget);
   });
 
-  for (final (lyrics, text) in [
-    (const LyricsNone(), 'No lyrics for this song'),
-    (const LyricsOff(null), 'Lyrics are off for this song'),
+  testWidgets('plain: a row under the lines says they do not follow the '
+      'song', (tester) async {
+    final host = LyricsUiHost(lyrics: LyricsShown(plainLyrics(8)));
+    await host.pump(tester, _card());
+    expect(find.text('Lyrics don’t follow the song'), findsOneWidget);
+    expect(find.text('Show all'), findsOneWidget);
+    expect(
+      _y(tester, 'Plain 2'),
+      lessThan(_y(tester, 'Lyrics don’t follow the song')),
+    );
+  });
+
+  for (final (lyrics, text, action) in [
+    (const LyricsNone(), 'No lyrics on this device', 'Search online'),
+    (const LyricsOff(null), 'Lyrics are off for this song', 'Turn on'),
   ]) {
-    testWidgets('${lyrics.runtimeType}: one status line', (tester) async {
+    testWidgets('${lyrics.runtimeType}: one row with its action', (
+      tester,
+    ) async {
       final host = LyricsUiHost(lyrics: lyrics);
       await host.pump(tester, _card());
       expect(find.text(text), findsOneWidget);
+      expect(find.text(action), findsOneWidget);
     });
   }
+
+  testWidgets('a state names no source in the header', (tester) async {
+    final host = LyricsUiHost(lyrics: const LyricsOff(null));
+    await host.pump(tester, _card());
+    expect(find.text('Off'), findsNothing);
+  });
 
   testWidgets('loading: only the title, no line of the last track', (
     tester,
@@ -209,6 +230,10 @@ void main() {
     await host.pump(tester, _card());
     expect(find.text('Lyrics'), findsOneWidget);
     expect(find.textContaining('No lyrics'), findsNothing);
+    final height = tester.getSize(find.byType(LyricsCard)).height;
+    host.setLyrics(const LyricsSearching(1));
+    await tester.pump();
+    expect(tester.getSize(find.byType(LyricsCard)).height, height);
   });
 
   testWidgets('the whole card is one button named by title and source', (

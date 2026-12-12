@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:kanaru/src/library/ui/menus/menu_page_presenter.dart'
+    show menuLoadLimit;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
@@ -36,6 +41,28 @@ Future<UiHost> _openMobileSheet(
   await menuLoads(tester, mustShow: menuOpens);
   return host;
 }
+
+Future<UiHost> _openMobilePage(
+  WidgetTester tester, {
+  List<Override> overrides = const [],
+}) async {
+  addTearDown(resetAddToPlaylistGuard);
+  final host = await pumpWithPlayer(
+    tester,
+    const Text('home'),
+    overrides: overrides,
+    routes: nowPlayingRoutes,
+    size: const Size(390, 900),
+  );
+  host.router!.push('/now-playing');
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await settleIo(tester);
+  return host;
+}
+
+// The fourth tile of the button row.
+Finder get _playlistTile => find.byType(KActionTile).at(3);
 
 Future<DesktopHost> _openDesktop(
   WidgetTester tester, {
@@ -106,6 +133,99 @@ void main() {
       expect(toast('This is no longer in your library.'), isTrue);
       await settle(tester);
       expect(find.text('New playlist…'), findsNothing);
+    });
+  });
+
+  group('mobile Playlist tile', () {
+    testWidgets('opens the picker over Now Playing; cancel returns', (
+      tester,
+    ) async {
+      final host = await _openMobilePage(tester);
+      expect(tester.widget<KActionTile>(_playlistTile).onPressed, isNotNull);
+      await tester.tap(_playlistTile);
+      await tester.pump();
+      await waitForPicker(tester);
+
+      expect(find.text('1 song · T0'), findsOneWidget);
+      expect(pickerReachable(), isTrue);
+
+      await cancelPicker(tester);
+      expect(find.text('New playlist…'), findsNothing);
+      expect(find.byType(NowPlayingPage), findsOneWidget);
+      expect(
+        host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
+        '/now-playing',
+      );
+    });
+
+    testWidgets('a song gone from the library: the toast, no picker', (
+      tester,
+    ) async {
+      await _openMobilePage(
+        tester,
+        overrides: [
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        ],
+      );
+      await tester.tap(_playlistTile);
+      await tester.pump();
+      await pumpFlowUntil(
+        tester,
+        () => toast('This is no longer in your library.'),
+      );
+      await settle(tester);
+      expect(find.text('New playlist…'), findsNothing);
+    });
+
+    testWidgets('a page left before the info arrives: nothing happens', (
+      tester,
+    ) async {
+      final info = Completer<TrackInfo?>();
+      final host = await _openMobilePage(
+        tester,
+        overrides: [
+          trackInfoProvider.overrideWith(
+            (ref, id) => Stream.fromFuture(info.future),
+          ),
+        ],
+      );
+      await tester.tap(_playlistTile);
+      await tester.pump();
+      host.router!.go('/');
+      await settle(tester);
+      expect(find.byType(NowPlayingPage), findsNothing);
+      info.complete(null);
+      await settle(tester);
+      // The read's wait ends at its limit; nobody is left to tell.
+      await tester.pump(menuLoadLimit);
+      expect(toast('This is no longer in your library.'), isFalse);
+      expect(find.text('New playlist…'), findsNothing);
+    });
+
+    testWidgets('a failed read says so, no picker', (tester) async {
+      await _openMobilePage(
+        tester,
+        overrides: [
+          trackInfoProvider.overrideWith(
+            (ref, id) => Stream.error(Exception('read failed')),
+          ),
+        ],
+      );
+      await tester.tap(_playlistTile);
+      await tester.pump();
+      // A database error is an Exception, which the provider would retry for
+      // about 38 s: the tap stops waiting at the menus' limit.
+      await pumpUntil(
+        tester,
+        () => toast('Could not read the song info'),
+        step: const Duration(milliseconds: 500),
+        maxFake: menuLoadLimit + const Duration(seconds: 2),
+        what: 'the failed-read toast',
+      );
+      await settle(tester);
+      expect(find.text('New playlist…'), findsNothing);
+      // Let the provider's own retries run out.
+      await tester.pump(const Duration(minutes: 1));
     });
   });
 

@@ -29,6 +29,9 @@ abstract final class KMotion {
   /// A cover picture (blurred card background) fading in over its surface.
   static const Duration coverFade = Duration(milliseconds: 300);
 
+  /// A line of text fading in where another one stood (the sung lyric line).
+  static const Duration lineFade = Duration(milliseconds: 200);
+
   /// Delay between consecutive items of a staggered entrance (`KFabMenu`).
   static const Duration stagger = Duration(milliseconds: 50);
 

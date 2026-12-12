@@ -1,10 +1,10 @@
 {
-  "playbackCover": "Ảnh bìa",
   "playbackNavQueue": "Hàng đợi",
   "playbackPlay": "Phát",
   "playbackPause": "Tạm dừng",
   "playbackPauseLoading": "Tạm dừng, đang tải",
   "playbackLoadingText": "Đang tải…",
+  "playbackOpenSongInfo": "Mở Thông tin bài",
   "playbackRowLoading": "đang tải",
   "playbackAnnounceLoading": "Đang tải {title}",
   "@playbackAnnounceLoading": {
@@ -164,8 +164,6 @@
   "playbackUndo": "Hoàn tác",
   "playbackRowPlay": "Phát bài này",
   "playbackRowPlayNext": "Phát tiếp theo",
-  "playbackGoAlbum": "Đến album",
-  "playbackGoArtist": "Đến nghệ sĩ",
   "playbackAskAi": "Hỏi AI",
   "playbackSound": "Âm thanh",
   "playbackRemoveFromQueue": "Bỏ khỏi hàng đợi",
@@ -173,19 +171,21 @@
   "playbackPickArtist": "Chọn nghệ sĩ",
   "playbackLyricsCard": "Lời bài hát",
   "playbackAddToPlaylist": "Thêm vào playlist",
-  "playbackLyricsSource": "Nguồn lời bài",
-  "playbackTranslateLyrics": "Dịch lời…",
-  "playbackVisualEffects": "Hiệu ứng hình ảnh",
-  "playbackTrackInfo": "Thông tin bài",
-  "playbackInfoPlays": "{count} lượt nghe",
-  "@playbackInfoPlays": {
+  "playbackPlaylistCaption": "Playlist",
+  "playbackQueuePosition": "Hàng đợi, bài {index} trên {total}",
+  "@playbackQueuePosition": {
     "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   },
+  "playbackLyricsSource": "Nguồn lời bài",
+  "playbackTranslateLyrics": "Dịch lời…",
+  "playbackVisualEffects": "Hiệu ứng hình ảnh",
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {

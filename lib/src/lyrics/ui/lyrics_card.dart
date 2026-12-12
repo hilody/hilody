@@ -1,8 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/lyrics_status.dart';
 import '../state/lyrics_settings.dart';
@@ -12,50 +13,74 @@ import 'online/online_source_of.dart';
 import 'online/plugin_avatar.dart';
 import 'lyrics_card_lines.dart';
 import 'lyrics_text_styles.dart';
-import 'lyrics_spinner.dart';
+import 'now_playing_lyric_state.dart';
+import 'now_playing_lyric_tap.dart';
 
 /// Widest the source (icon and name) may grow in the header; the title
 /// keeps the rest, so the open icon always ends at the right edge.
 const double _sourceMaxWidth = 160;
 
-/// A blank that still takes the height of a line.
-const String cardBlankLine = ' ';
-
 /// The lyrics card of the mobile Now Playing page: title, the source and an
 /// open icon on top, then three lines that follow the song (the one before
 /// and after dimmed, the current one strong), the first three lines of plain
-/// lyrics, or one status line. The whole card is one button that calls
-/// [onOpen] (null leaves it inert).
-class LyricsCard extends ConsumerWidget {
+/// lyrics over a row that says they do not follow the song, or the row of a
+/// state without lyrics. The whole card is one button: it does what the row
+/// offers, else it opens the lyrics screen ([onOpen]; null leaves the card
+/// inert). With nothing loaded it is no button.
+class LyricsCard extends ConsumerStatefulWidget {
   const LyricsCard({super.key, required this.onOpen});
 
   final VoidCallback? onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LyricsCard> createState() => _LyricsCardState();
+}
+
+class _LyricsCardState extends ConsumerState<LyricsCard> {
+  final _tap = LyricTap();
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final playing = ref.watch(playingLyricsProvider).lyrics;
-    final source = lyricsLabelOf(l10n, playing, short: true);
-    final online = onlineShownOf(playing);
-    final label = source.isEmpty
-        ? l10n.playbackLyricsCard
+    final playing = ref.watch(playingLyricsProvider);
+    final lyrics = playing.lyrics;
+    final state = NowPlayingLyricState.of(l10n, playing);
+    // The source is named only for lyrics that show: a state has none.
+    final shown = lyrics is LyricsShown;
+    final source = shown ? lyricsLabelOf(l10n, lyrics, short: true) : '';
+    final online = shown ? onlineShownOf(lyrics) : null;
+    // Lyrics without times show their source and still have an action.
+    final named = source.isEmpty
+        ? lyricStateLabel(l10n, state)
         : l10n.lyricsCardLabel(l10n.playbackLyricsCard, source);
+    final action = state.action;
+    final label = source.isEmpty || action == null ? named : '$named. $action';
+    final button = state.target != LyricTapTarget.none;
+    final open = widget.onOpen;
+    final onTap = open == null || !button
+        ? null
+        : () => unawaited(
+            _tap.run(context, ref, shown: playing, openLyrics: open),
+          );
     return Semantics(
       container: true,
-      button: true,
-      enabled: onOpen != null,
+      button: button,
+      enabled: button ? onTap != null : null,
       label: label,
-      onTapHint: l10n.lyricsCardOpenHint,
+      // An action is already in the name.
+      onTapHint: onTap == null || state.action != null
+          ? null
+          : l10n.lyricsCardOpenHint,
       excludeSemantics: true,
-      onTap: onOpen,
+      onTap: onTap,
       child: Material(
         color: scheme.surfaceContainerHigh,
         borderRadius: KRadius.lg,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onOpen,
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(KSpace.x4),
             child: Column(
@@ -109,7 +134,7 @@ class LyricsCard extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: KSpace.x2),
-                _CardBody(lyrics: playing),
+                _CardBody(lyrics: lyrics, state: state),
               ],
             ),
           ),
@@ -120,95 +145,39 @@ class LyricsCard extends ConsumerWidget {
 }
 
 class _CardBody extends ConsumerWidget {
-  const _CardBody({required this.lyrics});
+  const _CardBody({required this.lyrics, required this.state});
 
   final TrackLyrics lyrics;
+  final NowPlayingLyricState state;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
+    final shown = lyrics;
+    if (shown is! LyricsShown) return LyricStateRow(state);
+    final lines = shown.lyrics;
     final fontScale = ref.watch(lyricsFontScaleProvider).factor;
-    final align = ref.watch(lyricsAlignProvider);
-    final dim = ref.watch(lyricsDimProvider);
-    final textAlign = lyricsTextAlign(align);
-    String? status;
-    switch (lyrics) {
-      case LyricsShown(:final lyrics) when lyrics.synced:
-        return CardSyncedLines(
-          trackId: ref.watch(playingLyricsProvider.select((p) => p.trackId)),
-          lyrics: lyrics,
-          size: KLyricsMetrics.cardLineSize * fontScale,
-          dim: dim,
-          textAlign: textAlign,
-        );
-      case LyricsShown(:final lyrics):
-        final style = lyricsPlainStyle(
-          context,
-          size: KLyricsMetrics.cardPlainLineSize * fontScale,
-        ).copyWith(fontWeight: FontWeight.w500, height: 22 / 15);
-        final first = lyrics.lines
-            .where((line) => line.text.isNotEmpty)
-            .take(3)
-            .toList();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final line in first)
-              CardOneLine(text: line.text, style: style, textAlign: textAlign),
-          ],
-        );
-      case LyricsNone() || LyricsUnavailable() || LyricsNoSource():
-        status = l10n.lyricsCardNone;
-      case LyricsNotFound():
-        status = l10n.lyricsNotFoundTitle;
-      case LyricsInstrumental():
-        status = l10n.lyricsInstrumentalTitle;
-      case LyricsLookupFailed(:final retryAt):
-        status = retryAt == null
-            ? l10n.lyricsFailedTitle
-            : l10n.lyricsCardFailedRetry(timeOfDayText(retryAt));
-      case LyricsLookupPaused(:final until):
-        status = l10n.lyricsCardPaused(timeOfDayText(until));
-      case LyricsOff():
-        status = l10n.lyricsCardOff;
-      case LyricsSearching():
-        return _SearchingLine(text: l10n.lyricsSearchingTitle);
-      case LyricsLoading():
-        status = cardBlankLine;
+    final textAlign = lyricsTextAlign(ref.watch(lyricsAlignProvider));
+    if (lines.synced) {
+      return CardSyncedLines(
+        trackId: ref.watch(playingLyricsProvider.select((p) => p.trackId)),
+        lyrics: lines,
+        size: KLyricsMetrics.cardLineSize * fontScale,
+        dim: ref.watch(lyricsDimProvider),
+        textAlign: textAlign,
+      );
     }
-    return Text(
-      status,
-      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-    );
-  }
-}
-
-/// "Đang tìm lời…" with a small spinner (a still arc with animations off).
-class _SearchingLine extends StatelessWidget {
-  const _SearchingLine({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      spacing: KSpace.x2,
+    final style = lyricsPlainStyle(
+      context,
+      size: KLyricsMetrics.cardPlainLineSize * fontScale,
+    ).copyWith(fontWeight: FontWeight.w500, height: 22 / 15);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LyricsSpinner(
-          size: KIconSize.xs,
-          color: scheme.onSurfaceVariant,
-          label: AppLocalizations.of(context).lyricsSearchingTitle,
-        ),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
+        for (final line
+            in lines.lines.where((line) => line.text.isNotEmpty).take(3))
+          CardOneLine(text: line.text, style: style, textAlign: textAlign),
+        const SizedBox(height: KSpace.x2),
+        LyricStateRow(state),
       ],
     );
   }

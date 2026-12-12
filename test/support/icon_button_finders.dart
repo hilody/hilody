@@ -11,11 +11,11 @@ Finder byIconButton(String tooltip) => find.byWidgetPredicate(
   description: 'KIconButton "$tooltip"',
 );
 
-/// Finds a [KActionTile] (a tile of the Now Playing button row) by its
-/// tooltip text.
-Finder byActionTile(String tooltip) => find.byWidgetPredicate(
-  (widget) => widget is KActionTile && widget.tooltip == tooltip,
-  description: 'KActionTile "$tooltip"',
+/// Finds the queue tile of the Now Playing button row. Its tooltip names the
+/// song's place in the queue, so it is found by what it opens.
+Finder byQueueTile() => find.byWidgetPredicate(
+  (widget) => widget is KActionTile && widget.icon == KIcons.queueMusic,
+  description: 'KActionTile of the queue',
 );
 
 /// What a test needs to know of an icon button that can be either the light
