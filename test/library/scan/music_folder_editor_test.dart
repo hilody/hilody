@@ -446,22 +446,6 @@ void main() {
       },
     );
 
-    test('exclusion candidates are strictly inside a chosen folder, not '
-        'excluded', () async {
-      await editor.addFolder('/storage/emulated/0/Music', fromCatalog: true);
-      final f = await chosen('/storage/emulated/0/Music');
-      await editor.excludeFolder(
-        f,
-        '/storage/emulated/0/Music/Ringtones',
-        fromCatalog: true,
-      );
-      final paths = [
-        for (final c in await editor.exclusionCandidates(raw: catalog.folders))
-          c.path,
-      ];
-      expect(paths, ['/storage/emulated/0/Music/Rock']);
-    });
-
     test('a folder whose music is only in sub-folders is offered, with the '
         'subtree count', () async {
       catalog.folders = [
@@ -480,25 +464,6 @@ void main() {
       });
       // The volume itself is never offered.
       expect(offered.containsKey('/storage/emulated/0'), isFalse);
-    });
-
-    test('exclusion candidates include parents of listed folders, inside a '
-        'chosen folder only', () async {
-      catalog.folders = [
-        _f('/storage/emulated/0/Music/Artist/Album1', 3),
-        _f('/storage/emulated/0/Music/Artist/Album2', 2),
-        _f('/storage/emulated/0/Download', 5),
-      ];
-      await editor.addFolder('/storage/emulated/0/Music', fromCatalog: true);
-      final offered = {
-        for (final c in await editor.exclusionCandidates(raw: catalog.folders))
-          c.path: c.audioCount,
-      };
-      expect(offered['/storage/emulated/0/Music/Artist'], 5);
-      expect(
-        offered.keys.every((p) => p.startsWith('/storage/emulated/0/Music/')),
-        isTrue,
-      );
     });
 
     test('ancestors of 5000 folders are counted in one pass', () {

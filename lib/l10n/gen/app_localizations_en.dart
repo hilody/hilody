@@ -255,10 +255,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Folders with music that Android found. Music you just copied to the phone may not be here until Android rescans.';
 
   @override
-  String get scanSetupFolderPickerEmpty =>
-      'Every folder with music is already chosen.';
-
-  @override
   String get scanSetupFolderSheetLoading => 'Looking for folders with music…';
 
   @override
@@ -340,23 +336,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load the sub-folder list';
 
   @override
-  String get scanSetupSheetAdd => 'Add';
-
-  @override
-  String scanSetupSheetAddCount(int count) {
-    return 'Add $count';
-  }
-
-  @override
   String get scanSetupSheetCancel => 'Cancel';
-
-  @override
-  String get scanSetupSheetSelectAll => 'Select all';
-
-  @override
-  String scanSetupSheetSelectedCount(int count, int total) {
-    return '$count / $total folders';
-  }
 
   @override
   String get scanSetupExclusionsTitle => 'Excluded';
@@ -373,17 +353,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanSetupAddExclusionDialog => 'Add excluded folder…';
-
-  @override
-  String get scanSetupExclusionPickerTitle => 'Exclude folders';
-
-  @override
-  String get scanSetupExclusionPickerHint =>
-      'Sub-folders with music that Android has seen, inside the music folders you chose.';
-
-  @override
-  String get scanSetupExclusionPickerEmpty =>
-      'There are no sub-folders to exclude.';
 
   @override
   String scanSetupRefusedAlreadyChosen(String folder) {
@@ -521,6 +490,106 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanHomeRetry => 'Try again';
+
+  @override
+  String get scanFolderPickerExcludeTitle => 'Choose a folder to exclude';
+
+  @override
+  String get scanFolderPickerExcludeCaption =>
+      'Songs in the folder you choose and all its sub-folders will not show in the library. The files stay as they are.';
+
+  @override
+  String scanFolderPickerExcludeThis(String name) {
+    return 'Exclude “$name”';
+  }
+
+  @override
+  String get scanFolderPickerExcludeRoot => 'Exclude this folder';
+
+  @override
+  String get scanFolderPickerUseThis => 'Use this folder';
+
+  @override
+  String get scanFolderPickerAlreadyMusic => 'Already a music folder';
+
+  @override
+  String scanFolderPickerAlreadyMusicLine(int songs, int folders) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+    final intl.NumberFormat foldersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String foldersString = foldersNumberFormat.format(folders);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString folders',
+      one: '1 folder',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString folders',
+      one: '1 folder',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$_temp0 · $_temp1',
+      zero: '$_temp2',
+    );
+    String _temp4 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    String _temp5 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$_temp3',
+      zero: '$_temp4',
+    );
+    return 'Already a music folder · $_temp5';
+  }
+
+  @override
+  String get scanFolderPickerInsideMusic => 'Already inside a music folder';
+
+  @override
+  String scanFolderPickerContainsMusic(String name) {
+    return 'Contains the music folder “$name”';
+  }
+
+  @override
+  String get scanFolderPickerExcluded => 'Excluded';
+
+  @override
+  String get scanFolderPickerEmpty => 'No sub-folders.';
+
+  @override
+  String get scanFolderPickerLoading => 'Loading folders…';
+
+  @override
+  String get scanFolderPickerFailed => 'Could not load the folders';
+
+  @override
+  String get scanFolderPickerUpHint => 'Go to the parent folder';
+
+  @override
+  String scanFolderPickerLevelLabel(String title, String path) {
+    return '$title, in $path';
+  }
+
+  @override
+  String get scanFolderPickerStorage => 'Storage';
 
   @override
   String get playbackCover => 'Cover art';
@@ -4885,6 +4954,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSeekBarUnreadableNotUsable =>
       'This style cannot be used until the plugin can be read again.';
+
+  @override
+  String settingsLibraryExcludedRescanning(String name) {
+    return 'Excluded “$name” · rescanning';
+  }
+
+  @override
+  String settingsLibraryAddedRescanning(String name) {
+    return 'Added “$name” · rescanning';
+  }
+
+  @override
+  String get settingsLibraryExcludedUndo => 'Undo';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';

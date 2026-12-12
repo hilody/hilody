@@ -720,5 +720,22 @@
       }
     }
   },
-  "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được."
+  "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được.",
+  "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
+  "@settingsLibraryExcludedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryAddedRescanning": "Đã thêm “{name}” · đang quét lại",
+  "@settingsLibraryAddedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryExcludedUndo": "Hoàn tác"
 }

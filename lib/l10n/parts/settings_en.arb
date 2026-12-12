@@ -720,5 +720,22 @@
       }
     }
   },
-  "settingsSeekBarUnreadableNotUsable": "This style cannot be used until the plugin can be read again."
+  "settingsSeekBarUnreadableNotUsable": "This style cannot be used until the plugin can be read again.",
+  "settingsLibraryExcludedRescanning": "Excluded “{name}” · rescanning",
+  "@settingsLibraryExcludedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryAddedRescanning": "Added “{name}” · rescanning",
+  "@settingsLibraryAddedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryExcludedUndo": "Undo"
 }

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/data/scan/scan_folders.dart';
 import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
@@ -8,13 +7,14 @@ import 'package:kanaru/src/library/state/scan/media_index_refresh.dart';
 import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 import 'package:kanaru/src/platform/domain/media_permissions.dart';
 import 'package:kanaru/src/screens/first_run/ui/folder_sheet_states.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/first_run_host.dart';
 
 const _music = '/storage/emulated/0/Music';
 const _download = '/storage/emulated/0/Download';
+const _useThis = 'Use this folder';
+const _internalTitle = 'Internal storage';
 
 const _empty = AudioFoldersListed(<AudioFolderSummary>[]);
 const _failed = AudioFoldersFailed(AudioFoldersFailure.failed);
@@ -37,7 +37,6 @@ const _stillNoMusicTitle = 'Still no music found';
 const _listFailedTitle = 'Could not load the folder list';
 const _loadingText = 'Looking for folders with music…';
 const _scanning = 'Rescanning…';
-const _everyChosen = 'Every folder with music is already chosen.';
 const _rescanRow = "Can't see your folder? Rescan";
 const _tipShared =
     "• Music must be in shared storage (for example Music or Download), not "
@@ -114,11 +113,6 @@ Future<void> _finish(
   await frames(tester);
 }
 
-SemanticsNode _rowNode(WidgetTester tester, String title) =>
-    tester.getSemantics(
-      find.ancestor(of: find.text(title), matching: find.byType(SelectionRow)),
-    );
-
 /// Scrolls the sheet until [finder] is built and visible (at a large text
 /// scale a state can be taller than the sheet).
 Future<void> _see(WidgetTester tester, Finder finder) async {
@@ -142,13 +136,6 @@ Future<void> _see(WidgetTester tester, Finder finder) async {
     }
   }
 }
-
-void _expectChosen(WidgetTester tester, String title, {required bool chosen}) =>
-    expect(
-      _rowNode(tester, title),
-      isSemantics(hasCheckedState: true, isChecked: chosen),
-      reason: '$title chosen: $chosen',
-    );
 
 void _expectButton(
   WidgetTester tester,
@@ -223,7 +210,7 @@ void main() {
     });
   });
 
-  group('add sheet with no list yet', () {
+  group('add picker with no list yet', () {
     _test('opens at once and says it is looking while the read is '
         'pending', (tester) async {
       final catalog = _catalog(_listed, suggestion: null)
@@ -234,8 +221,9 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(find.text('Add music folders'), findsOneWidget);
       expect(find.text(_loadingText), findsOneWidget);
-      expect(find.text(_everyChosen), findsNothing);
       expect(find.text(_noMusicTitle), findsNothing);
+      // The primary button waits for a list.
+      expectPrimaryButton(tester, _useThis, enabled: false);
 
       catalog.readGate!.complete();
       await frames(tester);
@@ -243,23 +231,24 @@ void main() {
       expect(find.text('Download'), findsOneWidget);
     });
 
-    _test('an empty index says Android sees no music, offers Rescan, '
-        'never "every folder chosen"', (tester) async {
+    _test('an empty index says Android sees no music and offers Rescan', (
+      tester,
+    ) async {
       await _pump(tester, _catalog(_empty));
       await _open(tester);
 
       expect(find.text(_noMusicTitle), findsOneWidget);
-      expect(find.text(_everyChosen), findsNothing);
       _expectButton(tester, find.text('Rescan'), enabled: true);
       expect(find.text(_rescanRow), findsNothing);
+      expectPrimaryButton(tester, _useThis, enabled: false);
     });
 
     for (final outcome in [
       MediaIndexRefresh.done,
       MediaIndexRefresh.timedOut,
     ]) {
-      _test('Rescan then $outcome: banner, rows, Music preselected, '
-          'nothing written until Add', (tester) async {
+      _test('Rescan then $outcome: banner, the picker opens at Music, '
+          'nothing written until Use this folder', (tester) async {
         final catalog = _catalog(_empty);
         final h = await _pump(tester, catalog);
         await _open(tester);
@@ -273,28 +262,22 @@ void main() {
           findsOneWidget,
         );
         expect(catalog.refreshCalls, 1);
+        expectPrimaryButton(tester, _useThis, enabled: false);
 
         await _finish(tester, catalog, outcome, result: _listed);
         expect(find.text(_foundBanner), findsOneWidget);
         expect(find.text(_scanning), findsNothing);
         expect(find.text(_noMusicTitle), findsNothing);
-        expect(
-          find.text('Internal storage › Music · 10 songs'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Internal storage › Download · 18 songs'),
-          findsOneWidget,
-        );
-        _expectChosen(tester, 'Music', chosen: true);
-        _expectChosen(tester, 'Download', chosen: false);
-        expect(find.text('Add 1'), findsOneWidget);
-        // The picked rows are only suggestions until Add.
+        // Q6: it stands in Music, with its volume above; nothing is added.
+        expect(find.text('Music'), findsOneWidget);
+        expect(find.text(_internalTitle), findsOneWidget);
+        expect(find.text('No sub-folders.'), findsOneWidget);
+        expectPrimaryButton(tester, _useThis, enabled: true);
         expect(await liveScanFolders(h.db), isEmpty);
         expect(h.scanner.rescans, 1);
         expect(catalog.refreshCalls, 1);
 
-        await tester.tap(find.text('Add 1'));
+        await tester.tap(find.text(_useThis));
         await frames(tester);
         expect(find.byType(BottomSheet), findsNothing);
         expect([for (final f in await liveScanFolders(h.db)) f.root], [_music]);
@@ -337,7 +320,6 @@ void main() {
       expect(find.text(_listFailedTitle), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text(_noMusicTitle), findsNothing);
-      expect(find.text(_everyChosen), findsNothing);
       // A failed run never reads the index again nor asks for a scan.
       expect(catalog.audioFolderReads, readsBefore);
       expect(h.scanner.rescans, 0);
@@ -376,8 +358,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(_noMusicTitle), findsNothing);
-      expect(find.text(_everyChosen), findsNothing);
       _expectButton(tester, find.text('Try again'), enabled: true);
+      expectPrimaryButton(tester, _useThis, enabled: false);
 
       final reads = catalog.audioFolderReads;
       catalog.result = _listed;
@@ -392,17 +374,22 @@ void main() {
     });
   });
 
-  group('add sheet with a list', () {
-    _test('the trailing row starts one shared refresh, is off while it '
-        'runs, and a quick second tap joins it', (tester) async {
+  group('add picker with a list', () {
+    _test('the trailing row starts one shared refresh, the scanning state '
+        'stands in for the list, and a quick second tap joins it', (
+      tester,
+    ) async {
       final catalog = _catalog(_listed);
       final h = await _pump(tester, catalog);
       await _open(tester);
 
       expect(find.text('Download'), findsOneWidget);
+      expect(find.text('Music'), findsOneWidget);
       expect(find.textContaining('Rescanned'), findsNothing);
-      // No rescan was seen yet: Music is only a suggestion after one.
-      _expectChosen(tester, 'Music', chosen: false);
+      // No rescan was seen yet: Music is only offered after one, and the
+      // volume itself cannot be used.
+      expect(find.text(_internalTitle), findsOneWidget);
+      expectPrimaryButton(tester, _useThis, enabled: false);
       expect(
         tester.getSemantics(find.text(_rescanRow)),
         isSemantics(hasTapAction: true),
@@ -414,13 +401,10 @@ void main() {
       await tester.tap(find.text(_rescanRow));
       await frames(tester);
       expect(find.text(_scanning), findsOneWidget);
-      expect(find.text('Download'), findsOneWidget);
-      expect(
-        tester.getSemantics(find.text(_rescanRow)),
-        isSemantics(hasTapAction: false),
-      );
-      await tester.tap(find.text(_rescanRow));
-      await frames(tester);
+      // The scanning state replaces the rows and the rescan row.
+      expect(find.text('Download'), findsNothing);
+      expect(find.text(_rescanRow), findsNothing);
+      expectPrimaryButton(tester, _useThis, enabled: false);
       expect(catalog.refreshCalls, 1);
 
       gate.complete(MediaIndexRefresh.done);
@@ -433,13 +417,14 @@ void main() {
         tester.getSemantics(find.text(_rescanRow)),
         isSemantics(hasTapAction: true),
       );
-      _expectChosen(tester, 'Music', chosen: true);
+      // The picker moved to Music, enabled, nothing added.
+      expect(find.text('Music'), findsOneWidget);
+      expectPrimaryButton(tester, _useThis, enabled: true);
       expect(h.scanner.rescans, 1);
     });
 
-    _test('every folder chosen keeps its text and the trailing row', (
-      tester,
-    ) async {
+    _test('a chosen folder stays listed and enterable, says so, and the '
+        'rescan row stays at every level', (tester) async {
       final catalog = _catalog(
         const AudioFoldersListed([
           AudioFolderSummary(path: _music, audioCount: 10),
@@ -450,10 +435,17 @@ void main() {
       await tester.pumpAndSettle();
       await _open(tester);
 
-      expect(find.text(_everyChosen), findsOneWidget);
+      expect(find.text('Music'), findsOneWidget);
+      expect(find.text('Already a music folder · 10 songs'), findsOneWidget);
       expect(find.text(_rescanRow), findsOneWidget);
       expect(find.text(_noMusicTitle), findsNothing);
       expect(find.text(_stillNoMusicTitle), findsNothing);
+
+      await tester.tap(find.text('Music'));
+      await frames(tester);
+      expect(find.text('No sub-folders.'), findsOneWidget);
+      expect(find.text(_rescanRow), findsOneWidget);
+      expectPrimaryButton(tester, 'Already a music folder', enabled: false);
     });
 
     _test('a failed rescan keeps the list, shows an error banner and '
@@ -490,15 +482,15 @@ void main() {
       expect(find.text('Download'), findsOneWidget);
     });
 
-    _test('a result the sheet did not see is hidden on reopen, and '
-        'Music is not offered again', (tester) async {
+    _test('a result the sheet did not see is hidden on reopen, and the '
+        'picker does not move to Music', (tester) async {
       final catalog = _catalog(_empty);
       await _pump(tester, catalog);
       await _open(tester);
       await _startRescan(tester, catalog, 'Rescan');
       await _finish(tester, catalog, MediaIndexRefresh.done, result: _listed);
       expect(find.text(_foundBanner), findsOneWidget);
-      _expectChosen(tester, 'Music', chosen: true);
+      expectPrimaryButton(tester, _useThis, enabled: true);
 
       await tester.tap(find.text('Cancel'));
       await frames(tester);
@@ -508,60 +500,59 @@ void main() {
       expect(find.text('Download'), findsOneWidget);
       expect(find.textContaining('Rescanned'), findsNothing);
       expect(find.text(_scanning), findsNothing);
-      _expectChosen(tester, 'Music', chosen: false);
-      _expectButton(tester, find.text('Add'), enabled: false);
+      expect(find.text(_internalTitle), findsOneWidget);
+      expectPrimaryButton(tester, _useThis, enabled: false);
       expect(find.text(_rescanRow), findsOneWidget);
     });
 
-    _test('Music unticked by the user is not ticked again by a second '
-        'rescan', (tester) async {
+    _test('Music is offered once: a second rescan does not take the user '
+        'back to it', (tester) async {
       final catalog = _catalog(_listed);
       await _pump(tester, catalog);
       await _open(tester);
       await _startRescan(tester, catalog, _rescanRow);
       await _finish(tester, catalog, MediaIndexRefresh.done);
-      _expectChosen(tester, 'Music', chosen: true);
+      expectPrimaryButton(tester, _useThis, enabled: true);
 
+      // Up to the volume.
       await tester.tap(find.text('Music'));
       await frames(tester, 1);
-      _expectChosen(tester, 'Music', chosen: false);
-      _expectButton(tester, find.text('Add'), enabled: false);
+      expect(find.text('Download'), findsOneWidget);
+      expectPrimaryButton(tester, _useThis, enabled: false);
 
       await _startRescan(tester, catalog, _rescanRow);
       expect(catalog.refreshCalls, 2);
       await _finish(tester, catalog, MediaIndexRefresh.done);
       expect(find.text(_foundBanner), findsOneWidget);
-      _expectChosen(tester, 'Music', chosen: false);
-      _expectButton(tester, find.text('Add'), enabled: false);
+      expect(find.text('Download'), findsOneWidget);
+      expectPrimaryButton(tester, _useThis, enabled: false);
     });
 
-    _test('a pick survives a reload of the list and Add writes it', (
-      tester,
-    ) async {
+    _test('the level survives a reload of the list and Use this folder '
+        'writes it', (tester) async {
       final catalog = _catalog(_listed, suggestion: null);
       final h = await _pump(tester, catalog);
       await _open(tester);
       await tester.tap(find.text('Download'));
       await frames(tester, 1);
-      _expectChosen(tester, 'Download', chosen: true);
-      expect(find.text('Add 1'), findsOneWidget);
+      expectPrimaryButton(tester, _useThis, enabled: true);
 
-      // The list reloads: the rows stay, no loading note replaces them.
+      // The list reloads: the level stays, no loading note replaces it.
       final gate = catalog.readGate = Completer<void>();
       h.container.invalidate(audioFoldersProvider);
       await frames(tester);
       expect(find.text(_loadingText), findsNothing);
       expect(find.text('Download'), findsOneWidget);
-      _expectChosen(tester, 'Download', chosen: true);
+      expectPrimaryButton(tester, _useThis, enabled: true);
 
       gate.complete();
       await frames(tester);
-      _expectChosen(tester, 'Download', chosen: true);
-      _expectChosen(tester, 'Music', chosen: false);
-      expect(find.text('Add 1'), findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
+      expectPrimaryButton(tester, _useThis, enabled: true);
 
-      await tester.tap(find.text('Add 1'));
+      await tester.tap(find.text(_useThis));
       await frames(tester);
+      expect(find.byType(BottomSheet), findsNothing);
       expect(
         [for (final f in await liveScanFolders(h.db)) f.root],
         [_download],
@@ -569,7 +560,7 @@ void main() {
     });
   });
 
-  group('exclusion sheet', () {
+  group('exclusion picker', () {
     Future<FirstRunHarness> pumpExclusion(
       WidgetTester tester,
       FakeCatalog catalog,
@@ -580,14 +571,14 @@ void main() {
       return h;
     }
 
-    _test('loads with its own text, lists sub-folders and has no '
-        'Rescan', (tester) async {
+    _test('loads with its own text, opens in the only music folder, lists '
+        'sub-folders and has no Rescan', (tester) async {
       final catalog = _catalog(_withSubfolder);
       await pumpExclusion(tester, catalog);
       catalog.readGate = Completer<void>();
       await _open(tester, SheetHost.openExclude);
 
-      expect(find.text('Exclude folders'), findsOneWidget);
+      expect(find.text('Choose a folder to exclude'), findsOneWidget);
       expect(find.text('Looking for sub-folders…'), findsOneWidget);
       expect(find.text(_loadingText), findsNothing);
 
@@ -595,7 +586,10 @@ void main() {
       await frames(tester);
       expect(find.text('Looking for sub-folders…'), findsNothing);
       expect(find.text('Rock'), findsOneWidget);
+      expect(find.text('Music'), findsOneWidget);
       expect(find.textContaining('Rescan'), findsNothing);
+      // At the music folder itself nothing can be excluded.
+      expectPrimaryButton(tester, 'Exclude this folder', enabled: false);
     });
 
     _test('a failed read says so and Try again reads again', (tester) async {
@@ -631,10 +625,7 @@ void main() {
         await pumpExclusion(tester, catalog);
         await _open(tester, SheetHost.openExclude);
 
-        expect(
-          find.text('There are no sub-folders to exclude.'),
-          findsOneWidget,
-        );
+        expect(find.text('No sub-folders.'), findsOneWidget);
         expect(find.text(_noMusicTitle), findsNothing);
         expect(find.textContaining('Rescan'), findsNothing);
         expect(catalog.refreshCalls, 0);
@@ -673,8 +664,6 @@ void main() {
       await _finish(tester, catalog, MediaIndexRefresh.done, result: _listed);
       await _see(tester, find.text(_foundBanner));
       expect(find.text(_foundBanner), findsOneWidget);
-      await _see(tester, find.text('Download'));
-      expect(find.text('Download'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await _startRescan(tester, catalog, _rescanRow);

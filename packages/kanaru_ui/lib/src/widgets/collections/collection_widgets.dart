@@ -8,6 +8,16 @@ export 'k_collection_grid.dart';
 export 'k_color_tile.dart';
 export 'k_filter_field.dart';
 export 'k_folder_header.dart';
+export 'k_folder_picker.dart';
+export 'k_folder_picker_show.dart';
+export 'k_folder_picker_source.dart'
+    show
+        KFolderPickerSource,
+        KFolderCrumb,
+        KFolderLevel,
+        KFolderEntry,
+        KFolderPickerTexts,
+        kFolderPickerLabelName;
 export 'k_grid_card.dart';
 export 'k_grid_heading.dart';
 export 'k_list_sort_filter_bar.dart';

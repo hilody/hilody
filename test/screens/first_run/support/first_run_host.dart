@@ -176,11 +176,12 @@ List<Override> platformOverrides({
   required FakeCatalog catalog,
   required MediaPermissions permissions,
   required bool android,
+  List<StorageVolume>? volumes,
 }) => [
   localAudioCatalogProvider.overrideWithValue(catalog),
   mediaPermissionsProvider.overrideWithValue(permissions),
   storageVolumesProvider.overrideWithValue(
-    FakeVolumes(android ? [androidInternal] : [linuxHome]),
+    FakeVolumes(volumes ?? (android ? [androidInternal] : [linuxHome])),
   ),
   musicFolderEditorProvider.overrideWith(
     (ref) => MusicFolderEditor(
@@ -211,6 +212,7 @@ Future<FirstRunHarness> pumpFirstRun(
   MemorySettingsStore? settings,
   List<Override> overrides = const [],
   bool settle = true,
+  List<StorageVolume>? volumes,
   Widget child = const FirstRunPage(),
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -242,6 +244,7 @@ Future<FirstRunHarness> pumpFirstRun(
         catalog: fakeCatalog,
         permissions: fakePermissions,
         android: android,
+        volumes: volumes,
       ),
       ...overrides,
     ],
@@ -351,4 +354,16 @@ extension FirstRunFinders on WidgetTester {
 Finder switchOf(String title) => find.descendant(
   of: find.ancestor(of: find.text(title), matching: find.byType(KSwitchRow)),
   matching: find.byType(KSwitch),
+);
+
+/// The primary button of the open folder picker level: its label and
+/// whether it can be pressed (asserted through semantics).
+void expectPrimaryButton(
+  WidgetTester tester,
+  String label, {
+  required bool enabled,
+}) => expect(
+  tester.getSemantics(find.widgetWithText(FilledButton, label)),
+  isSemantics(isButton: true, isEnabled: enabled, hasTapAction: enabled),
+  reason: label,
 );

@@ -26,23 +26,6 @@ extension MusicFolderLists on MusicFolderEditor {
     ];
   }
 
-  /// Android: folders (with their ancestors, as above) strictly inside a
-  /// chosen folder that are not excluded nor inside an excluded one.
-  Future<List<AudioFolderSummary>> exclusionCandidates({
-    required List<AudioFolderSummary> raw,
-  }) async {
-    final roots = [
-      for (final f in await liveScanFolders(db)) normalizeRootPath(f.root),
-    ];
-    final excluded = await excludedPaths();
-    return [
-      for (final f in withAncestors(raw, volumes))
-        if (roots.any((r) => f.path != r && isPathInside(f.path, r)) &&
-            !excluded.any((e) => isPathInside(f.path, e)))
-          f,
-    ];
-  }
-
   /// Android: tracks the chosen folders hold, without the excluded parts, as
   /// the scan will keep them. Null where the platform cannot count before a
   /// scan (Linux) or when the index holds nothing ([raw] empty): "0" would

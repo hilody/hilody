@@ -29,17 +29,6 @@ String baseName(String path) {
   return name.isEmpty ? path : name;
 }
 
-/// [picked] without the paths that lie inside another picked path, parents
-/// first, so the result does not depend on the order the user tapped.
-List<String> topLevelPicks(Iterable<String> picked) {
-  final sorted = picked.toList()..sort((a, b) => a.length - b.length);
-  final kept = <String>[];
-  for (final path in sorted) {
-    if (!kept.any((k) => isPathInside(path, k))) kept.add(path);
-  }
-  return kept;
-}
-
 /// The message for a refused or failed add, or null when it worked.
 String? addRefusal(AppLocalizations l10n, String path, AddFolderResult r) {
   final folder = baseName(path);
@@ -76,18 +65,21 @@ String? excludeRefusal(
   ExcludeFolderResult.writeFailed => l10n.scanSetupWriteFailed,
 };
 
-/// Adds music folders the way the platform chooses them: the system folder
-/// dialog (Linux), a multi-select sheet of the folders MediaStore found
-/// (Android) or the one possible folder (iOS). Every refusal is a snackbar naming the folder. In
-/// [SetupMode.settings] a folder that was added starts a background rescan
-/// and says so.
+/// Adds a music folder the way the platform chooses it: the system folder
+/// dialog (Linux), the step-by-step picker over the folders MediaStore found
+/// (Android, one folder per opening) or the one possible folder (iOS). A
+/// refusal is a snackbar naming the folder. In [SetupMode.settings] a folder
+/// that was added starts a background rescan and says so (from the step
+/// picker the snackbar names the folder; there is no Undo for an add).
 Future<void> addMusicFolders(
   BuildContext context,
   WidgetRef ref, {
   SetupMode mode = SetupMode.firstRun,
 }) {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
   final editor = ref.read(musicFolderEditorProvider);
+  final scan = ref.read(libraryScanCommandsProvider);
   return _pickAndApply(
     context,
     ref,
@@ -98,19 +90,35 @@ Future<void> addMusicFolders(
       final result = await editor.addFolder(path, fromCatalog: fromCatalog);
       return (result is FolderAdded, addRefusal(l10n, path, result));
     },
+    // From the step picker the snackbar names the folder; the system dialog
+    // keeps the plain "rescanning" one.
+    settingsNotice: (paths, {required fromCatalog}) {
+      if (!fromCatalog) {
+        _noticeRescanning(scan, messenger, l10n);
+        return;
+      }
+      rescanInBackground(scan);
+      showAppSnackBarOn(
+        messenger,
+        l10n.settingsLibraryAddedRescanning(baseName(paths.last)),
+      );
+    },
   );
 }
 
-/// Excludes sub-folders of the chosen music folders, picked the same way. In
+/// Excludes a sub-folder of the chosen music folders, picked the same way. In
 /// [SetupMode.settings] an exclusion that was added starts a background
-/// rescan and says so.
+/// rescan and says so; from the Android picker the snackbar names the folder
+/// and offers Undo.
 Future<void> addExclusions(
   BuildContext context,
   WidgetRef ref, {
   SetupMode mode = SetupMode.firstRun,
 }) {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
   final editor = ref.read(musicFolderEditorProvider);
+  final scan = ref.read(libraryScanCommandsProvider);
   final folders = ref.read(musicFoldersProvider).value ?? const <MusicFolder>[];
   if (folders.isEmpty) return Future.value();
   return _pickAndApply(
@@ -131,14 +139,70 @@ Future<void> addExclusions(
         excludeRefusal(l10n, path, result),
       );
     },
+    settingsNotice: (paths, {required fromCatalog}) {
+      final target = fromCatalog ? _exclusionTarget(folders, paths.last) : null;
+      if (target == null) {
+        _noticeRescanning(scan, messenger, l10n);
+        return;
+      }
+      rescanInBackground(scan);
+      showAppSnackBarOn(
+        messenger,
+        l10n.settingsLibraryExcludedRescanning(baseName(paths.last)),
+        actionLabel: l10n.settingsLibraryExcludedUndo,
+        onAction: () async {
+          final ok = await editor.includeFolder(target.owner, target.key);
+          if (!ok) showAppSnackBarOn(messenger, l10n.scanSetupWriteFailed);
+        },
+      );
+    },
   );
 }
 
-/// Picks folders (a sheet of the MediaStore folders or the system dialog),
-/// hands each to [apply] and shows its refusal. [apply] returns whether the
-/// change was made and the refusal message, if any. `fromCatalog` is decided
-/// here once: a path from the MediaStore sheet is already a folder and
-/// canonical, a path from the dialog is not and the editor must check it.
+/// The music folder that holds the excluded [path] (the deepest one) and the
+/// folder key the editor stored it under; null when none holds it.
+({MusicFolder owner, String key})? _exclusionTarget(
+  List<MusicFolder> folders,
+  String path,
+) {
+  final normal = normalizeRootPath(path);
+  MusicFolder? best;
+  for (final f in folders) {
+    final root = normalizeRootPath(f.root);
+    if (normal != root &&
+        isPathInside(normal, root) &&
+        (best == null || root.length > normalizeRootPath(best.root).length)) {
+      best = f;
+    }
+  }
+  if (best == null) return null;
+  return (
+    owner: best,
+    key: normal.substring(normalizeRootPath(best.root).length + 1),
+  );
+}
+
+void _noticeRescanning(
+  LibraryScanCommands scan,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+) {
+  rescanInBackground(scan);
+  showAppSnackBarOn(messenger, l10n.settingsLibraryRescanning);
+}
+
+/// Picks a folder (the step picker over the MediaStore folders, or the system
+/// dialog), hands it to [apply] and shows its refusal. [apply] returns whether
+/// the change was made and the refusal message, if any. `fromCatalog` is
+/// decided here once: a path from the MediaStore picker is already a folder
+/// and canonical, a path from the dialog is not and the editor must check it.
+///
+/// The Android picker applies the pick before it closes, so a write failure
+/// is a snackbar above the open picker and the picker stays. The picker's
+/// future ends after a write still running at dismissal, so [settingsNotice]
+/// and the rescan see every change. After the
+/// change, in [SetupMode.settings] [settingsNotice] runs (default: a
+/// background rescan and its snackbar).
 Future<void> _pickAndApply(
   BuildContext context,
   WidgetRef ref, {
@@ -151,17 +215,41 @@ Future<void> _pickAndApply(
   })
   apply,
   String? initialDirectory,
+  void Function(List<String> changed, {required bool fromCatalog})?
+  settingsNotice,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final scan = ref.read(libraryScanCommandsProvider);
   final catalog = ref.read(localAudioCatalogProvider);
   final fromCatalog = catalog.folderChoice == FolderChoice.mediaStoreSheet;
+  final changed = <String>[];
+
+  Future<bool> applyOne(
+    String path,
+    ScaffoldMessengerState Function() target,
+  ) async {
+    final (done, message) = await apply(path, fromCatalog: fromCatalog);
+    if (done) changed.add(path);
+    if (message != null) showAppSnackBarOn(target(), message);
+    return done;
+  }
+
   final List<String> paths;
   try {
     switch (catalog.folderChoice) {
       case FolderChoice.mediaStoreSheet:
-        paths = await _pickFromSheet(context, kind);
+        await showFolderPickerSheet(
+          context,
+          kind: kind,
+          // A write that ends after the sheet was dismissed reports on the
+          // page, the sheet's own messenger is gone by then.
+          onChosen: (sheet, path) => applyOne(
+            path,
+            () => sheet.mounted ? ScaffoldMessenger.of(sheet) : messenger,
+          ),
+        );
+        paths = const [];
       case FolderChoice.systemDialog:
         paths = [?await catalog.pickFolder(initialDirectory: initialDirectory)];
       case FolderChoice.fixedFolder when kind == FolderSheetKind.add:
@@ -175,15 +263,15 @@ Future<void> _pickAndApply(
     if (context.mounted) showAppSnackBar(context, l10n.scanSetupLoadFailed);
     return;
   }
-  var changed = false;
   for (final path in paths) {
-    final (done, message) = await apply(path, fromCatalog: fromCatalog);
-    changed |= done;
-    if (message != null && context.mounted) showAppSnackBar(context, message);
+    await applyOne(path, () => messenger);
   }
-  if (changed && mode == SetupMode.settings) {
-    rescanInBackground(scan);
-    showAppSnackBarOn(messenger, l10n.settingsLibraryRescanning);
+  if (changed.isNotEmpty && mode == SetupMode.settings) {
+    if (settingsNotice != null) {
+      settingsNotice(changed, fromCatalog: fromCatalog);
+    } else {
+      _noticeRescanning(scan, messenger, l10n);
+    }
   }
 }
 
@@ -254,17 +342,4 @@ Future<void> removeMusicFolderChecked(
         ? l10n.settingsLibraryFolderRemoved(folder.name)
         : l10n.settingsLibraryFolderRemovedCount(folder.name, songs),
   );
-}
-
-/// Opens the folder sheet at once (it loads its own list) and returns the
-/// picked paths, without the ones inside another picked path.
-Future<List<String>> _pickFromSheet(
-  BuildContext context,
-  FolderSheetKind kind,
-) async {
-  final picked = await showKSheet<Set<String>>(
-    context,
-    builder: (_) => FolderPickerSheet(kind: kind),
-  );
-  return topLevelPicks(picked ?? const <String>{});
 }

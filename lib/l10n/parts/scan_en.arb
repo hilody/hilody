@@ -74,7 +74,6 @@
   },
   "scanSetupFolderPickerTitle": "Add music folders",
   "scanSetupFolderPickerHint": "Folders with music that Android found. Music you just copied to the phone may not be here until Android rescans.",
-  "scanSetupFolderPickerEmpty": "Every folder with music is already chosen.",
   "scanSetupFolderSheetLoading": "Looking for folders with music…",
   "scanSetupNoMusicTitle": "Android sees no music yet",
   "scanSetupNoMusicBody": "Music you just copied to the phone often does not show up until Android rescans.",
@@ -103,36 +102,12 @@
   "scanSetupFolderListFailedBody": "Android did not answer in time or reported an error.",
   "scanSetupExclusionSheetLoading": "Looking for sub-folders…",
   "scanSetupExclusionListFailed": "Could not load the sub-folder list",
-  "scanSetupSheetAdd": "Add",
-  "scanSetupSheetAddCount": "Add {count}",
-  "@scanSetupSheetAddCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "scanSetupSheetCancel": "Cancel",
-  "scanSetupSheetSelectAll": "Select all",
-  "scanSetupSheetSelectedCount": "{count} / {total} folders",
-  "@scanSetupSheetSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "scanSetupExclusionsTitle": "Excluded",
   "scanSetupExclusionsHint": "Skip these sub-folders when scanning (ringtones, recordings…).",
   "scanSetupExclusionsEmpty": "No folder excluded.",
   "scanSetupAddExclusion": "Add excluded folder",
   "scanSetupAddExclusionDialog": "Add excluded folder…",
-  "scanSetupExclusionPickerTitle": "Exclude folders",
-  "scanSetupExclusionPickerHint": "Sub-folders with music that Android has seen, inside the music folders you chose.",
-  "scanSetupExclusionPickerEmpty": "There are no sub-folders to exclude.",
   "scanSetupRefusedAlreadyChosen": "“{folder}” is already chosen.",
   "@scanSetupRefusedAlreadyChosen": {
     "placeholders": {
@@ -245,5 +220,57 @@
   "scanHomeNoTracksDetail": "Add another folder or remove some exclusions",
   "scanHomeFailed": "Could not scan the library",
   "scanHomeFailedDetail": "Could not read the music folders. Check access and try again.",
-  "scanHomeRetry": "Try again"
+  "scanHomeRetry": "Try again",
+  "scanFolderPickerExcludeTitle": "Choose a folder to exclude",
+  "scanFolderPickerExcludeCaption": "Songs in the folder you choose and all its sub-folders will not show in the library. The files stay as they are.",
+  "scanFolderPickerExcludeThis": "Exclude “{name}”",
+  "@scanFolderPickerExcludeThis": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanFolderPickerExcludeRoot": "Exclude this folder",
+  "scanFolderPickerUseThis": "Use this folder",
+  "scanFolderPickerAlreadyMusic": "Already a music folder",
+  "scanFolderPickerAlreadyMusicLine": "Already a music folder · {folders, plural, =0{{songs, plural, =1{1 song} other{{songs} songs}}} other{{songs, plural, =0{{folders, plural, =1{1 folder} other{{folders} folders}}} other{{songs, plural, =1{1 song} other{{songs} songs}} · {folders, plural, =1{1 folder} other{{folders} folders}}}}}}",
+  "@scanFolderPickerAlreadyMusicLine": {
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "folders": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "scanFolderPickerInsideMusic": "Already inside a music folder",
+  "scanFolderPickerContainsMusic": "Contains the music folder “{name}”",
+  "@scanFolderPickerContainsMusic": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanFolderPickerExcluded": "Excluded",
+  "scanFolderPickerEmpty": "No sub-folders.",
+  "scanFolderPickerLoading": "Loading folders…",
+  "scanFolderPickerFailed": "Could not load the folders",
+  "scanFolderPickerUpHint": "Go to the parent folder",
+  "scanFolderPickerLevelLabel": "{title}, in {path}",
+  "@scanFolderPickerLevelLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "scanFolderPickerStorage": "Storage"
 }

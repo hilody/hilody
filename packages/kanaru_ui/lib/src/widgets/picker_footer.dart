@@ -16,11 +16,16 @@ class PickerFooter extends StatelessWidget {
     required this.buttons,
     this.note,
     this.border = true,
+    this.primaryFirstWhenStacked = false,
   });
 
   final List<Widget> buttons;
   final Widget? note;
   final bool border;
+
+  /// Without a note, buttons that do not fit one row stack with the last one
+  /// (the primary) on top instead of at the bottom.
+  final bool primaryFirstWhenStacked;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +39,9 @@ class PickerFooter extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: KSpace.x2,
         runSpacing: KSpace.x1,
+        verticalDirection: primaryFirstWhenStacked
+            ? VerticalDirection.up
+            : VerticalDirection.down,
         children: buttons,
       ),
     );

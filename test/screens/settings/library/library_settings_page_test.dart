@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 import 'package:kanaru/src/library/domain/scan_status.dart';
+import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
 import 'package:kanaru/src/library/state/scan/music_folder_editor_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -413,6 +415,72 @@ void main() {
         findsOneWidget,
       );
       expect(h.scanner.rescans, 2);
+    });
+  });
+
+  group('Android folder pickers', () {
+    const music = '/storage/emulated/0/Music';
+
+    Future<LibraryHarness> openAndroid(WidgetTester tester) async {
+      final h = await openLibrary(tester, android: true);
+      h.catalog.folders = const [
+        AudioFolderSummary(path: music, audioCount: 10),
+        AudioFolderSummary(path: '$music/Hi-Res', audioCount: 4),
+        AudioFolderSummary(
+          path: '/storage/emulated/0/Download',
+          audioCount: 18,
+        ),
+      ];
+      // The page already read the empty list: read it again.
+      h.settings.container.invalidate(audioFoldersProvider);
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    testWidgets('adding a folder from the picker rescans in the background '
+        'and says so', (tester) async {
+      final h = await openAndroid(tester);
+      final before = h.scanner.rescans;
+      await tester.tap(find.text('Add folder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Download'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this folder'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(h.scanner.rescans, before + 1);
+      expect(find.text('Added “Download” · rescanning'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+      expect(
+        find.text('Rescanning the library in the background'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('excluding from the picker names the folder, rescans and '
+        'Undo removes the exclusion', (tester) async {
+      final h = await openAndroid(tester);
+      await _addFolders(tester, h, [music]);
+      final before = h.scanner.rescans;
+      await tester.tap(find.text('Add excluded folder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hi-Res'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exclude “Hi-Res”'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Excluded “Hi-Res” · rescanning'), findsOneWidget);
+      expect(find.text('Internal storage › Music › Hi-Res'), findsOneWidget);
+      expect(h.scanner.rescans, before + 1);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Internal storage › Music › Hi-Res'), findsNothing);
+      expect(find.text('No folder excluded.'), findsOneWidget);
+      // Taking the exclusion back asks for a scan again.
+      expect(h.scanner.rescans, before + 2);
     });
   });
 }
