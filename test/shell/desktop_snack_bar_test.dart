@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/ui/selection/selection_panel.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:kanaru/src/screens/now_playing/state/desktop_view.dart';
+import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
 import 'package:kanaru/src/shell/state/right_panel.dart';
 import 'package:kanaru/src/shell/ui/desktop_shell.dart';
@@ -138,4 +140,71 @@ void main() {
     );
     expect(notice.right, lessThanOrEqualTo(1400));
   });
+
+  for (final mode in [
+    NowPlayingViewMode.lyricsOnly,
+    NowPlayingViewMode.coverOnly,
+  ]) {
+    for (final (width, height) in [
+      (1200.0, 800.0),
+      (1280.0, 800.0),
+      (1920.0, 1080.0),
+      // Tall: the width holds the cover back and the block stands centred
+      // with room under it.
+      (1200.0, 1800.0),
+    ]) {
+      for (final chat in [false, true]) {
+        for (final scale in [1.0, 2.0]) {
+          // 200 % text only at the narrow sizes: the widest window adds
+          // nothing there.
+          if (scale == 2 && width == 1280) continue;
+          testWidgets(
+            'over $mode the notice keeps off the controls: $width wide, '
+            'chat $chat, text $scale',
+            (tester) async {
+              tester.platformDispatcher.textScaleFactorTestValue = scale;
+              addTearDown(tester.platformDispatcher.clearAllTestValues);
+              final host = await pumpDesktopShell(
+                tester,
+                size: Size(width, height),
+                withChat: chat,
+              );
+              host.container.read(nowPlayingPanelProvider.notifier).open();
+              await tester.pump();
+              await settleSlide(tester);
+              host.container
+                  .read(nowPlayingViewModeProvider.notifier)
+                  .show(mode);
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 400));
+              final notice = await _showNotice(tester, withAction: true);
+              final controls = mode == NowPlayingViewMode.lyricsOnly
+                  ? [find.byType(KNowPlayingStrip)]
+                  : [
+                      find.byType(KTransportRow),
+                      find.byType(NowPlayingSeekSlot),
+                      find.byType(KTimeRow),
+                    ];
+              for (final f in controls) {
+                expect(f, findsOneWidget);
+                _expectClear(
+                  notice,
+                  _rectOf(tester, f),
+                  f.describeMatch(Plurality.one),
+                );
+              }
+              if (mode == NowPlayingViewMode.coverOnly) {
+                // Right above the band, also where the block has room below.
+                final band = _rectOf(tester, find.byType(NowPlayingSeekSlot));
+                expect(
+                  band.top - notice.bottom,
+                  moreOrLessEquals(desktopSnackBarGap, epsilon: 1),
+                );
+              }
+            },
+          );
+        }
+      }
+    }
+  }
 }

@@ -26,6 +26,7 @@ import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
     show installedPluginProvider;
+import 'package:kanaru/src/screens/now_playing/state/desktop_view.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -560,6 +561,22 @@ void main() {
       await keyAndWrite(tester, host, LogicalKeyboardKey.keyT);
       expect(on(), isTrue);
       expect(find.text('Translation: Vietnamese'), findsOneWidget);
+    });
+
+    testWidgets('T toggles translation in the cover-only view too', (
+      tester,
+    ) async {
+      final host = await open(tester);
+      host.container
+          .read(nowPlayingViewModeProvider.notifier)
+          .show(NowPlayingViewMode.coverOnly);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(host.container.read(translationOnProvider), isFalse);
+      await keyAndWrite(tester, host, LogicalKeyboardKey.keyT);
+      expect(host.container.read(translationOnProvider), isTrue);
+      expect(find.text('Translation: Vietnamese'), findsOneWidget);
+      await _dismissSnackBar(tester);
     });
 
     testWidgets('T is ignored with a modifier', (tester) async {

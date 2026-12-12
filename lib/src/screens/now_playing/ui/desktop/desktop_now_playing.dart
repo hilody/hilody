@@ -19,8 +19,11 @@ import 'now_playing_chrome.dart';
 /// of it, and its own focus scope: Esc closes it here, before the history
 /// input could take Esc as "go back".
 ///
-/// Keys: Esc closes; `V` shows or hides the cover column, `L` opens the
-/// lyrics modal and `T` turns translation on or off (no modifier, no text field focused, no menu open); any key shows the hidden header.
+/// Keys: Esc closes; `V` goes to the next view (split, lyrics only, cover
+/// only), `L` opens the lyrics modal and `T` turns translation on or off
+/// (no modifier, no text field focused, no menu open, no pointer held on a
+/// seek bar); any key shows the hidden header. `L` and `T` work in every view:
+/// the modal and the setting do not depend on the lyrics being on screen.
 class DesktopNowPlaying extends ConsumerStatefulWidget {
   const DesktopNowPlaying({super.key});
 
@@ -31,6 +34,7 @@ class DesktopNowPlaying extends ConsumerStatefulWidget {
 class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
   final _focus = FocusNode(debugLabel: 'Now Playing');
   final _chrome = NowPlayingChrome();
+  final _bodyKey = GlobalKey(debugLabel: 'Now Playing body');
 
   @override
   void initState() {
@@ -103,14 +107,47 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
       toggleTranslationNow(context, ref);
       return KeyEventResult.handled;
     }
-    ref.read(coverColumnShownProvider.notifier).toggle();
+    _cycleView();
     return KeyEventResult.handled;
+  }
+
+  /// The next view, unless a pointer is held down on a seek bar.
+  void _cycleView() {
+    if (_chrome.isHeld) return;
+    _keepFocusOnScreen();
+    ref.read(nowPlayingViewModeProvider.notifier).cycle();
+  }
+
+  /// The strip's cover button: back to the split view, unless a pointer is
+  /// held down on a seek bar.
+  void _showSplit() {
+    if (_chrome.isHeld) return;
+    _keepFocusOnScreen();
+    ref
+        .read(nowPlayingViewModeProvider.notifier)
+        .show(NowPlayingViewMode.split);
+  }
+
+  /// A view that is about to leave must not hand the focus to some other
+  /// button (Flutter returns it to the one that had it before): when it is
+  /// inside the body, the screen takes it, so keys keep working and nothing
+  /// is activated by accident.
+  void _keepFocusOnScreen() {
+    final body = _bodyKey.currentContext;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (body == null || focus == null) return;
+    var inBody = false;
+    focus.visitAncestorElements((e) {
+      inBody = e == body;
+      return !inBody;
+    });
+    if (inBody) _focus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
     final cover = ref.watch(playingCoverColorsProvider);
-    final columnShown = ref.watch(coverColumnShownProvider);
+    final mode = ref.watch(nowPlayingViewModeProvider);
     return FocusScope(
       child: Focus(
         focusNode: _focus,
@@ -122,11 +159,11 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
             backgroundColor: Colors.transparent,
             body: DesktopNowPlayingBody(
               chrome: _chrome,
-              columnShown: columnShown,
-              onToggleColumn: ref
-                  .read(coverColumnShownProvider.notifier)
-                  .toggle,
+              mode: mode,
+              onCycleMode: _cycleView,
+              onShowSplit: _showSplit,
               onClose: _close,
+              bodyKey: _bodyKey,
             ),
           ),
         ),

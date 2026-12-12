@@ -29,7 +29,9 @@ void main() {
   });
 
   group('refresh', () {
-    testWidgets('F5 reads page 1 again; rows stay; Ctrl+R too', (tester) async {
+    testWidgets('F5 reads page 1 again; rows stay; Ctrl+R does not', (
+      tester,
+    ) async {
       final env = await openMore(tester, width: 1280);
       await answerMore(tester, env, songsPage(3));
       await tester.sendKeyEvent(LogicalKeyboardKey.f5);
@@ -47,7 +49,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
-      expect(env.client.pages, hasLength(3));
+      expect(env.client.pages, hasLength(2));
     });
 
     testWidgets('pull to refresh asks once', (tester) async {

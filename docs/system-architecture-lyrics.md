@@ -289,7 +289,7 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
   | `screen` (mobile lyrics screen) | width < 600 / >= 600 | 25 / 34 | 24 / 56 |
   | `tab` (desktop pane) | pane < 900 | 22 | 24 |
   | | pane >= 900, cover column shown | 28 | 40 |
-  | | pane >= 900, cover column hidden | 36 | 12 % of the pane |
+  | | pane >= 900, cover column hidden (lyrics-only view) | 36 | 12 % of the pane |
   | `card` | any | 18 (plain 15) | none (card padding 16) |
 
   Plain lyrics are 0.7 of the line size (`KLyricsMetrics.plainScale`), line height 1.5.

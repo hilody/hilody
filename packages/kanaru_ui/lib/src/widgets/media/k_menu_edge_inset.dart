@@ -71,7 +71,9 @@ abstract final class KMenuEdgeInset {
 /// that one frame) and placed with the lower edge of its surface at the top
 /// edge of the anchor. When there is not enough room above (the anchor is too
 /// near the top of the overlay or the safe area) it opens below instead, as
-/// without [above]. Sideways, [KMenuEdgeInset] keeps the surface
+/// without [above]. A click outside the open menu only closes it; a press on
+/// the anchor itself is the anchor's own (it closes the menu when its handler
+/// says so). Sideways, [KMenuEdgeInset] keeps the surface
 /// [KMenuEdgeInset.inset] from both window edges in either placement. System
 /// Back closes the open menu first (when a `Router` is above).
 class KEdgeInsetMenu extends StatefulWidget {
@@ -113,12 +115,35 @@ class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
   /// Whether the measured menu fits between the safe area and the anchor.
   bool _fitsAbove = false;
 
+  /// A context inside the open menu, for finding the menu's focus scope.
+  BuildContext? _menuContext;
+
   void _opened() {
     _open = true;
     if (widget.above) setState(() => _height = null);
+    SchedulerBinding.instance.addPostFrameCallback((_) => _claimFocus());
   }
 
-  void _closed() => _open = false;
+  /// `MenuAnchor` moves the focus into the menu only through the anchor's own
+  /// focus scope, which leaves the primary focus alone when that scope has no
+  /// focus (the last click was in a text field or outside the page). Then
+  /// Esc and the shortcuts would go to whatever is behind the menu. When
+  /// neither the anchor's scope nor the menu has the focus, give it to the
+  /// menu; where it returns on close is left to `MenuAnchor`.
+  void _claimFocus() {
+    final menuContext = _menuContext;
+    if (!mounted || !_open || menuContext == null || !menuContext.mounted) {
+      return;
+    }
+    final menuScope = FocusScope.of(menuContext);
+    if (menuScope.hasFocus || FocusScope.of(context).hasFocus) return;
+    menuScope.requestFocus();
+  }
+
+  void _closed() {
+    _open = false;
+    _menuContext = null;
+  }
 
   void _measure() {
     if (!mounted || !_open || !widget.above) return;
@@ -198,9 +223,19 @@ class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
               KMenuEdgeInset.shadowRoom - height,
             )
           : KMenuEdgeInset.alignmentOffset,
+      // A click outside only closes the menu, as for the app's other
+      // dropdowns: it must not also act on what lies under the pointer.
+      consumeOutsideTap: true,
       onOpen: _opened,
       onClose: _closed,
-      menuChildren: [_closeOnBack(surface)],
+      menuChildren: [
+        Builder(
+          builder: (menuContext) {
+            _menuContext = menuContext;
+            return _closeOnBack(surface);
+          },
+        ),
+      ],
       builder: widget.builder,
     );
   }

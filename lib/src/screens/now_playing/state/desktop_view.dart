@@ -1,15 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Whether the desktop Now Playing shows the cover column next to the side
-/// pane (the split view) or the pane alone. Kept for the session, so the
-/// choice survives closing and reopening.
-class CoverColumnShown extends Notifier<bool> {
-  @override
-  bool build() => true;
+/// The three views of the desktop Now Playing: the cover column beside the
+/// lyrics (split), the lyrics alone under a bottom strip, or the cover alone.
+enum NowPlayingViewMode {
+  split,
+  lyricsOnly,
+  coverOnly;
 
-  void toggle() => state = !state;
+  /// The mode the view button and `V` go to from this one.
+  NowPlayingViewMode get next => values[(index + 1) % values.length];
 }
 
-final coverColumnShownProvider = NotifierProvider<CoverColumnShown, bool>(
-  CoverColumnShown.new,
-);
+/// The view of the desktop Now Playing. Kept for the session, so the choice
+/// survives closing and reopening; a new container starts in the split view.
+class NowPlayingViewModeNotifier extends Notifier<NowPlayingViewMode> {
+  @override
+  NowPlayingViewMode build() => NowPlayingViewMode.split;
+
+  void cycle() => state = state.next;
+
+  void show(NowPlayingViewMode mode) => state = mode;
+}
+
+final nowPlayingViewModeProvider =
+    NotifierProvider<NowPlayingViewModeNotifier, NowPlayingViewMode>(
+      NowPlayingViewModeNotifier.new,
+    );

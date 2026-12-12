@@ -13,16 +13,22 @@ import 'package:kanaru/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
+import 'package:kanaru/src/playback/ui/transport_buttons.dart'
+    show RepeatButton;
+import 'package:kanaru/src/screens/now_playing/state/desktop_view.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
+import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_side_pane.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
@@ -63,6 +69,19 @@ List<Override> _lyricsOverrides() => [
   trackLyricsProvider.overrideWith((ref, id) => LyricsShown(syncedLyrics(2))),
   songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
 ];
+
+/// Ctrl+R as one press; the repeat step is a player command, so it runs in
+/// real time.
+Future<void> _ctrlR(WidgetTester tester, DesktopHost host) async {
+  await tester.runAsync(() async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await host.h.settle();
+  });
+  await tester.pump();
+}
 
 Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyEvent(key);
@@ -120,15 +139,26 @@ void main() {
     );
   });
 
-  testWidgets('V hides and shows the cover column', (tester) async {
+  testWidgets('V walks split, lyrics only, cover only and back', (
+    tester,
+  ) async {
     await _open(tester);
-    await _key(tester, LogicalKeyboardKey.keyV);
-    await tester.pump(const Duration(milliseconds: 400));
+    Future<void> v() async {
+      await _key(tester, LogicalKeyboardKey.keyV);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await v();
     expect(find.byType(DesktopTrackColumn), findsNothing);
     expect(find.byType(DesktopSidePane), findsOneWidget);
-    await _key(tester, LogicalKeyboardKey.keyV);
-    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(DesktopLyricsStrip), findsOneWidget);
+    await v();
     expect(find.byType(DesktopTrackColumn), findsOneWidget);
+    expect(find.byType(DesktopSidePane), findsNothing);
+    expect(find.byType(DesktopLyricsStrip), findsNothing);
+    await v();
+    expect(find.byType(DesktopTrackColumn), findsOneWidget);
+    expect(find.byType(DesktopSidePane), findsOneWidget);
   });
 
   testWidgets('V with Ctrl does nothing', (tester) async {
@@ -149,9 +179,7 @@ void main() {
     expect(find.byType(DesktopTrackColumn), findsOneWidget);
   });
 
-  testWidgets('the cover-column choice survives closing and reopening', (
-    tester,
-  ) async {
+  testWidgets('the view choice survives closing and reopening', (tester) async {
     final host = await _open(tester);
     await _key(tester, LogicalKeyboardKey.keyV);
     await tester.pump(const Duration(milliseconds: 400));
@@ -184,6 +212,16 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(DesktopSidePane), findsOneWidget);
+  });
+
+  testWidgets('Ctrl+R with the screen open and focused steps Repeat once', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'Now Playing');
+    await _ctrlR(tester, host);
+    expect(host.container.read(repeatSettingProvider), RepeatMode.all);
+    expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
   });
 
   testWidgets('Esc closes the screen', (tester) async {
@@ -399,6 +437,19 @@ void main() {
         await expectPinnedThenReleased(tester);
       });
 
+      testWidgets('L opens it in the cover-only view too', (tester) async {
+        final host = await openLyricsHost(tester);
+        host.container
+            .read(nowPlayingViewModeProvider.notifier)
+            .show(NowPlayingViewMode.coverOnly);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(DesktopTrackColumn), findsOneWidget);
+        await _key(tester, LogicalKeyboardKey.keyL);
+        await tester.pumpAndSettle();
+        await expectPinnedThenReleased(tester);
+      });
+
       testWidgets('L is ignored with a modifier', (tester) async {
         await openLyricsHost(tester);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -452,6 +503,109 @@ void main() {
         expect(find.byType(DesktopNowPlaying), findsNothing);
         await _key(tester, LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    group('the Repeat menu of the track column', () {
+      Finder repeat() => find.descendant(
+        of: find.byType(DesktopTrackColumn),
+        matching: find.byType(RepeatButton),
+      );
+
+      Future<void> openMenu(WidgetTester tester) async {
+        await tester.tap(repeat(), buttons: kSecondaryButton);
+        await tester.pumpAndSettle();
+        expect(find.byType(SelectionRow), findsNWidgets(5));
+      }
+
+      testWidgets('keeps the header shown, and gives it back when closed', (
+        tester,
+      ) async {
+        await _open(tester);
+        await openMenu(tester);
+        await tester.pump(const Duration(seconds: 6));
+        expect(fade(tester).opacity, 1);
+        await _key(tester, LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(SelectionRow), findsNothing);
+        await hideAfter(tester);
+        expect(fade(tester).opacity, 0);
+      });
+
+      testWidgets('a choice in it closes it and gives the header back', (
+        tester,
+      ) async {
+        final host = await _open(tester);
+        await openMenu(tester);
+        await host.tap(tester, find.text('Repeat this song'));
+        await tester.pumpAndSettle();
+        expect(host.container.read(repeatSettingProvider), RepeatMode.one);
+        await hideAfter(tester);
+        expect(fade(tester).opacity, 0);
+      });
+
+      testWidgets(
+        'with the focus outside Now Playing, Ctrl+R does not step and Esc '
+        'closes the menu only',
+        (tester) async {
+          final host = await _open(tester);
+          // What a click in a text field does when it drops its focus: the
+          // focus goes to the enclosing scope, outside Now Playing.
+          final scope = FocusScope.of(
+            tester.element(find.byType(DesktopNowPlaying)),
+          );
+          scope.parent!.requestFocus();
+          await tester.pump();
+          expect(scope.hasFocus, isFalse);
+
+          await openMenu(tester);
+          await _ctrlR(tester, host);
+          expect(host.container.read(repeatSettingProvider), RepeatMode.off);
+          expect(find.byType(SelectionRow), findsNWidgets(5));
+
+          await _key(tester, LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(find.byType(SelectionRow), findsNothing);
+          expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
+        },
+      );
+
+      testWidgets('V is ignored while it is open', (tester) async {
+        await _open(tester);
+        await openMenu(tester);
+        await _key(tester, LogicalKeyboardKey.keyV);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(DesktopTrackColumn), findsOneWidget);
+      });
+
+      testWidgets('Now Playing closing under the open menu ends cleanly', (
+        tester,
+      ) async {
+        final host = await _open(tester);
+        await openMenu(tester);
+        host.container.read(nowPlayingPanelProvider.notifier).close();
+        await tester.pump();
+        await settleSlide(tester);
+        expect(find.byType(DesktopNowPlaying), findsNothing);
+        expect(find.byType(SelectionRow), findsNothing);
+        // A pin given back to the disposed controller would leave its timer
+        // pending (the test binding checks) or throw.
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the column leaving under the open menu gives the pin back', (
+        tester,
+      ) async {
+        final host = await _open(tester);
+        await openMenu(tester);
+        host.container.read(nowPlayingViewModeProvider.notifier).cycle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(DesktopTrackColumn), findsNothing);
+        expect(find.byType(SelectionRow), findsNothing);
+        await hideAfter(tester);
+        expect(fade(tester).opacity, 0);
         expect(tester.takeException(), isNull);
       });
     });

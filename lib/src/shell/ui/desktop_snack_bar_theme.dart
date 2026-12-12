@@ -9,8 +9,14 @@ import '../../library/ui/selection/selection_inset.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/now_playing/state/desktop_view.dart';
+import '../../screens/now_playing/ui/desktop/desktop_now_playing_header.dart'
+    show desktopNowPlayingHeaderHeight;
+import '../../screens/now_playing/ui/desktop/desktop_track_column.dart'
+    show desktopLineStyle, desktopTitleStyle;
+import '../../screens/now_playing/ui/now_playing_seek_slot.dart';
 import '../state/right_panel.dart';
 import 'desktop_sidebar.dart';
+import 'desktop_top_bar.dart';
 import 'player_bar.dart';
 import 'right_panel/right_panel_host.dart';
 
@@ -45,8 +51,10 @@ EdgeInsets desktopSnackBarInsets({
 
 /// Gives the notices of the desktop shell's scaffold their place: above the
 /// player bar and the selection bar, centred over the page area. Over Now
-/// Playing (which hides the sidebar, page and player bar) they stand over its
-/// lyrics pane, clear of the track column and its transport buttons.
+/// Playing (which hides the sidebar, page and player bar) they stand clear of
+/// its controls in each view: beside the track column in the split view,
+/// above the strip in the lyrics-only view, above the seek band in the
+/// cover-only view.
 ///
 /// A route that captures inherited themes (a dialog or overlay page opened
 /// with a page's context) takes this SnackBar theme with it, so a toast of its
@@ -75,12 +83,23 @@ class DesktopSnackBarTheme extends ConsumerWidget {
     final covered = ref.watch(nowPlayingPanelProvider.select((s) => s.covered));
     final EdgeInsets insets;
     if (covered) {
-      final columnShown = ref.watch(coverColumnShownProvider);
+      final mode = ref.watch(nowPlayingViewModeProvider);
+      final hasTrack = ref.watch(hasCurrentTrackProvider);
+      final bodyWidth = window - right;
+      final controls = switch (mode) {
+        NowPlayingViewMode.split => 0.0,
+        NowPlayingViewMode.lyricsOnly =>
+          hasTrack ? KNowPlayingStrip.heightFor(context) : 0.0,
+        NowPlayingViewMode.coverOnly =>
+          hasTrack ? _coverOnlyControlsInset(context, bodyWidth) : 0.0,
+      };
       insets = desktopSnackBarInsets(
         windowWidth: window,
-        left: columnShown ? splitColumnWidth(window - right) : 0,
+        left: mode == NowPlayingViewMode.split
+            ? splitColumnWidth(bodyWidth)
+            : 0,
         right: right,
-        bottom: desktopSnackBarGap,
+        bottom: controls + desktopSnackBarGap,
       );
     } else {
       final wide = sidebarExpanded && window - right >= fullSidebarMinWidth;
@@ -103,6 +122,29 @@ class DesktopSnackBarTheme extends ConsumerWidget {
     return SnackBarTheme(
       data: SnackBarTheme.of(context).copyWith(insetPadding: insets),
       child: child,
+    );
+  }
+
+  /// How far the top of the cover-only seek band is above the window bottom:
+  /// from the same geometry as the view itself.
+  double _coverOnlyControlsInset(BuildContext context, double bodyWidth) {
+    final timeRow = KTimeRow.heightFor(context);
+    return coverOnlyControlsInset(
+      bodyWidth: bodyWidth,
+      bodyHeight:
+          MediaQuery.sizeOf(context).height -
+          desktopTopBarHeight -
+          desktopNowPlayingHeaderHeight,
+      reserve: splitReserveIn(
+        context,
+        titleStyle: desktopTitleStyle(context),
+        lineStyle: desktopLineStyle(context),
+        seekHeight: nowPlayingSeekSlotHeight,
+      ),
+      controlsHeight: splitControlsHeight(
+        seekHeight: nowPlayingSeekSlotHeight,
+        timeRowHeight: timeRow,
+      ),
     );
   }
 }

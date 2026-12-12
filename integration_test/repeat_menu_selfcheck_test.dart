@@ -300,8 +300,10 @@ void main() {
       await settle();
     }
 
-    // Desktop Now Playing hides its header after 3 s without pointer moves:
-    // move a mouse over it like a user, just before each tap.
+    // Desktop Now Playing hides its header after 3 s without pointer moves
+    // (the Repeat button is in the track column, which stays): move a mouse
+    // over the page like a user just before each tap, so the screenshots show
+    // the header too. The menu opens upwards from the button there.
     TestGesture? mouse;
     var pointerAdded = false;
     Future<void> poke(Finder target) async {

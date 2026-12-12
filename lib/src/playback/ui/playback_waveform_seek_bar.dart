@@ -80,6 +80,17 @@ class _PlaybackWaveformSeekBarState
 
   void _onScrub(int? entryId, Duration? at) {
     _endSettle(clear: false);
+    // A hold that ends because the bar is torn down (its gesture recognizer
+    // gives the pointer up while the tree unmounts) reports during the
+    // frame, when a provider must not change: say it after the frame.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      final scrub = _scrub;
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => scrub.report(entryId, at),
+      );
+      return;
+    }
     _scrub.report(entryId, at);
   }
 
