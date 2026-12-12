@@ -100,6 +100,8 @@ class BenchOutput {
   Future<void> line(String text) async {
     _print(text);
     if (Platform.isAndroid) {
+      // logd drops lines written faster than it reads them.
+      // reuse-ok: test-real-sleep: setup: paces the phone log so no line is lost; no check waits on it
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }
