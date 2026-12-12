@@ -387,6 +387,7 @@ void main() {
       expect(tester.getSize(slot).height, 72);
       final bar = switch (style) {
         SeekBarStyle.squiggle => find.byType(KSquiggleSeekBar),
+        SeekBarStyle.strands => find.byType(KStrandsSeekBar),
         SeekBarStyle.flat => find.byType(KFlatStyledSeekBar),
         _ => find.byType(KWaveformSeekBar),
       };

@@ -75,6 +75,30 @@ void main() {
         block((b) => b['track'] = {'kind': 'flat', 'thickness': 5}),
         'seekbar.track.thickness',
       ),
+      'strands count too low': (
+        block((b) => b['track'] = {'kind': 'strands', 'count': 1}),
+        'seekbar.track.count',
+      ),
+      'strands count too high': (
+        block((b) => b['track'] = {'kind': 'strands', 'count': 5}),
+        'seekbar.track.count',
+      ),
+      'strands pinch not bool': (
+        block((b) => b['track'] = {'kind': 'strands', 'pinch': 'yes'}),
+        'seekbar.track.pinch',
+      ),
+      'strands count null': (
+        block((b) => b['track'] = {'kind': 'strands', 'count': null}),
+        'seekbar.track.count',
+      ),
+      'strands pinch null': (
+        block((b) => b['track'] = {'kind': 'strands', 'pinch': null}),
+        'seekbar.track.pinch',
+      ),
+      'strands bad color': (
+        block((b) => b['track'] = {'kind': 'strands', 'color': 'height'}),
+        'seekbar.track.color',
+      ),
       'colors not object': (
         block((b) => b['colors'] = 'primary'),
         'seekbar.colors',
@@ -534,9 +558,8 @@ void main() {
   });
 
   group('track.stroke', () {
-    Map<String, Object?> flat(Object? stroke) => block(
-      (b) => b['track'] = {'kind': 'flat', 'stroke': stroke},
-    );
+    Map<String, Object?> flat(Object? stroke) =>
+        block((b) => b['track'] = {'kind': 'flat', 'stroke': stroke});
 
     test('reads each value; absent is solid', () {
       for (final v in TrackStroke.values) {

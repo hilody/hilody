@@ -152,6 +152,7 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
                 style: kind,
                 wave: waveOptionsOf(tuning, kind),
                 squiggle: squiggleOptionsOf(tuning, kind),
+                strands: strandsOptionsOf(tuning, kind),
                 flat: flatOptionsOf(tuning, kind),
                 paint: paint,
                 colors: colors,
@@ -171,6 +172,7 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
               onReselect: resolved.main == BuiltinSeekStyle(kind)
                   ? () => _customise(kind)
                   : null,
+              onLongPress: () => _customise(kind),
             ),
         ],
       ),

@@ -12,6 +12,7 @@ SeekBarStyle seekbarBaseStyle(SeekbarSpec spec) => switch (spec.track) {
     WaveKind.mirror => SeekBarStyle.mirror,
   },
   SquigTrack() => SeekBarStyle.squiggle,
+  StrandsTrack() => SeekBarStyle.strands,
   FlatTrack() => SeekBarStyle.flat,
 };
 

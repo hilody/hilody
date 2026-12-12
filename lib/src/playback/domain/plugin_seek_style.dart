@@ -22,6 +22,7 @@ SeekBarStyle seekBaseOf(pspec.SeekbarSpec seekbar) => switch (seekbar.track) {
     pspec.WaveKind.mirror => SeekBarStyle.mirror,
   },
   pspec.SquigTrack() => SeekBarStyle.squiggle,
+  pspec.StrandsTrack() => SeekBarStyle.strands,
   pspec.FlatTrack() => SeekBarStyle.flat,
 };
 
@@ -61,7 +62,7 @@ class InstalledSeekStyle {
 
   /// Whether the plugin may stand in as the ★ style (no waveform needed).
   bool get canBeFallback => switch (spec?.track) {
-    pspec.FlatTrack() || pspec.SquigTrack() => true,
+    pspec.FlatTrack() || pspec.SquigTrack() || pspec.StrandsTrack() => true,
     _ => false,
   };
 

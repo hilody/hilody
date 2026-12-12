@@ -100,7 +100,11 @@ void main() {
       expect(r.mainPending, isTrue);
       expect(r.unreadableMain, isNull);
       expect(
-        drawnNeedsWaveform(r.shownMain, SquiggleSeekOptions.defaults),
+        drawnNeedsWaveform(
+          r.shownMain,
+          SquiggleSeekOptions.defaults,
+          StrandsSeekOptions.defaults,
+        ),
         isFalse,
       );
     });
@@ -206,28 +210,45 @@ void main() {
   group('needs the waveform', () {
     const music = SquiggleSeekOptions(motion: SquiggleMotion.music);
     const drift = SquiggleSeekOptions.defaults;
+    const strandsMusic = StrandsSeekOptions();
+    const strandsDrift = StrandsSeekOptions(motion: SquiggleMotion.drift);
 
     test('built-in styles', () {
       for (final s in SeekBarStyle.values) {
         expect(
-          drawnNeedsWaveform(DrawnBuiltin(s), music),
-          needsWaveform(s, music),
+          drawnNeedsWaveform(DrawnBuiltin(s), music, strandsMusic),
+          needsWaveform(s, music, strandsMusic),
+        );
+        expect(
+          drawnNeedsWaveform(DrawnBuiltin(s), drift, strandsDrift),
+          needsWaveform(s, drift, strandsDrift),
         );
       }
     });
 
     test('plugin by base', () {
-      expect(drawnNeedsWaveform(DrawnPlugin(_plugin(1, _wave)), drift), isTrue);
       expect(
-        drawnNeedsWaveform(DrawnPlugin(_plugin(1, _flat)), music),
-        isFalse,
-      );
-      expect(
-        drawnNeedsWaveform(DrawnPlugin(_plugin(1, _squig)), music),
+        drawnNeedsWaveform(DrawnPlugin(_plugin(1, _wave)), drift, strandsDrift),
         isTrue,
       );
       expect(
-        drawnNeedsWaveform(DrawnPlugin(_plugin(1, _squig)), drift),
+        drawnNeedsWaveform(DrawnPlugin(_plugin(1, _flat)), music, strandsMusic),
+        isFalse,
+      );
+      expect(
+        drawnNeedsWaveform(
+          DrawnPlugin(_plugin(1, _squig)),
+          music,
+          strandsDrift,
+        ),
+        isTrue,
+      );
+      expect(
+        drawnNeedsWaveform(
+          DrawnPlugin(_plugin(1, _squig)),
+          drift,
+          strandsMusic,
+        ),
         isFalse,
       );
     });

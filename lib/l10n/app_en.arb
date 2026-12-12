@@ -2680,16 +2680,18 @@
   "settingsSeekBarStyleLine": "Line",
   "settingsSeekBarStyleMirror": "Mirror",
   "settingsSeekBarStyleSquiggle": "Squiggle",
+  "settingsSeekBarStyleStrands": "Strands",
   "settingsSeekBarFlat": "Flat bar",
   "settingsSeekBarStyleBarsCaption": "Default, compact and easy to read",
   "settingsSeekBarStyleDotsCaption": "A column of dots like an LED meter",
   "settingsSeekBarStyleLineCaption": "A soft outline rising from a baseline",
   "settingsSeekBarStyleMirrorCaption": "Wave on top, a faint reflection below",
   "settingsSeekBarStyleSquiggleCaption": "A wavy line that drifts while playing, flat when paused",
+  "settingsSeekBarStyleStrandsCaption": "Interwoven sine strands that follow the music or drift",
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",
   "settingsSeekBarPreviewHint": "Tap or drag to try seeking · drag up to cancel",
   "settingsSeekBarStylesTitle": "Seek bar style",
-  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.",
+  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.",
   "settingsSeekBarFallbackMark": "Fallback style",
   "settingsSeekBarCardSelectedHint": "{style}, in use. Tap to customise",
   "@settingsSeekBarCardSelectedHint": {
@@ -2727,6 +2729,7 @@
   "settingsSeekBarDescLine": "A soft outline drawn from the track's waveform.",
   "settingsSeekBarDescMirror": "Bars standing on a baseline, with a reflection below.",
   "settingsSeekBarDescSquiggle": "A wavy line that follows the track, no waveform needed.",
+  "settingsSeekBarDescStrands": "Interwoven sine strands shaped by the track's loudness; drifts when no waveform is available.",
   "settingsSeekBarDescFlat": "The familiar straight bar, no waveform needed.",
   "settingsSeekBarResetTooltip": "Reset {style} to default",
   "@settingsSeekBarResetTooltip": {
@@ -2807,6 +2810,7 @@
   "settingsSeekBarFillGradient": "Gradient",
   "settingsSeekBarFillHeight": "By height",
   "settingsSeekBarFillHeightDesc": "Low bars take the low colour, tall bars the high colour.",
+  "settingsSeekBarFillHeightStrands": "Strands blend from Low to High across strands.",
   "settingsSeekBarFillHeightFlat": "{style} has no height, so it is filled like Gradient.",
   "@settingsSeekBarFillHeightFlat": {
     "placeholders": {
@@ -2842,6 +2846,10 @@
   "settingsSeekBarRowRest": "Unplayed part",
   "settingsSeekBarRowFeedback": "Seek feedback",
   "settingsSeekBarRowAmplitude": "Wave height",
+  "settingsSeekBarRowStrandCount": "Strands",
+  "settingsSeekBarOptStrandsTwo": "2",
+  "settingsSeekBarOptStrandsThree": "3",
+  "settingsSeekBarOptStrandsFour": "4",
   "settingsSeekBarRowWavelength": "Wave length",
   "settingsSeekBarRowMotion": "Motion",
   "settingsSeekBarRowThumb": "Thumb",
@@ -3294,7 +3302,7 @@
       }
     }
   },
-  "settingsSeekBarAllPluginsCaption": "Tap to use now. Tap the style in use again to customise it.",
+  "settingsSeekBarAllPluginsCaption": "Tap to use now. Tap the style in use again or long-press any style to customise it.",
   "settingsSeekBarUnreadableCaption": "Cannot be read",
   "settingsSeekBarUnreadableWaiting": "Cannot be read · waiting",
   "settingsSeekBarNoticeUnreadable": "{plugin} cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to {plugin}.",

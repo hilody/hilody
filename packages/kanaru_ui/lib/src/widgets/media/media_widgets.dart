@@ -26,6 +26,7 @@ export 'k_play_mark.dart';
 export 'k_seek_bar.dart';
 export 'k_flat_styled_seek_bar.dart';
 export 'k_squiggle_seek_bar.dart';
+export 'k_strands_seek_bar.dart';
 export 'k_seek_gesture_area.dart';
 export 'k_seek_skin.dart';
 export 'k_seek_skin_layer.dart';

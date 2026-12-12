@@ -82,6 +82,7 @@ KPreviewOption<SeekStyleChoice?> seekPluginOption({
     fallbackLabel: l10n.settingsSeekBarFallbackMark,
     selectedHint: l10n.settingsSeekBarCardSelectedHint(plugin.name),
     onReselect: () => onTune(plugin),
+    onLongPress: unreadable ? null : () => onTune(plugin),
   );
 }
 

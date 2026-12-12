@@ -55,6 +55,7 @@ const _names = {
   'line': 'Line',
   'mirror': 'Mirror',
   'squiggle': 'Squiggle',
+  'strands': 'Strands',
   'flat': 'Flat bar',
 };
 
@@ -115,6 +116,24 @@ void main() {
         }
         semantics.dispose();
       });
+
+      testWidgets(
+        'long-pressing an unselected card opens its customise sheet without switching style',
+        (tester) async {
+          final h = await pumpSettings(
+            tester,
+            location: SettingsPaths.seekBar,
+            size: size,
+            reduceMotion: true,
+          );
+          await tester.ensureVisible(find.text('Strands'));
+          await tester.pumpAndSettle();
+          await tester.longPress(find.text('Strands'));
+          await tester.pumpAndSettle();
+          expect(find.text('Customise · Strands'), findsOneWidget);
+          expect(h.store.read('playback.seek_bar_style'), isNull);
+        },
+      );
     });
   }
 
@@ -271,7 +290,7 @@ void main() {
         find.textContaining('While a track has no waveform, wave styles'),
         findsOneWidget,
       );
-      expect(find.text('No waveform needed'), findsNWidgets(2));
+      expect(find.text('No waveform needed'), findsNWidgets(3));
       // Chosen row: state through semantics, and no tick mark at all.
       expect(_semSelected('Flat bar'), findsOneWidget);
       expect(_semSelected('Squiggle'), findsNothing);
@@ -558,7 +577,7 @@ void main() {
     final cards = tester.widgetList<SeekStylePreview>(
       find.byType(SeekStylePreview),
     );
-    expect(cards, hasLength(6));
+    expect(cards, hasLength(7));
     for (final card in cards) {
       expect(card.colors, want);
       expect(card.paint.mode, SeekPaintMode.gradient);

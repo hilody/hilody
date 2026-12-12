@@ -35,6 +35,7 @@ class PluginStyleOrigin {
     required this.reasons,
     this.wave,
     this.squiggle,
+    this.strands,
     this.flat,
   });
 
@@ -44,6 +45,7 @@ class PluginStyleOrigin {
   /// Exactly one of these, by [base].
   final WaveSeekOptions? wave;
   final SquiggleSeekOptions? squiggle;
+  final StrandsSeekOptions? strands;
   final FlatSeekOptions? flat;
 
   /// The origin as value names by option key (the shape `SeekStyleTuning`
@@ -81,6 +83,13 @@ class PluginStyleOrigin {
     origin: squiggle ?? SquiggleSeekOptions.defaults,
     locked: locked,
   );
+
+  StrandsSeekOptions strandsOptions(SeekStyleTuning tuning, String installId) =>
+      tuning.strandsOptions(
+        tuningId(installId),
+        origin: strands ?? StrandsSeekOptions.defaults,
+        locked: locked,
+      );
 
   FlatSeekOptions flatOptions(SeekStyleTuning tuning, String installId) =>
       tuning.flatOptions(
@@ -164,6 +173,20 @@ PluginStyleOrigin pluginOrigin(spec.SeekbarSpec seekbar) {
         locked: {if (thumbLock != null) 'thumb'},
         reasons: {'thumb': ?thumbLock},
       );
+    case spec.StrandsTrack():
+      final options = StrandsSeekOptions(
+        count: strandsCountOf(track.count),
+        amplitude: squiggleAmplitudeOf(track.amplitude),
+        motion: squiggleMotionOf(track.motion),
+        thumb: thumbLock == null ? seekThumbOf(track.thumb) : SeekThumb.none,
+      );
+      return PluginStyleOrigin._(
+        base: base,
+        strands: options,
+        values: {..._strings(options.toJson()), ...colour},
+        locked: {if (thumbLock != null) 'thumb'},
+        reasons: {'thumb': ?thumbLock},
+      );
     case spec.FlatTrack():
       final options = FlatSeekOptions(
         thickness: flatThicknessOf(track.thickness),
@@ -193,6 +216,12 @@ WaveDensity waveDensityOf(spec.WaveDensity v) => switch (v) {
   spec.WaveDensity.loose => WaveDensity.loose,
   spec.WaveDensity.mid => WaveDensity.mid,
   spec.WaveDensity.dense => WaveDensity.dense,
+};
+
+StrandsCount strandsCountOf(int count) => switch (count) {
+  2 => StrandsCount.two,
+  3 => StrandsCount.three,
+  _ => StrandsCount.four,
 };
 
 WaveRest waveRestOf(spec.WaveRest v) => switch (v) {

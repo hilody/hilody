@@ -55,6 +55,9 @@ class SeekStyleRows {
   SquiggleSeekOptions get _squiggleOptions =>
       plugin?.squiggleOptions(tuning, installId!) ??
       squiggleOptionsOf(tuning, style);
+  StrandsSeekOptions get _strandsOptions =>
+      plugin?.strandsOptions(tuning, installId!) ??
+      strandsOptionsOf(tuning, style);
   FlatSeekOptions get _flatOptions =>
       plugin?.flatOptions(tuning, installId!) ?? flatOptionsOf(tuning, style);
 
@@ -64,6 +67,7 @@ class SeekStyleRows {
     SeekBarStyle.line ||
     SeekBarStyle.mirror => _wave(),
     SeekBarStyle.squiggle => _squiggle(),
+    SeekBarStyle.strands => _strands(),
     SeekBarStyle.flat => _flat(),
   };
 
@@ -112,6 +116,36 @@ class SeekStyleRows {
         },
         // Following the music falls back to drift while a track has no
         // waveform.
+        description: o.motion == SquiggleMotion.music
+            ? l10n.settingsSeekBarDriftNote
+            : null,
+      ),
+      _thumb(o.thumb),
+    ];
+  }
+
+  List<Widget> _strands() {
+    final o = _strandsOptions;
+    return [
+      _row('count', l10n.settingsSeekBarRowStrandCount, o.count, {
+        StrandsCount.two: l10n.settingsSeekBarOptStrandsTwo,
+        StrandsCount.three: l10n.settingsSeekBarOptStrandsThree,
+        StrandsCount.four: l10n.settingsSeekBarOptStrandsFour,
+      }),
+      _row('amplitude', l10n.settingsSeekBarRowAmplitude, o.amplitude, {
+        SquiggleAmplitude.low: l10n.settingsSeekBarOptLow,
+        SquiggleAmplitude.mid: l10n.settingsSeekBarOptMid,
+        SquiggleAmplitude.high: l10n.settingsSeekBarOptHigh,
+      }),
+      _row(
+        'motion',
+        l10n.settingsSeekBarRowMotion,
+        o.motion,
+        {
+          SquiggleMotion.drift: l10n.settingsSeekBarOptDrift,
+          SquiggleMotion.music: l10n.settingsSeekBarOptMusic,
+          SquiggleMotion.still: l10n.settingsSeekBarOptStill,
+        },
         description: o.motion == SquiggleMotion.music
             ? l10n.settingsSeekBarDriftNote
             : null,

@@ -3882,6 +3882,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarStyleSquiggle => 'Squiggle';
 
   @override
+  String get settingsSeekBarStyleStrands => 'Strands';
+
+  @override
   String get settingsSeekBarFlat => 'Flat bar';
 
   @override
@@ -3905,6 +3908,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'A wavy line that drifts while playing, flat when paused';
 
   @override
+  String get settingsSeekBarStyleStrandsCaption =>
+      'Interwoven sine strands that follow the music or drift';
+
+  @override
   String get settingsSeekBarFlatCaption => 'Every track, no waveform needed';
 
   @override
@@ -3916,7 +3923,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.';
+      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.';
 
   @override
   String get settingsSeekBarFallbackMark => 'Fallback style';
@@ -3978,6 +3985,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSeekBarDescSquiggle =>
       'A wavy line that follows the track, no waveform needed.';
+
+  @override
+  String get settingsSeekBarDescStrands =>
+      'Interwoven sine strands shaped by the track\'s loudness; drifts when no waveform is available.';
 
   @override
   String get settingsSeekBarDescFlat =>
@@ -4085,6 +4096,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Low bars take the low colour, tall bars the high colour.';
 
   @override
+  String get settingsSeekBarFillHeightStrands =>
+      'Strands blend from Low to High across strands.';
+
+  @override
   String settingsSeekBarFillHeightFlat(String style) {
     return '$style has no height, so it is filled like Gradient.';
   }
@@ -4174,6 +4189,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarRowAmplitude => 'Wave height';
+
+  @override
+  String get settingsSeekBarRowStrandCount => 'Strands';
+
+  @override
+  String get settingsSeekBarOptStrandsTwo => '2';
+
+  @override
+  String get settingsSeekBarOptStrandsThree => '3';
+
+  @override
+  String get settingsSeekBarOptStrandsFour => '4';
 
   @override
   String get settingsSeekBarRowWavelength => 'Wave length';
@@ -4931,7 +4958,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarAllPluginsCaption =>
-      'Tap to use now. Tap the style in use again to customise it.';
+      'Tap to use now. Tap the style in use again or long-press any style to customise it.';
 
   @override
   String get settingsSeekBarUnreadableCaption => 'Cannot be read';

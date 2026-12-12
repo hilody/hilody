@@ -23,6 +23,7 @@ class KPreviewOption<T> {
     this.fallbackLabel,
     this.selectedHint,
     this.onReselect,
+    this.onLongPress,
     this.unreadable = false,
   }) : assert(
          !fallback || fallbackLabel != null,
@@ -50,6 +51,7 @@ class KPreviewOption<T> {
   final String? fallbackLabel;
   final String? selectedHint;
   final VoidCallback? onReselect;
+  final VoidCallback? onLongPress;
 
   /// The card shows the unreadable state (see [KSeekStyleCard.unreadable]).
   /// A tap always runs [onReselect] (the card never becomes the choice
@@ -210,6 +212,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
           : selected && option.onReselect != null
           ? option.onReselect!()
           : widget.onChanged(option.value),
+      onLongPress: option.onLongPress,
     );
   }
 

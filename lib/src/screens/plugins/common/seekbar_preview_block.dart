@@ -206,6 +206,15 @@ class _PreviewBandState extends ConsumerState<_PreviewBand>
         playing: playing,
         levels: sampleSeekLevels,
       ),
+      SeekBarStyle.strands => KStrandsSeekBar(
+        position: position,
+        duration: duration,
+        onSeek: noSeek,
+        look: render.strands(draw),
+        skin: render.skin,
+        playing: playing,
+        levels: sampleSeekLevels,
+      ),
       SeekBarStyle.flat => KFlatStyledSeekBar(
         position: position,
         duration: duration,

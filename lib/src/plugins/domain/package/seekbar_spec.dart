@@ -19,6 +19,8 @@ enum FlatThickness { thin, mid, thick }
 
 enum FlatColor { solid, grad }
 
+enum StrandsColor { solid, grad, perStrand }
+
 /// How a flat track's line is drawn: one line, round dots or rounded dashes.
 enum TrackStroke { solid, dots, dashes }
 
@@ -80,6 +82,26 @@ final class SquigTrack extends SeekbarTrack {
   final SquigWavelength wavelength;
   final SquigMotion motion;
   final TrackThumb thumb;
+}
+
+/// `strands`.
+final class StrandsTrack extends SeekbarTrack {
+  const StrandsTrack({
+    this.count = 4,
+    this.amplitude = SquigAmplitude.mid,
+    this.motion = SquigMotion.music,
+    this.thumb = TrackThumb.bar,
+    this.pinch = false,
+    this.color = StrandsColor.solid,
+  });
+
+  /// Number of interwoven strands: 2, 3, or 4.
+  final int count;
+  final SquigAmplitude amplitude;
+  final SquigMotion motion;
+  final TrackThumb thumb;
+  final bool pinch;
+  final StrandsColor color;
 }
 
 /// `flat`.

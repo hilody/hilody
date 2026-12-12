@@ -29,6 +29,7 @@ class _HarnessState extends State<_Harness> {
   late _Kind selected = widget.initial;
   final fallback = _Kind.flat;
   final reopened = <_Kind>[];
+  final longPressed = <_Kind>[];
 
   KPreviewOption<_Kind> _option(_Kind kind, String title) =>
       KPreviewOption<_Kind>(
@@ -40,6 +41,7 @@ class _HarnessState extends State<_Harness> {
         fallbackLabel: 'Kiểu dự phòng',
         selectedHint: '$title, đang dùng. Chạm để tuỳ chỉnh',
         onReselect: () => reopened.add(kind),
+        onLongPress: () => longPressed.add(kind),
       );
 
   @override
@@ -113,6 +115,7 @@ void main() {
         isInMutuallyExclusiveGroup: true,
         isFocusable: true,
         hasTapAction: true,
+        hasLongPressAction: true,
       ),
     );
     // The ★ card says so, and it is no node of its own.
@@ -125,6 +128,7 @@ void main() {
         isInMutuallyExclusiveGroup: true,
         isFocusable: true,
         hasTapAction: true,
+        hasLongPressAction: true,
       ),
     );
     handle.dispose();
@@ -232,6 +236,18 @@ void main() {
     expect(_state(tester).reopened, [_Kind.bars]);
     expect(_state(tester).selected, _Kind.bars);
   });
+
+  testWidgets(
+    'long-pressing any card fires onLongPress without changing selection',
+    (tester) async {
+      useWindow(tester, const Size(500, 900));
+      await tester.pumpWidget(host(const _Harness()));
+      await tester.longPress(find.text('Dạng sóng'));
+      await tester.pump();
+      expect(_state(tester).longPressed, [_Kind.wave]);
+      expect(_state(tester).selected, _Kind.bars);
+    },
+  );
 
   testWidgets('every card is as tall as the others, with or without marks', (
     tester,

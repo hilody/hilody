@@ -2667,16 +2667,18 @@
   "settingsSeekBarStyleLine": "Đường",
   "settingsSeekBarStyleMirror": "Phản chiếu",
   "settingsSeekBarStyleSquiggle": "Lượn",
+  "settingsSeekBarStyleStrands": "Sợi sóng",
   "settingsSeekBarFlat": "Thanh phẳng",
   "settingsSeekBarStyleBarsCaption": "Mặc định, gọn và dễ đọc",
   "settingsSeekBarStyleDotsCaption": "Cột chấm như đèn LED",
   "settingsSeekBarStyleLineCaption": "Đường bao mềm mọc từ đường nền",
   "settingsSeekBarStyleMirrorCaption": "Sóng phía trên, bóng mờ phía dưới",
   "settingsSeekBarStyleSquiggleCaption": "Đường lượn trôi khi phát, phẳng khi dừng",
+  "settingsSeekBarStyleStrandsCaption": "Nhiều sợi sóng đan xen, uốn theo nhạc hoặc trôi đều",
   "settingsSeekBarFlatCaption": "Mọi bài, không cần dạng sóng",
   "settingsSeekBarPreviewHint": "Chạm hoặc kéo để thử tua · kéo lên để huỷ",
   "settingsSeekBarStylesTitle": "Kiểu thanh tua",
-  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh riêng kiểu đó.",
+  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.",
   "settingsSeekBarFallbackMark": "Kiểu dự phòng",
   "settingsSeekBarCardSelectedHint": "{style}, đang dùng. Chạm để tuỳ chỉnh",
   "@settingsSeekBarCardSelectedHint": {
@@ -2714,6 +2716,7 @@
   "settingsSeekBarDescLine": "Đường bao mềm vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescMirror": "Vạch dựng trên đường nền, có bóng phản chiếu bên dưới.",
   "settingsSeekBarDescSquiggle": "Sóng lượn chạy theo bài, không cần dạng sóng.",
+  "settingsSeekBarDescStrands": "Nhiều sợi sóng sin đan xen theo biên độ bài hát; tự trôi đều khi chưa có dạng sóng.",
   "settingsSeekBarDescFlat": "Thanh thẳng quen thuộc, không cần dạng sóng.",
   "settingsSeekBarResetTooltip": "Đặt lại {style} về mặc định",
   "@settingsSeekBarResetTooltip": {
@@ -2794,6 +2797,7 @@
   "settingsSeekBarFillGradient": "Chuyển màu",
   "settingsSeekBarFillHeight": "Theo độ cao",
   "settingsSeekBarFillHeightDesc": "Vạch thấp mang màu thấp, vạch cao mang màu cao.",
+  "settingsSeekBarFillHeightStrands": "Sợi sóng pha màu từ Thấp sang Cao giữa các sợi.",
   "settingsSeekBarFillHeightFlat": "{style} không có độ cao nên đang tô như Chuyển màu.",
   "@settingsSeekBarFillHeightFlat": {
     "placeholders": {
@@ -2829,6 +2833,10 @@
   "settingsSeekBarRowRest": "Phần chưa phát",
   "settingsSeekBarRowFeedback": "Phản hồi khi tua",
   "settingsSeekBarRowAmplitude": "Độ cao sóng",
+  "settingsSeekBarRowStrandCount": "Số sợi",
+  "settingsSeekBarOptStrandsTwo": "2",
+  "settingsSeekBarOptStrandsThree": "3",
+  "settingsSeekBarOptStrandsFour": "4",
   "settingsSeekBarRowWavelength": "Độ dài sóng",
   "settingsSeekBarRowMotion": "Chuyển động",
   "settingsSeekBarRowThumb": "Con trỏ",
@@ -3281,7 +3289,7 @@
       }
     }
   },
-  "settingsSeekBarAllPluginsCaption": "Chạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh.",
+  "settingsSeekBarAllPluginsCaption": "Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.",
   "settingsSeekBarUnreadableCaption": "Không đọc được",
   "settingsSeekBarUnreadableWaiting": "Không đọc được · đang chờ",
   "settingsSeekBarNoticeUnreadable": "{plugin} không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về {plugin}.",

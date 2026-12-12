@@ -95,9 +95,15 @@ images, no code runs and nothing is fetched.
 The block is read by `seekbar_spec_read.dart` (`track`, `thumb`, `emitter`)
 with `seekbar_track_read.dart`, `seekbar_part_read.dart` and
 `seekbar_field_read.dart`; the model is `seekbar_spec.dart` (`SeekbarSpec`,
-`WaveTrack`, `SpriteThumb`, `LottieThumb`). A flat track also takes
+`WaveTrack`, `SquigTrack`, `StrandsTrack`, `FlatTrack`, `SpriteThumb`,
+`LottieThumb`). A flat track also takes
 `track.stroke` (`solid` default, `dots`, `dashes`; strict at install: any other
-value is `InvalidManifest('seekbar.track.stroke')`, lenient at load: solid). Sizes and `baseline` are relative
+value is `InvalidManifest('seekbar.track.stroke')`, lenient at load: solid). A
+`strands` track (`track.kind: "strands"`, eligible for ★ fallback) takes
+`count` (`2 | 3 | 4`, default `4`), `amplitude` (`low | mid | high`, default
+`mid`), `motion` (`drift | music | still`, default `music`), `thumb` (`bar | dot | none`,
+default `bar`), `pinch` (bool, default `false`; also auto-enabled when a custom
+`seekbar.thumb` is present), and `color` (`solid` default, `grad`, `perStrand`). Sizes and `baseline` are relative
 to the 72 dp seek band (`seekbarBandHeight` in `seekbar_limits.dart`, equal to
 kanaru_ui's `seekBandHeight`, a test keeps them in step): a thumb or particle
 is at most 72 dp tall, `translateY = (baseline - 0.5) * bandHeight`. Authors: the "Seekbar plugins"

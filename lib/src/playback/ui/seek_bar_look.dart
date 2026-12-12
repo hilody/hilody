@@ -12,7 +12,7 @@ KSeekKind? seekKindOf(SeekBarStyle style) => switch (style) {
   SeekBarStyle.dots => KSeekKind.dots,
   SeekBarStyle.line => KSeekKind.line,
   SeekBarStyle.mirror => KSeekKind.mirror,
-  SeekBarStyle.squiggle || SeekBarStyle.flat => null,
+  SeekBarStyle.squiggle || SeekBarStyle.strands || SeekBarStyle.flat => null,
 };
 
 /// The colours of the looks, or null when every box in use follows the app
@@ -120,6 +120,44 @@ KSquiggleLook squiggleLookOf(
   glowSigma: glowSigma,
   // The squiggle has no height to follow: height draws as a gradient.
   gradient: paint.mode != SeekPaintMode.solid,
+);
+
+/// The look of the multi-strand sine wave bar from its stored options. As the
+/// ★ fallback (no waveform to follow) `music` motion drifts: [asFallback].
+/// [SeekPaintMode.height] blends across strands ([KStrandsFill.perStrand]).
+KStrandsLook strandsLookOf(
+  StrandsSeekOptions options,
+  SeekPaint paint,
+  KSeekColors? colors, {
+  bool asFallback = false,
+  bool pinch = false,
+  double glowSigma = 0,
+}) => KStrandsLook(
+  count: switch (options.count) {
+    StrandsCount.two => KStrandsCount.two,
+    StrandsCount.three => KStrandsCount.three,
+    StrandsCount.four => KStrandsCount.four,
+  },
+  amplitude: switch (options.amplitude) {
+    SquiggleAmplitude.low => KStrandsAmplitude.low,
+    SquiggleAmplitude.mid => KStrandsAmplitude.mid,
+    SquiggleAmplitude.high => KStrandsAmplitude.high,
+  },
+  motion: switch (options.motion) {
+    SquiggleMotion.drift => KSquiggleMotion.drift,
+    SquiggleMotion.music =>
+      asFallback ? KSquiggleMotion.drift : KSquiggleMotion.music,
+    SquiggleMotion.still => KSquiggleMotion.still,
+  },
+  thumb: _thumbOf(options.thumb),
+  pinch: pinch,
+  fill: switch (paint.mode) {
+    SeekPaintMode.solid => KStrandsFill.solid,
+    SeekPaintMode.gradient => KStrandsFill.gradient,
+    SeekPaintMode.height => KStrandsFill.perStrand,
+  },
+  colors: colors,
+  glowSigma: glowSigma,
 );
 
 /// The look of the flat bar from its stored options and colours.

@@ -4,6 +4,15 @@ import 'seekbar_spec.dart';
 
 const _waveKeys = {'kind', 'density', 'color', 'rest'};
 const _squigKeys = {'kind', 'amplitude', 'wavelength', 'motion', 'thumb'};
+const _strandsKeys = {
+  'kind',
+  'count',
+  'amplitude',
+  'motion',
+  'thumb',
+  'pinch',
+  'color',
+};
 const _flatKeys = {'kind', 'thickness', 'thumb', 'color', 'stroke'};
 
 const _path = 'seekbar.track';
@@ -60,6 +69,34 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
           SquigMotion.drift,
         ),
         thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
+      );
+    case 'strands':
+      f.noUnknownKeys(raw, _strandsKeys, _path);
+      return StrandsTrack(
+        count: f.integer(raw, 'count', _path, lo: 2, hi: 4, fallback: 4),
+        amplitude: f.pick(
+          raw,
+          'amplitude',
+          _path,
+          SquigAmplitude.values,
+          SquigAmplitude.mid,
+        ),
+        motion: f.pick(
+          raw,
+          'motion',
+          _path,
+          SquigMotion.values,
+          SquigMotion.music,
+        ),
+        thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
+        pinch: f.flag(raw, 'pinch', _path),
+        color: f.pick(
+          raw,
+          'color',
+          _path,
+          StrandsColor.values,
+          StrandsColor.solid,
+        ),
       );
     case 'flat':
       f.noUnknownKeys(raw, _flatKeys, _path);

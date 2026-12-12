@@ -27,5 +27,6 @@ Finder get skinLayers => find.byType(KSeekSkinLayer);
 void expectNoSeekBar() {
   expect(find.byType(KWaveformSeekBar), findsNothing);
   expect(find.byType(KSquiggleSeekBar), findsNothing);
+  expect(find.byType(KStrandsSeekBar), findsNothing);
   expect(find.byType(KFlatStyledSeekBar), findsNothing);
 }

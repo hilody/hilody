@@ -49,6 +49,12 @@ SquiggleSeekOptions squiggleOptionsOf(
   SeekBarStyle style,
 ) => tuning.squiggleOptions(style.name);
 
+/// Strands options of [style] (the multi-strand sine wave).
+StrandsSeekOptions strandsOptionsOf(
+  SeekStyleTuning tuning,
+  SeekBarStyle style,
+) => tuning.strandsOptions(style.name);
+
 /// Flat options of [style] (the flat bar).
 FlatSeekOptions flatOptionsOf(SeekStyleTuning tuning, SeekBarStyle style) =>
     tuning.flatOptions(style.name);

@@ -6,7 +6,6 @@ import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_fallback_pick
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
-
 import '../../support/icon_button_finders.dart';
 import 'support/settings_host.dart';
 
@@ -37,8 +36,8 @@ void main() {
         await tester.tap(find.text(_row));
         await tester.pumpAndSettle();
         expect(find.text('Fallback style ★'), findsOneWidget);
-        expect(find.byType(SelectionRow), findsNWidgets(2));
-        expect(_rowPreviews, findsNWidgets(2));
+        expect(find.byType(SelectionRow), findsNWidgets(3));
+        expect(_rowPreviews, findsNWidgets(3));
         for (final p in tester.widgetList<SeekStylePreview>(_rowPreviews)) {
           expect(p.animate, isFalse, reason: 'rows draw the still frame');
           expect(p.playing, isFalse);
@@ -92,7 +91,7 @@ void main() {
         for (final s in SeekBarStyle.values)
           if (seekFallbackOf(s) != null) s,
       ],
-      [SeekBarStyle.squiggle, SeekBarStyle.flat],
+      [SeekBarStyle.squiggle, SeekBarStyle.strands, SeekBarStyle.flat],
     );
   });
 }
