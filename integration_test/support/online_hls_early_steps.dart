@@ -43,9 +43,9 @@ Future<void> staleCachedAnswer(
 const hlsSoundFor = Duration(seconds: 3);
 
 /// A seek sent after the open was released to mpv but before mpv loaded the
-/// file (the load hook ran, no duration yet): mpv would reject it, so the
-/// engine holds it and applies it once the file is open. The proof is that
-/// playback reaches the target and never plays on from 0.
+/// file (the load hook ran, no duration yet): the player deliberately ignores
+/// a seek while a song is opening. The proof is that playback starts near 0
+/// and not at the target, and that a seek once the song plays lands.
 Future<void> seekBeforeLoad(
   HlsHarness h,
   PlayProbe probe,
@@ -72,23 +72,31 @@ Future<void> seekBeforeLoad(
     isNull,
     reason: 'mpv had loaded the file before the seek: the step proves nothing',
   );
-  const target = 70.0;
-  await probe.controller.seek(const Duration(seconds: 70));
-  double? first;
-  await h.app.pumpUntil(
-    () async {
-      final t = await h.number('time-pos');
-      if (t == null || t < 60) return false;
-      first = t;
-      return true;
-    },
-    what: 'the held seek to land near $target s',
-    timeout: const Duration(seconds: 60),
-    step: const Duration(milliseconds: 20),
+  expect(
+    probe.controller.loadingNow.isOpening,
+    isTrue,
+    reason: 'the song is not opening any more: the step proves nothing',
   );
-  expect(first, inInclusiveRange(target - 0.1, target + 2));
+  await probe.controller.seek(const Duration(seconds: 70));
+  // Wait for real playback (not merely a load): an applied early seek could
+  // arrive just after the load.
+  await h.app.pumpUntil(
+    () => probe.track() == ids['sk'] && probe.sounding(null, hlsSoundFor),
+    what: 'sk to play [pos=${probe.pos()}]',
+    timeout: const Duration(seconds: 60),
+  );
+  expect(
+    probe.pos(),
+    lessThan(const Duration(seconds: 10)),
+    reason: 'the seek while opening was not ignored',
+  );
+  final landed = await probe.seekSettled(const Duration(seconds: 70));
+  await expectLanded(h, landed.timePos, 70);
   origin.delays.remove('/sk/seg/0.m4s');
-  h.note('step 5b: seek before load landed at $first s');
+  h.note(
+    'step 5b: seek while opening ignored; a seek while playing landed at '
+    '${landed.timePos} s',
+  );
 }
 
 /// Step 6: no URL, host, proxy token or "Edit lists" line in the app log; the

@@ -187,7 +187,7 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   expect(origin.unknown, isEmpty, reason: 'requests outside the known paths');
   h.note('step 5: requests outside the known paths: ${origin.unknown.length}');
 
-  // ---- 5a / 5b. a stale cached answer; a seek before the load ----
+  // ---- 5a / 5b. a stale cached answer; a seek while opening is ignored ----
   await staleCachedAnswer(h, probe, origin, ids, play);
   await seekBeforeLoad(h, probe, origin, ids);
 

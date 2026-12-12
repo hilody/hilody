@@ -100,10 +100,11 @@ Future<void> layoutChanges(
     timeout: const Duration(seconds: 90),
   );
   final fresh = probe.notices.skip(notices).toList();
+  final noticeAt = probe.pos();
   expect(fresh.whereType<PausedSourceBusy>(), hasLength(1));
   expect(fresh.whereType<TrackFailed>(), isEmpty);
   expect(probe.track(), ids['var'], reason: 'the song is still current');
-  expect(probe.pos().inMilliseconds / 1000, closeTo(80, 3));
+  expect(noticeAt.inMilliseconds / 1000, closeTo(80, 3));
   final failure = await h.spy.failureOf(h.spy.of('var').last.uri);
   expect(failure?.kind, RemoteFailureKind.busy);
   expect(failure?.code, 'size-changed');
@@ -120,7 +121,7 @@ Future<void> layoutChanges(
   expect(await h.spy.failureOf(h.spy.of('var').last.uri), isNull);
   h.note(
     'step 5d: another layout: busy notice at '
-    '${probe.pos().inMilliseconds / 1000} s, the retry played on from the '
+    '${noticeAt.inMilliseconds / 1000} s, the retry played on from the '
     'new links; stream runs ${_streamRuns(h, 'var')}',
   );
 }
