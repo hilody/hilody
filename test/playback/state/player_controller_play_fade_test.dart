@@ -8,6 +8,7 @@ import 'package:kanaru/src/playback/domain/playback_settings.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 
+import '../../support/async_settle.dart';
 import '../support/controller_harness.dart';
 import '../support/fake_remote_playback.dart';
 
@@ -1298,7 +1299,10 @@ void main() {
           await Future<void>.delayed(Duration.zero);
         }
         expect(volumes(), isEmpty, reason: 'the old song is still at 30 %');
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await until(
+          () => h.c.intent == PlayIntent.paused,
+          what: 'the focus timeout',
+        );
         await h.settle();
         expect(h.c.intent, PlayIntent.paused);
         expect(
@@ -1425,7 +1429,10 @@ void main() {
         h.focus.hang = true;
         h.engine.commands.clear();
         await h.c.next();
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await until(
+          () => h.c.intent == PlayIntent.paused,
+          what: 'the focus timeout',
+        );
         await h.settle();
         expect(h.c.intent, PlayIntent.paused);
         expect(calls().indexOf('load'), isNonNegative);
@@ -1452,7 +1459,10 @@ void main() {
         h.focus.hang = true;
         h.engine.commands.clear();
         await h.c.next();
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await until(
+          () => h.c.intent == PlayIntent.paused,
+          what: 'the focus timeout',
+        );
         await h.settle();
         expect(h.c.intent, PlayIntent.paused);
         expect(calls().indexOf('stop'), isNonNegative);

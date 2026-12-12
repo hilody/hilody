@@ -29,7 +29,7 @@ const _fadeInGiveUp = Duration(seconds: 10);
 /// |---|---|---|
 /// | `off` | no fade | 1 |
 /// | `armed` | Play asked for a fade-in; the engine has not been told yet | 1 |
-/// | `waiting` | level 0 sent, the engine plays or loads, no proof of sound | 0 |
+/// | `waiting` | level 0 sent, no proof of sound yet | 0 |
 /// | `fadingIn` | ramp up | 0 to 1 |
 /// | `fadingOut` | a user's pause waits for the ramp down | to 0 |
 enum _PlayFade { off, armed, waiting, fadingIn, fadingOut }
