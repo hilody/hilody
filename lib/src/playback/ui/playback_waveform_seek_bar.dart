@@ -207,6 +207,22 @@ class _PlaybackWaveformSeekBarState
         onScrub: onScrub,
         onSeek: onSeek,
       ),
+      SeekBarStyle.strands => KStrandsSeekBar(
+        track: trackId,
+        position: position,
+        duration: duration,
+        look: render.strands(main),
+        skin: render.skin,
+        playing: playing,
+        levels: ready ? view.levels : null,
+        levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
+        semanticLabel: label,
+        semanticValue: value,
+        bubbleLabel: formatClock,
+        cancelLabel: cancel,
+        onScrub: onScrub,
+        onSeek: onSeek,
+      ),
       SeekBarStyle.bars ||
       SeekBarStyle.dots ||
       SeekBarStyle.line ||
@@ -256,17 +272,27 @@ class _PlaybackWaveformSeekBarState
       scheme: scheme,
       decoded: decoded,
     );
-    Widget track(KSeekState state) => fallback.base == SeekBarStyle.squiggle
-        ? KSquiggleTrack(
-            state: state,
-            look: render.squiggle(fallback, asFallback: true),
-            playing: playing,
-          )
-        : KFlatSeekTrack(
-            state: state,
-            look: render.flat(fallback),
-            playing: playing,
-          );
+    Widget track(KSeekState state) => switch (fallback.base) {
+      SeekBarStyle.squiggle => KSquiggleTrack(
+        state: state,
+        look: render.squiggle(fallback, asFallback: true),
+        playing: playing,
+      ),
+      SeekBarStyle.strands => KStrandsTrack(
+        state: state,
+        look: render.strands(fallback, asFallback: true),
+        playing: playing,
+      ),
+      SeekBarStyle.flat ||
+      SeekBarStyle.bars ||
+      SeekBarStyle.dots ||
+      SeekBarStyle.line ||
+      SeekBarStyle.mirror => KFlatSeekTrack(
+        state: state,
+        look: render.flat(fallback),
+        playing: playing,
+      ),
+    };
     final skin = render.skin;
     return (context, state) => skin == null
         ? track(state)

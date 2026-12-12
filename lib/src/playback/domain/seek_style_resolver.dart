@@ -125,6 +125,7 @@ ResolvedSeekStyles resolveSeekStyle(
     case BuiltinFallback(:final fallback):
       shownFallback = DrawnBuiltin(switch (fallback) {
         SeekBarFallback.squiggle => SeekBarStyle.squiggle,
+        SeekBarFallback.strands => SeekBarStyle.strands,
         SeekBarFallback.flat => SeekBarStyle.flat,
       });
     case PluginFallback(:final installId):
@@ -158,9 +159,12 @@ ResolvedSeekStyles resolveSeekStyle(
 /// and tuning for a plugin base). Pending (null) needs nothing. A flat bar
 /// never does. The squiggle used as ★ never does either: callers do not ask
 /// for the ★.
-bool drawnNeedsWaveform(DrawnSeekStyle? drawn, SquiggleSeekOptions squiggle) =>
-    switch (drawn) {
-      null => false,
-      DrawnBuiltin(:final style) => needsWaveform(style, squiggle),
-      DrawnPlugin(:final plugin) => needsWaveform(plugin.base, squiggle),
-    };
+bool drawnNeedsWaveform(
+  DrawnSeekStyle? drawn,
+  SquiggleSeekOptions squiggle,
+  StrandsSeekOptions strands,
+) => switch (drawn) {
+  null => false,
+  DrawnBuiltin(:final style) => needsWaveform(style, squiggle, strands),
+  DrawnPlugin(:final plugin) => needsWaveform(plugin.base, squiggle, strands),
+};

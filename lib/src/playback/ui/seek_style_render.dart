@@ -24,6 +24,11 @@ SeekPaintMode ownFillModeOf(spec.SeekbarSpec seekbar) =>
         spec.FlatColor.grad => SeekPaintMode.gradient,
       },
       spec.SquigTrack() => SeekPaintMode.solid,
+      spec.StrandsTrack(:final color) => switch (color) {
+        spec.StrandsColor.solid => SeekPaintMode.solid,
+        spec.StrandsColor.grad => SeekPaintMode.gradient,
+        spec.StrandsColor.perStrand => SeekPaintMode.height,
+      },
     };
 
 /// A [SeekStyleDraw] turned into kanaru_ui looks and, for a plugin, a skin:
@@ -57,6 +62,22 @@ class SeekStyleRender {
         asFallback: asFallback,
         glowSigma: _glow,
       );
+
+  KStrandsLook strands(SeekStyleDraw draw, {bool asFallback = false}) {
+    final specSeekbar = draw.plugin?.spec;
+    final track = specSeekbar?.track;
+    final pinch =
+        (track is spec.StrandsTrack && track.pinch) ||
+        (specSeekbar?.thumb != null);
+    return strandsLookOf(
+      draw.strands,
+      _paint,
+      colours,
+      asFallback: asFallback,
+      pinch: pinch,
+      glowSigma: _glow,
+    );
+  }
 
   KFlatLook flat(SeekStyleDraw draw) =>
       flatLookOf(draw.flat, _paint, colours, glowSigma: _glow);

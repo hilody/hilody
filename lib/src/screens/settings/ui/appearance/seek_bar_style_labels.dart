@@ -10,6 +10,7 @@ String seekBarStyleTitle(AppLocalizations l10n, SeekBarStyle style) =>
       SeekBarStyle.line => l10n.settingsSeekBarStyleLine,
       SeekBarStyle.mirror => l10n.settingsSeekBarStyleMirror,
       SeekBarStyle.squiggle => l10n.settingsSeekBarStyleSquiggle,
+      SeekBarStyle.strands => l10n.settingsSeekBarStyleStrands,
       SeekBarStyle.flat => l10n.settingsSeekBarFlat,
     };
 
@@ -31,5 +32,6 @@ String seekBarStyleCaption(AppLocalizations l10n, SeekBarStyle style) =>
       SeekBarStyle.line => l10n.settingsSeekBarStyleLineCaption,
       SeekBarStyle.mirror => l10n.settingsSeekBarStyleMirrorCaption,
       SeekBarStyle.squiggle => l10n.settingsSeekBarStyleSquiggleCaption,
+      SeekBarStyle.strands => l10n.settingsSeekBarStyleStrandsCaption,
       SeekBarStyle.flat => l10n.settingsSeekBarFlatCaption,
     };

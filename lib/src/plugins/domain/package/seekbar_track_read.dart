@@ -4,6 +4,15 @@ import 'seekbar_spec.dart';
 
 const _waveKeys = {'kind', 'density', 'color', 'rest'};
 const _squigKeys = {'kind', 'amplitude', 'wavelength', 'motion', 'thumb'};
+const _strandsKeys = {
+  'kind',
+  'count',
+  'amplitude',
+  'motion',
+  'thumb',
+  'pinch',
+  'color',
+};
 const _flatKeys = {'kind', 'thickness', 'thumb', 'color', 'stroke'};
 
 const _path = 'seekbar.track';
@@ -60,6 +69,52 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
           SquigMotion.drift,
         ),
         thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
+      );
+    case 'strands':
+      f.noUnknownKeys(raw, _strandsKeys, _path);
+      final rawCount = raw['count'];
+      final int count;
+      if (rawCount == null) {
+        count = 4;
+      } else if (rawCount is int && rawCount >= 2 && rawCount <= 4) {
+        count = rawCount;
+      } else {
+        count = f.refuse('$_path.count', 4);
+      }
+      final rawPinch = raw['pinch'];
+      final bool pinch;
+      if (rawPinch == null) {
+        pinch = false;
+      } else if (rawPinch is bool) {
+        pinch = rawPinch;
+      } else {
+        pinch = f.refuse('$_path.pinch', false);
+      }
+      return StrandsTrack(
+        count: count,
+        amplitude: f.pick(
+          raw,
+          'amplitude',
+          _path,
+          SquigAmplitude.values,
+          SquigAmplitude.mid,
+        ),
+        motion: f.pick(
+          raw,
+          'motion',
+          _path,
+          SquigMotion.values,
+          SquigMotion.music,
+        ),
+        thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
+        pinch: pinch,
+        color: f.pick(
+          raw,
+          'color',
+          _path,
+          StrandsColor.values,
+          StrandsColor.solid,
+        ),
       );
     case 'flat':
       f.noUnknownKeys(raw, _flatKeys, _path);

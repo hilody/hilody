@@ -24,6 +24,7 @@ class SeekStyleDraw {
     required this.base,
     this.wave = WaveSeekOptions.defaults,
     this.squiggle = SquiggleSeekOptions.defaults,
+    this.strands = StrandsSeekOptions.defaults,
     this.flat = FlatSeekOptions.defaults,
     this.source = SeekColourSource.page,
   });
@@ -34,6 +35,7 @@ class SeekStyleDraw {
   final SeekBarStyle base;
   final WaveSeekOptions wave;
   final SquiggleSeekOptions squiggle;
+  final StrandsSeekOptions strands;
   final FlatSeekOptions flat;
   final SeekColourSource source;
 
@@ -44,7 +46,7 @@ class SeekStyleDraw {
   };
 
   /// Whether the bar draws the track's waveform (a decoder has to run).
-  bool get needsWaveform => drawnNeedsWaveform(drawn, squiggle);
+  bool get needsWaveform => drawnNeedsWaveform(drawn, squiggle, strands);
 
   @override
   bool operator ==(Object other) =>
@@ -53,11 +55,13 @@ class SeekStyleDraw {
       other.base == base &&
       other.wave == wave &&
       other.squiggle == squiggle &&
+      other.strands == strands &&
       other.flat == flat &&
       other.source == source;
 
   @override
-  int get hashCode => Object.hash(drawn, base, wave, squiggle, flat, source);
+  int get hashCode =>
+      Object.hash(drawn, base, wave, squiggle, strands, flat, source);
 }
 
 /// The options and colour source of [drawn] under [tuning].
@@ -73,6 +77,9 @@ SeekStyleDraw seekStyleDrawOf(DrawnSeekStyle drawn, SeekStyleTuning tuning) {
         squiggle: style == SeekBarStyle.squiggle
             ? tuning.squiggleOptions(style.name)
             : SquiggleSeekOptions.defaults,
+        strands: style == SeekBarStyle.strands
+            ? tuning.strandsOptions(style.name)
+            : StrandsSeekOptions.defaults,
         flat: style == SeekBarStyle.flat
             ? tuning.flatOptions(style.name)
             : FlatSeekOptions.defaults,
@@ -91,6 +98,9 @@ SeekStyleDraw seekStyleDrawOf(DrawnSeekStyle drawn, SeekStyleTuning tuning) {
         squiggle: base == SeekBarStyle.squiggle
             ? origin.squiggleOptions(tuning, id)
             : SquiggleSeekOptions.defaults,
+        strands: base == SeekBarStyle.strands
+            ? origin.strandsOptions(tuning, id)
+            : StrandsSeekOptions.defaults,
         flat: base == SeekBarStyle.flat
             ? origin.flatOptions(tuning, id)
             : FlatSeekOptions.defaults,

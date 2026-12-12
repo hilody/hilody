@@ -39,6 +39,7 @@ Widget buildSeekStyleBar({
   required ValueChanged<Duration> onSeek,
   WaveSeekOptions wave = WaveSeekOptions.defaults,
   SquiggleSeekOptions squiggle = SquiggleSeekOptions.defaults,
+  StrandsSeekOptions strands = StrandsSeekOptions.defaults,
   FlatSeekOptions flat = FlatSeekOptions.defaults,
   SeekPaint paint = SeekPaint.defaults,
   KSeekColors? colors,
@@ -90,6 +91,24 @@ Widget buildSeekStyleBar({
     );
   }
 
+  Widget strandsBar() {
+    return KStrandsSeekBar(
+      position: position,
+      duration: duration,
+      onSeek: onSeek,
+      look: strandsLookOf(strands, paint, colors),
+      playing: playing,
+      levels: shownLevels,
+      semanticLabel: semanticLabel,
+      semanticValue: semanticValue,
+      bubbleLabel: bubbleLabel,
+      cancelLabel: cancelLabel,
+      onScrub: onScrub,
+      onSeekStart: onSeekStart,
+      onSeekEnd: onSeekEnd,
+    );
+  }
+
   Widget flatBar() {
     return KFlatStyledSeekBar(
       position: position,
@@ -113,6 +132,7 @@ Widget buildSeekStyleBar({
     SeekBarStyle.line => waveBar(KSeekKind.line),
     SeekBarStyle.mirror => waveBar(KSeekKind.mirror),
     SeekBarStyle.squiggle => squiggleBar(),
+    SeekBarStyle.strands => strandsBar(),
     SeekBarStyle.flat => flatBar(),
   };
 }
@@ -130,6 +150,7 @@ class SeekStylePreview extends StatelessWidget {
     required this.style,
     this.wave = WaveSeekOptions.defaults,
     this.squiggle = SquiggleSeekOptions.defaults,
+    this.strands = StrandsSeekOptions.defaults,
     this.flat = FlatSeekOptions.defaults,
     this.paint = SeekPaint.defaults,
     this.colors,
@@ -141,6 +162,7 @@ class SeekStylePreview extends StatelessWidget {
   final SeekBarStyle style;
   final WaveSeekOptions wave;
   final SquiggleSeekOptions squiggle;
+  final StrandsSeekOptions strands;
   final FlatSeekOptions flat;
 
   /// The shared Màu section ([paint]) and the colours it gives the painters
@@ -170,6 +192,7 @@ class SeekStylePreview extends StatelessWidget {
                 onSeek: (_) {},
                 wave: wave,
                 squiggle: squiggle,
+                strands: strands,
                 flat: flat,
                 paint: paint,
                 colors: colors,

@@ -15,6 +15,12 @@ final Map<String, List<String>> _squiggleKeys = {
   'motion': _names(SquiggleMotion.values),
   'thumb': _names(SeekThumb.values),
 };
+final Map<String, List<String>> _strandsKeys = {
+  'count': _names(StrandsCount.values),
+  'amplitude': _names(SquiggleAmplitude.values),
+  'motion': _names(SquiggleMotion.values),
+  'thumb': _names(SeekThumb.values),
+};
 final Map<String, List<String>> _flatKeys = {
   'thickness': _names(FlatThickness.values),
   'stroke': _names(FlatStroke.values),
@@ -31,6 +37,7 @@ final Map<String, List<String>> _flatKeys = {
 final Map<String, List<String>> _pluginKeys = {
   ..._waveKeys,
   ..._squiggleKeys,
+  ..._strandsKeys,
   ..._flatKeys,
   'colour': ['plugin', 'mine'],
 };
@@ -46,8 +53,15 @@ Map<String, List<String>>? seekOptionKeysOf(String id) {
   if (isPluginTuningId(id)) return _pluginKeys;
   for (final s in SeekBarStyle.values) {
     if (s.name != id) continue;
-    if (waveSeekBarStyles.contains(s)) return _waveKeys;
-    return s == SeekBarStyle.squiggle ? _squiggleKeys : _flatKeys;
+    return switch (s) {
+      SeekBarStyle.bars ||
+      SeekBarStyle.dots ||
+      SeekBarStyle.line ||
+      SeekBarStyle.mirror => _waveKeys,
+      SeekBarStyle.squiggle => _squiggleKeys,
+      SeekBarStyle.strands => _strandsKeys,
+      SeekBarStyle.flat => _flatKeys,
+    };
   }
   return null;
 }
@@ -57,14 +71,20 @@ Map<String, List<String>>? seekOptionKeysOf(String id) {
 /// `pluginOrigin(spec).values`, passed by the caller.
 Map<String, String>? seekOriginOf(String id) {
   if (isPluginTuningId(id)) return null;
-  final keys = seekOptionKeysOf(id);
-  if (keys == null) return null;
-  final json = keys == _waveKeys
-      ? WaveSeekOptions.defaults.toJson()
-      : keys == _squiggleKeys
-      ? SquiggleSeekOptions.defaults.toJson()
-      : FlatSeekOptions.defaults.toJson();
-  return {for (final e in json.entries) e.key: e.value! as String};
+  for (final s in SeekBarStyle.values) {
+    if (s.name != id) continue;
+    final json = switch (s) {
+      SeekBarStyle.bars ||
+      SeekBarStyle.dots ||
+      SeekBarStyle.line ||
+      SeekBarStyle.mirror => WaveSeekOptions.defaults.toJson(),
+      SeekBarStyle.squiggle => SquiggleSeekOptions.defaults.toJson(),
+      SeekBarStyle.strands => StrandsSeekOptions.defaults.toJson(),
+      SeekBarStyle.flat => FlatSeekOptions.defaults.toJson(),
+    };
+    return {for (final e in json.entries) e.key: e.value! as String};
+  }
+  return null;
 }
 
 /// What the user changed of each style, only the values that differ from that
@@ -253,6 +273,14 @@ class SeekStyleTuning {
     Set<String> locked = const {},
   }) => SquiggleSeekOptions.fromJson(
     _overlay(id, _squiggleKeys, origin.toJson(), locked),
+  );
+
+  StrandsSeekOptions strandsOptions(
+    String id, {
+    StrandsSeekOptions origin = StrandsSeekOptions.defaults,
+    Set<String> locked = const {},
+  }) => StrandsSeekOptions.fromJson(
+    _overlay(id, _strandsKeys, origin.toJson(), locked),
   );
 
   FlatSeekOptions flatOptions(

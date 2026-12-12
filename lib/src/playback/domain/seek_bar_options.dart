@@ -12,6 +12,16 @@ enum SquiggleWavelength { short, mid, long }
 
 enum SquiggleMotion { drift, music, still }
 
+enum StrandsCount {
+  two(2),
+  three(3),
+  four(4);
+
+  const StrandsCount(this.value);
+
+  final int value;
+}
+
 enum SeekThumb { bar, dot, none }
 
 enum FlatThickness { thin, mid, thick }
@@ -232,4 +242,68 @@ class FlatSeekOptions {
 
   @override
   int get hashCode => Object.hash(thickness, stroke, thumb, effect);
+}
+
+/// Options of the multi-strand sine wave kind.
+class StrandsSeekOptions {
+  const StrandsSeekOptions({
+    this.count = StrandsCount.four,
+    this.amplitude = SquiggleAmplitude.mid,
+    this.motion = SquiggleMotion.music,
+    this.thumb = SeekThumb.bar,
+  });
+
+  static const defaults = StrandsSeekOptions();
+
+  final StrandsCount count;
+  final SquiggleAmplitude amplitude;
+  final SquiggleMotion motion;
+  final SeekThumb thumb;
+
+  bool get isDefault => this == defaults;
+
+  StrandsSeekOptions copyWith({
+    StrandsCount? count,
+    SquiggleAmplitude? amplitude,
+    SquiggleMotion? motion,
+    SeekThumb? thumb,
+  }) => StrandsSeekOptions(
+    count: count ?? this.count,
+    amplitude: amplitude ?? this.amplitude,
+    motion: motion ?? this.motion,
+    thumb: thumb ?? this.thumb,
+  );
+
+  factory StrandsSeekOptions.fromJson(Object? json) {
+    final m = _asMap(json);
+    return StrandsSeekOptions(
+      count: enumFieldOr(StrandsCount.values, m, 'count', defaults.count),
+      amplitude: enumFieldOr(
+        SquiggleAmplitude.values,
+        m,
+        'amplitude',
+        defaults.amplitude,
+      ),
+      motion: enumFieldOr(SquiggleMotion.values, m, 'motion', defaults.motion),
+      thumb: enumFieldOr(SeekThumb.values, m, 'thumb', defaults.thumb),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'count': count.name,
+    'amplitude': amplitude.name,
+    'motion': motion.name,
+    'thumb': thumb.name,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is StrandsSeekOptions &&
+      other.count == count &&
+      other.amplitude == amplitude &&
+      other.motion == motion &&
+      other.thumb == thumb;
+
+  @override
+  int get hashCode => Object.hash(count, amplitude, motion, thumb);
 }

@@ -394,11 +394,18 @@ void main() {
         final got = switch (style) {
           SeekBarStyle.flat => flatBar(tester).look.colors,
           SeekBarStyle.squiggle => squiggleBar(tester).look.colors,
+          SeekBarStyle.strands =>
+            tester
+                .widget<KStrandsSeekBar>(find.byType(KStrandsSeekBar))
+                .look
+                .colors,
           _ => waveBar(tester).look.colors,
         };
         expect(got, want);
         expect(got!.a, isNot(want.b));
-        if (style != SeekBarStyle.flat && style != SeekBarStyle.squiggle) {
+        if (style != SeekBarStyle.flat &&
+            style != SeekBarStyle.squiggle &&
+            style != SeekBarStyle.strands) {
           expect(waveBar(tester).look.played, KWavePlayed.gradient);
         }
       });
@@ -406,6 +413,7 @@ void main() {
 
     for (final (name, fallback) in [
       ('squiggle', SeekBarFallback.squiggle),
+      ('strands', SeekBarFallback.strands),
       ('flat', SeekBarFallback.flat),
     ]) {
       testWidgets('a stored custom colour reaches the $name ★ fallback track', (
@@ -427,15 +435,23 @@ void main() {
         );
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
-        final colours = fallback == SeekBarFallback.squiggle
-            ? tester
-                  .widget<KSquiggleTrack>(find.byType(KSquiggleTrack))
-                  .look
-                  .colors
-            : tester
-                  .widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack))
-                  .look
-                  .colors;
+        final colours = switch (fallback) {
+          SeekBarFallback.squiggle =>
+            tester
+                .widget<KSquiggleTrack>(find.byType(KSquiggleTrack))
+                .look
+                .colors,
+          SeekBarFallback.strands =>
+            tester
+                .widget<KStrandsTrack>(find.byType(KStrandsTrack))
+                .look
+                .colors,
+          SeekBarFallback.flat =>
+            tester
+                .widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack))
+                .look
+                .colors,
+        };
         expect(colours, expected(tester));
       });
     }
@@ -498,19 +514,29 @@ void main() {
     );
   });
 
-  test('needsWaveform: wave kinds and chosen squiggle with music only', () {
-    const drift = SquiggleSeekOptions();
-    const music = SquiggleSeekOptions(motion: SquiggleMotion.music);
-    for (final s in [
-      SeekBarStyle.bars,
-      SeekBarStyle.dots,
-      SeekBarStyle.line,
-      SeekBarStyle.mirror,
-    ]) {
-      expect(needsWaveform(s, drift), isTrue);
-    }
-    expect(needsWaveform(SeekBarStyle.flat, music), isFalse);
-    expect(needsWaveform(SeekBarStyle.squiggle, drift), isFalse);
-    expect(needsWaveform(SeekBarStyle.squiggle, music), isTrue);
-  });
+  test(
+    'needsWaveform: wave kinds and chosen squiggle/strands with music only',
+    () {
+      const drift = SquiggleSeekOptions();
+      const music = SquiggleSeekOptions(motion: SquiggleMotion.music);
+      const strandsMusic = StrandsSeekOptions();
+      const strandsDrift = StrandsSeekOptions(motion: SquiggleMotion.drift);
+      for (final s in [
+        SeekBarStyle.bars,
+        SeekBarStyle.dots,
+        SeekBarStyle.line,
+        SeekBarStyle.mirror,
+      ]) {
+        expect(needsWaveform(s, drift, strandsDrift), isTrue);
+      }
+      expect(needsWaveform(SeekBarStyle.flat, music, strandsMusic), isFalse);
+      expect(
+        needsWaveform(SeekBarStyle.squiggle, drift, strandsMusic),
+        isFalse,
+      );
+      expect(needsWaveform(SeekBarStyle.squiggle, music, strandsDrift), isTrue);
+      expect(needsWaveform(SeekBarStyle.strands, music, strandsDrift), isFalse);
+      expect(needsWaveform(SeekBarStyle.strands, drift, strandsMusic), isTrue);
+    },
+  );
 }

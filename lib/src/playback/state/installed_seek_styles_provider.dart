@@ -119,6 +119,7 @@ final seekBarFallbackShownProvider = Provider<SeekBarFallback>((ref) {
   };
   return switch (base) {
     SeekBarStyle.squiggle => SeekBarFallback.squiggle,
+    SeekBarStyle.strands => SeekBarFallback.strands,
     SeekBarStyle.flat => SeekBarFallback.flat,
     _ => ref.watch(seekBarFallbackProvider),
   };

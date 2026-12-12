@@ -4966,6 +4966,12 @@ abstract class AppLocalizations {
   /// **'Squiggle'**
   String get settingsSeekBarStyleSquiggle;
 
+  /// No description provided for @settingsSeekBarStyleStrands.
+  ///
+  /// In en, this message translates to:
+  /// **'Strands'**
+  String get settingsSeekBarStyleStrands;
+
   /// No description provided for @settingsSeekBarFlat.
   ///
   /// In en, this message translates to:
@@ -5002,6 +5008,12 @@ abstract class AppLocalizations {
   /// **'A wavy line that drifts while playing, flat when paused'**
   String get settingsSeekBarStyleSquiggleCaption;
 
+  /// No description provided for @settingsSeekBarStyleStrandsCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Interwoven sine strands that follow the music or drift'**
+  String get settingsSeekBarStyleStrandsCaption;
+
   /// No description provided for @settingsSeekBarFlatCaption.
   ///
   /// In en, this message translates to:
@@ -5023,7 +5035,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarStylesHint.
   ///
   /// In en, this message translates to:
-  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.'**
+  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.'**
   String get settingsSeekBarStylesHint;
 
   /// No description provided for @settingsSeekBarFallbackMark.
@@ -5121,6 +5133,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A wavy line that follows the track, no waveform needed.'**
   String get settingsSeekBarDescSquiggle;
+
+  /// No description provided for @settingsSeekBarDescStrands.
+  ///
+  /// In en, this message translates to:
+  /// **'Interwoven sine strands shaped by the track\'s loudness; drifts when no waveform is available.'**
+  String get settingsSeekBarDescStrands;
 
   /// No description provided for @settingsSeekBarDescFlat.
   ///
@@ -5290,6 +5308,12 @@ abstract class AppLocalizations {
   /// **'Low bars take the low colour, tall bars the high colour.'**
   String get settingsSeekBarFillHeightDesc;
 
+  /// No description provided for @settingsSeekBarFillHeightStrands.
+  ///
+  /// In en, this message translates to:
+  /// **'Strands blend from Low to High across strands.'**
+  String get settingsSeekBarFillHeightStrands;
+
   /// No description provided for @settingsSeekBarFillHeightFlat.
   ///
   /// In en, this message translates to:
@@ -5457,6 +5481,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wave height'**
   String get settingsSeekBarRowAmplitude;
+
+  /// No description provided for @settingsSeekBarRowStrandCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Strands'**
+  String get settingsSeekBarRowStrandCount;
+
+  /// No description provided for @settingsSeekBarOptStrandsTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'2'**
+  String get settingsSeekBarOptStrandsTwo;
+
+  /// No description provided for @settingsSeekBarOptStrandsThree.
+  ///
+  /// In en, this message translates to:
+  /// **'3'**
+  String get settingsSeekBarOptStrandsThree;
+
+  /// No description provided for @settingsSeekBarOptStrandsFour.
+  ///
+  /// In en, this message translates to:
+  /// **'4'**
+  String get settingsSeekBarOptStrandsFour;
 
   /// No description provided for @settingsSeekBarRowWavelength.
   ///
@@ -6529,7 +6577,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarAllPluginsCaption.
   ///
   /// In en, this message translates to:
-  /// **'Tap to use now. Tap the style in use again to customise it.'**
+  /// **'Tap to use now. Tap the style in use again or long-press any style to customise it.'**
   String get settingsSeekBarAllPluginsCaption;
 
   /// No description provided for @settingsSeekBarUnreadableCaption.

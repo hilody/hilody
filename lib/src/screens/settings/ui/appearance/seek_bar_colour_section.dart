@@ -124,6 +124,9 @@ class SeekBarColourSection extends ConsumerWidget {
       DrawnPlugin(:final plugin) => plugin.base,
       null => null,
     };
+    if (style == SeekBarStyle.strands) {
+      return l10n.settingsSeekBarFillHeightStrands;
+    }
     if (style != SeekBarStyle.squiggle && style != SeekBarStyle.flat) {
       return base;
     }

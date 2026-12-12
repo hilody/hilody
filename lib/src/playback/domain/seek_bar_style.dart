@@ -18,6 +18,10 @@ enum SeekBarStyle {
   /// A wavy line; it needs a waveform only while its motion follows the music.
   squiggle,
 
+  /// Interwoven sine strands; needs a waveform only while its motion follows
+  /// the music.
+  strands,
+
   /// A plain flat bar for every track; no waveform is ever decoded.
   flat,
 }
@@ -31,11 +35,17 @@ const Set<SeekBarStyle> waveSeekBarStyles = {
 };
 
 /// Whether the chosen [style] needs the waveform decoded: the wave kinds, or
-/// the squiggle while its motion follows the music. The squiggle used as the
-/// fallback style never does (its music motion behaves as drift there).
-bool needsWaveform(SeekBarStyle style, SquiggleSeekOptions squiggle) =>
+/// the squiggle / strands while their motion follows the music. Styles used as
+/// the ★ fallback never do (their music motion behaves as drift there).
+bool needsWaveform(
+  SeekBarStyle style,
+  SquiggleSeekOptions squiggle,
+  StrandsSeekOptions strands,
+) =>
     waveSeekBarStyles.contains(style) ||
-    (style == SeekBarStyle.squiggle && squiggle.motion == SquiggleMotion.music);
+    (style == SeekBarStyle.squiggle &&
+        squiggle.motion == SquiggleMotion.music) ||
+    (style == SeekBarStyle.strands && strands.motion == SquiggleMotion.music);
 
 /// Settings key `playback.seek_bar_style`, default [SeekBarStyle.bars]. The
 /// names stored before the styles were split map to their successors
@@ -50,7 +60,7 @@ final Setting<SeekBarStyle> seekBarStyleSetting = Setting(
 );
 
 /// The style shown while the chosen one cannot be drawn (no waveform).
-enum SeekBarFallback { squiggle, flat }
+enum SeekBarFallback { squiggle, strands, flat }
 
 /// Settings key `playback.seek_bar_fallback`, default [SeekBarFallback.flat].
 final Setting<SeekBarFallback> seekBarFallbackSetting = Setting(

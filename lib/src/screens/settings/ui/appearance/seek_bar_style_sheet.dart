@@ -89,6 +89,7 @@ class SeekBarStyleSheet extends ConsumerWidget {
     SeekBarStyle.line => l10n.settingsSeekBarDescLine,
     SeekBarStyle.mirror => l10n.settingsSeekBarDescMirror,
     SeekBarStyle.squiggle => l10n.settingsSeekBarDescSquiggle,
+    SeekBarStyle.strands => l10n.settingsSeekBarDescStrands,
     SeekBarStyle.flat => l10n.settingsSeekBarDescFlat,
   };
 

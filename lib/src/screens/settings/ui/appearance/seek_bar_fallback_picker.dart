@@ -22,6 +22,7 @@ const double _pickPreviewHeight = 48;
 /// The built-in style a fallback value draws.
 SeekBarStyle seekFallbackStyle(SeekBarFallback fallback) => switch (fallback) {
   SeekBarFallback.squiggle => SeekBarStyle.squiggle,
+  SeekBarFallback.strands => SeekBarStyle.strands,
   SeekBarFallback.flat => SeekBarStyle.flat,
 };
 
@@ -32,7 +33,12 @@ SeekFallbackChoice? seekFallbackChoiceOf(DrawnSeekStyle? drawn) =>
         SeekBarStyle.squiggle => const BuiltinFallback(
           SeekBarFallback.squiggle,
         ),
-        _ => const BuiltinFallback(SeekBarFallback.flat),
+        SeekBarStyle.strands => const BuiltinFallback(SeekBarFallback.strands),
+        SeekBarStyle.flat ||
+        SeekBarStyle.bars ||
+        SeekBarStyle.dots ||
+        SeekBarStyle.line ||
+        SeekBarStyle.mirror => const BuiltinFallback(SeekBarFallback.flat),
       },
       DrawnPlugin(:final plugin) => PluginFallback(plugin.installId),
       null => null,
@@ -90,6 +96,7 @@ Future<void> showSeekBarFallbackPicker(
         SeekStylePreview(
           style: style,
           squiggle: squiggleOptionsOf(tuning, style),
+          strands: strandsOptionsOf(tuning, style),
           flat: flatOptionsOf(tuning, style),
           paint: paint,
           colors: colors,
@@ -165,6 +172,10 @@ Future<void> showSeekBarFallbackPicker(
 /// needs the waveform and so can never be the fallback.
 SeekBarFallback? seekFallbackOf(SeekBarStyle style) => switch (style) {
   SeekBarStyle.squiggle => SeekBarFallback.squiggle,
+  SeekBarStyle.strands => SeekBarFallback.strands,
   SeekBarStyle.flat => SeekBarFallback.flat,
-  _ => null,
+  SeekBarStyle.bars ||
+  SeekBarStyle.dots ||
+  SeekBarStyle.line ||
+  SeekBarStyle.mirror => null,
 };

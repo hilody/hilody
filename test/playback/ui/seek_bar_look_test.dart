@@ -17,10 +17,14 @@ void main() {
       expect(seekKindOf(SeekBarStyle.mirror), KSeekKind.mirror);
     });
 
-    test('squiggle and flat have a bar of their own, no wave kind', () {
-      expect(seekKindOf(SeekBarStyle.squiggle), isNull);
-      expect(seekKindOf(SeekBarStyle.flat), isNull);
-    });
+    test(
+      'squiggle, strands, and flat have a bar of their own, no wave kind',
+      () {
+        expect(seekKindOf(SeekBarStyle.squiggle), isNull);
+        expect(seekKindOf(SeekBarStyle.strands), isNull);
+        expect(seekKindOf(SeekBarStyle.flat), isNull);
+      },
+    );
 
     test('a style that draws the waveform maps to a kind of its own name', () {
       for (final style in waveSeekBarStyles) {

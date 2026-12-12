@@ -3432,6 +3432,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarStyleSquiggle => 'Lượn';
 
   @override
+  String get settingsSeekBarStyleStrands => 'Sợi sóng';
+
+  @override
   String get settingsSeekBarFlat => 'Thanh phẳng';
 
   @override
@@ -3453,6 +3456,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đường lượn trôi khi phát, phẳng khi dừng';
 
   @override
+  String get settingsSeekBarStyleStrandsCaption =>
+      'Nhiều sợi sóng đan xen, uốn theo nhạc hoặc trôi đều';
+
+  @override
   String get settingsSeekBarFlatCaption => 'Mọi bài, không cần dạng sóng';
 
   @override
@@ -3464,7 +3471,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh riêng kiểu đó.';
+      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.';
 
   @override
   String get settingsSeekBarFallbackMark => 'Kiểu dự phòng';
@@ -3524,6 +3531,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsSeekBarDescSquiggle =>
       'Sóng lượn chạy theo bài, không cần dạng sóng.';
+
+  @override
+  String get settingsSeekBarDescStrands =>
+      'Nhiều sợi sóng sin đan xen theo biên độ bài hát; tự trôi đều khi chưa có dạng sóng.';
 
   @override
   String get settingsSeekBarDescFlat =>
@@ -3630,6 +3641,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Vạch thấp mang màu thấp, vạch cao mang màu cao.';
 
   @override
+  String get settingsSeekBarFillHeightStrands =>
+      'Sợi sóng pha màu từ Thấp sang Cao giữa các sợi.';
+
+  @override
   String settingsSeekBarFillHeightFlat(String style) {
     return '$style không có độ cao nên đang tô như Chuyển màu.';
   }
@@ -3718,6 +3733,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarRowAmplitude => 'Độ cao sóng';
+
+  @override
+  String get settingsSeekBarRowStrandCount => 'Số sợi';
+
+  @override
+  String get settingsSeekBarOptStrandsTwo => '2';
+
+  @override
+  String get settingsSeekBarOptStrandsThree => '3';
+
+  @override
+  String get settingsSeekBarOptStrandsFour => '4';
 
   @override
   String get settingsSeekBarRowWavelength => 'Độ dài sóng';
@@ -4411,7 +4438,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarAllPluginsCaption =>
-      'Chạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh.';
+      'Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.';
 
   @override
   String get settingsSeekBarUnreadableCaption => 'Không đọc được';
