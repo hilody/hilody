@@ -45,6 +45,12 @@ abstract final class TrackStatus {
 // against the exact term, and an index on a generated column is never used
 // as covering.
 @TableIndex.sql('CREATE INDEX tracks_visible ON tracks (id) WHERE lib = 1')
+// Online songs the user put in the Library: lets reads that want local files
+// only leave them out (`notOnlineLibraryWhere`) without reading wide rows.
+@TableIndex.sql(
+  'CREATE INDEX tracks_online_library ON tracks (id) '
+  "WHERE status = 'remote' AND in_library = 1",
+)
 // Local rows the user took out of the library (Loại): lets the "excluded"
 // page find them without scanning `tracks`. Nothing reads it yet.
 @TableIndex.sql(

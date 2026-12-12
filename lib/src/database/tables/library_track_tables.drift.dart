@@ -7070,6 +7070,10 @@ i0.Index get tracksVisible => i0.Index(
   'tracks_visible',
   'CREATE INDEX tracks_visible ON tracks (id) WHERE lib = 1',
 );
+i0.Index get tracksOnlineLibrary => i0.Index(
+  'tracks_online_library',
+  'CREATE INDEX tracks_online_library ON tracks (id) WHERE status = \'remote\' AND in_library = 1',
+);
 i0.Index get tracksExcluded => i0.Index(
   'tracks_excluded',
   'CREATE INDEX tracks_excluded ON tracks (excluded_at) WHERE excluded_at IS NOT NULL',

@@ -119,6 +119,7 @@ void main() {
       'tracks_excluded',
       'tracks_language',
       'tracks_name_key',
+      'tracks_online_library',
       'tracks_status',
       'tracks_visible',
     ]);
@@ -152,6 +153,7 @@ void main() {
         'tracks_cover_version',
         'tracks_name_key',
         'tracks_visible',
+        'tracks_online_library',
         'tracks_excluded',
         'track_artists_track',
         'track_composers_track',

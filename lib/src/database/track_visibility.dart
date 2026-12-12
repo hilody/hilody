@@ -58,6 +58,22 @@ String presentFileWhere(String alias, {bool useIndex = true}) {
 String localFileWhere(String alias) =>
     '${visibleTrackWhere(alias)} AND ${presentFileWhere(alias)}';
 
+/// Excludes the online songs the user put in the Library (`remote` and
+/// `in_library = 1`), so with `lib = 1` only local files remain. Written as a
+/// `NOT IN` over the tiny partial index `tracks_online_library`, which lets
+/// `lib = 1` stay a covering read of `tracks_visible`; `status = 'present'`
+/// would read the wide `tracks` row of every song instead. `INDEXED BY` is
+/// needed: without statistics the planner prefers an equality search on
+/// `tracks_status` and reads every remote row.
+///
+/// Throws [ArgumentError] when [alias] is not a plain SQL identifier.
+String notOnlineLibraryWhere(String alias) {
+  _checkAlias(alias);
+  return '$alias.id NOT IN (SELECT o.id FROM tracks o '
+      'INDEXED BY tracks_online_library '
+      "WHERE o.status = '${TrackStatus.remote}' AND o.in_library = 1)";
+}
+
 void _checkAlias(String alias) {
   if (!_aliasPattern.hasMatch(alias)) {
     throw ArgumentError.value(alias, 'alias', 'must be a plain SQL identifier');

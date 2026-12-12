@@ -29,6 +29,7 @@ String playedWhere(String alias) =>
 
 final _library = libraryWhere('t');
 final _localLibrary = localFileWhere('t');
+final _localLibraryCovered = '$_library AND ${notOnlineLibraryWhere('t')}';
 final _played = playedWhere('t');
 
 /// Newest played songs, `?1` = limit. `CROSS JOIN` keeps `play_stats` the
@@ -101,13 +102,14 @@ final homeAlbumKeysSql =
     'ORDER BY last DESC, t.album_artist_key, t.album_title_key LIMIT ?2';
 
 /// Library artists (`track_artists` keys) by the newest play of one of their
-/// library songs among the window, `?1` = window size, `?2` = limit.
+/// local library songs among the window, `?1` = window size, `?2` = limit.
+/// Online songs are left out through the covering indexes, not `status`.
 final homeArtistKeysSql =
     'WITH w AS ($_recentWindow) '
     'SELECT ta.artist_key AS key, max(w.last) AS last '
     'FROM w CROSS JOIN tracks t ON t.id = w.track_id '
     'CROSS JOIN track_artists ta ON ta.track_id = t.id '
-    'WHERE $_localLibrary GROUP BY ta.artist_key '
+    'WHERE $_localLibraryCovered GROUP BY ta.artist_key '
     'ORDER BY last DESC, ta.artist_key LIMIT ?2';
 
 /// Every statement, by name, for the plan test.

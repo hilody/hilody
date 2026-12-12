@@ -67,4 +67,34 @@ void main() {
     expect(await keys(homeAlbumKeysSql, 'artist_key'), {'album-present'});
     expect(await keys(homeArtistKeysSql, 'key'), {'artist-present'});
   });
+
+  test('a recent play of an online song keeps its artist off the shelf, '
+      'also when local songs of that artist were played earlier', () async {
+    final local = ids['present']!;
+    final online = ids['remote']!;
+    for (final id in [local, online]) {
+      await db.customStatement(
+        'INSERT INTO track_artists (track_id, artist_key, artist_name, position) '
+        "VALUES (?, 'shared', 'Shared', 0)",
+        [id],
+      );
+    }
+    await db.customStatement(
+      'INSERT INTO track_artists (track_id, artist_key, artist_name, position) '
+      "VALUES (?, 'only-online', 'Only', 0)",
+      [online],
+    );
+    await addPlay(db, local, playedAt: 1000);
+    await addPlay(db, online, playedAt: 9000);
+    final rows = await db
+        .customSelect(
+          homeArtistKeysSql,
+          variables: [Variable.withInt(10), Variable.withInt(10)],
+        )
+        .get();
+    expect(
+      {for (final r in rows) r.read<String>('key'): r.read<int>('last')},
+      {'shared': 1000},
+    );
+  });
 }

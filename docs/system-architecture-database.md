@@ -413,6 +413,7 @@ Triggers on `tracks`: `tracks_lib_insert`, `tracks_lib_update`. Triggers on `pla
 | `tracks_cover_version` | `(cover_scan_version) WHERE status = 'present'` | Scanner: rows with an old cover pass. |
 | `tracks_name_key` | `(name_key) WHERE status = 'present'` | Finds names held by two or more present rows in `applyDuplicateHiding`. |
 | `tracks_visible` | `(id) WHERE lib = 1` | Covering probe of the Genres list and the library counts: visibility of a track without reading its row. The one literal term `lib = 1` is what lets SQLite use it. |
+| `tracks_online_library` | `(id) WHERE status = 'remote' AND in_library = 1` | Online songs in the Library. `notOnlineLibraryWhere` leaves them out of local-only reads (Home artists) while `lib = 1` stays a covering read of `tracks_visible`. |
 | `tracks_excluded` | `(excluded_at) WHERE excluded_at IS NOT NULL` | Finds the excluded local files (the list of excluded songs) without scanning `tracks`. |
 
 The UNIQUE `(source_id, locator)` also creates an implicit index.
