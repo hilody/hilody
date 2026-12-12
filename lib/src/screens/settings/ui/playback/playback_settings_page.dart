@@ -63,25 +63,30 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
     _ => l10n.settingsPlaybackFadeMs(ms),
   };
 
-  Future<void> _pickFade({
+  /// One slider over the fade lengths; letting go saves.
+  Future<void> _openFade({
     required AppLocalizations l10n,
     required GlobalKey anchor,
     required String title,
     required int current,
     required Future<void> Function(int ms) save,
-  }) async {
-    final chosen = await showSelectionPicker<int>(
+  }) {
+    return showSliderSheet(
       context,
       anchor: anchor,
       anchorAlign: KAnchorAlign.end,
       title: Text(title),
-      selected: current,
-      options: [
-        for (final ms in fadeLengthPresets)
-          SelectionOption(value: ms, title: Text(_fadeLabel(l10n, ms))),
+      sliders: [
+        KStopSliderSpec<int>(
+          stops: fadeLengthPresets,
+          value: current,
+          liveLabel: (ms) => _fadeLabel(l10n, ms),
+          minLabel: _fadeLabel(l10n, fadeLengthPresets.first),
+          maxLabel: _fadeLabel(l10n, fadeLengthPresets.last),
+          onCommitted: save,
+        ),
       ],
     );
-    if (chosen != null) await save(chosen);
   }
 
   Future<void> _openListenRule(AppLocalizations l10n) {
@@ -124,7 +129,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
               icon: KIcons.fadeIn,
               title: Text(l10n.settingsPlaybackFadeIn),
               value: Text(_fadeLabel(l10n, fadeIn)),
-              onTap: () => _pickFade(
+              onTap: () => _openFade(
                 l10n: l10n,
                 anchor: _fadeInKey,
                 title: l10n.settingsPlaybackFadeIn,
@@ -137,7 +142,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
               icon: KIcons.fadeOut,
               title: Text(l10n.settingsPlaybackFadeOut),
               value: Text(_fadeLabel(l10n, fadeOut)),
-              onTap: () => _pickFade(
+              onTap: () => _openFade(
                 l10n: l10n,
                 anchor: _fadeOutKey,
                 title: l10n.settingsPlaybackFadeOut,

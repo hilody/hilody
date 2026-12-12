@@ -196,47 +196,63 @@ void main() {
       });
     }
 
-    testWidgets('the fade-in picker lists the lengths and writes the key', (
+    testWidgets('the fade-in slider steps through the lengths and saves', (
       tester,
     ) async {
       final h = await open(tester);
       await tester.tap(find.text('Fade in when playing'));
       await tester.pumpAndSettle();
-      for (final label in [
-        '100 ms',
-        '200 ms',
-        '300 ms',
-        '500 ms',
-        '1 second',
+      expect(find.byType(Slider), findsOneWidget);
+      expect(bySliderValue('Off'), findsOneWidget);
+      for (final (ms, label) in [
+        (100, '100 ms'),
+        (200, '200 ms'),
+        (300, '300 ms'),
+        (500, '500 ms'),
+        (1000, '1 second'),
       ]) {
-        expect(find.text(label), findsOneWidget, reason: label);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(bySliderValue(label), findsOneWidget, reason: label);
+        expect(h.store.read('playback.fade_in_ms'), ms);
+        expect(valueOf(tester, 'Fade in when playing'), label);
       }
-      await tester.tap(find.text('300 ms'));
-      await tester.pumpAndSettle();
-      expect(h.store.read('playback.fade_in_ms'), 300);
-      expect(valueOf(tester, 'Fade in when playing'), '300 ms');
       // The other row is untouched.
       expect(valueOf(tester, 'Fade out when pausing'), 'Off');
       expect(h.store.read('playback.fade_out_ms'), isNull);
     });
 
-    testWidgets('the fade-out picker writes its own key', (tester) async {
+    testWidgets('the fade-out slider writes its own key', (tester) async {
       final h = await open(tester);
       await tester.tap(find.text('Fade out when pausing'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('1 second'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
       await tester.pumpAndSettle();
       expect(h.store.read('playback.fade_out_ms'), 1000);
       expect(valueOf(tester, 'Fade out when pausing'), '1 second');
       expect(h.store.read('playback.fade_in_ms'), isNull);
 
       // Back to Off.
-      await tester.tap(find.text('Fade out when pausing'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Off').last);
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
       await tester.pumpAndSettle();
       expect(h.store.read('playback.fade_out_ms'), 0);
       expect(valueOf(tester, 'Fade out when pausing'), 'Off');
+    });
+
+    testWidgets('dragging a fade slider saves once the user lets go', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await tester.tap(find.text('Fade in when playing'));
+      await tester.pumpAndSettle();
+      final slider = find.byType(Slider);
+      final drag = await tester.startGesture(tester.getCenter(slider));
+      await drag.moveTo(tester.getRect(slider).centerRight);
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_in_ms'), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_in_ms'), 1000);
     });
 
     testWidgets('a stored length off the presets shows the nearest one', (
