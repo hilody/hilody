@@ -76,7 +76,9 @@ void main() {
         sql,
         contains(
           'EXISTS(SELECT1FROMplaylistsASpWHEREid=new.playlist_idAND'
-          '${squash(writablePlaylistPredicate)})BEGIN',
+          '${squash(writablePlaylistPredicate)})'
+          'ANDNOTEXISTS(SELECT1FROMtracksASvWHEREv.idBETWEENnew.track_idANDnew.track_idANDv.lib=1)'
+          'BEGIN',
         ),
         reason: name,
       );

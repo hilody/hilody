@@ -2437,7 +2437,9 @@ in the header and what play / shuffle start), read in pages of 50
 
 - **Two predicates** (`home_sql.dart`). *Library* = `visibleTrackWhere` (`lib = 1`): Mới
   thêm, the newest-added probe and `hasTracks`; the Album / Nghệ sĩ gần đây
-  key reads add `status = 'present'`, so they count local songs only. *Played* = library or `status = 'remote'`, in outer brackets because
+  key reads count local songs only: albums add `status = 'present'`, artists
+  add `notOnlineLibraryWhere` (online songs of the Library out, covering
+  `tracks_visible` kept). *Played* = library or `status = 'remote'`, in outer brackets because
   it follows `AND`: Nghe gần đây and Kí ức. No query knows the state of a
   plugin: a song of a locked or removed plugin stays, and its card shows the
   state (`trackBlockOf`). Removed (tombstoned) and skipped plays never count; a

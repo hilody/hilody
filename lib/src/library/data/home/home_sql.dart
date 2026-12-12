@@ -4,7 +4,9 @@
 // * library: a visible song (`visibleTrackWhere`, `lib = 1`: a local file or an
 //   online song the user put in the Library). Mới thêm, the newest-added
 //   probe and `hasTracks`. Album / Nghệ sĩ gần đây count local songs only
-//   (an extra `status = 'present'`): online songs have no album page there.
+//   (online songs have no album page there): the album keys add
+//   `status = 'present'`, the artist keys add `notOnlineLibraryWhere` (it
+//   keeps the covering `tracks_visible` read).
 // * played: the library predicate or a `remote` row. Nghe gần đây and Kí ức.
 //
 // No query knows the state of a plugin: a locked or removed plugin's song

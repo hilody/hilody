@@ -6,6 +6,7 @@ import '../foundation/ids/ulid.dart';
 import '../foundation/ordering/fractional_keys.dart';
 import 'app_database.dart';
 import 'tables.dart';
+import 'track_visibility.dart';
 
 /// `IN` operand over one JSON array parameter (see [jsonList]): no SQLite
 /// variable limit, whatever the number of values.
@@ -27,15 +28,24 @@ Future<String?> maxSortKey(AppDatabase db, int playlistId) async {
   return row.readNullable<String>('k');
 }
 
+/// The probe of [notifyLibraryEntry]: `?1` playlist id, `?2` JSON id list.
+/// Public for the plan test.
+final libraryEntryProbeSql =
+    'SELECT EXISTS (SELECT 1 FROM playlists p WHERE p.id = ? '
+    "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites') "
+    'AND EXISTS (SELECT 1 FROM ${onlineLibraryFrom('o')} '
+    'WHERE o.id IN $jsonEach AND ${onlineLibraryWhere('o')})) AS hit';
+
 /// Tells `tracks` readers that an online song may have entered the Library:
 /// the membership triggers flip `in_library` of a `remote` row when an entry
 /// of a live user playlist (or Favorites) is written, and drift cannot know
 /// that from the trigger text. Notifies only when one of [trackIds] is
 /// `remote` and [playlistId] is writable (`writablePlaylistPredicate`), so a
 /// heart of a local song, a reorder or a saved queue wakes no `tracks`
-/// reader. One primary-key probe per id: `+status` keeps SQLite from walking
-/// every remote row through `tracks_status`. Call it inside the writer's
-/// transaction, after the entries are written.
+/// reader. It runs after the entries are written, when every `remote` id of a
+/// writable playlist is already in the Library, so it asks the tiny
+/// `tracks_online_library` index (no wide row) whether any id is there. Call
+/// it inside the writer's transaction, after the entries are written.
 Future<void> notifyLibraryEntry(
   AppDatabase db,
   int playlistId,
@@ -45,10 +55,7 @@ Future<void> notifyLibraryEntry(
   if (ids.isEmpty) return;
   final row = await db
       .customSelect(
-        'SELECT EXISTS (SELECT 1 FROM playlists p WHERE p.id = ? '
-        "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites') "
-        'AND EXISTS (SELECT 1 FROM tracks t WHERE t.id IN $jsonEach '
-        "AND +t.status = 'remote')) AS hit",
+        libraryEntryProbeSql,
         variables: [Variable.withInt(playlistId), jsonList(ids)],
       )
       .getSingle();
