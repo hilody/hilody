@@ -18,7 +18,9 @@ int Function() _stopwatchMs() {
 /// cut mpv may neither re-request nor advance, and an idle mpv with no next
 /// says nothing.
 extension _Stall on PlayerController {
-  /// The loaded remote entry is opened and playing.
+  /// The loaded remote entry is opened and playing. Both watches sleep while a
+  /// pause fades out: the engine still plays then, and a stall found in that
+  /// time would stop a song the user already paused.
   bool get _stallActive {
     final c = _loaded;
     return !_disposed &&
@@ -26,6 +28,7 @@ extension _Stall on PlayerController {
         _remoteUri.containsKey(c) &&
         _loadedOk &&
         _enginePlaying &&
+        _playFade != _PlayFade.fadingOut &&
         !_forceReload;
   }
 
@@ -39,6 +42,7 @@ extension _Stall on PlayerController {
         c != null &&
         _remoteUri.containsKey(c) &&
         _enginePlaying &&
+        _playFade != _PlayFade.fadingOut &&
         !_forceReload;
   }
 

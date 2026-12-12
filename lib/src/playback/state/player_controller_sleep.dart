@@ -76,7 +76,15 @@ extension _SleepStop on PlayerController {
     _seekTarget = Duration.zero;
     _seekFile = _loaded;
     _seekDeadlineMs = _nowMs() + PlayerController._seekGuard.inMilliseconds;
-    await _engine?.pause();
+    try {
+      await _engine?.pause();
+    } on Object catch (e, st) {
+      // Not rethrown: the callers still have bookkeeping, notices and the
+      // publish to do. The engine counts as playing, so the next reconcile
+      // pauses it again and only then gives the level back.
+      _log.warning('rest pause failed: ${e.runtimeType}', null, st);
+      _enginePlaying = true;
+    }
     await _engine?.seek(Duration.zero);
   }
 }

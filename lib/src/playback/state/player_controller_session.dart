@@ -9,6 +9,8 @@ extension _Session on PlayerController {
   /// user acts.
   Future<void> _restore() async {
     _volume = readSetting(_settings, volumeSetting);
+    _ownVolume = readSetting(_settings, ownVolumeSetting);
+    _speed = readSetting(_settings, speedSetting);
     _volumeBeforeMute = _volume == 0
         ? readSetting(_settings, volumeBeforeMuteSetting)
         : null;
@@ -66,6 +68,7 @@ extension _Session on PlayerController {
           context: _context,
           position: _position,
           length: kept.length,
+          speed: _speed,
           playing: _loadedOk && _intent == PlayIntent.playing && _enginePlaying,
         ),
       );
@@ -87,6 +90,7 @@ extension _Session on PlayerController {
         context: _context,
         position: _position,
         length: length,
+        speed: _speed,
         playing: _intent == PlayIntent.playing && _enginePlaying,
       ),
     );

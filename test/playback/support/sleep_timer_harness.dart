@@ -9,6 +9,7 @@ import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/platform/domain/media_controls.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/state/media_session_bridge.dart';
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
@@ -79,6 +80,7 @@ class SleepHarness {
           return h.c;
         }),
         sleepTickerOverride(h),
+        settingsStoreProvider.overrideWithValue(h.settings),
         appDatabaseProvider.overrideWithValue(h.db),
         mediaSessionBridgeProvider.overrideWithValue(bridge),
         queueRowInfoLoaderProvider.overrideWithValue(_load),

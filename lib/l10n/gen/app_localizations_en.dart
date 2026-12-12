@@ -4242,6 +4242,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPlaybackFadeOut => 'Fade out when pausing';
 
   @override
+  String settingsPlaybackFadeMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get settingsPlaybackFadeSecond => '1 second';
+
+  @override
   String get settingsPlaybackCrossfade => 'Crossfade';
 
   @override

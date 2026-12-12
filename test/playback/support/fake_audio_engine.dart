@@ -22,6 +22,13 @@ class FakeAudioEngine implements AudioEngine {
   Future<void>? pauseGate;
   Future<void>? volumeGate;
 
+  /// The next this many `setVolume` calls throw, after recording the call.
+  int volumeFailures = 0;
+
+  /// Runs inside `setNext`, after the call is recorded (a test fires a timer
+  /// in the middle of a reconcile with it).
+  void Function()? onSetNext;
+
   /// When set, `pause` throws it after recording the call.
   Object? pauseError;
 
@@ -51,8 +58,18 @@ class FakeAudioEngine implements AudioEngine {
   /// and calling `play` again.
   bool holdSound = false;
 
+  /// While true, `pause` reports no silence: the `core-idle` change a quick
+  /// pause and play pair can leave out (measured on mpv 0.41), so the
+  /// controller gets no sounding event when the engine resumes.
+  bool keepSoundOnPause = false;
+
+  /// While true, silence is never reported (`pause`, `stop`, `load` leave the
+  /// flag alone): an engine that says "sounding" all the time.
+  bool soundAlways = false;
+
   /// Reports sound by hand, the way mpv's `core-idle` flips. Emits on change.
   void setSounding(bool v) {
+    if (soundAlways && !v) return;
     if (v == _isSounding) return;
     _isSounding = v;
     if (!_sounding.isClosed) _sounding.add(v);
@@ -69,6 +86,7 @@ class FakeAudioEngine implements AudioEngine {
     Duration start = Duration.zero,
   }) async {
     commands.add('load');
+    speedAtLoad.add(speeds.isEmpty ? null : speeds.last);
     loads.add(current);
     nexts.add(next);
     if (current.remote) remoteLoads++;
@@ -120,6 +138,7 @@ class FakeAudioEngine implements AudioEngine {
   Future<void> setNext(EngineMedia? next) async {
     commands.add('setNext');
     nexts.add(next);
+    onSetNext?.call();
     if (next?.remote ?? false) remoteNexts++;
   }
 
@@ -150,7 +169,7 @@ class FakeAudioEngine implements AudioEngine {
   @override
   Future<void> pause() async {
     commands.add('pause');
-    setSounding(false);
+    if (!keepSoundOnPause) setSounding(false);
     await pauseGate;
     final error = pauseError;
     if (error != null) throw error;
@@ -172,6 +191,33 @@ class FakeAudioEngine implements AudioEngine {
   Future<void> setVolume(double volume0to100) async {
     commands.add('volume:${volume0to100.round()}');
     await volumeGate;
+    if (volumeFailures > 0) {
+      volumeFailures--;
+      throw StateError('volume failed');
+    }
+  }
+
+  /// Every `setSpeed` call, in order. Kept apart from [commands] so the
+  /// lists that prove the engine calls of a plain play stay as they were.
+  final List<double> speeds = [];
+
+  /// The speed the engine had when each `load` came (null = none sent yet).
+  final List<double?> speedAtLoad = [];
+
+  /// Holds `setSpeed` open; the call is recorded first.
+  Future<void>? speedGate;
+
+  /// The next this many `setSpeed` calls throw, after recording the call.
+  int speedFailures = 0;
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    speeds.add(speed);
+    await speedGate;
+    if (speedFailures > 0) {
+      speedFailures--;
+      throw StateError('speed failed');
+    }
   }
 
   @override

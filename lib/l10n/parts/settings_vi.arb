@@ -250,6 +250,15 @@
   "settingsPlaybackGaplessDesc": "Áp dụng từ bài sau",
   "settingsPlaybackFadeIn": "Tăng dần âm lượng khi phát",
   "settingsPlaybackFadeOut": "Giảm dần âm lượng khi tạm dừng",
+  "settingsPlaybackFadeMs": "{ms} ms",
+  "@settingsPlaybackFadeMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlaybackFadeSecond": "1 giây",
   "settingsPlaybackCrossfade": "Chuyển bài mờ dần",
   "settingsPlaybackCrossfadeDesc": "Crossfade: bài cũ nhỏ dần trong khi bài mới to dần.",
   "settingsPlaybackOutputDevice": "Thiết bị đầu ra",

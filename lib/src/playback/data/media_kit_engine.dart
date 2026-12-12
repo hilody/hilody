@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:media_kit/media_kit.dart';
 
 import '../domain/audio_engine.dart';
+import '../domain/playback_speed.dart';
 import '../domain/remote_playback.dart';
 import '../domain/replay_gain.dart';
 import 'handed_out_urls.dart';
@@ -616,6 +617,16 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       await p.setVolume(v);
     } else {
       await set('volume', '$v');
+    }
+  });
+
+  @override
+  Future<void> setSpeed(double speed) => _run(() async {
+    final v = PlaybackSpeed.snap(speed);
+    if (_player case final p?) {
+      await p.setRate(v);
+    } else {
+      await set('speed', '$v');
     }
   });
 

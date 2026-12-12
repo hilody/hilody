@@ -177,6 +177,10 @@ void main() {
       await obj.setProperty(mprisPlayerInterface, 'Rate', const DBusDouble(0));
       expect(posted.single, isA<Pause>());
       expect(await errorOf(obj.setProperty(mprisPlayerInterface, 'Rate', const DBusDouble(1.5))), invalid);
+      for (final v in [0.5, 0.75, 2.0, -1.0, double.nan]) {
+        expect(await errorOf(obj.setProperty(mprisPlayerInterface, 'Rate', DBusDouble(v))), invalid);
+      }
+      expect(posted.whereType<Pause>(), hasLength(1), reason: 'only the 0');
     });
 
     test('read-only and unknown properties', () async {

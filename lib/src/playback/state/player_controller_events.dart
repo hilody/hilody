@@ -40,6 +40,16 @@ extension _Events on PlayerController {
   /// done and the entry after it in the queue as it is now loads at 0: the
   /// finished entry never plays again.
   Future<void> _onAdvanced(EngineToken token) async {
+    // The engine moved on while a pause was fading out: the fade ends, and
+    // the new entry rests at its start like after a sleep stop.
+    final pausing = _playFade == _PlayFade.fadingOut;
+    // While pausing, the rest below pauses the engine; the level comes back
+    // after that, never over a playing engine.
+    if (pausing) {
+      _endPlayFadeDeferred();
+    } else {
+      await _settlePlayFade();
+    }
     // A reload is already decided (a jump, a removal of C): it wins.
     if (_forceReload) return;
     final c = _loaded;
@@ -49,7 +59,7 @@ extension _Events on PlayerController {
     }
     final follows = nextIndex(_queue, auto: true, loops: _repeatTimes);
     if (_followsQueue(token, follows)) {
-      return _promote(token, natural: true);
+      return _promote(token, natural: true, rest: pausing);
     }
     final endedId = _loaded?.entryId;
     final sleep = _sleepStopNow(_queue);
@@ -87,7 +97,11 @@ extension _Events on PlayerController {
   /// Makes [token]'s entry current after the engine moved to it. [natural]
   /// false (the entry before it was cut short): no sleep stop, no repeat
   /// count, no end bookkeeping.
-  Future<void> _promote(EngineToken token, {required bool natural}) async {
+  Future<void> _promote(
+    EngineToken token, {
+    required bool natural,
+    bool rest = false,
+  }) async {
     final index = _queue.indexOfEntry(token.entryId);
     final skip = token == _handedNext ? _handedSkip : null;
     final endedId = _loaded?.entryId;
@@ -127,7 +141,7 @@ extension _Events on PlayerController {
       // database and must not be able to lose the stop.
       _naturalEnd(endedId, sleep: sleep, queueEnded: false);
       // The engine already started the next entry: rest at its start.
-      if (sleep) await _restAtStart();
+      if (sleep || rest) await _restAtStart();
     }
     if (skip != null) {
       _notice(
@@ -161,6 +175,7 @@ extension _Events on PlayerController {
   }
 
   Future<void> _onFailed(EngineToken token, String? code) async {
+    await _settlePlayFade();
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
       // library lists it. It stays current; nothing is said, skipped or
@@ -223,6 +238,7 @@ extension _Events on PlayerController {
   }
 
   Future<void> _onEnded() async {
+    await _settlePlayFade();
     // A reload is already decided (a cut handled, a jump) or the queue
     // already ended: a late end of the old file must not count.
     if (_forceReload || _atEnd) return;

@@ -24,6 +24,7 @@ class ListenObservation {
     required this.position,
     required this.length,
     required this.playing,
+    required this.speed,
   });
 
   final EngineToken token;
@@ -32,6 +33,9 @@ class ListenObservation {
   final Duration position;
   final Duration? length;
   final bool playing;
+
+  /// Playback speed: listening time is song time, not clock time.
+  final double speed;
 }
 
 class _Listen {
@@ -145,6 +149,7 @@ class ListenRecorder {
         position: o.position,
         clock: _mono(),
         playing: o.playing,
+        speed: o.speed,
         wallMs: _wall(),
       );
     final acc = current.acc;

@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../playback/domain/fade_lengths.dart';
 import '../../../../playback/domain/playback_settings.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
 import '../../settings_routes.dart';
@@ -11,8 +12,8 @@ import '../soon_row.dart';
 import 'listen_rule_sheet.dart';
 import 'playback_audio_section.dart';
 
-/// Playback: the previous button, the ReplayGain rows and the listening
-/// history are live; gapless, fades, crossfade and the output device are
+/// Playback: the fades, the previous button, the ReplayGain rows and the
+/// listening history are live; gapless, crossfade and the output device are
 /// "coming soon".
 class PlaybackSettingsPage extends ConsumerStatefulWidget {
   const PlaybackSettingsPage({super.key});
@@ -24,6 +25,8 @@ class PlaybackSettingsPage extends ConsumerStatefulWidget {
 
 class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
   final _previousKey = GlobalKey();
+  final _fadeInKey = GlobalKey();
+  final _fadeOutKey = GlobalKey();
   final _listenKey = GlobalKey();
 
   Future<void> _pickPrevious(
@@ -53,6 +56,39 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
     if (chosen != null) await notifier.set(chosen);
   }
 
+  /// Off, 100 ms … 1 second.
+  String _fadeLabel(AppLocalizations l10n, int ms) => switch (ms) {
+    0 => l10n.settingsPlaybackOff,
+    1000 => l10n.settingsPlaybackFadeSecond,
+    _ => l10n.settingsPlaybackFadeMs(ms),
+  };
+
+  /// One slider over the fade lengths; letting go saves.
+  Future<void> _openFade({
+    required AppLocalizations l10n,
+    required GlobalKey anchor,
+    required String title,
+    required int current,
+    required Future<void> Function(int ms) save,
+  }) {
+    return showSliderSheet(
+      context,
+      anchor: anchor,
+      anchorAlign: KAnchorAlign.end,
+      title: Text(title),
+      sliders: [
+        KStopSliderSpec<int>(
+          stops: fadeLengthPresets,
+          value: current,
+          liveLabel: (ms) => _fadeLabel(l10n, ms),
+          minLabel: _fadeLabel(l10n, fadeLengthPresets.first),
+          maxLabel: _fadeLabel(l10n, fadeLengthPresets.last),
+          onCommitted: save,
+        ),
+      ],
+    );
+  }
+
   Future<void> _openListenRule(AppLocalizations l10n) {
     // Taken before the sheet opens: it may outlive this page.
     final container = ProviderScope.containerOf(context);
@@ -71,6 +107,8 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final previous = ref.watch(previousButtonProvider);
+    final fadeIn = ref.watch(fadeInMsProvider);
+    final fadeOut = ref.watch(fadeOutMsProvider);
     final history = ref.watch(historyEnabledProvider);
     final rule = ref.watch(listenRuleProvider);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
@@ -86,15 +124,31 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
               title: Text(l10n.settingsPlaybackGapless),
               desc: l10n.settingsPlaybackGaplessDesc,
             ),
-            SoonRow(
+            SetupValueRow(
+              anchorKey: _fadeInKey,
               icon: KIcons.fadeIn,
               title: Text(l10n.settingsPlaybackFadeIn),
-              desc: l10n.settingsPlaybackOff,
+              value: Text(_fadeLabel(l10n, fadeIn)),
+              onTap: () => _openFade(
+                l10n: l10n,
+                anchor: _fadeInKey,
+                title: l10n.settingsPlaybackFadeIn,
+                current: fadeIn,
+                save: ref.read(fadeInMsProvider.notifier).set,
+              ),
             ),
-            SoonRow(
+            SetupValueRow(
+              anchorKey: _fadeOutKey,
               icon: KIcons.fadeOut,
               title: Text(l10n.settingsPlaybackFadeOut),
-              desc: l10n.settingsPlaybackOff,
+              value: Text(_fadeLabel(l10n, fadeOut)),
+              onTap: () => _openFade(
+                l10n: l10n,
+                anchor: _fadeOutKey,
+                title: l10n.settingsPlaybackFadeOut,
+                current: fadeOut,
+                save: ref.read(fadeOutMsProvider.notifier).set,
+              ),
             ),
             SetupValueRow(
               anchorKey: _previousKey,

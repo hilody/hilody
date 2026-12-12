@@ -17,6 +17,7 @@ extension _Loading on PlayerController {
     if (_sounding == value) return;
     _sounding = value;
     _updateLoading();
+    if (value) _onSoundProof();
   }
 
   void _updateLoading() {

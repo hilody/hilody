@@ -61,6 +61,29 @@ void main() {
     expect(e.isPlaying, isFalse);
   });
 
+  testWidgets('the position moves tick × speed', (tester) async {
+    final e = SilentAudioEngine(tick: const Duration(milliseconds: 100));
+    final ticks = <Duration>[];
+    e.position.listen(ticks.add);
+    await e.setSpeed(2);
+    await e.load(media(1), play: true);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ticks, [
+      const Duration(milliseconds: 200),
+      const Duration(milliseconds: 400),
+      const Duration(milliseconds: 600),
+    ]);
+    ticks.clear();
+    await e.setSpeed(0.5);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ticks, [
+      const Duration(milliseconds: 650),
+      const Duration(milliseconds: 700),
+    ]);
+    await e.dispose();
+    await e.setSpeed(1); // no-op after dispose
+  });
+
   test('seek and stop', () async {
     final e = SilentAudioEngine();
     addTearDown(e.dispose);

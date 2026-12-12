@@ -33,6 +33,14 @@ void main() {
     expect(mpvExpected['prefetch-playlist'], 'no');
   });
 
+  test('the pitch stays when the speed changes', () async {
+    expect(mpvOptions['audio-pitch-correction'], 'yes');
+    expect(mpvExpected['audio-pitch-correction'], 'yes');
+    // A libmpv with other defaults that refuses it shows in the report.
+    final wrong = await applyMpvOptions(_Mpv({'audio-pitch-correction': 'no'}));
+    expect(wrong, {'audio-pitch-correction': 'no'});
+  });
+
   test('everything sticks: nothing is reported', () async {
     expect(await applyMpvOptions(_Mpv({})), isEmpty);
   });

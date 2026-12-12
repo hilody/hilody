@@ -309,6 +309,63 @@ void main() {
     });
   });
 
+  group('at another speed', () {
+    test('the time left of the loaded entry is the clock time', () async {
+      await s.play();
+      await s.h.c.setSpeed(2);
+      s.h.engine.tickPosition(const Duration(seconds: 60));
+      await settle(s);
+      expect(await watch(s, currentTrackLeftProvider), 60);
+      await s.h.c.setSpeed(0.5);
+      await settle(s);
+      expect(s.container.read(currentTrackLeftProvider), 240);
+      expect(s.container.read(currentTrackPlayedProvider), (
+        played: 60,
+        total: 180,
+      ), reason: 'the played time stays song time');
+    });
+
+    test('album and queue estimates divide, the counts stay', () async {
+      twoAlbums(s);
+      for (var i = 0; i < 6; i++) {
+        s.durations[s.h.tracks[i]] = 60000 * (i + 1);
+        await s.h.db.customStatement(
+          'UPDATE tracks SET duration_ms = ${60000 * (i + 1)} '
+          'WHERE id = ${s.h.tracks[i].value}',
+        );
+      }
+      await s.play(start: 1);
+      s.h.engine.tickPosition(const Duration(seconds: 30));
+      s.container.listen(albumLeftProvider, (_, _) {});
+      s.container.listen(queueLeftProvider, (_, _) {});
+      await settle(s);
+      // 150 s of the entry, then track 2 (180 s) of its album.
+      expect(
+        s.container.read(albumLeftProvider),
+        const Duration(seconds: 150 + 180),
+      );
+      await s.h.c.setSpeed(2);
+      await settle(s);
+      expect(
+        s.container.read(albumLeftProvider),
+        const Duration(seconds: 75 + 90),
+      );
+      // Entries 1..5 are left: 150 s plus tracks 2..5 (180+240+300+360 s).
+      expect(s.container.read(queueLeftProvider), (
+        tracks: 5,
+        time: const Duration(seconds: 75 + 540),
+      ));
+      expect(s.container.read(albumRunProvider).requireValue!.tracks, 2);
+    });
+
+    test('1× is exactly as before', () async {
+      await s.play();
+      s.h.engine.tickPosition(const Duration(milliseconds: 65500));
+      await settle(s);
+      expect(await watch(s, currentTrackLeftProvider), 115);
+    });
+  });
+
   group('queue left', () {
     test('counts the entries from the current one and their time', () async {
       for (var i = 0; i < 6; i++) {

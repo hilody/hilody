@@ -97,8 +97,11 @@ bool qualifiesAsListen(
 /// whose position moved forward. The position delta is taken as is unless it
 /// outruns the monotonic clock by more than [listenSeekSlack]: then it was a
 /// jump (a seek) and only the clock delta counts, the audio that really
-/// played. A burst of late ticks counts in full, backward moves and pauses
-/// add nothing.
+/// played. The listening time is song time: the clock delta is scaled by the
+/// playback speed first (a song at 2× moves two seconds per second), and
+/// across a speed change the faster of the two speeds sets the limit, the
+/// slower one the credit of a jump. A burst of late ticks counts in full,
+/// backward moves and pauses add nothing.
 ///
 /// The track length is locked at the first value seen: with gapless playback
 /// the engine can report the next track's length for the tail of this one.
@@ -106,6 +109,7 @@ class ListenAccumulator {
   Duration _lastPosition = Duration.zero;
   Duration _lastClock = Duration.zero;
   bool _wasPlaying = false;
+  double _lastSpeed = 1;
   bool _seen = false;
   Duration _listened = Duration.zero;
   Duration? _length;
@@ -138,27 +142,38 @@ class ListenAccumulator {
   }
 
   /// One observation: [position] in the track, a monotonic [clock], whether
-  /// audio is [playing], and the wall time [wallMs] (stored for the first
-  /// playing sample).
+  /// audio is [playing], the playback [speed], and the wall time [wallMs]
+  /// (stored for the first playing sample).
   void sample({
     required Duration position,
     required Duration clock,
     required bool playing,
     required int wallMs,
+    double speed = 1,
   }) {
+    if (!speed.isFinite || speed <= 0) speed = 1;
     if (playing) _playedAt ??= wallMs;
     if (_seen && _wasPlaying && playing) {
       final positionDelta = position - _lastPosition;
       if (positionDelta > Duration.zero) {
         final clockDelta = clock - _lastClock;
-        _listened += positionDelta <= clockDelta + listenSeekSlack
+        final fastest = speed > _lastSpeed ? speed : _lastSpeed;
+        final slowest = speed < _lastSpeed ? speed : _lastSpeed;
+        _listened +=
+            positionDelta <= _scaled(clockDelta, fastest) + listenSeekSlack
             ? positionDelta
-            : (clockDelta > Duration.zero ? clockDelta : Duration.zero);
+            : (clockDelta > Duration.zero
+                  ? _scaled(clockDelta, slowest)
+                  : Duration.zero);
       }
     }
     _seen = true;
     _lastPosition = position;
     _lastClock = clock;
     _wasPlaying = playing;
+    _lastSpeed = speed;
   }
+
+  static Duration _scaled(Duration d, double speed) =>
+      Duration(microseconds: (d.inMicroseconds * speed).round());
 }

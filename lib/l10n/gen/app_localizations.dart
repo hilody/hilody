@@ -5728,6 +5728,18 @@ abstract class AppLocalizations {
   /// **'Fade out when pausing'**
   String get settingsPlaybackFadeOut;
 
+  /// No description provided for @settingsPlaybackFadeMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String settingsPlaybackFadeMs(int ms);
+
+  /// No description provided for @settingsPlaybackFadeSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'1 second'**
+  String get settingsPlaybackFadeSecond;
+
   /// No description provided for @settingsPlaybackCrossfade.
   ///
   /// In en, this message translates to:
