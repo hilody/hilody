@@ -27,6 +27,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 | DATA-06 Song key | `tracks.song_key` (the online lyrics cache has its own key, see [online_lyrics](#online_lyrics-coded-with-online-lyrics)) |
 | DATA-09 Track details | `track_details` |
 | Artists, composers, album owners and genres of a track, play queue, cover colours | `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `queue_entries`, `cover_colors` |
+| Playback speed chosen for one song | `song_speeds`; [song_speeds](#song_speeds-coded-with-song-speed) |
 | Lyrics choice of the user per track | `track_lyrics_choices`; [track_lyrics_choices](#track_lyrics_choices-coded-with-offline-lyrics) |
 | Kept online lyrics, rejected results, lookup cache | `lyrics_pins`, `lyrics_rejects`, `online_lyrics`; [online lyrics tables](#lyrics_pins-coded-with-online-lyrics) |
 | Lyrics translation cache, translation language per track | `lyrics_translations`, `track_translation_prefs`; [lyrics translation tables](#lyrics_translations-coded-with-lyrics-translation) |
@@ -41,7 +42,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 
 - Times are epoch milliseconds, `INTEGER`.
 - Booleans are `INTEGER NOT NULL CHECK (x IN (0, 1))`.
-- `CHECK` is used only on fixed sets: track status, rating range, booleans, `custom_covers.kind` (adding a kind after the first release is a table rebuild). Open-ended kinds (`sources.kind`, `playlists.kind`, `saved_items.kind`) are validated by Dart constants, so adding a kind needs no table rebuild.
+- `CHECK` is used only on fixed sets: track status, rating range, the song speed range (`song_speeds.speed_pct`; widening it after the first release is a table rebuild), booleans, `custom_covers.kind` (adding a kind after the first release is a table rebuild). Open-ended kinds (`sources.kind`, `playlists.kind`, `saved_items.kind`) are validated by Dart constants, so adding a kind needs no table rebuild.
 - Pragmas on every connection, set by `configureConnection` in `setup:`, in this order: `busy_timeout = 5000` (first, because switching to WAL needs a lock another process may hold), `journal_mode = WAL`, `synchronous = NORMAL`, `journal_size_limit = 8388608` (the `-wal` shrinks back to 8 MiB after a big transaction), `foreign_keys = ON`, `recursive_triggers = ON`. `configureConnection` runs inside the database isolate, so it must stay a top-level function; register any future custom SQL function or collation there too. `beforeOpen` repeats the per-connection pragmas.
 - `AppDatabase.file` uses `NativeDatabase.createInBackground`: SQLite runs on its own isolate. `await appDb.openedConnection()` opens the database and returns the connection extension databases open on (`ProDatabase.connect(await appDb.openedConnection())`); bootstrap hands startup hooks that result. This is enforced in code because the remote executor runs the migration of the last database that touched it: an extension that queried before `AppDatabase` opened would run its own create step. `sharedConnection` is the raw getter, valid only after open. Extension databases, watch streams and transactions behave as on an in-memory database (`test/database/background_isolate_test.dart`). `beforeOpen` and the schema guard run on the calling isolate; their errors and SQLite's reach callers as `DriftRemoteException` (nested for `beforeOpen`). For a SQLite error, `remoteCause` is the `SqliteException` itself (one level), unwrapped by one helper; for `beforeOpen` and guard errors rely only on `toString()` (the original message, so the startup error screen shows the same text). The connection must stay single (no `readPool`): TEMP tables and transactions are per connection. WAL with `synchronous = NORMAL` (set unconditionally) makes a commit a log append instead of two fsyncs (about 12 ms to 0.05 ms for one row). Trade-off: after a power loss or OS crash the last commits may be lost (the file stays consistent); an app crash or kill loses nothing, so nothing needs to close the database on exit. The log is copied into `hilody.db` by `AppDatabase.checkpointWal()` (`PRAGMA wal_checkpoint(PASSIVE)`, skipped unless `journal_mode` is `wal`, so never on an in-memory database), because SQLite only does it at 1000 pages and the app is killed rather than closed: without it `hilody.db` stayed 4 KB while every change lived in `-wal`. It runs on the database isolate through the existing connection (never the UI isolate), is PASSIVE (SQLite never blocks readers or writers for it; on the single drift connection it runs after any transaction in progress, so `busy` cannot happen today and is only logged), and is the last step of `flushApp` (`router/state/app_flush.dart`: Android `hidden` / `paused`, Linux window close and exit request; only the exit flushes are capped at 2 s), through `checkpointWalOnFlush` in `database/state/database_providers.dart`, which logs a failure and never throws. Test: `test/database/wal_checkpoint_test.dart`. `journal_mode` is persistent in the file and only set in `configureConnection`. `-wal` and `-shm` live next to `hilody.db`, are recovered on the next open after a kill, and must be deleted together with it (deleting only `hilody.db` leaves a stale log). Any future backup copies through SQLite (`VACUUM INTO`), never the bare file. In-memory databases report `journal_mode = memory`.
 - The device id is stored in no table. It comes from `dataDir/device_id` (`FileDeviceId`), exposed as `deviceIdProvider`. `play_log.device_id` records it per row; the column is plain text and the database does not check it.
@@ -149,7 +150,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 2. Find every foreign key into `tracks` at run time (`sqlite_master` joined with `pragma_foreign_key_list`). Pro tables are included.
 3. Throw if any of them is not `RESTRICT`.
 4. Ignore the owned-child tables `trackOwnedChildTables` = `{track_details, play_stats, track_artists, track_composers, track_album_artists, track_genres, track_lyrics_choices, lyrics_pins, lyrics_rejects, track_translation_prefs}` when deciding whether a track is referenced. Delete their rows before the track rows, in the same transaction.
-5. Delete a track only if no other foreign key row points at it (tombstoned rows count), `rating IS NULL AND lyrics_offset_ms = 0`, and one of:
+5. Delete a track only if no other foreign key row points at it (tombstoned rows and `song_speeds` rows count), `rating IS NULL AND lyrics_offset_ms = 0`, and one of:
 
    | Status | Condition |
    |---|---|
@@ -251,6 +252,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 | `track_album_artists.track_id` | `tracks.id` | RESTRICT | library (coded) |
 | `track_genres.track_id` | `tracks.id` | RESTRICT | library (coded) |
 | `queue_entries.track_id` | `tracks.id` | RESTRICT | playback (coded) |
+| `song_speeds.track_id` | `tracks.id` | RESTRICT | playback (coded) |
 | `custom_covers.item_key` | none | none | library (coded): not a foreign key, see [custom_covers](#custom_covers-coded-in-wave-1) |
 | `plugin_data.install_id` | `plugins.install_id` | RESTRICT | plugins (coded) |
 | `ai_messages.conversation_id` | `ai_conversations.id` | CASCADE | ai (coded): a pure child outside `tracks` |
@@ -533,6 +535,18 @@ Owner: playback. File: `tables/playback_tables.dart`. Sync: per device, not sync
 | `added_at` | INTEGER | NOT NULL | | |
 
 Indexes: `queue_entries_track` on `(track_id)`, `queue_entries_order` on `(sort_key, id)`, `queue_entries_shuffle` on `(shuffle_key, id) WHERE shuffle_key IS NOT NULL`.
+
+### song_speeds: Coded with song speed
+
+Owner: playback. File: `tables/song_speed_tables.dart`. Sync: device-local for now. The playback speed the user chose for one song; no row = the global speed applies. Nothing writes or reads this table yet: the store exists (`playback/domain/song_speed_store.dart`, `playback/data/db_song_speed_store.dart`) but no provider, player or screen uses it.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `track_id` | INTEGER | PK, FK | | `tracks.id` RESTRICT. |
+| `speed_pct` | INTEGER | NOT NULL | | Whole percent of normal speed (115 = 1.15x). `CHECK (speed_pct BETWEEN 50 AND 200)`. `DbSongSpeedStore` snaps to the 0.05 grid of `PlaybackSpeed` and rounds to a whole percent before writing; 100 is a valid own speed. |
+| `updated_at` | INTEGER | NOT NULL | | Epoch ms. |
+
+No uid and no tombstone. Not an owned child of `tracks` and not in `trackOwnedChildTables`: a song with its own speed is kept by the track GC like a rated one, because an owned row would be deleted together with an online song that left the queue and the user's choice would be lost. Consequence: a file deleted from disk keeps its `missing` row for as long as it has a speed, as with a rating. Removing the speed (`clear`) makes the track collectable again.
 
 ### play: Coded in schema v1 foundation
 

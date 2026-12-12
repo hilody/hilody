@@ -49,6 +49,7 @@ void main() {
         'lyrics_translations',
         'track_translation_prefs',
         'queue_entries',
+        'song_speeds',
         'cover_colors',
         'plugin_repos',
         'plugins',
