@@ -7,6 +7,7 @@ import 'hls/hls_adopt.dart';
 import 'hls/hls_play_open.dart';
 import 'hls/hls_timing.dart';
 import 'install_view.dart';
+import 'network_wake.dart';
 import 'answer_validity.dart';
 import 'open_retry.dart';
 import 'playthrough.dart';
@@ -33,6 +34,7 @@ Future<OpenOutcome> openPlaythrough(
   required ProxyLimits limits,
   required OpenClock clock,
   required Duration Function() left,
+  NetworkWake? wake,
   bool urgent = true,
   void Function()? beforeUrgent,
 }) async {
@@ -49,6 +51,7 @@ Future<OpenOutcome> openPlaythrough(
       limits: limits,
       clock: clock,
       left: left,
+      wake: wake,
       fresh: fresh,
       urgent: urgent,
       beforeUrgent: beforeUrgent,
@@ -65,6 +68,7 @@ Future<OpenOutcome> _openOnce(
   required ProxyLimits limits,
   required OpenClock clock,
   required Duration Function() left,
+  required NetworkWake? wake,
   required bool fresh,
   required bool urgent,
   required void Function()? beforeUrgent,
@@ -125,7 +129,7 @@ Future<OpenOutcome> _openOnce(
       left: left,
     );
     if (out is OpenDone) {
-      arm(adoptHls(p, client: http, limits: limits, clock: clock));
+      arm(adoptHls(p, client: http, limits: limits, clock: clock, wake: wake));
     }
     return out;
   }

@@ -35,6 +35,10 @@ class RequestBudget {
     return false;
   }
 
+  /// Adds [n] requests: an extra try started by a network event must not be
+  /// paid from the allowance the normal schedule already needs.
+  void grant(int n) => _left += n;
+
   /// Whether a request was refused since the last [refill].
   bool get spent => _spent;
 

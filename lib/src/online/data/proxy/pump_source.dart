@@ -82,6 +82,9 @@ class PumpSource {
     if (h != null) unawaited(h.close());
   }
 
+  /// Adds [n] requests to this body's budget.
+  void grant(int n) => _budget.grant(n);
+
   Setback _setback(RemoteFailure f, int gen, {bool transient = false}) =>
       Setback(f, gen: gen, transient: transient, spent: _budget.spent);
 
