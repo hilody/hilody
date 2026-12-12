@@ -124,10 +124,11 @@ class _CoverButton extends ConsumerWidget {
     final label = AppLocalizations.of(context).playbackViewBackToSplit;
     final info = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     final art = info == null ? null : ref.watch(trackInfoProvider(info)).value;
+    // No onTap here: the pressable has it, and a second one would split the
+    // button into a named node and a focused one without a name.
     return Semantics(
       button: true,
       label: label,
-      onTap: onTap,
       child: Tooltip(
         message: label,
         excludeFromSemantics: true,

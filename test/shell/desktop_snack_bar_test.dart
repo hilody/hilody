@@ -193,6 +193,14 @@ void main() {
                   f.describeMatch(Plurality.one),
                 );
               }
+              if (mode == NowPlayingViewMode.coverOnly) {
+                // Right above the band, also where the block has room below.
+                final band = _rectOf(tester, find.byType(NowPlayingSeekSlot));
+                expect(
+                  band.top - notice.bottom,
+                  moreOrLessEquals(desktopSnackBarGap, epsilon: 1),
+                );
+              }
             },
           );
         }

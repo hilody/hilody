@@ -12,6 +12,9 @@ import '../state/nav_history.dart';
 import '../state/right_panel.dart';
 import 'panel_toggle_button.dart';
 
+/// Height of the bar; what lies under it has the window's height less this.
+const double desktopTopBarHeight = KLayout.minTargetDesktop;
+
 /// 40 dp bar above everything: navigation on the left, app name in the middle,
 /// extension actions on the right.
 class DesktopTopBar extends ConsumerWidget {
@@ -41,7 +44,7 @@ class DesktopTopBar extends ConsumerWidget {
     return ColoredBox(
       color: scheme.surfaceContainerLow,
       child: SizedBox(
-        height: KLayout.minTargetDesktop,
+        height: desktopTopBarHeight,
         child: ListenableBuilder(
           listenable: history,
           builder: (context, _) => Row(

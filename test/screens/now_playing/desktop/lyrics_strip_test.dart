@@ -95,7 +95,14 @@ void main() {
         find.descendant(of: _cover, matching: find.byType(TrackCover)),
       ),
     ).requestFocus();
+    // One frame moves the focus, the next one tells the semantics.
     await tester.pump();
+    await tester.pump();
+    // One node: the focused one is the button and has the name.
+    final focused = focusedSemantics(tester);
+    expect(focused, hasLength(1));
+    expect(focused.single.label, 'Back to split view');
+    expect(focused.single.getSemanticsData().flagsCollection.isButton, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

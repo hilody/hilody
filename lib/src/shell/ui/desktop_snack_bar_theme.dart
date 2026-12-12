@@ -16,6 +16,7 @@ import '../../screens/now_playing/ui/desktop/desktop_track_column.dart'
 import '../../screens/now_playing/ui/now_playing_seek_slot.dart';
 import '../state/right_panel.dart';
 import 'desktop_sidebar.dart';
+import 'desktop_top_bar.dart';
 import 'player_bar.dart';
 import 'right_panel/right_panel_host.dart';
 
@@ -131,7 +132,9 @@ class DesktopSnackBarTheme extends ConsumerWidget {
     return coverOnlyControlsInset(
       bodyWidth: bodyWidth,
       bodyHeight:
-          MediaQuery.sizeOf(context).height - desktopNowPlayingHeaderHeight,
+          MediaQuery.sizeOf(context).height -
+          desktopTopBarHeight -
+          desktopNowPlayingHeaderHeight,
       reserve: splitReserveIn(
         context,
         titleStyle: desktopTitleStyle(context),
