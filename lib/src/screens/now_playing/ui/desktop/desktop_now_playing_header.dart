@@ -16,7 +16,6 @@ import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/sleep_timer/sleep_timer_entries.dart';
 import '../../../../playback/ui/sleep_timer/sleep_timer_modal.dart';
-import '../../../../playback/ui/transport_buttons.dart';
 import '../../../../playback/ui/volume_control.dart';
 import '../favorite_button.dart';
 import '../now_playing_playlist_actions.dart';
@@ -26,13 +25,13 @@ import 'now_playing_chrome.dart';
 /// Height of the header strip across the top of Now Playing.
 const double desktopNowPlayingHeaderHeight = 64;
 
-/// Left: close, show/hide the cover column | favourite, add to playlist,
-/// translate pill. Right: repeat, sleep timer, volume, more.
-/// There is no Shuffle (it is on the queue panel and the player bar) and no
+/// Left: close, show/hide the cover column | favourite, sleep timer, volume.
+/// Right: add to playlist, lyrics source, translate pill, ask AI, more.
+/// Shuffle and Repeat are in the track column, not here, and there are no
 /// window buttons (they are on the top bar).
 ///
-/// The ⋮ song menu, the sleep timer, lyrics and translate modals pin [chrome] while open, so
-/// whoever hides the header keeps it shown.
+/// The ⋮ song menu, the sleep timer, lyrics and translate modals pin [chrome]
+/// while open, so whoever hides the header keeps it shown.
 class DesktopNowPlayingHeader extends ConsumerStatefulWidget {
   const DesktopNowPlayingHeader({
     super.key,
@@ -122,6 +121,9 @@ class _DesktopNowPlayingHeaderState
               child: VerticalDivider(width: KSpace.x4),
             ),
             if (trackId != null) FavoriteButton(trackId: trackId),
+            SleepTimerDesktopEntry(opener: _openSleepTimer),
+            const VolumeControl(),
+            const Spacer(),
             KIconButton(
               icon: KIcons.playlistAdd,
               tooltip: l10n.playbackAddToPlaylist,
@@ -146,10 +148,6 @@ class _DesktopNowPlayingHeaderState
                     ? null
                     : () => askAi.ask(context, const AskAiTarget.nowPlaying()),
               ),
-            const Spacer(),
-            const RepeatButton(),
-            SleepTimerDesktopEntry(opener: _openSleepTimer),
-            const VolumeControl(),
             ViaKeyboardTracker(
               builder: (context, viaKeyboard) => KIconButton(
                 icon: KIcons.moreVert,

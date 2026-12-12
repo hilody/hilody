@@ -9,12 +9,13 @@ import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/play_pause_button.dart';
-import '../../../../playback/ui/playback_time_label.dart';
+import '../../../../playback/ui/playback_time_row.dart';
 import '../../../../playback/ui/track_cover.dart';
 import '../../../../playback/ui/transport_buttons.dart';
 import '../now_playing_seek_slot.dart';
 import '../track_navigation.dart';
 import 'now_playing_auto_hide.dart';
+import 'now_playing_chrome.dart';
 
 /// Style of the title under the cover.
 TextStyle? desktopTitleStyle(BuildContext context) =>
@@ -25,9 +26,13 @@ TextStyle? desktopTitleStyle(BuildContext context) =>
 TextStyle? desktopLineStyle(BuildContext context) =>
     Theme.of(context).textTheme.bodyLarge;
 
+/// Width and height of the Play disc in the transport row.
+const double desktopPlayDiscSize = 48;
+
 /// First column of the split body: the cover, title with artist and album,
-/// the seek slot, and elapsed | previous, play, next | total. It keeps the
-/// header shown while the pointer is on it.
+/// the seek slot, the time row (elapsed, format line, total) and the transport
+/// row (Shuffle, Previous, Play, Next, Repeat). It keeps the header shown
+/// while the pointer is on it, and while the Repeat menu is open.
 ///
 /// It is a block of fixed height ([SplitMetrics.blockHeight]) centred in the
 /// column, so nothing moves when a title wraps or the album arrives late; a
@@ -39,7 +44,7 @@ class DesktopTrackColumn extends ConsumerWidget {
     required this.metrics,
   });
 
-  final AutoHideController chrome;
+  final NowPlayingChrome chrome;
   final SplitMetrics metrics;
 
   @override
@@ -76,8 +81,9 @@ class DesktopTrackColumn extends ConsumerWidget {
                   ),
                   const SizedBox(height: splitSeekGap),
                   const NowPlayingSeekSlot(),
+                  const PlaybackTimeRow(),
                   const SizedBox(height: splitTransportGap),
-                  const _TransportRow(),
+                  _TransportRow(chrome: chrome),
                 ],
               ),
             ),
@@ -246,40 +252,46 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// Elapsed at the start, the transport buttons in the middle, total at the end.
+/// Shuffle, [Previous, Play, Next] and Repeat in a row of fixed height. The
+/// Repeat menu opens upwards and may lie outside the column, so while it is
+/// open it holds the header through [NowPlayingChrome.pinFloating].
 class _TransportRow extends StatelessWidget {
-  const _TransportRow();
+  const _TransportRow({required this.chrome});
+
+  final NowPlayingChrome chrome;
 
   @override
   Widget build(BuildContext context) {
-    return const RepaintBoundary(
-      child: Row(
-        children: [
-          Expanded(
-            // A large text scale shrinks the label, not the buttons.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: PlaybackTimeLabel(followScrub: true),
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 20,
-            children: [
-              PreviousButton(iconSize: KIconSize.lg),
-              PlayPauseButton(iconSize: KIconSize.lg),
-              NextButton(iconSize: KIconSize.lg),
+    return RepaintBoundary(
+      child: SizedBox(
+        height: splitTransportHeight,
+        child: Center(
+          child: KTransportRow(
+            clusterGap: 20,
+            start: const ShuffleButton(iconSize: KIconSize.md),
+            cluster: const [
+              PreviousButton(iconSize: KIconSize.lg, prominent: true),
+              PlayPauseButton(
+                filled: true,
+                iconSize: KIconSize.md,
+                size: desktopPlayDiscSize,
+              ),
+              NextButton(iconSize: KIconSize.lg, prominent: true),
             ],
-          ),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: PlaybackTimeLabel(total: true),
+            // Its own semantics group: with the button's nodes merged into the
+            // column's, the semantics tree asserts (`!child.attached`) when
+            // the header fades out while a snack bar goes.
+            end: Semantics(
+              container: true,
+              child: RepeatButton(
+                iconSize: KIconSize.md,
+                menuAbove: true,
+                onMenuOpen: chrome.pinFloating,
+                onMenuClose: chrome.unpinFloating,
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

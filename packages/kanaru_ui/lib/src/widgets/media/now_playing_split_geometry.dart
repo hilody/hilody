@@ -20,10 +20,11 @@ const EdgeInsets splitColumnPadding = EdgeInsets.symmetric(
 const double splitCoverMaxSide = 500;
 const double splitCoverMinSide = 96;
 
-/// Gaps between the cover, the text, the seek slot and the transport row.
+/// Gaps between the cover, the text and the seek slot, and between the time
+/// row and the transport row. The time row sits right under the seek slot.
 const double splitCoverGap = 24;
 const double splitSeekGap = 16;
-const double splitTransportGap = 8;
+const double splitTransportGap = 4;
 
 /// Gap above the artist line and above the album line.
 const double splitLineGap = 8;
@@ -31,7 +32,7 @@ const double splitLineGap = 8;
 /// A line of the artist or album: text, or the 20 dp icon beside it.
 const double splitLineIconSize = KIconSize.sm;
 
-/// Height of the transport row: the 36 dp play icon in 8 dp of padding.
+/// Height of the transport row: the 48 dp play disc with room around it.
 const double splitTransportHeight = 52;
 
 /// Title lines reserved under the cover whether or not the title wraps.
@@ -82,17 +83,20 @@ double splitTextReserve(
 }
 
 /// Everything under the cover that has a fixed height; [seekHeight] is the
-/// seek slot's.
+/// seek slot's and [timeRowHeight] the time row's (it grows with the text
+/// scale).
 double splitReserve(
   TextScaler scaler, {
   required TextStyle? titleStyle,
   required TextStyle? lineStyle,
   required double seekHeight,
+  required double timeRowHeight,
 }) =>
     splitCoverGap +
     splitTextReserve(scaler, titleStyle: titleStyle, lineStyle: lineStyle) +
     splitSeekGap +
     seekHeight +
+    timeRowHeight +
     splitTransportGap +
     splitTransportHeight;
 

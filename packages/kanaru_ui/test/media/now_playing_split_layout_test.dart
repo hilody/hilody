@@ -65,6 +65,21 @@ void main() {
       titleStyle: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
       lineStyle: const TextStyle(fontSize: 16),
       seekHeight: seekBandHeight,
+      timeRowHeight: 16,
+    );
+    expect(m.blockHeight, m.coverSide + reserve);
+  });
+
+  testWidgets('the reserve counts the time row at the text scale', (
+    tester,
+  ) async {
+    final m = await _pump(tester, size: const Size(1280, 900), textScale: 2);
+    final reserve = splitReserve(
+      const TextScaler.linear(2),
+      titleStyle: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+      lineStyle: const TextStyle(fontSize: 16),
+      seekHeight: seekBandHeight,
+      timeRowHeight: 32,
     );
     expect(m.blockHeight, m.coverSide + reserve);
   });

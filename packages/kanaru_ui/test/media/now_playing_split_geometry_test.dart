@@ -5,8 +5,14 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 const _title = TextStyle(fontSize: 26, fontWeight: FontWeight.bold);
 const _line = TextStyle(fontSize: 16);
 
-double _reserve(TextScaler s, {double seek = 48}) =>
-    splitReserve(s, titleStyle: _title, lineStyle: _line, seekHeight: seek);
+double _reserve(TextScaler s, {double seek = 48, double timeRow = 16}) =>
+    splitReserve(
+      s,
+      titleStyle: _title,
+      lineStyle: _line,
+      seekHeight: seek,
+      timeRowHeight: timeRow,
+    );
 
 void main() {
   group('column width', () {
@@ -61,16 +67,22 @@ void main() {
   });
 
   group('reserve', () {
-    test('adds the gaps, two title lines, two lines, seek and transport', () {
-      final text = splitTextReserve(
-        TextScaler.noScaling,
-        titleStyle: _title,
-        lineStyle: _line,
-      );
-      // 2 x ceil(26 * 1.2) + 8 + 20 + 8 + 20.
-      expect(text, 2 * 32 + 8 + 20 + 8 + 20);
-      expect(_reserve(TextScaler.noScaling), 24 + text + 16 + 48 + 8 + 52);
-    });
+    test(
+      'adds the gaps, two title lines, two lines, seek, time row and transport',
+      () {
+        final text = splitTextReserve(
+          TextScaler.noScaling,
+          titleStyle: _title,
+          lineStyle: _line,
+        );
+        // 2 x ceil(26 * 1.2) + 8 + 20 + 8 + 20.
+        expect(text, 2 * 32 + 8 + 20 + 8 + 20);
+        expect(
+          _reserve(TextScaler.noScaling),
+          24 + text + 16 + 48 + 16 + 4 + 52,
+        );
+      },
+    );
 
     test('follows the text scale', () {
       final normal = _reserve(TextScaler.noScaling);
@@ -111,6 +123,25 @@ void main() {
         reserve: _reserve(TextScaler.noScaling, seek: 48),
       );
       expect(a - b, 24);
+    });
+
+    test('a taller time row shrinks the cover by the same amount', () {
+      final a = splitCoverSide(
+        innerWidth: 500,
+        bodyHeight: 700,
+        reserve: _reserve(TextScaler.noScaling, timeRow: 16),
+      );
+      final b = splitCoverSide(
+        innerWidth: 500,
+        bodyHeight: 700,
+        reserve: _reserve(TextScaler.noScaling, timeRow: 32),
+      );
+      expect(a - b, 16);
+    });
+
+    test('the time row sits 4 dp above the transport row', () {
+      expect(splitTransportGap, 4);
+      expect(splitTransportHeight, 52);
     });
   });
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'k_time_row.dart';
 import 'now_playing_split_geometry.dart';
 
 /// What the track column needs to lay itself out in the split body.
@@ -25,7 +26,7 @@ class SplitMetrics {
 /// The split body of the desktop Now Playing: the track column on the left
 /// (42 % of the body, 300..600) and the side pane filling the rest. The cover
 /// size comes from the body's height and a fixed reserve for the text, the
-/// seek slot and the transport row, so nothing moves when a title wraps. The
+/// seek slot, the time row and the transport row, so nothing moves when a title wraps. The
 /// numbers are the old app's.
 class NowPlayingSplitLayout extends StatelessWidget {
   const NowPlayingSplitLayout({
@@ -62,6 +63,7 @@ class NowPlayingSplitLayout extends StatelessWidget {
           titleStyle: titleStyle,
           lineStyle: lineStyle,
           seekHeight: seekHeight,
+          timeRowHeight: KTimeRow.heightFor(context),
         );
         final side = splitCoverSide(
           innerWidth: inner,

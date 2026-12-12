@@ -13,7 +13,12 @@ import 'package:kanaru/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
+import 'package:kanaru/src/playback/ui/transport_buttons.dart'
+    show RepeatButton;
+import 'package:kanaru/src/screens/now_playing/state/desktop_view.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
@@ -22,7 +27,7 @@ import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_side_pane.dart
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
@@ -452,6 +457,83 @@ void main() {
         expect(find.byType(DesktopNowPlaying), findsNothing);
         await _key(tester, LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    group('the Repeat menu of the track column', () {
+      Finder repeat() => find.descendant(
+        of: find.byType(DesktopTrackColumn),
+        matching: find.byType(RepeatButton),
+      );
+
+      Future<void> openMenu(WidgetTester tester) async {
+        await tester.tap(repeat(), buttons: kSecondaryButton);
+        await tester.pumpAndSettle();
+        expect(find.byType(SelectionRow), findsNWidgets(5));
+      }
+
+      testWidgets('keeps the header shown, and gives it back when closed', (
+        tester,
+      ) async {
+        await _open(tester);
+        await openMenu(tester);
+        await tester.pump(const Duration(seconds: 6));
+        expect(fade(tester).opacity, 1);
+        await _key(tester, LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(SelectionRow), findsNothing);
+        await hideAfter(tester);
+        expect(fade(tester).opacity, 0);
+      });
+
+      testWidgets('a choice in it closes it and gives the header back', (
+        tester,
+      ) async {
+        final host = await _open(tester);
+        await openMenu(tester);
+        await host.tap(tester, find.text('Repeat this song'));
+        await tester.pumpAndSettle();
+        expect(host.container.read(repeatSettingProvider), RepeatMode.one);
+        await hideAfter(tester);
+        expect(fade(tester).opacity, 0);
+      });
+
+      testWidgets('V is ignored while it is open', (tester) async {
+        await _open(tester);
+        await openMenu(tester);
+        await _key(tester, LogicalKeyboardKey.keyV);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(DesktopTrackColumn), findsOneWidget);
+      });
+
+      testWidgets('Now Playing closing under the open menu ends cleanly', (
+        tester,
+      ) async {
+        final host = await _open(tester);
+        await openMenu(tester);
+        host.container.read(nowPlayingPanelProvider.notifier).close();
+        await tester.pump();
+        await settleSlide(tester);
+        expect(find.byType(DesktopNowPlaying), findsNothing);
+        expect(find.byType(SelectionRow), findsNothing);
+        // A pin given back to the disposed controller would leave its timer
+        // pending (the test binding checks) or throw.
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the column leaving under the open menu gives the pin back', (
+        tester,
+      ) async {
+        final host = await _open(tester);
+        await openMenu(tester);
+        host.container.read(coverColumnShownProvider.notifier).toggle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(DesktopTrackColumn), findsNothing);
+        expect(find.byType(SelectionRow), findsNothing);
+        await hideAfter(tester);
+        expect(fade(tester).opacity, 0);
         expect(tester.takeException(), isNull);
       });
     });
