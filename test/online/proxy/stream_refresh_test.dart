@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/online/data/proxy/install_view.dart';
 import 'package:kanaru/src/online/data/proxy/playthrough.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
@@ -100,14 +102,24 @@ void main() {
   late Playthrough p;
   late StreamRefresh refresh;
   late List<DateTime> adoptDeadlines;
+  late List<InstallView> adoptViews;
+  late List<CancelToken> adoptCancels;
   late RemoteFailure? adoptFailure;
+  late int swaps;
+
+  /// When set, the adopt waits for it before it returns its swap.
+  Completer<void>? adoptHold;
 
   setUp(() {
     clock = ManualOpenClock();
     client = _Client();
     installs = _Installs();
     adoptDeadlines = [];
+    adoptViews = [];
+    adoptCancels = [];
     adoptFailure = null;
+    adoptHold = null;
+    swaps = 0;
     p = Playthrough(
       url: 'u',
       installId: _id,
@@ -124,10 +136,16 @@ void main() {
       installs: installs,
       clock: clock,
       limits: const ProxyLimits(),
-      adopt: (answer, deadline) async {
-        adoptDeadlines.add(deadline);
-        return adoptFailure;
-      },
+      adopt:
+          (answer, {required view, required deadline, required cancel}) async {
+            adoptDeadlines.add(deadline);
+            adoptViews.add(view);
+            adoptCancels.add(cancel);
+            await adoptHold?.future;
+            final failure = adoptFailure;
+            if (failure != null) return Err(failure);
+            return Ok(() => swaps++);
+          },
     );
   });
 
@@ -605,25 +623,164 @@ void main() {
     });
   });
 
-  test('a synchronous adopt and the generation bump are one step', () async {
-    int? seen;
-    final sync = StreamRefresh(
-      p,
-      runs: client,
-      installs: installs,
-      clock: clock,
-      limits: const ProxyLimits(),
-      adopt: (answer, deadline) {
-        // Runs after the current synchronous block, before any later turn.
-        scheduleMicrotask(() => seen = p.answerGen);
-        return null;
-      },
-    );
-    final r = sync.refresh(RefreshCause.forbidden, deadline: inSeconds(40));
-    await settle();
-    client.calls.single.result.complete(_answer());
-    await r;
-    expect(seen, 2);
+  group('the swap', () {
+    test('runs with the generation bump in one step', () async {
+      int? seen;
+      final sync = StreamRefresh(
+        p,
+        runs: client,
+        installs: installs,
+        clock: clock,
+        limits: const ProxyLimits(),
+        adopt: (answer, {required view, required deadline, required cancel}) {
+          return Ok(() {
+            // Runs after the current synchronous block, before any later turn.
+            scheduleMicrotask(() => seen = p.answerGen);
+          });
+        },
+      );
+      final r = sync.refresh(RefreshCause.forbidden, deadline: inSeconds(40));
+      await settle();
+      client.calls.single.result.complete(_answer());
+      await r;
+      expect(seen, 2);
+    });
+
+    test('is not run before the adopt returns it', () async {
+      adoptHold = Completer<void>();
+      final r = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      client.calls.single.result.complete(_answer());
+      await settle();
+      expect(adoptDeadlines, hasLength(1));
+      expect(swaps, 0);
+      expect(p.answerGen, 1);
+      adoptHold!.complete();
+      expect(await r, isA<Refreshed>());
+      expect(swaps, 1);
+      expect(p.answerGen, 2);
+    });
+
+    test('of a run dropped while its adopt awaits never runs', () async {
+      adoptHold = Completer<void>();
+      final early = refresh.refresh(
+        RefreshCause.early,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      client.calls[0].result.complete(_answer(path: 'early'));
+      await settle();
+      expect(adoptCancels, hasLength(1));
+      // The 403 drops the early run while it reloads.
+      final forbidden = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      expect(adoptCancels.single.isCancelled, isTrue);
+      expect(client.calls, hasLength(2));
+      client.calls[1].result.complete(_answer(path: 'urgent'));
+      await settle();
+      // Both adopts return Ok once released; only the urgent swap runs.
+      adoptHold!.complete();
+      expect(await early, isA<RefreshAbandoned>());
+      expect(await forbidden, isA<Refreshed>());
+      expect(swaps, 1);
+      expect(p.answerGen, 2);
+    });
+  });
+
+  group('the install view of the adopt', () {
+    test('is read after the resolve: an update keeps the generation', () async {
+      final r = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      const updated = InstallView(
+        installId: _id,
+        name: 'Audius',
+        installedAt: 1,
+        account: null,
+        manifestHosts: {_host, 'new.example.com'},
+        consentedHosts: {_host, 'new.example.com'},
+      );
+      installs.current = updated;
+      client.calls.single.result.complete(_answer());
+      expect(await r, isA<Refreshed>());
+      expect(adoptViews.single, same(updated));
+    });
+
+    test('reinstalled or removed during the resolve: source removed', () async {
+      for (final after in <InstallView?>[
+        null,
+        const InstallView(
+          installId: _id,
+          name: 'Audius',
+          installedAt: 2,
+          account: null,
+          manifestHosts: {_host},
+          consentedHosts: {_host},
+        ),
+      ]) {
+        final fresh = Playthrough(
+          url: 'u',
+          installId: _id,
+          gen: 1,
+          itemId: 'item',
+          limits: const ProxyLimits(),
+          clock: clock,
+          onCut: (_, _, _) {},
+          onEnded: (_) {},
+        )..answerGen = 1;
+        installs.current = _view;
+        final again = StreamRefresh(
+          fresh,
+          runs: client,
+          installs: installs,
+          clock: clock,
+          limits: const ProxyLimits(),
+          adopt: (a, {required view, required deadline, required cancel}) {
+            adoptViews.add(view);
+            return Ok(() => swaps++);
+          },
+        );
+        final before = client.calls.length;
+        final r = again.refresh(
+          RefreshCause.forbidden,
+          deadline: inSeconds(40),
+        );
+        await settle();
+        installs.current = after;
+        client.calls[before].result.complete(_answer());
+        final out = await r as RefreshFailed;
+        expect(out.failure.kind, RemoteFailureKind.sourceRemoved);
+      }
+      expect(adoptViews, isEmpty);
+      expect(swaps, 0);
+    });
+
+    test('ending the playthrough during an async adopt abandons it', () async {
+      adoptHold = Completer<void>();
+      final base = p.token.listenerCount;
+      final r = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      client.calls.single.result.complete(_answer());
+      await settle();
+      expect(p.token.listenerCount, base + 1);
+      p.end();
+      adoptHold!.complete();
+      expect(await r, isA<RefreshAbandoned>());
+      expect(swaps, 0);
+      expect(p.answerGen, 1);
+      expect(p.token.listenerCount, base);
+    });
   });
 
   group('progressive adopt', () {
@@ -631,9 +788,15 @@ void main() {
       final answer =
           (_answer(path: 'new') as OnlineOk<StreamRead>).value
               as StreamPlayable;
-      final adopt = adoptProgressive(p, 'Audius');
-      final failure = await adopt(answer.answer, clock.now());
-      expect(failure, isNull);
+      final adopted = await adoptProgressive(p)(
+        answer.answer,
+        view: _view,
+        deadline: clock.now(),
+        cancel: CancelToken(),
+      );
+      // Nothing changes until the refresh runs the swap.
+      expect(p.answer, isNull);
+      (adopted as Ok<void Function(), RemoteFailure?>).value();
       expect(p.answer, same(answer.answer));
       expect(p.target, isNull);
     });
@@ -645,7 +808,13 @@ void main() {
                   ) as OnlineOk<StreamRead>).value
                   as StreamPlayable)
               .answer;
-      final failure = await adoptProgressive(p, 'Audius')(hls, clock.now());
+      final adopted = await adoptProgressive(p)(
+        hls,
+        view: _view,
+        deadline: clock.now(),
+        cancel: CancelToken(),
+      );
+      final failure = (adopted as Err<void Function(), RemoteFailure?>).error;
       expect(failure!.code, 'bad-answer');
       expect(failure.sourceName, 'Audius');
       expect(p.answer, isNull);

@@ -28,8 +28,8 @@ final _log = Logger('online.proxy');
 ///
 /// [src] belongs to every body: its token is the body's cancel token (linked
 /// to the playthrough's, cancelled by [stop]) and it makes the refusals.
-/// Only [BodyPump] opens chunks through it, and recovers through [recover]
-/// inside the one silence [deadline] of the body.
+/// Both kinds of body recover through [recover] inside the one silence
+/// [deadline] of the body; only [BodyPump] opens chunks through [src].
 abstract class BodyStream with BodyPace {
   BodyStream(
     this.hub,

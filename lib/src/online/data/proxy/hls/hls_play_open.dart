@@ -8,6 +8,7 @@ import '../../../../plugins/data/net/plugin_http.dart';
 import '../install_view.dart';
 import '../playthrough.dart';
 import '../proxy_limits.dart';
+import '../proxy_refusal.dart';
 import 'fmp4_init_check.dart';
 import 'hls_open.dart';
 import 'hls_segment_fetch.dart';
@@ -23,6 +24,7 @@ final _log = Logger('online.proxy');
 Future<OpenOutcome> openHlsPlaythrough(
   Playthrough p,
   InstallView view, {
+  required InstallLookup installs,
   required PluginHttpClient http,
   required ProxyLimits limits,
   required OpenClock clock,
@@ -44,8 +46,21 @@ Future<OpenOutcome> openHlsPlaythrough(
       if (p.token.isCancelled) return const OpenFailed(null);
       _logInit(value.layout.facts);
       final fetcher = SegmentFetcher(
-        flat: value,
-        site: view.site,
+        current: () {
+          // The hosts of this moment: a plugin update applies from the next
+          // segment on, a removed or reinstalled one ends it.
+          final live = installs.view(p.installId);
+          return (
+            flat: p.hls!,
+            gen: p.answerGen,
+            site: live != null && live.installedAt == p.gen ? live.site : null,
+          );
+        },
+        refusal: (why) => failureOfRefusal(
+          why,
+          installId: p.installId,
+          sourceName: installs.nameOf(p.installId) ?? view.name,
+        ),
         client: http,
         limits: limits,
         clock: clock,
@@ -57,7 +72,7 @@ Future<OpenOutcome> openHlsPlaythrough(
         fetcher.fetch,
         limits,
         p.token,
-        onThrow: fetcher.badAnswer,
+        onThrow: fetcher.thrown,
         onFetched: p.noteFetched,
       );
       // Segment 0 starts now, not when mpv sends its first GET: a next entry
