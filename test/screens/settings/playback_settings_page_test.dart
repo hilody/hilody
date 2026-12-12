@@ -1,9 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/platform/state/system_audio_provider.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../playback/support/controller_harness.dart';
+import '../../support/fake_system_audio.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/settings_host.dart';
 
@@ -369,6 +373,118 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.store.read('playback.history_enabled'), true);
       expect(_row(tester).enabled, isTrue);
+    });
+  });
+
+  group('Own volume', () {
+    const title = "Hilody's own volume";
+
+    KSwitchRow ownRow(WidgetTester tester) => tester.widget<KSwitchRow>(
+      find.ancestor(of: find.text(title), matching: find.byType(KSwitchRow)),
+    );
+
+    testWidgets('absent where the system has no volume of its own', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text(title), findsNothing);
+      await open(tester, size: const Size(1400, 1800));
+      expect(find.text(title), findsNothing);
+    });
+
+    for (final (name, size) in [
+      ('mobile', const Size(400, 1800)),
+      ('desktop', const Size(1400, 1800)),
+    ]) {
+      testWidgets('first row of the sound block with its line, $name', (
+        tester,
+      ) async {
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.playback,
+          size: size,
+          overrides: [systemAudioProvider.overrideWithValue(FakeSystemAudio())],
+        );
+        expect(find.text(title), findsOneWidget);
+        expect(
+          find.text(
+            'Finer control, and other apps\' volume stays as it is. The '
+            "phone's volume buttons still change the system volume.",
+          ),
+          findsOneWidget,
+        );
+        expect(find.byIcon(KIcons.ownVolume), findsOneWidget);
+        expect(ownRow(tester).value, isFalse);
+        double top(String text) => tester.getTopLeft(find.text(text)).dy;
+        expect(top('Sound'), lessThan(top(title)));
+        expect(top(title), lessThan(top('ReplayGain')));
+        if (size.width > 1000) {
+          expect(top(title), lessThan(top('Output device')));
+        }
+        expect(
+          find.text('Coming soon'),
+          findsNWidgets(size.width > 1000 ? 3 : 2),
+        );
+      });
+    }
+
+    testWidgets('the switch sets the setting and the engine level follows', (
+      tester,
+    ) async {
+      final h = (await tester.runAsync(
+        () => Harness.create(systemVolume: true),
+      ))!;
+      addTearDown(() => tester.runAsync(h.close));
+      await tester.runAsync(() async {
+        await h.play();
+        await h.c.setVolume(40);
+        await h.settle();
+      });
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.playback,
+        size: const Size(400, 1800),
+        store: h.settings,
+        overrides: [
+          systemAudioProvider.overrideWithValue(FakeSystemAudio()),
+          playerControllerProvider.overrideWithValue(h.c),
+        ],
+      );
+      List<String> volumes() =>
+          h.engine.commands.where((c) => c.startsWith('volume:')).toList();
+      h.engine.commands.clear();
+      await tester.runAsync(() async {
+        await tester.tap(find.text(title));
+        await h.settle();
+      });
+      await tester.pumpAndSettle();
+      expect(h.settings.read('playback.own_volume'), isTrue);
+      expect(volumes(), ['volume:40'], reason: 'the own level is back on');
+      expect(ownRow(tester).value, isTrue);
+      await tester.runAsync(() async {
+        await tester.tap(find.text(title));
+        await h.settle();
+      });
+      await tester.pumpAndSettle();
+      expect(h.settings.read('playback.own_volume'), isFalse);
+      expect(volumes().last, 'volume:100', reason: 'the system level rules');
+      expect(ownRow(tester).value, isFalse);
+    });
+
+    testWidgets('building the page creates no player', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.playback,
+        size: const Size(400, 1800),
+        overrides: [
+          systemAudioProvider.overrideWithValue(FakeSystemAudio()),
+          playerControllerProvider.overrideWith(
+            (ref) => throw StateError('the player must not be created'),
+          ),
+        ],
+      );
+      expect(find.text(title), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

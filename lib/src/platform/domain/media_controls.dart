@@ -197,6 +197,20 @@ class SetVolume extends MediaCommand {
   final double volume;
 }
 
+/// The playback speed the system controls may ask for. The same range as the
+/// player's own speed (a test keeps them equal; platform cannot import it).
+abstract final class MediaRate {
+  static const double min = 0.5;
+  static const double max = 2;
+}
+
+/// A new playback speed. Already inside [MediaRate.min]..[MediaRate.max]; the
+/// player snaps it to its own grid.
+class SetSpeed extends MediaCommand {
+  const SetSpeed(this.speed);
+  final double speed;
+}
+
 /// The system side of playback, one implementation per platform. Never
 /// throws from [start], [update] or [dispose]: a platform that cannot offer
 /// controls stays quiet and logs.

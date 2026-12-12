@@ -746,5 +746,7 @@
       }
     }
   },
-  "settingsLibraryExcludedUndo": "Hoàn tác"
+  "settingsLibraryExcludedUndo": "Hoàn tác",
+  "settingsPlaybackOwnVolume": "Âm lượng riêng cho Hilody",
+  "settingsPlaybackOwnVolumeDesc": "Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống."
 }

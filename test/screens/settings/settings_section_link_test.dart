@@ -29,6 +29,7 @@ final _loaded = NotifierProvider<_Flag, bool>(_Flag.new);
 
 const _short = Size(400, 500);
 const _folders = '${SettingsPaths.library}?section=folders';
+const _sound = '${SettingsPaths.playback}?section=sound';
 
 /// Lets the settle delay and the scroll pass.
 Future<void> _arrive(WidgetTester tester) async {
@@ -215,6 +216,56 @@ void main() {
       await _arrive(tester);
       expect(_scrolled(tester), greaterThan(0));
       expect(_pulsing(tester), isFalse);
+    });
+  });
+
+  group('playback', () {
+    testWidgets('?section=sound scrolls to the sound block and pulses it', (
+      tester,
+    ) async {
+      final h = await pumpSettings(tester, location: _sound, size: _short);
+      await tester.pump();
+      expect(_scrolled(tester), 0);
+      await _arrive(tester);
+      expect(_scrolled(tester), greaterThan(0));
+      expect(_pulsing(tester), isTrue);
+      // The block is the one that holds the ReplayGain row.
+      expect(
+        find.descendant(
+          of: find.byType(KRevealTarget),
+          matching: find.text('ReplayGain'),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+      expect(_pulsing(tester), isFalse);
+      expect(
+        h.router.routerDelegate.currentConfiguration.uri.toString(),
+        _sound,
+        reason: 'the location keeps naming the section',
+      );
+    });
+
+    testWidgets('the plain page neither scrolls nor pulses', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.playback,
+        size: _short,
+      );
+      await _arrive(tester);
+      expect(_scrolled(tester), 0);
+      expect(_pulsing(tester), isFalse);
+    });
+
+    testWidgets('an unknown section changes nothing', (tester) async {
+      await pumpSettings(
+        tester,
+        location: '${SettingsPaths.playback}?section=nope',
+        size: _short,
+      );
+      await _arrive(tester);
+      expect(_scrolled(tester), 0);
+      expect(tester.takeException(), isNull);
     });
   });
 

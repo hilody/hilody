@@ -171,16 +171,30 @@ void main() {
       expect(posted, isEmpty);
     });
 
-    test('Rate: 1 accepted, 0 pauses, anything else refused', () async {
+    test('Rate: 0 pauses, a rate in range is a speed request', () async {
       expect(await obj.setProperty(mprisPlayerInterface, 'Rate', const DBusDouble(1)), isA<DBusMethodSuccessResponse>());
-      expect(posted, isEmpty);
+      expect((posted.single as SetSpeed).speed, 1);
+      posted.clear();
       await obj.setProperty(mprisPlayerInterface, 'Rate', const DBusDouble(0));
       expect(posted.single, isA<Pause>());
-      expect(await errorOf(obj.setProperty(mprisPlayerInterface, 'Rate', const DBusDouble(1.5))), invalid);
-      for (final v in [0.5, 0.75, 2.0, -1.0, double.nan]) {
+      posted.clear();
+      for (final v in [0.5, 0.75, 1.5, 2.0]) {
+        await obj.setProperty(mprisPlayerInterface, 'Rate', DBusDouble(v));
+      }
+      expect(posted.map((c) => (c as SetSpeed).speed), [0.5, 0.75, 1.5, 2.0]);
+    });
+
+    test('Rate: out of range is clamped, negative or odd values refused', () async {
+      await obj.setProperty(mprisPlayerInterface, 'Rate', const DBusDouble(0.1));
+      await obj.setProperty(mprisPlayerInterface, 'Rate', const DBusDouble(4));
+      expect(posted.map((c) => (c as SetSpeed).speed), [MediaRate.min, MediaRate.max]);
+      posted.clear();
+      for (final v in [-1.0, -0.001, double.nan, double.infinity, double.negativeInfinity]) {
         expect(await errorOf(obj.setProperty(mprisPlayerInterface, 'Rate', DBusDouble(v))), invalid);
       }
-      expect(posted.whereType<Pause>(), hasLength(1), reason: 'only the 0');
+      expect(await errorOf(obj.setProperty(mprisPlayerInterface, 'Rate', const DBusString('1'))), invalid);
+      expect(await errorOf(obj.setProperty(mprisPlayerInterface, 'Rate', const DBusInt32(1))), invalid);
+      expect(posted, isEmpty);
     });
 
     test('read-only and unknown properties', () async {

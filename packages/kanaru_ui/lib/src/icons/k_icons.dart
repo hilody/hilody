@@ -229,9 +229,17 @@ abstract final class KIcons {
   static const IconData gapless = FluentIcons.arrow_right_24_regular;
   static const IconData fadeIn = FluentIcons.speaker_2_24_regular;
   static const IconData fadeOut = FluentIcons.speaker_1_24_regular;
+  static const IconData volumeLow = FluentIcons.speaker_1_24_regular;
+  static const IconData speed = FluentIcons.top_speed_24_regular;
+  static const IconData outputPhone = FluentIcons.phone_speaker_24_regular;
+  static const IconData outputBluetooth =
+      FluentIcons.speaker_bluetooth_24_regular;
+  static const IconData outputUsb = FluentIcons.speaker_usb_24_regular;
+  static const IconData outputTv = FluentIcons.tv_24_regular;
   static const IconData previousButton = FluentIcons.previous_24_regular;
   static const IconData crossfade = FluentIcons.arrow_swap_24_regular;
   static const IconData outputDevice = FluentIcons.headphones_24_regular;
+  static const IconData ownVolume = FluentIcons.speaker_settings_24_regular;
   static const IconData replayGain = FluentIcons.options_24_regular;
   static const IconData preamp = FluentIcons.add_circle_24_regular;
   static const IconData clipping = FluentIcons.shield_24_regular;

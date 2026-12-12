@@ -420,6 +420,8 @@ class MediaSessionBridge implements PlaybackFocus {
         run = request;
       case SetVolume(:final volume):
         run = controller.setVolume((volume * 100).round());
+      case SetSpeed(:final speed):
+        run = controller.setSpeed(speed);
     }
     run.then<void>(
       (_) {},

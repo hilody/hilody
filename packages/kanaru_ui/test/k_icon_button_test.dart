@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/host.dart';
 
+void _noop() {}
+
 Widget button({
   VoidCallback? onPressed,
   VoidCallback? onLongPress,
@@ -253,6 +255,60 @@ void main() {
           FocusHighlightStrategy.alwaysTraditional;
       await tester.pump();
       expect(ring(), scheme(tester).primary);
+    });
+
+    testWidgets('ringOnTarget draws the ring round the padded target and '
+        'moves nothing', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTouch;
+      await tester.pumpWidget(
+        host(
+          const Center(
+            child: KIconButton(
+              icon: Icons.add,
+              tooltip: 'Add',
+              onPressed: _noop,
+              autofocus: true,
+              ringOnTarget: true,
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final glyphBefore = tester.getRect(glyph);
+      final targetBefore = tester.getRect(find.byType(KIconButton));
+      expect(targetBefore.size, const Size(60, 48));
+      Finder ringBox() => find.descendant(
+        of: find.byType(KIconButton),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox && w.position == DecorationPosition.foreground,
+        ),
+      );
+      Color ring() =>
+          ((tester.widget<DecoratedBox>(ringBox()).decoration) as BoxDecoration)
+              .border!
+              .top
+              .color;
+      expect(ring().a, 0);
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      await tester.pump();
+      expect(ring(), scheme(tester).primary);
+      expect(tester.getRect(ringBox()), targetBefore, reason: 'whole target');
+      expect(tester.getRect(glyph), glyphBefore, reason: 'glyph stays');
+      expect(tester.getRect(find.byType(KIconButton)), targetBefore);
+      // The ring of the face stays off: one ring only.
+      final face = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byKey(KIconButton.ringKey),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(((face.decoration) as BoxDecoration).border!.top.color.a, 0);
     });
 
     testWidgets('ownsPrimaryFocus is true only while the button has focus', (

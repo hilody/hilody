@@ -48,20 +48,26 @@ void main() {
   });
 
   group('format', () {
-    test('no trailing zeros', () {
-      expect(PlaybackSpeed.format(1), '1×');
-      expect(PlaybackSpeed.format(2), '2×');
-      expect(PlaybackSpeed.format(0.5), '0.5×');
+    test('always two decimals', () {
+      expect(PlaybackSpeed.format(1), '1.00×');
+      expect(PlaybackSpeed.format(2), '2.00×');
+      expect(PlaybackSpeed.format(0.5), '0.50×');
       expect(PlaybackSpeed.format(1.25), '1.25×');
-      expect(PlaybackSpeed.format(1.1), '1.1×');
+      expect(PlaybackSpeed.format(1.1), '1.10×');
       expect(PlaybackSpeed.format(1.05), '1.05×');
-      expect(PlaybackSpeed.format(1.5), '1.5×');
+      expect(PlaybackSpeed.format(1.5), '1.50×');
     });
 
     test('the separator is a parameter (comma in Vietnamese)', () {
       expect(PlaybackSpeed.format(1.25, decimalSeparator: ','), '1,25×');
       expect(PlaybackSpeed.format(0.75, decimalSeparator: ','), '0,75×');
-      expect(PlaybackSpeed.format(1, decimalSeparator: ','), '1×');
+      expect(PlaybackSpeed.format(1, decimalSeparator: ','), '1,00×');
+    });
+
+    test('formatNumber is the same text without the times sign', () {
+      expect(PlaybackSpeed.formatNumber(1.25), '1.25');
+      expect(PlaybackSpeed.formatNumber(2, decimalSeparator: ','), '2,00');
+      expect(PlaybackSpeed.formatNumber(0.5, decimalSeparator: ','), '0,50');
     });
   });
 

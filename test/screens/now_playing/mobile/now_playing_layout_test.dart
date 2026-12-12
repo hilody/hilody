@@ -46,6 +46,8 @@ Future<UiHost> _open(
   List<Override> extra = const [],
 }) async {
   tester.view.padding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
+  tester.view.viewPadding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
+  addTearDown(tester.view.resetViewPadding);
   final host = await pumpWithPlayer(
     tester,
     const Center(child: Text('home page')),
@@ -96,21 +98,21 @@ const _card = Size(360, 640);
 
 void main() {
   for (final (size, bars, scale, line, side) in [
-    (const Size(412, 915), (24.0, 24.0), 1.0, true, 348.0),
-    (const Size(360, 800), (24.0, 24.0), 1.0, true, 264.0),
-    (const Size(390, 844), (47.0, 34.0), 1.0, true, 275.0),
-    (const Size(375, 667), (20.0, 0.0), 1.0, false, 227.0),
-    (const Size(360, 640), (24.0, 24.0), 1.0, false, 184.0),
-    (const Size(393, 873), (24.0, 24.0), 1.0, true, 329.0),
-    (const Size(412, 915), (24.0, 24.0), 2.0, true, 240.0),
-    (const Size(393, 873), (24.0, 24.0), 2.0, false, 326.0),
-    (const Size(393, 873), (24.0, 13.5), 2.0, true, 209.0),
-    (const Size(360, 800), (24.0, 24.0), 2.0, false, 253.0),
-    (const Size(360, 640), (24.0, 24.0), 2.0, false, 184.0),
-    (const Size(600, 960), (24.0, 24.0), 1.0, true, 420.0),
+    (const Size(412, 915), (24.0, 24.0), 1.0, true, 335.0),
+    (const Size(360, 800), (24.0, 24.0), 1.0, true, 220.0),
+    (const Size(390, 844), (47.0, 34.0), 1.0, true, 231.0),
+    (const Size(375, 667), (20.0, 0.0), 1.0, false, 183.0),
+    (const Size(360, 640), (24.0, 24.0), 1.0, false, 140.0),
+    (const Size(393, 873), (24.0, 24.0), 1.0, true, 293.0),
+    (const Size(412, 915), (24.0, 24.0), 2.0, false, 324.0),
+    (const Size(393, 873), (24.0, 24.0), 2.0, false, 282.0),
+    (const Size(393, 873), (24.0, 13.5), 2.0, false, 293.0),
+    (const Size(360, 800), (24.0, 24.0), 2.0, false, 209.0),
+    (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
+    (const Size(600, 960), (24.0, 24.0), 1.0, true, 380.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
-    (const Size(900, 700), (0.0, 0.0), 1.0, true, 212.0),
-    (const Size(800, 360), (24.0, 0.0), 1.0, false, 184.0),
+    (const Size(900, 700), (0.0, 0.0), 1.0, false, 236.0),
+    (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
   ]) {
     testWidgets('${size.width} x ${size.height}, bars $bars, text ×$scale: '
         '${line ? 'line' : 'card'}, cover $side', (tester) async {

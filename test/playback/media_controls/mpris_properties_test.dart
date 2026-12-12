@@ -2,6 +2,7 @@ import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_properties.dart';
 import 'package:kanaru/src/platform/domain/media_controls.dart';
+import 'package:kanaru/src/playback/domain/playback_speed.dart';
 
 const _item = MediaControlsItem(
   id: '42',
@@ -134,12 +135,17 @@ void main() {
       expect(p['CanControl'], const DBusBoolean(true));
     });
 
-    test('Rate follows the state; the range stays 1 until a control exists', () {
+    test('Rate follows the state; the range is the supported speeds', () {
       const fast = MediaControlsState(playing: true, stopped: false, speed: 1.5);
       final p = mprisPlayerProperties(_item, fast);
       expect(p['Rate'], const DBusDouble(1.5));
-      expect(p['MinimumRate'], const DBusDouble(1));
-      expect(p['MaximumRate'], const DBusDouble(1));
+      expect(p['MinimumRate'], const DBusDouble(0.5));
+      expect(p['MaximumRate'], const DBusDouble(2));
+    });
+
+    test('the system speed range is the player speed range', () {
+      expect(MediaRate.min, PlaybackSpeed.min);
+      expect(MediaRate.max, PlaybackSpeed.max);
     });
 
     test('loading keeps status Playing and Rate 1', () {
@@ -191,6 +197,19 @@ void main() {
       final a = {'Position': const DBusInt64(1), 'CanControl': const DBusBoolean(true)};
       final b = {'Position': const DBusInt64(2), 'CanControl': const DBusBoolean(false)};
       expect(mprisChangedProperties(a, b), isEmpty);
+    });
+
+    test('a new speed signals Rate', () {
+      final a = mprisPlayerProperties(_item, _playing);
+      final b = mprisPlayerProperties(
+        _item,
+        const MediaControlsState(
+          playing: true, stopped: false, started: true, canPlay: true,
+          canNext: true, canPrevious: true, canSeek: true, shuffle: true,
+          repeat: MediaRepeat.playlist, volume: 0.5, speed: 1.25,
+        ),
+      );
+      expect(mprisChangedProperties(a, b), {'Rate': const DBusDouble(1.25)});
     });
 
     test('identical maps change nothing', () {

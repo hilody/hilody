@@ -473,7 +473,6 @@
   "playbackRowPlay": "Play this track",
   "playbackRowPlayNext": "Play next",
   "playbackAskAi": "Ask AI",
-  "playbackSound": "Sound",
   "playbackRemoveFromQueue": "Remove from queue",
   "playbackQueueStale": "That track is no longer in the queue",
   "playbackPickArtist": "Choose an artist",
@@ -715,6 +714,70 @@
         "type": "String"
       },
       "others": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackSoundTitle": "Sound",
+  "playbackSoundSystemVolume": "System volume {percent} %",
+  "@playbackSoundSystemVolume": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackSoundSystemVolumeSemantic": "System volume {percent} %, open the phone's volume panel",
+  "@playbackSoundSystemVolumeSemantic": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackVolumeOwn": "Hilody volume",
+  "playbackSoundSpeed": "Speed",
+  "playbackSpeedSlider": "Playback speed",
+  "playbackSpeedSlower": "Slower by 0.05",
+  "playbackSpeedFaster": "Faster by 0.05",
+  "playbackSpeedTapToType": "Speed {speed}, tap to type a number",
+  "@playbackSpeedTapToType": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackSpeedField": "Speed, from 0.5 to 2",
+  "playbackSoundOutput": "Output",
+  "playbackOutputSpeaker": "Phone speaker",
+  "playbackOutputWired": "Wired headphones",
+  "playbackOutputBluetooth": "Bluetooth",
+  "playbackOutputUsb": "USB",
+  "playbackOutputHdmi": "HDMI",
+  "playbackOutputOther": "Audio output",
+  "playbackOutputSemantic": "Output: {name}. Open the system output picker",
+  "@playbackOutputSemantic": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackOutputOpenFailed": "Couldn't open the output picker.",
+  "playbackSoundReplayGain": "ReplayGain · {mode}",
+  "@playbackSoundReplayGain": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackSoundOpen": "Open Sound",
+  "playbackSoundOpenSpeed": "Open Sound, speed {speed}",
+  "@playbackSoundOpenSpeed": {
+    "placeholders": {
+      "speed": {
         "type": "String"
       }
     }
@@ -3324,6 +3387,8 @@
     }
   },
   "settingsLibraryExcludedUndo": "Undo",
+  "settingsPlaybackOwnVolume": "Hilody's own volume",
+  "settingsPlaybackOwnVolumeDesc": "Finer control, and other apps' volume stays as it is. The phone's volume buttons still change the system volume.",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",

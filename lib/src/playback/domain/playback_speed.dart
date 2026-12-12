@@ -34,15 +34,17 @@ abstract final class PlaybackSpeed {
   static double stepped(double current, int delta) =>
       fromSteps(stepsOf(current) + delta);
 
-  /// "1,25×" or "1.25×": no trailing zeros, [decimalSeparator] between the
+  /// "1,25×" or "1.25×": always two decimals ("1,00×", "0,50×"), so the text
+  /// keeps its width while a slider moves; [decimalSeparator] sits between the
   /// parts ("," for Vietnamese, "." for English).
-  static String format(double speed, {String decimalSeparator = '.'}) {
+  static String format(double speed, {String decimalSeparator = '.'}) =>
+      '${formatNumber(speed, decimalSeparator: decimalSeparator)}×';
+
+  /// [format] without the times sign: "1,25", "2,00".
+  static String formatNumber(double speed, {String decimalSeparator = '.'}) {
     final steps = stepsOf(speed);
     final whole = steps ~/ stepsPerUnit;
     final hundredths = (steps % stepsPerUnit) * 5;
-    if (hundredths == 0) return '$whole×';
-    var fraction = hundredths.toString().padLeft(2, '0');
-    if (fraction.endsWith('0')) fraction = fraction.substring(0, 1);
-    return '$whole$decimalSeparator$fraction×';
+    return '$whole$decimalSeparator${hundredths.toString().padLeft(2, '0')}';
   }
 }

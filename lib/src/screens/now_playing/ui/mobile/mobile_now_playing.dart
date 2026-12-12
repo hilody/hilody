@@ -17,6 +17,7 @@ import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
+import '../../../../playback/ui/sound/now_playing_sound_bar.dart';
 import '../../../../playback/ui/spring_to_rest.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/track_cover.dart';
@@ -38,7 +39,14 @@ const double nowPlayingCloseDistance = 120;
 /// Gaps of the block from the title to the button row, named once so the
 /// column and the height reserved for the cover read the same numbers.
 const double _titleSeekGap = KSpace.x2;
-const double _controlsButtonsGap = KSpace.x5;
+
+/// Gap between the controls and the tiles on a page without the sound bar.
+const double _gapWithoutBar = KSpace.x5;
+
+/// How much the cover may shrink below [NowPlayingCoverBox.minSide]: the sound
+/// bar and its gaps take this much more than the old gap between the controls
+/// and the tiles.
+const double _coverGiveUp = NowPlayingSoundBar.blockHeight - _gapWithoutBar;
 
 /// Height of [NowPlayingSeekControls] on the page: seek band, time row with
 /// its gap, controls.
@@ -48,16 +56,17 @@ double _seekControlsHeight(BuildContext context) =>
     nowPlayingControlsHeight;
 
 /// Height from the title to the end of the button row: title block, seek
-/// block, button row.
+/// block, the sound bar with its gaps, button row.
 double _reservedBelow(BuildContext context) =>
     _TitleRow.heightFor(context) +
     _titleSeekGap +
     _seekControlsHeight(context) +
-    _controlsButtonsGap +
+    NowPlayingSoundBar.blockHeight +
     nowPlayingButtonRowHeight;
 
 /// The mobile Now Playing page: header, cover, the line being sung, title,
-/// seek, controls and button row, on the cover's tint. Where the line has no
+/// seek, controls, the sound bar and the button row, on the cover's tint.
+/// Where the line has no
 /// room the lyrics card stands under the buttons instead and the page scrolls
 /// ([NowPlayingScrollPage] decides). It never watches the whole now-playing
 /// value, only narrow selects.
@@ -132,7 +141,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
           // not resize it (the cover would shrink and the line turn into the
           // card behind the scrim).
           resizeToAvoidBottomInset: false,
+          // The bottom bar stays counted while a keyboard covers it (the
+          // insets then replace `padding.bottom`), so the cover keeps its size.
           body: SafeArea(
+            maintainBottomViewPadding: true,
             child: Column(
               children: [
                 NowPlayingHeader(
@@ -168,47 +180,61 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     card: _Padded(
                       child: LyricsCard(onOpen: widget.onOpenLyrics),
                     ),
-                    below: _Padded(
-                      child: Column(
-                        children: [
-                          _TitleRow(
-                            flight: widget.flight,
-                            title: info?.title ?? '',
-                            artist: info?.artist,
-                            album: info?.album,
-                            trackId: trackId,
-                          ),
-                          const SizedBox(height: _titleSeekGap),
-                          // A fixed size: the bar and the time lay out again
-                          // on every playback tick, and that stops here
-                          // instead of going through the whole page.
-                          SizedBox(
-                            width: double.infinity,
-                            height: _seekControlsHeight(context),
-                            child: NowPlayingSeekControls(
-                              discSize: nowPlayingControlsHeight,
-                              // Always given: this page has no play strip,
-                              // not even while a new song's info loads.
-                              onFormat: () {
-                                if (info == null) return;
-                                unawaited(
-                                  openSongInfo(
-                                    context,
-                                    info,
-                                    group: 'audio',
-                                    beforeNavigate: widget.onClose,
-                                  ),
-                                );
-                              },
-                              controls: NowPlayingControls(
+                    below: Column(
+                      children: [
+                        _Padded(
+                          child: Column(
+                            children: [
+                              _TitleRow(
                                 flight: widget.flight,
+                                title: info?.title ?? '',
+                                artist: info?.artist,
+                                album: info?.album,
+                                trackId: trackId,
                               ),
-                            ),
+                              const SizedBox(height: _titleSeekGap),
+                              // A fixed size: the bar and the time lay out again
+                              // on every playback tick, and that stops here
+                              // instead of going through the whole page.
+                              SizedBox(
+                                width: double.infinity,
+                                height: _seekControlsHeight(context),
+                                child: NowPlayingSeekControls(
+                                  discSize: nowPlayingControlsHeight,
+                                  // Always given: this page has no play strip,
+                                  // not even while a new song's info loads.
+                                  onFormat: () {
+                                    if (info == null) return;
+                                    unawaited(
+                                      openSongInfo(
+                                        context,
+                                        info,
+                                        group: 'audio',
+                                        beforeNavigate: widget.onClose,
+                                      ),
+                                    );
+                                  },
+                                  controls: NowPlayingControls(
+                                    flight: widget.flight,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: _controlsButtonsGap),
-                          NowPlayingButtonRow(onQueue: widget.onQueue),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: NowPlayingSoundBar.gap),
+                        // Reaches past the column of the tiles on both sides.
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: KSpace.x6 - NowPlayingSoundBar.overhang,
+                          ),
+                          child: NowPlayingSoundBar(),
+                        ),
+                        const SizedBox(height: NowPlayingSoundBar.gap),
+                        _Padded(
+                          child: NowPlayingButtonRow(onQueue: widget.onQueue),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -268,8 +294,10 @@ class _Cover extends ConsumerWidget {
       onPrevious: () => ref.read(playerControllerProvider).previous(),
       onNext: () => ref.read(playerControllerProvider).next(),
       heightBudget: heightBudget,
+      minSideGiveUp: _coverGiveUp,
       child: NowPlayingCoverBox(
         heightBudget: heightBudget,
+        minSideGiveUp: _coverGiveUp,
         builder: (context, side) => FlightPieceHost(
           source: flight,
           piece: FlightPiece.cover,

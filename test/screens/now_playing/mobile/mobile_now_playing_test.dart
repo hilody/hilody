@@ -21,6 +21,7 @@ import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
+import 'package:kanaru/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:kanaru/src/playback/ui/playback_time_label.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
@@ -87,6 +88,11 @@ Future<UiHost> _open(
 /// text fits).
 Finder _labelOf(String text) =>
     find.byWidgetPredicate((w) => w is KMarqueeText && w.text == text);
+
+/// The smallest cover with the sound bar: the old minimum less the 44 the bar
+/// and its gaps take beyond the old gap of 20.
+const double _smallestCover =
+    NowPlayingCoverBox.minSide - (NowPlayingSoundBar.blockHeight - 20);
 
 Finder _loopOf(String text) =>
     find.descendant(of: _labelOf(text), matching: find.byType(KMarqueeLoop));
@@ -436,8 +442,9 @@ void main() {
       if (line) {
         expect(
           cover.width,
-          // At 800 the height is what limits it.
-          width == 800 ? 412 : NowPlayingCoverBox.sideFor(width),
+          // At 800 the height is what limits it (412 before the sound bar
+          // took its 44 more).
+          width == 800 ? 368 : NowPlayingCoverBox.sideFor(width),
         );
       }
       expect(cover.height, cover.width);
@@ -449,16 +456,29 @@ void main() {
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingHeader)).height, 56);
       // Band, time row (16 high) with the 8 of the format button under it,
-      // controls 72, gap 20, button row.
+      // controls 72, the sound bar with its 8 above and below, button row.
       final seek = tester.getRect(find.byType(NowPlayingSeekSlot));
       final time = tester.getRect(find.byType(KTimeRow));
       final play = tester.getRect(find.byType(PlayPauseButton));
       expect(time.top, seek.bottom);
       expect(time.height, closeTo(24, 0.01));
       expect(play.top, time.bottom);
+      final bar = tester.getRect(find.byType(NowPlayingSoundBar));
+      expect(bar.top, closeTo(play.bottom + NowPlayingSoundBar.gap, 0.001));
+      expect(bar.height, closeTo(NowPlayingSoundBar.height, 0.001));
       expect(
         tester.getRect(find.byType(NowPlayingButtonRow)).top,
-        play.bottom + 20,
+        closeTo(play.bottom + NowPlayingSoundBar.blockHeight, 0.001),
+      );
+      // 12 outside the 24 column of the tiles on both sides.
+      final tiles = tester.getRect(find.byType(NowPlayingButtonRow));
+      expect(
+        bar.left,
+        closeTo(tiles.left - NowPlayingSoundBar.overhang, 0.001),
+      );
+      expect(
+        bar.right,
+        closeTo(tiles.right + NowPlayingSoundBar.overhang, 0.001),
       );
       // The lyric line: 24 under the cover, 8 above the title block.
       if (line) {
@@ -1151,7 +1171,10 @@ void main() {
           tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
           tester.getRect(find.text('T0')).top;
       final budget = viewport - 8 - 24 - reserved - 16;
-      final expected = budget.clamp(184.0, NowPlayingCoverBox.sideFor(360));
+      final expected = budget.clamp(
+        _smallestCover,
+        NowPlayingCoverBox.sideFor(360),
+      );
       expect(coverOf(tester).width, closeTo(expected, 1.5));
       expect(coverOf(tester).width, lessThan(NowPlayingCoverBox.sideFor(360)));
       expect(tester.takeException(), isNull);
@@ -1168,7 +1191,7 @@ void main() {
     ) async {
       await _open(tester, size: const Size(360, 520), textScale: 2);
       expect(tester.takeException(), isNull);
-      expect(coverOf(tester).width, NowPlayingCoverBox.minSide);
+      expect(coverOf(tester).width, _smallestCover);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       expect(

@@ -13,6 +13,10 @@ final volumeBeforeMuteSettingProvider = settingNotifierProvider(
   volumeBeforeMuteSetting,
 );
 
+/// Where the platform has a system volume, the app keeps a level of its own
+/// instead of following it.
+final ownVolumeSettingProvider = settingNotifierProvider(ownVolumeSetting);
+
 final previousButtonProvider = settingNotifierProvider(previousButtonSetting);
 final listenRuleProvider = settingNotifierProvider(listenRuleSetting);
 final historyEnabledProvider = settingNotifierProvider(historyEnabledSetting);

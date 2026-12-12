@@ -30,6 +30,7 @@ class CoverSwiper extends StatefulWidget {
     required this.onPrevious,
     required this.onNext,
     this.heightBudget,
+    this.minSideGiveUp = 0,
     required this.child,
   });
 
@@ -43,6 +44,9 @@ class CoverSwiper extends StatefulWidget {
   /// Height the cover box was given ([NowPlayingCoverBox.heightBudget]), so a
   /// swipe is measured by the cover that is drawn.
   final double? heightBudget;
+
+  /// The same [NowPlayingCoverBox.minSideGiveUp] the cover box got.
+  final double minSideGiveUp;
 
   /// The cover box. Its width decides how far a swipe has to go.
   final Widget child;
@@ -85,7 +89,11 @@ class _CoverSwiperState extends State<CoverSwiper>
 
   void _start(DragStartDetails _) {
     final width = context.size?.width ?? 1;
-    _side = NowPlayingCoverBox.sideWithin(width, widget.heightBudget);
+    _side = NowPlayingCoverBox.sideWithin(
+      width,
+      widget.heightBudget,
+      giveUp: widget.minSideGiveUp,
+    );
     _gap = KSpace.x6;
     _x.stop();
   }

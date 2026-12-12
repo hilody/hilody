@@ -746,5 +746,7 @@
       }
     }
   },
-  "settingsLibraryExcludedUndo": "Undo"
+  "settingsLibraryExcludedUndo": "Undo",
+  "settingsPlaybackOwnVolume": "Hilody's own volume",
+  "settingsPlaybackOwnVolumeDesc": "Finer control, and other apps' volume stays as it is. The phone's volume buttons still change the system volume."
 }

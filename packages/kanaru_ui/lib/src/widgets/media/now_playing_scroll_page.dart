@@ -7,7 +7,7 @@ import 'now_playing_cover_box.dart';
 /// The scrolling body of the mobile Now Playing page: the cover on top, then
 /// the rest. The cover is the only flexible piece: it takes the height that
 /// the viewport leaves after the fixed blocks, between
-/// [NowPlayingCoverBox.minSide] and its cap.
+/// [NowPlayingCoverBox.minSide] (less what the page gives up) and its cap.
 ///
 /// The lyrics stand in one of two places: as the [line] under the cover where
 /// the cover keeps [NowPlayingCoverBox.lineMinSide] with it, and the page then

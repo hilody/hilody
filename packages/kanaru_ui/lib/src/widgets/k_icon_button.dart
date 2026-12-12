@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_icon_size.dart';
+import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_icon_button_colors.dart';
 import 'k_icon_button_face.dart';
@@ -55,6 +56,7 @@ class KIconButton extends StatefulWidget {
     this.badgeDot = false,
     this.badgeSemanticLabel,
     this.busy = false,
+    this.ringOnTarget = false,
   }) : assert(
          (icon == null) != (child == null),
          'give exactly one of icon and child',
@@ -143,6 +145,12 @@ class KIconButton extends StatefulWidget {
   /// 2 px `onSurface` ring outside that shape, and the layout is the same
   /// with or without the shape.
   final bool busy;
+
+  /// The keyboard focus ring goes round the whole target (the glyph and its
+  /// [padding]) instead of hugging the glyph, for a button whose content is
+  /// wider than its glyph (text beside it). It draws over the target's edge
+  /// and moves nothing.
+  final bool ringOnTarget;
 
   @override
   State<KIconButton> createState() => _KIconButtonState();
@@ -256,29 +264,33 @@ class _KIconButtonState extends State<KIconButton>
               onTapCancel: _enabled ? _release : null,
               onTap: _enabled ? _tap : null,
               onLongPress: _enabled ? _longPress : null,
-              child: Padding(
-                padding: widget.shape == KIconButtonShape.circle
-                    ? EdgeInsets.zero
-                    : widget.padding,
-                child: _withBadge(
-                  scheme,
-                  KIconButtonFace(
-                    circle: widget.shape == KIconButtonShape.circle,
-                    fill: scheme.onSurface.withValues(
-                      alpha: 0.10 * _pulse.value,
+              child: _TargetRing(
+                color: widget.ringOnTarget && _ring ? scheme.primary : null,
+                enabled: widget.ringOnTarget,
+                child: Padding(
+                  padding: widget.shape == KIconButtonShape.circle
+                      ? EdgeInsets.zero
+                      : widget.padding,
+                  child: _withBadge(
+                    scheme,
+                    KIconButtonFace(
+                      circle: widget.shape == KIconButtonShape.circle,
+                      fill: scheme.onSurface.withValues(
+                        alpha: 0.10 * _pulse.value,
+                      ),
+                      key: KIconButton.ringKey,
+                      icon: widget.selected == true
+                          ? widget.selectedIcon ?? widget.icon
+                          : widget.icon,
+                      size: widget.size,
+                      color: color,
+                      ring: _ring && !widget.ringOnTarget
+                          ? (widget.busy ? scheme.onSurface : scheme.primary)
+                          : null,
+                      busy: widget.busy,
+                      busyShape: busyShapeDiameter(widget.size, widget.padding),
+                      child: widget.child,
                     ),
-                    key: KIconButton.ringKey,
-                    icon: widget.selected == true
-                        ? widget.selectedIcon ?? widget.icon
-                        : widget.icon,
-                    size: widget.size,
-                    color: color,
-                    ring: _ring
-                        ? (widget.busy ? scheme.onSurface : scheme.primary)
-                        : null,
-                    busy: widget.busy,
-                    busyShape: busyShapeDiameter(widget.size, widget.padding),
-                    child: widget.child,
                   ),
                 ),
               ),
@@ -347,6 +359,33 @@ class _KIconButtonState extends State<KIconButton>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Draws the focus ring over the edge of the whole target when [enabled]
+/// (without taking any room); otherwise passes [child] through.
+class _TargetRing extends StatelessWidget {
+  const _TargetRing({
+    required this.color,
+    required this.enabled,
+    required this.child,
+  });
+
+  final Color? color;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: KRadius.sm,
+        border: Border.all(width: 2, color: color ?? const Color(0x00000000)),
+      ),
+      child: child,
     );
   }
 }

@@ -6,13 +6,15 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/fade_lengths.dart';
 import '../../../../playback/domain/playback_settings.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
+import '../../../../playback/ui/playback_settings_link.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import '../soon_row.dart';
 import 'listen_rule_sheet.dart';
 import 'playback_audio_section.dart';
 
-/// Playback: the fades, the previous button, the ReplayGain rows and the
+/// Playback: `?section=sound` scrolls to the sound block and pulses it once.
+/// The fades, the previous button, the ReplayGain rows and the
 /// listening history are live; gapless, crossfade and the output device are
 /// "coming soon".
 class PlaybackSettingsPage extends ConsumerStatefulWidget {
@@ -115,6 +117,8 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
     return SettingsScaffold(
       title: l10n.settingsRootPlayback,
       parentPath: SettingsPaths.root,
+      buildAll: true,
+      revealable: true,
       children: [
         SetupSection(
           title: Text(l10n.settingsPlaybackBlockPlay),
@@ -169,7 +173,10 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
             ),
           ],
         ),
-        PlaybackAudioSection(desktop: desktop),
+        KRevealTarget(
+          id: playbackSettingsSoundSection,
+          child: PlaybackAudioSection(desktop: desktop),
+        ),
         SetupSection(
           title: Text(l10n.settingsPlaybackBlockHistory),
           children: [

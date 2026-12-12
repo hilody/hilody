@@ -160,6 +160,16 @@ void main() {
       },
     );
 
+    test('a system speed request sets and snaps the speed', () async {
+      await make();
+      await h.play();
+      await settleAll();
+      controls.commandCtrl.add(const SetSpeed(1.52));
+      await settleAll();
+      expect(controls.updates.last.$2.speed, 1.5);
+      expect(h.engine.speeds.last, 1.5);
+    });
+
     test('a speed that did not change publishes nothing', () async {
       await make();
       await h.play();
