@@ -211,7 +211,16 @@ void main() {
           final lines = text.split('\n');
           expect(lines.any(_scanTracks.hasMatch), isFalse, reason: text);
           expect(text, contains('json_each'), reason: text);
-          expect(text, contains('tracks_visible'), reason: text);
+          // The count probe reads only the small index; the cover lookup
+          // (`c`) needs the wide row, so it is not covering.
+          expect(
+            lines,
+            contains(
+              'SEARCH t USING COVERING INDEX tracks_visible (id=? AND rowid=?)',
+            ),
+            reason: text,
+          );
+          expect(text, isNot(contains('tracks_status')), reason: text);
         },
       );
     }

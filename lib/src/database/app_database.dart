@@ -69,6 +69,7 @@ void configureConnection(CommonDatabase db) {
   ],
   include: {
     'tables/custom_cover_triggers.drift',
+    'tables/library_membership_triggers.drift',
     'tables/library_track_search.drift',
     'tables/playback_stats.drift',
   },

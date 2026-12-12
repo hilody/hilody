@@ -1,8 +1,10 @@
 // SQL of the Home reads, nothing else. Two predicates decide which tracks a
 // shelf may show:
 //
-// * library: a visible local song (`visibleTrackWhere`). Mới thêm, the
-//   newest-added probe, `hasTracks` and everything of Album / Nghệ sĩ gần đây.
+// * library: a visible song (`visibleTrackWhere`, `lib = 1`: a local file or an
+//   online song the user put in the Library). Mới thêm, the newest-added
+//   probe and `hasTracks`. Album / Nghệ sĩ gần đây count local songs only
+//   (an extra `status = 'present'`): online songs have no album page there.
 // * played: the library predicate or a `remote` row. Nghe gần đây and Kí ức.
 //
 // No query knows the state of a plugin: a locked or removed plugin's song
@@ -17,7 +19,7 @@
 
 import '../../../database/track_visibility.dart';
 
-/// Library songs of table alias [alias].
+/// Library songs (`lib = 1`) of table alias [alias].
 String libraryWhere(String alias) => visibleTrackWhere(alias);
 
 /// Library songs and every `remote` row of table alias [alias]. Wrapped in
@@ -92,8 +94,8 @@ final homeAlbumKeysSql =
     'WITH w AS ($_recentWindow) '
     'SELECT t.album_artist_key AS artist_key, t.album_title_key AS title_key, '
     'max(w.last) AS last FROM w CROSS JOIN tracks t ON t.id = w.track_id '
-    'WHERE $_library AND t.album_artist_key IS NOT NULL '
-    'AND t.album_title_key IS NOT NULL '
+    "WHERE $_library AND t.status = 'present' "
+    'AND t.album_artist_key IS NOT NULL AND t.album_title_key IS NOT NULL '
     'GROUP BY t.album_artist_key, t.album_title_key '
     'ORDER BY last DESC, t.album_artist_key, t.album_title_key LIMIT ?2';
 
@@ -104,7 +106,7 @@ final homeArtistKeysSql =
     'SELECT ta.artist_key AS key, max(w.last) AS last '
     'FROM w CROSS JOIN tracks t ON t.id = w.track_id '
     'CROSS JOIN track_artists ta ON ta.track_id = t.id '
-    'WHERE $_library GROUP BY ta.artist_key '
+    "WHERE $_library AND t.status = 'present' GROUP BY ta.artist_key "
     'ORDER BY last DESC, ta.artist_key LIMIT ?2';
 
 /// Every statement, by name, for the plan test.

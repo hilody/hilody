@@ -6,7 +6,8 @@ import '../../domain/browse/folder_tree.dart';
 const _chunk = 500;
 
 /// The visible files of [sourceIds] as tree input. Excluded folders are
-/// absent because their tracks are hidden.
+/// absent because their tracks are hidden. Local files only: the `status`
+/// term keeps `tracks_status (status, source_id)` as the access path.
 Future<List<FolderRow>> folderRows(AppDatabase db, List<int> sourceIds) async {
   final out = <FolderRow>[];
   for (var i = 0; i < sourceIds.length; i += _chunk) {
@@ -17,7 +18,7 @@ Future<List<FolderRow>> folderRows(AppDatabase db, List<int> sourceIds) async {
     final rows = await db
         .customSelect(
           'SELECT t.source_id, t.locator, t.cover_key FROM tracks t '
-          'WHERE ${visibleTrackWhere('t')} '
+          'WHERE ${localFileWhere('t')} '
           'AND t.source_id IN (${List.filled(ids.length, '?').join(',')})',
           variables: [for (final id in ids) Variable.withInt(id)],
           readsFrom: {db.tracks},

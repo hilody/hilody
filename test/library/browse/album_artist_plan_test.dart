@@ -43,7 +43,7 @@ void main() {
     () async {
       final plan = await _plan(db, artistSummariesQuery());
       // CROSS JOIN keeps `track_album_artists` outermost in both subqueries; a
-      // plain JOIN lets SQLite drive them from `tracks_status`.
+      // plain JOIN lets SQLite drive them from the visible tracks.
       for (final alias in ['oa', 'ca']) {
         expect(
           plan,
@@ -61,11 +61,15 @@ void main() {
           reason: '$plan',
         );
       }
-      expect(plan.any((d) => d.startsWith('SCAN')), isFalse, reason: '$plan');
+      // The one scan is the artist rows themselves; tracks are probed by
+      // rowid and tested for `lib` there, never walked by status.
+      expect(plan.where((d) => d.startsWith('SCAN')), [
+        'SCAN ta USING INDEX sqlite_autoindex_track_artists_1',
+      ], reason: '$plan');
       expect(
-        plan.where((d) => d.contains('tracks_status')),
-        hasLength(1),
-        reason: 'only the outer visible-track scan: $plan',
+        plan.any((d) => d.contains('tracks_status')),
+        isFalse,
+        reason: '$plan',
       );
     },
   );
@@ -132,8 +136,8 @@ void main() {
     );
     expect(
       q.sql,
-      "SELECT t.id FROM tracks t WHERE t.status = 'present' "
-      'AND t.dup_hidden = 0 ORDER BY t.added_at DESC, t.title_sort, t.id',
+      'SELECT t.id FROM tracks t WHERE t.lib = 1 '
+      'ORDER BY t.added_at DESC, t.title_sort, t.id',
     );
   });
 }

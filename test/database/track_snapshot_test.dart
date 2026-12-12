@@ -46,6 +46,12 @@ void main() {
       ...trackUserColumns,
       ...trackLifecycleColumns,
       ...trackDuplicateColumns,
+      // Library membership: written by the membership writers and the
+      // triggers, never by an upsert (the upsert rejects them, see
+      // track_lib_triggers_test.dart).
+      'in_library',
+      'excluded_at',
+      'lib',
     ];
     final actual = db.tracks.$columns.map((c) => c.name).toList();
     expect(all.toSet(), hasLength(all.length));

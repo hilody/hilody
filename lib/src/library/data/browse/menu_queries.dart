@@ -93,7 +93,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
 }
 
 Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
-  final where = SqlWhere()..add(visibleTrackWhere('t'));
+  final where = SqlWhere()..add(localFileWhere('t'));
   addScope(where, SongScope.folder(sourceId, dir, direct: true));
   final row = await db
       .customSelect(
@@ -107,7 +107,15 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
 
 /// The exact statement [foldersOf] runs; public for the plan test.
 ({String sql, List<Variable> vars}) foldersOfQuery(SongScope scope) {
+  // Only local files have a folder: a remote row in the Library has none.
+  // The status term keeps `tracks_status` as the access path, except for a
+  // scope driven by a child-table key (artist, genre), where the `+` hides
+  // it; the folder scope already carries the term.
   final where = scopedVisibleWhere(scope);
+  if (scope is! FolderSongs) {
+    final plus = scopeIsKeyDriven(scope) ? '+' : '';
+    where.add("${plus}t.status = 'present'");
+  }
   return (
     sql:
         'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '
