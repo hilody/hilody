@@ -9,7 +9,6 @@ class SoundDensity {
     required this.systemRowHeight,
     required this.rowMinHeight,
     required this.valueWidth,
-    required this.systemRowInset,
   });
 
   /// The bottom sheet: text sits 24 dp from the edge.
@@ -19,7 +18,6 @@ class SoundDensity {
     systemRowHeight: 40,
     rowMinHeight: 56,
     valueWidth: 48,
-    systemRowInset: 52,
   );
 
   /// Side padding of headings, rows and chips.
@@ -34,9 +32,6 @@ class SoundDensity {
 
   /// Least height of an output or ReplayGain row.
   final double rowMinHeight;
-
-  /// Start padding of the "system volume" line, so it sits under the slider.
-  final double systemRowInset;
 
   /// Width of the percent text at 100 % text size; it grows with the scale.
   final double valueWidth;

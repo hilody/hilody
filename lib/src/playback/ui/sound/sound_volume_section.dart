@@ -91,7 +91,8 @@ class SoundVolumeSection extends ConsumerWidget {
 }
 
 /// "System volume 60 %" with an open icon: shows the phone's media level and
-/// opens its volume panel. The tint of a press spans the full width.
+/// opens its volume panel. The text and icon are one group centred over the
+/// whole sheet width; the tap area and the press tint span the full width.
 class _SystemVolumeLine extends ConsumerWidget {
   const _SystemVolumeLine();
 
@@ -122,21 +123,24 @@ class _SystemVolumeLine extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: density.systemRowHeight),
             child: Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: density.systemRowInset,
-                end: density.gutter,
-              ),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      l10n.playbackSoundSystemVolume(percent),
-                      style: theme.textTheme.bodySmall?.copyWith(color: color),
+              padding: EdgeInsets.symmetric(horizontal: density.gutter),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        l10n.playbackSoundSystemVolume(percent),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: color,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(KIcons.openInNew, size: KIconSize.xs, color: color),
-                ],
+                    const SizedBox(width: 6),
+                    Icon(KIcons.openInNew, size: KIconSize.xs, color: color),
+                  ],
+                ),
               ),
             ),
           ),

@@ -127,12 +127,6 @@ void main() {
         final chips = find.byType(KChip);
         expect(chips, findsNWidgets(5));
         final rects = [for (var i = 0; i < 5; i++) tester.getRect(chips.at(i))];
-        final row = rects.last.right - rects.first.left;
-        // ignore: avoid_print
-        print(
-          'chips at $width: ${rects.map((r) => r.width.toStringAsFixed(2))} '
-          'row ${row.toStringAsFixed(2)}',
-        );
         final rows = rects.map((r) => r.top.round()).toSet();
         if (width >= 393) {
           expect(rows, hasLength(1), reason: 'one row at $width');
@@ -193,8 +187,6 @@ void main() {
         // Drawn unscaled: the box on screen is as wide as the text itself.
         expect(tester.getSize(find.text(text)).width, closeTo(w, 0.5));
       }
-      // ignore: avoid_print
-      print('bar text: ${widths.map((w) => w.toStringAsFixed(2))} in 36 dp');
       expect(widths[1], closeTo(widths[0], 0.01));
       expect(widths[1], lessThanOrEqualTo(36));
     });

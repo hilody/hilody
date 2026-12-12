@@ -143,6 +143,35 @@ void main() {
     expect(find.textContaining('System volume'), findsOneWidget);
   });
 
+  for (final (width, scale) in [(393.0, 1.0), (412.0, 1.0), (360.0, 2.0)]) {
+    testWidgets('the system line is centred in the sheet at $width, ×$scale', (
+      tester,
+    ) async {
+      final audio = RecordingSystemAudio(index: 9, max: 15);
+      final host = await pumpSound(
+        tester,
+        section,
+        size: Size(width, 900),
+        textScale: scale,
+        overrides: [systemAudioProvider.overrideWithValue(audio)],
+      );
+      await host.run(tester, () => host.h.c.setOwnVolume(true));
+      await host.run(tester, () => host.h.c.setVolume(72));
+      final text = tester.getRect(find.text('System volume 60 %'));
+      final line = find.ancestor(
+        of: find.text('System volume 60 %'),
+        matching: find.byType(InkWell),
+      );
+      final icon = tester.getRect(find.byIcon(KIcons.openInNew));
+      expect(
+        (text.left + icon.right) / 2,
+        closeTo(width / 2, 1),
+        reason: 'text and icon as one group',
+      );
+      expect(tester.getRect(line).width, width, reason: 'full-width tap area');
+    });
+  }
+
   testWidgets('Vietnamese words', (tester) async {
     await pumpSound(tester, section, locale: 'vi');
     expect(find.text('Âm lượng'), findsOneWidget);
