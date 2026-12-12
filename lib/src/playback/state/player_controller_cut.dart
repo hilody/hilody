@@ -8,9 +8,72 @@ const _endMargin = Duration(seconds: 5);
 /// instead of skipping again.
 const _cutsBeforePause = 3;
 
+/// Real play past a seek's target that shows the seek landed.
+const _heardAfterSeek = Duration(seconds: 2);
+
 /// A remote entry that ended before its end: the stream was cut. Runs inside
 /// the chain. A cut is not a natural end: no end event, no sleep stop use.
 extension _Cut on PlayerController {
+  /// True for a tick of a remote entry far past the target of the user's last
+  /// seek, before any real play there: mpv could not open the target (the
+  /// proxy cut the request) and plays on where it had read. Ticks at the
+  /// target, just past it or behind it prove nothing and keep the check
+  /// armed; real play past it or a new file ends it.
+  bool _jumpedAhead(Duration p) {
+    final target = _unheardSeek;
+    if (target == null) return false;
+    if (_unheardFile != _loaded) {
+      _unheardSeek = null;
+      return false;
+    }
+    final ahead = p - target;
+    if (ahead > _endMargin) return true;
+    if (ahead >= _heardAfterSeek) _unheardSeek = null;
+    return false;
+  }
+
+  /// Asks the port whether the stream was cut. A record goes through the cut
+  /// rule with the position set back to the seek's target: a network or source
+  /// failure pauses there with its notice (offline, busy, rate limit), a track
+  /// failure skips the entry as everywhere else. None (or an answer too late):
+  /// the position is real and the next tick counts from there. Ticks are held
+  /// back while the port is asked; the check is spent either way.
+  void _checkJump() {
+    final token = _loaded!;
+    final target = _unheardSeek!;
+    final serial = _seekSerial;
+    _unheardSeek = null;
+    _jumpPending = true;
+    // Another file, a reload or a dispose is caught by [_cutOf] itself.
+    bool stale() => serial != _seekSerial;
+    _chain
+        .run(() async {
+          if (stale()) return;
+          final f = await _cutOf(token);
+          if (f == null || stale()) return;
+          // The target, not the place mpv jumped to.
+          _position = target;
+          _furthest = target;
+          _startAt = target;
+          _resetProgress();
+          _dirty = true;
+          await _actOnCut(token, f);
+          _publish();
+          _flushTrackEnds();
+        })
+        .then<void>(
+          (_) {},
+          onError: (Object e) {
+            if (_disposed) {
+              _log.fine('jump check dropped: $e');
+            } else {
+              _log.warning('jump check failed: $e');
+            }
+          },
+        )
+        .whenComplete(() => _jumpPending = false);
+  }
+
   /// The record of a cut of [c], or null when [c] ended for real: not an
   /// opened remote entry, no record, or played to within the margin of its
   /// end. The port is asked for at most [_failureTimeout]. [askNearEnd]: ask

@@ -90,7 +90,8 @@ class HlsBodyPump extends BodyStream {
         _store.demand(k, takeRequest: _budget.take, giveUp: src.token),
       );
       if (_gone) return const AttemptOver();
-      if (read case SegmentOk(:final bytes)) {
+      if (read case SegmentOk(:final bytes, :final cuts)) {
+        reached(cuts);
         got = bytes;
         p.delivered = true;
         recover.progress();
