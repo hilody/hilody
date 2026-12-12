@@ -55,8 +55,8 @@ String ownedAlbumsClause({bool owned = true}) =>
 /// statistics SQLite walks every visible track for the child-table
 /// scopes: 24-27 ms at 100k tracks, 0.8 ms driven from the child key.)
 SqlWhere visibleScopeWhere(SongScope scope, {bool albumKeyList = false}) {
-  // A folder holds local files only; the `status` term also keeps
-  // `tracks_status (status, source_id)` for the folder lookup.
+  // A folder holds local files only; its songs are found through the unique
+  // `(source_id, locator)` index, and the `status` term drops remote rows.
   if (scope is FolderSongs) return SqlWhere()..add(localFileWhere('t'));
   return SqlWhere()..add(
     visibleTrackWhere(

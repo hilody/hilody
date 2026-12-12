@@ -236,6 +236,11 @@ void main() {
     await db.customStatement('UPDATE tracks SET in_library = 1 WHERE id = ?', [
       remote,
     ]);
+    // An excluded duplicate loser: switching duplicate hiding off must not
+    // bring it back.
+    await db.customStatement(
+      "UPDATE tracks SET excluded_at = 5 WHERE locator = 'b/x.mp3'",
+    );
     // With the trigger gone, only the writers' own `lib` is left.
     await db.customStatement('DROP TRIGGER tracks_lib_update');
     Future<void> same(String step) async {
@@ -258,6 +263,11 @@ void main() {
       rules: libraryDuplicateRules,
     );
     await same('dup off');
+    expect(
+      await ids("lib = 1 AND locator = 'b/x.mp3'"),
+      isEmpty,
+      reason: 'excluded stays out',
+    );
     await markTracksMissing(db, [
       (await ids("locator = 'c/w.flac'")).single,
     ], 2);
@@ -272,6 +282,10 @@ void main() {
     await same('exclusion');
     await removeFolderExclusion(db, sourceId: local, folderKey: 'a', now: 4);
     await same('exclusion removed');
+    await setMountEnabled(db, local, false, 4);
+    await same('mount disabled');
+    await setMountEnabled(db, local, true, 5);
+    await same('mount enabled');
     await removeSource(db, local, 5);
     await same('source removed');
     expect(await ids('lib = 1'), {remote});

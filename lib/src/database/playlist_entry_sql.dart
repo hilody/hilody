@@ -31,10 +31,11 @@ Future<String?> maxSortKey(AppDatabase db, int playlistId) async {
 /// the membership triggers flip `in_library` of a `remote` row when an entry
 /// of a live user playlist (or Favorites) is written, and drift cannot know
 /// that from the trigger text. Notifies only when one of [trackIds] is
-/// `remote` and [playlistId] is writable (`writablePlaylistPredicate`), with
-/// one indexed probe per id, so a heart of a local song, a reorder or a saved
-/// queue wakes no `tracks` reader. Call it inside the writer's transaction,
-/// after the entries are written.
+/// `remote` and [playlistId] is writable (`writablePlaylistPredicate`), so a
+/// heart of a local song, a reorder or a saved queue wakes no `tracks`
+/// reader. One primary-key probe per id: `+status` keeps SQLite from walking
+/// every remote row through `tracks_status`. Call it inside the writer's
+/// transaction, after the entries are written.
 Future<void> notifyLibraryEntry(
   AppDatabase db,
   int playlistId,
@@ -47,7 +48,7 @@ Future<void> notifyLibraryEntry(
         'SELECT EXISTS (SELECT 1 FROM playlists p WHERE p.id = ? '
         "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites') "
         'AND EXISTS (SELECT 1 FROM tracks t WHERE t.id IN $jsonEach '
-        "AND t.status = 'remote')) AS hit",
+        "AND +t.status = 'remote')) AS hit",
         variables: [Variable.withInt(playlistId), jsonList(ids)],
       )
       .getSingle();

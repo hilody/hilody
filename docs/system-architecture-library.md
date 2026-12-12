@@ -2447,8 +2447,8 @@ in the header and what play / shuffle start), read in pages of 50
   `play_log_played_at` in `[start, end)`, grouped by track, plays desc then
   last play desc then id; the played predicate sits inside the limited read, so
   a gone song never shortens the list. Added: `tracks_added_at` named with
-  `INDEXED BY` (without `sqlite_stat1` the planner picks `tracks_status` and
-  sorts every present row; a dropped index is a hard error the plan test
+  `INDEXED BY` (without `sqlite_stat1` the planner picks `tracks_visible` and
+  sorts every visible row; a dropped index is a hard error the plan test
   catches), `added_at DESC, id DESC`, bounds `[since, until)`. Albums and
   artists: one window of the newest `homeRecencyCap` (5000) played songs, joined
   to library tracks (`track_artists` for artists), grouped by key; an online

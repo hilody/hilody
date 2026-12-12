@@ -107,7 +107,6 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
 
 /// The exact statement [foldersOf] runs; public for the plan test.
 ({String sql, List<Variable> vars}) foldersOfQuery(SongScope scope) {
-  // Only local files have a folder: a remote row in the Library has none.
   // Only local files have a folder. The status term keeps `tracks_status` for
   // the whole library; every narrower scope (an album, a language, a
   // child-table key) hides it with `+` so its own key drives the query. The

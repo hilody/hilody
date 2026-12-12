@@ -1,5 +1,10 @@
 import 'package:drift/drift.dart'
-    show TableUpdate, TableUpdateQuery, UpdateKind, WritePropagation;
+    show
+        OrderingTerm,
+        TableUpdate,
+        TableUpdateQuery,
+        UpdateKind,
+        WritePropagation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/database/playlist_entry_sql.dart';
@@ -79,36 +84,53 @@ void main() {
   });
 
   test('a reorder, a removal and a local add wake none', () async {
-    await addEntry(db, playlist, local, sortKey: 'a');
+    final first = await addEntry(db, playlist, local, sortKey: 'a0');
+    await addEntry(db, playlist, local, sortKey: 'a1');
+    final rows =
+        await (db.select(db.playlistEntries)
+              ..where((e) => e.playlistId.equals(playlist))
+              ..orderBy([(e) => OrderingTerm(expression: e.sortKey)]))
+            .get();
+    final playlistUid = (await (db.select(
+      db.playlists,
+    )..where((p) => p.id.equals(playlist))).getSingle()).uid;
     expect(
       await events(
-        () => db.customStatement(
-          "UPDATE playlist_entries SET sort_key = 'b' WHERE playlist_id = ?",
-          [playlist],
-        ),
+        () => db.transaction(() => appendEntries(db, playlist, [local], 5000)),
       ),
       0,
+      reason: 'a local add',
     );
     expect(
       await events(
-        () => db.customStatement(
-          'DELETE FROM playlist_entries WHERE playlist_id = ?',
-          [playlist],
-        ),
+        () => moveEntryWrite(db, playlistUid, rows.last.uid, null, 6000),
       ),
       0,
+      reason: 'a reorder',
+    );
+    expect(first, isNonZero);
+    expect(
+      await events(
+        () => removeEntriesWrite(db, playlistUid, [rows.first.uid], 7000),
+      ),
+      0,
+      reason: 'a removal',
     );
   });
 
   test('a saved queue of online songs wakes none', () async {
-    final outcome = await recordSavedQueue(
-      db,
-      trackIds: [remote, other],
-      now: 5000,
+    late SavedQueueOutcome outcome;
+    expect(
+      await events(() async {
+        outcome = await recordSavedQueue(
+          db,
+          trackIds: [remote, other],
+          now: 5000,
+        );
+      }),
+      0,
     );
     expect(outcome, SavedQueueOutcome.saved);
-    // The queue's own write is one `tracks` event at most from other code;
-    // what matters is that the entries do not add any.
     expect(
       await events(
         () => recordSavedQueue(db, trackIds: [other, remote], now: 6000),
