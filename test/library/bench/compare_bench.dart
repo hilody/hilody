@@ -1,335 +1,231 @@
 // Compares the `BENCH` / `PLAN` lines of rounds run before and after a
-// change. Plain Dart (dart:io, dart:convert, dart:math), so it runs without
-// Flutter:
+// change. Plain Dart, so it runs without Flutter:
 //
 //   dart test/library/bench/compare_bench.dart \
 //     --before a.log,b.log,c.log --after d.log,e.log,f.log \
-//     [--before-shape S0-105k --after-shape S1] [--md out.md]
+//     [--before-shape S0-105k --after-shape S1] [--md out.md] \
+//     [--expect read,write,scan] [--allow-few-rounds] \
+//     [--before-extra x.log] [--after-extra y.log]
 //
-// One log is one round (a Linux run, or the phone's run.log: lines may carry
-// a prefix, the lines are found anywhere in them). Per statement it takes the
-// median over the rounds of each round's median, for warm and for cold, and
-// prints a markdown table, worst warm ratio first. Exit code 1 when a warm
-// time is over its limit, a statement is missing on one side, or the rows
-// differ (same shape on both sides only).
+// One log is one round (a Linux run, or the phone's run.log; the lines may
+// carry a prefix). Per statement and clock each side's value is the LOWEST of
+// its rounds' medians, warm and cold alike: interference on a shared machine
+// only adds time, so the best round is the closest to the cost of the query
+// and a whole-run drift of one round does not count. Worst warm ratio first.
+// NOISY: the second lowest round of a side is more than the statement's limit
+// above its lowest (more than 0.2 ms under 2 ms), i.e. the best two rounds
+// disagree, so a lucky single round never decides; rerun it. With one round
+// per side this is not computable (`1 round`). The spread column (all rounds)
+// is information only.
 //
-// Limits (warm decides; cold is judged by the same limits in its own column
-// and reported, but does not set the exit code):
-//   reads and other writes: +10 %;  scan insert / re-read: +5 %;
-//   source hide / unhide and duplicate hiding: +25 %;  saved queue: +10 %.
-//   A baseline under 2 ms is judged by +0.2 ms instead (timer noise).
-import 'dart:convert';
+// A log is evidence only when every part ended (`BENCH end` line), reported
+// no problems and holds the records the end line counts; the parts of all logs
+// must be the same (or the `--expect` list), and so must their `only=` list.
+// Otherwise exit 2 naming the file. Rounds: at least 3 per side. The extra
+// logs (a rerun of some statements, for the same side) only add rounds to the
+// statements they hold.
+//
+// Judged by the CPU time of the thread that ran the query (`warm_cpu_ms`,
+// `cold_cpu_ms`) when every round on both sides has it, else by wall time; the
+// `clock` column says which. Wall time on a shared machine includes waiting for
+// a CPU, which is not the query's cost. CPU time leaves out disk waits too:
+// here the data sits in the OS page cache, so on a quiet machine wall is about
+// CPU, but a WAL fsync of a write path is not in it (wall is still shown).
+//
+// Limits, warm and cold alike: reads and other writes +10 %; scan insert /
+// re-read +5 %; source hide / unhide and duplicate hiding +25 %; saved queue
+// +10 %; a user-playlist add of remote songs is only shown. A baseline under
+// 2 ms is judged by +0.2 ms. A row whose rounds spread more than its limit
+// (from 4 rounds on without the lowest and highest) is NOISY: rerun it.
+// Exit: 2 bad input, 1 a failure, 3 only NOISY rows, 0 clean.
 import 'dart:io';
-import 'dart:math' as math;
 
-/// One `BENCH` line.
-class BenchLine {
-  BenchLine({
-    required this.stmt,
-    required this.shape,
-    required this.warmMs,
-    required this.coldMs,
-    required this.rows,
-    required this.digest,
-  });
+import 'bench_compare.dart';
+import 'bench_log.dart';
 
-  final String stmt;
-  final String shape;
-  final double warmMs;
-  final double? coldMs;
-  final int rows;
-  final String digest;
-}
-
-/// What one log holds.
-class ParsedLog {
-  final lines = <BenchLine>[];
-
-  /// `stmt@shape` -> plan text (parts joined in order).
-  final plans = <String, String>{};
-}
-
-final _benchRe = RegExp(
-  r'BENCH stmt=(\S+) shape=(\S+)(?: kind=\w+)? warm_ms=(\S+) cold_ms=(\S+) '
-  r'rows=(\d+) digest=(\S+)',
-);
-final _planRe = RegExp(
-  r'PLAN stmt=(\S+) shape=(\S+)(?: part=(\d+)/(\d+))? plan=(.*)$',
-);
-
-/// Reads the `BENCH` and `PLAN` lines of [text], wherever they sit in a line.
-ParsedLog parseLog(String text) {
-  final log = ParsedLog();
-  final parts = <String, Map<int, String>>{};
-  for (final line in const LineSplitter().convert(text)) {
-    final b = _benchRe.firstMatch(line);
-    if (b != null) {
-      log.lines.add(
-        BenchLine(
-          stmt: b[1]!,
-          shape: b[2]!,
-          warmMs: double.parse(b[3]!),
-          coldMs: b[4] == '-' ? null : double.parse(b[4]!),
-          rows: int.parse(b[5]!),
-          digest: b[6]!,
-        ),
-      );
-      continue;
-    }
-    final p = _planRe.firstMatch(line);
-    if (p != null) {
-      final key = '${p[1]}@${p[2]}';
-      (parts[key] ??= {})[int.tryParse(p[3] ?? '') ?? 1] = p[5]!;
-    }
-  }
-  for (final e in parts.entries) {
-    final order = e.value.keys.toList()..sort();
-    log.plans[e.key] = [for (final k in order) e.value[k]].join();
-  }
-  return log;
-}
-
-/// Allowed growth of a statement: a ratio, and the absolute allowance used
-/// instead when the baseline is under [floorBelowMs].
-class Limit {
-  const Limit(this.ratio);
-  final double ratio;
-  static const double floorBelowMs = 2;
-  static const double floorAllowMs = 0.2;
-
-  bool allows(double before, double after) => before < floorBelowMs
-      ? after - before <= floorAllowMs + 1e-9
-      : after <= before * (1 + ratio);
-}
-
-/// The limit of statement [stmt].
-Limit limitFor(String stmt) {
-  if (stmt == 'write.scanInsert' || stmt == 'write.scanReread') {
-    return const Limit(0.05);
-  }
-  if (stmt == 'write.sourceHide' ||
-      stmt == 'write.sourceUnhide' ||
-      stmt.startsWith('write.dupHiding')) {
-    return const Limit(0.25);
-  }
-  return const Limit(0.10);
-}
-
-double median(List<double> v) {
-  final s = [...v]..sort();
-  final m = s.length ~/ 2;
-  return s.length.isOdd ? s[m] : (s[m - 1] + s[m]) / 2;
-}
-
-/// Spread of the rounds as a share of their median, in percent.
-double spreadPct(List<double> v) {
-  if (v.length < 2) return 0;
-  final m = median(v);
-  if (m == 0) return 0;
-  return (v.reduce(math.max) - v.reduce(math.min)) / m * 100;
-}
-
-/// Every round of one side, keyed by statement.
-class Side {
-  Side(List<ParsedLog> logs, String? shape) {
-    for (final log in logs) {
-      final round = <String, BenchLine>{};
-      for (final l in log.lines) {
-        if (shape != null && l.shape != shape) continue;
-        round[_key(l.stmt, l.shape, shape)] = l;
-      }
-      rounds.add(round);
-      for (final e in log.plans.entries) {
-        final at = e.key.lastIndexOf('@');
-        final stmtShape = e.key.substring(at + 1);
-        if (shape != null && stmtShape != shape) continue;
-        plans.putIfAbsent(
-          _key(e.key.substring(0, at), stmtShape, shape),
-          () => e.value,
-        );
-      }
-    }
-  }
-
-  final rounds = <Map<String, BenchLine>>[];
-  final plans = <String, String>{};
-
-  static String _key(String stmt, String shape, String? filter) =>
-      filter == null ? '$stmt@$shape' : stmt;
-
-  Set<String> get keys => {for (final r in rounds) ...r.keys};
-
-  List<BenchLine> linesOf(String key) => [
-    for (final r in rounds)
-      if (r[key] != null) r[key]!,
-  ];
-}
-
-/// The comparison of one statement.
-class Row {
-  Row(this.key);
-  final String key;
-  double? beforeWarm, afterWarm, beforeCold, afterCold;
-  double spreadBefore = 0, spreadAfter = 0;
-  bool missing = false;
-  String? missingNote;
-
-  /// null = not compared (different shapes), true = same rows and digest.
-  bool? sameRows;
-  String? rowsNote;
-  bool planChanged = false;
-  bool warmOk = true;
-  bool? coldOk;
-
-  double get ratio => beforeWarm == null || afterWarm == null || beforeWarm == 0
-      ? double.infinity
-      : afterWarm! / beforeWarm!;
-
-  bool get failed => missing || sameRows == false || !warmOk;
-}
-
-/// Compares [before] and [after]. The digests of a statement are compared
-/// only when both sides are the same shape (`sameShape`).
-List<Row> compare(Side before, Side after, {required bool sameShape}) {
-  final rows = <Row>[];
-  for (final key in {...before.keys, ...after.keys}) {
-    final row = Row(key);
-    final b = before.linesOf(key);
-    final a = after.linesOf(key);
-    if (b.isEmpty || a.isEmpty) {
-      row
-        ..missing = true
-        ..missingNote = b.isEmpty ? 'missing before' : 'missing after';
-      rows.add(row);
-      continue;
-    }
-    final stmt = key.split('@').first;
-    final limit = limitFor(stmt);
-    row.beforeWarm = median([for (final l in b) l.warmMs]);
-    row.afterWarm = median([for (final l in a) l.warmMs]);
-    row.spreadBefore = spreadPct([for (final l in b) l.warmMs]);
-    row.spreadAfter = spreadPct([for (final l in a) l.warmMs]);
-    row.warmOk = limit.allows(row.beforeWarm!, row.afterWarm!);
-    final bc = [for (final l in b) ?l.coldMs];
-    final ac = [for (final l in a) ?l.coldMs];
-    if (bc.isNotEmpty && ac.isNotEmpty) {
-      row.beforeCold = median(bc);
-      row.afterCold = median(ac);
-      row.coldOk = limit.allows(row.beforeCold!, row.afterCold!);
-    }
-    final digests = {
-      for (final l in [...b, ...a]) '${l.rows}/${l.digest}',
-    };
-    final bd = {for (final l in b) '${l.rows}/${l.digest}'};
-    final ad = {for (final l in a) '${l.rows}/${l.digest}'};
-    if (bd.length > 1 || ad.length > 1) {
-      row
-        ..sameRows = false
-        ..rowsNote = 'rows differ between rounds';
-    } else if (sameShape) {
-      row.sameRows = digests.length == 1;
-      if (digests.length != 1) {
-        row.rowsNote = '${bd.single} vs ${ad.single}';
-      }
-    }
-    row.planChanged = before.plans[key] != after.plans[key];
-    rows.add(row);
-  }
-  rows.sort((x, y) {
-    if (x.missing != y.missing) return x.missing ? -1 : 1;
-    return y.ratio.compareTo(x.ratio);
-  });
-  return rows;
-}
+const _valueFlags = {
+  '--before',
+  '--after',
+  '--before-extra',
+  '--after-extra',
+  '--before-shape',
+  '--after-shape',
+  '--md',
+  '--expect',
+};
+const _boolFlags = {'--allow-few-rounds'};
 
 String _ms(double? v) => v == null ? '-' : v.toStringAsFixed(3);
-String _ratio(Row r) =>
-    r.missing || r.ratio.isInfinite ? '-' : 'x${r.ratio.toStringAsFixed(2)}';
 
 /// The markdown report of [rows].
 String renderMarkdown(
   List<Row> rows, {
   required int beforeRounds,
   required int afterRounds,
+  required bool sameShape,
 }) {
   final out = StringBuffer()
-    ..writeln('Rounds: $beforeRounds before, $afterRounds after.')
+    ..writeln(
+      'Rounds: $beforeRounds before, $afterRounds after. Judged by '
+      '${rows.where((r) => !r.failed || r.beforeWarm != null).where((r) => r.clock == 'cpu').length} '
+      'cpu, ${rows.where((r) => r.beforeWarm != null && r.clock == 'wall').length} wall.',
+    )
     ..writeln()
     ..writeln(
-      '| statement | before ms | after ms | ratio | spread % b / a | '
-      'rows+digest | plan | warm | cold before | cold after | cold |',
+      '| statement | before ms | after ms | ratio | clock | wall b / a | '
+      'cpu b / a | spread % b / a | '
+      '${sameShape ? 'rows+digest' : 'rows b / a'} | plan | cold before | '
+      'cold after | verdict |',
     )
-    ..writeln('|---|---:|---:|---:|---|---|---|---|---:|---:|---|');
+    ..writeln('|---|---:|---:|---:|---|---|---|---|---|---|---:|---:|---|');
   for (final r in rows) {
-    if (r.missing) {
-      out.writeln('| ${r.key} | | | | | | | FAIL ${r.missingNote} | | | |');
+    final verdict = r.failed
+        ? 'FAIL ${r.failures.join(', ')}'
+        : r.noisy
+        ? 'NOISY'
+        : r.oneRound && !r.info
+        ? 'ok (1 round)'
+        : r.info
+        ? 'info'
+        : r.check
+        ? 'check'
+        : 'ok';
+    if (r.beforeWarm == null || r.afterWarm == null) {
+      out.writeln('| ${r.key} | | | | | | | | | | | | $verdict |');
       continue;
     }
-    final same = r.sameRows == null
-        ? 'n/a'
-        : r.sameRows!
-        ? 'same'
-        : 'DIFFERENT${r.rowsNote == null ? '' : ' (${r.rowsNote})'}';
+    final rowsCell = sameShape
+        ? (r.sameRows == true ? 'same' : 'DIFFERENT')
+        : '${r.rowsBefore} / ${r.rowsAfter}';
     out.writeln(
       '| ${r.key} | ${_ms(r.beforeWarm)} | ${_ms(r.afterWarm)} | '
-      '${_ratio(r)} | ${r.spreadBefore.toStringAsFixed(0)} / '
-      '${r.spreadAfter.toStringAsFixed(0)} | $same | '
-      '${r.planChanged ? 'changed' : 'same'} | '
-      '${r.warmOk && r.sameRows != false ? 'ok' : 'FAIL'} | '
-      '${_ms(r.beforeCold)} | ${_ms(r.afterCold)} | '
-      '${r.coldOk == null
-          ? '-'
-          : r.coldOk!
-          ? 'ok'
-          : 'over'} |',
+      'x${r.ratio.toStringAsFixed(2)} | ${r.clock} | '
+      '${_ms(r.wallBefore)} / ${_ms(r.wallAfter)} | '
+      '${_ms(r.cpuBefore)} / ${_ms(r.cpuAfter)} | '
+      '${r.spreadBefore.toStringAsFixed(0)} / '
+      '${r.spreadAfter.toStringAsFixed(0)} | $rowsCell | '
+      '${r.planChanged ? 'changed' : 'same'} | ${_ms(r.beforeCold)} | '
+      '${_ms(r.afterCold)} | $verdict |',
     );
   }
-  final failed = rows.where((r) => r.failed).length;
-  final coldOver = rows.where((r) => r.coldOk == false).length;
   out
     ..writeln()
     ..writeln(
-      '${rows.length} statements, $failed failed, $coldOver over the limit '
-      'when cold, ${rows.where((r) => r.planChanged).length} with a changed '
-      'plan.',
+      '${rows.length} statements, ${rows.where((r) => r.failed).length} '
+      'failed, ${rows.where((r) => !r.failed && r.noisy).length} noisy, '
+      '${rows.where((r) => r.check).length} to check, '
+      '${rows.where((r) => r.planChanged).length} with a changed plan.',
     );
   return out.toString();
 }
 
-ParsedLog _read(String path) => parseLog(File(path).readAsStringSync());
-
-/// Command line entry; returns the exit code.
-int run(List<String> args) {
-  String? opt(String name) {
-    final i = args.indexOf(name);
-    return i >= 0 && i + 1 < args.length ? args[i + 1] : null;
+/// Problems that make the logs unusable as evidence; empty when fine.
+List<String> validate(
+  List<ParsedLog> main,
+  List<ParsedLog> extra, {
+  required Set<String>? expect,
+}) {
+  final out = <String>[];
+  for (final log in [...main, ...extra]) {
+    for (final p in checkLog(log)) {
+      out.add('${log.path}: $p');
+    }
   }
+  if (main.isEmpty) return out;
+  final parts = expect ?? main.first.parts;
+  final only = main.first.only;
+  for (final log in main) {
+    if (log.parts.length != parts.length || !log.parts.containsAll(parts)) {
+      out.add(
+        '${log.path}: parts ${log.parts.toList()..sort()}, '
+        'expected ${parts.toList()..sort()}',
+      );
+    }
+    if (log.only.length != only.length || !log.only.containsAll(only)) {
+      out.add(
+        '${log.path}: only=${log.only.toList()..sort()} differs from '
+        '${main.first.path}',
+      );
+    }
+  }
+  return out;
+}
 
+/// Runs the comparison; [read] gives a file's text. Returns the exit code and
+/// the text to print.
+({int code, String out}) run(
+  List<String> args, {
+  String Function(String path) read = _readFile,
+}) {
+  final opts = <String, String>{};
+  final flags = <String>{};
+  for (var i = 0; i < args.length; i++) {
+    final a = args[i];
+    if (_boolFlags.contains(a)) {
+      flags.add(a);
+    } else if (_valueFlags.contains(a) && i + 1 < args.length) {
+      opts[a] = args[++i];
+    } else {
+      return (code: 2, out: 'unknown or incomplete argument: $a\n');
+    }
+  }
   List<String> files(String name) =>
-      (opt(name) ?? '').split(',').where((s) => s.isNotEmpty).toList();
+      (opts[name] ?? '').split(',').where((s) => s.isNotEmpty).toList();
   final beforeFiles = files('--before');
   final afterFiles = files('--after');
   if (beforeFiles.isEmpty || afterFiles.isEmpty) {
-    stderr.writeln(
-      'usage: dart compare_bench.dart --before a.log,b.log --after c.log,d.log '
-      '[--before-shape S] [--after-shape S] [--md out.md]',
+    return (
+      code: 2,
+      out:
+          'usage: dart compare_bench.dart --before a.log,b.log,c.log '
+          '--after d.log,e.log,f.log [--before-shape S] [--after-shape S] '
+          '[--md out.md] [--expect read,write,scan] [--allow-few-rounds] '
+          '[--before-extra x.log] [--after-extra y.log]\n',
     );
-    return 2;
   }
-  final beforeShape = opt('--before-shape');
-  final afterShape = opt('--after-shape');
-  final before = Side([for (final f in beforeFiles) _read(f)], beforeShape);
-  final after = Side([for (final f in afterFiles) _read(f)], afterShape);
-  final rows = compare(before, after, sameShape: beforeShape == afterShape);
+  ParsedLog load(String path) => parseLog(read(path), path: path);
+  final bm = [for (final f in beforeFiles) load(f)];
+  final am = [for (final f in afterFiles) load(f)];
+  final be = [for (final f in files('--before-extra')) load(f)];
+  final ae = [for (final f in files('--after-extra')) load(f)];
+  final expect = opts['--expect']?.split(',').toSet();
+  final problems = [
+    if (!flags.contains('--allow-few-rounds'))
+      for (final (name, n) in [('before', bm.length), ('after', am.length)])
+        if (n < 3) '$name has $n rounds, need 3 (--allow-few-rounds)',
+    ...validate([...bm, ...am], [...be, ...ae], expect: expect),
+  ];
+  if (problems.isNotEmpty) {
+    return (code: 2, out: '${problems.join('\n')}\n');
+  }
+  final bs = opts['--before-shape'];
+  final as = opts['--after-shape'];
+  final sameShape = bs == as;
+  final rows = compare(
+    Side(bm, be, bs),
+    Side(am, ae, as),
+    sameShape: sameShape,
+  );
   final md = renderMarkdown(
     rows,
-    beforeRounds: beforeFiles.length,
-    afterRounds: afterFiles.length,
+    beforeRounds: bm.length + be.length,
+    afterRounds: am.length + ae.length,
+    sameShape: sameShape,
   );
-  stdout.write(md);
-  final mdPath = opt('--md');
+  final mdPath = opts['--md'];
   if (mdPath != null) File(mdPath).writeAsStringSync(md);
-  return rows.isEmpty || rows.any((r) => r.failed) ? 1 : 0;
+  final code = rows.isEmpty || rows.any((r) => r.failed)
+      ? 1
+      : rows.any((r) => r.noisy)
+      ? 3
+      : 0;
+  return (code: code, out: md);
 }
 
-void main(List<String> args) => exit(run(args));
+String _readFile(String path) => File(path).readAsStringSync();
+
+void main(List<String> args) {
+  final result = run(args);
+  stdout.write(result.out);
+  exit(result.code);
+}

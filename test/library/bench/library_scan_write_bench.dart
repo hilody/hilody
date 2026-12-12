@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/scan/scan_writer.dart';
 import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
 import 'package:kanaru/src/library/domain/scan/scan_diff.dart';
@@ -9,10 +10,11 @@ import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
 
 import '../../database/support/test_db.dart';
 import 'bench_db.dart';
+import 'thread_clock.dart';
 
 /// Time of a first scan insert and of a re-read of the unchanged library, in
 /// milliseconds, through the real `writeBatch`.
-typedef ScanTimes = ({double insertMs, double rereadMs, int tracks});
+typedef ScanTimes = ({Sample insert, Sample reread, int tracks, String state});
 
 /// One scan of [tracks] files into an empty database file in [dir]: the
 /// insert pass, then the re-read pass with the stored rows known.
@@ -30,7 +32,8 @@ Future<ScanTimes> timeScan(Directory dir, int tracks) async {
       root: root,
     );
 
-    Future<double> pass({required bool reread}) async {
+    Future<Sample> pass({required bool reread}) async {
+      final clock = ThreadClock.now();
       final watch = Stopwatch()..start();
       for (var start = 0; start < tracks; start += writeBatchRows) {
         final end = start + writeBatchRows > tracks
@@ -62,12 +65,18 @@ Future<ScanTimes> timeScan(Directory dir, int tracks) async {
         final out = await writeBatch(db, sourceId, items);
         if (out.sourceGone) throw StateError('source gone during the bench');
       }
-      return watch.elapsedMicroseconds / 1000;
+      watch.stop();
+      return Sample(watch.elapsedMicroseconds / 1000, ThreadClock.since(clock));
     }
 
     final insert = await pass(reread: false);
     final reread = await pass(reread: true);
-    return (insertMs: insert, rereadMs: reread, tracks: tracks);
+    return (
+      insert: insert,
+      reread: reread,
+      tracks: tracks,
+      state: await _stateOf(db),
+    );
   } finally {
     await bench.close();
     // The next run starts from an empty file.
@@ -93,3 +102,17 @@ TagFields _fieldsOf(int i) => TagFields(
   trackNo: i % 20,
   durationMs: 200000,
 );
+
+/// Row counts of `tracks` and the four name tables after a scan.
+Future<String> _stateOf(AppDatabase db) async {
+  final row = await db
+      .customSelect(
+        'SELECT (SELECT count(*) FROM tracks) AS t, '
+        '(SELECT count(*) FROM track_artists) AS a, '
+        '(SELECT count(*) FROM track_album_artists) AS aa, '
+        '(SELECT count(*) FROM track_genres) AS g, '
+        '(SELECT count(*) FROM track_composers) AS c',
+      )
+      .getSingle();
+  return [for (final v in row.data.values) '$v'].join('/');
+}

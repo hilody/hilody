@@ -1,36 +1,94 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'bench_compare.dart';
+import 'bench_log.dart';
 import 'compare_bench.dart';
+import 'thread_clock.dart';
 
-String bench(
-  String stmt,
-  double warm, {
+/// A whole log: a `BENCH` line per statement, then an end line per part.
+String logOf(
+  Map<String, double> warm, {
+  Map<String, double>? cold,
   String shape = 'S0',
-  double? cold,
-  int rows = 10,
   String digest = 'aa',
+  int rows = 100,
+  int problems = 0,
+  String only = '',
+  bool end = true,
   String prefix = '',
-}) =>
-    '${prefix}BENCH stmt=$stmt shape=$shape warm_ms=$warm '
-    'cold_ms=${cold ?? '-'} rows=$rows digest=$digest';
+  String extra = '',
+  Map<String, double>? cpu,
+}) {
+  final lines = [
+    for (final e in warm.entries)
+      '${prefix}BENCH stmt=${e.key} shape=$shape warm_ms=${e.value} '
+          'cold_ms=${cold == null ? '-' : cold[e.key] ?? e.value}'
+          '${cpu == null ? '' : ' warm_cpu_ms=${cpu[e.key]} cold_cpu_ms=${cpu[e.key]}'} '
+          'rows=$rows digest=$digest',
+  ];
+  final parts = {for (final k in warm.keys) partOf(k)};
+  return [
+    ...lines,
+    if (extra.isNotEmpty) extra,
+    if (end)
+      for (final p in parts)
+        'BENCH end part=$p shape=$shape '
+            'records=${warm.keys.where((k) => partOf(k) == p).length} '
+            'problems=$problems${only.isEmpty ? '' : ' only=$only'}',
+  ].join('\n');
+}
 
-Side side(List<String> logs, {String? shape}) =>
-    Side([for (final l in logs) parseLog(l)], shape);
+({int code, String out}) compareFiles(
+  List<String> before,
+  List<String> after, {
+  List<String> args = const [],
+  Map<String, String> more = const {},
+}) {
+  final files = <String, String>{
+    for (var i = 0; i < before.length; i++) 'b$i.log': before[i],
+    for (var i = 0; i < after.length; i++) 'a$i.log': after[i],
+    ...more,
+  };
+  return run([
+    '--before',
+    [for (var i = 0; i < before.length; i++) 'b$i.log'].join(','),
+    '--after',
+    [for (var i = 0; i < after.length; i++) 'a$i.log'].join(','),
+    ...args,
+  ], read: (p) => files[p] ?? (throw StateError('no $p')));
+}
+
+const _stmts = {
+  'songIds.a': 10.0,
+  'genreSummaries': 20.0,
+  'write.scanInsert': 100.0,
+};
+
+Map<String, double> scaled(double f, [Map<String, double> base = _stmts]) => {
+  for (final e in base.entries) e.key: e.value * f,
+};
+
+List<String> rounds(
+  Map<String, double> m, [
+  List<double> f = const [1, 1.01, 0.99],
+]) => [for (final x in f) logOf(scaled(x, m))];
 
 void main() {
   group('parseLog', () {
-    test('finds lines behind a prefix and joins plan parts', () {
+    test('finds lines behind a prefix, joins plan parts, resolves aliases', () {
       final log = parseLog(
         [
-          bench('a', 1.5, cold: 3, prefix: 'I/flutter (123): '),
-          'noise',
+          logOf({'a': 1.5}, cold: {'a': 3}, prefix: 'I/flutter (123): '),
           'I/flutter: PLAN stmt=a shape=S0 part=2/2 plan=world',
           'I/flutter: PLAN stmt=a shape=S0 part=1/2 plan=hello ',
+          'PLAN stmt=b shape=S0 alias_of=a',
         ].join('\n'),
       );
       expect(log.lines.single.warmMs, 1.5);
       expect(log.lines.single.coldMs, 3);
       expect(log.plans['a@S0'], 'hello world');
+      expect(log.plans['b@S0'], 'hello world');
+      expect(log.ends.single.records, 1);
     });
 
     test('a write line has no cold time', () {
@@ -39,121 +97,367 @@ void main() {
         'cold_ms=- rows=5 digest=ff',
       );
       expect(log.lines.single.coldMs, isNull);
-      expect(log.lines.single.stmt, 'write.scanInsert');
+      expect(partOf('write.scanInsert'), 'scan');
+      expect(partOf('write.dupHidingOn'), 'write');
+      expect(partOf('songIds.a'), 'read');
+    });
+
+    test('checkLog names a cut, thinned or failed log', () {
+      expect(checkLog(parseLog(logOf(_stmts))), isEmpty);
+      expect(checkLog(parseLog('')), isNotEmpty);
+      expect(checkLog(parseLog(logOf(_stmts, end: false))), isNotEmpty);
+      expect(checkLog(parseLog(logOf(_stmts, problems: 2))), isNotEmpty);
+      final thin = logOf(_stmts).split('\n')..removeAt(0);
+      expect(checkLog(parseLog(thin.join('\n'))), isNotEmpty);
     });
   });
 
   group('limits', () {
     test('a read may grow 10 %, a scan 5 %, a hide 25 %', () {
-      expect(limitFor('songIds.all.title').allows(100, 110), isTrue);
-      expect(limitFor('songIds.all.title').allows(100, 111), isFalse);
-      expect(limitFor('write.scanInsert').allows(1000, 1050), isTrue);
-      expect(limitFor('write.scanInsert').allows(1000, 1060), isFalse);
-      expect(limitFor('write.sourceHide').allows(100, 125), isTrue);
-      expect(limitFor('write.dupHidingOn').allows(100, 126), isFalse);
-      expect(limitFor('write.savedQueueLocal').allows(100, 111), isFalse);
+      expect(limitFor('songIds.all')!.allows(100, 110), isTrue);
+      expect(limitFor('songIds.all')!.allows(100, 111), isFalse);
+      expect(limitFor('write.scanInsert')!.allows(1000, 1050), isTrue);
+      expect(limitFor('write.scanInsert')!.allows(1000, 1060), isFalse);
+      expect(limitFor('write.sourceHide')!.allows(100, 125), isTrue);
+      expect(limitFor('write.dupHidingOn')!.allows(100, 126), isFalse);
+      expect(limitFor('write.savedQueueLocal')!.allows(100, 111), isFalse);
+      expect(limitFor('write.playlistAddRemote'), isNull);
     });
 
     test('under 2 ms the allowance is 0.2 ms, not a ratio', () {
-      final l = limitFor('x');
+      final l = limitFor('x')!;
       expect(l.allows(0.5, 0.7), isTrue);
       expect(l.allows(0.5, 0.71), isFalse);
       expect(l.allows(1.9, 2.1), isTrue);
       expect(l.allows(2.0, 2.3), isFalse);
     });
+
+    test('noise: the two best rounds disagree', () {
+      final l = limitFor('x')!;
+      expect(l.noisy([100, 105, 300]), isFalse);
+      expect(l.noisy([100, 112, 108]), isFalse);
+      expect(l.noisy([100, 125, 126]), isTrue);
+      expect(l.noisy([0.5, 0.6, 5]), isFalse);
+      expect(l.noisy([0.5, 0.9, 0.95]), isTrue);
+      expect(l.noisy([100]), isFalse);
+    });
   });
 
-  group('compare', () {
-    test('median over rounds, spread, and a pass', () {
-      final before = side([bench('a', 10), bench('a', 12), bench('a', 11)]);
-      final after = side([bench('a', 11), bench('a', 12), bench('a', 11.5)]);
-      final rows = compare(before, after, sameShape: true);
-      final r = rows.single;
-      expect(r.beforeWarm, 11);
-      expect(r.afterWarm, 11.5);
-      expect(r.spreadBefore, closeTo(18.18, 0.01));
-      expect(r.failed, isFalse);
-    });
-
-    test('over the limit fails, worst ratio first', () {
-      final before = side([bench('a', 10), bench('b', 10)]);
-      final after = side([bench('a', 10.5), bench('b', 20)]);
-      final rows = compare(before, after, sameShape: true);
-      expect(rows.map((r) => r.key), ['b@S0', 'a@S0']);
-      expect(rows.first.failed, isTrue);
-      expect(rows.last.failed, isFalse);
-    });
-
-    test('a statement missing on one side fails', () {
-      final rows = compare(
-        side([bench('a', 10), bench('b', 10)]),
-        side([bench('a', 10)]),
-        sameShape: true,
+  group('run: exit codes', () {
+    test('a drifted round does not fail equal code', () {
+      final r = compareFiles(
+        rounds(_stmts, [1, 1.01, 1.4]),
+        rounds(_stmts, [1.02, 1.5, 1.03]),
       );
-      expect(rows.first.key, 'b@S0');
-      expect(rows.first.missing, isTrue);
-      expect(rows.first.failed, isTrue);
+      expect(r.code, 0, reason: r.out);
     });
 
-    test('a digest or row count mismatch fails for the same shape only', () {
-      final before = side([bench('a', 10, digest: 'aa')]);
-      final after = side([bench('a', 10, digest: 'bb')]);
-      expect(compare(before, after, sameShape: true).single.failed, isTrue);
-      expect(compare(before, after, sameShape: false).single.failed, isFalse);
-      final rowsAfter = side([bench('a', 10, rows: 11)]);
-      expect(compare(before, rowsAfter, sameShape: true).single.failed, isTrue);
+    test('a real +15 % in every round fails', () {
+      final r = compareFiles(
+        rounds(_stmts, [1, 1.01, 1.02]),
+        rounds(_stmts, [1.15, 1.16, 1.17]),
+      );
+      expect(r.code, 1, reason: r.out);
+    });
+
+    test('best two rounds that disagree are NOISY', () {
+      final r = compareFiles(
+        rounds(_stmts, [1, 1.4, 1.5]),
+        rounds(_stmts, [1, 1.01, 1.02]),
+      );
+      expect(r.code, 3, reason: r.out);
+    });
+
+    test('one round per side is shown as such', () {
+      final r = compareFiles(
+        rounds(_stmts, [1]),
+        rounds(_stmts, [1]),
+        args: ['--allow-few-rounds'],
+      );
+      expect(r.code, 0);
+      expect(r.out, contains('1 round'));
+    });
+
+    test('clean rounds exit 0 and print every statement', () {
+      final r = compareFiles(
+        rounds(_stmts),
+        rounds(_stmts, [1.02, 1.03, 1.04]),
+      );
+      expect(r.code, 0, reason: r.out);
+      expect(r.out, contains('| genreSummaries@S0 |'));
+      expect(r.out, contains('3 statements, 0 failed'));
+    });
+
+    test('over the limit exits 1, worst ratio first', () {
+      final after = rounds({..._stmts, 'songIds.a': 14});
+      final r = compareFiles(rounds(_stmts), after);
+      expect(r.code, 1);
+      expect(r.out.indexOf('songIds.a@S0'), lessThan(r.out.indexOf('genre')));
+    });
+
+    test('cold counts: cold over the limit exits 1', () {
+      String c(double cold) => logOf(_stmts, cold: {'songIds.a': cold});
+      final r = compareFiles([c(10), c(10), c(10)], [c(15), c(15), c(15)]);
+      expect(r.code, 1);
+      expect(r.out, contains('cold over the limit'));
+    });
+
+    test('a statement missing in one round of one side exits 1', () {
+      final thin = logOf({'songIds.a': 10, 'write.scanInsert': 100});
+      final r = compareFiles(rounds(_stmts), [
+        logOf(_stmts),
+        thin,
+        logOf(_stmts),
+      ]);
+      expect(r.code, 1, reason: r.out);
+      expect(r.out, contains('missing after in a1.log'));
+    });
+
+    test('a statement gone from a whole side exits 1', () {
+      final reads = {'songIds.a': 10.0, 'genreSummaries': 20.0};
+      final r = compareFiles(rounds(reads), rounds({'songIds.a': 10}));
+      expect(r.code, 1);
+      expect(r.out, contains('missing after'));
+    });
+
+    test('a side that lacks a whole part exits 2', () {
+      final r = compareFiles(rounds(_stmts), rounds({'songIds.a': 10}));
+      expect(r.code, 2);
+    });
+
+    test('empty, cut and failed logs exit 2 and name the file', () {
+      final ok = rounds(_stmts);
+      for (final bad in [
+        '',
+        logOf(_stmts, end: false),
+        logOf(_stmts, problems: 1),
+        logOf(_stmts).split('\n').skip(1).join('\n'),
+      ]) {
+        final r = compareFiles(ok, [ok[0], bad, ok[2]]);
+        expect(r.code, 2, reason: bad);
+        expect(r.out, contains('a1.log'));
+      }
+    });
+
+    test('parts must be the same in every log, or the --expect list', () {
+      final reads = {'songIds.a': 10.0};
+      final both = {...reads, 'write.dupHidingOn': 5.0};
+      var r = compareFiles(rounds(both), [
+        logOf(both),
+        logOf(reads),
+        logOf(both),
+      ]);
+      expect(r.code, 2);
+      expect(r.out, contains('a1.log: parts'));
+      r = compareFiles(
+        rounds(reads),
+        rounds(reads),
+        args: ['--expect', 'read,write'],
+      );
+      expect(r.code, 2);
+      r = compareFiles(
+        rounds(both),
+        rounds(both),
+        args: ['--expect', 'read,write'],
+      );
+      expect(r.code, 0, reason: r.out);
+    });
+
+    test('only= must agree in every log', () {
+      String l(String only) => logOf({'songIds.a': 10}, only: only);
+      expect(
+        compareFiles(
+          [l('songIds'), l('songIds'), l('songIds')],
+          [l('songIds'), l('songIds'), l('songIds')],
+        ).code,
+        0,
+      );
+      final r = compareFiles(
+        [l('songIds'), l('songIds'), l('songIds')],
+        [l('songIds'), l('home'), l('songIds')],
+      );
+      expect(r.code, 2);
+    });
+
+    test('fewer than 3 rounds exit 2 unless allowed', () {
+      final two = rounds(_stmts, [1, 1]);
+      expect(compareFiles(two, two).code, 2);
+      expect(compareFiles(two, two, args: ['--allow-few-rounds']).code, 0);
+    });
+
+    test('unknown or incomplete arguments exit 2', () {
+      expect(
+        compareFiles(rounds(_stmts), rounds(_stmts), args: ['--bogus']).code,
+        2,
+      );
+      expect(
+        compareFiles(
+          rounds(_stmts),
+          rounds(_stmts),
+          args: ['--before-shap', 'S1'],
+        ).code,
+        2,
+      );
+      expect(run([]).code, 2);
+    });
+
+    test(
+      'rounds that spread more than the limit exit 3, ratio still shown',
+      () {
+        final noisy = rounds(_stmts, [1, 1.3, 1.4]);
+        final r = compareFiles(noisy, rounds(_stmts));
+        expect(r.code, 3, reason: r.out);
+        expect(r.out, contains('NOISY'));
+        expect(r.out, contains('x0.99'));
+        // A failure outranks noise.
+        expect(
+          compareFiles(
+            noisy,
+            rounds({..._stmts, 'songIds.a': 30}, [1, 1.01, 1.02]),
+          ).code,
+          1,
+        );
+      },
+    );
+
+    test('a digest or row count mismatch fails for the same shape', () {
+      final a = [for (var i = 0; i < 3; i++) logOf(_stmts, digest: 'bb')];
+      final r = compareFiles(rounds(_stmts), a);
+      expect(r.code, 1);
+      expect(r.out, contains('rows differ'));
     });
 
     test('rounds that disagree about the rows fail', () {
-      final before = side([bench('a', 10), bench('a', 10, digest: 'cc')]);
-      final after = side([bench('a', 10)]);
-      expect(compare(before, after, sameShape: true).single.failed, isTrue);
+      final b = [logOf(_stmts), logOf(_stmts, digest: 'cc'), logOf(_stmts)];
+      expect(compareFiles(b, rounds(_stmts)).code, 1);
     });
 
-    test('shape filters pair a statement across two shapes', () {
-      final before = side([
-        bench('a', 10, shape: 'S0-105k'),
-        bench('a', 99, shape: 'S0'),
-      ], shape: 'S0-105k');
-      final after = side([bench('a', 10.5, shape: 'S1')], shape: 'S1');
-      final rows = compare(before, after, sameShape: false);
-      expect(rows.single.key, 'a');
-      expect(rows.single.failed, isFalse);
-    });
-
-    test('cold is judged in its own column and does not fail the row', () {
-      final rows = compare(
-        side([bench('a', 10, cold: 20)]),
-        side([bench('a', 10, cold: 40)]),
-        sameShape: true,
+    test('the user-playlist add of remote songs is only reported', () {
+      final base = {'write.playlistAddRemote': 100.0};
+      final r = compareFiles(
+        rounds(base),
+        rounds({'write.playlistAddRemote': 500.0}),
       );
-      expect(rows.single.coldOk, isFalse);
-      expect(rows.single.failed, isFalse);
+      expect(r.code, 0, reason: r.out);
+      expect(r.out, contains('info'));
     });
 
-    test('a changed plan is reported, not failed', () {
-      final b = parseLog('${bench('a', 1)}\nPLAN stmt=a shape=S0 plan=SCAN t');
-      final a = parseLog(
-        '${bench('a', 1)}\nPLAN stmt=a shape=S0 plan=SEARCH t USING INDEX i',
+    test('extra rounds add to a statement without a missing check', () {
+      final extra = logOf({'songIds.a': 10}, only: 'songIds');
+      final r = compareFiles(
+        rounds(_stmts),
+        rounds(_stmts),
+        args: ['--after-extra', 'x.log'],
+        more: {'x.log': extra},
       );
-      final r = compare(
-        Side([b], null),
-        Side([a], null),
-        sameShape: true,
-      ).single;
-      expect(r.planChanged, isTrue);
-      expect(r.failed, isFalse);
+      expect(r.code, 0, reason: r.out);
+      expect(r.out, contains('Rounds: 3 before, 4 after'));
+    });
+
+    test('two shapes: rows are shown; over 2 % on 50 rows or more fails', () {
+      String l(String shape, int rows) =>
+          logOf({'songIds.a': 10}, shape: shape, rows: rows, digest: 'x$shape');
+      List<String> three(String shape, int rows) => [
+        for (var i = 0; i < 3; i++) l(shape, rows),
+      ];
+      final args = ['--before-shape', 'S0-105k', '--after-shape', 'S1'];
+      var r = compareFiles(
+        three('S0-105k', 1000),
+        three('S1', 1010),
+        args: args,
+      );
+      expect(r.code, 0, reason: r.out);
+      expect(r.out, contains('1000 / 1010'));
+      r = compareFiles(three('S0-105k', 1000), three('S1', 1100), args: args);
+      expect(r.code, 1);
+      r = compareFiles(three('S0-105k', 10), three('S1', 20), args: args);
+      expect(r.code, 0, reason: r.out);
+    });
+
+    test('a sub-2 ms statement that triples with a new plan is marked check', () {
+      String l(double warm, String plan) =>
+          '${logOf({'songIds.a': warm})}\nPLAN stmt=songIds.a shape=S0 plan=$plan';
+      final r = compareFiles(
+        [for (var i = 0; i < 3; i++) l(0.1, 'SEARCH t USING INDEX i')],
+        [for (var i = 0; i < 3; i++) l(0.3, 'SCAN t')],
+      );
+      expect(r.code, 0, reason: r.out);
+      expect(r.out, contains('check'));
     });
   });
 
-  test('the markdown has a row per statement and a summary', () {
-    final rows = compare(
-      side([bench('a', 10, cold: 5)]),
-      side([bench('a', 30, cold: 5)]),
-      sameShape: true,
-    );
-    final md = renderMarkdown(rows, beforeRounds: 1, afterRounds: 1);
-    expect(md, contains('| a@S0 | 10.000 | 30.000 | x3.00 |'));
-    expect(md, contains('1 statements, 1 failed'));
+  group('cpu time', () {
+    test('the new fields are parsed, "-" means none', () {
+      final log = parseLog(
+        'BENCH stmt=a shape=S0 warm_ms=2 cold_ms=3 warm_cpu_ms=1.5 '
+        'cold_cpu_ms=- rows=1 digest=aa\n'
+        'BENCH stmt=b shape=S0 warm_ms=2 cold_ms=3 rows=1 digest=aa',
+      );
+      expect(log.lines[0].warmCpuMs, 1.5);
+      expect(log.lines[0].coldCpuMs, isNull);
+      expect(log.lines[1].warmCpuMs, isNull);
+    });
+
+    test('a load-inflated wall time passes when the CPU time is the same', () {
+      final cpu = {'songIds.a': 10.0};
+      List<String> side(double wall) => [
+        for (var i = 0; i < 3; i++) logOf({'songIds.a': wall}, cpu: cpu),
+      ];
+      final r = compareFiles(side(10), side(35));
+      expect(r.code, 0, reason: r.out);
+      expect(r.out, contains('| cpu |'));
+      expect(r.out, contains('10.000 / 35.000'));
+    });
+
+    test('a CPU regression fails although the wall time looks fine', () {
+      List<String> side(double cpu) => [
+        for (var i = 0; i < 3; i++)
+          logOf({'songIds.a': 10}, cpu: {'songIds.a': cpu}),
+      ];
+      expect(compareFiles(side(10), side(14)).code, 1);
+    });
+
+    test('one round without CPU time falls back to wall time', () {
+      final withCpu = logOf({'songIds.a': 10}, cpu: {'songIds.a': 10});
+      final without = logOf({'songIds.a': 10});
+      final r = compareFiles(
+        [withCpu, withCpu, without],
+        [withCpu, withCpu, withCpu],
+      );
+      expect(r.out, contains('| wall |'));
+    });
+
+    test('the thread clock counts the CPU time of a busy loop, not a wait', () {
+      final start = ThreadClock.now();
+      if (start == null) return; // no such clock on this platform
+      final spin = Stopwatch()..start();
+      var x = 0;
+      while (spin.elapsedMilliseconds < 30) {
+        x++;
+      }
+      final cpu = ThreadClock.since(start);
+      expect(x, greaterThan(0));
+      expect(cpu, isNotNull);
+      // At least most of the 30 ms, to the millisecond, not in 1 ms ticks.
+      expect(cpu, inInclusiveRange(20, 80));
+      expect(cpu! % 1, isNot(0));
+    });
+
+    test('the CPU median needs three samples that all have it', () {
+      expect(
+        medianOf([const Sample(1, 1), const Sample(2, 2), const Sample(3, 3)])
+            .cpuMs,
+        2,
+      );
+      expect(
+        medianOf([
+          const Sample(1, 1),
+          const Sample(2, null),
+          const Sample(3, 3),
+        ]).cpuMs,
+        isNull,
+      );
+      expect(medianOf([const Sample(1, 1), const Sample(2, 2)]).cpuMs, isNull);
+    });
   });
 }

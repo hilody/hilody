@@ -55,7 +55,7 @@ class CasePicks {
   final int localTrackId;
   final int remoteTrackId;
 
-  /// 700 local ids and 300 remote ids (the lookup reads in two chunks).
+  /// 700 local and 300 remote ids, mixed (the lookup reads in two chunks).
   final List<int> lookupIds;
 
   /// A search word that only a few songs contain.
@@ -172,10 +172,23 @@ Future<CasePicks> pickTargets(
     ],
     localTrackId: localId.read<int>('id'),
     remoteTrackId: remoteId.read<int>('id'),
-    lookupIds: [
-      ...await ids("t.uid LIKE 'l-%'", 700),
-      ...await ids("t.uid LIKE 'ra-%'", 300),
-    ],
+    lookupIds: _interleave(
+      await ids("t.uid LIKE 'l-%'", 700),
+      await ids("t.uid LIKE 'ra-%'", 300),
+    ),
     rareToken: 't$g',
   );
+}
+
+/// Local and remote ids mixed (three remote in ten), so both chunks of a
+/// lookup hold both kinds.
+List<int> _interleave(List<int> local, List<int> remote) {
+  final out = <int>[];
+  var l = 0, r = 0;
+  while (l < local.length || r < remote.length) {
+    final takeRemote =
+        r < remote.length && (out.length % 10 >= 7 || l >= local.length);
+    out.add(takeRemote ? remote[r++] : local[l++]);
+  }
+  return out;
 }

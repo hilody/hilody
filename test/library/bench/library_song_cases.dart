@@ -123,6 +123,7 @@ List<BenchCase> songListCases(AppDatabase db, CasePicks p) {
   typeAhead('all.title', 'all', by(SortCriterion.title));
   typeAhead('all.artist', 'all', by(SortCriterion.artist));
   typeAhead('all.album', 'all', by(SortCriterion.album));
+  typeAhead('artist.big.title', 'artist.big', by(SortCriterion.title));
   // Genre 3 holds odd row numbers only, which never start with an `a`.
   typeAhead('genre.title', 'genre', by(SortCriterion.title), prefix: 'b');
   typeAhead('all.title.filter', 'all', by(SortCriterion.title), text: filter);

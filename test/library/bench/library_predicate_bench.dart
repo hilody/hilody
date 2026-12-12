@@ -5,10 +5,12 @@ import 'package:kanaru/src/database/database.dart';
 import 'bench_case.dart';
 import 'bench_config.dart';
 import 'bench_db.dart';
+import 'bench_output.dart';
 import 'library_browse_cases.dart';
 import 'library_scale_fixture.dart';
 import 'library_song_cases.dart';
 import 'query_capture.dart';
+import 'thread_clock.dart';
 
 /// Warm samples per statement (after one warm-up) and cold runs.
 const int warmSamples = 5;
@@ -19,7 +21,38 @@ const int _slowMicros = 1000000;
 /// A fast statement is repeated until a sample lasts at least this long, and
 /// the time of one execution is reported.
 const Duration _minSample = Duration(milliseconds: 5);
-const int _maxRepeat = 2000;
+const int _maxRepeat = 2048;
+
+/// Under this a statement's own time is small enough for its preparation to
+/// show in a sample.
+const int _prepareMicros = 50000;
+
+/// Median of three timed runs, in microseconds: the speed that decides how
+/// often a sample repeats the statement.
+Future<int> _probe(AppDatabase db, CapturedStatement s) async {
+  final times = <int>[];
+  for (var i = 0; i < 3; i++) {
+    final watch = Stopwatch()..start();
+    await _execute(db, s);
+    times.add(watch.elapsedMicroseconds);
+    if (times.last > _slowMicros) return times.last;
+  }
+  times.sort();
+  return times[1];
+}
+
+/// Repeats per sample: a power of two, so a statement near the boundary does
+/// not flip between two counts from round to round.
+int _repeatFor(int oneMicros) {
+  if (oneMicros <= 0) return _maxRepeat;
+  if (oneMicros >= _minSample.inMicroseconds) return 1;
+  var repeat = 1;
+  while (repeat * oneMicros < _minSample.inMicroseconds &&
+      repeat < _maxRepeat) {
+    repeat *= 2;
+  }
+  return repeat;
+}
 
 /// A statement ready to time.
 class _Planned {
@@ -29,14 +62,30 @@ class _Planned {
 }
 
 /// Read bench of every shape in [config]. Problems (a case with no statement
-/// or no rows) are collected and returned, so one run lists all of them.
+/// or no rows, an explicitly asked shape that cannot run) are collected per
+/// shape, counted in the end line and returned, so one run lists all of them.
 Future<List<String>> runReadBench(BenchConfig config, BenchOutput out) async {
   final problems = <String>[];
   for (final shape in config.shapes) {
     final dir = await Directory.systemTemp.createTemp('hilody-bench-');
     final bench = BenchDb(File('${dir.path}/hilody.db'));
     try {
-      problems.addAll(await _readShape(shape, bench, dir, out));
+      final shapeProblems = <String>[];
+      final records = await _readShape(
+        shape,
+        bench,
+        config,
+        out,
+        shapeProblems,
+      );
+      await out.publish(
+        records,
+        config: config,
+        part: BenchPart.read,
+        shape: shape.name,
+        problems: shapeProblems.length,
+      );
+      problems.addAll(shapeProblems);
     } finally {
       await bench.close();
       await dir.delete(recursive: true);
@@ -45,34 +94,40 @@ Future<List<String>> runReadBench(BenchConfig config, BenchOutput out) async {
   return problems;
 }
 
-Future<List<String>> _readShape(
+Future<List<BenchRecord>> _readShape(
   LibraryShape shape,
   BenchDb bench,
-  Directory dir,
+  BenchConfig config,
   BenchOutput out,
+  List<String> problems,
 ) async {
   final started = Stopwatch()..start();
   final capture = CaptureInterceptor();
   final seedDb = BenchDb(bench.file, interceptor: capture);
   final planned = <_Planned>[];
-  final problems = <String>[];
   try {
     await seedDb.open();
     final db = seedDb.db;
     if (shape.needsLibraryColumns &&
         !await tracksHaveColumns(db, ['in_library', 'excluded_at'])) {
-      out.line(
+      await out.line(
         'BENCH skip shape=${shape.name}: this schema has no in_library / '
         'excluded_at',
       );
-      return problems;
+      if (config.explicitShape) {
+        problems.add('shape ${shape.name} needs in_library and excluded_at');
+      }
+      return const [];
     }
     final seeded = await seedLibraryScale(db, shape: shape);
-    out.line(
+    await out.line(
       'BENCH seeded shape=${shape.name} in ${started.elapsed.inSeconds}s',
     );
     final picks = await pickTargets(db, seeded, shape);
-    final cases = [...songListCases(db, picks), ...browseCases(db, picks)];
+    final cases = [
+      for (final c in [...songListCases(db, picks), ...browseCases(db, picks)])
+        if (config.selects(c.id)) c,
+    ];
     for (final c in cases) {
       final got = await capture.capture(c.run);
       if (got.statements.isEmpty) {
@@ -95,13 +150,13 @@ Future<List<String>> _readShape(
   for (final p in planned) {
     if (!ids.add(p.id)) problems.add('${p.id}: id used twice');
   }
-  out.line(
+  await out.line(
     'BENCH captured ${planned.length} statements for shape=${shape.name}',
   );
 
   // Several cases send the same statement (a list and its list-and-sections
   // read, an artist page and the album read it is built from): time it once
-  // and print the numbers under every id.
+  // and print the numbers under every id, the plan under the first.
   final firstOf = <String, _Planned>{};
   final aliases = <_Planned, List<String>>{};
   for (final p in planned) {
@@ -117,26 +172,31 @@ Future<List<String>> _readShape(
     plans[p] = await planOf(bench.db, p.statement);
   }
   final cold = await _coldAll(bench, unique);
+  final records = <BenchRecord>[];
   for (final p in unique) {
     final w = warm[p]!;
-    for (final id in aliases[p]!) {
-      out.add(
+    final ids = aliases[p]!;
+    for (final id in ids) {
+      records.add(
         BenchRecord(
           stmt: id,
           shape: shape.name,
           warmMs: w.ms,
-          coldMs: cold[p],
+          coldMs: cold[p]!.ms,
+          warmCpuMs: w.cpuMs,
+          coldCpuMs: cold[p]!.cpuMs,
           rows: w.result.rows,
           digest: w.result.digest,
-          plan: plans[p]!,
+          plan: id == ids.first ? plans[p]! : const [],
+          aliasOf: id == ids.first ? null : ids.first,
         ),
       );
     }
   }
-  out.line(
+  await out.line(
     'BENCH done reads shape=${shape.name} in ${started.elapsed.inSeconds}s',
   );
-  return problems;
+  return records;
 }
 
 Future<void> _execute(AppDatabase db, CapturedStatement s) =>
@@ -144,11 +204,12 @@ Future<void> _execute(AppDatabase db, CapturedStatement s) =>
 
 /// How one statement is sampled: how often to repeat it per sample.
 class _Probe {
-  _Probe(this.result, this.repeat, this.slow);
+  _Probe(this.result, this.repeat, this.slow, this.oneMicros);
   final StatementResult result;
   final int repeat;
   final bool slow;
-  final samples = <double>[];
+  final int oneMicros;
+  final samples = <Sample>[];
 }
 
 /// Warm medians of [statements]. One execution of each gives its rows and
@@ -156,20 +217,13 @@ class _Probe {
 /// passes over all statements, not one statement after another, so a burst
 /// of load from another process on this shared machine lands in one sample of
 /// many statements and the median drops it.
-Future<Map<_Planned, ({double ms, StatementResult result})>> _warmAll(
-  AppDatabase db,
-  List<_Planned> statements,
-) async {
+Future<Map<_Planned, ({double ms, double? cpuMs, StatementResult result})>>
+_warmAll(AppDatabase db, List<_Planned> statements) async {
   final probes = <_Planned, _Probe>{};
   for (final p in statements) {
     final result = await runStatement(db, p.statement);
-    final watch = Stopwatch()..start();
-    await _execute(db, p.statement);
-    final one = watch.elapsedMicroseconds;
-    final repeat = one >= _minSample.inMicroseconds || one == 0
-        ? 1
-        : (_minSample.inMicroseconds / one).ceil().clamp(1, _maxRepeat);
-    probes[p] = _Probe(result, repeat, one > _slowMicros);
+    final one = await _probe(db, p.statement);
+    probes[p] = _Probe(result, _repeatFor(one), one > _slowMicros, one);
   }
   // A statement over a second long gets fewer samples: its time is far above
   // the noise, and a full set would hold the machine for a minute each.
@@ -177,33 +231,36 @@ Future<Map<_Planned, ({double ms, StatementResult result})>> _warmAll(
     for (final p in statements) {
       final probe = probes[p]!;
       if (probe.slow && pass >= slowWarmSamples) continue;
-      final watch = Stopwatch()..start();
-      for (var r = 0; r < probe.repeat; r++) {
-        await _execute(db, p.statement);
-      }
-      probe.samples.add(watch.elapsedMicroseconds / probe.repeat / 1000);
+      // A fast statement is run once untimed first, so a sample never pays
+      // for preparing it (193 statements cycle through the statement cache).
+      if (probe.oneMicros < _prepareMicros) await _execute(db, p.statement);
+      probe.samples.add(
+        await timed(() => _execute(db, p.statement), repeat: probe.repeat),
+      );
     }
   }
   return {
     for (final p in statements)
-      p: (ms: median(probes[p]!.samples), result: probes[p]!.result),
+      p: (
+        ms: medianOf(probes[p]!.samples).ms,
+        cpuMs: medianOf(probes[p]!.samples).cpuMs,
+        result: probes[p]!.result,
+      ),
   };
 }
 
 /// Cold medians: [coldRuns] passes over all statements, each execution the
 /// first on a freshly opened connection.
-Future<Map<_Planned, double>> _coldAll(
+Future<Map<_Planned, ({double ms, double? cpuMs})>> _coldAll(
   BenchDb bench,
   List<_Planned> statements,
 ) async {
-  final samples = {for (final p in statements) p: <double>[]};
+  final samples = {for (final p in statements) p: <Sample>[]};
   for (var pass = 0; pass < coldRuns; pass++) {
     for (final p in statements) {
       await bench.reopen();
-      final watch = Stopwatch()..start();
-      await _execute(bench.db, p.statement);
-      samples[p]!.add(watch.elapsedMicroseconds / 1000);
+      samples[p]!.add(await timed(() => _execute(bench.db, p.statement)));
     }
   }
-  return {for (final p in statements) p: median(samples[p]!)};
+  return {for (final p in statements) p: medianOf(samples[p]!)};
 }

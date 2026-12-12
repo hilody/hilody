@@ -93,10 +93,10 @@ Future<StatementResult> runStatement(
 StatementResult summarise(Iterable<Map<String, Object?>> rows, bool ordered) {
   final lines = [for (final r in rows) r.values.map(_cell).join('\u001f')];
   if (!ordered) lines.sort();
-  var h = _fnvOffset;
+  var h = fnvOffset;
   for (final line in lines) {
-    h = _fnv(h, line);
-    h = _fnv(h, '\n');
+    h = fnv(h, line);
+    h = fnv(h, '\n');
   }
   return StatementResult(lines.length, hex64(h));
 }
@@ -107,16 +107,21 @@ String _cell(Object? v) => switch (v) {
   _ => '${v.runtimeType == double ? 'd' : ''}$v',
 };
 
+/// Digest of a short text (the state a write path ended in).
+String textDigest(String s) => hex64(fnv(fnvOffset, s));
+
 /// 16 hex digits of the 64 bits of [h] (the sign bit is just a bit).
 String hex64(int h) =>
     '${((h >>> 32) & 0xffffffff).toRadixString(16).padLeft(8, '0')}'
     '${(h & 0xffffffff).toRadixString(16).padLeft(8, '0')}';
 
-const int _fnvOffset = 0xcbf29ce484222325;
+/// FNV-1a start value.
+const int fnvOffset = 0xcbf29ce484222325;
 
 /// FNV-1a 64 bit over the UTF-16 code units of [s]; Dart ints wrap at 64 bits
 /// on the VM, which is what FNV wants (the phone is a 64-bit VM too).
-int _fnv(int h, String s) {
+/// Folds [s] into the FNV hash [h].
+int fnv(int h, String s) {
   var x = h;
   for (final c in s.codeUnits) {
     x = (x ^ c) * 0x100000001b3;
