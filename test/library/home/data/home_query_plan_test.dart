@@ -117,6 +117,39 @@ void main() {
     });
   });
 
+  for (final stats in [false, true]) {
+    test(
+      'artists: songs through tracks_visible, online songs through '
+      'tracks_online_library, no wide row (${stats ? 'after ANALYZE' : 'without statistics'})',
+      () async {
+        if (stats) await db.customStatement('ANALYZE');
+        final details = await plan('artists');
+        final reason = details.join('\n');
+        expect(
+          details.any(
+            RegExp(r'^SEARCH t USING COVERING INDEX tracks_visible').hasMatch,
+          ),
+          isTrue,
+          reason: reason,
+        );
+        expect(
+          details.any(
+            RegExp(r'USING COVERING INDEX tracks_online_library').hasMatch,
+          ),
+          isTrue,
+          reason: reason,
+        );
+        expect(
+          details.any(
+            RegExp(r'^SEARCH t USING (INTEGER PRIMARY KEY|INDEX)').hasMatch,
+          ),
+          isFalse,
+          reason: reason,
+        );
+      },
+    );
+  }
+
   test('the added-days probe reads the added_at index', () async {
     final rows = await db
         .customSelect(
@@ -211,7 +244,16 @@ void main() {
           final lines = text.split('\n');
           expect(lines.any(_scanTracks.hasMatch), isFalse, reason: text);
           expect(text, contains('json_each'), reason: text);
-          expect(text, contains('tracks_visible'), reason: text);
+          // The count probe reads only the small index; the cover lookup
+          // (`c`) needs the wide row, so it is not covering.
+          expect(
+            lines,
+            contains(
+              'SEARCH t USING COVERING INDEX tracks_visible (id=? AND rowid=?)',
+            ),
+            reason: text,
+          );
+          expect(text, isNot(contains('tracks_status')), reason: text);
         },
       );
     }

@@ -1,0 +1,63 @@
+import 'library_collection_tables.dart';
+import 'library_track_tables.dart';
+
+-- `tracks.lib` = whether library views show the row:
+--   dup_hidden = 0 AND ((status = 'present' AND excluded_at IS NULL)
+--                       OR (status = 'remote' AND in_library = 1))
+-- The expression is written out in each trigger: the indexes and queries
+-- only ever test the literal term `lib = 1`. The WHEN clause skips the
+-- correcting UPDATE when the column is already right (every scanner insert
+-- of a present row). `UPDATE OF` lists `lib` too, so a hand-written value is
+-- corrected as well; the WHEN guard ends the correcting UPDATE's own firing
+-- under `recursive_triggers = ON`. Bulk writers set `lib` in their own UPDATE
+-- (`libraryMembershipCore` in `track_visibility.dart`), which this WHEN then
+-- finds right.
+CREATE TRIGGER tracks_lib_insert AFTER INSERT ON tracks
+WHEN new.lib IS NOT (CASE WHEN new.dup_hidden = 0
+    AND ((new.status = 'present' AND new.excluded_at IS NULL)
+      OR (new.status = 'remote' AND new.in_library = 1)) THEN 1 ELSE 0 END) BEGIN
+  UPDATE tracks SET lib = (CASE WHEN new.dup_hidden = 0
+    AND ((new.status = 'present' AND new.excluded_at IS NULL)
+      OR (new.status = 'remote' AND new.in_library = 1)) THEN 1 ELSE 0 END)
+  WHERE id = new.id;
+END;
+
+CREATE TRIGGER tracks_lib_update AFTER UPDATE OF status, dup_hidden, excluded_at, in_library, lib ON tracks
+WHEN new.lib IS NOT (CASE WHEN new.dup_hidden = 0
+    AND ((new.status = 'present' AND new.excluded_at IS NULL)
+      OR (new.status = 'remote' AND new.in_library = 1)) THEN 1 ELSE 0 END) BEGIN
+  UPDATE tracks SET lib = (CASE WHEN new.dup_hidden = 0
+    AND ((new.status = 'present' AND new.excluded_at IS NULL)
+      OR (new.status = 'remote' AND new.in_library = 1)) THEN 1 ELSE 0 END)
+  WHERE id = new.id;
+END;
+
+-- An online song that enters a playlist of the user (or Favorites) enters
+-- the Library, dated by the entry. Saved queues, mood playlists and
+-- deleted playlists do not count: the EXISTS is `writablePlaylistPredicate`
+-- of `playlist_sql.dart` (a test keeps the two in step). Local rows and
+-- rows already in the Library are not touched, so `added_at` keeps its date.
+-- The last term skips a song that is already visible (answered by the
+-- covering `tracks_visible`, no wide row; `v.id = x` would take the rowid and
+-- read the wide row, the BETWEEN range picks the index); the UPDATE's own WHERE stays the
+-- guard. The playlist EXISTS stays first, so a saved queue stops there.
+CREATE TRIGGER playlist_entries_library_insert AFTER INSERT ON playlist_entries
+WHEN new.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM playlists p WHERE p.id = new.playlist_id
+    AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites'))
+  AND NOT EXISTS (SELECT 1 FROM tracks v
+    WHERE v.id BETWEEN new.track_id AND new.track_id AND v.lib = 1) BEGIN
+  UPDATE tracks SET in_library = 1, added_at = new.added_at
+  WHERE id = new.track_id AND status = 'remote' AND in_library = 0;
+END;
+
+-- A restored entry (sync revive, undo) counts like a new one.
+CREATE TRIGGER playlist_entries_library_revive AFTER UPDATE OF deleted_at ON playlist_entries
+WHEN old.deleted_at IS NOT NULL AND new.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM playlists p WHERE p.id = new.playlist_id
+    AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites'))
+  AND NOT EXISTS (SELECT 1 FROM tracks v
+    WHERE v.id BETWEEN new.track_id AND new.track_id AND v.lib = 1) BEGIN
+  UPDATE tracks SET in_library = 1, added_at = new.added_at
+  WHERE id = new.track_id AND status = 'remote' AND in_library = 0;
+END;

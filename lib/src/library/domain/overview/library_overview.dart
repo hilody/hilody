@@ -1,4 +1,4 @@
-/// Totals of the visible local library.
+/// Totals of the visible library (local files and online songs in it).
 class LibraryOverview {
   const LibraryOverview({
     required this.songs,

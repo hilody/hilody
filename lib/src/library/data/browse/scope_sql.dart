@@ -30,19 +30,18 @@ Set<TableInfo> scopeTables(AppDatabase db, SongScope scope) => switch (scope) {
 /// `(album_artist_key, album_title_key)` pairs of the albums one artist owns:
 /// albums with a visible track that has an owner row of that key. Not
 /// correlated, so SQLite builds the list once from the
-/// `(artist_key, track_id)` primary key and reaches `x` by rowid (the status
-/// test hides its index, so `x` is never scanned by status). Binds one
+/// `(artist_key, track_id)` primary key and reaches `x` by rowid (the `+lib` term hides its index, so `x` is never walked by `tracks_visible`). Binds one
 /// variable (the artist key).
 String ownedAlbumsSql() =>
     '(SELECT x.album_artist_key, x.album_title_key '
     'FROM track_album_artists aa JOIN tracks x ON x.id = aa.track_id '
     'WHERE aa.artist_key = ? AND x.album_artist_key IS NOT NULL '
     'AND x.album_title_key IS NOT NULL AND '
-    "${visibleTrackWhere('x', statusIndex: false)})";
+    "${visibleTrackWhere('x', useIndex: false)})";
 
 /// Condition on `tracks t`: its album is (or, with [owned] false, is not) one
 /// of [ownedAlbumsSql]. Binds one variable (the artist key). Pair it with
-/// [visibleScopeWhere], so the status index does not win the plan.
+/// [visibleScopeWhere], so the visible-track index does not win the plan.
 String ownedAlbumsClause({bool owned = true}) =>
     '(t.album_artist_key, t.album_title_key) '
     '${owned ? '' : 'NOT '}IN ${ownedAlbumsSql()}';
@@ -51,19 +50,29 @@ String ownedAlbumsClause({bool owned = true}) =>
 /// When [scope] is [AlbumArtistSongs], [ArtistSongs], [GenreSongs] or
 /// [ComposerSongs], or [albumKeyList] is true (a clause that keeps albums
 /// from a short key list follows: [ownedAlbumsClause] or the featuring
-/// list), the status test hides its index, so the album key index or the
+/// list), the `lib` term hides its index, so the album key index or the
 /// child-table key drives the query even without `ANALYZE`. (Without
-/// statistics SQLite reads every visible track by status for the child-table
+/// statistics SQLite walks every visible track for the child-table
 /// scopes: 24-27 ms at 100k tracks, 0.8 ms driven from the child key.)
 SqlWhere visibleScopeWhere(SongScope scope, {bool albumKeyList = false}) {
-  final hide =
-      albumKeyList ||
-      scope is AlbumArtistSongs ||
-      scope is ArtistSongs ||
-      scope is GenreSongs ||
-      scope is ComposerSongs;
-  return SqlWhere()..add(visibleTrackWhere('t', statusIndex: !hide));
+  // A folder holds local files only; its songs are found through the unique
+  // `(source_id, locator)` index, and the `status` term drops remote rows.
+  if (scope is FolderSongs) return SqlWhere()..add(localFileWhere('t'));
+  return SqlWhere()..add(
+    visibleTrackWhere(
+      't',
+      useIndex: !(albumKeyList || scopeIsKeyDriven(scope)),
+    ),
+  );
 }
+
+/// Whether a short key list of [scope] (the child-table key or the album
+/// keys) should drive its queries instead of a scan of the visible tracks.
+bool scopeIsKeyDriven(SongScope scope) =>
+    scope is AlbumArtistSongs ||
+    scope is ArtistSongs ||
+    scope is GenreSongs ||
+    scope is ComposerSongs;
 
 /// [visibleScopeWhere] followed by [addScope]: the visible tracks of [scope].
 SqlWhere scopedVisibleWhere(SongScope scope) {

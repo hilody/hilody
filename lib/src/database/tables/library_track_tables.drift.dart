@@ -67,6 +67,9 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int?> ratingUpdatedAt,
   i0.Value<int> lyricsOffsetMs,
   i0.Value<int?> lyricsOffsetUpdatedAt,
+  i0.Value<int> inLibrary,
+  i0.Value<int?> excludedAt,
+  i0.Value<int> lib,
   i0.Value<String> status,
   i0.Value<int?> missingSince,
   required int addedAt,
@@ -130,6 +133,9 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int?> ratingUpdatedAt,
   i0.Value<int> lyricsOffsetMs,
   i0.Value<int?> lyricsOffsetUpdatedAt,
+  i0.Value<int> inLibrary,
+  i0.Value<int?> excludedAt,
+  i0.Value<int> lib,
   i0.Value<String> status,
   i0.Value<int?> missingSince,
   i0.Value<int> addedAt,
@@ -568,6 +574,21 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<int> get lyricsOffsetUpdatedAt => $composableBuilder(
     column: $table.lyricsOffsetUpdatedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get inLibrary => $composableBuilder(
+    column: $table.inLibrary,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get excludedAt => $composableBuilder(
+    column: $table.excludedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get lib => $composableBuilder(
+    column: $table.lib,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -1041,6 +1062,21 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<int> get inLibrary => $composableBuilder(
+    column: $table.inLibrary,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get excludedAt => $composableBuilder(
+    column: $table.excludedAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get lib => $composableBuilder(
+    column: $table.lib,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i0.ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => i0.ColumnOrderings(column),
@@ -1309,6 +1345,17 @@ class $$TracksTableAnnotationComposer
     column: $table.lyricsOffsetUpdatedAt,
     builder: (column) => column,
   );
+
+  i0.GeneratedColumn<int> get inLibrary =>
+      $composableBuilder(column: $table.inLibrary, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get excludedAt => $composableBuilder(
+    column: $table.excludedAt,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<int> get lib =>
+      $composableBuilder(column: $table.lib, builder: (column) => column);
 
   i0.GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
@@ -1581,6 +1628,9 @@ class $$TracksTableTableManager
                 i0.Value<int?> ratingUpdatedAt = const i0.Value.absent(),
                 i0.Value<int> lyricsOffsetMs = const i0.Value.absent(),
                 i0.Value<int?> lyricsOffsetUpdatedAt = const i0.Value.absent(),
+                i0.Value<int> inLibrary = const i0.Value.absent(),
+                i0.Value<int?> excludedAt = const i0.Value.absent(),
+                i0.Value<int> lib = const i0.Value.absent(),
                 i0.Value<String> status = const i0.Value.absent(),
                 i0.Value<int?> missingSince = const i0.Value.absent(),
                 i0.Value<int> addedAt = const i0.Value.absent(),
@@ -1643,6 +1693,9 @@ class $$TracksTableTableManager
                 ratingUpdatedAt: ratingUpdatedAt,
                 lyricsOffsetMs: lyricsOffsetMs,
                 lyricsOffsetUpdatedAt: lyricsOffsetUpdatedAt,
+                inLibrary: inLibrary,
+                excludedAt: excludedAt,
+                lib: lib,
                 status: status,
                 missingSince: missingSince,
                 addedAt: addedAt,
@@ -1707,6 +1760,9 @@ class $$TracksTableTableManager
                 i0.Value<int?> ratingUpdatedAt = const i0.Value.absent(),
                 i0.Value<int> lyricsOffsetMs = const i0.Value.absent(),
                 i0.Value<int?> lyricsOffsetUpdatedAt = const i0.Value.absent(),
+                i0.Value<int> inLibrary = const i0.Value.absent(),
+                i0.Value<int?> excludedAt = const i0.Value.absent(),
+                i0.Value<int> lib = const i0.Value.absent(),
                 i0.Value<String> status = const i0.Value.absent(),
                 i0.Value<int?> missingSince = const i0.Value.absent(),
                 required int addedAt,
@@ -1769,6 +1825,9 @@ class $$TracksTableTableManager
                 ratingUpdatedAt: ratingUpdatedAt,
                 lyricsOffsetMs: lyricsOffsetMs,
                 lyricsOffsetUpdatedAt: lyricsOffsetUpdatedAt,
+                inLibrary: inLibrary,
+                excludedAt: excludedAt,
+                lib: lib,
                 status: status,
                 missingSince: missingSince,
                 addedAt: addedAt,
@@ -4229,6 +4288,41 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         type: i0.DriftSqlType.int,
         requiredDuringInsert: false,
       );
+  static const i0.VerificationMeta _inLibraryMeta = const i0.VerificationMeta(
+    'inLibrary',
+  );
+  @override
+  late final i0.GeneratedColumn<int> inLibrary = i0.GeneratedColumn<int>(
+    'in_library',
+    aliasedName,
+    false,
+    check: () => inLibrary.isIn(const [0, 1]),
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const i3.Constant(0),
+  );
+  static const i0.VerificationMeta _excludedAtMeta = const i0.VerificationMeta(
+    'excludedAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> excludedAt = i0.GeneratedColumn<int>(
+    'excluded_at',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const i0.VerificationMeta _libMeta = const i0.VerificationMeta('lib');
+  @override
+  late final i0.GeneratedColumn<int> lib = i0.GeneratedColumn<int>(
+    'lib',
+    aliasedName,
+    false,
+    check: () => lib.isIn(const [0, 1]),
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const i3.Constant(1),
+  );
   static const i0.VerificationMeta _statusMeta = const i0.VerificationMeta(
     'status',
   );
@@ -4333,6 +4427,9 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     ratingUpdatedAt,
     lyricsOffsetMs,
     lyricsOffsetUpdatedAt,
+    inLibrary,
+    excludedAt,
+    lib,
     status,
     missingSince,
     addedAt,
@@ -4753,6 +4850,24 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         ),
       );
     }
+    if (data.containsKey('in_library')) {
+      context.handle(
+        _inLibraryMeta,
+        inLibrary.isAcceptableOrUnknown(data['in_library']!, _inLibraryMeta),
+      );
+    }
+    if (data.containsKey('excluded_at')) {
+      context.handle(
+        _excludedAtMeta,
+        excludedAt.isAcceptableOrUnknown(data['excluded_at']!, _excludedAtMeta),
+      );
+    }
+    if (data.containsKey('lib')) {
+      context.handle(
+        _libMeta,
+        lib.isAcceptableOrUnknown(data['lib']!, _libMeta),
+      );
+    }
     if (data.containsKey('status')) {
       context.handle(
         _statusMeta,
@@ -5025,6 +5140,18 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.int,
         data['${effectivePrefix}lyrics_offset_updated_at'],
       ),
+      inLibrary: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}in_library'],
+      )!,
+      excludedAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}excluded_at'],
+      ),
+      lib: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}lib'],
+      )!,
       status: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.string,
         data['${effectivePrefix}status'],
@@ -5144,6 +5271,25 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   final int? ratingUpdatedAt;
   final int lyricsOffsetMs;
   final int? lyricsOffsetUpdatedAt;
+
+  /// Remote rows: 1 = the user put the song in the Library (♥ or a playlist
+  /// of theirs). Never written by the snapshot upserts, so a rescan or a
+  /// plugin refresh keeps it.
+  final int inLibrary;
+
+  /// Local rows: time the user excluded the file from the Library (Loại);
+  /// NULL = not excluded. Kept apart from `status = 'hidden'` because the
+  /// lifecycle restore would un-hide the row and the GC would collect it.
+  final int? excludedAt;
+
+  /// Whether library views show the row. Kept by the triggers of
+  /// `library_membership_triggers.drift`. Bulk writers that change `status`
+  /// or `dup_hidden` set it in the same UPDATE (`libraryMembershipCore`), so
+  /// the trigger finds it right; nothing else writes it. A plain
+  /// column and not a generated one: SQLite never uses an index on a
+  /// generated column as covering. Defaults to 1 so scanner inserts of
+  /// `present` rows fire no correcting update.
+  final int lib;
   final String status;
 
   /// Set when a row becomes `missing`.
@@ -5208,6 +5354,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     this.ratingUpdatedAt,
     required this.lyricsOffsetMs,
     this.lyricsOffsetUpdatedAt,
+    required this.inLibrary,
+    this.excludedAt,
+    required this.lib,
     required this.status,
     this.missingSince,
     required this.addedAt,
@@ -5357,6 +5506,11 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     if (!nullToAbsent || lyricsOffsetUpdatedAt != null) {
       map['lyrics_offset_updated_at'] = i0.Variable<int>(lyricsOffsetUpdatedAt);
     }
+    map['in_library'] = i0.Variable<int>(inLibrary);
+    if (!nullToAbsent || excludedAt != null) {
+      map['excluded_at'] = i0.Variable<int>(excludedAt);
+    }
+    map['lib'] = i0.Variable<int>(lib);
     map['status'] = i0.Variable<String>(status);
     if (!nullToAbsent || missingSince != null) {
       map['missing_since'] = i0.Variable<int>(missingSince);
@@ -5509,6 +5663,11 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       lyricsOffsetUpdatedAt: lyricsOffsetUpdatedAt == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(lyricsOffsetUpdatedAt),
+      inLibrary: i0.Value(inLibrary),
+      excludedAt: excludedAt == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(excludedAt),
+      lib: i0.Value(lib),
       status: i0.Value(status),
       missingSince: missingSince == null && nullToAbsent
           ? const i0.Value.absent()
@@ -5587,6 +5746,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       lyricsOffsetUpdatedAt: serializer.fromJson<int?>(
         json['lyricsOffsetUpdatedAt'],
       ),
+      inLibrary: serializer.fromJson<int>(json['inLibrary']),
+      excludedAt: serializer.fromJson<int?>(json['excludedAt']),
+      lib: serializer.fromJson<int>(json['lib']),
       status: serializer.fromJson<String>(json['status']),
       missingSince: serializer.fromJson<int?>(json['missingSince']),
       addedAt: serializer.fromJson<int>(json['addedAt']),
@@ -5654,6 +5816,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'ratingUpdatedAt': serializer.toJson<int?>(ratingUpdatedAt),
       'lyricsOffsetMs': serializer.toJson<int>(lyricsOffsetMs),
       'lyricsOffsetUpdatedAt': serializer.toJson<int?>(lyricsOffsetUpdatedAt),
+      'inLibrary': serializer.toJson<int>(inLibrary),
+      'excludedAt': serializer.toJson<int?>(excludedAt),
+      'lib': serializer.toJson<int>(lib),
       'status': serializer.toJson<String>(status),
       'missingSince': serializer.toJson<int?>(missingSince),
       'addedAt': serializer.toJson<int>(addedAt),
@@ -5719,6 +5884,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     i0.Value<int?> ratingUpdatedAt = const i0.Value.absent(),
     int? lyricsOffsetMs,
     i0.Value<int?> lyricsOffsetUpdatedAt = const i0.Value.absent(),
+    int? inLibrary,
+    i0.Value<int?> excludedAt = const i0.Value.absent(),
+    int? lib,
     String? status,
     i0.Value<int?> missingSince = const i0.Value.absent(),
     int? addedAt,
@@ -5795,6 +5963,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     lyricsOffsetUpdatedAt: lyricsOffsetUpdatedAt.present
         ? lyricsOffsetUpdatedAt.value
         : this.lyricsOffsetUpdatedAt,
+    inLibrary: inLibrary ?? this.inLibrary,
+    excludedAt: excludedAt.present ? excludedAt.value : this.excludedAt,
+    lib: lib ?? this.lib,
     status: status ?? this.status,
     missingSince: missingSince.present ? missingSince.value : this.missingSince,
     addedAt: addedAt ?? this.addedAt,
@@ -5905,6 +6076,11 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       lyricsOffsetUpdatedAt: data.lyricsOffsetUpdatedAt.present
           ? data.lyricsOffsetUpdatedAt.value
           : this.lyricsOffsetUpdatedAt,
+      inLibrary: data.inLibrary.present ? data.inLibrary.value : this.inLibrary,
+      excludedAt: data.excludedAt.present
+          ? data.excludedAt.value
+          : this.excludedAt,
+      lib: data.lib.present ? data.lib.value : this.lib,
       status: data.status.present ? data.status.value : this.status,
       missingSince: data.missingSince.present
           ? data.missingSince.value
@@ -5974,6 +6150,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('ratingUpdatedAt: $ratingUpdatedAt, ')
           ..write('lyricsOffsetMs: $lyricsOffsetMs, ')
           ..write('lyricsOffsetUpdatedAt: $lyricsOffsetUpdatedAt, ')
+          ..write('inLibrary: $inLibrary, ')
+          ..write('excludedAt: $excludedAt, ')
+          ..write('lib: $lib, ')
           ..write('status: $status, ')
           ..write('missingSince: $missingSince, ')
           ..write('addedAt: $addedAt, ')
@@ -6041,6 +6220,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     ratingUpdatedAt,
     lyricsOffsetMs,
     lyricsOffsetUpdatedAt,
+    inLibrary,
+    excludedAt,
+    lib,
     status,
     missingSince,
     addedAt,
@@ -6107,6 +6289,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.ratingUpdatedAt == this.ratingUpdatedAt &&
           other.lyricsOffsetMs == this.lyricsOffsetMs &&
           other.lyricsOffsetUpdatedAt == this.lyricsOffsetUpdatedAt &&
+          other.inLibrary == this.inLibrary &&
+          other.excludedAt == this.excludedAt &&
+          other.lib == this.lib &&
           other.status == this.status &&
           other.missingSince == this.missingSince &&
           other.addedAt == this.addedAt &&
@@ -6171,6 +6356,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<int?> ratingUpdatedAt;
   final i0.Value<int> lyricsOffsetMs;
   final i0.Value<int?> lyricsOffsetUpdatedAt;
+  final i0.Value<int> inLibrary;
+  final i0.Value<int?> excludedAt;
+  final i0.Value<int> lib;
   final i0.Value<String> status;
   final i0.Value<int?> missingSince;
   final i0.Value<int> addedAt;
@@ -6233,6 +6421,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.ratingUpdatedAt = const i0.Value.absent(),
     this.lyricsOffsetMs = const i0.Value.absent(),
     this.lyricsOffsetUpdatedAt = const i0.Value.absent(),
+    this.inLibrary = const i0.Value.absent(),
+    this.excludedAt = const i0.Value.absent(),
+    this.lib = const i0.Value.absent(),
     this.status = const i0.Value.absent(),
     this.missingSince = const i0.Value.absent(),
     this.addedAt = const i0.Value.absent(),
@@ -6296,6 +6487,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.ratingUpdatedAt = const i0.Value.absent(),
     this.lyricsOffsetMs = const i0.Value.absent(),
     this.lyricsOffsetUpdatedAt = const i0.Value.absent(),
+    this.inLibrary = const i0.Value.absent(),
+    this.excludedAt = const i0.Value.absent(),
+    this.lib = const i0.Value.absent(),
     this.status = const i0.Value.absent(),
     this.missingSince = const i0.Value.absent(),
     required int addedAt,
@@ -6365,6 +6559,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<int>? ratingUpdatedAt,
     i0.Expression<int>? lyricsOffsetMs,
     i0.Expression<int>? lyricsOffsetUpdatedAt,
+    i0.Expression<int>? inLibrary,
+    i0.Expression<int>? excludedAt,
+    i0.Expression<int>? lib,
     i0.Expression<String>? status,
     i0.Expression<int>? missingSince,
     i0.Expression<int>? addedAt,
@@ -6430,6 +6627,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (lyricsOffsetMs != null) 'lyrics_offset_ms': lyricsOffsetMs,
       if (lyricsOffsetUpdatedAt != null)
         'lyrics_offset_updated_at': lyricsOffsetUpdatedAt,
+      if (inLibrary != null) 'in_library': inLibrary,
+      if (excludedAt != null) 'excluded_at': excludedAt,
+      if (lib != null) 'lib': lib,
       if (status != null) 'status': status,
       if (missingSince != null) 'missing_since': missingSince,
       if (addedAt != null) 'added_at': addedAt,
@@ -6495,6 +6695,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<int?>? ratingUpdatedAt,
     i0.Value<int>? lyricsOffsetMs,
     i0.Value<int?>? lyricsOffsetUpdatedAt,
+    i0.Value<int>? inLibrary,
+    i0.Value<int?>? excludedAt,
+    i0.Value<int>? lib,
     i0.Value<String>? status,
     i0.Value<int?>? missingSince,
     i0.Value<int>? addedAt,
@@ -6559,6 +6762,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       lyricsOffsetMs: lyricsOffsetMs ?? this.lyricsOffsetMs,
       lyricsOffsetUpdatedAt:
           lyricsOffsetUpdatedAt ?? this.lyricsOffsetUpdatedAt,
+      inLibrary: inLibrary ?? this.inLibrary,
+      excludedAt: excludedAt ?? this.excludedAt,
+      lib: lib ?? this.lib,
       status: status ?? this.status,
       missingSince: missingSince ?? this.missingSince,
       addedAt: addedAt ?? this.addedAt,
@@ -6744,6 +6950,15 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
         lyricsOffsetUpdatedAt.value,
       );
     }
+    if (inLibrary.present) {
+      map['in_library'] = i0.Variable<int>(inLibrary.value);
+    }
+    if (excludedAt.present) {
+      map['excluded_at'] = i0.Variable<int>(excludedAt.value);
+    }
+    if (lib.present) {
+      map['lib'] = i0.Variable<int>(lib.value);
+    }
     if (status.present) {
       map['status'] = i0.Variable<String>(status.value);
     }
@@ -6819,6 +7034,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('ratingUpdatedAt: $ratingUpdatedAt, ')
           ..write('lyricsOffsetMs: $lyricsOffsetMs, ')
           ..write('lyricsOffsetUpdatedAt: $lyricsOffsetUpdatedAt, ')
+          ..write('inLibrary: $inLibrary, ')
+          ..write('excludedAt: $excludedAt, ')
+          ..write('lib: $lib, ')
           ..write('status: $status, ')
           ..write('missingSince: $missingSince, ')
           ..write('addedAt: $addedAt, ')
@@ -6850,7 +7068,15 @@ i0.Index get tracksNameKey => i0.Index(
 );
 i0.Index get tracksVisible => i0.Index(
   'tracks_visible',
-  'CREATE INDEX tracks_visible ON tracks (id) WHERE status = \'present\' AND dup_hidden = 0',
+  'CREATE INDEX tracks_visible ON tracks (id) WHERE lib = 1',
+);
+i0.Index get tracksOnlineLibrary => i0.Index(
+  'tracks_online_library',
+  'CREATE INDEX tracks_online_library ON tracks (id) WHERE status = \'remote\' AND in_library = 1',
+);
+i0.Index get tracksExcluded => i0.Index(
+  'tracks_excluded',
+  'CREATE INDEX tracks_excluded ON tracks (excluded_at) WHERE excluded_at IS NOT NULL',
 );
 
 class $TrackDetailsTable extends i2.TrackDetails

@@ -14,7 +14,7 @@ class LibraryCounts {
 }
 
 /// SQL select list (no `SELECT`, no trailing comma) of the visible library
-/// counts `tracks`, `albums` and `artists`: present tracks, distinct albums
+/// counts `tracks`, `albums` and `artists`: visible tracks (`lib = 1`), distinct albums
 /// (album artist key and album title key both set; the Albums tab groups the
 /// same way) and distinct artists of those tracks (the Artists tab's rows).
 /// Shared by the scan summary and the library overview so both count alike.

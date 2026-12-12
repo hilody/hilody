@@ -4,7 +4,8 @@ import 'track_hit.dart';
 /// variable that takes a track id goes through this first.
 abstract interface class TrackLookup {
   /// Splits [ids] into the visible tracks and the absent ids. Absent means
-  /// missing, hidden, remote, hidden as a duplicate, or not in the database.
+  /// missing, hidden, an online song outside the Library, hidden as a
+  /// duplicate, or not in the database.
   ///
   /// `visible` keeps the order of [ids] and holds each track once (a repeated
   /// id is reported once, at its first position). `absent` keeps input order

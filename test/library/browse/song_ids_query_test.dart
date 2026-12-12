@@ -507,8 +507,8 @@ void main() {
         "(t.year IS NULL), t.year DESC, t.title_sort, t.id",
       ),
       SortCriterion.dateAdded: (
-        "t.added_at, t.title_sort, t.id",
-        "t.added_at DESC, t.title_sort, t.id",
+        "+t.added_at, t.title_sort, t.id",
+        "+t.added_at DESC, t.title_sort, t.id",
       ),
       SortCriterion.playCount: (
         "coalesce(ps.play_count, 0), t.title_sort, t.id",

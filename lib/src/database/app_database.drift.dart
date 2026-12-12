@@ -9,19 +9,21 @@ import 'package:kanaru/src/database/tables/library_track_tables.drift.dart'
 import 'package:kanaru/src/database/tables/playback_tables.drift.dart' as i4;
 import 'package:kanaru/src/database/tables/library_track_search.drift.dart'
     as i5;
-import 'package:kanaru/src/database/tables/library_collection_tables.drift.dart'
+import 'package:kanaru/src/database/tables/library_membership_triggers.drift.dart'
     as i6;
-import 'package:kanaru/src/database/tables/library_cover_tables.drift.dart'
+import 'package:kanaru/src/database/tables/library_collection_tables.drift.dart'
     as i7;
-import 'package:kanaru/src/database/tables/custom_cover_triggers.drift.dart'
+import 'package:kanaru/src/database/tables/library_cover_tables.drift.dart'
     as i8;
-import 'package:kanaru/src/database/tables/extension_tables.drift.dart' as i9;
-import 'package:kanaru/src/database/tables/lyrics_tables.drift.dart' as i10;
+import 'package:kanaru/src/database/tables/custom_cover_triggers.drift.dart'
+    as i9;
+import 'package:kanaru/src/database/tables/extension_tables.drift.dart' as i10;
+import 'package:kanaru/src/database/tables/lyrics_tables.drift.dart' as i11;
 import 'package:kanaru/src/database/tables/lyrics_translation_tables.drift.dart'
-    as i11;
-import 'package:kanaru/src/database/tables/plugin_tables.drift.dart' as i12;
-import 'package:kanaru/src/database/tables/ai_tables.drift.dart' as i13;
-import 'package:drift/internal/modular.dart' as i14;
+    as i12;
+import 'package:kanaru/src/database/tables/plugin_tables.drift.dart' as i13;
+import 'package:kanaru/src/database/tables/ai_tables.drift.dart' as i14;
+import 'package:drift/internal/modular.dart' as i15;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {
   $AppDatabase(i0.QueryExecutor e) : super(e);
@@ -44,33 +46,33 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i2.$ExcludedFoldersTable excludedFolders = i2
       .$ExcludedFoldersTable(this);
   late final i5.TrackSearch trackSearch = i5.TrackSearch(this);
-  late final i6.$PlaylistsTable playlists = i6.$PlaylistsTable(this);
-  late final i7.$CustomCoversTable customCovers = i7.$CustomCoversTable(this);
-  late final i7.$CoverColorsTable coverColors = i7.$CoverColorsTable(this);
-  late final i6.$PlaylistEntriesTable playlistEntries = i6
+  late final i7.$PlaylistsTable playlists = i7.$PlaylistsTable(this);
+  late final i7.$PlaylistEntriesTable playlistEntries = i7
       .$PlaylistEntriesTable(this);
-  late final i6.$SavedItemsTable savedItems = i6.$SavedItemsTable(this);
-  late final i9.$ExtensionSchemaTable extensionSchema = i9
+  late final i7.$SavedItemsTable savedItems = i7.$SavedItemsTable(this);
+  late final i8.$CustomCoversTable customCovers = i8.$CustomCoversTable(this);
+  late final i8.$CoverColorsTable coverColors = i8.$CoverColorsTable(this);
+  late final i10.$ExtensionSchemaTable extensionSchema = i10
       .$ExtensionSchemaTable(this);
-  late final i10.$TrackLyricsChoicesTable trackLyricsChoices = i10
+  late final i11.$TrackLyricsChoicesTable trackLyricsChoices = i11
       .$TrackLyricsChoicesTable(this);
-  late final i10.$LyricsPinsTable lyricsPins = i10.$LyricsPinsTable(this);
-  late final i10.$LyricsRejectsTable lyricsRejects = i10.$LyricsRejectsTable(
+  late final i11.$LyricsPinsTable lyricsPins = i11.$LyricsPinsTable(this);
+  late final i11.$LyricsRejectsTable lyricsRejects = i11.$LyricsRejectsTable(
     this,
   );
-  late final i10.$OnlineLyricsTable onlineLyrics = i10.$OnlineLyricsTable(this);
-  late final i11.$LyricsTranslationsTable lyricsTranslations = i11
+  late final i11.$OnlineLyricsTable onlineLyrics = i11.$OnlineLyricsTable(this);
+  late final i12.$LyricsTranslationsTable lyricsTranslations = i12
       .$LyricsTranslationsTable(this);
-  late final i11.$TrackTranslationPrefsTable trackTranslationPrefs = i11
+  late final i12.$TrackTranslationPrefsTable trackTranslationPrefs = i12
       .$TrackTranslationPrefsTable(this);
-  late final i12.$PluginReposTable pluginRepos = i12.$PluginReposTable(this);
-  late final i12.$PluginsTable plugins = i12.$PluginsTable(this);
-  late final i12.$PluginDataTable pluginData = i12.$PluginDataTable(this);
-  late final i13.$AiConversationsTable aiConversations = i13
+  late final i13.$PluginReposTable pluginRepos = i13.$PluginReposTable(this);
+  late final i13.$PluginsTable plugins = i13.$PluginsTable(this);
+  late final i13.$PluginDataTable pluginData = i13.$PluginDataTable(this);
+  late final i14.$AiConversationsTable aiConversations = i14
       .$AiConversationsTable(this);
-  late final i13.$AiMessagesTable aiMessages = i13.$AiMessagesTable(this);
+  late final i14.$AiMessagesTable aiMessages = i14.$AiMessagesTable(this);
   i1.PlaybackStatsDrift get playbackStatsDrift =>
-      i14.ReadDatabaseContainer(this)
+      i15.ReadDatabaseContainer(this)
           .accessor<i1.PlaybackStatsDrift>(i1.PlaybackStatsDrift.new);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -105,6 +107,8 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i3.tracksCoverVersion,
     i3.tracksNameKey,
     i3.tracksVisible,
+    i3.tracksOnlineLibrary,
+    i3.tracksExcluded,
     i3.trackArtistsTrack,
     i3.trackComposersTrack,
     i3.trackAlbumArtistsTrack,
@@ -117,22 +121,26 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i5.tracksSearchInsert,
     i5.tracksSearchDelete,
     i5.tracksSearchUpdate,
+    i6.tracksLibInsert,
+    i6.tracksLibUpdate,
     playlists,
-    customCovers,
-    i8.customCoversPlaylistDelete,
-    i8.customCoversPlaylistExistsInsert,
-    i8.customCoversPlaylistExistsUpdate,
-    coverColors,
-    i7.customCoversCoverKey,
     playlistEntries,
+    i6.playlistEntriesLibraryInsert,
+    i6.playlistEntriesLibraryRevive,
     savedItems,
-    i6.playlistsFavoritesUnique,
-    i6.playlistsMoodNameUnique,
-    i6.playlistsOriginUnique,
-    i6.playlistsOriginSource,
-    i6.playlistEntriesOrder,
-    i6.playlistEntriesTrack,
-    i6.savedItemsLookup,
+    i7.playlistsFavoritesUnique,
+    i7.playlistsMoodNameUnique,
+    i7.playlistsOriginUnique,
+    i7.playlistsOriginSource,
+    i7.playlistEntriesOrder,
+    i7.playlistEntriesTrack,
+    i7.savedItemsLookup,
+    customCovers,
+    i9.customCoversPlaylistDelete,
+    i9.customCoversPlaylistExistsInsert,
+    i9.customCoversPlaylistExistsUpdate,
+    coverColors,
+    i8.customCoversCoverKey,
     extensionSchema,
     trackLyricsChoices,
     lyricsPins,
@@ -145,10 +153,10 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     pluginData,
     aiConversations,
     aiMessages,
-    i11.lyricsTranslationsLookup,
-    i12.pluginsRepoEntry,
-    i13.aiConversationsLastMessage,
-    i13.aiMessagesConversationSeq,
+    i12.lyricsTranslationsLookup,
+    i13.pluginsRepoEntry,
+    i14.aiConversationsLastMessage,
+    i14.aiMessagesConversationSeq,
   ];
   @override
   i0.StreamQueryUpdateRules get streamUpdateRules =>
@@ -220,6 +228,43 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
         ),
         i0.WritePropagation(
           on: i0.TableUpdateQuery.onTableName(
+            'tracks',
+            limitUpdateKind: i0.UpdateKind.insert,
+          ),
+          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+        ),
+        i0.WritePropagation(
+          on: i0.TableUpdateQuery.onTableName(
+            'tracks',
+            limitUpdateKind: i0.UpdateKind.update,
+          ),
+          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+        ),
+        i0.WritePropagation(
+          on: i0.TableUpdateQuery.onTableName(
+            'playlists',
+            limitUpdateKind: i0.UpdateKind.delete,
+          ),
+          result: [
+            i0.TableUpdate('playlist_entries', kind: i0.UpdateKind.delete),
+          ],
+        ),
+        i0.WritePropagation(
+          on: i0.TableUpdateQuery.onTableName(
+            'playlist_entries',
+            limitUpdateKind: i0.UpdateKind.insert,
+          ),
+          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+        ),
+        i0.WritePropagation(
+          on: i0.TableUpdateQuery.onTableName(
+            'playlist_entries',
+            limitUpdateKind: i0.UpdateKind.update,
+          ),
+          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+        ),
+        i0.WritePropagation(
+          on: i0.TableUpdateQuery.onTableName(
             'playlists',
             limitUpdateKind: i0.UpdateKind.delete,
           ),
@@ -238,15 +283,6 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
             limitUpdateKind: i0.UpdateKind.update,
           ),
           result: [],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'playlists',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [
-            i0.TableUpdate('playlist_entries', kind: i0.UpdateKind.delete),
-          ],
         ),
         i0.WritePropagation(
           on: i0.TableUpdateQuery.onTableName(
@@ -289,38 +325,38 @@ class $AppDatabaseManager {
       i2.$$ExcludedFoldersTableTableManager(_db, _db.excludedFolders);
   i5.$TrackSearchTableManager get trackSearch =>
       i5.$TrackSearchTableManager(_db, _db.trackSearch);
-  i6.$$PlaylistsTableTableManager get playlists =>
-      i6.$$PlaylistsTableTableManager(_db, _db.playlists);
-  i7.$$CustomCoversTableTableManager get customCovers =>
-      i7.$$CustomCoversTableTableManager(_db, _db.customCovers);
-  i7.$$CoverColorsTableTableManager get coverColors =>
-      i7.$$CoverColorsTableTableManager(_db, _db.coverColors);
-  i6.$$PlaylistEntriesTableTableManager get playlistEntries =>
-      i6.$$PlaylistEntriesTableTableManager(_db, _db.playlistEntries);
-  i6.$$SavedItemsTableTableManager get savedItems =>
-      i6.$$SavedItemsTableTableManager(_db, _db.savedItems);
-  i9.$$ExtensionSchemaTableTableManager get extensionSchema =>
-      i9.$$ExtensionSchemaTableTableManager(_db, _db.extensionSchema);
-  i10.$$TrackLyricsChoicesTableTableManager get trackLyricsChoices =>
-      i10.$$TrackLyricsChoicesTableTableManager(_db, _db.trackLyricsChoices);
-  i10.$$LyricsPinsTableTableManager get lyricsPins =>
-      i10.$$LyricsPinsTableTableManager(_db, _db.lyricsPins);
-  i10.$$LyricsRejectsTableTableManager get lyricsRejects =>
-      i10.$$LyricsRejectsTableTableManager(_db, _db.lyricsRejects);
-  i10.$$OnlineLyricsTableTableManager get onlineLyrics =>
-      i10.$$OnlineLyricsTableTableManager(_db, _db.onlineLyrics);
-  i11.$$LyricsTranslationsTableTableManager get lyricsTranslations =>
-      i11.$$LyricsTranslationsTableTableManager(_db, _db.lyricsTranslations);
-  i11.$$TrackTranslationPrefsTableTableManager get trackTranslationPrefs => i11
+  i7.$$PlaylistsTableTableManager get playlists =>
+      i7.$$PlaylistsTableTableManager(_db, _db.playlists);
+  i7.$$PlaylistEntriesTableTableManager get playlistEntries =>
+      i7.$$PlaylistEntriesTableTableManager(_db, _db.playlistEntries);
+  i7.$$SavedItemsTableTableManager get savedItems =>
+      i7.$$SavedItemsTableTableManager(_db, _db.savedItems);
+  i8.$$CustomCoversTableTableManager get customCovers =>
+      i8.$$CustomCoversTableTableManager(_db, _db.customCovers);
+  i8.$$CoverColorsTableTableManager get coverColors =>
+      i8.$$CoverColorsTableTableManager(_db, _db.coverColors);
+  i10.$$ExtensionSchemaTableTableManager get extensionSchema =>
+      i10.$$ExtensionSchemaTableTableManager(_db, _db.extensionSchema);
+  i11.$$TrackLyricsChoicesTableTableManager get trackLyricsChoices =>
+      i11.$$TrackLyricsChoicesTableTableManager(_db, _db.trackLyricsChoices);
+  i11.$$LyricsPinsTableTableManager get lyricsPins =>
+      i11.$$LyricsPinsTableTableManager(_db, _db.lyricsPins);
+  i11.$$LyricsRejectsTableTableManager get lyricsRejects =>
+      i11.$$LyricsRejectsTableTableManager(_db, _db.lyricsRejects);
+  i11.$$OnlineLyricsTableTableManager get onlineLyrics =>
+      i11.$$OnlineLyricsTableTableManager(_db, _db.onlineLyrics);
+  i12.$$LyricsTranslationsTableTableManager get lyricsTranslations =>
+      i12.$$LyricsTranslationsTableTableManager(_db, _db.lyricsTranslations);
+  i12.$$TrackTranslationPrefsTableTableManager get trackTranslationPrefs => i12
       .$$TrackTranslationPrefsTableTableManager(_db, _db.trackTranslationPrefs);
-  i12.$$PluginReposTableTableManager get pluginRepos =>
-      i12.$$PluginReposTableTableManager(_db, _db.pluginRepos);
-  i12.$$PluginsTableTableManager get plugins =>
-      i12.$$PluginsTableTableManager(_db, _db.plugins);
-  i12.$$PluginDataTableTableManager get pluginData =>
-      i12.$$PluginDataTableTableManager(_db, _db.pluginData);
-  i13.$$AiConversationsTableTableManager get aiConversations =>
-      i13.$$AiConversationsTableTableManager(_db, _db.aiConversations);
-  i13.$$AiMessagesTableTableManager get aiMessages =>
-      i13.$$AiMessagesTableTableManager(_db, _db.aiMessages);
+  i13.$$PluginReposTableTableManager get pluginRepos =>
+      i13.$$PluginReposTableTableManager(_db, _db.pluginRepos);
+  i13.$$PluginsTableTableManager get plugins =>
+      i13.$$PluginsTableTableManager(_db, _db.plugins);
+  i13.$$PluginDataTableTableManager get pluginData =>
+      i13.$$PluginDataTableTableManager(_db, _db.pluginData);
+  i14.$$AiConversationsTableTableManager get aiConversations =>
+      i14.$$AiConversationsTableTableManager(_db, _db.aiConversations);
+  i14.$$AiMessagesTableTableManager get aiMessages =>
+      i14.$$AiMessagesTableTableManager(_db, _db.aiMessages);
 }

@@ -24,7 +24,7 @@ Future<void> _hideTracks(
   int sourceId,
   int now,
 ) => db.customStatement(
-  "UPDATE tracks SET status = '${TrackStatus.hidden}', updated_at = ? "
+  "UPDATE tracks SET status = '${TrackStatus.hidden}', lib = 0, updated_at = ? "
   "WHERE source_id = ? AND status IN ('${TrackStatus.present}', '${TrackStatus.missing}')",
   [now, sourceId],
 );
@@ -60,7 +60,7 @@ Future<void> _unhide(
   final notExcluded =
       ' AND NOT ${liveExclusionCovers('tracks.source_id', 'tracks.locator')}';
   await db.customStatement(
-    "UPDATE tracks SET status = '${TrackStatus.missing}', missing_since = ?, "
+    "UPDATE tracks SET status = '${TrackStatus.missing}', lib = 0, missing_since = ?, "
     "updated_at = ? WHERE source_id = ? AND status = '${TrackStatus.hidden}'$extra$notExcluded",
     [
       now,

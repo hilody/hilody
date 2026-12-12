@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sqlite3/common.dart' show CommonDatabase;
 
 import 'app_database.drift.dart';
@@ -69,6 +70,7 @@ void configureConnection(CommonDatabase db) {
   ],
   include: {
     'tables/custom_cover_triggers.drift',
+    'tables/library_membership_triggers.drift',
     'tables/library_track_search.drift',
     'tables/playback_stats.drift',
   },
@@ -80,6 +82,37 @@ class AppDatabase extends $AppDatabase {
     : _isReferenceDatabase = isReference;
 
   final bool _isReferenceDatabase;
+
+  /// The rules as drift generated them; a test compares them with
+  /// [streamUpdateRules].
+  @visibleForTesting
+  StreamQueryUpdateRules get generatedStreamUpdateRules =>
+      super.streamUpdateRules;
+
+  /// The generated rules minus "a write to `playlist_entries` updates
+  /// `tracks`". drift derives that rule from the two membership triggers
+  /// without reading their `WHEN`, so every heart of a local song, reorder,
+  /// removal and saved-queue write would reload every `tracks` reader. The
+  /// writers that really change a `tracks` row (an online song entering a
+  /// user playlist) notify it themselves: `notifyLibraryEntry`. Computed once:
+  /// drift reads this getter on every notification.
+  @override
+  late final StreamQueryUpdateRules streamUpdateRules = _withoutEntryRules();
+
+  StreamQueryUpdateRules _withoutEntryRules() {
+    const entryWrites = [
+      TableUpdate('playlist_entries', kind: UpdateKind.insert),
+      TableUpdate('playlist_entries', kind: UpdateKind.update),
+    ];
+    return StreamQueryUpdateRules([
+      for (final rule in generatedStreamUpdateRules.rules)
+        if (!(rule is WritePropagation &&
+            rule.result.isNotEmpty &&
+            rule.result.every((u) => u.table == 'tracks') &&
+            entryWrites.any(rule.on.matches)))
+          rule,
+    ]);
+  }
 
   /// Opens (or creates) the database file on a background isolate, so queries
   /// and scanner writes never block UI frames. [configureConnection] runs

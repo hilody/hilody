@@ -233,8 +233,8 @@ Future<List<ArtistSummary>> artistSummariesFor(
   ArtistRole role = ArtistRole.artist,
   List<String>? onlyKeys,
 }) {
-  // A short key list drives the query: hide the status index, as the album
-  // key lists do.
+  // A short key list drives the query: hide the visible-track index, as the
+  // album key lists do.
   final where = visibleScopeWhere(scope, albumKeyList: onlyKeys != null);
   addScope(where, scope);
   // Fixed identifiers from the enum (never input).
