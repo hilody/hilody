@@ -130,7 +130,7 @@ class SeekBarAllPluginsSheet extends ConsumerWidget {
           ref.read(seekStyleChoiceProvider.notifier).set(PluginSeekStyle(id));
         }
       },
-      onLongPress: () => onTune(plugin, listSheet: context),
+      onLongPress: option.onLongPress,
     );
   }
 }

@@ -95,7 +95,42 @@ void main() {
         const KSquiggleLook(),
       );
     });
+  });
 
+  group('strandsLookOf', () {
+    test('defaults, height -> perStrand, fallback music -> drift, pinch', () {
+      expect(
+        strandsLookOf(StrandsSeekOptions.defaults, _appPaint, null),
+        const KStrandsLook(),
+      );
+      expect(
+        strandsLookOf(
+          const StrandsSeekOptions(
+            count: StrandsCount.three,
+            amplitude: SquiggleAmplitude.high,
+            motion: SquiggleMotion.music,
+            thumb: SeekThumb.dot,
+          ),
+          const SeekPaint(mode: SeekPaintMode.height),
+          null,
+          asFallback: true,
+          pinch: true,
+          glowSigma: 5,
+        ),
+        const KStrandsLook(
+          count: KStrandsCount.three,
+          amplitude: KStrandsAmplitude.high,
+          motion: KSquiggleMotion.drift,
+          thumb: KSeekThumb.dot,
+          pinch: true,
+          fill: KStrandsFill.perStrand,
+          glowSigma: 5,
+        ),
+      );
+    });
+  });
+
+  group('squiggleLookOf options', () {
     test('every option value maps to the look value of its name', () {
       for (final a in SquiggleAmplitude.values) {
         expect(

@@ -72,26 +72,8 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
       );
     case 'strands':
       f.noUnknownKeys(raw, _strandsKeys, _path);
-      final rawCount = raw['count'];
-      final int count;
-      if (rawCount == null) {
-        count = 4;
-      } else if (rawCount is int && rawCount >= 2 && rawCount <= 4) {
-        count = rawCount;
-      } else {
-        count = f.refuse('$_path.count', 4);
-      }
-      final rawPinch = raw['pinch'];
-      final bool pinch;
-      if (rawPinch == null) {
-        pinch = false;
-      } else if (rawPinch is bool) {
-        pinch = rawPinch;
-      } else {
-        pinch = f.refuse('$_path.pinch', false);
-      }
       return StrandsTrack(
-        count: count,
+        count: f.integer(raw, 'count', _path, lo: 2, hi: 4, fallback: 4),
         amplitude: f.pick(
           raw,
           'amplitude',
@@ -107,7 +89,7 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
           SquigMotion.music,
         ),
         thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
-        pinch: pinch,
+        pinch: f.flag(raw, 'pinch', _path),
         color: f.pick(
           raw,
           'color',

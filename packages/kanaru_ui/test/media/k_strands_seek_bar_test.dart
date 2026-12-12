@@ -93,6 +93,28 @@ void main() {
       expect(env[40], greaterThan(0.8));
       expect(env[75], closeTo(0.0, 1e-6));
     });
+
+    test('strandsResampleEnvelope guards steps <= 0 without throwing', () {
+      final levels = Uint8List.fromList([100, 200]);
+      expect(
+        strandsResampleEnvelope(
+          levels: levels,
+          steps: 0,
+          durationUs: 1000,
+          levelsDurationUs: 1000,
+        ),
+        isEmpty,
+      );
+      expect(
+        strandsResampleEnvelope(
+          levels: levels,
+          steps: -5,
+          durationUs: 1000,
+          levelsDurationUs: 1000,
+        ),
+        isEmpty,
+      );
+    });
   });
 
   group('widget & clock', () {

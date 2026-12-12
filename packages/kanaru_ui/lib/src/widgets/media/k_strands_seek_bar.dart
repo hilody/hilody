@@ -174,6 +174,8 @@ class _KStrandsSeekBarState extends State<KStrandsSeekBar> {
   Uint8List? _contrastLevels() {
     final levels = widget.levels;
     if (widget.look.motion != KSquiggleMotion.music || levels == null) {
+      _source = null;
+      _contrast = null;
       return null;
     }
     if (!identical(levels, _source)) {

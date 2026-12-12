@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncError, AsyncValue;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
+import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -33,9 +34,9 @@ Future<SettingsHarness> _pump(
 List<KSeekStyleCard> _cards(WidgetTester tester) =>
     tester.widgetList<KSeekStyleCard>(find.byType(KSeekStyleCard)).toList();
 
-/// Titles of the plugin cards (every card after the six built-in ones).
+/// Titles of the plugin cards (every card after the built-in ones).
 List<String> _pluginTitles(WidgetTester tester) => [
-  for (final c in _cards(tester).skip(6)) c.title,
+  for (final c in _cards(tester).skip(SeekBarStyle.values.length)) c.title,
 ];
 
 Finder _allRow(int n) => find.text('All styles from plugins ($n)');
@@ -53,7 +54,7 @@ void main() {
       expect(find.text('Built-in'), findsOneWidget);
       expect(find.text('From plugins'), findsOneWidget);
       expect(find.text('No seek bar styles from plugins yet.'), findsOneWidget);
-      expect(_cards(tester), hasLength(6));
+      expect(_cards(tester), hasLength(SeekBarStyle.values.length));
       expect(find.text('Open the plugin store'), findsOneWidget);
     });
 
@@ -109,7 +110,10 @@ void main() {
       final titles = _pluginTitles(tester);
       expect(titles, hasLength(6));
       expect(titles.first, last.name);
-      expect(_cards(tester).skip(6).first.selected, isTrue);
+      expect(
+        _cards(tester).skip(SeekBarStyle.values.length).first.selected,
+        isTrue,
+      );
       expect(_cards(tester).where((c) => c.selected), hasLength(1));
     });
 
@@ -128,7 +132,10 @@ void main() {
         list[0].name,
         second.name,
       ]);
-      expect(_cards(tester).skip(6).elementAt(1).selected, isTrue);
+      expect(
+        _cards(tester).skip(SeekBarStyle.values.length).elementAt(1).selected,
+        isTrue,
+      );
     });
   });
 
@@ -160,6 +167,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Customise · Neon'), findsOneWidget);
     });
+
+    testWidgets(
+      'a long-press on an unselected plugin card opens its sheet without selecting it',
+      (tester) async {
+        final h = await _pump(
+          tester,
+          FakeInstalledSeekStyles([sampleStyle('neon')]),
+        );
+        await tester.longPress(find.text('Neon'));
+        await tester.pumpAndSettle();
+        expect(find.text('Customise · Neon'), findsOneWidget);
+        expect(h.store.read('playback.seek_bar_style'), isNull);
+      },
+    );
   });
 
   group('the full list sheet', () {
@@ -179,7 +200,7 @@ void main() {
       expect(find.text('Styles from plugins (24)'), findsOneWidget);
       expect(
         find.text(
-          'Tap to use now. Tap the style in use again to customise it.',
+          'Tap to use now. Tap the style in use again or long-press any style to customise it.',
         ),
         findsOneWidget,
       );
@@ -187,7 +208,7 @@ void main() {
       final built = tester
           .widgetList<KSeekStyleCard>(find.byType(KSeekStyleCard))
           .length;
-      expect(built, lessThan(6 + 6 + 24));
+      expect(built, lessThan(SeekBarStyle.values.length + 6 + 24));
       expect(find.byType(KSeekStyleCard).evaluate().length, built);
       final first = InstalledSeekStyles(_all()).list.first;
       await tester.tap(find.text(first.name).last);
@@ -326,7 +347,7 @@ void main() {
       expect(find.text('No seek bar styles from plugins yet.'), findsNothing);
       expect(find.text('Open the plugin store'), findsNothing);
       // The built-in cards still work.
-      expect(_cards(tester), hasLength(6));
+      expect(_cards(tester), hasLength(SeekBarStyle.values.length));
     },
   );
 }

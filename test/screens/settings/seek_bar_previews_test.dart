@@ -35,7 +35,11 @@ void main() {
     });
   }
 
-  for (final style in [SeekBarStyle.squiggle, SeekBarStyle.flat]) {
+  for (final style in [
+    SeekBarStyle.squiggle,
+    SeekBarStyle.strands,
+    SeekBarStyle.flat,
+  ]) {
     testWidgets('a playing ${style.name} preview stands still when covered or '
         'under reduced motion', (tester) async {
       for (final (covered, reduce) in [(true, false), (false, true)]) {
@@ -99,6 +103,11 @@ void main() {
               .widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar))
               .look
               .colors,
+        SeekBarStyle.strands =>
+          tester
+              .widget<KStrandsSeekBar>(find.byType(KStrandsSeekBar))
+              .look
+              .colors,
         _ =>
           tester
               .widget<KWaveformSeekBar>(find.byType(KWaveformSeekBar))
@@ -133,6 +142,11 @@ void main() {
           children: [
             SeekStylePreview(
               style: SeekBarStyle.squiggle,
+              playing: true,
+              animate: animate,
+            ),
+            SeekStylePreview(
+              style: SeekBarStyle.strands,
               playing: true,
               animate: animate,
             ),

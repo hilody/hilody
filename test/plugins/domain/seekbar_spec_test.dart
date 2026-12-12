@@ -87,6 +87,14 @@ void main() {
         block((b) => b['track'] = {'kind': 'strands', 'pinch': 'yes'}),
         'seekbar.track.pinch',
       ),
+      'strands count null': (
+        block((b) => b['track'] = {'kind': 'strands', 'count': null}),
+        'seekbar.track.count',
+      ),
+      'strands pinch null': (
+        block((b) => b['track'] = {'kind': 'strands', 'pinch': null}),
+        'seekbar.track.pinch',
+      ),
       'strands bad color': (
         block((b) => b['track'] = {'kind': 'strands', 'color': 'height'}),
         'seekbar.track.color',

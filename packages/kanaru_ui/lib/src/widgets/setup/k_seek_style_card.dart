@@ -59,6 +59,10 @@ class KSeekStyleCard extends StatefulWidget {
          customisable || !unreadable,
          'the plain look has no unreadable state: it belongs to the seek '
          'style look',
+       ),
+       assert(
+         customisable || onLongPress == null,
+         'only customisable cards open customisation on long press',
        );
 
   final Widget preview;
@@ -188,6 +192,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                           ? null
                           : () {
                               setState(() => _pressed = false);
+                              Feedback.forLongPress(context);
                               widget.onLongPress!();
                             },
                       child: DecoratedBox(
