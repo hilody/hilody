@@ -271,7 +271,7 @@ void main() {
       ) async {
         final handle = tester.ensureSemantics();
         final host = await open(tester, _network);
-        Matcher button(String label, String hint) => isSemantics(
+        Matcher button(String label, [String? hint]) => isSemantics(
           label: label,
           isButton: true,
           hasTapAction: true,
@@ -279,10 +279,7 @@ void main() {
         );
         expect(
           tester.getSemantics(block),
-          button(
-            'Lyrics · Network error while searching. Try again',
-            'Try again',
-          ),
+          button('Lyrics · Network error while searching. Try again'),
         );
         host.play(1, const LyricsSearching(1));
         await tester.pump();
@@ -290,7 +287,8 @@ void main() {
           tester.getSemantics(block),
           button('Lyrics · Searching for lyrics…', 'Open the lyrics screen'),
         );
-        // The action is in the name too: iOS ignores the tap hint.
+        // The action is in the name, not in the hint: iOS ignores the hint,
+        // and Android would read it twice.
         host.play(1, LyricsShown(plainLyrics(3)));
         await tester.pump();
         expect(
@@ -300,7 +298,6 @@ void main() {
             name == 'card'
                 ? 'Lyrics · LRC file. Show all'
                 : 'Lyrics · Lyrics don’t follow the song. Show all',
-            'Show all',
           ),
         );
         handle.dispose();

@@ -14,6 +14,9 @@ import 'package:kanaru/src/ai/state/chat_view/composer_draft.dart';
 import 'package:kanaru/src/ai/ui/history_page.dart';
 import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
 import 'package:kanaru/src/ai/ui/chat_surface.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/now_playing.dart';
+import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
 import 'package:kanaru/src/playback/state/player_ready.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/screens_extension.dart';
@@ -97,6 +100,7 @@ Future<(ProviderContainer, FakeChatSession)> _pumpApp(
   required double width,
   MemorySettingsStore? settings,
   List<KanaruExtension>? extensions,
+  NowPlaying nowPlaying = NowPlaying.none,
 }) async {
   final session = FakeChatSession();
   final container = await pumpKanaruApp(
@@ -104,6 +108,7 @@ Future<(ProviderContainer, FakeChatSession)> _pumpApp(
     extensions: extensions ?? [const NavFixture(), const AiExtension()],
     width: width,
     settings: settings,
+    nowPlaying: nowPlaying,
     overrides: [
       ...chatUiOverrides(session: session),
       chatHostOverride,
@@ -606,6 +611,36 @@ void main() {
       expect(container.read(rightPanelProvider), RightPanelKind.chat);
       expect(find.byType(ChatPageMobile), findsNothing);
       expect(find.byType(ChatSurface), findsOneWidget);
+    });
+
+    testWidgets('widening with /chat over Now Playing opens the panel too', (
+      tester,
+    ) async {
+      final (container, _) = await _pumpApp(
+        tester,
+        width: 400,
+        extensions: [const ScreensExtension(), const AiExtension()],
+        nowPlaying: const NowPlaying(
+          entryId: 1,
+          trackId: TrackId(1),
+          index: 0,
+          length: 1,
+        ),
+      );
+      final router = container.read(routerProvider);
+      unawaited(router.push(nowPlayingPath));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      openChatPage(router);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(_stack(container).reversed.take(2), ['/chat', nowPlayingPath]);
+      await _resize(tester, 1280);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_stack(container), isNot(contains('/chat')));
+      expect(_stack(container), isNot(contains(nowPlayingPath)));
+      expect(container.read(rightPanelProvider), RightPanelKind.chat);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('the draft and the open conversation cross the hand-over', (

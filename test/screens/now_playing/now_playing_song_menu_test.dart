@@ -553,5 +553,37 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 1));
     });
+
+    testWidgets('an emptied queue with the info open closes both', (
+      tester,
+    ) async {
+      final host = await pumpWithFormat(tester);
+      await openInfo(tester, host);
+      await host.run(tester, host.h.c.clearQueue);
+      await settleIo(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(host.router!.canPop(), isFalse);
+      expect(find.text('home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('widening while the page is on its way out keeps the app', (
+      tester,
+    ) async {
+      final host = await pumpWithFormat(tester);
+      host.router!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      tester.view.physicalSize = const Size(1300, 900);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(find.text('home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
   });
 }

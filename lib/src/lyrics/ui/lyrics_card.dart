@@ -69,7 +69,10 @@ class _LyricsCardState extends ConsumerState<LyricsCard> {
       button: button,
       enabled: button ? onTap != null : null,
       label: label,
-      onTapHint: onTap == null ? null : state.action ?? l10n.lyricsCardOpenHint,
+      // An action is already in the name.
+      onTapHint: onTap == null || state.action != null
+          ? null
+          : l10n.lyricsCardOpenHint,
       excludeSemantics: true,
       onTap: onTap,
       child: Material(

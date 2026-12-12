@@ -203,10 +203,10 @@ void main() {
         strength: strength,
         drawn: true,
       );
-      // Small steps that change nothing, then the one that hides primary.
-      set(0);
-      set(0.5);
+      // A small step that changes nothing, then the one that hides primary.
+      set(0.05);
       await tester.pump();
+      expect(probe.accent, scheme.primary);
       set(1);
       await tester.pump();
       expect(probe.accent, scheme.onSurface);

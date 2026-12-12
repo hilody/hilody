@@ -93,6 +93,9 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
       if (toDesktopPanel) {
         ref.read(nowPlayingPanelProvider.notifier).open();
       }
+      // Already popped (system Back) and only sliding out: nothing to leave,
+      // and clearing down to a route that is gone would pop the shell too.
+      if (ModalRoute.of(context)?.isActive != true) return;
       _pop(closeRoutesAbove: true);
     });
   }

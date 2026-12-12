@@ -71,7 +71,8 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
       // The sung line is left out: it would be read again at every change.
       // (synced lyrics have no state words: the label is the title alone).
       semanticLabel: lyricStateLabel(l10n, state),
-      semanticHint: state.action ?? l10n.lyricsCardOpenHint,
+      // The action is already in the name.
+      semanticHint: state.action == null ? l10n.lyricsCardOpenHint : null,
       child: SizedBox(
         height: height,
         width: double.infinity,
