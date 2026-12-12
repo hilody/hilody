@@ -77,6 +77,14 @@ void main() {
     expect(cost.hasListener, isFalse, reason: 'nothing reads it before');
     container.read(onlineRemotePlaybackProvider);
     expect(cost.hasListener, isTrue, reason: 'the proxy listens to it');
+    final impl =
+        container.read(onlineRemotePlaybackProvider) as OnlineRemotePlayback;
+    expect(impl.wake, isNotNull);
+    expect(
+      impl.playthroughs.wake,
+      same(impl.wake),
+      reason: 'the registry must get the wake, or no body ever wakes',
+    );
     container.dispose();
     expect(cost.hasListener, isFalse, reason: 'the proxy let go of it');
     expect(cost.disposeCalls, 0, reason: 'its own provider owns it');

@@ -201,12 +201,10 @@ void main() {
     await songOpen();
     final held = Completer<SegmentRead>();
     forever[1] = () => cutStatus(503);
-    final seen = <int>[];
     final results = await run(
       [slot(1), slot(1)],
       ups: [2],
       atStep: (at) async {
-        seen.add(triesOf(1).length);
         if (at >= 1.9 && at < 1.95) {
           // Before the event at 2 s: the fetch both woken bodies ask for
           // stays in flight until the test lets it end.

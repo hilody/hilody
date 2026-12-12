@@ -17,7 +17,9 @@ final _log = Logger('online.proxy');
 /// One up buys one extra try, at most [ProxyLimits.wakeTries] per incident,
 /// and only inside a wait longer than [ProxyLimits.wakeMinWait]. A wait ended
 /// early keeps its old due time: if the extra try fails, the next wait is
-/// only the rest of the old one, so no later try moves.
+/// only the rest of the old one, so no later try moves. The one exception is
+/// an extra try that hangs: it runs past the old due time and the next try
+/// starts after it ends.
 class ReconnectWait {
   ReconnectWait({
     required this.limits,
@@ -55,7 +57,10 @@ class ReconnectWait {
       return d;
     }
     final rest = due.difference(clock.now());
-    return rest.isNegative ? Duration.zero : rest;
+    if (rest.isNegative) return Duration.zero;
+    // A clock that stepped back must not stretch the wait past its step.
+    final step = limits.reconnectWait(_attempt);
+    return rest > step ? step : rest;
   }
 
   /// Waits the planned time, or [left] when that is shorter. True when an
@@ -104,7 +109,7 @@ class ReconnectWait {
     return true;
   }
 
-  /// Bytes went out or the reload worked: the next trouble is a new incident.
+  /// Bytes went out: the next trouble is a new incident.
   void reset() {
     _attempt = 0;
     _due = null;

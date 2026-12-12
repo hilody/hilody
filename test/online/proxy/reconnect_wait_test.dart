@@ -189,4 +189,50 @@ void main() {
     expect(r.times, [0, 0.5, 1.5, 3.5]);
     expect(r.extras, 0);
   });
+
+  test('a clock that steps back does not stretch the next wait', () async {
+    final clock = ManualOpenClock();
+    final cost = ScriptedCost(sync: true);
+    final wake = NetworkWake(cost);
+    addTearDown(wake.close);
+    final w = ReconnectWait(limits: waitLimits, clock: clock, wake: wake);
+    for (final s in [0.5, 1.0]) {
+      final f = w.wait(const Duration(minutes: 1));
+      clock.advance(secs(s));
+      await f;
+    }
+    final woken = w.wait(const Duration(minutes: 1));
+    await pumpEventQueue();
+    cost.emit(waitUp);
+    expect(await woken, isTrue);
+    // The system clock is corrected 30 s back while the extra try runs.
+    clock.advance(-const Duration(seconds: 30));
+    var ended = false;
+    final next = w.wait(const Duration(minutes: 5)).then((_) => ended = true);
+    clock.advance(secs(2));
+    await next;
+    expect(ended, isTrue, reason: 'at most the 2 s step, not 32 s');
+  });
+
+  test('reset clears the old due time', () async {
+    final clock = ManualOpenClock();
+    final cost = ScriptedCost(sync: true);
+    final wake = NetworkWake(cost);
+    addTearDown(wake.close);
+    final w = ReconnectWait(limits: waitLimits, clock: clock, wake: wake);
+    for (final s in [0.5, 1.0]) {
+      final f = w.wait(const Duration(minutes: 1));
+      clock.advance(secs(s));
+      await f;
+    }
+    final woken = w.wait(const Duration(minutes: 1));
+    await pumpEventQueue();
+    cost.emit(waitUp);
+    expect(await woken, isTrue);
+    // The extra try made progress: a new incident starts with 0.5 s.
+    w.reset();
+    final next = w.wait(const Duration(minutes: 1));
+    clock.advance(secs(0.5));
+    await next;
+  });
 }

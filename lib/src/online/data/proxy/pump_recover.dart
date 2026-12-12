@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:logging/logging.dart';
 
 import '../../../playback/domain/remote_playback.dart';
@@ -69,6 +67,8 @@ class PumpRecover {
       if (gone()) return false;
       switch (a) {
         case AttemptDone():
+          // A try that worked ends the extra-try mark, for both bodies.
+          _extraTry = false;
           return true;
         case AttemptOver():
           return false;

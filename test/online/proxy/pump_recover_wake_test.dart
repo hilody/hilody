@@ -198,6 +198,34 @@ void main() {
     },
   );
 
+  test('a successful extra try ends the mark for the next slot', () async {
+    // One recover object serves many slots (the HLS body): the extra try
+    // worked, so a failure a while later is an ordinary one.
+    await drive(
+      (i, _) {
+        if (i < 3) return Setback(unreachable(), gen: 1, transient: true);
+        return const AttemptDone();
+      },
+      ups: [2],
+      total: const Duration(milliseconds: 2500),
+    );
+    w.manual.advance(const Duration(milliseconds: 1100));
+    // The next slot: a plain 503 ends the run of unreachable tries (unless
+    // the stale mark skips it), then an unreachable try follows at once, the
+    // old due time being past.
+    var n = 0;
+    unawaited(
+      recover.run(() async {
+        return n++ == 0
+            ? Setback(http(503), gen: 1, transient: true)
+            : Setback(unreachable(), gen: 1, transient: true);
+      }),
+    );
+    await pumpEventQueue();
+    expect(n, greaterThan(1));
+    expect(p.startLost, isFalse, reason: 'the stale mark skipped the 503');
+  });
+
   test('stop ends a sleeping wait and leaves no listener', () async {
     bool? result;
     unawaited(

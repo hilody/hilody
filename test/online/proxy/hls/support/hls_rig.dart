@@ -61,11 +61,7 @@ class HlsRig {
     NetworkCost? cost,
   }) async {
     final up = await HlsUpstream.start();
-    final w = await ProxyWorld.start(
-      limits: limits,
-      clock: clock,
-      cost: cost,
-    );
+    final w = await ProxyWorld.start(limits: limits, clock: clock, cost: cost);
     final rig = HlsRig._(w, up);
     up.text('/media.m3u8', mediaText(segments: segments));
     up.put('/init.mp4', buildInit());

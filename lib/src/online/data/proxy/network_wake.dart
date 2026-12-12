@@ -11,7 +11,7 @@ import '../../../platform/domain/network_cost.dart';
 /// the proxy behaves as it did before this existed.
 class NetworkWake {
   NetworkWake(NetworkCost cost) {
-    _sub = cost.changes.listen(_onLevel, onError: (Object _) {}, onDone: () {});
+    _sub = cost.changes.listen(_onLevel, onError: (Object _) {});
   }
 
   late final StreamSubscription<NetworkCostLevel> _sub;
