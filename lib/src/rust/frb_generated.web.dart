@@ -172,6 +172,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<CoverResultDto> dco_decode_list_cover_result_dto(dynamic raw);
 
   @protected
+  List<String?> dco_decode_list_opt_String(dynamic raw);
+
+  @protected
   List<PluginSourceFile> dco_decode_list_plugin_source_file(dynamic raw);
 
   @protected
@@ -474,6 +477,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<CoverResultDto> sse_decode_list_cover_result_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<String?> sse_decode_list_opt_String(SseDeserializer deserializer);
 
   @protected
   List<PluginSourceFile> sse_decode_list_plugin_source_file(
@@ -880,6 +886,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<CoverResultDto> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_opt_String(List<String?> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_plugin_source_file(
