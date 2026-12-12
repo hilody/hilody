@@ -87,8 +87,9 @@ class Playthrough {
   StreamRefresh? refresh;
 
   /// An HLS stream: its flat layout and the segments served from it. Set
-  /// together by the open, for the life of the playthrough; [format] is
-  /// `mov` and [total] the layout's.
+  /// by the open; a refresh replaces [hls] whole (new links, same layout).
+  /// [segments] stays for the life of the playthrough; [format] is `mov` and
+  /// [total] the layout's.
   HlsFlat? hls;
   SegmentStore? segments;
 

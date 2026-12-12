@@ -188,28 +188,35 @@ void main() {
     });
 
     for (final variant in ['the reload fails', 'the layout changed']) {
-      test('$variant: the song plays to its end on the old links', () async {
-        await start(
-          dirs: const ['/g2', '/g3'],
-          moved: variant == 'the reload fails' ? _segments : _segments - 1,
-          expiry: true,
-        );
-        rig.serveGeneration('/g3', segments: _segments);
-        if (variant == 'the reload fails') {
-          rig.up.answer('/g2/media.m3u8', 404);
-        }
-        await opened();
-        clock.advance(const Duration(minutes: 9));
-        // Segment 5 is refused by its old link: the reactive refresh still
-        // has its whole cap after the background one failed.
-        forbidden([5]);
-        final r = await body(2, 5);
-        expect(r.cut, isFalse);
-        expect(r.bytes, expected(2, 5));
-        expect(rig.w.failureOf(u), isNull);
-        expect(rig.freshRuns, 2);
-        expect(rig.up.hits('/g3/seg/5.m4s'), 1);
-      });
+      test(
+        '$variant: the song goes on over the old links, a later 403 still refreshes',
+        () async {
+          await start(
+            dirs: const ['/g2', '/g3'],
+            moved: variant == 'the reload fails' ? _segments : _segments - 1,
+            expiry: true,
+          );
+          rig.serveGeneration('/g3', segments: _segments);
+          if (variant == 'the reload fails') {
+            rig.up.answer('/g2/media.m3u8', 404);
+          }
+          await opened();
+          clock.advance(const Duration(minutes: 9));
+          // Segment 5 is refused by its old link: a reactive refresh still
+          // runs after the background one failed.
+          forbidden([5]);
+          final r = await body(2, 5);
+          expect(r.cut, isFalse);
+          expect(r.bytes, expected(2, 5));
+          expect(rig.w.failureOf(u), isNull);
+          expect(rig.freshRuns, 2);
+          expect(rig.up.hits('/g3/seg/5.m4s'), 1);
+          for (final k in [2, 3, 4]) {
+            expect(rig.up.hits('/seg/$k.m4s'), 1, reason: 'old link of $k');
+            expect(rig.up.hits('/g2/seg/$k.m4s'), 0);
+          }
+        },
+      );
     }
   });
 

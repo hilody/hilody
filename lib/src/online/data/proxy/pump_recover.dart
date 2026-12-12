@@ -113,7 +113,13 @@ class PumpRecover {
       p.noteSetback();
     }
     if (s.spent) {
-      final last = _lastTransient;
+      // A spent request budget makes the failing try itself meaningless ("no
+      // request left"): the failure before it is the real one. A spent try
+      // that is a real retryable failure (the HLS body before the song is
+      // open) is itself the last one.
+      final last = classifySetback(s) == RecoverAction.retry
+          ? s.failure
+          : _lastTransient;
       return last != null
           ? fail(last, dead: false)
           : fail(s.failure, dead: !s.partial);

@@ -82,7 +82,17 @@ void main() {
       (k, {required cancel, takeRequest}) async {
         tries.add((k, clock.now()));
         for (var i = 0; i < perTry; i++) {
-          if (takeRequest != null && !takeRequest()) return cutStatus(503);
+          if (takeRequest != null && !takeRequest()) {
+            // As the real fetch answers a refused request.
+            return SegmentCut(
+              failureOfRefusal(
+                ProxyRefusal.badAnswer,
+                installId: rig.w.installId,
+                sourceName: 'Test',
+              ),
+              gen: p.answerGen,
+            );
+          }
           granted++;
         }
         final steps = script[k];
@@ -210,6 +220,27 @@ void main() {
       },
     );
 
+    SegmentCut offline() => SegmentCut(
+      plainFailure(RemoteFailureKind.offline, rig.w.installId, 'Test'),
+      gen: p.answerGen,
+    );
+
+    test('a 503 and then offline: the offline one is recorded', () async {
+      await open();
+      script[0] = [status(503), offline];
+      expect((await run(slots(0, 0))).cut, isTrue);
+      expect(rig.w.failureOf(u)!.kind, RemoteFailureKind.offline);
+      expect(triesOf(0), hasLength(2));
+    });
+
+    test('offline and then a 503: the 503 is recorded', () async {
+      await open();
+      script[0] = [offline, status(503)];
+      expect((await run(slots(0, 0))).cut, isTrue);
+      expect(rig.w.failureOf(u)!.code, 'http-503');
+      expect(triesOf(0), hasLength(2));
+    });
+
     test('a new body from byte 0 of a played song: two tries again', () async {
       await open();
       await songOpen();
@@ -282,8 +313,14 @@ void main() {
         perTry = 2;
         granted = 0;
         forever[1] = status(503);
+        final begun = clock.now();
         final first = await run(slots(1, 1));
         expect(first.cut, isTrue);
+        expect(
+          since(begun, clock.now()),
+          lessThan(const Duration(seconds: 39)),
+          reason: 'the budget, not the silence deadline, ended it',
+        );
         expect(granted, rig.w.limits.hlsBodyBudget(1));
         expect(rig.w.failureOf(u)!.code, 'http-503');
         expect(p.dead, isNull);

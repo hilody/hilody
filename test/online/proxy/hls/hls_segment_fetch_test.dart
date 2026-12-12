@@ -233,6 +233,22 @@ void main() {
   );
 
   test(
+    'a held segment ends at the head limit, not the demand budget',
+    () async {
+      final f = await fetcher(
+        const ProxyLimits(
+          chunkHeadDeadline: Duration(milliseconds: 300),
+          demandBudget: Duration(seconds: 30),
+        ),
+      );
+      up.holds['/seg/1.m4s'] = Completer<void>();
+      final took = Stopwatch()..start();
+      expect(codeOf(await f.fetch(1, cancel: CancelToken())), 'timeout');
+      expect(took.elapsed, lessThan(const Duration(seconds: 5)));
+    },
+  );
+
+  test(
     'a refetch of another length is bad-answer, then size-changed',
     () async {
       final f = await fetcher();
