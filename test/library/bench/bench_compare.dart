@@ -31,7 +31,7 @@ class Limit {
 /// user-playlist add of online songs (setting `in_library` is the feature)
 /// and the control statements.
 Limit? limitFor(String stmt) {
-  if (stmt == 'write.playlistAddRemote' || stmt.startsWith('control.')) {
+  if (stmt == 'write.playlistAddRemote' || stmt.contains('control.')) {
     return null;
   }
   if (stmt == 'write.scanInsert' || stmt == 'write.scanReread') {
@@ -262,32 +262,48 @@ List<Row> compare(Side before, Side after, {required bool sameShape}) {
   return rows;
 }
 
-/// How much the control statements moved between the two sides: the median of
-/// their best-round ratios, warm and cold. Null when there is none. A value
-/// outside 0.97-1.03 means the machine was not the same on both sides.
-({double? warm, double? cold, int count}) controlDrift(
+/// What the control statements of one part say about the machine.
+typedef Drift = ({double? warm, double? cold, int count});
+
+/// How much the control statements of each of [parts] moved between the two
+/// sides: the median of their best-round ratios, warm and cold. A part with
+/// no control has `count` 0. A value outside 0.97-1.03 means the machine was
+/// not the same on both sides.
+Map<String, Drift> controlDrift(
   List<Row> rows, {
   required bool sameShape,
+  required Set<String> parts,
 }) {
-  final warm = <double>[];
-  final cold = <double>[];
+  final warm = {for (final p in parts) p: <double>[]};
+  final cold = {for (final p in parts) p: <double>[]};
   for (final r in rows) {
     final id = r.key.split('@').first;
-    if (!id.startsWith('control.') || r.beforeWarm == null) continue;
-    // Two shapes: only the controls that do not depend on the local rows.
-    if (!sameShape && !id.startsWith('control.play')) continue;
-    if (r.beforeWarm! > 0) warm.add(r.afterWarm! / r.beforeWarm!);
+    final part = partOf(id);
+    if (!id.contains('control.') || r.beforeWarm == null) continue;
+    if (!warm.containsKey(part)) continue;
+    // Two shapes: the read controls that depend on the local rows are left out.
+    if (!sameShape && part == 'read' && !id.startsWith('control.play')) {
+      continue;
+    }
+    if (r.beforeWarm! > 0) warm[part]!.add(r.afterWarm! / r.beforeWarm!);
     if (r.beforeCold != null && r.beforeCold! > 0) {
-      cold.add(r.afterCold! / r.beforeCold!);
+      cold[part]!.add(r.afterCold! / r.beforeCold!);
     }
   }
-  return (
-    warm: warm.isEmpty ? null : median(warm),
-    cold: cold.isEmpty ? null : median(cold),
-    count: warm.length,
-  );
+  return {
+    for (final p in parts)
+      p: (
+        warm: warm[p]!.isEmpty ? null : median(warm[p]!),
+        cold: cold[p]!.isEmpty ? null : median(cold[p]!),
+        count: warm[p]!.length,
+      ),
+  };
 }
 
-/// Whether the controls say the machine differed between the sides.
-bool controlsMoved(({double? warm, double? cold, int count}) d) =>
-    [d.warm, d.cold].any((v) => v != null && (v < 0.97 || v > 1.03));
+/// Whether the controls say the machine differed between the sides, or a
+/// part has none (nothing then tells a slow baseline from a fast one).
+bool controlsMoved(Map<String, Drift> drift) => drift.values.any(
+  (d) =>
+      d.count == 0 ||
+      [d.warm, d.cold].any((v) => v != null && (v < 0.97 || v > 1.03)),
+);

@@ -22,14 +22,18 @@
 // part ended (`BENCH end` line), reported no problems and holds the records
 // the end line counts. `--expect` is required: the parts every log must hold
 // (a part that crashes in all logs would otherwise never be missed); their
-// `only=` lists must agree. Otherwise exit 2 naming the file. At least 3
+// `only=` lists must agree. `--before` and `--after` need the same number of
+// logs. Otherwise exit 2 naming the file. At least 3
 // rounds per side, and a statement must have the same number of rounds on both
 // sides (the lowest round can only get lower with more rounds): a rerun of
 // some statements is a before / after pair given as `--before-extra` /
 // `--after-extra`, which add rounds to the statements they hold.
 //
-// Control statements (`control.*`) read no `tracks` column; their best-round
-// ratio is the machine's drift between the sides. When the median of those
+// Control statements read no `tracks` column (`control.*` in the read part;
+// the write and scan parts time a fixed table-free workload before and after
+// their work, `write.control.*`, `scan.control.*`); their best-round ratio is
+// the machine's drift between the sides, computed per part. A part without
+// controls is NOISY. When the median of those
 // ratios is outside 0.97-1.03 (warm or cold) the whole comparison is NOISY
 // (exit 3): rerun, do not believe a pass or a fail. The median is printed in
 // the header. Between two shapes only the controls that do not depend on the
@@ -75,7 +79,7 @@ String renderMarkdown(
   required int beforeRounds,
   required int afterRounds,
   required bool sameShape,
-  ({double? warm, double? cold, int count})? drift,
+  Map<String, Drift>? drift,
 }) {
   final out = StringBuffer()
     ..writeln(
@@ -84,12 +88,17 @@ String renderMarkdown(
       'cpu, ${rows.where((r) => r.beforeWarm != null && r.clock == 'wall').length} wall.',
     )
     ..writeln(
-      drift == null || drift.count == 0
+      drift == null || drift.isEmpty
           ? 'Controls: none.'
-          : 'Controls (${drift.count}): median ratio warm '
-                '${drift.warm?.toStringAsFixed(3)}, cold '
-                '${drift.cold?.toStringAsFixed(3)}'
-                '${controlsMoved(drift) ? ' - MOVED, comparison is NOISY' : ''}.',
+          : [
+              for (final e in drift.entries)
+                e.value.count == 0
+                    ? 'Controls ${e.key}: NONE - comparison is NOISY'
+                    : 'Controls ${e.key} (${e.value.count}): median ratio '
+                          'warm ${e.value.warm?.toStringAsFixed(3)}, cold '
+                          '${e.value.cold?.toStringAsFixed(3)}'
+                          '${controlsMoved({e.key: e.value}) ? ' - MOVED, comparison is NOISY' : ''}',
+            ].join('\n'),
     )
     ..writeln()
     ..writeln(
@@ -217,6 +226,14 @@ List<String> validate(
     );
   }
   final expect = expectOpt.split(',').toSet();
+  if (bm.length != am.length) {
+    return (
+      code: 2,
+      out:
+          '--before has ${bm.length} logs, --after ${am.length}: the lowest of '
+          'more rounds is favoured, give the same number\n',
+    );
+  }
   final problems = [
     if (!flags.contains('--allow-few-rounds'))
       for (final (name, n) in [('before', bm.length), ('after', am.length)])
@@ -248,7 +265,7 @@ List<String> validate(
     );
   }
   final rows = compare(beforeSide, afterSide, sameShape: sameShape);
-  final drift = controlDrift(rows, sameShape: sameShape);
+  final drift = controlDrift(rows, sameShape: sameShape, parts: expect);
   final md = renderMarkdown(
     rows,
     beforeRounds: bm.length + be.length,

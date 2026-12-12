@@ -6,6 +6,13 @@ import 'bench_config.dart';
 import 'compare_bench.dart';
 import 'thread_clock.dart';
 
+/// The control statements of one part, steady.
+Map<String, double> _controlsOf(String part) => switch (part) {
+  'read' => {'control.c': 5.0},
+  'write' => {'write.control.before': 5.0, 'write.control.after': 5.0},
+  _ => {'scan.control.before': 5.0, 'scan.control.after': 5.0},
+};
+
 /// A whole log: a `BENCH` line per statement, then an end line per part.
 String logOf(
   Map<String, double> warm, {
@@ -19,22 +26,30 @@ String logOf(
   String prefix = '',
   String extra = '',
   Map<String, double>? cpu,
+  bool controls = true,
+  Map<String, double> controlWarm = const {},
 }) {
+  final withControls = {
+    ...warm,
+    if (controls)
+      for (final p in {for (final k in warm.keys) partOf(k)}) ..._controlsOf(p),
+    ...controlWarm,
+  };
   final lines = [
-    for (final e in warm.entries)
+    for (final e in withControls.entries)
       '${prefix}BENCH stmt=${e.key} shape=$shape warm_ms=${e.value} '
           'cold_ms=${cold == null ? '-' : cold[e.key] ?? e.value}'
-          '${cpu == null ? '' : ' warm_cpu_ms=${cpu[e.key]} cold_cpu_ms=${cpu[e.key]}'} '
+          '${cpu == null ? '' : ' warm_cpu_ms=${cpu[e.key] ?? e.value} cold_cpu_ms=${cpu[e.key] ?? e.value}'} '
           'rows=$rows digest=$digest',
   ];
-  final parts = {for (final k in warm.keys) partOf(k)};
+  final parts = {for (final k in withControls.keys) partOf(k)};
   return [
     ...lines,
     if (extra.isNotEmpty) extra,
     if (end)
       for (final p in parts)
         'BENCH end part=$p shape=$shape '
-            'records=${warm.keys.where((k) => partOf(k) == p).length} '
+            'records=${withControls.keys.where((k) => partOf(k) == p).length} '
             'problems=$problems${only.isEmpty ? '' : ' only=$only'}',
   ].join('\n');
 }
@@ -83,7 +98,12 @@ void main() {
     test('finds lines behind a prefix, joins plan parts, resolves aliases', () {
       final log = parseLog(
         [
-          logOf({'a': 1.5}, cold: {'a': 3}, prefix: 'I/flutter (123): '),
+          logOf(
+            {'a': 1.5},
+            cold: {'a': 3},
+            prefix: 'I/flutter (123): ',
+            controls: false,
+          ),
           'I/flutter: PLAN stmt=a shape=S0 part=2/2 plan=world',
           'I/flutter: PLAN stmt=a shape=S0 part=1/2 plan=hello ',
           'PLAN stmt=b shape=S0 alias_of=a',
@@ -190,7 +210,7 @@ void main() {
       );
       expect(r.code, 0, reason: r.out);
       expect(r.out, contains('| genreSummaries@S0 |'));
-      expect(r.out, contains('3 statements, 0 failed'));
+      expect(r.out, contains('6 statements, 0 failed'));
     });
 
     test('over the limit exits 1, worst ratio first', () {
@@ -368,6 +388,35 @@ void main() {
       expect(one.out, contains('same rounds on both sides'));
     });
 
+    test('a part without controls is NOISY, never a pass', () {
+      final r = compareFiles(
+        [for (var i = 0; i < 3; i++) logOf(_stmts, controls: false)],
+        [for (var i = 0; i < 3; i++) logOf(_stmts, controls: false)],
+      );
+      expect(r.code, 3, reason: r.out);
+      expect(r.out, contains('NONE'));
+    });
+
+    test('controls are judged per part: a slow scan stretch is seen', () {
+      List<String> side(double scanControl) => [
+        for (var i = 0; i < 3; i++)
+          logOf(_stmts, controlWarm: {'scan.control.after': scanControl}),
+      ];
+      final r = compareFiles(side(5), side(8));
+      expect(r.code, 3, reason: r.out);
+      expect(r.out, contains('Controls scan'));
+      expect(r.out, contains('Controls read (1): median ratio warm 1.000'));
+    });
+
+    test('the same number of main logs on both sides', () {
+      final r = compareFiles(rounds(_stmts), [
+        ...rounds(_stmts),
+        logOf(_stmts),
+      ]);
+      expect(r.code, 2);
+      expect(r.out, contains('same number'));
+    });
+
     test('--expect is required and a failed test run is refused', () {
       final ok = rounds(_stmts);
       expect(
@@ -395,7 +444,7 @@ void main() {
       expect(moved.out, contains('MOVED'));
       final steady = compareFiles(rounds(base), rounds(base, [1.01, 1.02, 1]));
       expect(steady.code, 0, reason: steady.out);
-      expect(steady.out, contains('Controls (1)'));
+      expect(steady.out, contains('Controls read (2)'));
     });
 
     test('two shapes: folder statements are shown, controls follow rows', () {
@@ -409,6 +458,7 @@ void main() {
         shape: shape,
         rows: rows,
         digest: 'x$shape',
+        controls: false,
       );
       final args = ['--before-shape', 'S0-105k', '--after-shape', 'S1'];
       final r = compareFiles(
@@ -433,8 +483,14 @@ void main() {
     });
 
     test('two shapes: rows are shown; over 2 % on 50 rows or more fails', () {
-      String l(String shape, int rows) =>
-          logOf({'songIds.a': 10}, shape: shape, rows: rows, digest: 'x$shape');
+      String l(String shape, int rows) => logOf(
+        {'songIds.a': 10},
+        shape: shape,
+        rows: rows,
+        digest: 'x$shape',
+        controls: false,
+        controlWarm: {'control.playLog': 5},
+      );
       List<String> three(String shape, int rows) => [
         for (var i = 0; i < 3; i++) l(shape, rows),
       ];

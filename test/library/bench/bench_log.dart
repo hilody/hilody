@@ -77,6 +77,7 @@ double? _num(String? v) => v == null || v == '-' ? null : double.parse(v);
 /// The part a statement id belongs to: the scan paths, the other write
 /// paths, everything else is a read.
 String partOf(String stmt) {
+  if (stmt.startsWith('scan.')) return 'scan';
   if (stmt == 'write.scanInsert' || stmt == 'write.scanReread') return 'scan';
   return stmt.startsWith('write.') ? 'write' : 'read';
 }

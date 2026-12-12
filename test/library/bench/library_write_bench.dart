@@ -4,6 +4,7 @@ import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/database/track_duplicates.dart';
 
 import 'bench_config.dart';
+import 'bench_control.dart';
 import 'bench_db.dart';
 import 'bench_output.dart';
 import 'library_scale_fixture.dart';
@@ -48,7 +49,16 @@ Future<List<String>> runScanBench(BenchConfig config, BenchOutput out) async {
     final dir = await Directory.systemTemp.createTemp('hilody-bench-');
     final shapeProblems = <String>[];
     final records = <BenchRecord>[];
+    final control = BenchDb(File('${dir.path}/control.db'));
     try {
+      await control.open();
+      records.add(
+        await timeControl(
+          control.db,
+          id: 'scan.control.before',
+          shape: shape.name,
+        ),
+      );
       if (config.selects('write.scanInsert') ||
           config.selects('write.scanReread')) {
         final scanDir = await Directory('${dir.path}/scan')
@@ -70,11 +80,19 @@ Future<List<String>> runScanBench(BenchConfig config, BenchOutput out) async {
           }
         }
       }
+      records.add(
+        await timeControl(
+          control.db,
+          id: 'scan.control.after',
+          shape: shape.name,
+        ),
+      );
     } finally {
+      await control.close();
       await dir.delete(recursive: true);
     }
     if (config.only.isNotEmpty &&
-        records.isEmpty &&
+        !records.any((r) => !isControl(r.stmt)) &&
         config.part != BenchPart.all) {
       shapeProblems.add('BENCH_ONLY selected no scan path');
     }
@@ -107,7 +125,7 @@ Future<List<String>> runWriteBench(BenchConfig config, BenchOutput out) async {
       await dir.delete(recursive: true);
     }
     if (config.only.isNotEmpty &&
-        records.isEmpty &&
+        !records.any((r) => !isControl(r.stmt)) &&
         config.part != BenchPart.all) {
       shapeProblems.add('BENCH_ONLY selected no write path');
     }
@@ -150,7 +168,9 @@ Future<List<BenchRecord>> _writeShape(
     await out.line('BENCH seeded writes shape=${shape.name}');
     final check = StateChecker(db, seeded.hasLibraryColumns, problems);
     await check.check('seeded');
-    final records = <BenchRecord>[];
+    final records = <BenchRecord>[
+      await timeControl(db, id: 'write.control.before', shape: shape.name),
+    ];
     if (config.selects('write.dupHiding')) {
       records.addAll(await _dupHiding(db, shape, check));
     }
@@ -175,12 +195,15 @@ Future<List<BenchRecord>> _writeShape(
       records.addAll(await playlistAdds(db, shape, seeded, check));
       await check.check('after the playlist adds');
     }
+    records.add(
+      await timeControl(db, id: 'write.control.after', shape: shape.name),
+    );
     await out.line(
       'BENCH done writes shape=${shape.name} in ${started.elapsed.inSeconds}s',
     );
     return [
       for (final r in records)
-        if (config.selectsStatement(r.stmt)) r,
+        if (isControl(r.stmt) || config.selectsStatement(r.stmt)) r,
     ];
   } finally {
     await bench.close();
