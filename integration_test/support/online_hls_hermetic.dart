@@ -11,6 +11,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import '../../test/online/proxy/hls/support/fmp4_builder.dart';
 import '../../test/online/proxy/hls/support/hls_fixtures.dart' show mediaText;
 import 'online_hls_early_steps.dart';
+import 'online_hls_expiry_steps.dart';
 import 'online_hls_far_seek.dart';
 import 'online_hls_fixture.dart';
 import 'online_hls_harness.dart';
@@ -35,6 +36,10 @@ Future<void> hlsHermetic(WidgetTester tester) async {
     ..addTrack('mix', 371)
     ..addTrack('st', 20)
     ..addTrack('sk', 20)
+    ..addTrack('exp', 20)
+    ..addTrack('exp-2', 20)
+    ..addTrack('var', 20)
+    ..addTrack('var-2', 19)
     ..addTrack(
       'bad5',
       20,
@@ -61,6 +66,8 @@ Future<void> hlsHermetic(WidgetTester tester) async {
     'mix': (title: 'Levitating', length: _mix),
     'st': (title: 'Peaches', length: _short),
     'sk': (title: 'Save Your Tears', length: _short),
+    'exp': (title: 'As It Was', length: _short),
+    'var': (title: 'Bad Habits', length: _short),
     'bad5': (title: 'Starboy', length: _short),
     'poly': (title: 'Watermelon Sugar', length: _short),
   });
@@ -180,9 +187,13 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   expect(origin.unknown, isEmpty, reason: 'requests outside the known paths');
   h.note('step 5: requests outside the known paths: ${origin.unknown.length}');
 
-  // ---- 5a / 5b. a stale cached answer; a seek before the load ----
+  // ---- 5a / 5b. a stale cached answer; a seek while opening is ignored ----
   await staleCachedAnswer(h, probe, origin, ids, play);
   await seekBeforeLoad(h, probe, origin, ids);
+
+  // ---- 5c / 5d. a link that expires; a refresh that finds another layout ----
+  await linkExpires(h, probe, origin, ids, play);
+  await layoutChanges(h, probe, origin, ids, play);
 
   // ---- 6. log hygiene ----
   await probe.controller.pause();

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:logging/logging.dart';
 
@@ -114,8 +113,16 @@ class PumpRecover {
       p.noteSetback();
     }
     if (s.spent) {
-      final last = _lastTransient;
-      return last != null ? fail(last, dead: false) : fail(s.failure);
+      // A spent request budget makes the failing try itself meaningless ("no
+      // request left"): the failure before it is the real one. A spent try
+      // that is a real retryable failure (the HLS body before the song is
+      // open) is itself the last one.
+      final last = classifySetback(s) == RecoverAction.retry
+          ? s.failure
+          : _lastTransient;
+      return last != null
+          ? fail(last, dead: false)
+          : fail(s.failure, dead: !s.partial);
     }
     switch (classifySetback(s)) {
       case RecoverAction.retry:
@@ -127,7 +134,7 @@ class PumpRecover {
         // reloads at the position. Without a refresh the file is wrong.
         return p.answerGen > 1 ? _retire() : fail(s.failure);
       case RecoverAction.cut:
-        return fail(s.failure);
+        return fail(s.failure, dead: !s.partial);
     }
   }
 
@@ -138,11 +145,7 @@ class PumpRecover {
     // A try that only ran into the deadline: keep the failure before it.
     if (left <= Duration.zero) return fail(prior ?? s.failure, dead: false);
     _attempts++;
-    final limits = hub.limits;
-    final scaled = limits.reconnectDelay * (1 << math.min(_attempts - 1, 10));
-    final delay = scaled > limits.reconnectDelayCap
-        ? limits.reconnectDelayCap
-        : scaled;
+    final delay = hub.limits.reconnectWait(_attempts);
     _log.info(
       'reconnect $_attempts ${s.failure.code ?? s.failure.kind.name} '
       'at ${pos()} (${p.installId})',
@@ -181,7 +184,13 @@ class PumpRecover {
         _refreshedGen = gen;
         return true;
       case RefreshFailed(:final failure):
-        return fail(failure);
+        // A refresh that ended on the network, not on the answer, says
+        // nothing about the track.
+        return switch (classifySetback(Setback(failure, gen: s.gen))) {
+          RecoverAction.sizeChanged => _retire(),
+          RecoverAction.retry => fail(failure, dead: false),
+          _ => fail(failure),
+        };
       case RefreshAbandoned():
         return _over();
       case RefreshRefused(:final why):

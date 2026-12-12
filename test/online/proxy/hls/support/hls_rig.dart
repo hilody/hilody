@@ -24,6 +24,10 @@ const hlsRigLimits = ProxyLimits(
   chunkHeadDeadline: Duration(seconds: 5),
 );
 
+/// The production time limits (40 s silence deadline, 15 s head and stall),
+/// for tests that move a manual clock; only the gate reuse is off.
+const hlsManualLimits = ProxyLimits(gateReuse: Duration.zero);
+
 /// 10 s of 44.1 kHz AAC in timescale units.
 const segmentTicks = 441000;
 

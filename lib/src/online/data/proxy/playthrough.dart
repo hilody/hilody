@@ -87,8 +87,9 @@ class Playthrough {
   StreamRefresh? refresh;
 
   /// An HLS stream: its flat layout and the segments served from it. Set
-  /// together by the open, for the life of the playthrough; [format] is
-  /// `mov` and [total] the layout's.
+  /// by the open; a refresh replaces [hls] whole (new links, same layout).
+  /// [segments] stays for the life of the playthrough; [format] is `mov` and
+  /// [total] the layout's.
   HlsFlat? hls;
   SegmentStore? segments;
 
@@ -101,6 +102,12 @@ class Playthrough {
   /// Whether any body got a byte from upstream since the stream was last
   /// started. A kept window or segment is not upstream.
   bool fed = false;
+
+  /// Whether a body of an HLS stream was given a segment (from upstream or
+  /// from memory) since the last body that began at byte 0. False means the
+  /// song is not open yet: the engine opens the file only with segment 0 in
+  /// hand, so its own asking again is the retry and a body makes two tries.
+  bool delivered = false;
 
   DateTime? _firstUnreachable;
   DateTime? _lastUnreachable;
@@ -140,6 +147,7 @@ class Playthrough {
   /// yet fed keeps its times, so mpv asking again does not restart the count.
   void bodyStarted(int from) {
     _played = true;
+    if (from == 0) delivered = false;
     if (from == 0 && fed) {
       fed = false;
       _firstUnreachable = _lastUnreachable = null;

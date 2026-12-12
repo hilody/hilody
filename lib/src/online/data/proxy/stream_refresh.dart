@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../playback/domain/remote_playback.dart' show RemoteFailure;
+import '../../../foundation/result.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../run/streaming_run_client.dart';
 import 'answer_validity.dart';
@@ -11,6 +12,7 @@ import 'install_view.dart';
 import 'playthrough.dart';
 import 'proxy_limits.dart';
 import 'proxy_refusal.dart';
+import 'refresh_bounded.dart';
 import 'refresh_result.dart';
 import 'stream_resolve.dart';
 
@@ -61,7 +63,9 @@ class StreamRefresh {
     // A 403 drops a background run for its own urgent one (if not refused).
     final dropsEarly =
         cause == RefreshCause.forbidden && _flightCause == RefreshCause.early;
-    if (flight != null && !dropsEarly) return _bounded(flight, deadline);
+    if (flight != null && !dropsEarly) {
+      return boundedRefresh(flight, deadline, _clock, _gateDown);
+    }
     // Refusals first: a refusal spends nothing, and cancels nothing.
     if (cause == RefreshCause.early) {
       if (_earlyGen == _p.answerGen) {
@@ -97,38 +101,31 @@ class StreamRefresh {
     _flight = started;
     _flightCause = cause;
     _flightRun = run;
-    return _bounded(started, deadline);
-  }
-
-  /// [shared] or `noTime` at [deadline], whichever comes first.
-  Future<RefreshResult> _bounded(
-    Future<RefreshResult> shared,
-    DateTime deadline,
-  ) {
-    final out = Completer<RefreshResult>();
-    final wait = deadline.difference(_clock.now());
-    final timer = _clock.timer(wait.isNegative ? Duration.zero : wait, () {
-      if (!out.isCompleted) {
-        out.complete(const RefreshRefused(RefreshRefusal.noTime));
-      }
-    });
-    shared.then(
-      (r) {
-        timer.cancel();
-        if (!out.isCompleted) out.complete(r);
-      },
-      onError: (Object _) {
-        timer.cancel();
-        if (!out.isCompleted) out.complete(RefreshFailed(_gateDown()));
-      },
-    );
-    return out.future;
+    return boundedRefresh(started, deadline, _clock, _gateDown);
   }
 
   RemoteFailure _gateDown() => failureOfRefusal(
     ProxyRefusal.gateUnavailable,
     installId: _p.installId,
     sourceName: _installs.nameOf(_p.installId) ?? '',
+  );
+
+  /// The install this playthrough belongs to, unless it was removed or
+  /// installed again since the playthrough began.
+  InstallView? _liveView() {
+    final view = _installs.view(_p.installId);
+    return view == null || view.installedAt != _p.gen ? null : view;
+  }
+
+  RefreshFailed _removed() => RefreshFailed(
+    failureOfRefusal(
+      ProxyRefusal.sourceRemoved,
+      installId: _p.installId,
+      sourceName:
+          _installs.view(_p.installId)?.name ??
+          _installs.nameOf(_p.installId) ??
+          '',
+    ),
   );
 
   Future<RefreshResult> _run(
@@ -139,16 +136,8 @@ class StreamRefresh {
     final p = _p;
     final unlink = p.token.listen(run.cancel);
     try {
-      final view = _installs.view(p.installId);
-      if (view == null || view.installedAt != p.gen) {
-        return RefreshFailed(
-          failureOfRefusal(
-            ProxyRefusal.sourceRemoved,
-            installId: p.installId,
-            sourceName: view?.name ?? _installs.nameOf(p.installId) ?? '',
-          ),
-        );
-      }
+      final first = _liveView();
+      if (first == null) return _removed();
       final usable = deadline.difference(_clock.now()) - _limits.refreshReserve;
       final resolveFor = usable < _limits.resolveDeadline
           ? usable
@@ -156,7 +145,7 @@ class StreamRefresh {
       final queueWait = usable < streamRunTimeout ? usable : streamRunTimeout;
       final resolved = await resolveStream(
         _runs,
-        view,
+        first,
         p.itemId,
         cancel: run,
         deadline: resolveFor,
@@ -176,18 +165,39 @@ class StreamRefresh {
         case ResolvedStream(:final answer):
           // A run dropped for a newer one never swaps its answer in.
           if (run.isCancelled) return const RefreshAbandoned();
-          // A sync adopt and the generation bump are one step.
-          final adopting = _adopt(answer, deadline);
-          final failure = adopting is Future<RemoteFailure?>
-              ? await adopting
-              : adopting;
-          if (p.ended || p.dead != null || p.token.isCancelled) {
+          // The run can last seconds: an update meanwhile keeps the
+          // generation but changes the hosts, so the adopt gets the view of
+          // now.
+          final now = _liveView();
+          if (now == null) return _removed();
+          final adopted = await _adopt(
+            answer,
+            view: now,
+            deadline: deadline,
+            cancel: run,
+          );
+          if (p.ended ||
+              p.dead != null ||
+              p.token.isCancelled ||
+              run.isCancelled) {
             return const RefreshAbandoned();
           }
-          if (failure != null) return RefreshFailed(failure);
-          p.answerGen++;
-          p.validUntil = validUntil(answer, _clock.now(), _limits.expiryMargin);
-          return Refreshed(answer, p.answerGen);
+          switch (adopted) {
+            case Err(error: null):
+              return const RefreshAbandoned();
+            case Err(:final error?):
+              return RefreshFailed(error);
+            case Ok(:final value):
+              // The swap and the generation bump are one step.
+              value();
+              p.answerGen++;
+              p.validUntil = validUntil(
+                answer,
+                _clock.now(),
+                _limits.expiryMargin,
+              );
+              return Refreshed(answer, p.answerGen);
+          }
       }
     } on Object catch (e) {
       _log.warning('A stream refresh threw (${e.runtimeType})');

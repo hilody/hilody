@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
+import '../../../playback/support/manual_open_clock.dart';
+import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';
+import 'support/hls_expiry_rig.dart';
+import 'support/hls_pump_support.dart';
 import 'support/hls_rig.dart';
 
 /// A cached HLS answer whose playlist the origin refuses (403 / 410) is
@@ -70,6 +75,57 @@ void main() {
     expect(f.kind, RemoteFailureKind.track);
     expect(f.code, 'http-403');
   });
+
+  test(
+    'after the fresh retry: generation 1, a refresh, one refresh on a 403',
+    () async {
+      final clock = ManualOpenClock();
+      rig = await HlsRig.start(limits: hlsManualLimits, clock: clock);
+      rig.serveGeneration('/g2');
+      rig.up.answer('/stale.m3u8', 403);
+      var freshAsked = 0;
+      rig.w.runner.on(rig.w.installId, 'stream', (request, _) {
+        final fresh = isFresh(request.input);
+        if (fresh) freshAsked++;
+        // The stale answer, then the good links, then the refreshed ones.
+        final path = !fresh
+            ? '/stale.m3u8'
+            : freshAsked == 1
+            ? '/media.m3u8'
+            : '/g2/media.m3u8';
+        return RunOk(
+          jsonEncode({
+            'url': 'https://stream.example.test$path',
+            'mimeType': 'application/vnd.apple.mpegurl',
+          }),
+        );
+      });
+      // Segment 0 is refused by the links of the open; its fetch is held until
+      // the body has joined it.
+      rig.up.answer('/seg/0.m4s', 403);
+      final hold = rig.up.holds['/seg/0.m4s'] = Completer<void>();
+      final u = rig.url();
+      expect(await rig.w.open(u), isNotNull);
+      final p = rig.w.playthroughs.lookup(rig.w.key(u))!;
+      expect(p.answerGen, 1);
+      expect(p.refresh, isNotNull);
+      await until(() => rig.up.hits('/seg/0.m4s') == 1, what: 'the prefetch');
+      final l = layoutFor(rig, u);
+      final body = drainPump(pumpFor(rig, u, 0, l.slotStart(1) - 1));
+      await pumpEventQueue(times: 100);
+      hold.complete();
+      final r = await body;
+      expect(r.cut, isFalse);
+      expect(
+        rig.up.hits('/seg/0.m4s'),
+        1,
+        reason: 'the prefetch carried gen 1',
+      );
+      expect(rig.up.hits('/g2/seg/0.m4s'), 1);
+      expect(freshAsked, 2, reason: 'the open\'s retry and one refresh');
+      expect(p.answerGen, 2);
+    },
+  );
 
   test('a playlist that opens never runs fresh', () async {
     rig = await HlsRig.start();

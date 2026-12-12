@@ -103,8 +103,12 @@ void main() {
     now: w.manual.now(),
   );
 
-  Setback setback(RemoteFailure f, {int gen = 1, bool spent = false}) =>
-      Setback(f, gen: gen, spent: spent);
+  Setback setback(
+    RemoteFailure f, {
+    int gen = 1,
+    bool spent = false,
+    bool partial = false,
+  }) => Setback(f, gen: gen, spent: spent, partial: partial);
 
   /// Runs [recover] over the attempts, moving the clock by [step] whenever
   /// the body waits, until it ends. Returns what `run` returned.
@@ -247,6 +251,39 @@ void main() {
     });
   });
 
+  group('partial failures', () {
+    test('a cut one is recorded and the stream is not dead', () async {
+      await drive(script([setback(http(404), partial: true)]));
+      expect(cuts.single.code, 'http-404');
+      expect(p.dead, isNull);
+    });
+
+    test('the same failure without partial kills the stream', () async {
+      await drive(script([setback(http(404))]));
+      expect(p.dead, same(cuts.single));
+    });
+
+    test('a bad answer is dead unless partial', () async {
+      final bad = w.playthroughs.refusalOf(p, ProxyRefusal.badAnswer);
+      await drive(script([setback(bad, partial: true)]));
+      expect(cuts.single.code, 'bad-answer');
+      expect(p.dead, isNull);
+      cuts.clear();
+      pace.stopped = false;
+      await drive(script([setback(bad)]));
+      expect(p.dead, isNotNull);
+    });
+
+    test('a spent budget is dead unless partial', () async {
+      await drive(script([setback(http(404), spent: true, partial: true)]));
+      expect(p.dead, isNull);
+      cuts.clear();
+      pace.stopped = false;
+      await drive(script([setback(http(404), spent: true)]));
+      expect(p.dead, isNotNull);
+    });
+  });
+
   group('forbidden', () {
     test('a 403 on an older answer reopens with no refresh', () async {
       final refresh = _FakeRefresh(p, []);
@@ -311,6 +348,29 @@ void main() {
       await drive(script([setback(http(403))]));
       expect(cuts.single.kind, RemoteFailureKind.rateLimited);
       expect(p.dead, isNull);
+    });
+
+    test('a refresh that fails with size-changed retires the stream', () async {
+      final changed = w.playthroughs.refusalOf(p, ProxyRefusal.sizeChanged);
+      p.refresh = _FakeRefresh(p, [RefreshFailed(changed)]);
+      await drive(script([setback(http(403))]));
+      expect(cuts.single.kind, RemoteFailureKind.busy);
+      expect(cuts.single.code, 'size-changed');
+      expect(p.dead, same(cuts.single));
+    });
+
+    test('a refresh that fails with a 5xx is recorded, not dead', () async {
+      p.refresh = _FakeRefresh(p, [RefreshFailed(http(503))]);
+      await drive(script([setback(http(403))]));
+      expect(cuts.single.code, 'http-503');
+      expect(p.dead, isNull);
+    });
+
+    test('a refresh that fails with a 403 is dead', () async {
+      p.refresh = _FakeRefresh(p, [RefreshFailed(http(403))]);
+      await drive(script([setback(http(403))]));
+      expect(cuts.single.code, 'http-403');
+      expect(p.dead, same(cuts.single));
     });
 
     test('an ended playthrough records nothing', () async {

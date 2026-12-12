@@ -119,6 +119,9 @@ Future<void> r2Forbidden(RefreshRig r) async {
     () => r.rules.freshRunsOf('c').isNotEmpty,
     'one fresh run after the 403',
   );
+  // The 403 falls inside the open: a seek while the song opens is ignored by
+  // the player, so C must be playing on the fresh link first.
+  await r.playsFor(c, const Duration(milliseconds: 300), 'C on the fresh link');
   await r.seek(_at(0.5));
   await r.until(
     () => r.advancing(c, _at(0.5) + const Duration(seconds: 1)),
@@ -234,8 +237,10 @@ Future<void> r5Dead(RefreshRig r) async {
     fixtureAt,
     reason: 'the dead url reached the upstream',
   );
-  // Make mpv ask for what is left: a cut track never ends quietly, it is
-  // skipped with its own notice and the next entry plays.
+  // E's link died inside the open and its fresh link is refused, so E never
+  // plays. The seek is normally ignored because E is still opening; the cut
+  // alone must skip the track with its own notice (a cut track never ends
+  // quietly) and the next entry plays.
   final entry = r.app.container.read(nowPlayingProvider).value?.entryId;
   expect(entry, isNotNull, reason: 'E is not the current entry: ${r.diag()}');
   await r.seek(_at(0.5));
@@ -263,7 +268,7 @@ Future<void> r5Dead(RefreshRig r) async {
       .where((l) => l.startsWith('online.proxy'))
       .toList();
   r.note(
-    'R5: cut http-403 recorded, next GET 404, record kept after the seek; '
+    'R5: cut http-403 recorded, next GET 404, record kept; '
     'TrackFailed ${failed.code}, next plays, no TrackEnd; proxy GETs after the cut '
     '${[for (final g in r.gets.skip(getsAt)) '${g.start}-${g.end}@${g.atMs}ms'].join(' ')}; '
     'fixture requests after the cut ${r.world.main.requests.length - fixtureAt}; '

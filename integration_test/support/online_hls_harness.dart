@@ -47,6 +47,12 @@ class HlsHarness {
 
   /// Items whose first (cached) stream answer is a link the origin refuses.
   final staleItems = <String>{};
+
+  /// Item -> the track id of the origin that a `fresh` run answers instead
+  /// (a renewed link). Sticky: once a `fresh` run moved an item, every later
+  /// run answers the new one too, as the plugin's cache would.
+  final movedItems = <String, String>{};
+  final movedSeen = <String>{};
   final logs = <String>[];
   final proxyGets = <ProxyGet>[];
   final timings = <String>[];

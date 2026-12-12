@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../attempt.dart';
 import '../body_stream.dart';
-import '../playthrough.dart';
-import '../playthroughs.dart';
 import '../proxy_refusal.dart';
-import 'hls_open.dart' show HlsFlat;
+import '../pump_budget.dart';
+import '../pump_source.dart';
+import '../recover_action.dart';
+import 'flat_layout.dart';
 import 'hls_segment_store.dart';
 import 'hls_timing.dart';
 
@@ -15,32 +17,38 @@ import 'hls_timing.dart';
 /// 8-byte `free` header and zeros up to the slot size. The padding of a slot
 /// never waits for the next segment; that one is only prefetched. A body
 /// that starts mid-slot still needs the segment (its length places the
-/// `free` header). Lifecycle, pause and the cut paths are in [BodyStream];
-/// its `src` only supplies this body's cancel token and refusal here.
+/// `free` header). Every segment demand goes through the body's recovery
+/// loop, like a progressive chunk: backoff inside the silence deadline, a
+/// refresh after a 403. Lifecycle, pause and the cut paths are in
+/// [BodyStream].
 class HlsBodyPump extends BodyStream {
   HlsBodyPump(
-    Playthroughs hub,
-    Playthrough p, {
-    required int from,
-    required int end,
+    super.hub,
+    super.p, {
+    required super.from,
+    required super.end,
     super.onClosed,
-  }) : _flat = p.hls!,
-       _store = p.segments!,
-       super(hub, p, from: from, end: end) {
-    final layout = _flat.layout;
-    final first = layout.slotAt(from) ?? 0;
-    final last = layout.slotAt(end) ?? layout.segmentCount - 1;
-    _left = hub.limits.hlsBodyBudget(math.max(0, last - first + 1));
+  }) {
+    _layout = p.hls!.layout;
+    _store = p.segments!;
+    final first = _layout.slotAt(pos) ?? 0;
+    final last = _layout.slotAt(end) ?? _layout.segmentCount - 1;
+    _budget = RequestBudget(
+      hub.limits.hlsBodyBudget(math.max(0, last - first + 1)),
+    );
   }
 
-  final HlsFlat _flat;
-  final SegmentStore _store;
+  // A swap of the links replaces `p.hls` whole; the layout is the same, so
+  // the body keeps the one it started with.
+  late final FlatLayout _layout;
+  late final SegmentStore _store;
 
   /// Upstream requests this body may still cause (itself, not the playthrough:
-  /// a far seek is a new body with a new budget).
-  late int _left;
+  /// a far seek is a new body with a new budget). Never refilled.
+  late final RequestBudget _budget;
 
-  bool _take() => _left-- > 0;
+  /// Retryable failures of the slot being served, since its last 403.
+  int _transient = 0;
 
   /// Clock of this body until its first segment byte went out.
   HlsBodyTiming? _timing;
@@ -50,7 +58,7 @@ class HlsBodyPump extends BodyStream {
 
   @override
   Future<void> serve() async {
-    final layout = _flat.layout;
+    final layout = _layout;
     _timing = HlsBodyTiming();
     if (pos < layout.initLength) {
       final upto = math.min(layout.initLength, end + 1);
@@ -64,50 +72,66 @@ class HlsBodyPump extends BodyStream {
 
   bool get _gone => stopped || p.ended;
 
-  /// The lock, drop and generation check the progressive source makes before
-  /// every upstream request.
-  Future<bool> _servable() async {
-    if (_gone) return false;
-    if (await hub.servableNow(p.url)) return !_gone;
-    if (!_gone) {
-      final known = hub.memory.of(p.url);
-      cut(
-        known ?? src.refusal(ProxyRefusal.gateUnavailable),
-        record: known == null,
-      );
-    }
-    return false;
-  }
-
   Future<bool> _serveSlot(int k) async {
-    if (!await _servable()) return false;
     final cached = _store.has(k);
     final kind = _store.startKind(k);
-    final read = await _store.demand(k, takeRequest: _take, giveUp: src.token);
-    if (_gone) return false;
-    switch (read) {
-      case SegmentCut(:final failure):
-        if (failure != null) {
-          if (failure.code == codeUnreachable) {
-            p.noteUnreachable();
-          } else {
-            p.noteSetback();
-          }
-          cut(failure);
-        }
-        return false;
-      case SegmentOk(:final bytes):
-        final timing = _timing?..ready(k, kind: kind, cached: cached);
-        _timing = null; // only the first slot of a body is timed
-        if (k + 1 < _flat.layout.segmentCount) {
-          _store.prefetch(k + 1, takeRequest: _take);
-        }
-        return _sendSlot(k, bytes, timing);
+    Uint8List? got;
+    _transient = 0;
+    final ok = await recover.run(() async {
+      await waitResumed();
+      final stop = await src.admit();
+      if (stop != null) return stop;
+      final read = await deadline.within(
+        _store.demand(k, takeRequest: _budget.take, giveUp: src.token),
+      );
+      if (_gone) return const AttemptOver();
+      if (read case SegmentOk(:final bytes)) {
+        got = bytes;
+        p.delivered = true;
+        recover.progress();
+        return const AttemptDone();
+      }
+      if (read case SegmentCut(failure: null)) return const AttemptOver();
+      // A paused client has no deadline running: decide when it reads again.
+      await waitResumed();
+      if (_gone) return const AttemptOver();
+      return _setback(read as SegmentCut?);
+    });
+    if (!ok) return false;
+    final timing = _timing?..ready(k, kind: kind, cached: cached);
+    _timing = null; // only the first slot of a body is timed
+    if (k + 1 < _layout.segmentCount) {
+      _store.prefetch(k + 1, takeRequest: _budget.take);
     }
+    return _sendSlot(k, got!, timing);
+  }
+
+  /// The failed try as the recovery loop reads it. A null [cut] is the
+  /// deadline passing first. The failure is about one segment, so a cut never
+  /// kills the stream. Before the song is open a second retryable failure
+  /// ends the body (the engine asks again), so a source that never answers
+  /// does not load for minutes.
+  Setback _setback(SegmentCut? cut) {
+    final failure = cut?.failure ?? src.refusal(ProxyRefusal.timeout);
+    final gen = cut?.gen ?? p.answerGen;
+    final action = classifySetback(
+      Setback(failure, gen: gen, transient: cut == null),
+    );
+    if (action == RecoverAction.retry) _transient++;
+    if (action == RecoverAction.forbidden) _transient = 0;
+    return Setback(
+      failure,
+      gen: gen,
+      transient: cut == null,
+      partial: true,
+      spent:
+          _budget.spent ||
+          (!p.delivered && action == RecoverAction.retry && _transient > 1),
+    );
   }
 
   Future<bool> _sendSlot(int k, Uint8List bytes, HlsBodyTiming? timing) async {
-    final layout = _flat.layout;
+    final layout = _layout;
     final start = layout.slotStart(k);
     final stop = math.min(start + layout.slotSizeOf(k), end + 1) - start;
     final len = bytes.length;

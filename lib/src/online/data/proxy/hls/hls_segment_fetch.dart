@@ -33,121 +33,118 @@ final class SegmentOk extends SegmentRead {
   String toString() => 'SegmentOk(${bytes.length} bytes)';
 }
 
-/// The segment is not coming. A null [failure] means cancelled (the body
-/// left, the playthrough ended): nothing is recorded for it.
+/// The segment is not coming. [gen] is the answer generation of the links the
+/// fetch used, so the recovery can tell a refusal of an older answer from one
+/// of the current answer. A cancelled cut (the body left, the playthrough
+/// ended) has no failure: nothing is recorded for it.
 final class SegmentCut extends SegmentRead {
-  const SegmentCut(this.failure);
+  const SegmentCut(RemoteFailure this.failure, {required this.gen});
+
+  const SegmentCut.cancelled() : failure = null, gen = 0;
 
   final RemoteFailure? failure;
+  final int gen;
 }
 
-/// Fetches one segment of [flat]: [Future] of [SegmentRead].
+/// Fetches one segment of the stream: [Future] of [SegmentRead].
 typedef SegmentFetch = Future<SegmentRead> Function(
   int k, {
   required CancelToken cancel,
   bool Function()? takeRequest,
 });
 
-/// Whole segment, then check, strip and the length guard.
+/// What one fetch works from, read once when it starts: the links and layout
+/// of the current answer, that answer's generation, and the hosts the install
+/// allows now (null: the install is gone).
+typedef FetchSnapshot = ({HlsFlat flat, int gen, UpstreamSite? site});
+
+/// Whole segment, then check, strip and the length guard. One try per call:
+/// the body's recovery decides about retries.
 ///
 /// One per playthrough: it remembers the stripped length of every segment it
 /// served (`0` = unknown), so a refetch of another length (the origin
 /// re-encoded it) is refused instead of shifting the `free` header of the
-/// slot.
+/// slot. That memory survives a swap of the links.
 class SegmentFetcher {
   SegmentFetcher({
-    required this.flat,
-    required this.site,
+    required this.current,
+    required this.refusal,
     required this.client,
     required this.limits,
     required this.clock,
-    this.retryDelay = const Duration(milliseconds: 500),
-  }) : _served = Int32List(flat.layout.segmentCount);
+  });
 
-  final HlsFlat flat;
-  final UpstreamSite site;
+  /// Read once, synchronously, at the start of a fetch: a swap in the middle
+  /// of it changes nothing for that fetch, so links, cookies, hosts and
+  /// generation always belong together.
+  final FetchSnapshot Function() current;
+
+  /// A failure the fetcher itself makes (it needs no install view).
+  final RemoteFailure Function(ProxyRefusal) refusal;
   final PluginHttpClient client;
   final ProxyLimits limits;
   final OpenClock clock;
 
-  /// Wait before the one retry of a transient failure.
-  final Duration retryDelay;
-  final Int32List _served;
+  late final Int32List _served = Int32List(current().flat.layout.segmentCount);
 
-  /// The failure of a segment that cannot be served.
-  RemoteFailure badAnswer() => failureOfRefusal(
-    ProxyRefusal.badAnswer,
-    installId: site.installId,
-    sourceName: site.sourceName,
-  );
+  /// What a fetch that threw becomes: a segment that cannot be served.
+  SegmentCut thrown() =>
+      SegmentCut(refusal(ProxyRefusal.badAnswer), gen: current().gen);
 
   /// Segment [k]. The fetch asks [takeRequest] before every upstream request
-  /// and stops when [cancel] fires. One retry, after [retryDelay], for a
-  /// transient failure (network error, timeout, 5xx), inside the one demand
-  /// budget; each attempt asks [takeRequest] like any request, so a retry
-  /// spends the body's budget. A 403, a 410 or a refused segment is not
-  /// retried. Nothing is thrown.
+  /// and stops when [cancel] fires. Nothing is thrown.
   Future<SegmentRead> fetch(
     int k, {
     required CancelToken cancel,
     bool Function()? takeRequest,
   }) async {
+    final snap = current();
+    final flat = snap.flat;
     final layout = flat.layout;
-    if (k < 0 || k >= layout.segmentCount) return const SegmentCut(null);
+    if (k < 0 || k >= layout.segmentCount) return const SegmentCut.cancelled();
+    final site = snap.site;
+    if (site == null) {
+      return SegmentCut(refusal(ProxyRefusal.sourceRemoved), gen: snap.gen);
+    }
     final cap = math.min(layout.slotSizeOf(k) - 8, limits.maxSegmentBytes);
-    final spent = Stopwatch()..start();
-    for (var attempt = 0; ; attempt++) {
-      final left = limits.demandBudget - spent.elapsed;
-      if (left <= Duration.zero) {
-        return SegmentCut(
-          failureOfRefusal(
-            ProxyRefusal.timeout,
-            installId: site.installId,
-            sourceName: site.sourceName,
-          ),
-        );
-      }
-      final got = await fetchWhole(
-        flat.segmentUris[k],
-        flat.origin.headers,
-        originHost: flat.originHost,
-        site: site,
-        client: client,
-        limits: limits,
-        cap: cap,
-        deadline: left,
-        cancel: cancel,
-        takeRequest: takeRequest,
-      );
-      if (cancel.isCancelled) return const SegmentCut(null);
-      if (attempt == 0 && _transient(got)) {
-        _log.info('hls segment retry (${site.installId})');
-        await Future<void>.delayed(retryDelay);
-        if (cancel.isCancelled) return const SegmentCut(null);
-        continue;
-      }
-      switch (got) {
-        case WholeOk(:final bytes):
-          return _checked(k, bytes, cap);
-        case WholeTooLarge():
-          _log.info('hls segment too large (${site.installId})');
-          return SegmentCut(badAnswer());
-        default:
-          return SegmentCut(failureOfWhole(got, 'segment', site, clock.now));
-      }
+    final got = await fetchWhole(
+      flat.segmentUris[k],
+      flat.origin.headers,
+      originHost: flat.originHost,
+      site: site,
+      client: client,
+      limits: limits,
+      cap: cap,
+      deadline: limits.demandBudget,
+      headDeadline: limits.chunkHeadDeadline,
+      cancel: cancel,
+      takeRequest: takeRequest,
+    );
+    if (cancel.isCancelled) return const SegmentCut.cancelled();
+    switch (got) {
+      case WholeOk(:final bytes):
+        return _checked(snap, site, k, bytes, cap);
+      case WholeTooLarge():
+        _log.info('hls segment too large (${site.installId})');
+        return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
+      default:
+        final failure = failureOfWhole(got, 'segment', site, clock.now);
+        return failure == null
+            ? const SegmentCut.cancelled()
+            : SegmentCut(failure, gen: snap.gen);
     }
   }
 
-  static bool _transient(WholeResult r) => switch (r) {
-    WholeStatus(:final status) => status >= 500,
-    WholeFailed(:final failure?) =>
-      failure.kind == RemoteFailureKind.offline ||
-          failure.kind == RemoteFailureKind.busy,
-    _ => false,
-  };
-
-  SegmentRead _checked(int k, Uint8List bytes, int cap) {
-    final layout = flat.layout;
+  SegmentRead _checked(
+    FetchSnapshot snap,
+    UpstreamSite site,
+    int k,
+    Uint8List bytes,
+    int cap,
+  ) {
+    final layout = snap.flat.layout;
+    SegmentCut bad([ProxyRefusal why = ProxyRefusal.badAnswer]) =>
+        SegmentCut(refusal(why), gen: snap.gen);
     final CheckedSegment checked;
     try {
       checked = checkSegment(
@@ -160,16 +157,19 @@ class SegmentFetcher {
       );
     } on FlatRefusal catch (e) {
       _log.info('hls segment refused ${e.kind.name} (${site.installId})');
-      return SegmentCut(badAnswer());
+      return bad();
     } on Object catch (e) {
       // The bytes are untrusted: a malformed box must refuse, not crash.
       _log.warning('hls segment check failed (${e.runtimeType})');
-      return SegmentCut(badAnswer());
+      return bad();
     }
     final length = checked.bytes.length;
     if (_served[k] != 0 && _served[k] != length) {
       _log.info('hls segment changed length (${site.installId})');
-      return SegmentCut(badAnswer());
+      // After a refresh another length means another file: retire the stream.
+      return bad(
+        snap.gen > 1 ? ProxyRefusal.sizeChanged : ProxyRefusal.badAnswer,
+      );
     }
     _served[k] = length;
     if (checked.driftMs > 100) {
