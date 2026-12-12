@@ -70,6 +70,12 @@ double cpuMs(void Function() f) {
   return ThreadClock.since(clock) ?? watch.elapsedMicroseconds / 1000;
 }
 
+/// Lets the event loop run (the phone's UI thread, log lines) between pairs;
+/// never inside a timed region.
+Future<void> _yield() async {
+  await Future<void>.delayed(Duration.zero);
+}
+
 void _drain(raw.Database d, DumpStatement s, raw.PreparedStatement? prepared) {
   final stmt = prepared ?? d.prepare(s.sql);
   final cursor = stmt.selectCursor(s.args);
@@ -83,16 +89,28 @@ void _drain(raw.Database d, DumpStatement s, raw.PreparedStatement? prepared) {
 StatementResult resultOf(raw.Database d, DumpStatement s) =>
     summarise(d.select(s.sql, s.args), hasOuterOrderBy(s.sql));
 
+/// `EXPLAIN QUERY PLAN` of [s], rows joined with ` | `.
+String rawPlan(raw.Database d, DumpStatement s) => [
+  for (final r in d.select('EXPLAIN QUERY PLAN ${s.sql}', s.args)) r['detail'],
+].join(' | ');
+
+/// Pair counts are even (both orders equally often) and at least 10 (an
+/// interval of the median needs 9): [n] made so.
+int evenPairs(int n) {
+  final m = math.max(n, 10);
+  return m.isOdd ? m + 1 : m;
+}
+
 /// Paired warm and cold times of one read. Each pair runs the before and the
 /// after statement next to each other, the order flipped every pair, so a
 /// drift of the machine hits both sides.
-Measure measureRead(
+Future<Measure> measureRead(
   PairedSide before,
   PairedSide after,
   DumpStatement sb,
   DumpStatement sa, {
   required int pairs,
-}) {
+}) async {
   final pb = before.warm.prepare(sb.sql);
   final pa = after.warm.prepare(sa.sql);
   try {
@@ -101,7 +119,7 @@ Measure measureRead(
     final one = cpuMs(() => _drain(before.warm, sb, pb));
     // Fast statements run several times per sample so a sample is >= 4 ms.
     final reps = one >= 4 ? 1 : (4 / math.max(one, 0.01)).ceil().clamp(1, 400);
-    final warmPairs = one > 300 ? math.max(5, pairs ~/ 3) : pairs;
+    final warmPairs = evenPairs(one > 300 ? pairs ~/ 3 : pairs);
     double warm(PairedSide s, DumpStatement st, raw.PreparedStatement p) =>
         cpuMs(() {
           for (var i = 0; i < reps; i++) {
@@ -118,13 +136,13 @@ Measure measureRead(
       }
     }
 
-    final w = _pairs(
+    final w = await _pairs(
       warmPairs,
       () => warm(before, sb, pb),
       () => warm(after, sa, pa),
     );
-    final c = _pairs(
-      math.max(9, warmPairs),
+    final c = await _pairs(
+      evenPairs(warmPairs),
       () => cold(before, sb),
       () => cold(after, sa),
     );
@@ -135,7 +153,11 @@ Measure measureRead(
   }
 }
 
-PairedSamples _pairs(int n, double Function() b, double Function() a) {
+Future<PairedSamples> _pairs(
+  int n,
+  double Function() b,
+  double Function() a,
+) async {
   final xs = <double>[], ys = <double>[];
   for (var i = 0; i < n; i++) {
     if (i.isEven) {
@@ -145,26 +167,34 @@ PairedSamples _pairs(int n, double Function() b, double Function() a) {
       ys.add(a());
       xs.add(b());
     }
+    await _yield();
   }
   return PairedSamples(xs, ys);
 }
 
 /// Runs the statements of [chain] in one transaction that is rolled back,
-/// and returns the SQL time of each step (setup steps run, untimed). Dart
-/// work between statements is not in it.
-List<double> runChain(raw.Database d, List<DumpStep> chain) {
+/// and returns the SQL time of each step (setup steps run, untimed).
+/// [beforeRollback] runs after the last step. Dart work between statements,
+/// and the commit the real code makes, are not in the time.
+List<double> runChain(
+  raw.Database d,
+  List<DumpStep> chain, {
+  void Function()? beforeRollback,
+}) {
   final cache = <String, raw.PreparedStatement>{};
   d.execute('BEGIN');
   try {
-    return [
-      for (final step in chain)
-        step.timed
-            ? cpuMs(() => _runStep(d, step, cache))
-            : () {
-                _runStep(d, step, cache);
-                return 0.0;
-              }(),
-    ];
+    final times = <double>[];
+    for (final step in chain) {
+      if (step.timed) {
+        times.add(cpuMs(() => _runStep(d, step, cache)));
+      } else {
+        _runStep(d, step, cache);
+        times.add(0);
+      }
+    }
+    beforeRollback?.call();
+    return times;
   } finally {
     for (final s in cache.values) {
       s.close();
@@ -188,43 +218,92 @@ void _runStep(
   }
 }
 
+/// Row count and rowid sum of every table, by name.
+Map<String, String> tableState(raw.Database d) {
+  final names = [
+    for (final r in d.select(
+      "SELECT name FROM sqlite_master WHERE type = 'table' "
+      "AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    ))
+      r['name'] as String,
+  ];
+  String of(String t) {
+    try {
+      final r = d
+          .select(
+            'SELECT count(*) AS n, coalesce(sum(rowid), 0) AS s FROM "$t"',
+          )
+          .first;
+      return '${r['n']}/${r['s']}';
+    } on raw.SqliteException {
+      return 'n/a';
+    }
+  }
+
+  return {for (final t in names) t: of(t)};
+}
+
+/// What a chain measured: paired times of each timed step, and the tables
+/// whose state differed after the chain on the two sides.
+typedef ChainMeasure = ({Map<String, Measure> steps, List<String> problems});
+
 /// Paired SQL times of every timed step of a chain: one warm-up pair, then
-/// [pairs] pairs (fewer when the chain is slow), writes rolled back.
-Map<String, Measure> measureChain(
+/// [pairs] pairs (fewer when the chain is slow), writes rolled back. The
+/// warm-up pair also compares the state both sides ended in.
+Future<ChainMeasure> measureChain(
   PairedSide before,
   PairedSide after,
   List<DumpStep> cb,
   List<DumpStep> ca, {
   required int pairs,
-}) {
+}) async {
   final timed = [
     for (var k = 0; k < cb.length; k++)
       if (cb[k].timed) k,
   ];
   final xs = {for (final k in timed) k: <double>[]};
   final ys = {for (final k in timed) k: <double>[]};
+  final problems = <String>[];
   var n = pairs;
+  Map<String, String>? stateB, stateA;
   for (var i = -1; i < n; i++) {
     final watch = Stopwatch()..start();
     late List<double> b, a;
+    void keep(bool first, raw.Database d, List<DumpStep> c) {
+      void snap() => first ? stateB = tableState(d) : stateA = tableState(d);
+      final t = runChain(d, c, beforeRollback: i < 0 ? snap : null);
+      first ? b = t : a = t;
+    }
+
     if (i.isEven) {
-      b = runChain(before.warm, cb);
-      a = runChain(after.warm, ca);
+      keep(true, before.warm, cb);
+      keep(false, after.warm, ca);
     } else {
-      a = runChain(after.warm, ca);
-      b = runChain(before.warm, cb);
+      keep(false, after.warm, ca);
+      keep(true, before.warm, cb);
     }
     if (i < 0) {
       // Slow chains (seconds per run) get fewer pairs.
-      if (watch.elapsedMilliseconds > 6000) n = math.max(5, pairs ~/ 3);
+      if (watch.elapsedMilliseconds > 6000) n = evenPairs(pairs ~/ 3);
+      for (final t in stateB!.keys) {
+        if (stateA![t] != null && stateA![t] != stateB![t]) {
+          problems.add(
+            '${cb.first.id}: table $t ends as ${stateB![t]} vs ${stateA![t]}',
+          );
+        }
+      }
       continue;
     }
     for (final k in timed) {
       xs[k]!.add(b[k]);
       ys[k]!.add(a[k]);
     }
+    await _yield();
   }
-  return {
-    for (final k in timed) cb[k].id: Measure(PairedSamples(xs[k]!, ys[k]!)),
-  };
+  return (
+    steps: {
+      for (final k in timed) cb[k].id: Measure(PairedSamples(xs[k]!, ys[k]!)),
+    },
+    problems: problems,
+  );
 }

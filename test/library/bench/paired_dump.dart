@@ -21,7 +21,6 @@ import 'library_song_cases.dart';
 import 'paired_chains.dart';
 import 'paired_format.dart';
 import 'query_capture.dart';
-import 'thread_clock.dart';
 import 'write_state.dart';
 
 const _rules = DuplicateRules(
@@ -33,18 +32,30 @@ const _rules = DuplicateRules(
 /// `statements.json` of the code under test into [out]: the real SELECTs of
 /// every read case and the real statements of every write chain, so a replay
 /// needs none of this commit's production code.
-Future<PairedDump> writePairedDump(Directory out, LibraryShape shape) async {
+Future<PairedDump> writePairedDump(
+  Directory out,
+  LibraryShape shape, {
+  int scanFiles = 2000,
+  String? commit,
+}) async {
   out.createSync(recursive: true);
   final main = File('${out.path}/${PairedDump.dbName}');
   final scratch = await Directory.systemTemp.createTemp('hilody-bench-pair-');
+  final sqlScratch = await Directory.systemTemp.createTemp(
+    'hilody-bench-pair-',
+  );
+  final capture = CaptureInterceptor();
+  final bench = BenchDb(main, interceptor: capture);
   try {
-    final capture = CaptureInterceptor();
-    final bench = BenchDb(main, interceptor: capture);
     await bench.open();
     final db = bench.db;
     final seeded = await seedLibraryScale(db, shape: shape);
     final picks = await pickTargets(db, seeded, shape);
-    final reads = await _captureReads(db, capture, picks);
+    final problems = <String>[];
+    final reads = await _captureReads(db, capture, picks, problems);
+    if (problems.isNotEmpty) {
+      throw StateError('read cases are wrong:\n${problems.join('\n')}');
+    }
     final check = StateChecker(db, seeded.hasLibraryColumns, <String>[]);
     final local = await check.ids(
       "uid LIKE 'l-%' AND status = 'present' AND dup_hidden = 0",
@@ -54,6 +65,15 @@ Future<PairedDump> writePairedDump(Directory out, LibraryShape shape) async {
       "status = 'remote'${notInLibrary(seeded)}",
     );
     final counts = await _counts(db);
+    final schemaHash = textDigest(
+      (await db
+              .customSelect(
+                "SELECT group_concat(sql, ';') AS s FROM (SELECT sql FROM "
+                'sqlite_master WHERE sql IS NOT NULL ORDER BY type, name)',
+              )
+              .getSingle())
+          .read<String>('s'),
+    );
     await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
     await bench.close();
     for (final suffix in ['-wal', '-shm']) {
@@ -64,29 +84,24 @@ Future<PairedDump> writePairedDump(Directory out, LibraryShape shape) async {
     final chains = <List<DumpStep>>[];
     Future<void> chain(
       Map<String, ChainStep> steps, {
-      bool dartTime = false,
+      bool share = false,
     }) async {
       final recorded = await recordChain(main, scratch, steps);
-      if (!dartTime) {
+      if (!share) {
         chains.add(recorded);
         return;
       }
-      // Whole-write time, Dart included, of 3 runs on fresh copies.
-      final times = <Sample>[];
-      for (var i = 0; i < 3; i++) {
-        times.add(await timeWriteStep(main, scratch, steps));
-      }
-      final m = medianOf(times);
+      // The part of each step that is SQL, from alternating runs.
+      final shares = await measureShares(
+        main,
+        scratch,
+        sqlScratch,
+        steps,
+        recorded,
+      );
       chains.add([
         for (final s in recorded)
-          s.timed
-              ? DumpStep(
-                  s.id,
-                  s.statements,
-                  dartMs: m.cpuMs ?? m.ms,
-                  dartClock: m.cpuMs == null ? 'wall' : 'cpu',
-                )
-              : s,
+          s.timed ? DumpStep(s.id, s.statements, sqlShare: shares[s.id]) : s,
       ]);
     }
 
@@ -126,10 +141,10 @@ Future<PairedDump> writePairedDump(Directory out, LibraryShape shape) async {
     final queueSize = shape.ofNominal(50000);
     await chain({
       'write.savedQueueLocal': queue(local.take(queueSize).toList()),
-    }, dartTime: true);
+    }, share: true);
     await chain({
       'write.savedQueueRemote': queue(remote.take(queueSize).toList()),
-    }, dartTime: true);
+    }, share: true);
     ChainStep add(List<int> ids) =>
         (d) => addToPlaylistsWrite(
           d,
@@ -143,7 +158,7 @@ Future<PairedDump> writePairedDump(Directory out, LibraryShape shape) async {
       'write.playlistAddLocal': add(
         local.take(shape.ofNominal(10000)).toList(),
       ),
-    }, dartTime: true);
+    }, share: true);
     await chain({
       'write.playlistAddRemote': add(
         remoteNew.take(shape.ofNominal(6000)).toList(),
@@ -156,7 +171,7 @@ Future<PairedDump> writePairedDump(Directory out, LibraryShape shape) async {
         sourceUid: 'src-scan',
         root: '/scan',
       );
-      final files = shape.local ~/ 10;
+      final files = scanFiles;
       final lastId = [...local, ...remote].reduce((a, b) => a > b ? a : b);
       for (var s = 0; s < files; s += writeBatchRows) {
         final end = s + writeBatchRows > files ? files : s + writeBatchRows;
@@ -175,19 +190,23 @@ Future<PairedDump> writePairedDump(Directory out, LibraryShape shape) async {
       },
       'write.scanInsert': (d) => scan(d, reread: false),
       'write.scanReread': (d) => scan(d, reread: true),
-    });
+    }, share: true);
 
     final dump = PairedDump(
       shape: shape.name,
       counts: counts,
       sqlite: raw.sqlite3.version.libVersion,
+      schemaHash: schemaHash,
+      commit: commit,
       reads: reads,
       chains: chains,
     );
     dump.save(out);
     return dump;
   } finally {
+    await bench.close();
     await scratch.delete(recursive: true);
+    await sqlScratch.delete(recursive: true);
   }
 }
 
@@ -196,6 +215,7 @@ Future<List<DumpRead>> _captureReads(
   AppDatabase db,
   CaptureInterceptor capture,
   CasePicks picks,
+  List<String> problems,
 ) async {
   final reads = <DumpRead>[];
   for (final c in [
@@ -204,6 +224,12 @@ Future<List<DumpRead>> _captureReads(
     ...controlCases(db),
   ]) {
     final got = await capture.capture(c.run);
+    // The checks of the plain bench: a case sends a statement, and finds rows
+    // unless it may find none.
+    if (got.statements.isEmpty) problems.add('${c.id}: sent no statement');
+    if (c.expectRows && got.result == 0) {
+      problems.add('${c.id}: found no rows');
+    }
     for (var i = 0; i < got.statements.length; i++) {
       final s = got.statements[i];
       reads.add(
