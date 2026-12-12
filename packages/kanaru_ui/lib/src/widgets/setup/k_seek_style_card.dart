@@ -39,6 +39,7 @@ class KSeekStyleCard extends StatefulWidget {
     required this.title,
     required this.selected,
     required this.onTap,
+    this.onLongPress,
     this.caption,
     this.customisable = true,
     this.focusNode,
@@ -74,6 +75,9 @@ class KSeekStyleCard extends StatefulWidget {
 
   /// Tap, Enter or Space on the card.
   final VoidCallback onTap;
+
+  /// Long press on the card (e.g. open customisation without selecting).
+  final VoidCallback? onLongPress;
 
   /// Focus of the card itself (a group keeps one per card for arrow keys).
   final FocusNode? focusNode;
@@ -150,6 +154,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
         if (widget.caption != null) widget.caption!,
       ].join('. '),
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       // The ring is a sibling, not a wrapper: it appears and disappears with
       // focus without rebuilding the card body.
       child: Stack(
@@ -179,6 +184,12 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                       onTapUp: (_) => setState(() => _pressed = false),
                       onTapCancel: () => setState(() => _pressed = false),
                       onTap: widget.onTap,
+                      onLongPress: widget.onLongPress == null
+                          ? null
+                          : () {
+                              setState(() => _pressed = false);
+                              widget.onLongPress!();
+                            },
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
                           color: Color.alphaBlend(

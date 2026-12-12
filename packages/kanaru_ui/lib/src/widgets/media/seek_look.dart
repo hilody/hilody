@@ -291,3 +291,95 @@ class KFlatLook {
   int get hashCode =>
       Object.hash(thickness, stroke, thumb, played, effect, colors, glowSigma);
 }
+
+/// How many interwoven sine strands [KStrandsSeekBar] draws.
+enum KStrandsCount {
+  two(2),
+  three(3),
+  four(4);
+
+  const KStrandsCount(this.value);
+
+  final int value;
+}
+
+/// Half-amplitude of [KStrandsSeekBar] as a share of the 72 dp band height
+/// (17.3 / 24.5 / 31.7 dp). Separate from [KSquiggleAmplitude] because four
+/// interwoven strands need more vertical room than a single squiggle line.
+enum KStrandsAmplitude {
+  low(0.24),
+  mid(0.34),
+  high(0.44);
+
+  const KStrandsAmplitude(this.bandShare);
+
+  final double bandShare;
+}
+
+/// How [KStrandsSeekBar] colours its strands.
+enum KStrandsFill {
+  /// One colour across all strands.
+  solid,
+
+  /// Blends horizontally from colour A to colour B along the track.
+  gradient,
+
+  /// Blends from colour A to colour B across the strands (strand 0 -> last).
+  perStrand,
+}
+
+/// The look of the multi-strand sine wave seek bar.
+class KStrandsLook {
+  const KStrandsLook({
+    this.count = KStrandsCount.four,
+    this.amplitude = KStrandsAmplitude.mid,
+    this.motion = KSquiggleMotion.music,
+    this.thumb = KSeekThumb.bar,
+    this.pinch = false,
+    this.fill = KStrandsFill.solid,
+    this.colors,
+    this.glowSigma = 0,
+  });
+
+  final KStrandsCount count;
+  final KStrandsAmplitude amplitude;
+  final KSquiggleMotion motion;
+  final KSeekThumb thumb;
+
+  /// Smoothly converges all strands through `(playX, midY)` (always active
+  /// when [thumb] is [KSeekThumb.dot], and enabled for plugins with a custom
+  /// thumb or explicit `pinch: true`).
+  final bool pinch;
+  final KStrandsFill fill;
+
+  /// Explicit colours; null draws with the theme's.
+  final KSeekColors? colors;
+
+  /// Blur sigma of a glow in colour A under the drawn track (a plugin skin's
+  /// `glow / 2`); 0 draws none.
+  final double glowSigma;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KStrandsLook &&
+      other.count == count &&
+      other.amplitude == amplitude &&
+      other.motion == motion &&
+      other.thumb == thumb &&
+      other.pinch == pinch &&
+      other.fill == fill &&
+      other.colors == colors &&
+      other.glowSigma == glowSigma;
+
+  @override
+  int get hashCode => Object.hash(
+    count,
+    amplitude,
+    motion,
+    thumb,
+    pinch,
+    fill,
+    colors,
+    glowSigma,
+  );
+}
