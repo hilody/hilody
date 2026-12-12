@@ -803,6 +803,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackAddToPlaylist => 'Thêm vào playlist';
 
   @override
+  String get playbackPlaylistCaption => 'Playlist';
+
+  @override
+  String playbackQueuePosition(int index, int total) {
+    return 'Hàng đợi, bài $index trên $total';
+  }
+
+  @override
   String get playbackLyricsSource => 'Nguồn lời bài';
 
   @override

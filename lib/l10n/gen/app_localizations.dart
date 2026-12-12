@@ -1382,6 +1382,18 @@ abstract class AppLocalizations {
   /// **'Add to playlist'**
   String get playbackAddToPlaylist;
 
+  /// No description provided for @playbackPlaylistCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get playbackPlaylistCaption;
+
+  /// No description provided for @playbackQueuePosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue, song {index} of {total}'**
+  String playbackQueuePosition(int index, int total);
+
   /// No description provided for @playbackLyricsSource.
   ///
   /// In en, this message translates to:

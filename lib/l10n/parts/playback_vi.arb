@@ -173,6 +173,18 @@
   "playbackPickArtist": "Chọn nghệ sĩ",
   "playbackLyricsCard": "Lời bài hát",
   "playbackAddToPlaylist": "Thêm vào playlist",
+  "playbackPlaylistCaption": "Playlist",
+  "playbackQueuePosition": "Hàng đợi, bài {index} trên {total}",
+  "@playbackQueuePosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "playbackLyricsSource": "Nguồn lời bài",
   "playbackTranslateLyrics": "Dịch lời…",
   "playbackVisualEffects": "Hiệu ứng hình ảnh",

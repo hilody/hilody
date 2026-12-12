@@ -876,6 +876,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackAddToPlaylist => 'Add to playlist';
 
   @override
+  String get playbackPlaylistCaption => 'Playlist';
+
+  @override
+  String playbackQueuePosition(int index, int total) {
+    return 'Queue, song $index of $total';
+  }
+
+  @override
   String get playbackLyricsSource => 'Lyrics source';
 
   @override

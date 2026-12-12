@@ -69,7 +69,7 @@ FakeSleepTimer _timer(UiHost host) =>
 Finder get _tiles => find.byType(KActionTile);
 
 void main() {
-  testWidgets('Queue, Ask AI, Sleep timer, Sound: in this order, equal, 56 '
+  testWidgets('Queue, Ask AI, Sleep timer, Playlist: in this order, equal, 56 '
       'high, 8 apart; the captions add nothing to the names', (tester) async {
     final handle = tester.ensureSemantics();
     await _open(tester, onQueue: () {});
@@ -84,11 +84,16 @@ void main() {
     }
     expect(
       [for (var i = 0; i < 4; i++) tester.getSemantics(_tiles.at(i)).label],
-      ['Queue', 'Ask AI · Coming soon', 'Sleep timer', 'Sound · Coming soon'],
+      [
+        'Queue, song 1 of 6',
+        'Ask AI · Coming soon',
+        'Sleep timer',
+        'Add to playlist',
+      ],
     );
     expect(
       [for (final t in tester.widgetList<KActionTile>(_tiles)) t.caption],
-      ['Queue', 'Ask AI', 'Sleep', 'Sound'],
+      ['1/6', 'Ask AI', 'Sleep', 'Playlist'],
     );
     handle.dispose();
   });
@@ -113,28 +118,36 @@ void main() {
     expect(queue, 6);
   });
 
-  testWidgets('Ask AI and Sound are one disabled button node each, covering '
-      'the tile', (tester) async {
+  testWidgets('Ask AI is one disabled button node covering the tile', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
     await _open(tester, onQueue: () {});
-    for (final (i, label) in [
-      (1, 'Ask AI · Coming soon'),
-      (3, 'Sound · Coming soon'),
-    ]) {
-      final node = tester.getSemantics(_tiles.at(i));
-      expect(node, isSemantics(label: label, isButton: true, isEnabled: false));
-      expect(node.rect.size, tester.getSize(_tiles.at(i)));
-    }
+    final node = tester.getSemantics(_tiles.at(1));
+    expect(
+      node,
+      isSemantics(
+        label: 'Ask AI · Coming soon',
+        isButton: true,
+        isEnabled: false,
+      ),
+    );
+    expect(node.rect.size, tester.getSize(_tiles.at(1)));
     handle.dispose();
   });
 
-  testWidgets('Sound has its tooltip and never fires', (tester) async {
+  testWidgets('Playlist is an enabled button with the picker tooltip while '
+      'a song plays', (tester) async {
+    final handle = tester.ensureSemantics();
     await _open(tester, onQueue: () {});
-    expect(tester.widget<KActionTile>(_tiles.at(3)).onPressed, isNull);
+    expect(tester.widget<KActionTile>(_tiles.at(3)).onPressed, isNotNull);
+    final node = tester.getSemantics(_tiles.at(3));
     expect(
-      tester.widget<KActionTile>(_tiles.at(3)).tooltip,
-      'Sound · Coming soon',
+      node,
+      isSemantics(label: 'Add to playlist', isButton: true, isEnabled: true),
     );
+    expect(node.rect.size, tester.getSize(_tiles.at(3)));
+    handle.dispose();
   });
 
   final timers = <(String, SleepTimerState)>[
@@ -180,7 +193,8 @@ void main() {
     for (final (width, scale, shown) in [
       (412.0, 1.3, true),
       (412.0, 1.5, true),
-      (360.0, 1.5, false),
+      (360.0, 1.5, true),
+      (320.0, 1.5, false),
       (412.0, 2.0, false),
     ]) {
       testWidgets('at $width dp and ${scale * 100} % text the Vietnamese '
@@ -193,8 +207,8 @@ void main() {
     }
 
     // 150 % text, English. At 360 dp (tile 72) even "0:00:00" (60.7 + 4) fits;
-    // at 320 dp (tile 62) it does not, and "Ask AI" (49.5 + 4) still does.
-    for (final (width, hidesPastAnHour) in [(360.0, false), (320.0, true)]) {
+    // at 328 dp (tile 64) it does not, and "Ask AI" (49.5 + 4) still does.
+    for (final (width, hidesPastAnHour) in [(360.0, false), (328.0, true)]) {
       testWidgets('$width dp, 150 % text, English: a timer extended past an '
           'hour ${hidesPastAnHour ? 'hides all four captions for the run' : 'keeps all four'}'
           ', another mode follows its own widest value', (tester) async {
@@ -204,7 +218,7 @@ void main() {
         // Under an hour the widest value is "00:00": it fits.
         _timer(host).set(runningMinutes());
         await tester.pump();
-        expect(shown(), ['Queue', 'Ask AI', '23:41', 'Sound']);
+        expect(shown(), ['1/6', 'Ask AI', '23:41', 'Playlist']);
         // +1 hour: the widest value becomes "0:00:00" for the whole run: the
         // same decision on every tick.
         for (final left in [
@@ -221,10 +235,10 @@ void main() {
         // Another mode is a new run: its widest caption is "Album".
         _timer(host).set(runningEndOf(SleepTimerMode.endOfAlbum));
         await tester.pump();
-        expect(shown(), ['Queue', 'Ask AI', 'Album', 'Sound']);
+        expect(shown(), ['1/6', 'Ask AI', 'Album', 'Playlist']);
         _timer(host).set(const SleepTimerState.off());
         await tester.pump();
-        expect(shown(), ['Queue', 'Ask AI', 'Sleep', 'Sound']);
+        expect(shown(), ['1/6', 'Ask AI', 'Sleep', 'Playlist']);
       });
     }
 
@@ -238,10 +252,10 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
         expect(captionsShown(tester), [
-          'Hàng đợi',
+          '1/6',
           'Hỏi AI',
           '1234 bài',
-          'Âm thanh',
+          'Playlist',
         ]);
       });
     }
@@ -254,7 +268,7 @@ void main() {
           for (var i = 0; i < 4; i++) tester.getRect(_tiles.at(i)),
         ];
         final icons = iconCentres(tester);
-        expect(captionsShown(tester), ['Queue', 'Ask AI', 'Sleep', 'Sound']);
+        expect(captionsShown(tester), ['1/6', 'Ask AI', 'Sleep', 'Playlist']);
         for (final (state, caption) in [
           (runningMinutes(), '23:41'),
           (runningMinutes(held: true), '23:41'),
@@ -273,10 +287,10 @@ void main() {
           await tester.pump();
           expect(tester.takeException(), isNull, reason: caption);
           expect(captionsShown(tester), [
-            'Queue',
+            '1/6',
             'Ask AI',
             caption,
-            'Sound',
+            'Playlist',
           ], reason: caption);
           expect([
             for (var i = 0; i < 4; i++) tester.getRect(_tiles.at(i)),
@@ -288,12 +302,7 @@ void main() {
       testWidgets('at $width dp the Vietnamese captions, "1:29:41", '
           '"12:00:00" and "7 bài" fit', (tester) async {
         final host = await _openVi(tester, width: width);
-        expect(captionsShown(tester), [
-          'Hàng đợi',
-          'Hỏi AI',
-          'Hẹn giờ',
-          'Âm thanh',
-        ]);
+        expect(captionsShown(tester), ['1/6', 'Hỏi AI', 'Hẹn giờ', 'Playlist']);
         for (final (state, caption) in [
           (
             runningMinutes(
@@ -306,12 +315,7 @@ void main() {
         ]) {
           _timer(host).set(state);
           await tester.pump();
-          expect(captionsShown(tester), [
-            'Hàng đợi',
-            'Hỏi AI',
-            caption,
-            'Âm thanh',
-          ]);
+          expect(captionsShown(tester), ['1/6', 'Hỏi AI', caption, 'Playlist']);
         }
       });
     }
@@ -361,7 +365,7 @@ void main() {
     final host = await _open(tester, width: 700);
     KActionTileRow row() =>
         tester.widget<KActionTileRow>(find.byType(KActionTileRow));
-    expect(row().captions, ['Queue', 'Ask AI', 'Sleep', 'Sound']);
+    expect(row().captions, ['6/6', 'Ask AI', 'Sleep', 'Playlist']);
     for (final (state, widest) in [
       (runningMinutes(), '00:00'),
       (
@@ -373,7 +377,7 @@ void main() {
     ]) {
       _timer(host).set(state);
       await tester.pump();
-      expect(row().captions, ['Queue', 'Ask AI', 'Sleep', widest, 'Sound']);
+      expect(row().captions, ['6/6', 'Ask AI', 'Sleep', widest, 'Playlist']);
     }
     // Counting down inside one run: the same row, not rebuilt.
     _timer(host)
@@ -432,12 +436,12 @@ void main() {
     tester,
   ) async {
     await _open(tester, width: 700);
-    final scheme = Theme.of(tester.element(_tiles.at(3))).colorScheme;
+    final scheme = Theme.of(tester.element(_tiles.at(1))).colorScheme;
     final dimmed = scheme.onSurface.withValues(alpha: 0.38);
     expect(
       tester
           .widget<Icon>(
-            find.descendant(of: _tiles.at(3), matching: find.byType(Icon)),
+            find.descendant(of: _tiles.at(1), matching: find.byType(Icon)),
           )
           .color,
       dimmed,
@@ -445,7 +449,7 @@ void main() {
     expect(
       tester
           .widget<Text>(
-            find.descendant(of: _tiles.at(3), matching: find.byType(Text)),
+            find.descendant(of: _tiles.at(1), matching: find.byType(Text)),
           )
           .style
           ?.color,

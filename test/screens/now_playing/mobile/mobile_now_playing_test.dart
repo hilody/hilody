@@ -173,8 +173,21 @@ TrackInfo _artistOnly(TrackInfo b) => TrackInfo(
   artist: 'Art',
 );
 
+/// Only an album.
+TrackInfo _albumOnly(TrackInfo b) => TrackInfo(
+  id: b.id,
+  title: b.title,
+  status: b.status,
+  relPath: b.relPath,
+  album: 'Alb',
+);
+
 String _location(UiHost host) =>
     host.router!.routerDelegate.currentConfiguration.last.matchedLocation;
+
+/// The middle of the header, between the two buttons.
+Offset _headerCentre(WidgetTester tester) =>
+    tester.getCenter(find.byType(NowPlayingHeader));
 
 void main() {
   testWidgets('the tint takes the playing cover palette', (tester) async {
@@ -304,13 +317,18 @@ void main() {
     });
   });
 
-  testWidgets('the header shows position over the album, empty without one', (
-    tester,
-  ) async {
+  testWidgets('the album is the third line under the title, none without '
+      'one, and the header holds no text', (tester) async {
     final host = await _open(tester);
-    expect(find.text('1/6'), findsOneWidget);
-    // The harness tracks have no album: no source text either.
-    expect(find.text('Songs'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(NowPlayingHeader),
+        matching: find.byType(Text),
+      ),
+      findsNothing,
+    );
+    // The harness tracks have no album.
+    expect(find.text('HeaderAlb'), findsNothing);
     await host.run(tester, () async {
       await host.h.db.customUpdate(
         "UPDATE tracks SET album = 'HeaderAlb' WHERE title = 'T0'",
@@ -318,12 +336,18 @@ void main() {
       );
     });
     await settleIo(tester);
+    // The first one in the tree is the title block's.
+    expect(find.text('HeaderAlb'), findsWidgets);
+    expect(
+      tester.getTopLeft(find.text('HeaderAlb').first).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('T0').first).dy),
+    );
     expect(
       find.descendant(
         of: find.byType(NowPlayingHeader),
         matching: find.text('HeaderAlb'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
@@ -351,7 +375,7 @@ void main() {
     tester,
   ) async {
     final host = await _open(tester);
-    await tester.drag(find.text('1/6'), const Offset(0, 119));
+    await tester.dragFrom(_headerCentre(tester), const Offset(0, 119));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -360,7 +384,7 @@ void main() {
       tester.getTopLeft(find.byType(NowPlayingHeader)).dy,
       closeTo(0, 0.5),
     );
-    await tester.drag(find.text('1/6'), const Offset(0, 121));
+    await tester.dragFrom(_headerCentre(tester), const Offset(0, 121));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(MobileNowPlaying), findsNothing);
@@ -445,6 +469,8 @@ void main() {
       Offset at(Finder f) => tester.getTopLeft(f.first);
       return {
         'cover': at(find.byType(CoverSwiper)),
+        'title': at(find.byType(KMarqueeText).first),
+        'heart': at(find.byType(FavoriteButton)),
         'seek': at(find.byType(NowPlayingSeekSlot)),
         'time row': at(find.byType(KTimeRow)),
         'controls': at(find.byType(PlayPauseButton)),
@@ -480,6 +506,8 @@ void main() {
         for (final long in [_longTitle, _longArtist]) {
           expect(_loopOf(long), findsOneWidget);
         }
+        // The album is the third line of the title block, one scrolling line.
+        expect(_loopOf('A' * 200), findsOneWidget);
         // The album stays one ellipsized line.
         expect(
           tester.renderObject<RenderParagraph>(album.first).didExceedMaxLines,
@@ -489,6 +517,7 @@ void main() {
           'no info (track row gone)': (_) => null,
           'no artist, album or format': _bare,
           'artist only': _artistOnly,
+          'album only': _albumOnly,
           'full tags again': _full,
         };
         for (final MapEntry(key: name, value: shape) in cases.entries) {
@@ -499,6 +528,15 @@ void main() {
           expect(tester.takeException(), isNull, reason: name);
           // The new shape is on screen, not the first one.
           expect(album, shape == _full ? findsOneWidget : findsNothing);
+          expect(
+            _labelOf('A' * 200),
+            shape == _full ? findsOneWidget : findsNothing,
+          );
+          // The album line is empty or drawn, never the previous song's.
+          expect(
+            find.text('Alb'),
+            shape == _albumOnly ? findsWidgets : findsNothing,
+          );
           expect(positions(tester), full, reason: name);
         }
         expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
@@ -670,6 +708,82 @@ void main() {
       final rect = flightText(tester);
       expect(rect.top, closeTo(title.top, 0.5));
       expect(rect.bottom, closeTo(artist.bottom, 0.5));
+    });
+  });
+
+  group('the album and the flight', () {
+    Rect flightText(WidgetTester tester) => tester
+        .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+        .flight
+        .rectOf(FlightPiece.text)!;
+
+    testWidgets('the flying text covers title and artist, not the album', (
+      tester,
+    ) async {
+      final info = _SwitchableInfo()..shape = (b) => _full(b);
+      await _open(tester, overrides: [info.override]);
+      final album = tester.getRect(_labelOf('A' * 200));
+      final artist = tester.getRect(_labelOf(_longArtist));
+      final rect = flightText(tester);
+      expect(rect.bottom, closeTo(artist.bottom, 0.5));
+      expect(album.top, greaterThanOrEqualTo(rect.bottom));
+    });
+
+    testWidgets('a song without an artist keeps its album on line three', (
+      tester,
+    ) async {
+      final info = _SwitchableInfo()..shape = _albumOnly;
+      await _open(tester, overrides: [info.override]);
+      final title = tester.getRect(find.text('Song'));
+      final rect = flightText(tester);
+      // The flying text is the title alone.
+      expect(rect.top, closeTo(title.top, 0.5));
+      expect(rect.bottom, closeTo(title.bottom, 2));
+      final album = tester.getRect(find.text('Alb').first);
+      expect(album.top, greaterThan(rect.bottom + 15));
+    });
+
+    testWidgets('the heart sits beside the artist and album lines and never '
+        'sets the height', (tester) async {
+      final info = _SwitchableInfo()..shape = _full;
+      await _open(tester, overrides: [info.override]);
+      final title = tester.getRect(_labelOf(_longTitle));
+      final album = tester.getRect(_labelOf('A' * 200));
+      final heart = tester.getRect(find.byType(FavoriteButton));
+      expect(heart.center.dy, greaterThan(title.bottom));
+      expect(heart.center.dy, lessThan(album.bottom));
+      expect(heart.left, greaterThanOrEqualTo(album.right));
+    });
+
+    testWidgets('the album hides and stops scrolling while the text flies', (
+      tester,
+    ) async {
+      final info = _SwitchableInfo()..shape = _full;
+      await _open(tester, overrides: [info.override]);
+      await tester.pump(const Duration(milliseconds: 500));
+      final flight = tester
+          .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+          .flight;
+      double albumOpacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: _labelOf('A' * 200),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(albumOpacity(), 1);
+      expect(_loopActive(tester, 'A' * 200), isTrue);
+      flight.hidden.value = true;
+      await tester.pump();
+      expect(albumOpacity(), 0);
+      expect(_loopActive(tester, 'A' * 200), isFalse);
+      flight.hidden.value = false;
+      await tester.pump();
+      expect(albumOpacity(), 1);
+      expect(_loopActive(tester, 'A' * 200), isTrue);
     });
   });
 
@@ -857,7 +971,7 @@ void main() {
     );
   });
 
-  testWidgets('button row: Queue, Ask AI (soon), Sleep timer, Sound (soon)', (
+  testWidgets('button row: Queue, Ask AI (soon), Sleep timer, Playlist', (
     tester,
   ) async {
     await _open(tester);
@@ -866,7 +980,7 @@ void main() {
       KIcons.queueMusic,
       KIcons.ai,
       KIcons.sleepTimer,
-      KIcons.volume,
+      KIcons.playlistAdd,
     ];
     final xs = [
       for (final icon in icons)
@@ -882,7 +996,7 @@ void main() {
         for (var i = 0; i < 4; i++)
           tester.widget<KActionTile>(tiles.at(i)).onPressed == null,
       ],
-      [false, true, false, true],
+      [false, true, false, false],
     );
   });
 

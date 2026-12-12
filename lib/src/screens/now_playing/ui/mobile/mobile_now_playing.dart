@@ -160,6 +160,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             flight: widget.flight,
                             title: info?.title ?? '',
                             artist: info?.artist,
+                            album: info?.album,
                             trackId: trackId,
                           ),
                           const SizedBox(height: _titleSeekGap),
@@ -264,16 +265,19 @@ class _TitleRow extends StatelessWidget {
     required this.flight,
     required this.title,
     required this.artist,
+    required this.album,
     required this.trackId,
   });
 
-  /// The text flies to the queue strip from here; the ♥ hides with it.
+  /// The text flies to the queue strip from here; the album and the ♥ hide
+  /// with it.
   final FlightSource flight;
   final String title;
   final String? artist;
+  final String? album;
   final TrackId? trackId;
 
-  /// Height of the two reserved lines at the current text scale.
+  /// Height of the three reserved lines at the current text scale.
   static double heightFor(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
@@ -284,7 +288,8 @@ class _TitleRow extends StatelessWidget {
         _lineExtent(
           scaler,
           coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-        );
+        ) +
+        _lineExtent(scaler, coverAlbumStyle(text));
   }
 
   @override
@@ -298,63 +303,96 @@ class _TitleRow extends StatelessWidget {
       height: nowPlayingArtistLineHeight,
       color: scheme.onSurfaceVariant,
     );
-    // Always two lines high at the current text scale: a song without an
-    // artist keeps an empty second line, and the ♥ never sets the height, so
-    // the seek bar below never moves between songs.
+    final albumStyle = coverAlbumStyle(text)
+        ?.copyWith(color: scheme.onSurfaceVariant);
+    // Always three lines high at the current text scale: a song without an
+    // artist or an album keeps its empty line, and the ♥ never sets the
+    // height, so the seek bar below never moves between songs.
     final titleExtent = _lineExtent(scaler, titleStyle);
     final artistExtent = _lineExtent(scaler, artistStyle);
+    final albumExtent = _lineExtent(scaler, albumStyle);
     final a = artist;
+    final al = album;
     return SizedBox(
-      height: titleExtent + artistExtent,
+      height: titleExtent + artistExtent + albumExtent,
       child: Row(
         children: [
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.topStart,
-              // The flight's text piece covers only the lines drawn (the
-              // title, plus the artist when there is one): the flying text
-              // centres what it draws in this rect, so it starts and ends
-              // exactly on the title. The empty artist slot stays outside.
-              child: FlightPieceHost(
-                source: flight,
-                piece: FlightPiece.text,
-                child: _RouteSettled(
-                  builder: (context, settled) => ValueListenableBuilder<bool>(
-                    valueListenable: flight.hidden,
-                    builder: (context, hidden, _) {
-                      final active = settled && !hidden;
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _OneLine(
-                            text: title,
-                            style: titleStyle,
-                            height: titleExtent,
-                            active: active,
+              child: _RouteSettled(
+                builder: (context, settled) => ValueListenableBuilder<bool>(
+                  valueListenable: flight.hidden,
+                  builder: (context, hidden, _) {
+                    final active = settled && !hidden;
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // The flight's text piece covers only the lines drawn
+                        // (the title, plus the artist when there is one): the
+                        // flying text centres what it draws in this rect, so
+                        // it starts and ends exactly on the title. The empty
+                        // artist slot and the album stay outside.
+                        FlightPieceHost(
+                          source: flight,
+                          piece: FlightPiece.text,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _OneLine(
+                                text: title,
+                                style: titleStyle,
+                                height: titleExtent,
+                                active: active,
+                              ),
+                              if (a != null)
+                                _OneLine(
+                                  text: a,
+                                  style: artistStyle,
+                                  height: artistExtent,
+                                  active: active,
+                                ),
+                            ],
                           ),
-                          if (a != null)
-                            _OneLine(
-                              text: a,
-                              style: artistStyle,
-                              height: artistExtent,
-                              active: active,
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+                        ),
+                        if (a == null) SizedBox(height: artistExtent),
+                        // Gone while the text flies, as the ♥ is.
+                        Opacity(
+                          opacity: hidden ? 0 : 1,
+                          child: al == null
+                              ? SizedBox(height: albumExtent)
+                              : _OneLine(
+                                  text: al,
+                                  style: albumStyle,
+                                  height: albumExtent,
+                                  active: active,
+                                ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
           ),
           if (trackId != null)
-            // Hidden with the text while the queue sheet flies it, as before.
-            ValueListenableBuilder<bool>(
-              valueListenable: flight.hidden,
-              builder: (context, hidden, child) =>
-                  Opacity(opacity: hidden ? 0 : 1, child: child),
-              child: FavoriteButton(trackId: trackId!, iconSize: KIconSize.lg),
+            // Beside the artist and album lines, hidden with the text while
+            // the queue sheet flies it. It never sets the height.
+            Padding(
+              padding: EdgeInsets.only(top: titleExtent),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: flight.hidden,
+                builder: (context, hidden, child) =>
+                    Opacity(opacity: hidden ? 0 : 1, child: child),
+                child: Align(
+                  child: FavoriteButton(
+                    trackId: trackId!,
+                    iconSize: KIconSize.lg,
+                  ),
+                ),
+              ),
             ),
         ],
       ),

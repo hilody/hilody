@@ -17,3 +17,10 @@ TextStyle? stripTitleStyle(TextTheme text) =>
 
 /// Artist in the queue strip.
 TextStyle? stripArtistStyle(TextTheme text) => text.bodyMedium;
+
+/// Line height of the album line: 12 on 16.
+const double nowPlayingAlbumLineHeight = 16 / 12;
+
+/// Album under the artist (Now Playing), 12 / 16.
+TextStyle? coverAlbumStyle(TextTheme text) =>
+    text.bodySmall?.copyWith(fontSize: 12, height: nowPlayingAlbumLineHeight);
