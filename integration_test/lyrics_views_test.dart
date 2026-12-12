@@ -23,6 +23,7 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 /// The lyrics views on the real app, fed by the real readers and the real
 /// engine: the mobile card and lyrics screen (synced, seek, plain, none, the
@@ -120,11 +121,7 @@ void main() {
     );
     await shot('mobile-01-card-synced');
 
-    await tester.tap(find.byType(LyricsCard));
-    await app.pumpUntil(
-      () => find.byType(LyricsScreen).evaluate().isNotEmpty,
-      what: 'the lyrics screen',
-    );
+    await openLyricsScreen(tester, app);
     await app.pumpUntil(
       () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
       what: 'the synced view',
@@ -182,7 +179,7 @@ void main() {
       () => find.text('Ogg first line').evaluate().isNotEmpty,
       what: 'the card to show the plain lyrics',
     );
-    await tester.tap(find.byType(LyricsCard));
+    await openLyricsScreen(tester, app);
     await app.pumpUntil(
       () => find.byType(PlainLyricsView).evaluate().isNotEmpty,
       what: 'the plain view',
@@ -196,15 +193,15 @@ void main() {
       what: 'the lyrics screen to close',
     );
 
-    // No lyrics: the none state, no button.
+    // No lyrics: the none state, no button. The card of such a song does not
+    // open the screen, so the song changes under it.
+    await openLyricsScreen(tester, app);
     await playPaused('IT No Lyrics');
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byType(LyricsCard));
     await app.pumpUntil(
-      () => find.byType(LyricsStateView).evaluate().isNotEmpty,
+      () => find.text(l10n().lyricsNoneTitle).evaluate().isNotEmpty,
       what: 'the none state',
     );
-    expect(find.text(l10n().lyricsNoneTitle), findsOneWidget);
+    expect(find.byType(LyricsStateView), findsOneWidget);
     expect(find.text(l10n().lyricsNoneMessage), findsOneWidget);
     expect(find.text(l10n().lyricsOffOpenChoice), findsNothing);
     await shot('mobile-04-screen-none');

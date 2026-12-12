@@ -4207,7 +4207,6 @@
   "lyricsLabelNone": "No lyrics",
   "lyricsLabelShortTag": "In tag",
   "lyricsLabelShortLrc": "LRC file",
-  "lyricsLabelShortOff": "Off",
   "lyricsPlainNote": "Plain lyrics, no time marks: they do not scroll by themselves.",
   "lyricsNoneTitle": "No lyrics",
   "lyricsNoneMessage": "No lyrics in the file or in an .lrc file next to the song.",
@@ -4225,8 +4224,6 @@
     }
   },
   "lyricsGapLabel": "Instrumental break",
-  "lyricsCardNone": "No lyrics for this song",
-  "lyricsCardOff": "Lyrics are off for this song",
   "lyricsCardOpenHint": "Open the lyrics screen",
   "lyricsCardLabel": "{title} · {source}",
   "@lyricsCardLabel": {
@@ -4239,6 +4236,34 @@
       }
     }
   },
+  "lyricsStatePlain": "Lyrics don’t follow the song",
+  "lyricsStatePlainAction": "Show all",
+  "lyricsStateNotFound": "Searched, no lyrics found",
+  "lyricsStateFindMore": "Search more",
+  "lyricsStateAllOff": "Lyrics sources are off",
+  "lyricsStateNoneLocal": "No lyrics on this device",
+  "lyricsStateSearchOnline": "Search online",
+  "lyricsStateNone": "No lyrics",
+  "lyricsStateNetwork": "Network error while searching",
+  "lyricsStateNoAnswer": "Lyrics sources didn’t answer",
+  "lyricsStateRetry": "Try again",
+  "lyricsStateNeedsConfig": "Lyrics sources need setup",
+  "lyricsStateOpenSettings": "Open settings",
+  "lyricsStatePaused": "Lyrics sources are busy · retry at {time}",
+  "@lyricsStatePaused": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStateNoSource": "No online lyrics source yet",
+  "lyricsStateInstall": "Install",
+  "lyricsStateInstrumental": "Instrumental song",
+  "lyricsStateNotInstrumental": "Not right?",
+  "lyricsStateOff": "Lyrics are off for this song",
+  "lyricsStateTurnOn": "Turn on",
+  "lyricsToastTurnedOn": "Lyrics turned on for this song",
   "lyricsForTrackTitle": "Lyrics for this song",
   "lyricsModalClose": "Close",
   "lyricsModalNoneOnDevice": "No lyrics on this device",
@@ -4423,22 +4448,6 @@
   "lyricsLabelSearching": "Searching…",
   "lyricsLabelFailed": "Couldn’t find lyrics",
   "lyricsLabelPaused": "Lyrics sources paused",
-  "lyricsCardFailedRetry": "Couldn’t find lyrics · trying again at {time}",
-  "@lyricsCardFailedRetry": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsCardPaused": "Lyrics sources paused until {time}",
-  "@lyricsCardPaused": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsChoiceOnline": "Online lyrics",
   "lyricsOnlineAuto": "found automatically",
   "lyricsOnlineRemoved": "plugin removed",

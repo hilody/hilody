@@ -4172,7 +4172,6 @@
   "lyricsLabelNone": "Không có lời",
   "lyricsLabelShortTag": "Trong tag",
   "lyricsLabelShortLrc": "Tệp .lrc",
-  "lyricsLabelShortOff": "Tắt",
   "lyricsPlainNote": "Lời thường, không có mốc thời gian: không tự cuộn.",
   "lyricsNoneTitle": "Không có lời",
   "lyricsNoneMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài.",
@@ -4190,8 +4189,6 @@
     }
   },
   "lyricsGapLabel": "Khoảng nhạc không lời",
-  "lyricsCardNone": "Không có lời cho bài này",
-  "lyricsCardOff": "Lời đang tắt cho bài này",
   "lyricsCardOpenHint": "Mở màn lời",
   "lyricsCardLabel": "{title} · {source}",
   "@lyricsCardLabel": {
@@ -4204,6 +4201,34 @@
       }
     }
   },
+  "lyricsStatePlain": "Lời không chạy theo bài",
+  "lyricsStatePlainAction": "Xem cả lời",
+  "lyricsStateNotFound": "Đã tìm, không thấy lời",
+  "lyricsStateFindMore": "Tìm thêm",
+  "lyricsStateAllOff": "Nguồn lời đang tắt",
+  "lyricsStateNoneLocal": "Chưa có lời trong máy",
+  "lyricsStateSearchOnline": "Tìm trực tuyến",
+  "lyricsStateNone": "Không có lời",
+  "lyricsStateNetwork": "Lỗi mạng khi tìm lời",
+  "lyricsStateNoAnswer": "Nguồn lời không trả lời",
+  "lyricsStateRetry": "Thử lại",
+  "lyricsStateNeedsConfig": "Nguồn lời cần cấu hình",
+  "lyricsStateOpenSettings": "Mở cài đặt",
+  "lyricsStatePaused": "Nguồn lời đang bận · thử lại {time}",
+  "@lyricsStatePaused": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStateNoSource": "Chưa cài nguồn lời trực tuyến",
+  "lyricsStateInstall": "Cài",
+  "lyricsStateInstrumental": "Bài nhạc không lời",
+  "lyricsStateNotInstrumental": "Không phải?",
+  "lyricsStateOff": "Đã tắt lời cho bài này",
+  "lyricsStateTurnOn": "Bật",
+  "lyricsToastTurnedOn": "Đã bật lời cho bài này",
   "lyricsForTrackTitle": "Lời cho bài này",
   "lyricsModalClose": "Đóng",
   "lyricsModalNoneOnDevice": "Không có lời trên máy",
@@ -4388,22 +4413,6 @@
   "lyricsLabelSearching": "Đang tìm…",
   "lyricsLabelFailed": "Chưa tìm được lời",
   "lyricsLabelPaused": "Nguồn lời tạm dừng",
-  "lyricsCardFailedRetry": "Chưa tìm được lời · thử lại lúc {time}",
-  "@lyricsCardFailedRetry": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsCardPaused": "Nguồn lời tạm dừng tới {time}",
-  "@lyricsCardPaused": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsChoiceOnline": "Bản trực tuyến",
   "lyricsOnlineAuto": "tự tìm",
   "lyricsOnlineRemoved": "plugin đã gỡ",

@@ -5613,9 +5613,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsLabelShortLrc => 'Tệp .lrc';
 
   @override
-  String get lyricsLabelShortOff => 'Tắt';
-
-  @override
   String get lyricsPlainNote =>
       'Lời thường, không có mốc thời gian: không tự cuộn.';
 
@@ -5651,18 +5648,77 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override
-  String get lyricsCardNone => 'Không có lời cho bài này';
-
-  @override
-  String get lyricsCardOff => 'Lời đang tắt cho bài này';
-
-  @override
   String get lyricsCardOpenHint => 'Mở màn lời';
 
   @override
   String lyricsCardLabel(String title, String source) {
     return '$title · $source';
   }
+
+  @override
+  String get lyricsStatePlain => 'Lời không chạy theo bài';
+
+  @override
+  String get lyricsStatePlainAction => 'Xem cả lời';
+
+  @override
+  String get lyricsStateNotFound => 'Đã tìm, không thấy lời';
+
+  @override
+  String get lyricsStateFindMore => 'Tìm thêm';
+
+  @override
+  String get lyricsStateAllOff => 'Nguồn lời đang tắt';
+
+  @override
+  String get lyricsStateNoneLocal => 'Chưa có lời trong máy';
+
+  @override
+  String get lyricsStateSearchOnline => 'Tìm trực tuyến';
+
+  @override
+  String get lyricsStateNone => 'Không có lời';
+
+  @override
+  String get lyricsStateNetwork => 'Lỗi mạng khi tìm lời';
+
+  @override
+  String get lyricsStateNoAnswer => 'Nguồn lời không trả lời';
+
+  @override
+  String get lyricsStateRetry => 'Thử lại';
+
+  @override
+  String get lyricsStateNeedsConfig => 'Nguồn lời cần cấu hình';
+
+  @override
+  String get lyricsStateOpenSettings => 'Mở cài đặt';
+
+  @override
+  String lyricsStatePaused(String time) {
+    return 'Nguồn lời đang bận · thử lại $time';
+  }
+
+  @override
+  String get lyricsStateNoSource => 'Chưa cài nguồn lời trực tuyến';
+
+  @override
+  String get lyricsStateInstall => 'Cài';
+
+  @override
+  String get lyricsStateInstrumental => 'Bài nhạc không lời';
+
+  @override
+  String get lyricsStateNotInstrumental => 'Không phải?';
+
+  @override
+  String get lyricsStateOff => 'Đã tắt lời cho bài này';
+
+  @override
+  String get lyricsStateTurnOn => 'Bật';
+
+  @override
+  String get lyricsToastTurnedOn => 'Đã bật lời cho bài này';
 
   @override
   String get lyricsForTrackTitle => 'Lời cho bài này';
@@ -6025,16 +6081,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsLabelPaused => 'Nguồn lời tạm dừng';
-
-  @override
-  String lyricsCardFailedRetry(String time) {
-    return 'Chưa tìm được lời · thử lại lúc $time';
-  }
-
-  @override
-  String lyricsCardPaused(String time) {
-    return 'Nguồn lời tạm dừng tới $time';
-  }
 
   @override
   String get lyricsChoiceOnline => 'Bản trực tuyến';

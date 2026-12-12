@@ -13,7 +13,6 @@ import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:kanaru/src/lyrics/ui/synced_lyrics_view.dart';
@@ -31,6 +30,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' show Navigator;
 
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 /// Settings › Lời bài, the "Nguồn lời bài" row of every song menu and the ⚙ of
 /// "Lời cho bài này", on the real app, Linux. Mobile (500 wide, sheets) first,
@@ -134,19 +134,6 @@ void main() {
       );
     }
 
-    Future<void> openLyricsScreen() async {
-      await tester.scrollUntilVisible(
-        find.byType(LyricsCard),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.byType(LyricsCard));
-      await app.pumpUntil(
-        () => find.byType(LyricsScreen).evaluate().isNotEmpty,
-        what: 'the lyrics screen',
-      );
-    }
-
     /// The size the text draws at: its own style, else the inherited one.
     double? effectiveFontSize(Finder text) {
       final own = tester.widget<Text>(text).style?.fontSize;
@@ -247,7 +234,7 @@ void main() {
     // Read Sylt once (Now Playing loads the lyrics): the menu subtitle needs it.
     router.go('/library/songs');
     await openMobileNowPlaying();
-    await openLyricsScreen();
+    await openLyricsScreen(tester, app);
     await app.pumpUntil(
       () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
       what: 'the synced view',
@@ -308,7 +295,7 @@ void main() {
     // The lyrics screen shows the new size and alignment.
     await leaveSettings();
     await openMobileNowPlaying();
-    await openLyricsScreen();
+    await openLyricsScreen(tester, app);
     await app.pumpUntil(
       () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
       what: 'the synced view after the settings change',

@@ -40,6 +40,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../support/async_settle.dart';
+import '../support/song_with_lyrics.dart';
 import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
 import '../../../support/icon_button_finders.dart';
 
@@ -1010,7 +1011,7 @@ void main() {
   testWidgets('the lyrics card is a live button that opens the lyrics screen', (
     tester,
   ) async {
-    await _open(tester);
+    await _open(tester, overrides: songWithLyrics());
     await tester.scrollUntilVisible(
       find.byType(LyricsCard),
       200,

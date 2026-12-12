@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
 import '../../../support/async_settle.dart';
+import '../support/song_with_lyrics.dart';
 import '../../../support/icon_button_finders.dart';
 
 final _routes = <RouteBase>[
@@ -68,6 +69,7 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
+      overrides: songWithLyrics(),
       routes: _routes,
       size: const Size(390, 844),
     );
@@ -140,6 +142,7 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
+      overrides: songWithLyrics(),
       routes: _routes,
       size: const Size(390, 844),
     );

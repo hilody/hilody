@@ -6,8 +6,8 @@ import 'online/online_source_of.dart';
 
 /// The words for a [LyricsSummary]: "Lời trong tag · Đồng bộ", "Tệp .lrc ·
 /// Thường", "Tắt lời", "Không có lời". [short] drops the kind ("Trong tag",
-/// "Tệp .lrc", "Tắt") and is empty when there is nothing to name; the card
-/// shows it next to its title.
+/// "Tệp .lrc") and is empty when there is no source to name; the card shows
+/// it next to its title.
 String lyricsSummaryLabel(
   AppLocalizations l10n,
   LyricsSummary summary, {
@@ -19,7 +19,7 @@ String lyricsSummaryLabel(
       LyricsSummary.tagPlain => l10n.lyricsLabelShortTag,
       LyricsSummary.lrcSynced ||
       LyricsSummary.lrcPlain => l10n.lyricsLabelShortLrc,
-      LyricsSummary.off => l10n.lyricsLabelShortOff,
+      LyricsSummary.off ||
       LyricsSummary.onlineSynced ||
       LyricsSummary.onlinePlain ||
       LyricsSummary.instrumental ||

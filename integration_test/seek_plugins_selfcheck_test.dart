@@ -15,7 +15,6 @@ import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/domain/document_picker.dart';
@@ -59,6 +58,7 @@ import 'package:path_provider/path_provider.dart'
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 const _p = 'SEEKPLUGINS-CHECK';
 
@@ -1130,15 +1130,8 @@ void main() {
         await reduceMotion(prefix, page);
 
         // Lyrics screen.
-        final card = find.byType(LyricsCard);
-        await tester.ensureVisible(card.first);
-        await settle();
-        await tester.tap(card.first, warnIfMissed: false);
+        await openLyricsScreen(tester, app);
         final lyrics = find.byType(LyricsScreen);
-        await app.pumpUntil(
-          () => lyrics.evaluate().isNotEmpty,
-          what: 'the lyrics screen',
-        );
         await settle();
         await sweep(
           '$prefix-lyrics',

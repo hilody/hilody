@@ -33,6 +33,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' show Dialog, Navigator;
 
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 /// "Lời cho bài này" (the lyrics source modal), the source button, the intro
 /// gap and the `L` key on the real app, Linux. One launch: the window starts
@@ -171,19 +172,6 @@ void main() {
       );
     }
 
-    Future<void> openLyricsScreen() async {
-      await tester.scrollUntilVisible(
-        find.byType(LyricsCard),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.byType(LyricsCard));
-      await app.pumpUntil(
-        () => find.byType(LyricsScreen).evaluate().isNotEmpty,
-        what: 'the lyrics screen',
-      );
-    }
-
     Future<void> back(bool Function() done, String what) async {
       await tester.binding.handlePopRoute();
       await app.pumpUntil(done, what: what);
@@ -224,7 +212,7 @@ void main() {
 
     await playPaused([syltId]);
     await openMobileNowPlaying();
-    await openLyricsScreen();
+    await openLyricsScreen(tester, app);
     await app.pumpUntil(
       () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
       what: 'the synced view',
@@ -389,7 +377,7 @@ void main() {
       await shot('mobile-07-card-intro-gap');
 
       // The lyrics screen.
-      await openLyricsScreen();
+      await openLyricsScreen(tester, app);
       await app.pumpUntil(
         () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
         what: 'the synced view (gap song)',

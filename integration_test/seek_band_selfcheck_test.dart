@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
@@ -47,6 +46,7 @@ import 'package:path_provider/path_provider.dart'
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
+import 'support/open_lyrics_screen.dart';
 
 const _p = 'SEEKBAND-CHECK';
 
@@ -566,15 +566,8 @@ void main() {
         await formatCheck('$prefix-np', page);
 
         // Lyrics screen: bars and squiggle, strip check.
-        final card = find.byType(LyricsCard);
-        await tester.ensureVisible(card.first);
-        await settle();
-        await tester.tap(card.first, warnIfMissed: false);
+        await openLyricsScreen(tester, app);
         final lyrics = find.byType(LyricsScreen);
-        await app.pumpUntil(
-          () => lyrics.evaluate().isNotEmpty,
-          what: 'the lyrics screen',
-        );
         await settle();
         geo('$prefix-lyrics', lyrics);
         await shot('$prefix-lyrics');
@@ -628,15 +621,8 @@ void main() {
         }
         // 200 % text on the lyrics screen and the Thanh tua page.
         await setView(extraSize, 2);
-        final card2 = find.byType(LyricsCard);
-        await tester.ensureVisible(card2.first);
-        await settle();
-        await tester.tap(card2.first, warnIfMissed: false);
+        await openLyricsScreen(tester, app);
         final lyrics2 = find.byType(LyricsScreen);
-        await app.pumpUntil(
-          () => lyrics2.evaluate().isNotEmpty,
-          what: 'the lyrics screen at 200 %',
-        );
         await settle();
         geo('$prefix-lyrics-x2', lyrics2);
         await shot('$prefix-lyrics-x2');

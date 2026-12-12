@@ -126,4 +126,36 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(find.text('No lyrics found'), findsOneWidget);
   });
+
+  testWidgets('a leading icon takes the size and colour of the row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_line(leading: const Icon(Icons.info)));
+    final icon = find.byIcon(Icons.info);
+    final theme = IconTheme.of(tester.element(icon));
+    expect(theme.size, 18);
+    expect(
+      theme.color,
+      Theme.of(tester.element(icon)).colorScheme.onSurfaceVariant,
+    );
+  });
+
+  testWidgets('an action wider than the row shrinks to fit, uncut', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _line(
+        width: 240,
+        scale: 2,
+        action: 'Search for it online',
+        leading: const Icon(Icons.info),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final row = tester.getRect(find.byType(KStatusLine));
+    expect(
+      tester.getRect(find.text('Search for it online')).right,
+      lessThanOrEqualTo(row.right),
+    );
+  });
 }

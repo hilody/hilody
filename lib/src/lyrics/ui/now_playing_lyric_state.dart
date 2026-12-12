@@ -1,0 +1,191 @@
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/format/time_of_day_text.dart';
+import '../domain/lyrics_status.dart';
+import '../domain/online/lookup_outcome.dart';
+import '../state/playing_lyrics_providers.dart';
+import 'lyrics_spinner.dart';
+
+/// Where a tap on the lyrics of Now Playing leads.
+enum LyricTapTarget {
+  /// Nothing is loaded: no button at all.
+  none,
+  lyricsScreen,
+
+  /// "Lời cho bài này".
+  choice,
+
+  /// Look this one song up, here.
+  searchOnce,
+
+  /// Look it up again, here.
+  retry,
+
+  /// Settings › Lyrics at the online sources.
+  settings,
+
+  /// The plugin store, lyrics plugins.
+  store,
+
+  /// Show the song's lyrics again, here.
+  turnOn,
+}
+
+/// What Now Playing says about the lyrics of the playing song when there is
+/// no sung line to show: a short sentence, the word of the action, and where
+/// a tap leads. The line under the cover and the lyrics card both use it, so
+/// they say and do the same.
+class NowPlayingLyricState {
+  const NowPlayingLyricState._({
+    this.text = '',
+    this.icon,
+    this.searching = false,
+    this.action,
+    this.target = LyricTapTarget.lyricsScreen,
+  });
+
+  factory NowPlayingLyricState.of(
+    AppLocalizations l10n,
+    PlayingLyrics playing,
+  ) {
+    // "Nothing loaded" carries the same lyrics value as "automatic search
+    // off"; only the missing track tells them apart.
+    if (playing.trackId == null) {
+      return const NowPlayingLyricState._(target: LyricTapTarget.none);
+    }
+    return switch (playing.lyrics) {
+      LyricsLoading() => const NowPlayingLyricState._(),
+      LyricsShown(:final lyrics) =>
+        lyrics.synced
+            ? const NowPlayingLyricState._()
+            : NowPlayingLyricState._(
+                icon: KIcons.lyrics,
+                text: l10n.lyricsStatePlain,
+                action: l10n.lyricsStatePlainAction,
+              ),
+      LyricsSearching() => NowPlayingLyricState._(
+        searching: true,
+        text: l10n.lyricsSearchingTitle,
+      ),
+      LyricsNotFound(asked: 0) => NowPlayingLyricState._(
+        icon: KIcons.lyrics,
+        text: l10n.lyricsStateAllOff,
+        action: l10n.lyricsStateFindMore,
+        target: LyricTapTarget.choice,
+      ),
+      LyricsNotFound() => NowPlayingLyricState._(
+        icon: KIcons.search,
+        text: l10n.lyricsStateNotFound,
+        action: l10n.lyricsStateFindMore,
+        target: LyricTapTarget.choice,
+      ),
+      LyricsNone(reason: LyricsNoneReason.autoOff) => NowPlayingLyricState._(
+        icon: KIcons.lyrics,
+        text: l10n.lyricsStateNoneLocal,
+        action: l10n.lyricsStateSearchOnline,
+        target: LyricTapTarget.searchOnce,
+      ),
+      LyricsNone() ||
+      LyricsUnavailable() => NowPlayingLyricState._(text: l10n.lyricsStateNone),
+      LyricsLookupFailed(:final reason) => switch (reason) {
+        LookupFailReason.network => NowPlayingLyricState._(
+          icon: KIcons.offline,
+          text: l10n.lyricsStateNetwork,
+          action: l10n.lyricsStateRetry,
+          target: LyricTapTarget.retry,
+        ),
+        LookupFailReason.noAnswer => NowPlayingLyricState._(
+          icon: KIcons.offline,
+          text: l10n.lyricsStateNoAnswer,
+          action: l10n.lyricsStateRetry,
+          target: LyricTapTarget.retry,
+        ),
+        LookupFailReason.needsConfig => NowPlayingLyricState._(
+          icon: KIcons.offline,
+          text: l10n.lyricsStateNeedsConfig,
+          action: l10n.lyricsStateOpenSettings,
+          target: LyricTapTarget.settings,
+        ),
+      },
+      LyricsLookupPaused(:final until) => NowPlayingLyricState._(
+        icon: KIcons.comingSoon,
+        text: l10n.lyricsStatePaused(timeOfDayText(until)),
+      ),
+      LyricsNoSource() => NowPlayingLyricState._(
+        icon: KIcons.extension,
+        text: l10n.lyricsStateNoSource,
+        action: l10n.lyricsStateInstall,
+        target: LyricTapTarget.store,
+      ),
+      LyricsInstrumental() => NowPlayingLyricState._(
+        icon: KIcons.songs,
+        text: l10n.lyricsStateInstrumental,
+        action: l10n.lyricsStateNotInstrumental,
+        target: LyricTapTarget.choice,
+      ),
+      LyricsOff() => NowPlayingLyricState._(
+        icon: KIcons.lyricsOff,
+        text: l10n.lyricsStateOff,
+        action: l10n.lyricsStateTurnOn,
+        target: LyricTapTarget.turnOn,
+      ),
+    };
+  }
+
+  /// Empty while loading, for synced lyrics and when nothing is loaded.
+  final String text;
+  final IconData? icon;
+
+  /// A ring stands in the place of the icon.
+  final bool searching;
+
+  /// The tinted word at the end of the row.
+  final String? action;
+  final LyricTapTarget target;
+}
+
+/// What a screen reader says for the lyrics of Now Playing in [state]:
+/// "Lời bài hát · Đang tìm lời…", or the title alone without words.
+String lyricStateLabel(AppLocalizations l10n, NowPlayingLyricState state) =>
+    state.text.isEmpty
+    ? l10n.playbackLyricsCard
+    : l10n.lyricsCardLabel(l10n.playbackLyricsCard, state.text);
+
+/// The row of a [NowPlayingLyricState], on the line and on the card. It takes
+/// the same height with and without words.
+class LyricStateRow extends StatelessWidget {
+  const LyricStateRow(
+    this.state, {
+    super.key,
+    this.centered = false,
+    this.underFirstLine = false,
+  });
+
+  final NowPlayingLyricState state;
+  final bool centered;
+
+  /// It stands right under the first line of the lyrics: no icon.
+  final bool underFirstLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = underFirstLine ? null : state.icon;
+    return KStatusLine(
+      centered: centered,
+      text: state.text.isEmpty ? ' ' : state.text,
+      action: state.action,
+      leading: state.searching
+          ? Center(
+              child: LyricsSpinner(
+                size: KIconSize.xs,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            )
+          : icon == null
+          ? null
+          : Icon(icon),
+    );
+  }
+}

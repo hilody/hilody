@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -69,7 +70,19 @@ Future<void> _pumpFor(WidgetTester tester, [int steps = 8]) async {
   }
 }
 
-/// Now Playing at 390 x 844 with the lyrics screen open on top.
+/// The lyrics of the playing song, set by the test.
+class _SongLyrics extends Notifier<TrackLyrics> {
+  @override
+  TrackLyrics build() => LyricsShown(syncedLyrics(40));
+
+  void set(TrackLyrics lyrics) => state = lyrics;
+}
+
+final _songLyrics = NotifierProvider<_SongLyrics, TrackLyrics>(_SongLyrics.new);
+
+/// Now Playing at 390 x 844 with the lyrics screen open on top. It opens from
+/// a song with lyrics; [lyrics] show once it is open, because the card of most
+/// states without lyrics does something else than opening it.
 Future<UiHost> _openScreen(
   WidgetTester tester, {
   TrackLyrics lyrics = const LyricsNone(),
@@ -77,11 +90,15 @@ Future<UiHost> _openScreen(
   List<Override> extra = const [],
 }) async {
   final overrides = <Override>[
-    playingLyricsProvider.overrideWithValue(
-      PlayingLyrics(entryId: 1, trackId: const TrackId(1), lyrics: lyrics),
+    playingLyricsProvider.overrideWith(
+      (ref) => PlayingLyrics(
+        entryId: 1,
+        trackId: const TrackId(1),
+        lyrics: ref.watch(_songLyrics),
+      ),
     ),
     playingLyricsLineProvider.overrideWithValue(line),
-    trackLyricsProvider.overrideWith((ref, id) => lyrics),
+    trackLyricsProvider.overrideWith((ref, id) => ref.watch(_songLyrics)),
     // The modal of the translate button reads the translation of the song;
     // its engine is the app root's, not this host's.
     trackTranslationProvider.overrideWith2((id) => _IdleTranslation(id)),
@@ -103,6 +120,8 @@ Future<UiHost> _openScreen(
     scrollable: find.byType(Scrollable).first,
   );
   await tester.tap(find.byType(LyricsCard));
+  await _pumpFor(tester);
+  host.container.read(_songLyrics.notifier).set(lyrics);
   await _pumpFor(tester);
   await settleIo(tester);
   return host;

@@ -8236,12 +8236,6 @@ abstract class AppLocalizations {
   /// **'LRC file'**
   String get lyricsLabelShortLrc;
 
-  /// No description provided for @lyricsLabelShortOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get lyricsLabelShortOff;
-
   /// No description provided for @lyricsPlainNote.
   ///
   /// In en, this message translates to:
@@ -8302,18 +8296,6 @@ abstract class AppLocalizations {
   /// **'Instrumental break'**
   String get lyricsGapLabel;
 
-  /// No description provided for @lyricsCardNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No lyrics for this song'**
-  String get lyricsCardNone;
-
-  /// No description provided for @lyricsCardOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics are off for this song'**
-  String get lyricsCardOff;
-
   /// No description provided for @lyricsCardOpenHint.
   ///
   /// In en, this message translates to:
@@ -8325,6 +8307,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{title} · {source}'**
   String lyricsCardLabel(String title, String source);
+
+  /// No description provided for @lyricsStatePlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics don’t follow the song'**
+  String get lyricsStatePlain;
+
+  /// No description provided for @lyricsStatePlainAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get lyricsStatePlainAction;
+
+  /// No description provided for @lyricsStateNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Searched, no lyrics found'**
+  String get lyricsStateNotFound;
+
+  /// No description provided for @lyricsStateFindMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Search more'**
+  String get lyricsStateFindMore;
+
+  /// No description provided for @lyricsStateAllOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics sources are off'**
+  String get lyricsStateAllOff;
+
+  /// No description provided for @lyricsStateNoneLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'No lyrics on this device'**
+  String get lyricsStateNoneLocal;
+
+  /// No description provided for @lyricsStateSearchOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Search online'**
+  String get lyricsStateSearchOnline;
+
+  /// No description provided for @lyricsStateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No lyrics'**
+  String get lyricsStateNone;
+
+  /// No description provided for @lyricsStateNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network error while searching'**
+  String get lyricsStateNetwork;
+
+  /// No description provided for @lyricsStateNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics sources didn’t answer'**
+  String get lyricsStateNoAnswer;
+
+  /// No description provided for @lyricsStateRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get lyricsStateRetry;
+
+  /// No description provided for @lyricsStateNeedsConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics sources need setup'**
+  String get lyricsStateNeedsConfig;
+
+  /// No description provided for @lyricsStateOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get lyricsStateOpenSettings;
+
+  /// No description provided for @lyricsStatePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics sources are busy · retry at {time}'**
+  String lyricsStatePaused(String time);
+
+  /// No description provided for @lyricsStateNoSource.
+  ///
+  /// In en, this message translates to:
+  /// **'No online lyrics source yet'**
+  String get lyricsStateNoSource;
+
+  /// No description provided for @lyricsStateInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get lyricsStateInstall;
+
+  /// No description provided for @lyricsStateInstrumental.
+  ///
+  /// In en, this message translates to:
+  /// **'Instrumental song'**
+  String get lyricsStateInstrumental;
+
+  /// No description provided for @lyricsStateNotInstrumental.
+  ///
+  /// In en, this message translates to:
+  /// **'Not right?'**
+  String get lyricsStateNotInstrumental;
+
+  /// No description provided for @lyricsStateOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics are off for this song'**
+  String get lyricsStateOff;
+
+  /// No description provided for @lyricsStateTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get lyricsStateTurnOn;
+
+  /// No description provided for @lyricsToastTurnedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics turned on for this song'**
+  String get lyricsToastTurnedOn;
 
   /// No description provided for @lyricsForTrackTitle.
   ///
@@ -8931,18 +9039,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics sources paused'**
   String get lyricsLabelPaused;
-
-  /// No description provided for @lyricsCardFailedRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t find lyrics · trying again at {time}'**
-  String lyricsCardFailedRetry(String time);
-
-  /// No description provided for @lyricsCardPaused.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics sources paused until {time}'**
-  String lyricsCardPaused(String time);
 
   /// No description provided for @lyricsChoiceOnline.
   ///

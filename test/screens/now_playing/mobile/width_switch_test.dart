@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
 import '../../../support/async_settle.dart';
+import '../support/song_with_lyrics.dart';
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -91,6 +92,7 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
+      overrides: songWithLyrics(),
       routes: _routes,
       size: const Size(800, 900),
     );
@@ -103,6 +105,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.byType(LyricsCard));
+    await tester.pump();
     await tester.tap(find.byType(LyricsCard));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
