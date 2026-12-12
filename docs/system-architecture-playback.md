@@ -566,6 +566,15 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     late `EngineEnded` is dropped); no record asks again 5 s later, and after 50 s without progress it pauses as source
     busy at the furthest position (saved). The task re-checks token, generation and activity first, so a user move queued
     before it wins; a pending flag keeps one task at a time.
+  - **Jump check** (`player_controller_cut.dart`, `_jumpedAhead` / `_checkJump`): when a seek of a remote entry cannot be
+    opened (the proxy cut the request after its silence budget), ffmpeg can fall back to its old connection and mpv
+    plays on where it had read, far past the target. The target of the last seek (`_unheardSeek`, with its file) stays
+    armed until a tick lies 2 s or more past it (real play) or the file changes. A tick more than 5 s past it, before
+    that, makes one chain task ask `failureOf` (ticks held while the port is asked). A record: the position is set back
+    to the target and the cut rule runs (network / source class pause there with the notice, a track class skips the
+    entry, as the cut rule does). No record: the position is accepted. A newer seek (`_seekSerial`) or another file
+    drops the check. A record is cleared only by a body that started after the cut (`Playthrough.cuts`), so the old
+    connection sending buffered bytes does not erase it. Local entries never arm it.
   - **Start lost** (same file): the ticker also runs while the current entry is remote and the engine should play, opened
     or not (it starts at a load and at a promote, so a file whose kept window was dropped gets it too). Each tick asks
     `RemotePlayback.startLost(uri)`, in memory: "this stream got no byte from upstream and could not reach the network for

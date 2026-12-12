@@ -119,7 +119,8 @@ void main() {
   });
 
   test('the check does not outlive the file it was made on', () async {
-    await seekOffline(815);
+    await start();
+    await h.c.seek(_s(10)); // armed, never heard
     await h.c.next();
     await settle();
     h.engine.emit(EngineLoaded(h.loadedToken, _s(300)));
@@ -129,6 +130,37 @@ void main() {
     await tickAt(101);
     expect(h.notices, isEmpty);
     expect(h.c.intent, PlayIntent.playing);
+  });
+
+  test('a first tick 4 s past the target is play, not a jump', () async {
+    await seekOffline(815);
+    await tickAt(819);
+    await tickAt(1660);
+    await tickAt(1661);
+    expect(h.notices, isEmpty);
+    expect(h.c.intent, PlayIntent.playing);
+  });
+
+  test('a first tick 6 s past the target is a jump', () async {
+    await seekOffline(815);
+    await tickAt(821);
+    await tickAt(822);
+    pausedAt(815);
+  });
+
+  test('a track failure on a jump skips the entry like any cut', () async {
+    await seekOffline(815);
+    port.failures[h.remoteUri(0)] = const RemoteFailure(
+      RemoteFailureKind.track,
+      installId: 'inst-1',
+      sourceName: 'Zing',
+      code: 'http-403',
+      cause: RemoteFailureCause.other,
+    );
+    await tickAt(1660);
+    await tickAt(1661);
+    expect(h.notices.single, isA<TrackFailed>());
+    expect(h.c.queueState.current, 1);
   });
 
   test('a port that never answers lets ticks flow again', () async {
@@ -147,13 +179,10 @@ void main() {
     expect((await h.c.position.first).position, _s(1663));
   });
 
-  test('a newer seek is not paused or moved by the older check', () async {
+  test('a seek queued before the check is not paused by it', () async {
     await seekOffline(815);
-    port.failureNever = true;
-    h.engine.tickPosition(_s(1660));
-    await pumpEventQueue();
     final newer = h.c.seek(_s(300));
-    h.failureTicker.fire();
+    h.engine.tickPosition(_s(1660));
     await newer;
     await settle();
     h.engine.tickPosition(_s(300));

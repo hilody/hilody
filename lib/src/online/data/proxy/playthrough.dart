@@ -166,9 +166,15 @@ class Playthrough {
         last.difference(first) >= limits.startLostAfter;
   }
 
-  /// The byte offset of the last cut of a body of this stream; a later body
-  /// that starts at or before it and sends past it clears the record.
+  /// The byte offset of the last cut of a body of this stream; a body that
+  /// started after that cut, starts at or before it and sends past it clears
+  /// the record.
   int? cutAt;
+
+  /// How many cuts bodies of this stream have recorded. A body remembers the
+  /// count when it starts: an older body that still sends after a newer one
+  /// was cut proves nothing about the cut.
+  int cuts = 0;
 
   /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
   /// record and is never served. Cleared by the first counted call.

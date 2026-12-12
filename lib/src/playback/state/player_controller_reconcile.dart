@@ -83,8 +83,7 @@ extension _Reconcile on PlayerController {
               !_loadedOk ||
               _forceReload ||
               !_enginePlaying ||
-              _cutChecking ||
-              _jumpChecking) {
+              _cutChecking) {
             return;
           }
           // Second way out should `core-idle` be wrong: a tick past the

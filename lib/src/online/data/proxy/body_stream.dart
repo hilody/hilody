@@ -38,7 +38,8 @@ abstract class BodyStream with BodyPace {
     required this.end,
     this.onClosed,
   }) : _from = from,
-       _pos = from {
+       _pos = from,
+       _cutsAtStart = p.cuts {
     p.bodyStarted(from);
     deadline = SilenceDeadline(this);
     src = PumpSource(
@@ -102,6 +103,9 @@ abstract class BodyStream with BodyPace {
   late final Timer _guard;
 
   final int _from;
+
+  /// [Playthrough.cuts] when this body started.
+  final int _cutsAtStart;
   int _pos;
 
   /// The next byte offset to send.
@@ -131,10 +135,15 @@ abstract class BodyStream with BodyPace {
   void emit(Uint8List piece) {
     _out.add(piece);
     _pos += piece.length;
-    // A body that started at or before an older cut and went past it: the
-    // song went on, so that cut is no longer the end of it.
+    // A body that started after a cut, at or before it, and went past it: the
+    // song went on, so that cut is no longer the end of it. A body from before
+    // the cut (the old connection mpv falls back to) does not count.
     final cutAt = p.cutAt;
-    if (cutAt != null && p.dead == null && _from <= cutAt && _pos > cutAt) {
+    if (cutAt != null &&
+        _cutsAtStart == p.cuts &&
+        p.dead == null &&
+        _from <= cutAt &&
+        _pos > cutAt) {
       p.cutAt = null;
       hub.memory.clearCut(p.url, p.seq);
     }
@@ -187,6 +196,7 @@ abstract class BodyStream with BodyPace {
     if (record) {
       hub.memory.record(p.url, failure, seq: p.seq);
       p.cutAt = _pos;
+      p.cuts++;
     }
     _announce(failure);
     stop();
@@ -204,7 +214,8 @@ abstract class BodyStream with BodyPace {
       unawaited(_out.close());
       // The last byte of the file went out: an older cut is not the end of
       // the track any more.
-      if (end >= p.total - 1 && p.dead == null) {
+      // Not by a body from before the latest cut: its bytes were buffered.
+      if (end >= p.total - 1 && p.dead == null && _cutsAtStart == p.cuts) {
         hub.memory.clearCut(p.url, p.seq);
       }
     } on Object catch (e) {

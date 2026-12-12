@@ -17,8 +17,8 @@ extension _Cut on PlayerController {
   /// True for a tick of a remote entry far past the target of the user's last
   /// seek, before any real play there: mpv could not open the target (the
   /// proxy cut the request) and plays on where it had read. Ticks at the
-  /// target, or just past it, prove nothing and keep the check armed; real
-  /// play past it, a new file or a tick behind it ends it.
+  /// target, just past it or behind it prove nothing and keep the check
+  /// armed; real play past it or a new file ends it.
   bool _jumpedAhead(Duration p) {
     final target = _unheardSeek;
     if (target == null) return false;
@@ -32,22 +32,23 @@ extension _Cut on PlayerController {
     return false;
   }
 
-  /// Asks the port whether the stream was cut. A record: pause at the seek's
-  /// target with the offline notice. None (or an answer too late): the
-  /// position is real and the next tick counts from there. Ticks are held
-  /// back meanwhile; the check is spent either way.
+  /// Asks the port whether the stream was cut. A record goes through the cut
+  /// rule with the position set back to the seek's target: a network or source
+  /// failure pauses there with its notice (offline, busy, rate limit), a track
+  /// failure skips the entry as everywhere else. None (or an answer too late):
+  /// the position is real and the next tick counts from there. Ticks are held
+  /// back while the port is asked; the check is spent either way.
   void _checkJump() {
     final token = _loaded!;
     final target = _unheardSeek!;
     final serial = _seekSerial;
     _unheardSeek = null;
-    _jumpChecking = true;
-    bool stale() =>
-        _disposed || token != _loaded || serial != _seekSerial || _forceReload;
+    // Another file, a reload or a dispose is caught by [_cutOf] itself.
+    bool stale() => serial != _seekSerial;
     _chain
         .run(() async {
           if (stale()) return;
-          final f = await _cutOf(token, askNearEnd: true);
+          final f = await _cutOf(token);
           if (f == null || stale()) return;
           // The target, not the place mpv jumped to.
           _position = target;
@@ -68,8 +69,7 @@ extension _Cut on PlayerController {
               _log.warning('jump check failed: $e');
             }
           },
-        )
-        .whenComplete(() => _jumpChecking = false);
+        );
   }
 
   /// The record of a cut of [c], or null when [c] ended for real: not an

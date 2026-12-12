@@ -188,20 +188,19 @@ class PlayerController implements PlaybackCommands {
   /// that never lands from freezing the position.
   Duration? _seekTarget;
 
-  /// Target of the last seek of a remote entry until the entry has really
-  /// played past it, with the file it was made on ([_unheardFile]). A first
-  /// tick far beyond it means mpv could not open the target and went on where
-  /// it had read (see [_jumpedAhead]). [_seekSerial] counts seeks so a check
-  /// of an older one never acts on a newer one; [_jumpChecking] holds ticks
-  /// back while the port is asked.
-  Duration? _unheardSeek;
-  EngineToken? _unheardFile;
-  int _seekSerial = 0;
-  bool _jumpChecking = false;
   EngineToken? _seekFile;
   int _seekDeadlineMs = 0;
   static const _seekGuard = Duration(seconds: 3);
   static const _seekLanded = Duration(seconds: 1);
+
+  /// Target of the last seek of a remote entry until the entry has really
+  /// played past it, with the file it was made on ([_unheardFile]). A first
+  /// tick far beyond it means mpv could not open the target and went on where
+  /// it had read (see [_jumpedAhead]). [_seekSerial] counts seeks so a check
+  /// queued before a newer seek never acts on it.
+  Duration? _unheardSeek;
+  EngineToken? _unheardFile;
+  int _seekSerial = 0;
 
   /// Past this much of the track, a "previous" button press restarts it (when
   /// the setting asks for that).
