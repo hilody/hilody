@@ -1,6 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
+
+import 'colour_contrast.dart';
 
 /// Stops [readableGradientStops] gives, at most.
 const maxGradientStops = 4;
@@ -46,7 +46,9 @@ Color _readableTint(Color color, Color base, List<Color> texts, double start) {
   for (var i = steps; i > 0; i--) {
     final tint = color.withValues(alpha: i * _tintStep);
     final blend = Color.alphaBlend(tint, base);
-    if (texts.every((t) => _contrast(t, blend) >= _minContrast)) return tint;
+    if (texts.every((t) => contrastRatio(t, blend) >= _minContrast)) {
+      return tint;
+    }
   }
   return color.withValues(alpha: 0);
 }
@@ -57,9 +59,4 @@ Color _shade(Color color, bool dark) {
   final hsl = HSLColor.fromColor(color);
   final lightness = (hsl.lightness + (dark ? -0.12 : 0.12)).clamp(0.0, 1.0);
   return hsl.withLightness(lightness).toColor();
-}
-
-double _contrast(Color a, Color b) {
-  final la = a.computeLuminance(), lb = b.computeLuminance();
-  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
