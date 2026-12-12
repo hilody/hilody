@@ -3,9 +3,14 @@ part of 'player_controller.dart';
 /// How often a play or pause ramp sends a new level.
 const _playFadeTick = Duration(milliseconds: 25);
 
-/// A fade-out ends this long before the end of the song, so the engine does
-/// not move on to the next entry while it fades.
-const _fadeEndMargin = Duration(milliseconds: 250);
+/// Clock time kept free before the end of the song. mpv has already written
+/// the last samples to its audio buffer, so it moves on to the next entry
+/// some 300 to 380 ms of clock time before the song is heard to its end
+/// (measured on mpv 0.41 with a null output, at 0.5x to 2x). The last position
+/// tick can be 100 ms old and the ramp moves in 25 ms steps, so the lead is
+/// 380 + 100 + 25 = 505 ms, rounded up to 600. A fade-out must be over before
+/// that, or the player rests on the next song.
+const _mpvAdvanceLead = Duration(milliseconds: 600);
 
 /// A fade shorter than this is not made: the change happens at once.
 const _shortestFade = Duration(milliseconds: 50);
@@ -134,8 +139,8 @@ extension _PlayFadeOps on PlayerController {
   /// sounding. A silent song (opening, no proof of sound yet) is paused at
   /// once instead, so a slow stream cannot start sounding after Pause. The
   /// length is the setting times the level there is now, and it ends
-  /// [_fadeEndMargin] before the end of the song; under [_shortestFade] there
-  /// is no ramp.
+  /// [_mpvAdvanceLead] of clock time before the end of the song; under
+  /// [_shortestFade] there is no ramp.
   bool _startFadeOut() {
     if (!_loadedOk || !_sounding || _playFade == _PlayFade.waiting) {
       return false;
@@ -147,8 +152,12 @@ extension _PlayFadeOps on PlayerController {
         .round();
     final total = _duration;
     if (total != null && total > Duration.zero) {
-      final left = total - _position - _fadeEndMargin;
-      if (left.inMilliseconds < lengthMs) lengthMs = left.inMilliseconds;
+      // The song's time left runs out [_speed] times faster than the clock;
+      // the lead is clock time.
+      final leftMs =
+          ((total - _position).inMilliseconds / _speed).floor() -
+          _mpvAdvanceLead.inMilliseconds;
+      if (leftMs < lengthMs) lengthMs = leftMs;
     }
     if (lengthMs < _shortestFade.inMilliseconds) return false;
     _playGain = startGain;

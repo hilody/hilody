@@ -109,6 +109,17 @@ extension _Reconcile on PlayerController {
       _subs.add(engine.sounding.listen(_setSounding));
     });
     unawaited(engine.setVolume(_outVolume));
+    // Right after the volume: the engine runs its calls in order, so this
+    // lands before the first load.
+    unawaited(
+      engine
+          .setSpeed(_speed)
+          .then<void>(
+            (_) {},
+            onError: (Object e) =>
+                _log.warning('speed failed: ${e.runtimeType}'),
+          ),
+    );
     return engine;
   }
 

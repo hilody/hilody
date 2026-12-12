@@ -253,6 +253,7 @@ class MediaSessionBridge implements PlaybackFocus {
       shuffle: _queue.shuffled,
       repeat: _shownRepeat,
       volume: _transport.volume / 100,
+      speed: _transport.speed,
       // Only once the ring shows (0.5 s of silence): a short load never
       // reaches the system controls.
       loading: hasTrack && _loadingKind != LoadingKind.none && _loadingShown,

@@ -24,6 +24,7 @@ import '../domain/playback_focus.dart';
 import '../domain/track_title_lookup.dart';
 import '../domain/playback_notice.dart';
 import '../domain/playback_settings.dart';
+import '../domain/playback_speed.dart';
 import '../domain/playback_loading.dart';
 import '../domain/playback_views.dart';
 import '../domain/sleep_stop_policy.dart';
@@ -348,6 +349,10 @@ class PlayerController implements PlaybackCommands {
   /// The user's own-volume setting; only counts where [_systemVolume].
   bool _ownVolume = false;
 
+  /// The one playback speed, 0.5..2, snapped. Sent to the engine as soon as
+  /// it exists, so the first sound is already at this speed.
+  double _speed = PlaybackSpeed.normal;
+
   /// What is loaded, with the latest value for a late listener.
   Stream<NowPlaying> get nowPlaying => _now.stream;
   Stream<QueueView> get queueView => _view.stream;
@@ -412,8 +417,8 @@ class PlayerController implements PlaybackCommands {
   PlayContext? get context => _context;
 
   /// Fades the volume to silence over [length] for the sleep timer, leaving
-  /// the play state alone. Ignored while not playing. Any other command ends
-  /// the fade. Never throws; does nothing after [dispose].
+  /// the play state alone. Ignored while not playing. A command other than
+  /// the sleep and speed ones ends the fade. Never throws; does nothing after [dispose].
   Future<void> fadeOutForSleep(Duration length) =>
       _sleepCmd(() => _startFade(length));
 
@@ -433,7 +438,7 @@ class PlayerController implements PlaybackCommands {
   int get nowMs => _clock();
 
   /// Runs [body] as a task of the chain. Every command ends a running sleep
-  /// fade, except the four sleep commands that pass [keepsSleepFade].
+  /// fade, except the sleep and speed commands that pass [keepsSleepFade].
   Future<T> _cmd<T>(
     Future<T> Function() body, {
     bool reconcile = true,
@@ -578,7 +583,9 @@ class PlayerController implements PlaybackCommands {
       ),
     );
     _pos.add(_positionView());
-    _transport.add(TransportView(intent: _intent, volume: _volume));
+    _transport.add(
+      TransportView(intent: _intent, volume: _volume, speed: _speed),
+    );
     _saver.observe(
       entryId: cur?.entryId,
       context: _context,
@@ -968,6 +975,33 @@ class PlayerController implements PlaybackCommands {
     _writeSetting(ownVolumeSetting, on);
     await _sendVolume();
   }, reconcile: false);
+
+  /// Sets the speed (0.5..2, snapped to 0.05; not finite = 1). Runs in the
+  /// command chain without a reconcile, and leaves a sleep fade alone.
+  Future<void> setSpeed(double speed) => _cmd(
+    () => _applySpeed(PlaybackSpeed.snap(speed)),
+    reconcile: false,
+    keepsSleepFade: true,
+  );
+
+  /// Moves the speed by [steps] of 0.05. The step is counted from the speed
+  /// the command finds when it runs, so quick key repeats lose none.
+  Future<void> changeSpeedBy(int steps) => _cmd(
+    () => _applySpeed(PlaybackSpeed.stepped(_speed, steps)),
+    reconcile: false,
+    keepsSleepFade: true,
+  );
+
+  Future<void> _applySpeed(double speed) async {
+    _speed = speed;
+    _writeSetting(speedSetting, speed);
+    try {
+      await _engine?.setSpeed(speed);
+    } on Object catch (e, st) {
+      // The wanted speed stays; the engine gets it again on the next change.
+      _log.warning('speed failed: ${e.runtimeType}', null, st);
+    }
+  }
 
   /// Sets the base repeat mode. Also ends a counted repeat, even when the mode
   /// is the one already set.

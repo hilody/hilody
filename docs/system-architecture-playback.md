@@ -374,7 +374,7 @@ sets `listened_ms`. Rows are only inserted and updated, never replaced; the trig
 ## Audio engine
 
 `domain/audio_engine.dart` (no media_kit import): `AudioEngine` with `load(current, next?, play, start)`,
-`setNext`, `play`, `pause`, `stop`, `seek`, `setVolume`, and streams `events`, `position`, `playing`, `sounding`.
+`setNext`, `play`, `pause`, `stop`, `seek`, `setVolume`, `setSpeed` (mpv `speed`, pitch kept; stays set across loads, a stop and a next), and streams `events`, `position`, `playing`, `sounding`.
 Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `EngineEnded`, `EngineSeeked`.
 `EngineToken{entryId, generation, handoff}`: `generation` grows on every `load`, `handoff` on every
 `load` and `setNext`, so two loops of one entry (repeat one) carry different tokens.
@@ -389,7 +389,9 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   fails a slow first byte; it covers only the GET after `on_load`, which the proxy serves from the chunk it already
   sniffed, never the open wait) and `prefetch-playlist=no` (prefetch would open the next URL before `on_load` could pin
   it: while per-file pins are the barrier it stays off). Read back with a warning: `gapless-audio`, `demuxer`,
-  `prefetch-playlist`, `demuxer-lavf-o`, `keep-open` (must be `yes`, media_kit's own).
+  `prefetch-playlist`, `demuxer-lavf-o`, `keep-open` (must be `yes`, media_kit's own) and
+  `audio-pitch-correction` (`yes`: a speed other than 1 keeps the pitch through `scaletempo2`; set so a libmpv
+  with other defaults shows in the log).
 - **keep-open / end of file:** at the end of the last entry mpv pauses with `eof-reached` instead of
   going idle. `Ended` fires once for that entry when nothing is handed after it; the pause flip is
   not a user pause. A `setNext` that arrives after the end of file appends, then `playlist-next`,
@@ -460,7 +462,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     took longer; `dispose` bounds each wait (unobserve, subscriptions, the command chain, the player) at 5 s, and skips
     `unobserveProperty` when init never finished, so a hung init cannot wedge teardown.
 - **Test engines:** `SilentAudioEngine` (no native library, synthetic 180 s duration, ticks only
-  while playing) is the default under `flutter test` (`FLUTTER_TEST=true`) through
+  while playing, the position moving tick x speed) is the default under `flutter test` (`FLUTTER_TEST=true`) through
   `audioEngineFactoryProvider`. `test/playback/support/fake_audio_engine.dart` is the scripted one;
   `fake_remote_playback.dart` and `fake_mpv_console.dart` (which models media_kit's real contract: `set` never throws,
   `get` returns `""` on error) serve the remote unit tests.
@@ -475,7 +477,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 
 `state/player_controller.dart` implements `PlaybackCommands` and adds transport (`play`, `pause`,
 `playPause`, `stop`, `next`, `previous`, `previousPressed`, `playEntry`, `seek`, `seekRelative`, `setVolume`,
-`setOwnVolume`, `setShuffle`, `reshuffleUpcoming`, `setRepeat`, `setRepeatTimes`) and queue edits (`remove`,
+`setOwnVolume`, `setSpeed`, `changeSpeedBy`, `setShuffle`, `reshuffleUpcoming`, `setRepeat`, `setRepeatTimes`) and queue edits (`remove`,
 `cleanup`, `undo`, `move`) and `clearQueue`.
 
 - **Clear queue:** `clearQueue` empties `queue_entries` in one transaction (a database error leaves
@@ -509,8 +511,8 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   play or pause to match the intent. Entries are resolved in windows of 50 (one query), so skipping
   many dead entries costs a few lookups. The next entry is the following one (the same entry under
   repeat one or while a counted repeat has plays left, the first one under repeat all, none at the end of a reshuffled pass); unplayable or failed entries after the current are
-  passed over (looking at most 50 ahead), and the skip is announced when the engine arrives. `seek`
-  and `setVolume` do not trigger a reconcile.
+  passed over (looking at most 50 ahead), and the skip is announced when the engine arrives. `seek`,
+  `setVolume`, `setSpeed` and `changeSpeedBy` do not trigger a reconcile.
 - **Position:** a load starts at `_startAt`, set by commands (a jump, an undo, a restore), never at the
   live position. Ticks are ignored while a reload is pending and until the new token reports it
   opened, so an old file's tick cannot become the next start.
@@ -631,8 +633,9 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     state is published is stopped as before (no ramp); any other silence (`!_loadedOk || !_sounding`: a file
     opening, the first 0.5 s) gets `engine.pause()` at once, then the level back; an open, sounding song
     with a fade-out set ramps down instead (`_enginePlaying` stays true until the end, then `pause`, gain 1,
-    level sent, position saved and emitted on `seeks`). Length = setting x current gain, ending 250 ms before
-    the end of the song; under 50 ms is a plain pause. A ramp that runs makes later reconciles (enqueue,
+    level sent, position saved and emitted on `seeks`). Length = setting x current gain, at most `time left / speed - 600 ms`
+    of clock time (mpv moves on to the next entry some 300 to 380 ms of clock time before the audible end, so
+    the ramp must be over by then); under 50 ms is a plain pause. A ramp that runs makes later reconciles (enqueue,
     reorder) do nothing there. A sleep fade's level is taken over by the ramp, so the level only goes down.
     A step that finds `_sounding` false ends the ramp at once. The stall watch (`_watchActive`,
     `_stallActive`) is off while `fadingOut`; turning around starts it again.
@@ -663,6 +666,16 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     and focus loss or a call (`AndroidMediaControls`, Android and iOS, posted for every interruption that
     asks for a pause once something has played), the exit hook, `sleepPause`. Not immediate: the
     notification and headset, MPRIS `Pause` and `Rate` 0, `playPause`.
+- **Speed** (`playback.speed`, `domain/playback_speed.dart`): one number for every song, 0.5 to 2 on a grid
+  of 0.05, default 1. `PlaybackSpeed` counts whole steps (x20), so 1.1 stays 1.1 after any number of key
+  repeats; a stored value is snapped on read and a non-finite one reads 1. `setSpeed(double)` and
+  `changeSpeedBy(int steps)` read and change `_speed` inside the chain, write the setting, send
+  `AudioEngine.setSpeed` and publish; no reconcile, `keepsSleepFade: true`, so a sleep fade or a play /
+  pause fade goes on and nothing flashes the loading state. `_ensureEngine` sends the speed right after the
+  volume, so it is set before the first `load`. The pause fade-out near the end divides the song time left
+  by the speed (the ramp runs on the clock). Media time stays what the app shows (ticks are mpv's own
+  media time). Nothing outside the controller sets it yet; MPRIS publishes `Rate` from the state and still
+  refuses everything but 1 and 0.
 - **Sleep fade** (`player_controller_sleep_fade.dart`): `fadeOutForSleep(length)` ramps a gain (1 to 0) over
   `length`; the engine gets `_outVolume` (so `volume * gain` without a play / pause fade), play state, position and media controls are untouched, and
   `volumeSetting` is never written. Ticks (50 ms) come from an injected `Timer Function(Duration, void
@@ -670,7 +683,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   computes the level from the controller's clock (`nowMs`) and drops itself when its generation is stale.
   Ignored while not playing. `endSleepFade()` ends it at once (gain 1, user volume sent). `sleepPause()` is
   `pause()` for the timer. **Every command ends the fade** (`_cmd` prologue), except `setSleepStopPolicy`,
-  `sleepPolicyChanged`, `fadeOutForSleep` and `endSleepFade`; engine events do not, so a track change keeps
+  `sleepPolicyChanged`, `fadeOutForSleep`, `endSleepFade`, `setSpeed` and `changeSpeedBy`; engine events do not, so a track change keeps
   fading. Ending it from a command cancels the ramp and marks the volume restore pending; the user's volume
   is sent only after the reconcile finished (so after `pause`/`stop`/`load`), or, for commands without a
   reconcile (`seek`, `setVolume`...), after their body. If `pause` throws, the restore is skipped (the
@@ -685,7 +698,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 - **Undo:** `remove`/`cleanup` return an `UndoToken`; `undo` works for 4 s and only for the latest
   token; replacing the queue drops it. It restores ids, keys, the current entry and the position. If
   the removal emptied the player (intent stopped), the intent comes back from the token.
-- **Streams:** `nowPlaying`, `queueView` and `transport` (`TransportView`: intent and volume, which tell
+- **Streams:** `nowPlaying`, `queueView` and `transport` (`TransportView`: intent, volume and speed; the intent tells
   a stop from a pause) are replay-1 and distinct; `position` ticks apart from `nowPlaying`; `seeks`
   carries the position after each explicit seek; `notices` is a broadcast stream of `PlaybackNotice`.
 - **Providers:** `playerControllerProvider` (reads, not watches, its dependencies, so a rebuild of the
@@ -861,7 +874,8 @@ Figures for the timer UI; they change no engine behaviour.
   the two cannot disagree.
 - **`playback/state/sleep_estimates.dart`**, all `autoDispose`, null until `playerCreatedProvider`:
   `currentTrackLeftProvider` and `currentTrackPlayedProvider` (whole seconds, selected from
-  `playbackPositionProvider`, so one rebuild per second like the time labels);
+  `playbackPositionProvider`, so one rebuild per second like the time labels; the "left" time is divided by the
+  playback speed, the "played" one is song time);
   `albumRunProvider` (`AsyncValue<AlbumRun?>`: `tracks` of the run with the current entry, at most 100
   with `capped` for "100+" or a one-album repeat all queue, `restDuration` after the current entry,
   `noAlbum`). Keys come from the engine's source (`queueRowInfosProvider` first, the loader for the
@@ -869,7 +883,8 @@ Figures for the timer UI; they change no engine behaviour.
   or a change of the infos, never on a position tick; a failure is an `AsyncError`, logged once with the
   exception type. `albumLeftProvider` (current seconds plus `restDuration`) and `queueLeftProvider`
   (`(tracks, time)`: entries from the current one on, with `currentTrackLeft` plus
-  `queueRemainingProvider`) are cheap providers over these, so a second tick never queries.
+  `queueRemainingProvider`), both with the rest divided by the speed (`speedProvider`). All are cheap providers over these, so a second tick never
+  queries. The track counts and the queue header's own length are not divided.
 
 ### Sleep timer UI
 
@@ -971,6 +986,7 @@ The UI only reads the queue, shuffle, repeat and volume keys. (`shell.right_pane
 | `playback.repeat_count` | `repeatCountSetting` | Plays of the loaded entry still to come under a counted repeat, 0-99 (default 0; clamped; ignored on restore while the mode is `one`) |
 | `playback.context` | `contextSetting` | `{kind, ref, label}` of the `PlayContext`; an unknown kind reads as a plain `queue` without its label and ref |
 | `playback.volume` | `volumeSetting` | 0-100 (default 100; out of range is clamped) |
+| `playback.speed` | `speedSetting` | 0.5-2 on a 0.05 grid (default 1; snapped on read, non-finite reads 1) |
 | `playback.volume_before_mute` | `volumeBeforeMuteSetting` | Level 1-100 to restore on unmute when muted (null otherwise) |
 | `playback.seek_bar_style` | `seekBarStyleSetting` (built-in names) / `seekStyleChoiceSetting` (`SeekStyleChoice`) | `bars` (default), `dots`, `line`, `mirror`, `squiggle`, `flat`, or `plugin:<installId>`; a stored `'waveform'` reads as `bars`; a plugin value with a bad id shape reads the default (never rewritten on read) |
 | `playback.seek_bar_fallback` | `seekBarFallbackSetting` / `seekFallbackChoiceSetting` (`SeekFallbackChoice`) | `squiggle` or `flat` (default), or `plugin:<installId>`: the style shown while the chosen one has no waveform |
@@ -1022,7 +1038,9 @@ The controller's position follows engine ticks only while playing (a paused open
 - One accumulator per full `EngineToken` (entry, generation, handoff), so each loop of repeat one, each
   pass over a one-entry queue with repeat all and each side of a gapless advance is its own listen.
 - Time counts between two playing samples whose position moved forward; a position jump beyond the
-  clock by more than 1 s (a seek) counts only the clock time. The track length is locked at the first
+  clock (times the playback speed) by more than 1 s (a seek) counts only the clock time (times the speed). Listening time is
+  song time: each observation carries the speed, and across a speed change the faster one sets the limit and the slower one
+  the credit of a jump. The track length is locked at the first
   value seen (gapless reports the next track's length at the end).
 - A listen counts when the track is longer than 30 s and was heard for the earlier of `afterMs` and
   `percent` of its length (kept below the length minus 1 s). The rule is `playback.listen_rule`
@@ -1141,7 +1159,7 @@ signalled.
 - Root: `Identity` Hilody, `DesktopEntry` `io.github.hilody.hilody`, `CanRaise` false,
   `CanQuit` false, `HasTrackList` false, empty scheme and MIME lists.
 - Player: `PlaybackStatus` (Stopped comes from the app state), `LoopStatus` (see Repeat mapping), `Shuffle`, `Volume`,
-  `Rate`/`MinimumRate`/`MaximumRate` 1, `Position` (microseconds, live), `Can*`, `CanControl`.
+  `Rate` (from the state's speed), `MinimumRate`/`MaximumRate` 1 (writes other than 1 and 0 are refused), `Position` (microseconds, live), `Can*`, `CanControl`.
   Metadata keys: `mpris:trackid` (object path of the entry), `mpris:length` (only when > 0),
   `xesam:title`, `xesam:artist` (array), `xesam:album`, `mpris:artUrl` (`file://` only, `#` and other
   characters escaped); empty strings are left out.

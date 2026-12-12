@@ -25,5 +25,6 @@ final replayGainPreventClippingProvider = settingNotifierProvider(
   replayGainPreventClippingSetting,
 );
 
+final speedProvider = settingNotifierProvider(speedSetting);
 final fadeInMsProvider = settingNotifierProvider(fadeInMsSetting);
 final fadeOutMsProvider = settingNotifierProvider(fadeOutMsSetting);

@@ -359,21 +359,32 @@ void main() {
       expect(await after(h.c.pause), ['pause']);
     });
 
-    test('near the end the ramp stops 250 ms before it', () async {
+    test('near the end the ramp stops 600 ms before it', () async {
       await make(outMs: 1000);
       await open();
-      h.engine.tickPosition(_length - const Duration(milliseconds: 650));
+      h.engine.tickPosition(_length - const Duration(milliseconds: 1000));
       await h.settle();
       h.engine.commands.clear();
       await h.c.pause();
       await h.settle();
-      // 400 ms are left after the margin.
+      // 400 ms are left after the 600 ms kept free for mpv's advance.
       await ramp(200);
       expect(volumes(), ['volume:50']);
       await ramp(200);
       expect(calls().last, 'volume:100');
       expect(calls().contains('pause'), isTrue);
     });
+
+    test(
+      '640 ms from the end is a plain pause (40 ms after the lead)',
+      () async {
+        await make(outMs: 1000);
+        await open();
+        h.engine.tickPosition(_length - const Duration(milliseconds: 640));
+        await h.settle();
+        expect(await after(h.c.pause), ['pause']);
+      },
+    );
 
     test('the data runs out while fading: the ramp ends at once', () async {
       await make(outMs: 1000);

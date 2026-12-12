@@ -134,6 +134,14 @@ void main() {
       expect(p['CanControl'], const DBusBoolean(true));
     });
 
+    test('Rate follows the state; the range stays 1 until a control exists', () {
+      const fast = MediaControlsState(playing: true, stopped: false, speed: 1.5);
+      final p = mprisPlayerProperties(_item, fast);
+      expect(p['Rate'], const DBusDouble(1.5));
+      expect(p['MinimumRate'], const DBusDouble(1));
+      expect(p['MaximumRate'], const DBusDouble(1));
+    });
+
     test('loading keeps status Playing and Rate 1', () {
       const loading = MediaControlsState(
         playing: true,

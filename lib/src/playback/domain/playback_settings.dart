@@ -2,6 +2,7 @@ import '../../media/domain/play_context.dart';
 import '../../platform/domain/setting.dart';
 import 'fade_lengths.dart';
 import 'listen_accumulator.dart';
+import 'playback_speed.dart';
 import 'repeat_mode.dart';
 import 'replay_gain.dart';
 
@@ -231,4 +232,17 @@ final Setting<bool> ownVolumeSetting = Setting<bool>(
     throw FormatException('Not a bool: $json');
   },
   encode: (v) => v,
+);
+
+/// Settings key `playback.speed`, default 1: the one speed of every song. A
+/// stored number is snapped to the grid and range of [PlaybackSpeed]; a
+/// non-finite one reads as 1.
+final Setting<double> speedSetting = Setting<double>(
+  'playback.speed',
+  PlaybackSpeed.normal,
+  decode: (json) {
+    if (json is! num) throw FormatException('Not a number: $json');
+    return PlaybackSpeed.snap(json.toDouble());
+  },
+  encode: PlaybackSpeed.snap,
 );

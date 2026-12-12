@@ -139,6 +139,40 @@ void main() {
     await bridge.flush();
   }
 
+  group('speed', () {
+    test(
+      'a change reaches the controls with the position it came at',
+      () async {
+        await make();
+        await h.play();
+        await settleAll();
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+        await settleAll();
+        h.engine.tickPosition(const Duration(seconds: 42));
+        await settleAll();
+        expect(controls.updates.last.$2.speed, 1);
+        await h.c.setSpeed(1.5);
+        await settleAll();
+        final s = controls.updates.last.$2;
+        expect(s.speed, 1.5);
+        expect(s.position, const Duration(seconds: 42));
+        expect(s.playing, isTrue);
+      },
+    );
+
+    test('a speed that did not change publishes nothing', () async {
+      await make();
+      await h.play();
+      await settleAll();
+      await h.c.setSpeed(1.5);
+      await settleAll();
+      final n = controls.updates.length;
+      await h.c.setSpeed(1.5);
+      await settleAll();
+      expect(controls.updates.length, n);
+    });
+  });
+
   group('loading', () {
     Future<void> openRemote() async {
       await make(remoteTracks: 2);

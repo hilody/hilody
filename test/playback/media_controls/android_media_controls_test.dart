@@ -45,6 +45,7 @@ MediaControlsState state({
   bool loading = false,
   bool canSeek = true,
   Duration position = Duration.zero,
+  double speed = 1,
 }) => MediaControlsState(
   playing: playing,
   stopped: false,
@@ -55,6 +56,7 @@ MediaControlsState state({
   canSeek: canSeek,
   position: position,
   loading: loading,
+  speed: speed,
 );
 
 void main() {
@@ -311,12 +313,39 @@ void main() {
       });
     });
 
+    test('the real speed once there is sound, 0 only while loading', () async {
+      await still.update(_item, state(speed: 1.5));
+      expect(stillHandler.playbackState.value.speed, 1.5);
+      await still.update(_item, state(loading: true, speed: 1.5));
+      expect(stillHandler.playbackState.value.speed, 0);
+      await still.update(_item, state(speed: 1.5));
+      expect(stillHandler.playbackState.value.speed, 1.5);
+    });
+
+    test('a speed change publishes at the position it came with', () async {
+      await still.update(_item, state(position: const Duration(seconds: 30)));
+      await still.update(
+        _item,
+        state(position: const Duration(seconds: 31), speed: 1.5),
+      );
+      final s = stillHandler.playbackState.value;
+      expect(s.speed, 1.5);
+      expect(s.updatePosition, const Duration(seconds: 31));
+    });
+
     test('without the flag (iOS) the speed stays 1', () async {
       await controls.update(_item, state(loading: true));
       final s = handler.playbackState.value;
       expect(s.speed, 1);
       expect(s.playing, isTrue);
       expect(s.processingState, AudioProcessingState.ready);
+    });
+
+    test('iOS keeps the real speed while loading, never 0', () async {
+      await controls.update(_item, state(loading: true, speed: 1.5));
+      final s = handler.playbackState.value;
+      expect(s.speed, 1.5);
+      expect(s.playing, isTrue);
     });
   });
 

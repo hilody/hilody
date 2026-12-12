@@ -9,7 +9,8 @@ const _fadeTick = Duration(milliseconds: 50);
 /// user's volume setting is never written by it.
 ///
 /// Every step runs as a task of the command chain, so it stays in order with
-/// the commands. Any other command ends the fade (see `_cmd`) by bumping
+/// the commands. A command other than the sleep and speed ones ends the fade
+/// (see `_cmd`) by bumping
 /// `_fadeGen`, which makes every step still queued drop itself.
 extension _SleepFade on PlayerController {
   /// A ramp is running, or it ended and left the engine silent.
