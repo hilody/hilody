@@ -6,11 +6,12 @@ const _playFadeTick = Duration(milliseconds: 25);
 /// Clock time kept free before the end of the song. mpv has already written
 /// the last samples to its audio buffer, so it moves on to the next entry
 /// some 300 to 380 ms of clock time before the song is heard to its end
-/// (measured on mpv 0.41 with a null output, at 0.5x to 2x). The last position
-/// tick can be 100 ms old and the ramp moves in 25 ms steps, so the lead is
-/// 380 + 100 + 25 = 505 ms, rounded up to 600. A fade-out must be over before
-/// that, or the player rests on the next song.
-const _mpvAdvanceLead = Duration(milliseconds: 600);
+/// (measured on mpv 0.41 with a null output, at 0.5x to 2x, position ticks
+/// every 100 ms). On Android 13 with the speaker it was up to 650 ms, with
+/// ticks every 250 ms. The rest is room for an output with more delay, such as
+/// Bluetooth. A fade-out must be over before that, or the player rests on the
+/// next song.
+const _mpvAdvanceLead = Duration(milliseconds: 1000);
 
 /// A fade shorter than this is not made: the change happens at once.
 const _shortestFade = Duration(milliseconds: 50);

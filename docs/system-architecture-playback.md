@@ -633,8 +633,8 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     state is published is stopped as before (no ramp); any other silence (`!_loadedOk || !_sounding`: a file
     opening, the first 0.5 s) gets `engine.pause()` at once, then the level back; an open, sounding song
     with a fade-out set ramps down instead (`_enginePlaying` stays true until the end, then `pause`, gain 1,
-    level sent, position saved and emitted on `seeks`). Length = setting x current gain, at most `time left / speed - 600 ms`
-    of clock time (mpv moves on to the next entry some 300 to 380 ms of clock time before the audible end, so
+    level sent, position saved and emitted on `seeks`). Length = setting x current gain, at most `time left / speed - 1000 ms`
+    of clock time (mpv moves on to the next entry some 300 to 380 ms of clock time before the audible end on desktop and up to 650 ms on Android, so
     the ramp must be over by then); under 50 ms is a plain pause. A ramp that runs makes later reconciles (enqueue,
     reorder) do nothing there. A sleep fade's level is taken over by the ramp, so the level only goes down.
     A step that finds `_sounding` false ends the ramp at once. The stall watch (`_watchActive`,

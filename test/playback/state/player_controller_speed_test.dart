@@ -323,9 +323,9 @@ void main() {
       await h.settle();
     }
 
-    // The ramp may last at most (song left / speed) - 600 ms of clock time.
-    test('1x: 1000 ms of song leave 400 ms', () async {
-      await nearEnd(1, const Duration(milliseconds: 1000));
+    // The ramp may last at most (song left / speed) - 1000 ms of clock time.
+    test('1x: 1400 ms of song leave 400 ms', () async {
+      await nearEnd(1, const Duration(milliseconds: 1400));
       await ramp(200);
       expect(volumes(), ['volume:50']);
       await ramp(200);
@@ -333,8 +333,8 @@ void main() {
       expect(h.engine.commands.contains('pause'), isTrue);
     });
 
-    test('2x: 1900 ms of song are 950 ms of clock, 350 ms of ramp', () async {
-      await nearEnd(2, const Duration(milliseconds: 1900));
+    test('2x: 2700 ms of song are 1350 ms of clock, 350 ms of ramp', () async {
+      await nearEnd(2, const Duration(milliseconds: 2700));
       await ramp(175);
       expect(volumes(), ['volume:50']);
       expect(h.engine.commands.contains('pause'), isFalse);
@@ -343,8 +343,8 @@ void main() {
       expect(h.engine.commands.contains('pause'), isTrue);
     });
 
-    test('0.5x: 500 ms of song are 1000 ms of clock, 400 ms of ramp', () async {
-      await nearEnd(0.5, const Duration(milliseconds: 500));
+    test('0.5x: 700 ms of song are 1400 ms of clock, 400 ms of ramp', () async {
+      await nearEnd(0.5, const Duration(milliseconds: 700));
       await ramp(200);
       expect(volumes(), ['volume:50']);
       expect(h.engine.commands.contains('pause'), isFalse);
@@ -353,13 +353,13 @@ void main() {
       expect(h.engine.commands.contains('pause'), isTrue);
     });
 
-    test('2x: 1240 ms of song leave 20 ms: a plain pause', () async {
-      await nearEnd(2, const Duration(milliseconds: 1240));
+    test('2x: 2040 ms of song leave 20 ms: a plain pause', () async {
+      await nearEnd(2, const Duration(milliseconds: 2040));
       expect(h.engine.commands, ['pause']);
     });
 
-    test('0.5x: 350 ms of song are 700 ms: a ramp of 100 ms', () async {
-      await nearEnd(0.5, const Duration(milliseconds: 350));
+    test('0.5x: 550 ms of song are 1100 ms: a ramp of 100 ms', () async {
+      await nearEnd(0.5, const Duration(milliseconds: 550));
       expect(h.engine.commands.contains('pause'), isFalse);
       expect(h.ticker.active, 1);
     });

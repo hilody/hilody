@@ -360,15 +360,15 @@ void main() {
       expect(await after(h.c.pause), ['pause']);
     });
 
-    test('near the end the ramp stops 600 ms before it', () async {
+    test('near the end the ramp stops 1000 ms before it', () async {
       await make(outMs: 1000);
       await open();
-      h.engine.tickPosition(_length - const Duration(milliseconds: 1000));
+      h.engine.tickPosition(_length - const Duration(milliseconds: 1400));
       await h.settle();
       h.engine.commands.clear();
       await h.c.pause();
       await h.settle();
-      // 400 ms are left after the 600 ms kept free for mpv's advance.
+      // 400 ms are left after the 1000 ms kept free for mpv's advance.
       await ramp(200);
       expect(volumes(), ['volume:50']);
       await ramp(200);
@@ -377,11 +377,11 @@ void main() {
     });
 
     test(
-      '640 ms from the end is a plain pause (40 ms after the lead)',
+      '1040 ms from the end is a plain pause (40 ms after the lead)',
       () async {
         await make(outMs: 1000);
         await open();
-        h.engine.tickPosition(_length - const Duration(milliseconds: 640));
+        h.engine.tickPosition(_length - const Duration(milliseconds: 1040));
         await h.settle();
         expect(await after(h.c.pause), ['pause']);
       },
