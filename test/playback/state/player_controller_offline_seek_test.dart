@@ -1,0 +1,185 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/play_intent.dart';
+import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/domain/playback_settings.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
+
+import '../support/controller_harness.dart';
+import '../support/fake_remote_playback.dart';
+
+Duration _s(int n) => Duration(seconds: n);
+
+const _offline = RemoteFailure(
+  RemoteFailureKind.offline,
+  installId: 'inst-1',
+  sourceName: 'Zing',
+);
+
+/// A seek to a place that is not cached, while offline: mpv's request is cut
+/// by the proxy after 40 s of silence and mpv goes on from its old read edge.
+void main() {
+  late FakeRemotePlayback port;
+  late Harness h;
+
+  Future<void> settle() async {
+    await h.settle();
+    await h.settle();
+  }
+
+  Future<void> start({int remote = 2, int local = 0}) async {
+    port = FakeRemotePlayback();
+    h = await Harness.create(tracks: local, remoteTracks: remote, remote: port);
+    addTearDown(h.close);
+    await h.play();
+    await settle();
+    h.engine.emit(EngineLoaded(h.loadedToken, _s(6347)));
+    await settle();
+    h.engine.tickPosition(_s(1));
+    await h.c.seek(_s(1264));
+    h.engine.tickPosition(_s(1264));
+    await settle();
+  }
+
+  /// Plays a 6347 s stream at 1264 s, then seeks to [to] and stays silent 39 s.
+  Future<void> seekOffline(int to) async {
+    await start();
+    await h.c.seek(_s(to));
+    h.engine.tickPosition(_s(to)); // mpv reports the target while it seeks
+    for (var i = 0; i < 39; i++) {
+      h.now += 1000;
+      await h.advanceStall(_s(1));
+    }
+    expect(h.notices, isEmpty);
+    // The proxy cuts the body: a record, then mpv's seek fails.
+    port.failures[h.remoteUri(0)] = _offline;
+  }
+
+  void pausedAt(int s) {
+    expect(h.notices.single, isA<PausedOffline>());
+    expect(h.c.intent, PlayIntent.paused);
+    expect(h.settings.read(positionMsSetting.key), s * 1000);
+  }
+
+  Future<void> tickAt(int s) async {
+    h.engine.tickPosition(_s(s));
+    h.now += 1000;
+    await h.advanceStall(_s(1));
+  }
+
+  test('back: mpv lands at its read edge and plays on', () async {
+    await seekOffline(815);
+    for (var t = 1660; t < 1675; t++) {
+      await tickAt(t);
+    }
+    pausedAt(815);
+  });
+
+  test('forward: no tick, the stall check pauses', () async {
+    await seekOffline(4977);
+    for (var t = 0; t < 8; t++) {
+      h.now += 1000;
+      await h.advanceStall(_s(1));
+    }
+    pausedAt(4977);
+  });
+
+  test('a jump with no record is accepted', () async {
+    await seekOffline(815);
+    port.failures.clear();
+    h.engine.tickPosition(_s(1660));
+    await settle();
+    h.engine.tickPosition(_s(1661));
+    await settle();
+    expect(h.notices, isEmpty);
+    expect(h.c.intent, PlayIntent.playing);
+    expect((await h.c.position.first).position, _s(1661));
+  });
+
+  test('a tick just past the target does not disarm the check', () async {
+    await seekOffline(815);
+    h.engine.tickPosition(_s(816));
+    await settle();
+    await tickAt(1660);
+    await tickAt(1661);
+    pausedAt(815);
+  });
+
+  test('a seek that landed and played ignores an old record', () async {
+    await start();
+    port.failures[h.remoteUri(0)] = _offline; // left by an earlier cut
+    await h.c.seek(_s(815));
+    h.engine.tickPosition(_s(815));
+    await settle();
+    await tickAt(818); // real play past the target
+    await tickAt(900); // far later tick of the same load
+    await tickAt(901);
+    expect(h.notices, isEmpty);
+    expect(h.c.intent, PlayIntent.playing);
+  });
+
+  test('the check does not outlive the file it was made on', () async {
+    await seekOffline(815);
+    await h.c.next();
+    await settle();
+    h.engine.emit(EngineLoaded(h.loadedToken, _s(300)));
+    await settle();
+    port.failures[h.remoteUri(1)] = _offline;
+    await tickAt(100);
+    await tickAt(101);
+    expect(h.notices, isEmpty);
+    expect(h.c.intent, PlayIntent.playing);
+  });
+
+  test('a port that never answers lets ticks flow again', () async {
+    await seekOffline(815);
+    port.failureNever = true;
+    h.engine.tickPosition(_s(1660));
+    await pumpEventQueue();
+    h.engine.tickPosition(_s(1661)); // held while the port is asked
+    await pumpEventQueue();
+    h.failureTicker.fire();
+    await settle();
+    await tickAt(1662);
+    await tickAt(1663);
+    expect(h.notices, isEmpty);
+    expect(h.c.intent, PlayIntent.playing);
+    expect((await h.c.position.first).position, _s(1663));
+  });
+
+  test('a newer seek is not paused or moved by the older check', () async {
+    await seekOffline(815);
+    port.failureNever = true;
+    h.engine.tickPosition(_s(1660));
+    await pumpEventQueue();
+    final newer = h.c.seek(_s(300));
+    h.failureTicker.fire();
+    await newer;
+    await settle();
+    h.engine.tickPosition(_s(300));
+    await settle();
+    await tickAt(302);
+    await tickAt(303);
+    expect(h.notices, isEmpty);
+    expect(h.c.intent, PlayIntent.playing);
+    expect((await h.c.position.first).position, _s(303));
+  });
+
+  test('a local file keeps accepting any position after a seek', () async {
+    port = FakeRemotePlayback();
+    h = await Harness.create(tracks: 2, remote: port);
+    addTearDown(h.close);
+    await h.play();
+    await settle();
+    h.engine.emit(EngineLoaded(h.loadedToken, _s(6347)));
+    await settle();
+    h.engine.tickPosition(_s(1));
+    await h.c.seek(_s(815));
+    h.engine.tickPosition(_s(815));
+    await settle();
+    await tickAt(1660);
+    await tickAt(1661);
+    expect(h.notices, isEmpty);
+    expect((await h.c.position.first).position, _s(1661));
+  });
+}

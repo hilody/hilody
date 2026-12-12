@@ -83,7 +83,8 @@ extension _Reconcile on PlayerController {
               !_loadedOk ||
               _forceReload ||
               !_enginePlaying ||
-              _cutChecking) {
+              _cutChecking ||
+              _jumpChecking) {
             return;
           }
           // Second way out should `core-idle` be wrong: a tick past the
@@ -92,6 +93,7 @@ extension _Reconcile on PlayerController {
           final seekPending = _seekTarget != null;
           final moved = p > _progressPos;
           if (_staleAfterSeek(p)) return;
+          if (_jumpedAhead(p)) return _checkJump();
           _position = p;
           if (p > _furthest) _furthest = p;
           _noteProgress(p);

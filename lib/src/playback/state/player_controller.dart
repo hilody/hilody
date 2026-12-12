@@ -187,6 +187,17 @@ class PlayerController implements PlaybackCommands {
   /// leftover from before the seek and is dropped; the deadline keeps a seek
   /// that never lands from freezing the position.
   Duration? _seekTarget;
+
+  /// Target of the last seek of a remote entry until the entry has really
+  /// played past it, with the file it was made on ([_unheardFile]). A first
+  /// tick far beyond it means mpv could not open the target and went on where
+  /// it had read (see [_jumpedAhead]). [_seekSerial] counts seeks so a check
+  /// of an older one never acts on a newer one; [_jumpChecking] holds ticks
+  /// back while the port is asked.
+  Duration? _unheardSeek;
+  EngineToken? _unheardFile;
+  int _seekSerial = 0;
+  bool _jumpChecking = false;
   EngineToken? _seekFile;
   int _seekDeadlineMs = 0;
   static const _seekGuard = Duration(seconds: 3);
@@ -916,6 +927,10 @@ class PlayerController implements PlaybackCommands {
     if (_loaded != null) {
       _thaw();
       _seekTarget = p;
+      _seekSerial++;
+      final remote = _remoteUri.containsKey(_loaded);
+      _unheardSeek = remote ? p : null;
+      _unheardFile = remote ? _loaded : null;
       _seekFile = _loaded;
       _seekDeadlineMs = _nowMs() + _seekGuard.inMilliseconds;
       await _engine?.seek(p);
