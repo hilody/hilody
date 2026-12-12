@@ -115,11 +115,13 @@ extension _Remote on PlayerController {
     final block = _blockFor(playable.installId);
     if (block != null) {
       _heldDurationMs = playable.durationMs;
+      await _settleForStop();
       await _holdBlocked(block);
       return true;
     }
     if (_intent != PlayIntent.playing) {
       _heldDurationMs = playable.durationMs;
+      await _settleForStop();
       if (_loaded != null) await _halt();
       return true;
     }

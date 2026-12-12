@@ -143,7 +143,12 @@ class Play extends MediaCommand {
 }
 
 class Pause extends MediaCommand {
-  const Pause();
+  /// [immediate] cuts any fade-out short: the sound stops at once. Set for
+  /// pauses the system forces (headphones unplugged, a call), never for the
+  /// user's own.
+  const Pause({this.immediate = false});
+
+  final bool immediate;
 }
 
 class PlayPause extends MediaCommand {

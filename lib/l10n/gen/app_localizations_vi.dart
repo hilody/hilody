@@ -3859,6 +3859,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsPlaybackFadeOut => 'Giảm dần âm lượng khi tạm dừng';
 
   @override
+  String settingsPlaybackFadeMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get settingsPlaybackFadeSecond => '1 giây';
+
+  @override
   String get settingsPlaybackCrossfade => 'Chuyển bài mờ dần';
 
   @override

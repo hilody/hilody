@@ -250,6 +250,15 @@
   "settingsPlaybackGaplessDesc": "Applies from the next track",
   "settingsPlaybackFadeIn": "Fade in when playing",
   "settingsPlaybackFadeOut": "Fade out when pausing",
+  "settingsPlaybackFadeMs": "{ms} ms",
+  "@settingsPlaybackFadeMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlaybackFadeSecond": "1 second",
   "settingsPlaybackCrossfade": "Crossfade",
   "settingsPlaybackCrossfadeDesc": "Crossfade: the old track fades out while the new one fades in.",
   "settingsPlaybackOutputDevice": "Output device",

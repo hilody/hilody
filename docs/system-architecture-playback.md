@@ -475,7 +475,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 
 `state/player_controller.dart` implements `PlaybackCommands` and adds transport (`play`, `pause`,
 `playPause`, `stop`, `next`, `previous`, `previousPressed`, `playEntry`, `seek`, `seekRelative`, `setVolume`,
-`setShuffle`, `reshuffleUpcoming`, `setRepeat`, `setRepeatTimes`) and queue edits (`remove`,
+`setOwnVolume`, `setShuffle`, `reshuffleUpcoming`, `setRepeat`, `setRepeatTimes`) and queue edits (`remove`,
 `cleanup`, `undo`, `move`) and `clearQueue`.
 
 - **Clear queue:** `clearQueue` empties `queue_entries` in one transaction (a database error leaves
@@ -613,8 +613,58 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   engine finished by itself (accepted or replaced advance, a loop, `Ended` with or without a next;
   `queueEnded` when nothing followed; `sleepStop` when the policy stopped it), emitted after the
   handler's publish. Never for failures, next, previous, jumps, seeks or plays.
+- **Volume factors** (`_outVolume`, `player_controller_play_fade.dart`): every engine volume call sends
+  `_baseVolume * _gain * _playGain` from this one getter (`_applyVolume`, the sleep step, the restore, a new
+  engine, the play / pause ramp); no site computes its own level and none writes `volumeSetting`.
+  `_baseVolume` is 100 when the constructor flag `systemVolume` is set (a platform with a system volume;
+  nothing passes it yet) and the own-volume setting is off, else `_volume`. `setOwnVolume(bool)` switches it
+  and writes `playback.own_volume`; `_volume` is never changed by the switch, so the own level is
+  remembered. `_gain` is the sleep fade, `_playGain` the play / pause fade.
+- **Play / pause fade** (`player_controller_play_fade.dart`): settings `playback.fade_in_ms` and
+  `playback.fade_out_ms`, each Off (0, default), 100, 200, 300, 500 or 1000 ms. One state `_playFade`
+  (`off`, `armed`, `waiting`, `fadingIn`, `fadingOut`) and `_playGain` (1 except in `waiting` 0, `fadingIn`,
+  `fadingOut`). Ramp ticks (25 ms) come from the same injected periodic factory as the sleep fade, made in
+  the home zone; each tick queues at most one chain step that computes the level from the monotonic clock
+  and drops itself when its generation (`_playGen`) is stale. With both settings Off the engine calls are
+  the old ones.
+  - **Pause.** The intent flips at once. The reconcile's pause branch decides: a remote load whose loading
+    state is published is stopped as before (no ramp); any other silence (`!_loadedOk || !_sounding`: a file
+    opening, the first 0.5 s) gets `engine.pause()` at once, then the level back; an open, sounding song
+    with a fade-out set ramps down instead (`_enginePlaying` stays true until the end, then `pause`, gain 1,
+    level sent, position saved and emitted on `seeks`). Length = setting x current gain, ending 250 ms before
+    the end of the song; under 50 ms is a plain pause. A ramp that runs makes later reconciles (enqueue,
+    reorder) do nothing there. A sleep fade's level is taken over by the ramp, so the level only goes down.
+    A step that finds `_sounding` false ends the ramp at once. The stall watch (`_watchActive`,
+    `_stallActive`) is off while `fadingOut`; turning around starts it again.
+  - **Play.** `_startPlaying` arms the fade-in when the intent was not playing before the call, also when it was stopped after the queue ended (Play, `playPause`, Retry; not
+    `playTracks`, `playEntry`, Next, Previous). The reconcile sends level 0 first, forgets the sound
+    (`_sounding = false`, so the next report or forward position tick counts as proof even when the
+    engine says nothing on a quick pause and play), starts the **fallback timer** (2 s, from the constructor's
+    `oneShot`) and calls `engine.play()` or loads (`waiting`). The ramp starts from `_setSounding(true)`,
+    with the time of the event. Fallback: an open file the engine plays ramps; a file still opening waits
+    again, up to 10 s in total, then the level comes back without a ramp. A reconcile that finds the engine
+    already playing the entry disarms `armed` only. Play during `fadingOut` turns the ramp around over the
+    matching share of the time, with no engine call and no focus request.
+  - **Settle** (`_settlePlayFade`) is the only way out: it pauses the engine when a fade-out waited for its
+    pause, cancels the ramp and fallback timers, sets gain 1 and sends base x sleep gain. Called by `_seekTo`,
+    `_halt` (so Stop, an emptied queue, a paused source, a paused load), the failure, advance and end
+    handlers, a denied focus, a held remote entry and a reload of another file; `dispose` only cancels the
+    timers. An advance during a fade-out settles, then rests at the start of the new entry like a sleep
+    stop. A pause that fails (at the end of a ramp or in settle) keeps today's rule: the engine stays silent,
+    the restore stays pending and the controller is marked dirty, so the next reconcile pauses again and only
+    then restores (a volume change or seek in between cannot make the song audible). A last ramp step whose
+    level send fails marks the restore pending and dirty too. Before the engine is emptied (`_halt`, the
+    stopped and empty-queue branches, a held remote entry) only a fade-out is settled at once; any other fade
+    is reset and the level comes back after the stop (`_settleForStop`), and a reload of another file settles
+    after the focus answered, right before `load`, so the old song is never heard at full level first. After
+    `dispose` no ramp or fallback timer is made.
+  - **Immediate pause.** `pause({immediate})`, and `Pause({immediate})` in `MediaCommand`: the engine is
+    paused at once and a fade that runs is cut short, whatever the intent. Immediate: headphones unplugged
+    and focus loss or a call (`AndroidMediaControls`, Android and iOS, posted for every interruption that
+    asks for a pause once something has played), the exit hook, `sleepPause`. Not immediate: the
+    notification and headset, MPRIS `Pause` and `Rate` 0, `playPause`.
 - **Sleep fade** (`player_controller_sleep_fade.dart`): `fadeOutForSleep(length)` ramps a gain (1 to 0) over
-  `length`; the engine gets `volume * gain`, play state, position and media controls are untouched, and
+  `length`; the engine gets `_outVolume` (so `volume * gain` without a play / pause fade), play state, position and media controls are untouched, and
   `volumeSetting` is never written. Ticks (50 ms) come from an injected `Timer Function(Duration, void
   Function())` (`sleepTickerProvider`, shared with the sleep timer); each tick queues one chain step that
   computes the level from the controller's clock (`nowMs`) and drops itself when its generation is stale.
@@ -625,7 +675,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   is sent only after the reconcile finished (so after `pause`/`stop`/`load`), or, for commands without a
   reconcile (`seek`, `setVolume`...), after their body. If `pause` throws, the restore is skipped (the
   engine stays silent), `_enginePlaying` stays true and the next reconcile retries the pause, then restores.
-  A new engine gets `volume * gain`. Sleep methods never throw and complete at once after `dispose`;
+  A new engine gets `_outVolume`. Sleep methods never throw and complete at once after `dispose`;
   `dispose` stops the ticker first.
 - **Intent** (`PlayIntent`: playing, paused, stopped) is the only source of play/pause. Stop empties
   the engine and gives focus back; the entry stays.
@@ -909,7 +959,7 @@ Pure `Setting<T>` constants in `playback/domain/playback_settings.dart`; one top
 `settingNotifierProvider` per key a widget watches in `playback/state/playback_settings_providers.dart`
 (`shuffleSettingProvider`, `repeatSettingProvider`, `volumeSettingProvider`).
 The UI only reads the queue, shuffle, repeat and volume keys. (`shell.right_panel` is the shell's own key, see UI: widgets and shell.) Their changes go through a player controller command, which writes
-`SettingsStore` (single writer). The last four keys below are preferences the Settings page writes itself through `SettingNotifier`; the player reads them from the store when it needs them. A bad stored value reads as the default.
+`SettingsStore` (single writer). The keys from `playback.previous_button` on are preferences the Settings page writes itself through `SettingNotifier`; the player reads them from the store when it needs them. A bad stored value reads as the default.
 
 | Key | Setting | Holds |
 |---|---|---|
@@ -929,6 +979,9 @@ The UI only reads the queue, shuffle, repeat and volume keys. (`shell.right_pane
 | `playback.previous_button` | `previousButtonSetting` | `'alwaysPrevious'` (default) or `'restartAfter3s'`; read by `previousPressed()` when it runs |
 | `playback.listen_rule` | `listenRuleSetting` | `{afterMs, percent}` (default 240000 / 50; snapped to the stops; a non-map, missing or non-finite number reads as the default) |
 | `playback.history_enabled` | `historyEnabledSetting` | Bool, default on; off stops new `play_log` rows |
+| `playback.fade_in_ms` | `fadeInMsSetting` | 0 (Off, default), 100, 200, 300, 500 or 1000; a stored number is snapped to the nearest preset (`fade_lengths.dart`); read when Play runs |
+| `playback.fade_out_ms` | `fadeOutMsSetting` | Same presets, for a user's pause |
+| `playback.own_volume` | `ownVolumeSetting` | Bool, default off; written by `setOwnVolume`; counts only where the controller has a system volume (`systemVolume`) |
 
 ## Restore
 
@@ -1007,7 +1060,7 @@ The controller's position follows engine ticks only while playing (a paused open
 
 `screens/now_playing/now_playing_registration.dart` registers three hooks:
 
-- `addBeforeExitHook(pausePlaybackOnExitHook)`: pauses the controller (exit only, before the normal
+- `addBeforeExitHook(pausePlaybackOnExitHook)`: pauses the controller at once, no fade-out (exit only, before the normal
   flush, within half the 2 s cap). It goes through the chain, so a command stuck on the engine leaves
   it running in the background; a pause racing the flush is harmless.
 - `addFlushHook(playbackFlushHook)`: does nothing (and creates nothing) if the controller does not
@@ -1035,7 +1088,8 @@ to the track of the entry whose token the accumulator was made for.
 `updatePosition`, `seeked`, `commands`, `activate`, `deactivate`, `cancelPendingResume`, `dispose`; `MediaControlsItem`
 (id = queue entry id, title, artists, album, duration, `file:` art), `MediaControlsState` (equality
 ignores the position) and the sealed `MediaCommand` (`Play`, `Pause`, `PlayPause`, `Stop`, `Next`,
-`Previous`, `Seek(offset)`, `SetPosition(id, position)`, `SetShuffle`, `SetRepeat`, `SetVolume`).
+`Previous`, `Seek(offset)`, `SetPosition(id, position)`, `SetShuffle`, `SetRepeat`, `SetVolume`). `Pause`
+carries `immediate`: true for pauses the system forces (unplug, call), which skip the fade-out.
 `updatePosition` is silent: the live position for readers that ask (MPRIS `Position`); it is never
 signalled.
 
@@ -1133,9 +1187,10 @@ runs over a wrapping base only ends the count. Same mapping as the old app.
 - `AndroidMediaControls.update` publishes the `MediaItem` and a `PlaybackState` (previous, play or
   pause, next; the seek action; `idle` until started). Identical updates publish nothing.
 - **Audio focus:** `activate()` = `setActive(true)`, before every transition to playing (denied: stay
-  paused with a `FocusDenied` notice); `deactivate()` on stop. Becoming noisy pauses. An interruption
-  that asks for a pause pauses and remembers it only if playback was running; its end with "resume"
-  plays again. A user pause before or during the interruption is never undone. `cancelPendingResume()`
+  paused with a `FocusDenied` notice); `deactivate()` on stop. Becoming noisy pauses, at once (immediate).
+  An interruption that asks for a pause pauses at once whenever something has played (`state.started`) and
+  remembers it only if playback was running (`_wasPlaying`, which lags by up to 150 ms); its end with
+  "resume" plays again. A user pause before or during the interruption is never undone. `cancelPendingResume()`
   clears that memory, so the end plays nothing. Ducking is left to the system.
 - Commands that arrive before anyone listens are held (the last, if younger than 10 s) and replayed to
   the first listener (`CommandBuffer`).

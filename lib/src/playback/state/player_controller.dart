@@ -38,6 +38,7 @@ import 'session_restore.dart';
 part 'player_controller_cut.dart';
 part 'player_controller_events.dart';
 part 'player_controller_loading.dart';
+part 'player_controller_play_fade.dart';
 part 'player_controller_reconcile.dart';
 part 'player_controller_remote.dart';
 part 'player_controller_session.dart';
@@ -89,6 +90,11 @@ class PlayerController implements PlaybackCommands {
     /// Makes the one-shot timers of the loading state (0.5 s, 10 s); tests
     /// fire them by hand.
     Timer Function(Duration, void Function())? loadingTimer,
+
+    /// The platform has a system volume (Android): the engine level is then
+    /// 100, and the user's level only counts while the own-volume setting is
+    /// on. Nothing turns it on yet.
+    this._systemVolume = false,
   }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
        _oneShot = oneShot ?? Timer.new,
        _loadingTimer = loadingTimer ?? Timer.new,
@@ -135,6 +141,7 @@ class PlayerController implements PlaybackCommands {
   final Timer Function(Duration, void Function()) _stallTicker;
   final int Function() _mono;
   final Timer Function(Duration, void Function()) _loadingTimer;
+  final bool _systemVolume;
 
   // Loading state (see player_controller_loading.dart). [_sounding] is the
   // engine's sound; [_ldSerial] changes when a silence ends, so a late timer
@@ -313,6 +320,34 @@ class PlayerController implements PlaybackCommands {
   Timer? _fadeTimer;
   bool _restoreVolumePending = false;
 
+  /// The sleep gain a command ended without the engine knowing yet. A user
+  /// pause that ramps takes it over, so the level only goes down from where
+  /// the sleep fade left it. Back to 1 whenever the volume is restored.
+  double _sleepGainEnded = 1;
+
+  // The play / pause fade (see player_controller_play_fade.dart). [_playGain]
+  // (1 = full) is the third factor of the engine level, below 1 only in
+  // `waiting`, `fadingIn` and `fadingOut`. [_playGen] changes whenever a ramp
+  // or a wait starts or ends, so a timer or a queued step of an older one
+  // does nothing.
+  _PlayFade _playFade = _PlayFade.off;
+  double _playGain = 1;
+  double _playFromGain = 1;
+  double _playToGain = 1;
+  int _playFromMs = 0;
+  int _playLengthMs = 1;
+  int _playGen = 0;
+  Timer? _playTimer;
+  Timer? _playWaitTimer;
+  int _playWaitFires = 0;
+  bool _playStepQueued = false;
+
+  /// A user pause asked for a fade-out and the reconcile has not acted yet.
+  bool _fadeOutAsked = false;
+
+  /// The user's own-volume setting; only counts where [_systemVolume].
+  bool _ownVolume = false;
+
   /// What is loaded, with the latest value for a late listener.
   Stream<NowPlaying> get nowPlaying => _now.stream;
   Stream<QueueView> get queueView => _view.stream;
@@ -369,7 +404,8 @@ class PlayerController implements PlaybackCommands {
   Stream<TransportView> get transport => _transport.stream;
 
   /// The position after each explicit seek (a seek command, or Previous at
-  /// the first entry), not the ticks of normal playback.
+  /// the first entry), and when a pause fade-out ends (so the media session
+  /// gets the position it paused at); not the ticks of normal playback.
   Stream<Duration> get seeks => _seekCtrl.stream;
   QueueState get queueState => _queue;
   PlayIntent get intent => _intent;
@@ -387,8 +423,11 @@ class PlayerController implements PlaybackCommands {
 
   /// [pause] for the sleep timer: the fade ends, and the user's volume goes
   /// back only after the engine paused. Never throws.
-  Future<void> sleepPause() =>
-      _sleepCmd(_pauseBody, keepsFade: false, reconcile: true);
+  Future<void> sleepPause() => _sleepCmd(
+    () => _pauseBody(immediate: true),
+    keepsFade: false,
+    reconcile: true,
+  );
 
   /// Milliseconds on the controller's clock, for the sleep timer.
   int get nowMs => _clock();
@@ -658,6 +697,7 @@ class PlayerController implements PlaybackCommands {
 
   /// A new current entry: forget position, failures and skipped marks.
   void _resetPlayback() {
+    _disarmPlayFade();
     _dropRepeatTimes();
     _rewind();
     _duration = null;
@@ -713,6 +753,8 @@ class PlayerController implements PlaybackCommands {
   /// Play intent on. After the queue ran out, play starts it over from the
   /// first entry in play order.
   void _startPlaying() {
+    // Read first: the jump below turns a stopped intent into playing.
+    final starting = _intent != PlayIntent.playing;
     if (_atEnd) {
       _jump(0);
     } else {
@@ -725,23 +767,33 @@ class PlayerController implements PlaybackCommands {
     _stopLoadOf = null;
     _liftUserBlocks();
     _intent = PlayIntent.playing;
+    // Only a user's Play fades in; the jump above (a queue that ran out)
+    // already started another entry.
+    if (starting) _armPlayFade();
   }
 
-  Future<void> pause() => _cmd(_pauseBody);
+  /// Pause. [immediate] skips the fade-out (headphones unplugged, a call,
+  /// the app closing): the engine is paused at once, and a fade already
+  /// running is cut short, also when the intent is already paused.
+  Future<void> pause({bool immediate = false}) =>
+      _cmd(() => _pauseBody(immediate: immediate));
 
-  Future<void> _pauseBody() async {
+  Future<void> _pauseBody({bool immediate = false}) async {
     if (_intent == PlayIntent.playing) {
       _noteLoadToStop();
       _intent = PlayIntent.paused;
       _saveNow();
+      _fadeOutAsked =
+          !immediate && readSetting(_settings, fadeOutMsSetting) > 0;
     }
+    // A fade-in that was asked in this burst but never started is dropped.
+    _disarmPlayFade();
+    if (immediate) _endPlayFadeDeferred();
   }
 
   Future<void> playPause() => _cmd(() async {
     if (_intent == PlayIntent.playing) {
-      _noteLoadToStop();
-      _intent = PlayIntent.paused;
-      _saveNow();
+      await _pauseBody();
     } else if (_queue.items.isEmpty) {
       _notice(const QueueEmpty());
     } else {
@@ -754,6 +806,7 @@ class PlayerController implements PlaybackCommands {
   /// from the beginning.
   Future<void> stop() => _cmd(() async {
     _thaw();
+    _disarmPlayFade();
     _intent = PlayIntent.stopped;
     _rewind();
     _saveNow();
@@ -813,6 +866,8 @@ class PlayerController implements PlaybackCommands {
   void _jump(int index, {bool user = true}) {
     _dropRepeatTimes();
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
+    // Another entry never fades in.
+    _disarmPlayFade();
     _rewind();
     _duration = null;
     _atEnd = false;
@@ -842,6 +897,7 @@ class PlayerController implements PlaybackCommands {
   );
 
   Future<void> _seekTo(Duration target) async {
+    await _settlePlayFade();
     var p = target < Duration.zero ? Duration.zero : target;
     final d = _duration;
     if (d != null && p > d) p = d;
@@ -891,12 +947,27 @@ class PlayerController implements PlaybackCommands {
     }
     _volume = volume;
     _writeSetting(volumeSetting, volume);
+    await _sendVolume();
+  }
+
+  /// Sends the level to the engine, or leaves it to the restore that waits
+  /// for a pause.
+  Future<void> _sendVolume() async {
     if (_restoreVolumePending) {
       await _restoreVolumeUnlessDirty();
     } else {
       await _engine?.setVolume(_outVolume);
     }
   }
+
+  /// Switches between the system level and the app's own level (only where
+  /// the platform has a system volume). The own level is never lost by the
+  /// switch: it stays in [volumeSetting].
+  Future<void> setOwnVolume(bool on) => _cmd(() async {
+    _ownVolume = on;
+    _writeSetting(ownVolumeSetting, on);
+    await _sendVolume();
+  }, reconcile: false);
 
   /// Sets the base repeat mode. Also ends a counted repeat, even when the mode
   /// is the one already set.
@@ -1209,6 +1280,7 @@ class PlayerController implements PlaybackCommands {
     // rebuilt controller's observation is never ended by this one.
     _listens.observe(null);
     _cancelRamp();
+    _cancelPlayTimers();
     _stopStallWatch();
     _endLoading();
     await _chain.close();

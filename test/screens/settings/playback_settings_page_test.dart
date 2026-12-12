@@ -32,7 +32,7 @@ void main() {
   Future<SettingsHarness> open(WidgetTester tester, {Size size = tall}) =>
       pumpSettings(tester, location: SettingsPaths.playback, size: size);
 
-  testWidgets('shows the three blocks; some play rows are soon', (
+  testWidgets('shows the three blocks; gapless and crossfade are soon', (
     tester,
   ) async {
     await open(tester);
@@ -51,8 +51,8 @@ void main() {
     }
     // Output device is desktop only.
     expect(find.text('Output device'), findsNothing);
-    // Gapless, fade in, fade out, crossfade.
-    expect(find.text('Coming soon'), findsNWidgets(4));
+    // Gapless and crossfade.
+    expect(find.text('Coming soon'), findsNWidgets(2));
   });
 
   testWidgets('dependent sound rows are hidden while ReplayGain is off', (
@@ -74,7 +74,7 @@ void main() {
   ) async {
     await open(tester, size: const Size(1400, 1800));
     expect(find.text('Output device'), findsOneWidget);
-    expect(find.text('Coming soon'), findsNWidgets(5));
+    expect(find.text('Coming soon'), findsNWidgets(3));
   });
 
   group('ReplayGain', () {
@@ -156,6 +156,98 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.store.read('playback.replay_gain_prevent_clipping'), false);
       expect(clippingRow(tester).value, isFalse);
+    });
+  });
+
+  group('Fades', () {
+    String? valueOf(WidgetTester tester, String title) {
+      final row = tester.widget<SetupValueRow>(
+        find.ancestor(
+          of: find.text(title),
+          matching: find.byType(SetupValueRow),
+        ),
+      );
+      return (row.value as Text).data;
+    }
+
+    for (final (name, size) in [
+      ('mobile', const Size(400, 1800)),
+      ('desktop', const Size(1400, 1800)),
+    ]) {
+      testWidgets('both rows are live and Off by default, $name', (
+        tester,
+      ) async {
+        await open(tester, size: size);
+        for (final title in ['Fade in when playing', 'Fade out when pausing']) {
+          expect(valueOf(tester, title), 'Off', reason: title);
+          expect(
+            tester
+                .widget<SetupValueRow>(
+                  find.ancestor(
+                    of: find.text(title),
+                    matching: find.byType(SetupValueRow),
+                  ),
+                )
+                .enabled,
+            isTrue,
+            reason: title,
+          );
+        }
+      });
+    }
+
+    testWidgets('the fade-in picker lists the lengths and writes the key', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await tester.tap(find.text('Fade in when playing'));
+      await tester.pumpAndSettle();
+      for (final label in [
+        '100 ms',
+        '200 ms',
+        '300 ms',
+        '500 ms',
+        '1 second',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      await tester.tap(find.text('300 ms'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_in_ms'), 300);
+      expect(valueOf(tester, 'Fade in when playing'), '300 ms');
+      // The other row is untouched.
+      expect(valueOf(tester, 'Fade out when pausing'), 'Off');
+      expect(h.store.read('playback.fade_out_ms'), isNull);
+    });
+
+    testWidgets('the fade-out picker writes its own key', (tester) async {
+      final h = await open(tester);
+      await tester.tap(find.text('Fade out when pausing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 second'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_out_ms'), 1000);
+      expect(valueOf(tester, 'Fade out when pausing'), '1 second');
+      expect(h.store.read('playback.fade_in_ms'), isNull);
+
+      // Back to Off.
+      await tester.tap(find.text('Fade out when pausing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Off').last);
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.fade_out_ms'), 0);
+      expect(valueOf(tester, 'Fade out when pausing'), 'Off');
+    });
+
+    testWidgets('a stored length off the presets shows the nearest one', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await h.store.write('playback.fade_in_ms', 450);
+      await h.store.write('playback.fade_out_ms', 'x');
+      await tester.pumpAndSettle();
+      expect(valueOf(tester, 'Fade in when playing'), '500 ms');
+      expect(valueOf(tester, 'Fade out when pausing'), 'Off');
     });
   });
 

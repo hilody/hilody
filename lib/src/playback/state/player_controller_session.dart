@@ -9,6 +9,7 @@ extension _Session on PlayerController {
   /// user acts.
   Future<void> _restore() async {
     _volume = readSetting(_settings, volumeSetting);
+    _ownVolume = readSetting(_settings, ownVolumeSetting);
     _volumeBeforeMute = _volume == 0
         ? readSetting(_settings, volumeBeforeMuteSetting)
         : null;

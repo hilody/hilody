@@ -101,6 +101,8 @@ void main() {
         SetRepeat,
         SetRepeat,
       ]);
+      // The notification and the headset pause are the user's: they fade.
+      expect((seen[1] as Pause).immediate, isFalse);
       expect((seen[5] as SetShuffle).on, isTrue);
       expect((seen[6] as SetShuffle).on, isFalse);
       expect(
@@ -370,13 +372,36 @@ void main() {
       },
     );
 
-    test('an end after a user pause does nothing', () async {
+    test('an end after a user pause sends no Play', () async {
       await controls.update(_item, state(playing: false));
+      session.interruption.add(begin());
+      session.interruption.add(end());
+      await pumpEventQueue();
+      expect(seen.whereType<Play>(), isEmpty);
+      // The player may still be fading its own pause out: the interruption
+      // cuts that short.
+      expect((seen.single as Pause).immediate, isTrue);
+    });
+
+    test('before anything has played an interruption sends nothing', () async {
+      await controls.update(_item, state(playing: false, started: false));
       session.interruption.add(begin());
       session.interruption.add(end());
       await pumpEventQueue();
       expect(seen, isEmpty);
     });
+
+    test(
+      'an interruption pause is immediate; the headset pause is not',
+      () async {
+        await controls.update(_item, state());
+        session.interruption.add(begin());
+        await pumpEventQueue();
+        handler.pause();
+        await pumpEventQueue();
+        expect(seen.cast<Pause>().map((c) => c.immediate), [true, false]);
+      },
+    );
 
     test('an end that says do not resume does nothing', () async {
       await controls.update(_item, state());
@@ -445,10 +470,10 @@ void main() {
       expect(seen.whereType<Play>(), hasLength(1));
     });
 
-    test('becoming noisy pauses', () async {
+    test('becoming noisy pauses at once', () async {
       session.noisy.add(null);
       await pumpEventQueue();
-      expect(seen.single, isA<Pause>());
+      expect((seen.single as Pause).immediate, isTrue);
     });
   });
 

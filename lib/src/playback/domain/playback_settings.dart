@@ -1,5 +1,6 @@
 import '../../media/domain/play_context.dart';
 import '../../platform/domain/setting.dart';
+import 'fade_lengths.dart';
 import 'listen_accumulator.dart';
 import 'repeat_mode.dart';
 import 'replay_gain.dart';
@@ -193,6 +194,38 @@ final Setting<double> replayGainPreampSetting = Setting<double>(
 final Setting<bool> replayGainPreventClippingSetting = Setting<bool>(
   'playback.replay_gain_prevent_clipping',
   true,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('Not a bool: $json');
+  },
+  encode: (v) => v,
+);
+
+/// Settings key `playback.fade_in_ms`, default 0 (Off): how long the volume
+/// takes to rise when the user presses Play. A stored length off the presets
+/// is snapped to the nearest one.
+final Setting<int> fadeInMsSetting = Setting<int>(
+  'playback.fade_in_ms',
+  0,
+  decode: (json) => snapFadeLength(_int(json)),
+  encode: snapFadeLength,
+);
+
+/// Settings key `playback.fade_out_ms`, default 0 (Off): how long the volume
+/// takes to fall when the user presses Pause. Snapped like [fadeInMsSetting].
+final Setting<int> fadeOutMsSetting = Setting<int>(
+  'playback.fade_out_ms',
+  0,
+  decode: (json) => snapFadeLength(_int(json)),
+  encode: snapFadeLength,
+);
+
+/// Settings key `playback.own_volume`, default off: where the platform has a
+/// system volume, the app keeps a level of its own on top of it. Ignored on
+/// platforms without a system volume, where the app's level is the only one.
+final Setting<bool> ownVolumeSetting = Setting<bool>(
+  'playback.own_volume',
+  false,
   decode: (json) {
     if (json is bool) return json;
     throw FormatException('Not a bool: $json');

@@ -22,6 +22,13 @@ class FakeAudioEngine implements AudioEngine {
   Future<void>? pauseGate;
   Future<void>? volumeGate;
 
+  /// The next this many `setVolume` calls throw, after recording the call.
+  int volumeFailures = 0;
+
+  /// Runs inside `setNext`, after the call is recorded (a test fires a timer
+  /// in the middle of a reconcile with it).
+  void Function()? onSetNext;
+
   /// When set, `pause` throws it after recording the call.
   Object? pauseError;
 
@@ -51,8 +58,18 @@ class FakeAudioEngine implements AudioEngine {
   /// and calling `play` again.
   bool holdSound = false;
 
+  /// While true, `pause` reports no silence: the `core-idle` change a quick
+  /// pause and play pair can leave out (measured on mpv 0.41), so the
+  /// controller gets no sounding event when the engine resumes.
+  bool keepSoundOnPause = false;
+
+  /// While true, silence is never reported (`pause`, `stop`, `load` leave the
+  /// flag alone): an engine that says "sounding" all the time.
+  bool soundAlways = false;
+
   /// Reports sound by hand, the way mpv's `core-idle` flips. Emits on change.
   void setSounding(bool v) {
+    if (soundAlways && !v) return;
     if (v == _isSounding) return;
     _isSounding = v;
     if (!_sounding.isClosed) _sounding.add(v);
@@ -120,6 +137,7 @@ class FakeAudioEngine implements AudioEngine {
   Future<void> setNext(EngineMedia? next) async {
     commands.add('setNext');
     nexts.add(next);
+    onSetNext?.call();
     if (next?.remote ?? false) remoteNexts++;
   }
 
@@ -150,7 +168,7 @@ class FakeAudioEngine implements AudioEngine {
   @override
   Future<void> pause() async {
     commands.add('pause');
-    setSounding(false);
+    if (!keepSoundOnPause) setSounding(false);
     await pauseGate;
     final error = pauseError;
     if (error != null) throw error;
@@ -172,6 +190,10 @@ class FakeAudioEngine implements AudioEngine {
   Future<void> setVolume(double volume0to100) async {
     commands.add('volume:${volume0to100.round()}');
     await volumeGate;
+    if (volumeFailures > 0) {
+      volumeFailures--;
+      throw StateError('volume failed');
+    }
   }
 
   @override

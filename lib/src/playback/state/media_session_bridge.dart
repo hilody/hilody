@@ -395,8 +395,8 @@ class MediaSessionBridge implements PlaybackFocus {
     switch (command) {
       case Play():
         run = controller.play();
-      case Pause():
-        run = controller.pause();
+      case Pause(:final immediate):
+        run = controller.pause(immediate: immediate);
       case PlayPause():
         run = controller.playPause();
       case Stop():

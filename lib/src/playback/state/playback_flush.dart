@@ -62,5 +62,5 @@ const _savedQueueWait = Duration(seconds: 2);
 /// more recent.
 Future<void> pausePlaybackOnExitHook(ProviderContainer container) async {
   if (!container.read(playerControllerProvider.exists)) return;
-  await container.read(playerControllerProvider).pause();
+  await container.read(playerControllerProvider).pause(immediate: true);
 }

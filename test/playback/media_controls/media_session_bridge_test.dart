@@ -546,6 +546,64 @@ void main() {
       expect(h.engine.commands, contains('volume:25'));
     });
 
+    test(
+      'Pause fades out when a fade is set; immediate Pause does not',
+      () async {
+        await make();
+        await h.settings.write(fadeOutMsSetting.key, 300);
+        await h.play();
+        await settleAll();
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+        await settleAll();
+        h.engine.commands.clear();
+
+        controls.commandCtrl.add(const Pause());
+        await settleAll();
+        expect(h.c.intent, PlayIntent.paused);
+        expect(h.engine.commands, isEmpty, reason: 'the ramp has not ended');
+
+        h.stallMs += 100;
+        h.ticker.fireFor(const Duration(milliseconds: 25));
+        await settleAll();
+        expect(h.engine.commands, ['volume:67']);
+
+        // An unplugged cable during the ramp cuts it short: one pause.
+        controls.commandCtrl.add(const Pause(immediate: true));
+        await settleAll();
+        expect(h.engine.commands, ['volume:67', 'pause', 'volume:100']);
+        h.stallMs += 1000;
+        h.ticker.fire();
+        await settleAll();
+        expect(h.engine.commands, ['volume:67', 'pause', 'volume:100']);
+
+        controls.commandCtrl.add(const Play());
+        await settleAll();
+        h.engine.commands.clear();
+        controls.commandCtrl.add(const Pause(immediate: true));
+        await settleAll();
+        expect(h.engine.commands, ['pause']);
+      },
+    );
+
+    test('the end of a fade-out announces the position again', () async {
+      await make();
+      await h.settings.write(fadeOutMsSetting.key, 300);
+      await h.play();
+      await settleAll();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+      await settleAll();
+      h.engine.tickPosition(const Duration(seconds: 42));
+      await settleAll();
+      controls.commandCtrl.add(const Pause());
+      await settleAll();
+      final before = controls.seeks.length;
+      h.stallMs += 300;
+      h.ticker.fireFor(const Duration(milliseconds: 25));
+      await settleAll();
+      expect(controls.seeks.length, before + 1);
+      expect(controls.seeks.last, const Duration(seconds: 42));
+    });
+
     test('Previous follows the previous button policy', () async {
       await make();
       await h.settings.write(

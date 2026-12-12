@@ -277,6 +277,7 @@ void main() {
       'setVolume': (_) => h.c.setVolume(70),
       'toggleMute': (_) => h.c.toggleMute(),
       'changeVolumeBy': (_) => h.c.changeVolumeBy(-10),
+      'setOwnVolume': (_) => h.c.setOwnVolume(true),
       'setRepeat': (_) => h.c.setRepeat(RepeatMode.all),
       'cycleRepeat': (_) => h.c.cycleRepeat(),
       'setRepeatTimes': (_) => h.c.setRepeatTimes(2),
