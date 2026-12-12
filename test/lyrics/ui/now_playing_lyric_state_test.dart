@@ -153,7 +153,7 @@ final List<_Row> _rows = [
     icon: KIcons.songs,
     target: LyricTapTarget.choice,
     vi: ('Bài nhạc không lời', 'Không phải?'),
-    en: ('Instrumental song', 'Not right?'),
+    en: ('Instrumental song', 'Not instrumental?'),
   ),
   (
     name: 'turned off',
@@ -188,6 +188,17 @@ void main() {
       }
     });
   }
+
+  test('the title of every state is its sentence, without the retry time', () {
+    final vi = AppLocalizationsVi();
+    for (final row in _rows) {
+      expect(
+        lyricStateTitle(vi, row.lyrics),
+        row.lyrics is LyricsLookupPaused ? 'Nguồn lời đang bận' : row.vi.$1,
+        reason: row.name,
+      );
+    }
+  });
 
   test('nothing loaded is empty and no button', () {
     final state = NowPlayingLyricState.of(

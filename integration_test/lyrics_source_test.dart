@@ -240,7 +240,7 @@ void main() {
       () => find.byType(LyricsStateView).evaluate().isNotEmpty,
       what: 'the off state',
     );
-    expect(find.text(l10n().lyricsOffTitle), findsOneWidget);
+    expect(find.text(l10n().lyricsStateOff), findsOneWidget);
     expect(find.byType(SyncedLyricsView), findsNothing);
     final openChoice = find.text(l10n().lyricsOffOpenChoice);
     expect(openChoice, findsOneWidget);
@@ -356,7 +356,12 @@ void main() {
             l.lyrics.lines[1].time == const Duration(seconds: 6),
         'the gap lyrics: a gap line at 0, then the line at 6 s',
       );
-      // The card (Now Playing page).
+      // The card (Now Playing page): only a low window has it.
+      tester.view.physicalSize = const Size(500, 600);
+      await app.pumpUntil(
+        () => find.byType(LyricsCard).evaluate().isNotEmpty,
+        what: 'the lyrics card in a low window',
+      );
       await tester.scrollUntilVisible(
         find.byType(LyricsCard),
         200,
@@ -459,7 +464,7 @@ void main() {
     await waitLyrics(syltId, (l) => l is LyricsOff, 'right-click: off');
     expect(modal, findsNothing, reason: 'right-click must not open the modal');
     await app.pumpUntil(
-      () => find.text(l10n().lyricsOffTitle).evaluate().isNotEmpty,
+      () => find.text(l10n().lyricsStateOff).evaluate().isNotEmpty,
       what: 'the off state on desktop',
     );
     await shot('desktop-03-off-state');

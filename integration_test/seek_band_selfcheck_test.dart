@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
+import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
@@ -258,9 +259,23 @@ void main() {
           side >= min - 0.5 && side <= cap + 0.5,
           '$label: cover ${f1(side)} outside ${f1(min)}..${f1(cap)}',
         );
+        // With the lyric line the page fits whole and the cover keeps 200.
+        final line = find.descendant(
+          of: scope,
+          matching: find.byType(NowPlayingLyricLine),
+        );
+        final hasLine = line.evaluate().isNotEmpty;
+        sb2.write(' lyrics=${hasLine ? 'line' : 'card'}');
+        if (hasLine) {
+          check(
+            side >= math.min(NowPlayingCoverBox.lineMinSide, cap) &&
+                extent == 0,
+            '$label: lyric line with cover ${f1(side)}, scrolls by $extent',
+          );
+        }
         // While the cover is above its minimum, the first screen holds the
         // whole block down to the button row (the page scrolls only for the
-        // cards under it).
+        // lyrics card under it).
         final row = find.descendant(
           of: scope,
           matching: find.byType(NowPlayingButtonRow),

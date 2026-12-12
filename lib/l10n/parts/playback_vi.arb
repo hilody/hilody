@@ -190,15 +190,6 @@
   "playbackTranslateLyrics": "Dịch lời…",
   "playbackVisualEffects": "Hiệu ứng hình ảnh",
   "playbackTrackInfo": "Thông tin bài",
-  "playbackInfoPlays": "{count} lượt nghe",
-  "@playbackInfoPlays": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {

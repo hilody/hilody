@@ -35,7 +35,8 @@ void main() {
 
   testWidgets('lyrics views follow the song on both shells', (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(800, 900);
+    // So low that the lyrics card shows, not the line under the cover.
+    tester.view.physicalSize = const Size(800, 600);
     addTearDown(tester.view.reset);
     final semantics = tester.ensureSemantics();
 
@@ -193,16 +194,16 @@ void main() {
       what: 'the lyrics screen to close',
     );
 
-    // No lyrics: the none state, no button. The card of such a song does not
-    // open the screen, so the song changes under it.
+    // No lyrics and no plugin: the state says so. The card of such a song does
+    // not open the screen, so the song changes under it.
     await openLyricsScreen(tester, app);
     await playPaused('IT No Lyrics');
     await app.pumpUntil(
-      () => find.text(l10n().lyricsNoneTitle).evaluate().isNotEmpty,
+      () => find.text(l10n().lyricsStateNoSource).evaluate().isNotEmpty,
       what: 'the none state',
     );
     expect(find.byType(LyricsStateView), findsOneWidget);
-    expect(find.text(l10n().lyricsNoneMessage), findsOneWidget);
+    expect(find.text(l10n().lyricsNoSourceMessage), findsOneWidget);
     expect(find.text(l10n().lyricsOffOpenChoice), findsNothing);
     await shot('mobile-04-screen-none');
     await tester.binding.handlePopRoute();
@@ -249,7 +250,7 @@ void main() {
     await shot('desktop-02-tab-plain');
     await playPaused('IT No Lyrics');
     await app.pumpUntil(
-      () => find.text(l10n().lyricsNoneTitle).evaluate().isNotEmpty,
+      () => find.text(l10n().lyricsStateNoSource).evaluate().isNotEmpty,
       what: 'the none state in the desktop tab',
     );
     await shot('desktop-03-tab-none');

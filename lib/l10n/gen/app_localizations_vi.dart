@@ -826,15 +826,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackTrackInfo => 'Thông tin bài';
 
   @override
-  String playbackInfoPlays(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString lượt nghe';
-  }
-
-  @override
   String playbackInfoSampleRate(String khz) {
     return '$khz kHz';
   }
@@ -5617,14 +5608,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lời thường, không có mốc thời gian: không tự cuộn.';
 
   @override
-  String get lyricsNoneTitle => 'Không có lời';
-
-  @override
   String get lyricsNoneMessage =>
       'Không có lời trong tệp hay tệp .lrc cạnh bài.';
-
-  @override
-  String get lyricsOffTitle => 'Lời đang tắt cho bài này';
 
   @override
   String get lyricsOffMessageDesktop => 'Chuột phải nút lời để bật lại nhanh.';
@@ -5695,8 +5680,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsStateOpenSettings => 'Mở cài đặt';
 
   @override
-  String lyricsStatePaused(String time) {
-    return 'Nguồn lời đang bận · thử lại $time';
+  String get lyricsStatePaused => 'Nguồn lời đang bận';
+
+  @override
+  String lyricsStatePausedUntil(String title, String time) {
+    return '$title · thử lại $time';
   }
 
   @override
@@ -5982,9 +5970,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsFindManually => 'Tìm thủ công…';
 
   @override
-  String get lyricsNotFoundTitle => 'Không tìm thấy lời';
-
-  @override
   String lyricsNotFoundAsked(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6026,9 +6011,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsInstrumentalFindOnline => 'Không phải? Tìm lời trực tuyến…';
 
   @override
-  String get lyricsFailedTitle => 'Chưa tìm được lời';
-
-  @override
   String lyricsFailNetwork(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6053,9 +6035,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String lyricsFailedMessageRetry(String reason, String time) {
     return '$reason · tự thử lại lúc $time.';
   }
-
-  @override
-  String get lyricsPausedTitle => 'Nguồn lời đang tạm dừng';
 
   @override
   String lyricsPausedMessage(String time) {

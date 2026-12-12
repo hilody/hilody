@@ -74,6 +74,7 @@ export 'src/widgets/k_nav_row.dart';
 export 'src/widgets/k_online_badges.dart';
 export 'src/widgets/k_page.dart';
 export 'src/widgets/k_pill.dart' show KPill, KPillPlacement;
+export 'src/widgets/k_press_dim.dart';
 export 'src/widgets/k_pressable.dart';
 export 'src/widgets/k_sheet.dart' hide showKSheetScrimmed;
 export 'src/widgets/k_side_sheet.dart';

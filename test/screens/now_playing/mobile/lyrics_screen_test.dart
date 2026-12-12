@@ -28,7 +28,6 @@ import 'package:kanaru/src/playback/ui/playback_time_label.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
@@ -36,6 +35,7 @@ import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 
 import '../../../support/async_settle.dart';
+import '../support/lyrics_block.dart';
 import '../support/play_strip_checks.dart';
 
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -81,7 +81,7 @@ class _SongLyrics extends Notifier<TrackLyrics> {
 final _songLyrics = NotifierProvider<_SongLyrics, TrackLyrics>(_SongLyrics.new);
 
 /// Now Playing at 390 x 844 with the lyrics screen open on top. It opens from
-/// a song with lyrics; [lyrics] show once it is open, because the card of most
+/// a song with lyrics; [lyrics] show once it is open, because the line of most
 /// states without lyrics does something else than opening it.
 Future<UiHost> _openScreen(
   WidgetTester tester, {
@@ -114,12 +114,7 @@ Future<UiHost> _openScreen(
   host.router!.push('/now-playing');
   await _pumpFor(tester, 5);
   await settleIo(tester);
-  await tester.scrollUntilVisible(
-    find.byType(LyricsCard),
-    200,
-    scrollable: find.byType(Scrollable).first,
-  );
-  await tester.tap(find.byType(LyricsCard));
+  await tapLyrics(tester);
   await _pumpFor(tester);
   host.container.read(_songLyrics.notifier).set(lyrics);
   await _pumpFor(tester);
@@ -664,12 +659,7 @@ void main() {
     host.router!.push('/now-playing');
     await _pumpFor(tester, 5);
     await settleIo(tester);
-    await tester.scrollUntilVisible(
-      find.byType(LyricsCard),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.byType(LyricsCard));
+    await tapLyrics(tester);
     await _pumpFor(tester);
     final style = tester.widget<Text>(find.text('Plain 0')).style!;
     expect(style.fontSize, closeTo(34 * 0.7, 1e-9));

@@ -290,6 +290,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('held down the block dims and keeps its size', (tester) async {
+    final host = LyricsUiHost(lyrics: LyricsShown(_one('Short')), line: 0);
+    await host.pump(tester, _page());
+    double opacity() => tester
+        .widget<Opacity>(
+          find
+              .descendant(
+                of: find.byType(KPressDim),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+    final rect = tester.getRect(find.text('Short'));
+    expect(opacity(), 1);
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(NowPlayingLyricLine)),
+    );
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(opacity(), 0.6);
+    expect(tester.getRect(find.text('Short')), rect);
+    await g.cancel();
+    await tester.pump();
+    expect(opacity(), 1);
+  });
+
+  testWidgets('without a lyrics screen to open the block is inert', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final host = LyricsUiHost(lyrics: LyricsShown(_one('Short')), line: 0);
+    await host.pump(tester, const NowPlayingLyricLine(onOpenLyrics: null));
+    expect(
+      tester.getSemantics(find.byType(NowPlayingLyricLine)),
+      isSemantics(isButton: true, isEnabled: false, hasTapAction: false),
+    );
+    handle.dispose();
+  });
+
   testWidgets('a screen reader hears one button that does not change with '
       'the line', (tester) async {
     final handle = tester.ensureSemantics();

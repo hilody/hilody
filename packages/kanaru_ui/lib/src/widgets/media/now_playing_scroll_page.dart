@@ -6,10 +6,14 @@ import 'now_playing_cover_box.dart';
 
 /// The scrolling body of the mobile Now Playing page: the cover on top, then
 /// the rest. The cover is the only flexible piece: it takes the height that
-/// the viewport leaves after [reservedBelow], between
-/// [NowPlayingCoverBox.minSide] and its cap; when even the smallest cover does
-/// not fit, the page scrolls. Reading the viewport height to size a layout is
-/// allowed only in this package.
+/// the viewport leaves after the fixed blocks, between
+/// [NowPlayingCoverBox.minSide] and its cap.
+///
+/// The lyrics stand in one of two places: as the [line] under the cover where
+/// the cover keeps [NowPlayingCoverBox.lineMinSide] with it, and the page then
+/// fits and does not scroll; else as the [card] under everything, reached by
+/// scrolling. Only the one that shows is ever built. Reading the viewport
+/// height to size a layout is allowed only in this package.
 ///
 /// A sliver viewport, not a [SingleChildScrollView]: that one moves an offset
 /// outside the scroll range back to the edge whenever it lays out, so on iOS
@@ -21,61 +25,107 @@ class NowPlayingScrollPage extends StatelessWidget {
     super.key,
     required this.reservedBelow,
     required this.cover,
+    required this.line,
+    required this.lineHeight,
     required this.below,
+    required this.card,
   });
 
-  /// Gap above the cover, and air kept under the block of [reservedBelow].
+  /// Gap above the cover, and air kept under the last block.
   static const double topGap = KSpace.x2;
   static const double air = KSpace.x4;
 
-  /// Gap between the cover and [below].
+  /// Gap between the cover and what follows it.
   static const double coverGap = KSpace.x6;
 
-  /// Height of the part of [below] that must stay on the first screen (title
-  /// to button row), without [coverGap].
+  /// Gap between [line] and [below].
+  static const double lineGap = KSpace.x2;
+
+  /// Gap between [below] and [card].
+  static const double cardGap = KSpace.x5;
+
+  /// Height of [below] (title to button row).
   final double reservedBelow;
 
   /// The cover, given the height it may take (feed it to
   /// [NowPlayingCoverBox.heightBudget]).
   final Widget Function(BuildContext context, double heightBudget) cover;
 
-  /// Everything under the cover.
+  /// The lyric line under the cover, in a box of exactly [lineHeight].
+  final Widget line;
+  final double lineHeight;
+
+  /// From the title to the button row, [reservedBelow] high.
   final Widget below;
 
+  /// The lyrics card, where there is no room for the [line].
+  final Widget card;
+
   /// How far outside the viewport the page stays in the semantics tree, so a
-  /// screen reader reaches every card. The default (250) loses the last card
-  /// on a small screen with large text and in landscape. The real page ends
-  /// about 780 below the fold on a screen 320 high, with text at 200 % (the
-  /// app's cap) and synced lyrics in the large size; a translation adds one
-  /// line. A page that grows past this value needs a larger one: a card beyond
+  /// screen reader reaches the card. The default (250) loses it in landscape
+  /// with large text, where it starts about 330 below the fold of a screen 360
+  /// high. A page that grows past this value needs a larger one: a card beyond
   /// it is lost to screen readers without an error. It only widens the
   /// semantics clip: the page is one box, laid out and painted the same
   /// whatever this is.
   static const _semanticsReach = ScrollCacheExtent.pixels(2000);
 
-  /// Height left for the cover in a viewport [viewportHeight] high.
+  /// Height left for the cover in a viewport [viewportHeight] high, without
+  /// the lyric line.
   static double budgetFor(double viewportHeight, double reservedBelow) =>
       viewportHeight - topGap - coverGap - reservedBelow - air;
 
+  /// The same with a lyric line [lineHeight] high, or null where the cover
+  /// would get too small and the card takes its place.
+  static double? lineBudgetFor(
+    double viewportHeight,
+    double reservedBelow,
+    double lineHeight,
+  ) {
+    final budget =
+        budgetFor(viewportHeight, reservedBelow) - lineHeight - lineGap;
+    return budget >= NowPlayingCoverBox.lineMinSide ? budget : null;
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => CustomScrollView(
-      // The platform's physics as they are. Left out, a vertical
-      // CustomScrollView would also take drags when the whole page fits.
-      physics: const ScrollPhysics(),
-      scrollCacheExtent: _semanticsReach,
-      slivers: [
-        SliverToBoxAdapter(
-          child: Column(
-            children: [
-              const SizedBox(height: topGap),
-              cover(context, budgetFor(box.maxHeight, reservedBelow)),
-              const SizedBox(height: coverGap),
-              below,
-            ],
+    builder: (context, box) {
+      final height = box.maxHeight;
+      final withLine = lineBudgetFor(height, reservedBelow, lineHeight);
+      return CustomScrollView(
+        // The platform's physics as they are. Left out, a vertical
+        // CustomScrollView would also take drags when the whole page fits.
+        physics: const ScrollPhysics(),
+        scrollCacheExtent: _semanticsReach,
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                const SizedBox(height: topGap),
+                cover(context, withLine ?? budgetFor(height, reservedBelow)),
+                const SizedBox(height: coverGap),
+                if (withLine != null) ...[
+                  // Tight: a new line lays out and paints in here alone.
+                  SizedBox(
+                    height: lineHeight,
+                    width: double.infinity,
+                    child: RepaintBoundary(child: line),
+                  ),
+                  const SizedBox(height: lineGap),
+                ],
+                // The key keeps its state when the line gives way to the card
+                // or comes back.
+                KeyedSubtree(key: const ValueKey('below'), child: below),
+                if (withLine == null) ...[
+                  const SizedBox(height: cardGap),
+                  card,
+                ],
+                const SizedBox(height: air),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
+        ],
+      );
+    },
   );
 }

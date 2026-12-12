@@ -5,12 +5,14 @@ import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/lyrics_status.dart';
 import 'lyrics_searching_view.dart';
+import 'now_playing_lyric_state.dart';
 import 'online/online_labels.dart';
 
 /// The lyrics area of a track that shows no lyrics: an icon (a spinner while
-/// searching), a title, one sentence and, where there is something to do, a
-/// button. [lyrics] is the track's state; [desktop] picks the sentence of the
-/// desktop tab (right-click) or of the mobile screen for "off".
+/// searching), a title ([lyricStateTitle], the words of Now Playing), one
+/// sentence and, where there is something to do, a button. [lyrics] is the
+/// track's state; [desktop] picks the sentence of the desktop tab
+/// (right-click) or of the mobile screen for "off".
 ///
 /// A button shows only when the owner gives its callback: [onOpenChoice]
 /// ("Lời cho bài này", off state), [onFindOnline] ("Tìm lời trực tuyến…",
@@ -35,16 +37,17 @@ class LyricsStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final title = lyricStateTitle(l10n, lyrics);
     return switch (lyrics) {
       LyricsLoading() || LyricsShown() => const SizedBox.expand(),
       LyricsSearching(:final sourceCount) => LyricsSearchingView(
-        title: l10n.lyricsSearchingTitle,
+        title: title,
         message: l10n.lyricsSearchingMessage(sourceCount),
       ),
       // The file has none and the automatic search is off: a manual search.
       LyricsNone(reason: LyricsNoneReason.autoOff) => KEmpty(
         icon: KIcons.lyrics,
-        title: l10n.lyricsNoneTitle,
+        title: title,
         message: l10n.lyricsNoneAutoOffMessage,
         action: _button(
           onFindOnline,
@@ -56,7 +59,7 @@ class LyricsStateView extends StatelessWidget {
       // a track without a file: nothing to offer.
       LyricsNone() || LyricsUnavailable() => KEmpty(
         icon: KIcons.lyrics,
-        title: l10n.lyricsNoneTitle,
+        title: title,
         message: l10n.lyricsNoneMessage,
       ),
       // `asked == 0` means every installed plugin is off: with none installed
@@ -64,7 +67,7 @@ class LyricsStateView extends StatelessWidget {
       // reaches here (`online_resolution.dart`: `sources.isEmpty`).
       LyricsNotFound(:final asked, :final off) => KEmpty(
         icon: KIcons.search,
-        title: l10n.lyricsNotFoundTitle,
+        title: title,
         message: switch ((asked, off)) {
           (0, _) => l10n.lyricsNotFoundAllOff,
           (_, 0) => l10n.lyricsNotFoundAsked(asked),
@@ -81,7 +84,7 @@ class LyricsStateView extends StatelessWidget {
       // plugin to ask next: say who missed, and offer to install one.
       LyricsNoSource(:final missedAt) => KEmpty(
         icon: KIcons.lyrics,
-        title: l10n.lyricsNoneTitle,
+        title: title,
         message: missedAt == null
             ? l10n.lyricsNoSourceMessage
             : l10n.lyricsNoSourceMissedMessage(missedAt),
@@ -95,7 +98,7 @@ class LyricsStateView extends StatelessWidget {
       ),
       LyricsInstrumental() => KEmpty(
         icon: KIcons.songs,
-        title: l10n.lyricsInstrumentalTitle,
+        title: title,
         message: l10n.lyricsInstrumentalMessage,
         action: onFindOnline == null
             ? null
@@ -109,7 +112,7 @@ class LyricsStateView extends StatelessWidget {
       // `comingSoon` the clock).
       LyricsLookupFailed(:final reason, :final asked, :final retryAt) => KEmpty(
         icon: KIcons.offline,
-        title: l10n.lyricsFailedTitle,
+        title: title,
         message: failedAreaMessage(context, reason, asked, retryAt),
         action: _button(
           onFindOnline,
@@ -119,7 +122,7 @@ class LyricsStateView extends StatelessWidget {
       ),
       LyricsLookupPaused(:final until) => KEmpty(
         icon: KIcons.comingSoon,
-        title: l10n.lyricsPausedTitle,
+        title: title,
         message: l10n.lyricsPausedMessage(timeOfDayText(until)),
         action: _button(
           onFindOnline,
@@ -129,7 +132,7 @@ class LyricsStateView extends StatelessWidget {
       ),
       LyricsOff() => KEmpty(
         icon: KIcons.lyricsOff,
-        title: l10n.lyricsOffTitle,
+        title: title,
         message: desktop
             ? l10n.lyricsOffMessageDesktop
             : l10n.lyricsOffMessageMobile,

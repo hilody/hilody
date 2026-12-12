@@ -52,13 +52,13 @@ void main() {
     expect(find.text('Plain 0'), findsOneWidget);
   });
 
-  testWidgets('none and unavailable say no lyrics, off offers the choice', (
+  testWidgets('none says what is missing, off offers the choice', (
     tester,
   ) async {
     var opened = 0;
     final host = LyricsUiHost(lyrics: const LyricsNone());
     await host.pump(tester, _body(onOpenChoice: () => opened++));
-    expect(find.text('No lyrics'), findsOneWidget);
+    expect(find.text('No lyrics on this device'), findsOneWidget);
     host.setLyrics(const LyricsOff(null));
     await tester.pump();
     expect(find.text('Lyrics are off for this song'), findsOneWidget);

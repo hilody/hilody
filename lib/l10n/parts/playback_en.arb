@@ -190,15 +190,6 @@
   "playbackTranslateLyrics": "Translate lyrics…",
   "playbackVisualEffects": "Visual effects",
   "playbackTrackInfo": "Track info",
-  "playbackInfoPlays": "{count, plural, one{1 play} other{{count} plays}}",
-  "@playbackInfoPlays": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {

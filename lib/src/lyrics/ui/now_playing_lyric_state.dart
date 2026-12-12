@@ -33,6 +33,30 @@ enum LyricTapTarget {
   turnOn,
 }
 
+/// The short sentence that names a lyrics state. Now Playing, the lyrics
+/// screen and the desktop tab all take it from here, so one situation has one
+/// name. Empty while loading and for synced lyrics.
+String lyricStateTitle(AppLocalizations l10n, TrackLyrics lyrics) =>
+    switch (lyrics) {
+      LyricsLoading() => '',
+      LyricsShown(:final lyrics) => lyrics.synced ? '' : l10n.lyricsStatePlain,
+      LyricsSearching() => l10n.lyricsSearchingTitle,
+      // No source was asked: every installed one is off.
+      LyricsNotFound(asked: 0) => l10n.lyricsStateAllOff,
+      LyricsNotFound() => l10n.lyricsStateNotFound,
+      LyricsNone(reason: LyricsNoneReason.autoOff) => l10n.lyricsStateNoneLocal,
+      LyricsNone() || LyricsUnavailable() => l10n.lyricsStateNone,
+      LyricsLookupFailed(:final reason) => switch (reason) {
+        LookupFailReason.network => l10n.lyricsStateNetwork,
+        LookupFailReason.noAnswer => l10n.lyricsStateNoAnswer,
+        LookupFailReason.needsConfig => l10n.lyricsStateNeedsConfig,
+      },
+      LyricsLookupPaused() => l10n.lyricsStatePaused,
+      LyricsNoSource() => l10n.lyricsStateNoSource,
+      LyricsInstrumental() => l10n.lyricsStateInstrumental,
+      LyricsOff() => l10n.lyricsStateOff,
+    };
+
 /// What Now Playing says about the lyrics of the playing song when there is
 /// no sung line to show: a short sentence, the word of the action, and where
 /// a tap leads. The line under the cover and the lyrics card both use it, so
@@ -55,79 +79,65 @@ class NowPlayingLyricState {
     if (playing.trackId == null) {
       return const NowPlayingLyricState._(target: LyricTapTarget.none);
     }
-    return switch (playing.lyrics) {
+    final lyrics = playing.lyrics;
+    final title = lyricStateTitle(l10n, lyrics);
+    return switch (lyrics) {
       LyricsLoading() => const NowPlayingLyricState._(),
       LyricsShown(:final lyrics) =>
         lyrics.synced
             ? const NowPlayingLyricState._()
             : NowPlayingLyricState._(
                 icon: KIcons.lyrics,
-                text: l10n.lyricsStatePlain,
+                text: title,
                 action: l10n.lyricsStatePlainAction,
               ),
-      LyricsSearching() => NowPlayingLyricState._(
-        searching: true,
-        text: l10n.lyricsSearchingTitle,
-      ),
-      LyricsNotFound(asked: 0) => NowPlayingLyricState._(
-        icon: KIcons.lyrics,
-        text: l10n.lyricsStateAllOff,
-        action: l10n.lyricsStateFindMore,
-        target: LyricTapTarget.choice,
-      ),
-      LyricsNotFound() => NowPlayingLyricState._(
-        icon: KIcons.search,
-        text: l10n.lyricsStateNotFound,
+      LyricsSearching() => NowPlayingLyricState._(searching: true, text: title),
+      LyricsNotFound(:final asked) => NowPlayingLyricState._(
+        icon: asked == 0 ? KIcons.lyrics : KIcons.search,
+        text: title,
         action: l10n.lyricsStateFindMore,
         target: LyricTapTarget.choice,
       ),
       LyricsNone(reason: LyricsNoneReason.autoOff) => NowPlayingLyricState._(
         icon: KIcons.lyrics,
-        text: l10n.lyricsStateNoneLocal,
+        text: title,
         action: l10n.lyricsStateSearchOnline,
         target: LyricTapTarget.searchOnce,
       ),
       LyricsNone() ||
-      LyricsUnavailable() => NowPlayingLyricState._(text: l10n.lyricsStateNone),
-      LyricsLookupFailed(:final reason) => switch (reason) {
-        LookupFailReason.network => NowPlayingLyricState._(
+      LyricsUnavailable() => NowPlayingLyricState._(text: title),
+      LyricsLookupFailed(reason: LookupFailReason.needsConfig) =>
+        NowPlayingLyricState._(
           icon: KIcons.offline,
-          text: l10n.lyricsStateNetwork,
-          action: l10n.lyricsStateRetry,
-          target: LyricTapTarget.retry,
-        ),
-        LookupFailReason.noAnswer => NowPlayingLyricState._(
-          icon: KIcons.offline,
-          text: l10n.lyricsStateNoAnswer,
-          action: l10n.lyricsStateRetry,
-          target: LyricTapTarget.retry,
-        ),
-        LookupFailReason.needsConfig => NowPlayingLyricState._(
-          icon: KIcons.offline,
-          text: l10n.lyricsStateNeedsConfig,
+          text: title,
           action: l10n.lyricsStateOpenSettings,
           target: LyricTapTarget.settings,
         ),
-      },
+      LyricsLookupFailed() => NowPlayingLyricState._(
+        icon: KIcons.offline,
+        text: title,
+        action: l10n.lyricsStateRetry,
+        target: LyricTapTarget.retry,
+      ),
       LyricsLookupPaused(:final until) => NowPlayingLyricState._(
         icon: KIcons.comingSoon,
-        text: l10n.lyricsStatePaused(timeOfDayText(until)),
+        text: l10n.lyricsStatePausedUntil(title, timeOfDayText(until)),
       ),
       LyricsNoSource() => NowPlayingLyricState._(
         icon: KIcons.extension,
-        text: l10n.lyricsStateNoSource,
+        text: title,
         action: l10n.lyricsStateInstall,
         target: LyricTapTarget.store,
       ),
       LyricsInstrumental() => NowPlayingLyricState._(
         icon: KIcons.songs,
-        text: l10n.lyricsStateInstrumental,
+        text: title,
         action: l10n.lyricsStateNotInstrumental,
         target: LyricTapTarget.choice,
       ),
       LyricsOff() => NowPlayingLyricState._(
         icon: KIcons.lyricsOff,
-        text: l10n.lyricsStateOff,
+        text: title,
         action: l10n.lyricsStateTurnOn,
         target: LyricTapTarget.turnOn,
       ),

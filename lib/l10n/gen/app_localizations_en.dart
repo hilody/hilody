@@ -899,21 +899,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackTrackInfo => 'Track info';
 
   @override
-  String playbackInfoPlays(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString plays',
-      one: '1 play',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String playbackInfoSampleRate(String khz) {
     return '$khz kHz';
   }
@@ -6134,14 +6119,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Plain lyrics, no time marks: they do not scroll by themselves.';
 
   @override
-  String get lyricsNoneTitle => 'No lyrics';
-
-  @override
   String get lyricsNoneMessage =>
       'No lyrics in the file or in an .lrc file next to the song.';
-
-  @override
-  String get lyricsOffTitle => 'Lyrics are off for this song';
 
   @override
   String get lyricsOffMessageDesktop =>
@@ -6213,8 +6192,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsStateOpenSettings => 'Open settings';
 
   @override
-  String lyricsStatePaused(String time) {
-    return 'Lyrics sources are busy · retry at $time';
+  String get lyricsStatePaused => 'Lyrics sources are busy';
+
+  @override
+  String lyricsStatePausedUntil(String title, String time) {
+    return '$title · retry at $time';
   }
 
   @override
@@ -6227,7 +6209,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsStateInstrumental => 'Instrumental song';
 
   @override
-  String get lyricsStateNotInstrumental => 'Not right?';
+  String get lyricsStateNotInstrumental => 'Not instrumental?';
 
   @override
   String get lyricsStateOff => 'Lyrics are off for this song';
@@ -6502,9 +6484,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsFindManually => 'Search manually…';
 
   @override
-  String get lyricsNotFoundTitle => 'Lyrics not found';
-
-  @override
   String lyricsNotFoundAsked(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6548,9 +6527,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsInstrumentalFindOnline => 'Not right? Find lyrics online…';
 
   @override
-  String get lyricsFailedTitle => 'Couldn’t find lyrics';
-
-  @override
   String lyricsFailNetwork(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6576,9 +6552,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String lyricsFailedMessageRetry(String reason, String time) {
     return '$reason · trying again at $time.';
   }
-
-  @override
-  String get lyricsPausedTitle => 'Lyrics sources are paused';
 
   @override
   String lyricsPausedMessage(String time) {

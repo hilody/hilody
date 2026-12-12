@@ -498,15 +498,6 @@
   "playbackTranslateLyrics": "Dịch lời…",
   "playbackVisualEffects": "Hiệu ứng hình ảnh",
   "playbackTrackInfo": "Thông tin bài",
-  "playbackInfoPlays": "{count} lượt nghe",
-  "@playbackInfoPlays": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playbackInfoSampleRate": "{khz} kHz",
   "@playbackInfoSampleRate": {
     "placeholders": {
@@ -4173,9 +4164,7 @@
   "lyricsLabelShortTag": "Trong tag",
   "lyricsLabelShortLrc": "Tệp .lrc",
   "lyricsPlainNote": "Lời thường, không có mốc thời gian: không tự cuộn.",
-  "lyricsNoneTitle": "Không có lời",
   "lyricsNoneMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài.",
-  "lyricsOffTitle": "Lời đang tắt cho bài này",
   "lyricsOffMessageDesktop": "Chuột phải nút lời để bật lại nhanh.",
   "lyricsOffMessageMobile": "Bạn chọn “Không hiện lời” trong Lời cho bài này.",
   "lyricsOffOpenChoice": "Lời cho bài này",
@@ -4214,9 +4203,13 @@
   "lyricsStateRetry": "Thử lại",
   "lyricsStateNeedsConfig": "Nguồn lời cần cấu hình",
   "lyricsStateOpenSettings": "Mở cài đặt",
-  "lyricsStatePaused": "Nguồn lời đang bận · thử lại {time}",
-  "@lyricsStatePaused": {
+  "lyricsStatePaused": "Nguồn lời đang bận",
+  "lyricsStatePausedUntil": "{title} · thử lại {time}",
+  "@lyricsStatePausedUntil": {
     "placeholders": {
+      "title": {
+        "type": "String"
+      },
       "time": {
         "type": "String"
       }
@@ -4335,7 +4328,6 @@
   },
   "lyricsNoneAutoOffMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài. Tự tìm đang tắt.",
   "lyricsFindManually": "Tìm thủ công…",
-  "lyricsNotFoundTitle": "Không tìm thấy lời",
   "lyricsNotFoundAsked": "{count, plural, other{Đã tìm ở {count} nguồn đang bật.}}",
   "@lyricsNotFoundAsked": {
     "placeholders": {
@@ -4358,7 +4350,6 @@
   "lyricsInstrumentalTitle": "Nhạc không lời",
   "lyricsInstrumentalMessage": "Nguồn lời ghi bài này là nhạc không lời.",
   "lyricsInstrumentalFindOnline": "Không phải? Tìm lời trực tuyến…",
-  "lyricsFailedTitle": "Chưa tìm được lời",
   "lyricsFailNetwork": "{count, plural, other{Lỗi mạng khi tìm ở {count} nguồn đang bật}}",
   "@lyricsFailNetwork": {
     "placeholders": {
@@ -4388,7 +4379,6 @@
       }
     }
   },
-  "lyricsPausedTitle": "Nguồn lời đang tạm dừng",
   "lyricsPausedMessage": "Các nguồn lời đang tạm dừng tới {time}: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.",
   "@lyricsPausedMessage": {
     "placeholders": {

@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +8,7 @@ import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
+import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
@@ -29,7 +29,6 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/track_info_card.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
@@ -40,9 +39,15 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../support/async_settle.dart';
+import '../support/lyrics_block.dart';
 import '../support/song_with_lyrics.dart';
 import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
 import '../../../support/icon_button_finders.dart';
+
+/// A window where the lyric line shows under the cover, and one so low that
+/// the lyrics card shows under the buttons.
+const _modes = [('line', Size(390, 844)), ('card', Size(360, 640))];
+const _lowWindow = Size(360, 640);
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -296,7 +301,7 @@ void main() {
     testWidgets('a hold then straight up scrolls the page, no seek', (
       tester,
     ) async {
-      final host = await _open(tester);
+      final host = await _open(tester, size: _lowWindow);
       await _loadDuration(tester, host);
       // Without room to scroll there is no vertical ancestor and the bar's
       // own drag would take the move.
@@ -341,10 +346,9 @@ void main() {
       );
     });
     await settleIo(tester);
-    // The first one in the tree is the title block's.
-    expect(find.text('HeaderAlb'), findsWidgets);
+    expect(find.text('HeaderAlb'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('HeaderAlb').first).dy,
+      tester.getTopLeft(find.text('HeaderAlb')).dy,
       greaterThanOrEqualTo(tester.getBottomLeft(find.text('T0').first).dy),
     );
     expect(
@@ -397,24 +401,30 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  for (final width in [360.0, 390.0, 800.0]) {
-    testWidgets('layout order and sizes at ${width.toInt()} dp', (
-      tester,
-    ) async {
-      await _open(tester, size: Size(width, 900));
+  for (final (width, height, line) in [
+    (360.0, 900.0, true),
+    (390.0, 900.0, true),
+    (800.0, 900.0, true),
+    (360.0, 640.0, false),
+  ]) {
+    testWidgets('layout order and sizes at ${width.toInt()} x '
+        '${height.toInt()}', (tester) async {
+      await _open(tester, size: Size(width, height));
       double y(Finder f) => tester.getTopLeft(f.first).dy;
       final order = [
         y(find.byType(NowPlayingHeader)),
         y(find.byType(CoverSwiper)),
+        if (line) y(find.byType(NowPlayingLyricLine)),
         y(find.text('T0')),
         y(find.byType(NowPlayingSeekSlot)),
         y(find.byType(KTimeRow)),
         y(find.byType(PlayPauseButton)),
         y(find.byType(NowPlayingButtonRow)),
-        y(find.byType(LyricsCard)),
-        y(find.byType(TrackInfoCard)),
+        if (!line) y(find.byType(LyricsCard)),
       ];
       expect(order, [...order]..sort());
+      // One of them, never both.
+      expect(lyricsBlock(), findsOneWidget);
       final cover = tester.getSize(
         find
             .descendant(
@@ -423,7 +433,13 @@ void main() {
             )
             .first,
       );
-      expect(cover.width, NowPlayingCoverBox.sideFor(width));
+      if (line) {
+        expect(
+          cover.width,
+          // At 800 the height is what limits it.
+          width == 800 ? 412 : NowPlayingCoverBox.sideFor(width),
+        );
+      }
       expect(cover.height, cover.width);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       expect(
@@ -444,6 +460,19 @@ void main() {
         tester.getRect(find.byType(NowPlayingButtonRow)).top,
         play.bottom + 20,
       );
+      // The lyric line: 24 under the cover, 8 above the title block.
+      if (line) {
+        final block = tester.getRect(find.byType(NowPlayingLyricLine));
+        expect(
+          block.top,
+          closeTo(
+            tester.getBottomLeft(find.byType(NowPlayingCoverBox)).dy + 24,
+            0.01,
+          ),
+        );
+        expect(block.height, closeTo(60, 0.01));
+        expect(block.width, closeTo(width - 48, 0.01));
+      }
     });
   }
 
@@ -485,40 +514,32 @@ void main() {
         'shuffle': at(find.byType(ShuffleButton)),
         'repeat': at(find.byType(RepeatButton)),
         'buttons': at(find.byType(NowPlayingButtonRow)),
-        'lyrics card': at(find.byType(LyricsCard)),
-        'info card': at(find.byType(TrackInfoCard)),
-        'info card end': tester.getBottomLeft(find.byType(TrackInfoCard)),
+        'lyrics': at(lyricsBlock()),
+        'lyrics end': tester.getBottomLeft(lyricsBlock()),
       };
     }
 
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('tags, missing parts and unknown info at text ×$scale', (
-        tester,
-      ) async {
+    for (final (mode, size, scale) in [
+      for (final (mode, size) in _modes)
+        for (final scale in [1.0, 2.0]) (mode, size, scale),
+    ]) {
+      testWidgets('tags, missing parts and unknown info at text ×$scale, '
+          'window of the $mode', (tester) async {
         final info = _SwitchableInfo();
         final host = await _open(
           tester,
+          size: size,
           textScale: scale,
           overrides: [info.override],
         );
         expect(tester.takeException(), isNull);
         final full = positions(tester);
-        final album = find.descendant(
-          of: find.byType(TrackInfoCard),
-          matching: find.textContaining('A' * 200),
-        );
-        expect(album, findsOneWidget);
         // Title and artist are one scrolling line each, not a wrapped block.
         for (final long in [_longTitle, _longArtist]) {
           expect(_loopOf(long), findsOneWidget);
         }
         // The album is the third line of the title block, one scrolling line.
         expect(_loopOf('A' * 200), findsOneWidget);
-        // The album stays one ellipsized line.
-        expect(
-          tester.renderObject<RenderParagraph>(album.first).didExceedMaxLines,
-          isTrue,
-        );
         final cases = <String, TrackInfo? Function(TrackInfo)>{
           'no info (track row gone)': (_) => null,
           'no artist, album or format': _bare,
@@ -533,7 +554,6 @@ void main() {
           await settleIo(tester);
           expect(tester.takeException(), isNull, reason: name);
           // The new shape is on screen, not the first one.
-          expect(album, shape == _full ? findsOneWidget : findsNothing);
           expect(
             _labelOf('A' * 200),
             shape == _full ? findsOneWidget : findsNothing,
@@ -541,7 +561,7 @@ void main() {
           // The album line is empty or drawn, never the previous song's.
           expect(
             find.text('Alb'),
-            shape == _albumOnly ? findsWidgets : findsNothing,
+            shape == _albumOnly ? findsOneWidget : findsNothing,
           );
           expect(positions(tester), full, reason: name);
         }
@@ -550,12 +570,18 @@ void main() {
     }
   });
 
-  for (final (width, scale) in [(412.0, 1.0), (360.0, 1.0), (360.0, 2.0)]) {
+  for (final (width, height, scale) in [
+    (412.0, 915.0, 1.0),
+    (360.0, 915.0, 1.0),
+    (360.0, 915.0, 2.0),
+    (360.0, 640.0, 1.0),
+    (360.0, 640.0, 2.0),
+  ]) {
     testWidgets('a sleep timer in every mode moves nothing at '
-        '${width.toInt()} dp, text ×$scale', (tester) async {
+        '${width.toInt()} x ${height.toInt()}, text ×$scale', (tester) async {
       final host = await _open(
         tester,
-        size: Size(width, 915),
+        size: Size(width, height),
         textScale: scale,
         overrides: [
           sleepTimerProvider.overrideWith(FakeSleepTimer.new),
@@ -572,10 +598,9 @@ void main() {
           ('time row', KTimeRow),
           ('controls', NowPlayingSeekControls),
           ('buttons', NowPlayingButtonRow),
-          ('lyrics card', LyricsCard),
-          ('info card', TrackInfoCard),
         ])
           name: tester.getRect(find.byType(type).first),
+        'lyrics': tester.getRect(lyricsBlock()),
       };
       final off = rects();
       for (final state in [
@@ -637,47 +662,6 @@ void main() {
     });
   });
 
-  group('the info card skeleton', () {
-    final cases = <String, (Stream<TrackInfo?> Function(), bool)>{
-      // Never emits: the read is still running.
-      'while the info loads': (() => Stream<TrackInfo?>.multi((_) {}), true),
-      // An Error is not retried, so no retry timer outlives the test.
-      'when reading the info failed': (
-        () => Stream<TrackInfo?>.error(StateError('read failed')),
-        false,
-      ),
-      'when the track has no info': (() => Stream.value(null), false),
-    };
-    for (final MapEntry(key: name, value: (stream, skeleton))
-        in cases.entries) {
-      testWidgets('${skeleton ? 'shows' : 'does not show'} skeleton $name, '
-          'at the height of a loaded card', (tester) async {
-        final info = _SwitchableInfo()..stream = stream;
-        final host = await _open(tester, overrides: [info.override]);
-        final skeletons = find.descendant(
-          of: find.byType(TrackInfoCard),
-          matching: find.byType(KSkeletonLine),
-        );
-        expect(skeletons, skeleton ? findsNWidgets(2) : findsNothing);
-        final height = tester.getSize(find.byType(TrackInfoCard)).height;
-        expect(tester.takeException(), isNull);
-        info.stream = null;
-        host.container.invalidate(trackInfoProvider);
-        await tester.pump();
-        await settleIo(tester);
-        expect(skeletons, findsNothing);
-        expect(
-          find.descendant(
-            of: find.byType(TrackInfoCard),
-            matching: find.textContaining('A' * 200),
-          ),
-          findsOneWidget,
-        );
-        expect(tester.getSize(find.byType(TrackInfoCard)).height, height);
-      });
-    }
-  });
-
   group('the queue flight text starts on the title', () {
     Rect flightText(WidgetTester tester) => tester
         .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
@@ -707,10 +691,7 @@ void main() {
       final info = _SwitchableInfo()..shape = _artistOnly;
       await _open(tester, overrides: [info.override]);
       final title = tester.getRect(find.text('Song'));
-      final artist = tester.getRect(
-        // The info card below shows it too.
-        find.text('Art').first,
-      );
+      final artist = tester.getRect(find.text('Art'));
       final rect = flightText(tester);
       expect(rect.top, closeTo(title.top, 0.5));
       expect(rect.bottom, closeTo(artist.bottom, 0.5));
@@ -745,7 +726,7 @@ void main() {
       // The flying text is the title alone.
       expect(rect.top, closeTo(title.top, 0.5));
       expect(rect.bottom, closeTo(title.bottom, 2));
-      final album = tester.getRect(find.text('Alb').first);
+      final album = tester.getRect(find.text('Alb'));
       expect(album.top, greaterThan(rect.bottom + 15));
     });
 
@@ -1008,50 +989,19 @@ void main() {
     );
   });
 
-  testWidgets('the lyrics card is a live button that opens the lyrics screen', (
-    tester,
-  ) async {
-    await _open(tester, overrides: songWithLyrics());
-    await tester.scrollUntilVisible(
-      find.byType(LyricsCard),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Coming soon'), findsNothing);
-    expect(find.byType(LyricsScreen), findsNothing);
-    await tester.tap(find.byType(LyricsCard));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(LyricsScreen), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the info card lists album and artist, then the play count', (
-    tester,
-  ) async {
-    final host = await _open(tester, size: const Size(390, 1400));
-    await host.run(tester, () async {
-      await host.h.db.customUpdate(
-        "UPDATE tracks SET album = 'Alb', artist = 'Art', codec = 'FLAC', "
-        "sample_rate = 44100, bitrate = 900 WHERE title = 'T0'",
-        updates: {host.h.db.tracks},
-      );
+  for (final (mode, size) in _modes) {
+    testWidgets('the lyric $mode is a live button that opens the lyrics '
+        'screen', (tester) async {
+      await _open(tester, size: size, overrides: songWithLyrics());
+      expect(find.text('Coming soon'), findsNothing);
+      expect(find.byType(LyricsScreen), findsNothing);
+      await tapLyrics(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(LyricsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
-    await settleIo(tester);
-    final card = find.byType(TrackInfoCard);
-    expect(
-      find.descendant(of: card, matching: find.text('Alb · Art')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: card, matching: find.text('0 plays')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: card, matching: find.textContaining('FLAC')),
-      findsNothing,
-    );
-  });
+  }
 
   testWidgets('without a track the page leaves', (tester) async {
     final host = await _open(tester);
@@ -1201,7 +1151,7 @@ void main() {
           tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
           tester.getRect(find.text('T0')).top;
       final budget = viewport - 8 - 24 - reserved - 16;
-      final expected = budget.clamp(200.0, NowPlayingCoverBox.sideFor(360));
+      final expected = budget.clamp(184.0, NowPlayingCoverBox.sideFor(360));
       expect(coverOf(tester).width, closeTo(expected, 1.5));
       expect(coverOf(tester).width, lessThan(NowPlayingCoverBox.sideFor(360)));
       expect(tester.takeException(), isNull);
@@ -1285,8 +1235,10 @@ void main() {
     (const Size(844, 390), 1.0, false),
     (const Size(640, 360), 2.0, true),
   ]) {
-    testWidgets('a screen reader finds the info card below the fold at $size, '
-        'text x$scale${synced ? ', synced lyrics' : ''}', (tester) async {
+    testWidgets('a screen reader finds the lyrics card below the fold at '
+        '$size, text x$scale${synced ? ', synced lyrics' : ''}', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await _open(
         tester,
@@ -1295,20 +1247,54 @@ void main() {
         overrides: [if (synced) syncedLyrics],
       );
       expect(find.text('First line'), synced ? findsOne : findsNothing);
-      final plays = find.descendant(
-        of: find.byType(TrackInfoCard),
-        matching: find.byType(Text),
+      final card = tester.getRect(find.byType(LyricsCard));
+      expect(card.top, greaterThan(size.height));
+      // Out of the reach a scroll view has by itself.
+      if (scale == 2 && synced) {
+        expect(card.top, greaterThan(size.height + 250));
+      }
+      expect(
+        find.semantics.byPredicate(
+          (node) =>
+              node.label.startsWith('Lyrics') && node.flagsCollection.isButton,
+        ),
+        findsOne,
       );
-      expect(tester.getTopLeft(plays.last).dy, greaterThan(size.height + 250));
-      final label = tester.widget<Text>(plays.last).data!;
-      expect(find.semantics.byLabel(label), findsOne);
       semantics.dispose();
     });
   }
 
+  testWidgets(
+    'a screen reader meets the line between the cover and the title',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester, overrides: [syncedLyrics]);
+      final line = tester.getSemantics(find.byType(NowPlayingLyricLine));
+      expect(
+        line,
+        isSemantics(
+          label: 'Lyrics',
+          isButton: true,
+          hasTapAction: true,
+          onTapHint: 'Open the lyrics screen',
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.byType(NowPlayingLyricLine)).dy,
+        lessThan(tester.getTopLeft(find.text('T0')).dy),
+      );
+      semantics.dispose();
+    },
+  );
+
   group('pulled past an edge on iOS while the song goes on', () {
-    Future<UiHost> open(WidgetTester tester, int startMs) async {
-      final host = await _open(tester, overrides: [syncedLyrics]);
+    // Only the page with the card scrolls, so only that one can be pulled.
+    Future<UiHost> open(
+      WidgetTester tester,
+      int startMs, {
+      Size size = _lowWindow,
+    }) async {
+      final host = await _open(tester, size: size, overrides: [syncedLyrics]);
       await _loadDuration(tester, host);
       await host.run(
         tester,
@@ -1362,7 +1348,15 @@ void main() {
             'the next lyrics line is sung',
             100,
             (host) async => tick(host, 700),
-            () => find.text('Third line').evaluate().isNotEmpty,
+            // The card shows the line after the sung one too.
+            () => find
+                .text(
+                  find.byType(LyricsCard).evaluate().isEmpty
+                      ? 'Second line'
+                      : 'Third line',
+                )
+                .evaluate()
+                .isNotEmpty,
           ),
           (
             'a scan reads new tags of the song',
@@ -1376,6 +1370,27 @@ void main() {
         ];
 
     for (final (what, startMs, change, shown) in changes) {
+      testWidgets('with the line, pulled both ways: $what, nothing moves', (
+        tester,
+      ) async {
+        final host = await open(tester, startMs, size: const Size(390, 844));
+        expect(find.byType(NowPlayingLyricLine), findsOneWidget);
+        expect(shown(), isFalse);
+        final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+        final g = await hold(tester, 150);
+        await host.run(tester, () => change(host));
+        await settleIo(tester);
+        expect(shown(), isTrue);
+        for (final dy in [0.0, -300.0]) {
+          await g.moveBy(Offset(0, dy));
+          await tester.pump();
+          expect(page(tester).pixels, 0);
+          expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+        }
+        await _release(tester, host, g);
+        expect(page(tester).pixels, 0);
+      }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
       for (final (edge, dy) in [('top', 150.0), ('bottom', -150.0)]) {
         testWidgets('held past the $edge: $what, the page stays put', (
           tester,

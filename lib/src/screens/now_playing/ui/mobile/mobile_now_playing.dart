@@ -6,7 +6,9 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../../library/ui/info/open_song_info.dart';
+import '../../../../lyrics/state/translation/translation_settings.dart';
 import '../../../../lyrics/ui/lyrics_card.dart';
+import '../../../../lyrics/ui/now_playing_lyric_line.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
@@ -28,13 +30,12 @@ import 'now_playing_controls.dart';
 import 'now_playing_header.dart';
 import 'queue_strip.dart'
     show nowPlayingArtistLineHeight, nowPlayingTitleLineHeight;
-import 'track_info_card.dart';
 import 'now_playing_text_styles.dart';
 
 /// Pull of the header, in dp, past which letting go closes the page.
 const double nowPlayingCloseDistance = 120;
 
-/// Gaps of the block between the cover and the lyrics card, named once so the
+/// Gaps of the block from the title to the button row, named once so the
 /// column and the height reserved for the cover read the same numbers.
 const double _titleSeekGap = KSpace.x2;
 const double _controlsButtonsGap = KSpace.x5;
@@ -55,9 +56,11 @@ double _reservedBelow(BuildContext context) =>
     _controlsButtonsGap +
     nowPlayingButtonRowHeight;
 
-/// The mobile Now Playing page: header, cover, title, seek, controls, button
-/// row, lyrics card and info card, on the cover's tint. It is one scrolling
-/// column; it never watches the whole now-playing value, only narrow selects.
+/// The mobile Now Playing page: header, cover, the line being sung, title,
+/// seek, controls and button row, on the cover's tint. Where the line has no
+/// room the lyrics card stands under the buttons instead and the page scrolls
+/// ([NowPlayingScrollPage] decides). It never watches the whole now-playing
+/// value, only narrow selects.
 class MobileNowPlaying extends ConsumerStatefulWidget {
   const MobileNowPlaying({
     super.key,
@@ -72,7 +75,7 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
   /// The Queue button; null leaves it inert.
   final VoidCallback? onQueue;
 
-  /// The lyrics card: opens the lyrics screen; null leaves it inert.
+  /// The lyric line or card: opens the lyrics screen; null leaves it inert.
   final VoidCallback? onOpenLyrics;
 
   /// The pieces that fly to the queue strip.
@@ -112,14 +115,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
-    final infoState = trackId == null
+    final info = trackId == null
         ? null
-        : ref.watch(trackInfoProvider(trackId));
-    final info = infoState?.value;
-    // Loading only until the first value or error: a track whose row is gone
-    // (null) or whose read failed shows empty lines, not a skeleton forever.
-    final infoLoading =
-        infoState != null && !infoState.hasValue && !infoState.hasError;
+        : ref.watch(trackInfoProvider(trackId)).value;
     final cover = ref.watch(playingCoverColorsProvider);
     return CoverTintBackground(
       palette: cover.palette,
@@ -154,6 +152,18 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     reservedBelow: _reservedBelow(context),
                     cover: (context, budget) =>
                         _Cover(flight: widget.flight, heightBudget: budget),
+                    lineHeight: NowPlayingLyricLine.heightFor(
+                      context,
+                      ref.watch(translationSizeProvider),
+                    ),
+                    line: _Padded(
+                      child: NowPlayingLyricLine(
+                        onOpenLyrics: widget.onOpenLyrics,
+                      ),
+                    ),
+                    card: _Padded(
+                      child: LyricsCard(onOpen: widget.onOpenLyrics),
+                    ),
                     below: _Padded(
                       child: Column(
                         children: [
@@ -193,11 +203,6 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                           ),
                           const SizedBox(height: _controlsButtonsGap),
                           NowPlayingButtonRow(onQueue: widget.onQueue),
-                          const SizedBox(height: KSpace.x5),
-                          LyricsCard(onOpen: widget.onOpenLyrics),
-                          const SizedBox(height: KSpace.x3),
-                          TrackInfoCard(info: info, loading: infoLoading),
-                          const SizedBox(height: KSpace.x6),
                         ],
                       ),
                     ),
@@ -258,6 +263,7 @@ class _Cover extends ConsumerWidget {
           ((wraps && (length ?? 0) > 1) || index < (length ?? 0) - 1),
       onPrevious: () => ref.read(playerControllerProvider).previous(),
       onNext: () => ref.read(playerControllerProvider).next(),
+      heightBudget: heightBudget,
       child: NowPlayingCoverBox(
         heightBudget: heightBudget,
         builder: (context, side) => FlightPieceHost(
