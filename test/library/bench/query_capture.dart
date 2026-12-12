@@ -86,7 +86,7 @@ Future<StatementResult> runStatement(
   final rows = await db
       .customSelect(statement.sql, variables: variablesOf(statement.args))
       .get();
-  return summarise(rows.map((r) => r.data), _hasOuterOrderBy(statement.sql));
+  return summarise(rows.map((r) => r.data), hasOuterOrderBy(statement.sql));
 }
 
 /// Row count and digest of [rows]; see [runStatement].
@@ -131,7 +131,7 @@ int fnv(int h, String s) {
 
 /// True when the statement sorts its result: an `ORDER BY` outside every
 /// bracket (one inside a sub-select or window says nothing about the result).
-bool _hasOuterOrderBy(String sql) {
+bool hasOuterOrderBy(String sql) {
   final upper = sql.toUpperCase();
   var depth = 0;
   var quote = false;

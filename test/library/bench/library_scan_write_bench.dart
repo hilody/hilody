@@ -39,29 +39,12 @@ Future<ScanTimes> timeScan(Directory dir, int tracks) async {
         final end = start + writeBatchRows > tracks
             ? tracks
             : start + writeBatchRows;
-        final items = [
-          for (var i = start; i < end; i++)
-            SnapshotWrite(
-              buildTrackRow(
-                folder: folder,
-                file: ListedFile(
-                  locator: 'd${i % 500}/track-$i.mp3',
-                  sizeBytes: 4000000 + i,
-                  mtimeMs: 1700000000000 + i,
-                ),
-                read: TagRead(path: '', fields: _fieldsOf(i)),
-                now: 5000,
-                stored: reread
-                    ? StoredTrackRow(
-                        id: i + 1,
-                        locator: 'd${i % 500}/track-$i.mp3',
-                        status: 'present',
-                        hasDetails: true,
-                      )
-                    : null,
-              ),
-            ),
-        ];
+        final items = scanItems(
+          folder,
+          start,
+          end,
+          storedIdBase: reread ? 1 : null,
+        );
         final out = await writeBatch(db, sourceId, items);
         if (out.sourceGone) throw StateError('source gone during the bench');
       }
@@ -86,9 +69,42 @@ Future<ScanTimes> timeScan(Directory dir, int tracks) async {
   }
 }
 
+/// The scan input of files [start] to [end]: what `writeBatch` gets for a
+/// first insert, or (with [storedIdBase]) for a re-read where file `i` is
+/// stored as row `storedIdBase + i`. Shared by the scan bench and the paired
+/// dump, so both feed the real scanner the same files.
+List<SnapshotWrite> scanItems(
+  ScanFolder folder,
+  int start,
+  int end, {
+  int? storedIdBase,
+}) => [
+  for (var i = start; i < end; i++)
+    SnapshotWrite(
+      buildTrackRow(
+        folder: folder,
+        file: ListedFile(
+          locator: 'd${i % 500}/track-$i.mp3',
+          sizeBytes: 4000000 + i,
+          mtimeMs: 1700000000000 + i,
+        ),
+        read: TagRead(path: '', fields: scanTagFields(i)),
+        now: 5000,
+        stored: storedIdBase == null
+            ? null
+            : StoredTrackRow(
+                id: storedIdBase + i,
+                locator: 'd${i % 500}/track-$i.mp3',
+                status: 'present',
+                hasDetails: true,
+              ),
+      ),
+    ),
+];
+
 /// Same tag input as the scan bench of the database module: 3 artists, 2
 /// composers, 2 genres, drawn from pools so keys repeat across the library.
-TagFields _fieldsOf(int i) => TagFields(
+TagFields scanTagFields(int i) => TagFields(
   title: 'Track $i',
   artists: [
     'Artist ${i % 2000}; Artist ${(i + 7) % 2000}',

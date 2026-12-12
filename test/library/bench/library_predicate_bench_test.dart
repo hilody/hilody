@@ -10,7 +10,9 @@ import 'library_write_bench.dart';
 /// prints `BENCH` / `PLAN` lines (and a `BENCH end` line per part) for
 /// `compare_bench.dart` and asserts only that every case ran and found rows. The `control.*`
 /// statements read no `tracks` column: `compare_bench` uses them to tell a
-/// slow machine from a slow change.
+/// slow machine from a slow change. Rounds of this bench are the quick look
+/// and give the write totals; the paired replay (`paired_bench_test.dart`)
+/// decides whether a limit is kept.
 ///
 /// ```
 /// BENCH=1 flutter test test/library/bench/library_predicate_bench_test.dart
