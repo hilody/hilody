@@ -90,6 +90,11 @@ Future<void> layoutChanges(
   );
   await probe.seekSettled(const Duration(seconds: 74));
   await h.app.pumpUntil(
+    () => _streamRuns(h, 'var').length >= 2,
+    what: 'the fresh run of var',
+    timeout: const Duration(seconds: 90),
+  );
+  await h.app.pumpUntil(
     () => probe.notices.skip(notices).any((n) => n is PausedSourceBusy),
     what: 'the source busy notice [pos=${probe.pos()}]',
     timeout: const Duration(seconds: 90),
