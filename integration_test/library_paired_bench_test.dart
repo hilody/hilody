@@ -34,7 +34,10 @@ import '../test/library/bench/paired_config.dart';
 /// or chmod. A debug app runs much slower than a release one, so the ratios
 /// are what counts, not the milliseconds; the lines are paced for logcat like
 /// the other benches. A killed run leaves its `hilody-bench-pair-*` temp
-/// directory behind.
+/// directory behind. With the extra pairs a full replay can pass the 3 hour
+/// limit: run it in parts with `--dart-define=BENCH_ONLY=<id prefixes>`
+/// (reads, then `write`). Make the dumps with a small `BENCH_SCAN_FILES` for
+/// the phone; the share in the dump is the laptop's.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   registerPairedBench(PairedConfig.fromEnvironment());

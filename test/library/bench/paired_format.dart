@@ -3,11 +3,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 /// Version of `statements.json`; a replay refuses another one.
-const int pairedFormatVersion = 1;
+const int pairedFormatVersion = 2;
 
-/// A statement a production function sent. [write] statements are run to
-/// completion without returning rows unless they are a select or carry a
-/// `RETURNING` clause (see [returnsRows]).
+/// A statement a production function sent. Rows are read for a select or a
+/// statement with a `RETURNING` clause (see [returnsRows]).
 class DumpStatement {
   const DumpStatement(this.select, this.sql, this.args);
 
@@ -17,18 +16,6 @@ class DumpStatement {
   final List<Object?> args;
 
   bool get returnsRows => select || sql.contains('RETURNING');
-
-  Map<String, Object?> toJson() => {
-    'k': select ? 'q' : 'x',
-    'sql': sql,
-    'args': [for (final a in args) _encodeArg(a)],
-  };
-
-  factory DumpStatement.fromJson(Map<String, dynamic> j) => DumpStatement(
-    j['k'] == 'q',
-    j['sql'] as String,
-    [for (final a in j['args'] as List) _decodeArg(a)],
-  );
 }
 
 /// One read of a case: id (`case#2` for the second statement), SQL, values.
@@ -37,46 +24,22 @@ class DumpRead {
 
   final String id;
   final DumpStatement statement;
-
-  Map<String, Object?> toJson() => {'id': id, ...statement.toJson()};
-
-  factory DumpRead.fromJson(Map<String, dynamic> j) =>
-      DumpRead(j['id'] as String, DumpStatement.fromJson(j));
 }
 
 /// One step of a write chain with every statement it sent, in order. A step
 /// whose id starts with `setup.` only prepares the state and is never timed.
 class DumpStep {
-  const DumpStep(this.id, this.statements, {this.dartMs, this.dartClock});
+  const DumpStep(this.id, this.statements, {this.sqlShare});
 
   final String id;
   final List<DumpStatement> statements;
 
-  /// Median time of the whole step, Dart code included (key and id
-  /// generation, not only SQL), of 3 fresh runs; null when not measured.
-  final double? dartMs;
-
-  /// `cpu` (thread CPU time) or `wall` when the platform has no such clock.
-  final String? dartClock;
+  /// SQL time over the time of the whole step, Dart code included, measured
+  /// in alternating runs on fresh copies: a ratio, so no clock speed is in
+  /// it. Null when not measured (steps not judged by the whole write).
+  final double? sqlShare;
 
   bool get timed => id.startsWith('write.');
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'st': [for (final s in statements) s.toJson()],
-    'dartMs': ?dartMs,
-    'dartClock': ?dartClock,
-  };
-
-  factory DumpStep.fromJson(Map<String, dynamic> j) => DumpStep(
-    j['id'] as String,
-    [
-      for (final s in j['st'] as List)
-        DumpStatement.fromJson(s as Map<String, dynamic>),
-    ],
-    dartMs: (j['dartMs'] as num?)?.toDouble(),
-    dartClock: j['dartClock'] as String?,
-  );
 }
 
 /// What one commit's dump holds: the statements the production code sent on
@@ -86,8 +49,10 @@ class PairedDump {
     required this.shape,
     required this.counts,
     required this.sqlite,
+    required this.schemaHash,
     required this.reads,
     required this.chains,
+    this.commit,
   });
 
   final String shape;
@@ -96,6 +61,13 @@ class PairedDump {
   /// replay of two dumps that disagree is not a comparison.
   final Map<String, int> counts;
   final String sqlite;
+
+  /// Digest of the `sqlite_master` SQL: two dumps with the same hash are the
+  /// same schema.
+  final String schemaHash;
+
+  /// Label given at dump time (`BENCH_COMMIT`), for the output only.
+  final String? commit;
   final List<DumpRead> reads;
 
   /// Each chain starts from a copy of the seeded file.
@@ -104,19 +76,46 @@ class PairedDump {
   static const fileName = 'statements.json';
   static const dbName = 'main.db';
 
-  Map<String, Object?> toJson() => {
-    'version': pairedFormatVersion,
-    'shape': shape,
-    'counts': counts,
-    'sqlite': sqlite,
-    'reads': [for (final r in reads) r.toJson()],
-    'chains': [
-      for (final c in chains) [for (final s in c) s.toJson()],
-    ],
-  };
+  /// The JSON text: every distinct SQL text once (`sqls`), statements as
+  /// `[kind, sql index, args]`.
+  String encode() {
+    final index = <String, int>{};
+    List<Object?> st(DumpStatement s) => [
+      s.select ? 'q' : 'x',
+      index.putIfAbsent(s.sql, () => index.length),
+      [
+        for (final a in s.args) a is Uint8List ? {'blob': base64Encode(a)} : a,
+      ],
+    ];
+    final reads = [
+      for (final r in this.reads) [r.id, ...st(r.statement)],
+    ];
+    final chains = [
+      for (final c in this.chains)
+        [
+          for (final s in c)
+            {
+              'id': s.id,
+              'st': [for (final x in s.statements) st(x)],
+              'sqlShare': ?s.sqlShare,
+            },
+        ],
+    ];
+    return jsonEncode({
+      'version': pairedFormatVersion,
+      'shape': shape,
+      'counts': counts,
+      'sqlite': sqlite,
+      'schemaHash': schemaHash,
+      'commit': ?commit,
+      'sqls': index.keys.toList(),
+      'reads': reads,
+      'chains': chains,
+    });
+  }
 
   void save(Directory dir) =>
-      File('${dir.path}/$fileName').writeAsStringSync(jsonEncode(toJson()));
+      File('${dir.path}/$fileName').writeAsStringSync(encode());
 
   /// Parses [text]; throws [FormatException] naming what is wrong.
   factory PairedDump.parse(String text) {
@@ -130,6 +129,12 @@ class PairedDump {
         '$pairedFormatVersion',
       );
     }
+    final sqls = (j['sqls'] as List).cast<String>();
+    DumpStatement st(List<dynamic> l) => DumpStatement(
+      l[0] == 'q',
+      sqls[l[1] as int],
+      [for (final a in l[2] as List) a is Map ? base64Decode(a['blob']) : a],
+    );
     return PairedDump(
       shape: j['shape'] as String,
       counts: {
@@ -137,22 +142,21 @@ class PairedDump {
           e.key: e.value as int,
       },
       sqlite: j['sqlite'] as String,
+      schemaHash: j['schemaHash'] as String,
+      commit: j['commit'] as String?,
       reads: [
         for (final r in j['reads'] as List)
-          DumpRead.fromJson(r as Map<String, dynamic>),
+          DumpRead((r as List)[0] as String, st(r.sublist(1))),
       ],
       chains: [
         for (final c in j['chains'] as List)
           [
-            for (final s in c as List)
-              DumpStep.fromJson(s as Map<String, dynamic>),
+            for (final s in (c as List).cast<Map<String, dynamic>>())
+              DumpStep(s['id'] as String, [
+                for (final x in s['st'] as List) st(x as List),
+              ], sqlShare: (s['sqlShare'] as num?)?.toDouble()),
           ],
       ],
     );
   }
 }
-
-Object? _encodeArg(Object? a) => a is Uint8List ? {'blob': base64Encode(a)} : a;
-
-Object? _decodeArg(Object? a) =>
-    a is Map ? base64Decode(a['blob'] as String) : a;
