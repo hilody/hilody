@@ -43,6 +43,38 @@ const int splitTitleLines = 2;
 double splitColumnWidth(double bodyWidth) => (bodyWidth * splitColumnShare)
     .clamp(splitColumnMinWidth, splitColumnMaxWidth);
 
+/// Length of the seek band in every view mode: the inner width of the split
+/// column. Chỉ lời's strip and Chỉ bìa use the same length.
+double splitSeekWidth(double bodyWidth) =>
+    splitColumnWidth(bodyWidth) - splitColumnPadding.horizontal;
+
+/// Air left and right of the cover-only body, and the narrowest the block
+/// under the cover is (it is wider than the cover so the title has room).
+const double coverOnlySideMargin = 32;
+const double coverOnlyBlockMinWidth = 560;
+
+/// Side of the cover in the cover-only body: as large as the height allows
+/// after the fixed [reserve], no larger than the width less the side margins
+/// (no 500 cap), never under 96.
+double coverOnlySide({
+  required double bodyWidth,
+  required double bodyHeight,
+  required double reserve,
+}) {
+  final byHeight = bodyHeight - reserve - splitColumnPadding.vertical;
+  final byWidth = bodyWidth - 2 * coverOnlySideMargin;
+  return math.min(byWidth, byHeight).clamp(splitCoverMinSide, double.infinity);
+}
+
+/// Width of the block that holds the cover and the title in the cover-only
+/// body: [coverOnlyBlockMinWidth] or the cover, whichever is wider, within the
+/// side margins.
+double coverOnlyBlockWidth({required double bodyWidth, required double side}) =>
+    math.min(
+      bodyWidth - 2 * coverOnlySideMargin,
+      math.max(side, coverOnlyBlockMinWidth),
+    );
+
 /// Height of [lines] lines of [style] under [scaler]. Flutter's default line
 /// height (1.2) when the style sets none; the text engine rounds each line up
 /// to a whole dp, so the estimate does too.

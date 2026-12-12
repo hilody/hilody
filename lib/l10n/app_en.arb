@@ -510,7 +510,18 @@
       }
     }
   },
-  "playbackToggleCoverColumn": "Show or hide the cover column",
+  "playbackViewSplit": "Split view",
+  "playbackViewLyricsOnly": "Lyrics only",
+  "playbackViewCoverOnly": "Cover only",
+  "playbackViewSwitchTooltip": "{mode} (V)",
+  "@playbackViewSwitchTooltip": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackViewBackToSplit": "Back to split view",
   "playbackTranslate": "Translate",
   "playbackTabLyrics": "Lyrics",
   "playbackPanelClose": "Close panel",

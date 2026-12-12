@@ -23,6 +23,7 @@ import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
+import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_side_pane.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
@@ -125,15 +126,26 @@ void main() {
     );
   });
 
-  testWidgets('V hides and shows the cover column', (tester) async {
+  testWidgets('V walks split, lyrics only, cover only and back', (
+    tester,
+  ) async {
     await _open(tester);
-    await _key(tester, LogicalKeyboardKey.keyV);
-    await tester.pump(const Duration(milliseconds: 400));
+    Future<void> v() async {
+      await _key(tester, LogicalKeyboardKey.keyV);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await v();
     expect(find.byType(DesktopTrackColumn), findsNothing);
     expect(find.byType(DesktopSidePane), findsOneWidget);
-    await _key(tester, LogicalKeyboardKey.keyV);
-    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(DesktopLyricsStrip), findsOneWidget);
+    await v();
     expect(find.byType(DesktopTrackColumn), findsOneWidget);
+    expect(find.byType(DesktopSidePane), findsNothing);
+    expect(find.byType(DesktopLyricsStrip), findsNothing);
+    await v();
+    expect(find.byType(DesktopTrackColumn), findsOneWidget);
+    expect(find.byType(DesktopSidePane), findsOneWidget);
   });
 
   testWidgets('V with Ctrl does nothing', (tester) async {
@@ -154,9 +166,7 @@ void main() {
     expect(find.byType(DesktopTrackColumn), findsOneWidget);
   });
 
-  testWidgets('the cover-column choice survives closing and reopening', (
-    tester,
-  ) async {
+  testWidgets('the view choice survives closing and reopening', (tester) async {
     final host = await _open(tester);
     await _key(tester, LogicalKeyboardKey.keyV);
     await tester.pump(const Duration(milliseconds: 400));
@@ -527,7 +537,7 @@ void main() {
       ) async {
         final host = await _open(tester);
         await openMenu(tester);
-        host.container.read(coverColumnShownProvider.notifier).toggle();
+        host.container.read(nowPlayingViewModeProvider.notifier).cycle();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(DesktopTrackColumn), findsNothing);

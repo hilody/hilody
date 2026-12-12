@@ -19,8 +19,11 @@ import 'now_playing_chrome.dart';
 /// of it, and its own focus scope: Esc closes it here, before the history
 /// input could take Esc as "go back".
 ///
-/// Keys: Esc closes; `V` shows or hides the cover column, `L` opens the
-/// lyrics modal and `T` turns translation on or off (no modifier, no text field focused, no menu open); any key shows the hidden header.
+/// Keys: Esc closes; `V` goes to the next view (split, lyrics only, cover
+/// only), `L` opens the lyrics modal and `T` turns translation on or off
+/// (no modifier, no text field focused, no menu open, no pointer held on a
+/// seek bar); any key shows the hidden header. `L` and `T` work in every view:
+/// the modal and the setting do not depend on the lyrics being on screen.
 class DesktopNowPlaying extends ConsumerStatefulWidget {
   const DesktopNowPlaying({super.key});
 
@@ -103,14 +106,26 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
       toggleTranslationNow(context, ref);
       return KeyEventResult.handled;
     }
-    ref.read(coverColumnShownProvider.notifier).toggle();
+    _cycleView();
     return KeyEventResult.handled;
+  }
+
+  /// The next view, unless a pointer is held down on a seek bar.
+  void _cycleView() {
+    if (_chrome.isHeld) return;
+    ref.read(nowPlayingViewModeProvider.notifier).cycle();
+  }
+
+  void _showSplit() {
+    ref
+        .read(nowPlayingViewModeProvider.notifier)
+        .show(NowPlayingViewMode.split);
   }
 
   @override
   Widget build(BuildContext context) {
     final cover = ref.watch(playingCoverColorsProvider);
-    final columnShown = ref.watch(coverColumnShownProvider);
+    final mode = ref.watch(nowPlayingViewModeProvider);
     return FocusScope(
       child: Focus(
         focusNode: _focus,
@@ -122,10 +137,9 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
             backgroundColor: Colors.transparent,
             body: DesktopNowPlayingBody(
               chrome: _chrome,
-              columnShown: columnShown,
-              onToggleColumn: ref
-                  .read(coverColumnShownProvider.notifier)
-                  .toggle,
+              mode: mode,
+              onCycleMode: _cycleView,
+              onShowSplit: _showSplit,
               onClose: _close,
             ),
           ),

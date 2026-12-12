@@ -91,7 +91,7 @@ Finder _in(Finder inside, Finder f) => find.descendant(of: inside, matching: f);
 void main() {
   final header = find.byType(DesktopNowPlayingHeader);
 
-  testWidgets('left: close, cover column | favourite, sleep timer, volume; '
+  testWidgets('left: close, view button | favourite, sleep timer, volume; '
       'right: playlist, lyrics source, translate, more', (tester) async {
     await _open(tester);
     final xs = [
@@ -131,7 +131,7 @@ void main() {
 
     final headerRight = tester.getRect(header).right;
     xs.add(focusedX());
-    // Close, cover column, heart, sleep, mute, slider, playlist, lyrics
+    // Close, view button, heart, sleep, mute, slider, playlist, lyrics
     // source, translate, more: ten stops, all inside the header.
     for (var i = 0; i < 9; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -347,21 +347,30 @@ void main() {
     );
   });
 
-  testWidgets('the cover-column button reflects and flips the view', (
+  testWidgets('the view button shows the view on screen and names the next', (
     tester,
   ) async {
     await _open(tester);
-    expect(find.byKey(const ValueKey('split')), findsOneWidget);
-    await tester.tap(_in(header, find.byIcon(KIcons.sidebarCover)));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const ValueKey('split')), findsNothing);
-    expect(find.byKey(const ValueKey('pane only')), findsOneWidget);
+    // The view button is the one whose tooltip names the next view.
+    Finder icon(String next, IconData icon) =>
+        find.descendant(of: byIconButton(next), matching: find.byIcon(icon));
+    Future<void> press(String tooltip) async {
+      await tester.tap(byIconButton(tooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // Split on screen: the split icon, the next view is lyrics only.
+    expect(icon('Lyrics only (V)', KIcons.sidebarCover), findsOneWidget);
+    await press('Lyrics only (V)');
+    expect(icon('Cover only (V)', KIcons.lyrics), findsOneWidget);
+    await press('Cover only (V)');
+    expect(icon('Split view (V)', KIcons.image), findsOneWidget);
+    await press('Split view (V)');
+    expect(icon('Lyrics only (V)', KIcons.sidebarCover), findsOneWidget);
   });
 
-  testWidgets('the heart is 16 dp after the cover-column button', (
-    tester,
-  ) async {
+  testWidgets('the heart is 16 dp after the view button', (tester) async {
     await _open(tester);
     final toggle = tester.getTopRight(
       _in(

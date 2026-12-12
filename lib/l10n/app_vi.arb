@@ -510,7 +510,18 @@
       }
     }
   },
-  "playbackToggleCoverColumn": "Ẩn/hiện cột bìa",
+  "playbackViewSplit": "Chia đôi",
+  "playbackViewLyricsOnly": "Chỉ lời",
+  "playbackViewCoverOnly": "Chỉ bìa",
+  "playbackViewSwitchTooltip": "{mode} (V)",
+  "@playbackViewSwitchTooltip": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackViewBackToSplit": "Về Chia đôi",
   "playbackTranslate": "Dịch",
   "playbackTabLyrics": "Lời bài",
   "playbackPanelClose": "Đóng khung",

@@ -45,6 +45,8 @@ export 'k_transport_row.dart';
 export 'now_playing_cover_box.dart';
 export 'now_playing_scroll_page.dart';
 export 'now_playing_split_geometry.dart';
+export 'k_now_playing_strip.dart';
+export 'now_playing_cover_only_layout.dart';
 export 'now_playing_split_layout.dart';
 export 'k_cover_number_badge.dart';
 export 'k_playing_overlay.dart';

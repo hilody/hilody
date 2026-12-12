@@ -29,10 +29,11 @@ TextStyle? desktopLineStyle(BuildContext context) =>
 /// Width and height of the Play disc in the transport row.
 const double desktopPlayDiscSize = 48;
 
-/// First column of the split body: the cover, title with artist and album,
+/// The column of the split body, or the whole cover-only body: the cover, title with artist and album,
 /// the seek slot, the time row (elapsed, format line, total) and the transport
 /// row (Shuffle, Previous, Play, Next, Repeat). It keeps the header shown
-/// while the pointer is on it, and while the Repeat menu is open.
+/// while the pointer is on it, while a pointer is held on it (a seek drag)
+/// and while the Repeat menu is open.
 ///
 /// It is a block of fixed height ([SplitMetrics.blockHeight]) centred in the
 /// column, so nothing moves when a title wraps or the album arrives late; a
@@ -61,12 +62,15 @@ class DesktopTrackColumn extends ConsumerWidget {
     );
     return AutoHidePin(
       controller: chrome,
+      // A drag on the seek bar keeps the header shown until it ends.
+      holdPointer: true,
       child: Padding(
         padding: splitColumnPadding,
         child: Center(
           child: FittedBox(
+            fit: BoxFit.scaleDown,
             child: SizedBox(
-              width: metrics.innerWidth,
+              width: metrics.blockWidth,
               height: metrics.blockHeight,
               child: Column(
                 children: [
@@ -80,10 +84,21 @@ class DesktopTrackColumn extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: splitSeekGap),
-                  const NowPlayingSeekSlot(),
-                  const PlaybackTimeRow(),
-                  const SizedBox(height: splitTransportGap),
-                  _TransportRow(chrome: chrome),
+                  // Band, time row and transport row share one length, which
+                  // is shorter than the block in the cover-only view.
+                  SizedBox(
+                    width: metrics.seekWidth,
+                    child: Column(
+                      children: [
+                        const NowPlayingSeekSlot(),
+                        // Its own layer: the times repaint every second, not
+                        // the cover and the title above.
+                        const RepaintBoundary(child: PlaybackTimeRow()),
+                        const SizedBox(height: splitTransportGap),
+                        _TransportRow(chrome: chrome),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -278,17 +293,11 @@ class _TransportRow extends StatelessWidget {
               ),
               NextButton(iconSize: KIconSize.lg, prominent: true),
             ],
-            // Its own semantics group: with the button's nodes merged into the
-            // column's, the semantics tree asserts (`!child.attached`) when
-            // the header fades out while a snack bar goes.
-            end: Semantics(
-              container: true,
-              child: RepeatButton(
-                iconSize: KIconSize.md,
-                menuAbove: true,
-                onMenuOpen: chrome.pinFloating,
-                onMenuClose: chrome.unpinFloating,
-              ),
+            end: RepeatButton(
+              iconSize: KIconSize.md,
+              menuAbove: true,
+              onMenuOpen: chrome.pinFloating,
+              onMenuClose: chrome.unpinFloating,
             ),
           ),
         ),

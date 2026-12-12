@@ -913,7 +913,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get playbackToggleCoverColumn => 'Show or hide the cover column';
+  String get playbackViewSplit => 'Split view';
+
+  @override
+  String get playbackViewLyricsOnly => 'Lyrics only';
+
+  @override
+  String get playbackViewCoverOnly => 'Cover only';
+
+  @override
+  String playbackViewSwitchTooltip(String mode) {
+    return '$mode (V)';
+  }
+
+  @override
+  String get playbackViewBackToSplit => 'Back to split view';
 
   @override
   String get playbackTranslate => 'Translate';

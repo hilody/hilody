@@ -149,28 +149,37 @@ class _RepeatButtonState extends ConsumerState<RepeatButton> {
       ),
       // Right click, Menu key and Shift+F10 open the menu; the hold is the
       // button's own (with its haptic).
-      builder: (context, controller, _) => KContextRegion(
-        longPressOpens: false,
-        onOpen: (_) {
-          if (!empty) _openMenu();
-        },
-        child: KToggleIconButton(
-          iconWidget: KRepeatIcon(
-            glyph: counting ? KRepeatGlyph.counted : repeatGlyph(mode),
-            count: counting ? times : 0,
-          ),
-          active: counting || mode != RepeatMode.off,
-          iconSize: widget.iconSize,
-          padding:
-              widget.padding ??
-              const EdgeInsets.symmetric(horizontal: KSpace.x2),
-          tooltip: repeatLabel(l10n, mode, counting ? times : 0),
-          onPressed: empty ? null : _cycle,
-          onLongPress: _openMenu,
-          customSemanticsActions: {
-            CustomSemanticsAction(label: l10n.playbackRepeatAllModes):
-                _openMenu,
+      // Its own semantics group. The region's gesture handler sits above the
+      // button's node; without a group boundary that node is re-parented
+      // when a sibling's semantics change (a header fading out while a snack
+      // bar goes), and the semantics tree asserts `!child.attached`.
+      // Shown by `translate_entry_test`, "right-click and T toggle
+      // translation", with this wrapper removed.
+      builder: (context, controller, _) => Semantics(
+        container: true,
+        child: KContextRegion(
+          longPressOpens: false,
+          onOpen: (_) {
+            if (!empty) _openMenu();
           },
+          child: KToggleIconButton(
+            iconWidget: KRepeatIcon(
+              glyph: counting ? KRepeatGlyph.counted : repeatGlyph(mode),
+              count: counting ? times : 0,
+            ),
+            active: counting || mode != RepeatMode.off,
+            iconSize: widget.iconSize,
+            padding:
+                widget.padding ??
+                const EdgeInsets.symmetric(horizontal: KSpace.x2),
+            tooltip: repeatLabel(l10n, mode, counting ? times : 0),
+            onPressed: empty ? null : _cycle,
+            onLongPress: _openMenu,
+            customSemanticsActions: {
+              CustomSemanticsAction(label: l10n.playbackRepeatAllModes):
+                  _openMenu,
+            },
+          ),
         ),
       ),
     );

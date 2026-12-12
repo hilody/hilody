@@ -75,10 +75,11 @@ class DesktopSnackBarTheme extends ConsumerWidget {
     final covered = ref.watch(nowPlayingPanelProvider.select((s) => s.covered));
     final EdgeInsets insets;
     if (covered) {
-      final columnShown = ref.watch(coverColumnShownProvider);
+      final split =
+          ref.watch(nowPlayingViewModeProvider) == NowPlayingViewMode.split;
       insets = desktopSnackBarInsets(
         windowWidth: window,
-        left: columnShown ? splitColumnWidth(window - right) : 0,
+        left: split ? splitColumnWidth(window - right) : 0,
         right: right,
         bottom: desktopSnackBarGap,
       );

@@ -1424,11 +1424,35 @@ abstract class AppLocalizations {
   /// **'{kbps} kbps'**
   String playbackInfoBitrate(int kbps);
 
-  /// No description provided for @playbackToggleCoverColumn.
+  /// No description provided for @playbackViewSplit.
   ///
   /// In en, this message translates to:
-  /// **'Show or hide the cover column'**
-  String get playbackToggleCoverColumn;
+  /// **'Split view'**
+  String get playbackViewSplit;
+
+  /// No description provided for @playbackViewLyricsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics only'**
+  String get playbackViewLyricsOnly;
+
+  /// No description provided for @playbackViewCoverOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover only'**
+  String get playbackViewCoverOnly;
+
+  /// No description provided for @playbackViewSwitchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} (V)'**
+  String playbackViewSwitchTooltip(String mode);
+
+  /// No description provided for @playbackViewBackToSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to split view'**
+  String get playbackViewBackToSplit;
 
   /// No description provided for @playbackTranslate.
   ///

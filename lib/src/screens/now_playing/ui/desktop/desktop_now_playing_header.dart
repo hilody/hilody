@@ -20,12 +20,21 @@ import '../../../../playback/ui/volume_control.dart';
 import '../favorite_button.dart';
 import '../now_playing_playlist_actions.dart';
 import '../now_playing_song_menu.dart';
+import '../../state/desktop_view.dart';
 import 'now_playing_chrome.dart';
+
+/// The name of a view, as the header button's tooltip gives it.
+String viewModeName(AppLocalizations l10n, NowPlayingViewMode mode) =>
+    switch (mode) {
+      NowPlayingViewMode.split => l10n.playbackViewSplit,
+      NowPlayingViewMode.lyricsOnly => l10n.playbackViewLyricsOnly,
+      NowPlayingViewMode.coverOnly => l10n.playbackViewCoverOnly,
+    };
 
 /// Height of the header strip across the top of Now Playing.
 const double desktopNowPlayingHeaderHeight = 64;
 
-/// Left: close, show/hide the cover column | favourite, sleep timer, volume.
+/// Left: close, the view button (icon = view on screen) | favourite, sleep timer, volume.
 /// Right: add to playlist, lyrics source, translate pill, ask AI, more.
 /// Shuffle and Repeat are in the track column, not here, and there are no
 /// window buttons (they are on the top bar).
@@ -36,14 +45,16 @@ class DesktopNowPlayingHeader extends ConsumerStatefulWidget {
   const DesktopNowPlayingHeader({
     super.key,
     required this.onClose,
-    required this.columnShown,
-    required this.onToggleColumn,
+    required this.mode,
+    required this.onCycleMode,
     required this.chrome,
   });
 
   final VoidCallback onClose;
-  final bool columnShown;
-  final VoidCallback onToggleColumn;
+
+  /// The view on screen: the button shows it and names the next one.
+  final NowPlayingViewMode mode;
+  final VoidCallback onCycleMode;
   final NowPlayingChrome chrome;
 
   @override
@@ -111,10 +122,15 @@ class _DesktopNowPlayingHeaderState
               onPressed: widget.onClose,
             ),
             KIconButton(
-              icon: KIcons.sidebarCover,
-              selected: widget.columnShown,
-              tooltip: l10n.playbackToggleCoverColumn,
-              onPressed: widget.onToggleColumn,
+              icon: switch (widget.mode) {
+                NowPlayingViewMode.split => KIcons.sidebarCover,
+                NowPlayingViewMode.lyricsOnly => KIcons.lyrics,
+                NowPlayingViewMode.coverOnly => KIcons.image,
+              },
+              tooltip: l10n.playbackViewSwitchTooltip(
+                viewModeName(l10n, widget.mode.next),
+              ),
+              onPressed: widget.onCycleMode,
             ),
             const SizedBox(
               height: KSpace.x6,

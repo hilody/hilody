@@ -7,7 +7,8 @@ import 'now_playing_split_geometry.dart';
 class SplitMetrics {
   const SplitMetrics({
     required this.columnWidth,
-    required this.innerWidth,
+    required this.blockWidth,
+    required this.seekWidth,
     required this.coverSide,
     required this.blockHeight,
   });
@@ -15,13 +16,32 @@ class SplitMetrics {
   /// Whole column, padding included.
   final double columnWidth;
 
-  /// Column minus its horizontal padding.
-  final double innerWidth;
+  /// Width of the cover and the title block.
+  final double blockWidth;
+
+  /// Width of the seek band, the time row and the transport row. Equal to
+  /// [blockWidth] in the split body; the same length in every view mode.
+  final double seekWidth;
   final double coverSide;
 
   /// Height of the fixed block: the cover plus everything reserved below it.
   final double blockHeight;
 }
+
+/// Everything under the cover that has a fixed height, at the current text
+/// scale; shared by the split and the cover-only layouts.
+double splitReserveIn(
+  BuildContext context, {
+  required TextStyle? titleStyle,
+  required TextStyle? lineStyle,
+  required double seekHeight,
+}) => splitReserve(
+  MediaQuery.textScalerOf(context),
+  titleStyle: titleStyle,
+  lineStyle: lineStyle,
+  seekHeight: seekHeight,
+  timeRowHeight: KTimeRow.heightFor(context),
+);
 
 /// The split body of the desktop Now Playing: the track column on the left
 /// (42 % of the body, 300..600) and the side pane filling the rest. The cover
@@ -53,17 +73,15 @@ class NowPlayingSplitLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, box) {
         final columnWidth = splitColumnWidth(box.maxWidth);
         final inner = columnWidth - splitColumnPadding.horizontal;
-        final reserve = splitReserve(
-          scaler,
+        final reserve = splitReserveIn(
+          context,
           titleStyle: titleStyle,
           lineStyle: lineStyle,
           seekHeight: seekHeight,
-          timeRowHeight: KTimeRow.heightFor(context),
         );
         final side = splitCoverSide(
           innerWidth: inner,
@@ -78,7 +96,8 @@ class NowPlayingSplitLayout extends StatelessWidget {
                 context,
                 SplitMetrics(
                   columnWidth: columnWidth,
-                  innerWidth: inner,
+                  blockWidth: inner,
+                  seekWidth: inner,
                   coverSide: side,
                   blockHeight: side + reserve,
                 ),

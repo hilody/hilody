@@ -834,7 +834,21 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get playbackToggleCoverColumn => 'Ẩn/hiện cột bìa';
+  String get playbackViewSplit => 'Chia đôi';
+
+  @override
+  String get playbackViewLyricsOnly => 'Chỉ lời';
+
+  @override
+  String get playbackViewCoverOnly => 'Chỉ bìa';
+
+  @override
+  String playbackViewSwitchTooltip(String mode) {
+    return '$mode (V)';
+  }
+
+  @override
+  String get playbackViewBackToSplit => 'Về Chia đôi';
 
   @override
   String get playbackTranslate => 'Dịch';

@@ -57,8 +57,9 @@ void main() {
   ) async {
     final m = await _pump(tester, size: const Size(1000, 900));
     expect(m.columnWidth, 420);
-    expect(m.innerWidth, 420 - 48);
-    expect(m.coverSide, lessThanOrEqualTo(m.innerWidth));
+    expect(m.seekWidth, 420 - 48);
+    expect(m.blockWidth, m.seekWidth);
+    expect(m.coverSide, lessThanOrEqualTo(m.seekWidth));
     expect(m.coverSide, lessThanOrEqualTo(500));
     final reserve = splitReserve(
       TextScaler.noScaling,
@@ -101,7 +102,7 @@ void main() {
       textScale: 1.5,
     );
     expect(big.coverSide, lessThan(normal.coverSide));
-    expect(big.innerWidth, normal.innerWidth);
+    expect(big.blockWidth, normal.blockWidth);
   });
 
   testWidgets('the metrics do not change when the window is the same', (

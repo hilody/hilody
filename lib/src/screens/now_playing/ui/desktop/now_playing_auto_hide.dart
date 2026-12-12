@@ -16,6 +16,12 @@ class AutoHideController {
   final visible = ValueNotifier<bool>(true);
 
   int _pins = 0;
+  int _holds = 0;
+
+  /// The pointer left the window while something kept the chrome shown: hide
+  /// as soon as nothing does, unless the pointer moves again first.
+  bool _hideWhenFree = false;
+  bool _disposed = false;
   Timer? _hideTimer;
   Timer? _throttle;
 
@@ -24,6 +30,7 @@ class AutoHideController {
   void poke({bool throttled = false}) {
     if (throttled && _throttle != null) return;
     if (throttled) _throttle = Timer(_moveThrottle, () => _throttle = null);
+    _hideWhenFree = false;
     visible.value = true;
     _restart();
   }
@@ -37,12 +44,42 @@ class AutoHideController {
 
   void unpin() {
     if (_pins > 0) _pins--;
+    if (_pins == 0 && _hideWhenFree) {
+      // Not inline: the last pin may be given back while the tree is torn
+      // down, where the chrome cannot be told to rebuild.
+      scheduleMicrotask(() {
+        if (!_disposed && _hideWhenFree) hideNow();
+      });
+      return;
+    }
     _restart();
   }
 
-  /// The pointer left the window: nothing to move it back, so hide now.
+  /// Whether a pointer is held down on a part of the screen that is dragged
+  /// (a seek bar). While it is, a view switch must not start.
+  bool get isHeld => _holds > 0;
+
+  /// A pointer went down on a dragged part: keeps the chrome shown, also when
+  /// the pointer leaves the window, until the matching [releasePointer].
+  void holdPointer() {
+    _holds++;
+    pin();
+  }
+
+  void releasePointer() {
+    if (_holds == 0) return;
+    _holds--;
+    unpin();
+  }
+
+  /// The pointer left the window: nothing to move it back, so hide now, or as
+  /// soon as the pins are given back.
   void hideNow() {
-    if (_pins > 0) return;
+    if (_pins > 0) {
+      _hideWhenFree = true;
+      return;
+    }
+    _hideWhenFree = false;
     _hideTimer?.cancel();
     visible.value = false;
   }
@@ -54,6 +91,7 @@ class AutoHideController {
   }
 
   void dispose() {
+    _disposed = true;
     _hideTimer?.cancel();
     _throttle?.cancel();
     visible.dispose();
@@ -65,10 +103,24 @@ class AutoHideController {
 /// not jump, and its animations stand still once the fade-out is
 /// over. The pointer resting on [child] keeps it shown.
 class AutoHide extends StatefulWidget {
-  const AutoHide({super.key, required this.controller, required this.child});
+  const AutoHide({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.holdPointer = false,
+    this.excludeWhenHidden = false,
+  });
 
   final AutoHideController controller;
   final Widget child;
+
+  /// A pointer held down on [child] counts as a hold on [controller]; see
+  /// [AutoHidePin.holdPointer].
+  final bool holdPointer;
+
+  /// Once hidden for good, [child] leaves focus traversal and the semantics
+  /// tree too, not only the pointer.
+  final bool excludeWhenHidden;
 
   @override
   State<AutoHide> createState() => _AutoHideState();
@@ -140,23 +192,49 @@ class _AutoHideState extends State<AutoHide> {
             // stop rebuilding on position ticks nobody sees.
             child: TickerMode(
               enabled: visible || (!still && !_fadedOut),
-              child: child!,
+              child: _hidden(
+                excluded:
+                    widget.excludeWhenHidden &&
+                    !visible &&
+                    (still || _fadedOut),
+                child: child!,
+              ),
             ),
           ),
         );
       },
-      child: AutoHidePin(controller: widget.controller, child: widget.child),
+      child: AutoHidePin(
+        controller: widget.controller,
+        holdPointer: widget.holdPointer,
+        child: widget.child,
+      ),
     );
   }
+
+  Widget _hidden({required bool excluded, required Widget child}) =>
+      ExcludeSemantics(
+        excluding: excluded,
+        child: ExcludeFocus(excluding: excluded, child: child),
+      );
 }
 
 /// Keeps the chrome of [controller] shown while the pointer is on [child],
 /// without hiding [child] itself.
 class AutoHidePin extends StatefulWidget {
-  const AutoHidePin({super.key, required this.controller, required this.child});
+  const AutoHidePin({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.holdPointer = false,
+  });
 
   final AutoHideController controller;
   final Widget child;
+
+  /// A pointer pressed on [child] holds [controller] from the press to its
+  /// release or cancel, wherever the pointer goes meanwhile, and also when
+  /// [child] leaves the tree first. Set where a drag can start (a seek bar).
+  final bool holdPointer;
 
   @override
   State<AutoHidePin> createState() => _AutoHidePinState();
@@ -165,6 +243,17 @@ class AutoHidePin extends StatefulWidget {
 class _AutoHidePinState extends State<AutoHidePin> {
   /// Whether this widget holds a pin, i.e. the pointer is on it.
   bool _pinned = false;
+
+  /// Pointers pressed on the child and not yet released.
+  final _down = <int>{};
+
+  void _pressed(PointerDownEvent e) {
+    if (_down.add(e.pointer)) widget.controller.holdPointer();
+  }
+
+  void _released(PointerEvent e) {
+    if (_down.remove(e.pointer)) widget.controller.releasePointer();
+  }
 
   void _setPinned(bool pinned) {
     if (_pinned == pinned) return;
@@ -185,15 +274,28 @@ class _AutoHidePinState extends State<AutoHidePin> {
     // A MouseRegion that leaves the tree under the pointer (e.g. the window
     // turning narrow) gets no exit, so give the pin back here.
     if (_pinned) widget.controller.unpin();
+    for (var i = 0; i < _down.length; i++) {
+      widget.controller.releasePointer();
+    }
+    _down.clear();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => _setPinned(true),
-    onExit: (_) => _setPinned(false),
-    child: widget.child,
-  );
+  Widget build(BuildContext context) {
+    final region = MouseRegion(
+      onEnter: (_) => _setPinned(true),
+      onExit: (_) => _setPinned(false),
+      child: widget.child,
+    );
+    if (!widget.holdPointer) return region;
+    return Listener(
+      onPointerDown: _pressed,
+      onPointerUp: _released,
+      onPointerCancel: _released,
+      child: region,
+    );
+  }
 }
 
 /// Wraps the whole screen: pointer moves and key presses show the chrome,

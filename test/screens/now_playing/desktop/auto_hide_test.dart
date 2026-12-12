@@ -4,6 +4,8 @@ import 'package:kanaru/src/screens/now_playing/ui/desktop/now_playing_auto_hide.
 import 'package:kanaru/src/screens/now_playing/ui/desktop/now_playing_chrome.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/semantics_labels.dart';
+
 Future<AutoHideController> _pump(
   WidgetTester tester, {
   bool reduceMotion = false,
@@ -173,5 +175,144 @@ void main() {
     chrome.unpin();
     await tester.pump(const Duration(seconds: 4));
     expect(chrome.visible.value, isFalse);
+  });
+
+  group('a held pointer', () {
+    Future<AutoHideController> pumpPin(
+      WidgetTester tester, {
+      required bool present,
+    }) async {
+      final chrome = AutoHideController();
+      addTearDown(chrome.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: present
+                ? AutoHidePin(
+                    controller: chrome,
+                    holdPointer: true,
+                    child: const SizedBox.expand(key: ValueKey('area')),
+                  )
+                : const SizedBox.expand(),
+          ),
+        ),
+      );
+      return chrome;
+    }
+
+    testWidgets('from the press to the release, wherever it goes', (
+      tester,
+    ) async {
+      final chrome = await pumpPin(tester, present: true);
+      expect(chrome.isHeld, isFalse);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('area'))),
+      );
+      expect(chrome.isHeld, isTrue);
+      await g.moveTo(const Offset(5000, 5000));
+      expect(chrome.isHeld, isTrue);
+      await g.up();
+      expect(chrome.isHeld, isFalse);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a cancelled pointer lets go', (tester) async {
+      final chrome = await pumpPin(tester, present: true);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('area'))),
+      );
+      await g.cancel();
+      expect(chrome.isHeld, isFalse);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('the area leaving the tree under the pointer lets go', (
+      tester,
+    ) async {
+      final chrome = await pumpPin(tester, present: true);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('area'))),
+      );
+      expect(chrome.isHeld, isTrue);
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: SizedBox.expand())),
+      );
+      expect(chrome.isHeld, isFalse);
+      await g.up();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('leaving the window while held hides after the release', (
+      tester,
+    ) async {
+      final chrome = await pumpPin(tester, present: true);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('area'))),
+      );
+      chrome.hideNow();
+      expect(chrome.visible.value, isTrue);
+      await g.up();
+      await tester.pump();
+      expect(chrome.visible.value, isFalse);
+    });
+
+    testWidgets('a pointer move after leaving cancels the pending hide', (
+      tester,
+    ) async {
+      final chrome = await pumpPin(tester, present: true);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('area'))),
+      );
+      chrome.hideNow();
+      chrome.poke();
+      await g.up();
+      await tester.pump();
+      expect(chrome.visible.value, isTrue);
+      await tester.pump(const Duration(seconds: 4));
+      expect(chrome.visible.value, isFalse);
+    });
+  });
+
+  group('excludeWhenHidden', () {
+    testWidgets('a hidden area is out of focus and semantics, shown again', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final chrome = AutoHideController();
+      addTearDown(chrome.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AutoHide(
+              controller: chrome,
+              excludeWhenHidden: true,
+              child: TextButton(onPressed: () {}, child: const Text('go')),
+            ),
+          ),
+        ),
+      );
+      bool read() => semanticsLabels(tester).contains('go');
+
+      expect(read(), isTrue);
+      chrome.poke();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(read(), isFalse);
+      final focus = find.descendant(
+        of: find.byType(AutoHide),
+        matching: find.byType(ExcludeFocus),
+      );
+      expect(
+        tester.widgetList<ExcludeFocus>(focus).any((w) => w.excluding),
+        isTrue,
+      );
+      chrome.poke();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(read(), isTrue);
+      await tester.pump(const Duration(seconds: 4));
+      handle.dispose();
+    });
   });
 }
