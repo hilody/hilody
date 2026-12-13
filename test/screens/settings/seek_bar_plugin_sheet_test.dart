@@ -257,6 +257,28 @@ void main() {
       await _open(tester, 'neon');
       expect(find.text('Fallback style ★'), findsNothing);
     });
+
+    testWidgets('aligns horizontally with the segmented option rows', (
+      tester,
+    ) async {
+      await _open(tester, 'rocket');
+      final sheet = find.byType(KCustomiseSheetFrame);
+      final sheetRect = tester.getRect(sheet);
+      final optionTitle = tester.getRect(
+        find.descendant(of: sheet, matching: find.text('Colour')),
+      );
+      final fallbackTitle = tester.getRect(
+        find.descendant(of: sheet, matching: find.text('Fallback style ★')),
+      );
+      final switchRect = tester.getRect(
+        find.descendant(of: sheet, matching: find.byType(KSwitch)),
+      );
+      expect(fallbackTitle.left, moreOrLessEquals(optionTitle.left, epsilon: 1));
+      expect(
+        switchRect.right,
+        moreOrLessEquals(sheetRect.right - KSpace.x6, epsilon: 1),
+      );
+    });
   });
 
   group('an unreadable plugin', () {

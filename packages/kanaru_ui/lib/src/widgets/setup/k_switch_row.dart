@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tokens/k_space.dart';
 import 'k_switch.dart';
 import 'setup_row_frame.dart';
 
@@ -18,6 +19,7 @@ class KSwitchRow extends StatelessWidget {
     this.switchLabel,
     this.onTap,
     this.tapSemanticsLabel,
+    this.horizontalPadding = KSpace.x4,
   });
 
   final Widget title;
@@ -42,6 +44,9 @@ class KSwitchRow extends StatelessWidget {
   /// announced as a button with this label; the title is not read twice.
   final String? tapSemanticsLabel;
 
+  /// Horizontal padding forwarded to [SetupRowFrame].
+  final double horizontalPadding;
+
   @override
   Widget build(BuildContext context) {
     final locked = onChanged == null;
@@ -57,6 +62,7 @@ class KSwitchRow extends StatelessWidget {
         title: tapLabel == null ? title : ExcludeSemantics(child: title),
         subtitle: subtitle,
         leading: leading,
+        horizontalPadding: horizontalPadding,
         onTap: tap ?? (changed == null ? null : () => changed(!value)),
         trailing: Semantics(
           container: tap != null,

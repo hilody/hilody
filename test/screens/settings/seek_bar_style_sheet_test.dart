@@ -376,6 +376,28 @@ void main() {
       );
       expect(h.store.read('playback.seek_bar_style'), 'squiggle');
     });
+
+    testWidgets('aligns horizontally with the segmented option rows', (
+      tester,
+    ) async {
+      await _open(tester, 'Flat bar');
+      final sheet = find.byType(KCustomiseSheetFrame);
+      final sheetRect = tester.getRect(sheet);
+      final optionTitle = tester.getRect(
+        find.descendant(of: sheet, matching: find.text('Thickness')),
+      );
+      final fallbackTitle = tester.getRect(
+        find.descendant(of: sheet, matching: find.text('Fallback style ★')),
+      );
+      final switchRect = tester.getRect(
+        find.descendant(of: sheet, matching: find.byType(KSwitch)),
+      );
+      expect(fallbackTitle.left, moreOrLessEquals(optionTitle.left, epsilon: 1));
+      expect(
+        switchRect.right,
+        moreOrLessEquals(sheetRect.right - KSpace.x6, epsilon: 1),
+      );
+    });
   });
 
   testWidgets('keyboard order: reset, close, rows, the star switch', (
