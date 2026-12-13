@@ -2070,15 +2070,7 @@
       }
     }
   },
-  "playlistPickerAdd": "Thêm",
-  "playlistPickerAddMany": "Thêm vào {count} playlist",
-  "@playlistPickerAddMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "playlistPickerAdd": "Thêm vào",
   "playlistAlreadyTitle": "Đã có trong playlist",
   "playlistAlreadySkip": "Chỉ thêm bài chưa có",
   "playlistAlreadySkipHint": "Bài đã có giữ nguyên",

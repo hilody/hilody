@@ -106,9 +106,7 @@ class AddToPlaylistPickerContent {
 
   String get cancelLabel => l10n.playlistCancel;
 
-  String confirmLabel(Set<String> selected) => selected.length > 1
-      ? l10n.playlistPickerAddMany(selected.length)
-      : l10n.playlistPickerAdd;
+  String confirmLabel(Set<String> selected) => l10n.playlistPickerAdd;
 
   /// Message of the last failed confirm, shown in the footer while the same
   /// ticks stand (a toast would sit under the mobile sheet).

@@ -2840,12 +2840,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get playlistPickerAdd => 'Thêm';
-
-  @override
-  String playlistPickerAddMany(int count) {
-    return 'Thêm vào $count playlist';
-  }
+  String get playlistPickerAdd => 'Thêm vào';
 
   @override
   String get playlistAlreadyTitle => 'Đã có trong playlist';

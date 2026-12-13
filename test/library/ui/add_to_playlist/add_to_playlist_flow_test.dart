@@ -47,7 +47,7 @@ void main() {
     await tick(tester, 'A');
     await tick(tester, 'B');
     await _newPlaylist(tester, 'Road trip');
-    await pressAdd(tester, 'Add to 3 playlists');
+    await pressAdd(tester);
     await pumpFlowUntil(
       tester,
       () => toast('Added 3 songs to 3 playlists (1 new)'),
@@ -200,7 +200,7 @@ void main() {
 
     await tick(tester, 'A');
     await tick(tester, 'B');
-    await pressAdd(tester, 'Add to 2 playlists');
+    await pressAdd(tester);
     await pumpUntilFound(tester, find.text(en.playlistAlreadyTitle));
     await settleBusy(tester);
     await answerAlready(tester, en, en.playlistAlreadySkip);
@@ -267,12 +267,12 @@ void main() {
       );
       await tick(tester, 'B');
       expect(
-        tester.getSemantics(find.text('Add to 2 playlists')),
+        tester.getSemantics(find.text('Add')),
         isSemantics(
           isButton: true,
           hasEnabledState: true,
           isEnabled: true,
-          label: 'Add to 2 playlists',
+          label: 'Add',
         ),
       );
       handle.dispose();
@@ -288,7 +288,7 @@ void main() {
       await tick(tester, 'A');
       await tick(tester, 'B');
       await env.db(tester, () => env.store.deletePlaylist(b));
-      await pressAdd(tester, 'Add to 2 playlists');
+      await pressAdd(tester);
       await pumpFlowUntil(
         tester,
         () => toast('Added 3 songs to “A”. ${en.playlistAddedGone(1)}'),

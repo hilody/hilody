@@ -4212,12 +4212,6 @@ abstract class AppLocalizations {
   /// **'Add'**
   String get playlistPickerAdd;
 
-  /// No description provided for @playlistPickerAddMany.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to {count, plural, =1{1 playlist} other{{count} playlists}}'**
-  String playlistPickerAddMany(int count);
-
   /// No description provided for @playlistAlreadyTitle.
   ///
   /// In en, this message translates to:
