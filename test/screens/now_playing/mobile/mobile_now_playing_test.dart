@@ -449,7 +449,7 @@ void main() {
           cover.width,
           // At 800 the height is what limits it (412 before the sound bar
           // took its 44 more).
-          width == 800 ? 368 : NowPlayingCoverBox.sideFor(width),
+          width == 800 ? 340 : NowPlayingCoverBox.sideFor(width),
         );
       }
       expect(cover.height, cover.width);
@@ -495,7 +495,7 @@ void main() {
             0.01,
           ),
         );
-        expect(block.height, closeTo(60, 0.01));
+        expect(block.height, closeTo(88, 0.01));
         expect(block.width, closeTo(width - 48, 0.01));
       }
     });

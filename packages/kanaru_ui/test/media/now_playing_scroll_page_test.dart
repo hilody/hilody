@@ -440,13 +440,13 @@ void main() {
       });
     }
 
-    test('the line shows from a cover of 200 on', () {
-      const fixed = 8 + 24 + 60 + 8 + 300 + 16;
+    test('the line shows from a cover of 192 on', () {
+      const fixed = 8 + 24 + 88 + 8 + 300 + 16;
       double? budget(double cover) =>
-          NowPlayingScrollPage.lineBudgetFor(fixed + cover, 300, 60);
-      expect(budget(200), 200);
-      expect(budget(199.5), isNull);
-      expect(NowPlayingCoverBox.lineMinSide, 200);
+          NowPlayingScrollPage.lineBudgetFor(fixed + cover, 300, 88);
+      expect(budget(192), 192);
+      expect(budget(191.5), isNull);
+      expect(NowPlayingCoverBox.lineMinSide, 192);
     });
 
     testWidgets('a resize across the limit swaps them, one at a time; cover, '

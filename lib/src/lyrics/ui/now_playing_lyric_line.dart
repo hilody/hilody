@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -14,9 +13,6 @@ import 'now_playing_lyric_state.dart';
 import 'now_playing_lyric_tap.dart';
 import 'now_playing_sung_line.dart';
 
-/// Smallest height of the row that says a state (a [KStatusLine] at 100 %).
-const double _stateRow = 32;
-
 /// The lyrics of the playing song as one centred block under the cover: the
 /// line being sung with its translation, or one row that says why there is
 /// none and what can be done. The whole block is one button; a tap does what
@@ -30,18 +26,12 @@ class NowPlayingLyricLine extends ConsumerStatefulWidget {
 
   final VoidCallback? onOpenLyrics;
 
-  /// Height of the block: a line, a romanised row and a translation, 60 at
-  /// 100 % text and 120 at 200 %.
-  static double heightFor(BuildContext context, TranslationSize size) {
-    final line = SungLineRow.line.heightIn(context);
-    return max(
-      line +
-          SungLineRow.small.heightIn(context) +
-          SungLineRow.translation(size).heightIn(context),
-      // Below 100 % text the state row under a first line stops shrinking.
-      line + _stateRow,
-    );
-  }
+  /// Height of the block: two rows of the line and two of its translation, 88
+  /// at 100 % text and 176 at 200 %.
+  static double heightFor(BuildContext context, TranslationSize size) =>
+      SungLineRow.maxRows *
+      (SungLineRow.line.heightIn(context) +
+          SungLineRow.translation(size).heightIn(context));
 
   @override
   ConsumerState<NowPlayingLyricLine> createState() =>
@@ -94,6 +84,7 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
                           ?.text ??
                       '',
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  maxLines: 1,
                 ),
                 LyricStateRow(state, centered: true, underFirstLine: true),
               ],

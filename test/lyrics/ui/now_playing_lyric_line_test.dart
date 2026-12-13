@@ -87,10 +87,10 @@ void main() {
   });
 
   for (final (scale, height) in [
-    (0.85, 52.4),
-    (1.0, 60.0),
-    (1.3, 78.0),
-    (2.0, 120.0),
+    (0.85, 74.8),
+    (1.0, 88.0),
+    (1.3, 114.4),
+    (2.0, 176.0),
   ]) {
     for (final (brightness, language) in [
       (Brightness.light, 'vi'),

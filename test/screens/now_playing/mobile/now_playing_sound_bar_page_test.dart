@@ -244,7 +244,7 @@ void main() {
     }
   });
 
-  group('the sung line needs the cover to keep 200 with the bar counted', () {
+  group('the sung line needs the cover to keep 192 with the bar counted', () {
     for (final (width, scale) in [(393.0, 1.0), (360.0, 1.0), (393.0, 1.3)]) {
       testWidgets('$width wide, text ×$scale: the first height with a line', (
         tester,
@@ -266,12 +266,12 @@ void main() {
             low = mid;
           }
         }
-        // Just above: the line, the cover keeps 200 and the page fits with
+        // Just above: the line, the cover keeps 192 and the page fits with
         // the bar in it (a bar that was not counted would scroll).
         await _resize(tester, Size(width, high));
         expect(_hasLine(tester), isTrue);
         expect(find.byType(LyricsCard), findsNothing);
-        expect(_cover(tester).width, inInclusiveRange(200, 201));
+        expect(_cover(tester).width, inInclusiveRange(192, 193));
         expect(_page(tester).maxScrollExtent, 0);
         expect(_bar(tester).bottom, lessThan(_tiles(tester).top));
         // One dp lower: the card, and the page scrolls.
@@ -302,12 +302,12 @@ void main() {
       expect(_page(tester).maxScrollExtent, 0);
     });
 
-    testWidgets('360 x 800 with gesture bars: the line and a cover of 220', (
+    testWidgets('360 x 800 with gesture bars: the line and a cover of 192', (
       tester,
     ) async {
       await _open(tester, size: const Size(360, 800));
       expect(_hasLine(tester), isTrue);
-      expect(_cover(tester).width, closeTo(220, 1));
+      expect(_cover(tester).width, closeTo(192, 1));
       expect(_tiles(tester).bottom, lessThanOrEqualTo(800 - 24));
       expect(tester.takeException(), isNull);
     });

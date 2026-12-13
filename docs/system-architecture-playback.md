@@ -1406,9 +1406,9 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
   - Cover: the only flexible block. `NowPlayingScrollPage` (kanaru_ui) gives it what the viewport leaves after the fixed blocks, and
     `NowPlayingCoverBox.sideWithin` clamps that to 184..`min(420, width - 64)`, down to a whole dp; the page hands over `giveUp` = 44 (the
     sound bar block of 64 less the old gap of 20), so the least cover is 140. With V the viewport height, B the title
-    block to the tiles with the sound bar in it (`reservedBelow`, 359.2 at 100 % text) and L the height of the lyric line (60 at 100 %):
-    `withLine = V - 8 - 24 - L - 8 - B - 16`; the line shows where that is at least 200, so the bar's 44 count against it.
-  - **Line or card.** `withLine >= 200`: the sung line (`NowPlayingLyricLine`) stands 24 under the cover and 8 above the title, in a tight box
+    block to the tiles with the sound bar in it (`reservedBelow`, 359.2 at 100 % text) and L the height of the lyric line (88 at 100 %):
+    `withLine = V - 8 - 24 - L - 8 - B - 16`; the line shows where that is at least 192, so the bar's 44 count against it.
+  - **Line or card.** `withLine >= 192`: the sung line (`NowPlayingLyricLine`) stands 24 under the cover and 8 above the title, in a tight box
     with its own `RepaintBoundary`; the page then fits exactly (`maxScrollExtent` 0) and takes no drag. Else there is no line: the cover gets
     `V - 8 - 24 - B - 16`, the `LyricsCard` stands 20 under the tiles and the page scrolls. The scroll page decides, for every window (landscape
     and 600 to 1199 wide too), and builds only one of them, because a mounted lyrics view asks for the translation. Both do what their state

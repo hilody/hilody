@@ -98,18 +98,18 @@ const _card = Size(360, 640);
 
 void main() {
   for (final (size, bars, scale, line, side) in [
-    (const Size(412, 915), (24.0, 24.0), 1.0, true, 335.0),
-    (const Size(360, 800), (24.0, 24.0), 1.0, true, 220.0),
-    (const Size(390, 844), (47.0, 34.0), 1.0, true, 231.0),
+    (const Size(412, 915), (24.0, 24.0), 1.0, true, 307.0),
+    (const Size(360, 800), (24.0, 24.0), 1.0, true, 192.0),
+    (const Size(390, 844), (47.0, 34.0), 1.0, true, 203.0),
     (const Size(375, 667), (20.0, 0.0), 1.0, false, 183.0),
     (const Size(360, 640), (24.0, 24.0), 1.0, false, 140.0),
-    (const Size(393, 873), (24.0, 24.0), 1.0, true, 293.0),
+    (const Size(393, 873), (24.0, 24.0), 1.0, true, 265.0),
     (const Size(412, 915), (24.0, 24.0), 2.0, false, 324.0),
     (const Size(393, 873), (24.0, 24.0), 2.0, false, 282.0),
     (const Size(393, 873), (24.0, 13.5), 2.0, false, 293.0),
     (const Size(360, 800), (24.0, 24.0), 2.0, false, 209.0),
     (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
-    (const Size(600, 960), (24.0, 24.0), 1.0, true, 380.0),
+    (const Size(600, 960), (24.0, 24.0), 1.0, true, 352.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
     (const Size(900, 700), (0.0, 0.0), 1.0, false, 236.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),

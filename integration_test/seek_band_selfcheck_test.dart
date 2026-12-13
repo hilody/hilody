@@ -259,7 +259,7 @@ void main() {
           side >= min - 0.5 && side <= cap + 0.5,
           '$label: cover ${f1(side)} outside ${f1(min)}..${f1(cap)}',
         );
-        // With the lyric line the page fits whole and the cover keeps 200.
+        // With the lyric line the page fits whole and the cover keeps 192.
         final line = find.descendant(
           of: scope,
           matching: find.byType(NowPlayingLyricLine),
