@@ -169,4 +169,51 @@ void main() {
       );
     });
   });
+
+  group('artist icon flight in StripText', () {
+    for (final (t, indent, opacity) in [
+      (0.0, KIconSize.xs + KSpace.x1, 1.0),
+      (0.5, (KIconSize.xs + KSpace.x1) / 2, 0.5),
+      (1.0, 0.0, 0.0),
+    ]) {
+      testWidgets('from Now Playing at t = $t: indent $indent, icon $opacity', (
+        tester,
+      ) async {
+        await stripStyles(tester, t);
+        final title = tester.getRect(find.text('T0'));
+        final artist = tester.getRect(find.text('Art'));
+        expect(artist.left - title.left, closeTo(indent, 0.5));
+        final icon = find.byIcon(KIcons.artists);
+        if (opacity == 0) {
+          expect(icon, findsNothing);
+        } else {
+          expect(icon, findsOneWidget);
+          expect(
+            tester
+                .widget<Opacity>(
+                  find.ancestor(of: icon, matching: find.byType(Opacity)).first,
+                )
+                .opacity,
+            closeTo(opacity, 0.01),
+          );
+        }
+      });
+    }
+
+    testWidgets('from mini player (artistIcon: false): no icon, no indent', (
+      tester,
+    ) async {
+      const noIconLook = FlightLook(
+        title: TextStyle(inherit: false, fontSize: 15, height: 1.35),
+        artist: TextStyle(inherit: false, fontSize: 13, height: 1.35),
+        coverRadius: KMediaCard.coverRadius,
+        artistIcon: false,
+      );
+      await stripStyles(tester, 0, look: noIconLook);
+      final title = tester.getRect(find.text('T0'));
+      final artist = tester.getRect(find.text('Art'));
+      expect(artist.left, closeTo(title.left, 0.5));
+      expect(find.byIcon(KIcons.artists), findsNothing);
+    });
+  });
 }

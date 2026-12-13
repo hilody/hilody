@@ -377,8 +377,8 @@ class _TitleRow extends StatelessWidget {
     final titleExtent = _lineExtent(scaler, titleStyle);
     final artistExtent = _lineExtent(scaler, artistStyle);
     final albumExtent = _lineExtent(scaler, albumStyle);
-    final a = artist;
-    final al = album;
+    final a = (artist?.isNotEmpty ?? false) ? artist : null;
+    final al = (album?.isNotEmpty ?? false) ? album : null;
     final textBlock = SizedBox(
       width: double.infinity,
       child: Align(
@@ -416,6 +416,7 @@ class _TitleRow extends StatelessWidget {
                             style: artistStyle,
                             height: artistExtent,
                             active: active,
+                            icon: KIcons.artists,
                           ),
                       ],
                     ),
@@ -431,6 +432,7 @@ class _TitleRow extends StatelessWidget {
                             style: albumStyle,
                             height: albumExtent,
                             active: active,
+                            icon: KIcons.album,
                           ),
                   ),
                 ],
@@ -485,28 +487,44 @@ class _TitleRow extends StatelessWidget {
 }
 
 /// One line of text in a box of exactly [height]; a long text scrolls while
-/// [active].
+/// [active]. An optional leading [icon] stays still while the text scrolls and
+/// is ignored by screen readers.
 class _OneLine extends StatelessWidget {
   const _OneLine({
     required this.text,
     required this.style,
     required this.height,
     required this.active,
+    this.icon,
   });
 
   final String text;
   final TextStyle? style;
   final double height;
   final bool active;
+  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: height,
-    child: Align(
+  Widget build(BuildContext context) {
+    final label = Align(
       alignment: AlignmentDirectional.centerStart,
       child: KMarqueeText(text, style: style, active: active),
-    ),
-  );
+    );
+    return SizedBox(
+      height: height,
+      child: icon == null
+          ? label
+          : Row(
+              children: [
+                ExcludeSemantics(
+                  child: Icon(icon, size: KIconSize.xs, color: style?.color),
+                ),
+                const SizedBox(width: KSpace.x1),
+                Expanded(child: label),
+              ],
+            ),
+    );
+  }
 }
 
 /// Tells its builder whether the enclosing route has finished its transition

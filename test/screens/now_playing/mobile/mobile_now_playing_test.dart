@@ -780,6 +780,49 @@ void main() {
       );
     }
 
+    testWidgets(
+      'artist and album lines show leading icons aligned in one column; '
+      'empty lines show none and icons stay still while text scrolls',
+      (tester) async {
+        final info = _SwitchableInfo()..shape = _full;
+        final host = await _open(tester, overrides: [info.override]);
+        await tester.pump(const Duration(milliseconds: 500));
+
+        final titleRect = tester.getRect(_labelOf(_longTitle));
+        final artistIcon = find.byIcon(KIcons.artists);
+        final albumIcon = find.byIcon(KIcons.album);
+        expect(artistIcon, findsOneWidget);
+        expect(albumIcon, findsOneWidget);
+        expect(tester.widget<Icon>(artistIcon).size, KIconSize.xs);
+        expect(tester.widget<Icon>(albumIcon).size, KIconSize.xs);
+
+        final artistTextRect = tester.getRect(_labelOf(_longArtist));
+        final albumTextRect = tester.getRect(_labelOf('A' * 200));
+        expect(
+          artistTextRect.left,
+          closeTo(titleRect.left + KIconSize.xs + KSpace.x1, 0.5),
+        );
+        expect(albumTextRect.left, closeTo(artistTextRect.left, 0.5));
+
+        // Icons sit outside the marquee loops so they stay still.
+        expect(
+          find.descendant(of: _loopOf(_longArtist), matching: artistIcon),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: _loopOf('A' * 200), matching: albumIcon),
+          findsNothing,
+        );
+
+        // Missing artist / album lines show no icons.
+        info.shape = _bare;
+        host.container.invalidate(trackInfoProvider);
+        await settleIo(tester);
+        expect(find.byIcon(KIcons.artists), findsNothing);
+        expect(find.byIcon(KIcons.album), findsNothing);
+      },
+    );
+
     testWidgets('the album hides and stops scrolling while the text flies', (
       tester,
     ) async {

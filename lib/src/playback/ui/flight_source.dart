@@ -13,6 +13,7 @@ class FlightLook {
     this.artist,
     required this.coverRadius,
     this.prominentNext = true,
+    this.artistIcon = true,
   });
 
   final TextStyle? title;
@@ -23,6 +24,11 @@ class FlightLook {
   /// Now Playing) rather than the quiet colour (the mini player), so the
   /// flying one starts from the same colour.
   final bool prominentNext;
+
+  /// Whether the surface draws a leading artist icon (Now Playing) rather than
+  /// plain artist text (the mini player), so the flying artist text starts
+  /// indented and the icon fades out on its way to the strip.
+  final bool artistIcon;
 }
 
 /// A surface the queue sheet flies from and back to: it owns a key per piece
