@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/gen/app_localizations.dart';
 import '../../playback/state/mini_player_flight.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
@@ -64,6 +65,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   final ValueNotifier<bool> _settled = ValueNotifier(true);
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _pageKey = GlobalKey();
+  final FocusScopeNode _panelFocusScope = FocusScopeNode(
+    debugLabel: 'MobilePlayerPanel',
+  );
 
   int _stage = 0;
   bool _settling = false;
@@ -72,6 +76,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   bool _wasCurrentRoute = true;
   bool _active = true;
   bool _resizeScheduled = false;
+  bool _wasSettledOpen = false;
+  bool _tookFocus = false;
+  FocusNode? _previousFocus;
   Size _lastSize = Size.zero;
 
   KPullScrollController? _pageScroll;
@@ -165,6 +172,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _animation.dispose();
     _pageScroll?.dispose();
     _pageFlight?.dispose();
+    _panelFocusScope.dispose();
     _up.dispose();
     _settled.dispose();
     final lyrics = _lyricsRoute;
@@ -191,6 +199,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
 
     if (nowUp != _up.value) {
       if (nowUp) {
+        _previousFocus ??= FocusManager.instance.primaryFocus;
         _pageScroll = KPullScrollController(debugLabel: 'nowPlayingPanel');
         _pageFlight = FlightSource();
       } else {
@@ -199,6 +208,17 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
         _pageScroll = null;
         _pageFlight?.dispose();
         _pageFlight = null;
+        final previous = _previousFocus;
+        final restore = _tookFocus;
+        _previousFocus = null;
+        _tookFocus = false;
+        if (restore && previous != null && previous.context != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !_up.value && previous.context != null) {
+              previous.requestFocus();
+            }
+          });
+        }
       }
       _up.value = nowUp;
       changed = true;
@@ -207,6 +227,19 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     if (nowSettled != _settled.value) {
       _settled.value = nowSettled;
       changed = true;
+    }
+
+    final nowSettledOpen = _stage == 1 && nowSettled;
+    if (nowSettledOpen != _wasSettledOpen) {
+      _wasSettledOpen = nowSettledOpen;
+      if (nowSettledOpen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _stage != 1 || !_settled.value) return;
+          if (ModalRoute.of(context)?.isCurrent == false) return;
+          _tookFocus = true;
+          _panelFocusScope.requestFocus();
+        });
+      }
     }
 
     _setFlightHidden(nowUp && !nowSettled);
@@ -442,20 +475,41 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                       radius: KRadius.floating,
                     ),
                     miniProgressHeight: MiniPlayer.height,
-                    child: RepaintBoundary(
-                      key: _pageKey,
-                      child: KPullScope(
-                        onStart: startDrag,
-                        child: PrimaryScrollController(
-                          controller: _pageScroll!,
-                          child: MobileNowPlaying(
-                            scrollController: _pageScroll,
-                            settled: _settled,
-                            panelProgress: _animation,
-                            flight: _pageFlight!,
-                            onClose: () => goTo(0),
-                            onQueue: _openQueue,
-                            onOpenLyrics: _openLyrics,
+                    child: ExcludeFocus(
+                      excluding: !covered,
+                      child: ExcludeSemantics(
+                        excluding: !covered,
+                        child: Semantics(
+                          scopesRoute: covered,
+                          namesRoute: covered,
+                          explicitChildNodes: true,
+                          label: covered
+                              ? AppLocalizations.of(context).playbackNowPlaying
+                              : null,
+                          onDismiss: covered ? () => goTo(_stage - 1) : null,
+                          child: KModalEscScope(
+                            onDismiss: () => goTo(_stage - 1),
+                            child: FocusScope(
+                              node: _panelFocusScope,
+                              child: RepaintBoundary(
+                                key: _pageKey,
+                                child: KPullScope(
+                                  onStart: startDrag,
+                                  child: PrimaryScrollController(
+                                    controller: _pageScroll!,
+                                    child: MobileNowPlaying(
+                                      scrollController: _pageScroll,
+                                      settled: _settled,
+                                      panelProgress: _animation,
+                                      flight: _pageFlight!,
+                                      onClose: () => goTo(0),
+                                      onQueue: _openQueue,
+                                      onOpenLyrics: _openLyrics,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
