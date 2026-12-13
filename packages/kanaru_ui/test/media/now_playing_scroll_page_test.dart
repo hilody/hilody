@@ -451,6 +451,19 @@ void main() {
       expect(budget(256), 192);
     });
 
+    testWidgets('a half dp cut keeps the line and the minimum cover', (
+      tester,
+    ) async {
+      // The 256-wide window caps the cover at 192. Only the last half dp
+      // of the buttons and the trailing air fall below the fold.
+      const height = 8 + 192 + 24 + 88 + 8 + 300 - .5;
+      await _pumpModes(tester, const Size(256, height), reserved: 300);
+      expect(find.text('line'), findsOneWidget);
+      expect(find.text('card'), findsNothing);
+      expect(tester.getSize(find.byKey(_coverKey)), const Size.square(192));
+      expect(_position(tester).maxScrollExtent, .5);
+    });
+
     test('air absorbs overflow until a whole dp of tiles is cut', () {
       for (final (overflow, side, air) in [
         (-1.0, 348, 16),

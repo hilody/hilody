@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart'
     show
         DragStartBehavior,
@@ -267,13 +269,18 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 class _HeaderPull extends VerticalDragGestureRecognizer {
   late ScrollPosition position;
 
+  // A bounce can leave a positive residue larger than Flutter's rounding error.
+  bool get _atTop =>
+      position.pixels <=
+      position.minScrollExtent + math.max(precisionErrorTolerance, 1e-7);
+
   @override
   bool isPointerAllowed(PointerEvent event) =>
-      position.pixels == 0 && super.isPointerAllowed(event);
+      _atTop && super.isPointerAllowed(event);
 
   @override
   bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) =>
-      position.pixels == 0 && super.isPointerPanZoomAllowed(event);
+      _atTop && super.isPointerPanZoomAllowed(event);
 }
 
 class _Padded extends StatelessWidget {

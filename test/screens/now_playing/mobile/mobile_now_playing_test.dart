@@ -436,6 +436,25 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  for (final offset in [-.5, .0000001]) {
+    testWidgets('a header pull closes while settling at offset $offset', (
+      tester,
+    ) async {
+      final host = await _open(tester);
+      await tester.pumpAndSettle();
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+          .position;
+      page.jumpTo(offset);
+      // Touch before the next frame of the bounce.
+      expect(page.pixels, offset);
+      await tester.dragFrom(_headerCentre(tester), const Offset(0, 150));
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(_location(host), '/');
+      await tester.pump(const Duration(seconds: 1));
+    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+  }
+
   testWidgets('a 121 px pull on the header closes, 119 px returns', (
     tester,
   ) async {

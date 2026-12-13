@@ -107,8 +107,8 @@ class NowPlayingScrollPage extends StatelessWidget {
     return side >= NowPlayingCoverBox.lineMinSide ? budget : null;
   }
 
-  /// Spend trailing air before scrolling. For a cut under one dp, give
-  /// up one whole dp of cover so the viewport has no fractional scroll.
+  /// For a cut under one dp, give up one dp of cover if possible.
+  /// At the minimum cover size, scroll only the cut after spending all air.
   static ({double side, double bottomAir}) layoutWithLine(
     double width,
     double budget,
@@ -117,6 +117,9 @@ class NowPlayingScrollPage extends StatelessWidget {
     var side = NowPlayingCoverBox.sideWithin(width, budget);
     var overflow = side - budget + _allowance(tail);
     if (overflow > air && overflow < air + 1) {
+      if (side - 1 < NowPlayingCoverBox.lineMinSide) {
+        return (side: side, bottomAir: 0);
+      }
       side--;
       overflow--;
     }
