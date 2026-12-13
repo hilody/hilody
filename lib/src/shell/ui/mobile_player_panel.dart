@@ -228,6 +228,10 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     if (nowSettled != _settled.value) {
       _settled.value = nowSettled;
       changed = true;
+      // The page is excluded from focus while it moves. Release focus here, in
+      // the frame the drag starts, so the focus change does not reach the
+      // page's focusables a frame later in the middle of the drag.
+      if (!nowSettled && _panelFocusScope.hasFocus) _panelFocusScope.unfocus();
     }
 
     final nowSettledOpen = _stage == 1 && nowSettled;
