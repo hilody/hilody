@@ -4843,7 +4843,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootAppearanceDesc.
   ///
   /// In en, this message translates to:
-  /// **'Theme, language, colors, text, seek bar'**
+  /// **'Theme, language, colors, text, seek bar, tabs'**
   String get settingsRootAppearanceDesc;
 
   /// No description provided for @settingsRootLibrary.
@@ -4855,7 +4855,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootLibraryDesc.
   ///
   /// In en, this message translates to:
-  /// **'Music folders, scan, tabs, artist split'**
+  /// **'Music folders, scan, artist split'**
   String get settingsRootLibraryDesc;
 
   /// No description provided for @settingsRootLibraryMissingPermission.

@@ -98,11 +98,9 @@ class StripText extends ConsumerWidget {
                   1 - t,
                 )?.copyWith(height: nowPlayingTitleLineHeight),
         ),
-        if (info?.artist != null)
-          Text(
-            info!.artist!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        if (info?.artist != null && info!.artist!.isNotEmpty)
+          _StripArtistLine(
+            artist: info.artist!,
             style:
                 (lookArtist != null
                         ? _lerpFrom(stripArtistStyle(text), lookArtist, 1 - t)
@@ -112,7 +110,62 @@ class StripText extends ConsumerWidget {
                             1 - t,
                           )?.copyWith(height: nowPlayingArtistLineHeight))
                     ?.copyWith(color: scheme.onSurfaceVariant),
+            iconColor: scheme.onSurfaceVariant,
+            t: t,
+            hasIcon: look?.artistIcon ?? true,
           ),
+      ],
+    );
+  }
+}
+
+/// Horizontal indent of the artist text on Now Playing: icon + gap.
+const double _artistIconIndent = KIconSize.xs + KSpace.x1;
+
+/// Artist line of [StripText]. When flying from Now Playing ([hasIcon]), the
+/// text starts indented by [_artistIconIndent] beside [KIcons.artists] and
+/// slides flush with the title as the icon fades out.
+class _StripArtistLine extends StatelessWidget {
+  const _StripArtistLine({
+    required this.artist,
+    required this.style,
+    required this.iconColor,
+    required this.t,
+    required this.hasIcon,
+  });
+
+  final String artist;
+  final TextStyle? style;
+  final Color iconColor;
+  final double t;
+  final bool hasIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      artist,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    if (!hasIcon) return text;
+    final progress = t.clamp(0.0, 1.0);
+    final iconOpacity = 1 - progress;
+    final indent = _artistIconIndent * (1 - progress);
+    return Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        if (iconOpacity > 0)
+          Opacity(
+            opacity: iconOpacity,
+            child: ExcludeSemantics(
+              child: Icon(KIcons.artists, size: KIconSize.xs, color: iconColor),
+            ),
+          ),
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: indent),
+          child: text,
+        ),
       ],
     );
   }

@@ -98,7 +98,7 @@ class ChatNoPluginGuide extends ConsumerWidget {
                   ),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
                           l10n.aiChatGuideCloudTitle,
@@ -112,15 +112,18 @@ class ChatNoPluginGuide extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: KSpace.x2),
-                        FilledButton.tonalIcon(
-                          onPressed: () => ref
-                              .read(chatHostProvider)
-                              .openSettings(aiPluginStoreLocation),
-                          icon: const Icon(
-                            KIcons.extension,
-                            size: KIconSize.sm,
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: FilledButton.tonalIcon(
+                            onPressed: () => ref
+                                .read(chatHostProvider)
+                                .openSettings(aiPluginStoreLocation),
+                            icon: const Icon(
+                              KIcons.extension,
+                              size: KIconSize.sm,
+                            ),
+                            label: Text(l10n.aiChatGuideCloudAction),
                           ),
-                          label: Text(l10n.aiChatGuideCloudAction),
                         ),
                       ],
                     ),

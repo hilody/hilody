@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/conversation/ai_conversation.dart';
+import '../state/chat_view/chat_view_state.dart';
 import '../state/chat_view/history_view.dart';
 import '../state/chat_view/time_format.dart';
 import 'composer/chat_plugin_icon.dart';
@@ -56,9 +57,11 @@ class HistoryRow extends ConsumerWidget {
     final id = conversation.id;
     final busy = ref.watch(chatHistoryActionsProvider).contains(id);
     final actions = ref.read(chatHistoryActionsProvider.notifier);
-    final name = conversation.title.trim().isEmpty
-        ? l10n.aiChatNewTitle
-        : conversation.title;
+    final pending = ref.watch(
+      pendingChatTitlesProvider.select((m) => m[id]?.title),
+    );
+    final storedTitle = pending ?? conversation.title;
+    final name = storedTitle.trim().isEmpty ? l10n.aiChatNewTitle : storedTitle;
     return Builder(
       builder: (rowContext) => SelectionRow(
         selected: current,
@@ -70,7 +73,7 @@ class HistoryRow extends ConsumerWidget {
         ),
         title: renaming
             ? _RenameField(
-                initial: conversation.title,
+                initial: storedTitle,
                 onDone: (text) {
                   if (text != null) {
                     unawaited(actions.rename(conversation, text));

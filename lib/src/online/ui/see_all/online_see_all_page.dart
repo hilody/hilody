@@ -111,8 +111,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
   /// creates one (a link must not start a plugin run), so without it the
   /// section is gone.
   SeeAllSection? _watchSearch(SearchKey search, int section) =>
-      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
-      ref.exists(onlineSourceSearchProvider(search))
+      ref.watch(onlineSourceSearchProvider(search).exists)
       ? ref.watch(
           onlineSourceSearchProvider(search)
               .select((s) => searchSeeAllSection(s, section)),

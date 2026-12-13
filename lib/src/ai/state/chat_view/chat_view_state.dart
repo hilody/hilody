@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../chat_conversation_providers.dart';
 import '../chat_messages_provider.dart';
 import '../chat_session.dart';
 import 'composer_draft.dart';
@@ -76,14 +77,23 @@ class ChatViewNotifier extends Notifier<ChatViewState> {
   Future<void> commitRename() async {
     final text = state.renameText.trim();
     final id = ref.read(chatSessionProvider).conversationId;
-    state = state.copyWith(renaming: false);
     if (text.isEmpty || id == null || text == state.renameOriginal.trim()) {
+      state = state.copyWith(renaming: false);
       return;
     }
+    final pending = ref.read(pendingChatTitlesProvider.notifier);
+    final seq = pending.set(id, text);
+    state = state.copyWith(renaming: false);
     try {
       await ref.read(chatSessionProvider.notifier).rename(id, text);
+      if (ref.mounted && ref.read(chatConversationProvider(id).exists)) {
+        ref.invalidate(chatConversationProvider(id));
+        await ref.read(chatConversationProvider(id).future);
+      }
     } on Object catch (e, s) {
       _log.warning('rename failed: ${e.runtimeType}', e, s);
+    } finally {
+      if (ref.mounted) pending.clear(id, seq);
     }
   }
 
@@ -107,6 +117,7 @@ class ChatViewNotifier extends Notifier<ChatViewState> {
   /// deleted; a failure is logged and gives false.
   Future<bool> deleteConversation(int id) async {
     state = state.copyWith(renaming: false);
+    ref.read(pendingChatTitlesProvider.notifier).drop(id);
     try {
       await ref.read(chatSessionProvider.notifier).delete(id);
       return true;
@@ -144,6 +155,42 @@ class ChatViewNotifier extends Notifier<ChatViewState> {
 final chatViewProvider = NotifierProvider<ChatViewNotifier, ChatViewState>(
   ChatViewNotifier.new,
 );
+
+/// Optimistic title entry while a rename is being written and reloaded.
+typedef PendingChatTitle = ({int seq, String title});
+
+/// Holds optimistic conversation titles keyed by conversation id until the
+/// store write and provider reload finish, so closing the rename field never
+/// flashes the old title. Each entry carries a monotonic sequence number so an
+/// older rename never clears a newer one.
+class PendingChatTitles extends Notifier<Map<int, PendingChatTitle>> {
+  int _nextSeq = 0;
+
+  @override
+  Map<int, PendingChatTitle> build() => const {};
+
+  int set(int id, String title) {
+    final seq = ++_nextSeq;
+    state = {...state, id: (seq: seq, title: title)};
+    return seq;
+  }
+
+  void clear(int id, int seq) {
+    final current = state[id];
+    if (current == null || current.seq != seq) return;
+    state = {...state}..remove(id);
+  }
+
+  void drop(int id) {
+    if (!state.containsKey(id)) return;
+    state = {...state}..remove(id);
+  }
+}
+
+final pendingChatTitlesProvider =
+    NotifierProvider<PendingChatTitles, Map<int, PendingChatTitle>>(
+      PendingChatTitles.new,
+    );
 
 /// Keeps the open conversation's messages loaded while the chat is off screen
 /// (the panel swapped to the queue, a hand-over), so coming back keeps the

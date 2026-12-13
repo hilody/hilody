@@ -99,28 +99,32 @@ void main() {
       expect(h.container.read(librarySelectionProvider).isEmpty, isTrue);
     });
 
-    testWidgets('a selection made elsewhere does not show on the card', (
+    testWidgets('an active selection shows on the card and hides the heart', (
       tester,
     ) async {
       final (h, _) = await _pump(tester, _local, selectable: false);
       h.container.read(librarySelectionProvider.notifier).toggle(TrackId(1));
       await tester.pump();
-      expect(_card(tester).selecting, isFalse);
-      expect(_card(tester).selected, isFalse);
-      // The heart stays: a tap on the corner never selects.
-      expect(find.byType(SongFavoriteButton), findsOneWidget);
+      expect(_card(tester).selecting, isTrue);
+      expect(_card(tester).selected, isTrue);
+      // The heart hides while selecting, so tapping the corner toggles too.
+      expect(find.byType(SongFavoriteButton), findsNothing);
     });
 
-    testWidgets('a tap plays, even with a selection active', (tester) async {
+    testWidgets('a tap toggles selection while a selection is active', (
+      tester,
+    ) async {
       final (h, playback) = await _pump(tester, _local, selectable: false);
       h.container.read(librarySelectionProvider.notifier).toggle(TrackId(99));
       await tester.pump();
       await tester.tap(find.text('So What'));
       await tester.pump();
-      expect(playback.calls.single, isA<PlayTracksCall>());
+      expect(playback.calls, isEmpty);
       expect(h.container.read(librarySelectionProvider).ids, [
         TrackId(99),
-      ], reason: 'the tap did not toggle');
+        TrackId(1),
+      ]);
+      expect(_card(tester).selected, isTrue);
     });
   });
 

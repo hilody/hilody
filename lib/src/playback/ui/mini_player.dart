@@ -109,6 +109,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       artist: KMediaCardMetrics.lineStyle(text),
       coverRadius: MiniPlayerBody.coverRadius,
       prominentNext: false,
+      artistIcon: false,
     );
     final l10n = AppLocalizations.of(context);
     return Semantics(

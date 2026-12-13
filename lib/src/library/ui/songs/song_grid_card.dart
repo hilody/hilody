@@ -46,9 +46,10 @@ String songCardDetail(TrackInfo info) {
 /// why instead of playing, as in the rows; the heart and the menu still work.
 /// Screen readers also hear which source an online song comes from.
 ///
-/// With [selectable] false (a shelf of the Home page) the card takes no part
-/// in selection: long press opens the song's menu, a tap always plays, and the
-/// library selection never shows on it.
+/// With [selectable] false (a shelf of the Home page) the card does not start
+/// a selection: long press opens the song's menu and Ctrl/Shift clicks play.
+/// When a library selection is already active, the card still reflects it and
+/// taps toggle the song in the selection.
 class SongGridCard extends ConsumerWidget {
   const SongGridCard({
     super.key,
@@ -68,18 +69,19 @@ class SongGridCard extends ConsumerWidget {
   /// The page the grid is on, so the song's menu never links back to it.
   final MenuOrigin origin;
 
-  /// Whether long press selects (the Songs grid). False: long press opens the
-  /// menu and the card never shows the library selection.
+  /// Whether long press or modifier clicks start a selection (the Songs grid).
+  /// False: long press opens the menu; an active library selection still shows
+  /// on the card and taps toggle it.
   final bool selectable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final current = ref.watch(isCurrentTrackProvider(info.id));
-    final selected = selectable && ref.watch(isSelectedProvider(info.id));
-    final selecting =
-        selectable &&
-        ref.watch(librarySelectionProvider.select((s) => !s.isEmpty));
+    final selected = ref.watch(isSelectedProvider(info.id));
+    final selecting = ref.watch(
+      librarySelectionProvider.select((s) => !s.isEmpty),
+    );
     final source = watchTrackSource(ref, info);
     final block = trackBlockOf(l10n, info, source);
     return KContextRegion(
@@ -136,9 +138,7 @@ class SongGridCard extends ConsumerWidget {
 
   void _menu(BuildContext context, WidgetRef ref, {required bool viaKeyboard}) {
     final selection = ref.read(librarySelectionProvider);
-    if (selectable &&
-        selection.set.contains(info.id) &&
-        selection.ids.length > 1) {
+    if (selection.set.contains(info.id) && selection.ids.length > 1) {
       unawaited(openSelectionMenu(context, viaKeyboard: viaKeyboard));
       return;
     }
@@ -150,10 +150,11 @@ class SongGridCard extends ConsumerWidget {
   /// Same rules as a song row's tap.
   void _tap(WidgetRef ref, BuildContext context, TrackBlock? block) {
     final selection = ref.read(librarySelectionProvider.notifier);
-    // Shift / Ctrl clicks and an active selection mean nothing on a card
-    // that takes no part in selection: a tap plays.
-    final click = selectable
-        ? songClick(selecting: !ref.read(librarySelectionProvider).isEmpty)
+    final selecting = !ref.read(librarySelectionProvider).isEmpty;
+    // Without [selectable], modifiers do not start a selection from a shelf
+    // card; once a selection is active, taps join it like every other card.
+    final click = selectable || selecting
+        ? songClick(selecting: selecting)
         : SongClick.play;
     switch (click) {
       case SongClick.range:

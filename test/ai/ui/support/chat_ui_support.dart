@@ -162,9 +162,16 @@ class FakeChatSession extends ChatSessionController {
     return true;
   }
 
+  /// When set, [rename] awaits this future before writing to the fake store
+  /// (lets tests inspect the frames while the write is still in flight, or
+  /// complete with an error to test rollback).
+  Completer<void>? renameGate;
+
   @override
   Future<void> rename(int id, String title) async {
     calls.add('rename $id $title');
+    final gate = renameGate;
+    if (gate != null) await gate.future;
     ref.read(fakeChatTitlesProvider.notifier).set(id, title);
   }
 

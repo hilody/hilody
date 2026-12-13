@@ -229,10 +229,16 @@ Future<void> _pickAndApply(
     String path,
     ScaffoldMessengerState Function() target,
   ) async {
-    final (done, message) = await apply(path, fromCatalog: fromCatalog);
-    if (done) changed.add(path);
-    if (message != null) showAppSnackBarOn(target(), message);
-    return done;
+    try {
+      final (done, message) = await apply(path, fromCatalog: fromCatalog);
+      if (done) changed.add(path);
+      if (message != null) showAppSnackBarOn(target(), message);
+      return done;
+    } on Object catch (e, st) {
+      _log.warning(logLabel, e, st);
+      showAppSnackBarOn(target(), l10n.scanSetupWriteFailed);
+      return false;
+    }
   }
 
   final List<String> paths;

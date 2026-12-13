@@ -78,7 +78,12 @@ class LyricsScreenRoute extends ModalRoute<void> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => LyricsScreen(route: this);
+  ) => KModalEscScope(
+    // Not dismissible by a tap outside, so the route's own dismiss action is
+    // off: Esc closes it through [closeLyricsScreen], keeping Now Playing open.
+    onDismiss: () => closeLyricsScreen(this),
+    child: LyricsScreen(route: this),
+  );
 
   @override
   Widget buildTransitions(

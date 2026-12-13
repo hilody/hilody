@@ -3717,14 +3717,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootAppearanceDesc =>
-      'Theme, language, colors, text, seek bar';
+      'Theme, language, colors, text, seek bar, tabs';
 
   @override
   String get settingsRootLibrary => 'Library';
 
   @override
-  String get settingsRootLibraryDesc =>
-      'Music folders, scan, tabs, artist split';
+  String get settingsRootLibraryDesc => 'Music folders, scan, artist split';
 
   @override
   String get settingsRootLibraryMissingPermission =>

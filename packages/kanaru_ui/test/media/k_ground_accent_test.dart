@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/media/colour_contrast.dart';
 import 'package:kanaru_ui/src/widgets/media/page_ground.dart';
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
@@ -78,25 +80,23 @@ void main() {
       ('pale', _pale),
       ('near black', _nearBlack),
     ]) {
-      testWidgets('$name palette settles on primary or onSurface '
+      testWidgets('$name palette keeps primary or a readable stepped primary '
           '(${brightness.name})', (tester) async {
         final probe = _Probe();
         await tester.pumpWidget(
           _page(probe, palette: palette, brightness: brightness),
         );
         await tester.pumpAndSettle();
-        // Primary is kept exactly when it reads on the base and on every
-        // stop as painted; otherwise the text falls back to onSurface.
         final paint = KPageGround.maybeOf(
           tester.element(find.byType(KGroundAccent)),
         )!;
         final base = paint.base.withValues(alpha: 1);
-        final readsEverywhere =
-            contrastRatio(scheme.primary, base) >= 4.5 &&
+        bool readsEverywhere(Color c) =>
+            contrastRatio(c, base) >= 4.5 &&
             paint.stops.every(
               (stop) =>
                   contrastRatio(
-                    scheme.primary,
+                    c,
                     Color.alphaBlend(
                       stop.withValues(alpha: stop.a * paint.strength),
                       base,
@@ -104,10 +104,26 @@ void main() {
                   ) >=
                   4.5,
             );
-        expect(
-          probe.accent,
-          readsEverywhere ? scheme.primary : scheme.onSurface,
+        final accent = probe.accent!;
+        expect(readsEverywhere(accent), isTrue);
+        final hct = Hct.fromInt(scheme.primary.toARGB32());
+        final tones = brightness == Brightness.light
+            ? const [30.0, 20.0]
+            : const [90.0];
+        final candidates = [
+          scheme.primary,
+          for (final tone in tones)
+            Color(Hct.from(hct.hue, hct.chroma, tone).toInt()),
+        ];
+        final expected = candidates.firstWhere(
+          readsEverywhere,
+          orElse: () => scheme.onSurface,
         );
+        expect(accent, expected);
+        if (!readsEverywhere(scheme.primary)) {
+          expect(accent, isNot(scheme.onSurface));
+          expect(Hct.fromInt(accent.toARGB32()).hue, closeTo(hct.hue, 1.0));
+        }
       });
     }
   }
@@ -172,6 +188,41 @@ void main() {
       await tester.pumpWidget(
         under(paintOf(scheme.primary, strength: 1), probe),
       );
+      expect(probe.accent, scheme.onSurface);
+    });
+
+    testWidgets('steps primary through T30 then T20 before onSurface', (
+      tester,
+    ) async {
+      final scheme = _scheme(Brightness.light);
+      final hct = Hct.fromInt(scheme.primary.toARGB32());
+      final t30 = Color(Hct.from(hct.hue, hct.chroma, 30).toInt());
+      final t20 = Color(Hct.from(hct.hue, hct.chroma, 20).toInt());
+      // T80 stop: primary (T40) < 4.5:1, T30 >= 4.5:1.
+      final midLight = Color(Hct.from(0, 0, 80).toInt());
+      // T68 stop: T30 < 4.5:1, T20 >= 4.5:1.
+      final midDark = Color(Hct.from(0, 0, 68).toInt());
+      final probe = _Probe();
+      final paint = paintOf(midLight, strength: 1);
+      await tester.pumpWidget(under(paint, probe));
+      expect(probe.accent, t30);
+
+      paint.update(
+        base: paint.base,
+        stops: [midDark],
+        strength: 1,
+        drawn: true,
+      );
+      await tester.pump();
+      expect(probe.accent, t20);
+
+      paint.update(
+        base: paint.base,
+        stops: [scheme.primary],
+        strength: 1,
+        drawn: true,
+      );
+      await tester.pump();
       expect(probe.accent, scheme.onSurface);
     });
 

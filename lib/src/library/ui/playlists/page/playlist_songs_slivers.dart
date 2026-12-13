@@ -27,7 +27,7 @@ import 'playlist_page_states.dart';
 import 'playlist_play_gate.dart';
 import 'playlist_row_actions.dart';
 import 'playlist_rows_sliver.dart';
-import 'playlist_select_all_claim.dart';
+import '../../selection/select_all_claim.dart';
 import 'playlist_shown_entries.dart';
 import 'playlist_sort_actions.dart';
 import 'playlist_type_ahead.dart';

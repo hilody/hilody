@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/domain/home/home_limits.dart';
+import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/state/favorites_providers.dart';
 import 'package:kanaru/src/library/state/home/home_see_all_list.dart';
 import 'package:kanaru/src/library/state/home/home_store_provider.dart';
@@ -279,6 +281,32 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final host = await _pump(tester, store);
     expect(tester.takeException(), isNull);
+    await _end(tester, host);
+  });
+
+  testWidgets('registers its ids for Ctrl+A and clears them on leave', (
+    tester,
+  ) async {
+    store.memories = FakeHomeStore.ids(1, 100);
+    final host = await _pump(tester, store);
+    expect(host.container.read(activeTrackListProvider), hasLength(100));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(host.container.read(librarySelectionProvider).ids, hasLength(100));
+
+    // Covering the page clears the active list; returning restores it.
+    final nav = Navigator.of(tester.element(find.byType(HomeMemoriesPage)));
+    nav.push<void>(MaterialPageRoute(builder: (_) => const SizedBox()));
+    await tester.pumpAndSettle();
+    expect(host.container.read(activeTrackListProvider), isNull);
+
+    nav.pop();
+    await tester.pumpAndSettle();
+    expect(host.container.read(activeTrackListProvider), hasLength(100));
     await _end(tester, host);
   });
 }

@@ -113,6 +113,13 @@ void main() {
     expect(card.top - body.bottom, greaterThanOrEqualTo(KSpace.x4));
     expect(cardTitle.top, greaterThan(card.top));
     expect(title.top, greaterThan(0));
+    final action = tester.getRect(
+      find.ancestor(
+        of: find.text(l10n.aiChatGuideCloudAction),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(action.right, closeTo(card.right - 14, 1));
   });
 
   testWidgets('greeting chips are pinned to the bottom, header clear of them', (

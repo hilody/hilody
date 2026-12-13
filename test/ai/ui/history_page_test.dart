@@ -401,6 +401,31 @@ void main() {
       expect(_renameField, findsNothing);
       expect(setup.session.calls, isNot(contains('open 2')));
     });
+
+    testWidgets('row shows the new name immediately while rename is in flight, '
+        'and reverts on failure', (tester) async {
+      final setup = await _pump(
+        tester,
+        conversations: [historyConversation(2, 'Old name', at: _daysAgo(1))],
+      );
+      final gate = Completer<void>();
+      setup.session.renameGate = gate;
+
+      await _rowMenu(tester, 'Old name', 'Rename');
+      await tester.enterText(_renameField, 'New name');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      // Single pump: rename() has NOT finished yet.
+      await tester.pump();
+      expect(_renameField, findsNothing);
+      expect(find.text('New name'), findsOneWidget);
+      expect(find.text('Old name'), findsNothing);
+
+      // Failing the write reverts back to the stored title.
+      gate.completeError(StateError('db'));
+      await tester.pumpAndSettle();
+      expect(find.text('Old name'), findsOneWidget);
+      expect(find.text('New name'), findsNothing);
+    });
   });
 
   group('delete', () {
