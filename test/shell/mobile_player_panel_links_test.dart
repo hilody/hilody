@@ -11,10 +11,13 @@ import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
 import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
+import 'package:kanaru/src/shell/ui/app_shell.dart';
 import 'package:kanaru/src/shell/ui/chat_host_shell.dart';
+import 'package:kanaru/src/shell/ui/desktop_now_playing_overlay.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -354,4 +357,88 @@ void main() {
       expect(find.text('plugin demo'), findsOneWidget);
     },
   );
+
+  group('lyrics with the player panel', () {
+    testWidgets(
+      'following a lyrics link to Settings closes lyrics and panel and shows Settings',
+      (tester) async {
+        final host = await _pumpLinksHost(tester);
+        await openNowPlaying(tester);
+
+        tester
+            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+            .onOpenLyrics!();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(LyricsScreen), findsOneWidget);
+
+        // Mirrors the five lyrics links (close panel, then go to Settings).
+        host.container.read(nowPlayingPanelProvider.notifier).close();
+        host.router!.go('/settings');
+        await tester.pump();
+        await settlePanel(tester);
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(LyricsScreen), findsNothing);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+        expect(panelState(tester).stage, 0);
+        expect(_location(host), '/settings');
+        expect(find.text('settings page'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'widening from 800 to 1280 with lyrics open removes lyrics and shows the desktop overlay',
+      (tester) async {
+        final routes = <RouteBase>[
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, shell) =>
+                AppShell(navigationShell: shell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/home',
+                    builder: (_, _) => const Center(child: Text('home page')),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ];
+
+        final host = await pumpWithPlayer(
+          tester,
+          const SizedBox(),
+          routes: routes,
+          size: const Size(800, 900),
+          overrides: [
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+          ],
+        );
+        host.router!.go('/home');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await settleIo(tester);
+
+        await openNowPlaying(tester);
+        tester
+            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+            .onOpenLyrics!();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(LyricsScreen), findsOneWidget);
+
+        tester.view.physicalSize = const Size(1280, 900);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        await settleIo(tester);
+
+        expect(find.byType(LyricsScreen), findsNothing);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+        expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
+        expect(find.byType(DesktopNowPlayingOverlay), findsOneWidget);
+      },
+    );
+  });
 }
