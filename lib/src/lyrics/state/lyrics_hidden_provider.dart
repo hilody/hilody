@@ -23,13 +23,14 @@ class LyricsHiddenNotifier extends Notifier<HiddenLyricsEntry?> {
   @override
   HiddenLyricsEntry? build() => null;
 
-  void hide(PlayingLyrics playing) {
+  bool hide(PlayingLyrics playing) {
     final entryId = playing.entryId;
     final trackId = playing.trackId;
-    if (entryId == null || trackId == null) return;
+    if (entryId == null || trackId == null) return false;
     state = (entryId: entryId, trackId: trackId);
     _playing ??= ref.listen(playingLyricsProvider, (_, next) => _update(next));
     _update(ref.read(playingLyricsProvider));
+    return state != null;
   }
 
   void _update(PlayingLyrics next) {

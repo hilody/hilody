@@ -199,7 +199,7 @@ class LyricStateRow extends ConsumerWidget {
         icon: KIcons.eyeOff,
         onPressed: () {
           final hidden = ref.read(lyricsHiddenProvider.notifier);
-          hidden.hide(playing);
+          if (!hidden.hide(playing)) return;
           showAppSnackBar(
             context,
             l10n.lyricsHiddenNotice,

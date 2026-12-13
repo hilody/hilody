@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -7,11 +9,13 @@ import 'package:kanaru/src/extension/state/extension_registry.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
@@ -255,6 +259,26 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Hide without a queue entry leaves lyrics visible and shows no notice',
+    (tester) async {
+      final host = await _open(
+        tester,
+        overrides: [
+          playingLyricsProvider.overrideWithValue(
+            const PlayingLyrics(trackId: TrackId(1), lyrics: LyricsOff(null)),
+          ),
+        ],
+      );
+      await tester.tap(find.text('Hide'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(host.container.read(lyricsHiddenProvider), isNull);
+      expect(find.text('Hide'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    },
+  );
+
   for (final hold in [true, false]) {
     testWidgets(
       'reopening waits for the ${hold ? "pointer release" : "Next double tap window"}',
@@ -268,8 +292,27 @@ void main() {
         final finger = hold
             ? await tester.startGesture(const Offset(10, 300))
             : null;
-        if (!hold) tester.widget<NextButton>(next).onSkip!();
-        await host.run(tester, () async => host.h.c.next());
+        final before = host.container.read(playingLyricsProvider).entryId;
+        expect(before, isNotNull);
+        // Queue writes need real I/O, but pump must control the double-tap
+        // window so we can check the last millisecond before it expires.
+        final clock = Zone.current;
+        await host.run(
+          tester,
+          () => runZoned(
+            () => tester.tap(byIconButton('Next')),
+            zoneSpecification: ZoneSpecification(
+              createTimer: (self, parent, zone, duration, callback) =>
+                  duration == kDoubleTapTimeout
+                  ? clock.createTimer(duration, callback)
+                  : parent.createTimer(zone, duration, callback),
+            ),
+          ),
+        );
+        await pumpUntil(tester, () {
+          final current = host.container.read(playingLyricsProvider).entryId;
+          return current != null && current != before;
+        }, what: 'Next loads a different queue entry');
         await settleIo(tester);
         await tester.pump(
           hold
