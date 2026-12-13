@@ -91,6 +91,7 @@ Future<void> settlePanel(WidgetTester tester, {int maxFrames = 60}) async {
     if (panelState(tester).settled.value) break;
   }
   await tester.pump(const Duration(milliseconds: 16));
+  await tester.pump(const Duration(milliseconds: 1));
 }
 
 /// Taps the mini player card and settles the panel to Now Playing (stage 1).

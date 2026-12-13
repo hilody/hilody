@@ -167,16 +167,28 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
 
   Rect? _collapsedRect() {
     final cardCtx = widget.cardKey.currentContext;
-    final stackObj = _stackKey.currentContext?.findRenderObject();
-    if (cardCtx == null || stackObj is! RenderBox || !stackObj.attached) {
+    final stackCtx = _stackKey.currentContext;
+    if (cardCtx == null ||
+        !cardCtx.mounted ||
+        stackCtx == null ||
+        !stackCtx.mounted) {
       return null;
     }
-    final cardObj = cardCtx.findRenderObject();
-    if (cardObj is! RenderBox || !cardObj.attached || !cardObj.hasSize) {
+    try {
+      final stackObj = stackCtx.findRenderObject();
+      final cardObj = cardCtx.findRenderObject();
+      if (stackObj is! RenderBox ||
+          !stackObj.attached ||
+          cardObj is! RenderBox ||
+          !cardObj.attached ||
+          !cardObj.hasSize) {
+        return null;
+      }
+      return cardObj.localToGlobal(Offset.zero, ancestor: stackObj) &
+          cardObj.size;
+    } on Object {
       return null;
     }
-    return cardObj.localToGlobal(Offset.zero, ancestor: stackObj) &
-        cardObj.size;
   }
 
   KPanelGeometry _geometry() => KPanelGeometry(
