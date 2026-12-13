@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,10 +8,11 @@ import '../../state/chat_providers.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_view.dart';
 
-/// "200K", "1M", "32K": a context size in tokens, short.
-String contextSizeText(int tokens) {
-  String trim(double v) =>
-      v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
+/// "200K", "1M", "1.5M" ("1,5M" in Vietnamese): a context size in tokens, short.
+String contextSizeText(int tokens, [String locale = 'en']) {
+  String trim(double v) => v == v.roundToDouble()
+      ? v.round().toString()
+      : NumberFormat('0.0', locale).format(v);
   if (tokens >= 1000000) return '${trim(tokens / 1000000)}M';
   if (tokens >= 1000) return '${trim(tokens / 1000)}K';
   return '$tokens';
@@ -38,7 +40,7 @@ Widget modelTags(AppLocalizations l10n, ChatModelOption model) {
       cap(l10n.aiChatCapVision, KIcons.image, caps.vision),
       cap(l10n.aiChatCapTools, KIcons.advanced, caps.tools),
       KChip.tag(
-        label: Text(contextSizeText(caps.context)),
+        label: Text(contextSizeText(caps.context, l10n.localeName)),
         tone: KTagTone.muted,
       ),
       if (model.isCustom)

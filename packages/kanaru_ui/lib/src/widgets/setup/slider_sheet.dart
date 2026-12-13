@@ -253,7 +253,10 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
       children: [
         Text(
           spec.liveLabel(spec.stops[_index]),
-          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
         KSlider(
           autofocus: widget.autofocus,

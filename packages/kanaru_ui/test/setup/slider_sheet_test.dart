@@ -57,6 +57,10 @@ void main() {
     expect(find.text('Bỏ qua tệp nhỏ hơn'), findsOneWidget);
     expect(find.text('Tệp nhỏ hơn mức này không được quét.'), findsOneWidget);
     expect(find.text('200 KB'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('200 KB')).style?.fontFeatures,
+      contains(const FontFeature.tabularFigures()),
+    );
     expect(find.text('10 MB'), findsOneWidget);
     expect(bySliderValue('200 KB'), findsOneWidget);
     expect(tester.widget<Slider>(find.byType(Slider)).divisions, 6);

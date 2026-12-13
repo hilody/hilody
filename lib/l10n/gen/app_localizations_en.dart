@@ -3108,17 +3108,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistPickerAdd => 'Add';
 
   @override
-  String playlistPickerAddMany(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count playlists',
-      one: '1 playlist',
-    );
-    return 'Add to $_temp0';
-  }
-
-  @override
   String get playlistAlreadyTitle => 'Already in the playlist';
 
   @override

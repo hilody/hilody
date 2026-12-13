@@ -264,9 +264,10 @@ void main() {
     await tester.tap(find.text(c.l10n.playlistPickerNewConfirm));
     await tester.pumpAndSettle();
     expect(c.pendingNames.keys.toList(), [pendingKey(1), pendingKey(2)]);
-    expect(find.text('Add to 2 playlists'), findsOneWidget);
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
 
-    await tester.tap(find.text('Add to 2 playlists'));
+    await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(await opened.result, {pendingKey(1), pendingKey(2)});
   });

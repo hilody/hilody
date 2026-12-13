@@ -263,6 +263,7 @@ class SeekBarPluginSheet extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.x2),
       child: KSwitchRow(
+        horizontalPadding: 0,
         title: Text(l10n.settingsSeekBarFallbackSwitch),
         subtitle: Text(
           holder

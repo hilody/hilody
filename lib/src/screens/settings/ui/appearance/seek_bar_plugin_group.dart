@@ -187,7 +187,7 @@ class SeekBarPluginGroup extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.all(KSpace.x4),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               l10n.settingsSeekBarPluginEmpty,
@@ -196,11 +196,14 @@ class SeekBarPluginGroup extends ConsumerWidget {
               ),
             ),
             const KGap(KSpace.x3),
-            KModalButton(
-              label: l10n.settingsSeekBarOpenStore,
-              emphasis: KModalEmphasis.tonal,
-              onPressed: () =>
-                  context.push(PluginPaths.storeForKind('seekbar')),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: KModalButton(
+                label: l10n.settingsSeekBarOpenStore,
+                emphasis: KModalEmphasis.tonal,
+                onPressed: () =>
+                    context.push(PluginPaths.storeForKind('seekbar')),
+              ),
             ),
           ],
         ),

@@ -322,14 +322,6 @@
     }
   },
   "playlistPickerAdd": "Add",
-  "playlistPickerAddMany": "Add to {count, plural, =1{1 playlist} other{{count} playlists}}",
-  "@playlistPickerAddMany": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "playlistAlreadyTitle": "Already in the playlist",
   "playlistAlreadySkip": "Only add new songs",
   "playlistAlreadySkipHint": "Songs already there stay as they are",

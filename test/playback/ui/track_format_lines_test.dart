@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
+import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/playback/ui/track_format_lines.dart';
 
 void main() {
@@ -32,6 +33,13 @@ void main() {
     expect(lines(f: 'FLAC', r: 96000).first, 'FLAC · 96 kHz');
     expect(khzText(44100), '44.1');
     expect(khzText(88200), '88.2');
+    expect(khzText(44100, 'vi'), '44,1');
+    expect(khzText(48000, 'vi'), '48');
+    expect(
+      trackFormatLines(AppLocalizationsVi(), format: 'FLAC', sampleRate: 44100)
+          .first,
+      'FLAC · 44,1 kHz',
+    );
   });
 
   test('no bitrate: duplicates are removed', () {

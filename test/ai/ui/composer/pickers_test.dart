@@ -4,6 +4,8 @@ import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
 import 'package:kanaru/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:kanaru/src/ai/ui/auto_mode_confirm.dart';
 import 'package:kanaru/src/ai/ui/chat_auto_confirm_provider.dart';
+import 'package:kanaru/src/ai/ui/composer/model_picker.dart'
+    show contextSizeText;
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KChip, SelectionRow;
 import 'package:material_ui/material_ui.dart';
@@ -236,5 +238,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('For this conversation only.'), findsOneWidget);
     });
+  });
+
+  test('contextSizeText uses the locale decimal separator', () {
+    expect(contextSizeText(1500000), '1.5M');
+    expect(contextSizeText(1500000, 'vi'), '1,5M');
+    expect(contextSizeText(1000000, 'vi'), '1M');
+    expect(contextSizeText(12500, 'vi'), '12,5K');
+    expect(contextSizeText(200000, 'vi'), '200K');
   });
 }

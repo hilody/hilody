@@ -23,10 +23,10 @@ void main() {
 
     test('steps inside the bounds without float noise', () {
       expect(spec.stepped('0.2', 1), '0.3');
-      expect(spec.stepped('0.9', 1), '1');
+      expect(spec.stepped('0.9', 1), '1.0');
       expect(spec.stepped('1', 1), isNull);
       expect(spec.stepped('0', -1), isNull);
-      expect(spec.stepped('5', -1), '1');
+      expect(spec.stepped('5', -1), '1.0');
     });
 
     test('text that is not a number jumps to a valid value', () {
@@ -36,13 +36,22 @@ void main() {
     });
 
     test('format is safe for huge, negative and whole values', () {
-      expect(spec.format(1e9 + 1), '1000000001');
+      expect(spec.format(1e9 + 1), '1000000001.0');
       expect(spec.format(1e300), isNotEmpty);
       expect(spec.format(-2.5), '-2.5');
-      expect(spec.format(-0.0), '0');
+      expect(spec.format(-0.0), '0.0');
       expect(spec.format(0.1 + 0.2), '0.3');
       expect(spec.format(double.infinity), 'Infinity');
       expect(spec.stepped('1e300', -1), isNotNull);
+      const quarter = KNumberSpec(
+        decreaseTooltip: '-',
+        increaseTooltip: '+',
+        onStepped: _ignore,
+        step: 0.25,
+      );
+      expect(quarter.format(0.5), '0.50');
+      expect(quarter.format(1), '1.00');
+      expect(quarter.format(0.75), '0.75');
       const big = KNumberSpec(
         decreaseTooltip: '-',
         increaseTooltip: '+',
@@ -99,6 +108,8 @@ void main() {
     final seen = <String>[];
     controller.text = '5';
     await tester.pumpWidget(number(onStepped: seen.add));
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.style?.fontFeatures, contains(const FontFeature.tabularFigures()));
     await tester.tap(byIconButton('Tăng'));
     await tester.pump();
     expect(controller.text, '6');

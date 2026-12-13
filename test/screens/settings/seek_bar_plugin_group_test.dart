@@ -5,6 +5,7 @@ import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import 'dart:ui' show Size;
@@ -55,7 +56,14 @@ void main() {
       expect(find.text('From plugins'), findsOneWidget);
       expect(find.text('No seek bar styles from plugins yet.'), findsOneWidget);
       expect(_cards(tester), hasLength(SeekBarStyle.values.length));
-      expect(find.text('Open the plugin store'), findsOneWidget);
+      final button = find.widgetWithText(KModalButton, 'Open the plugin store');
+      expect(button, findsOneWidget);
+      final groupRect = tester.getRect(find.byType(SeekBarPluginGroup));
+      final buttonRect = tester.getRect(button);
+      expect(
+        buttonRect.right,
+        moreOrLessEquals(groupRect.right - KSpace.x4, epsilon: 1),
+      );
     });
 
     testWidgets('one: a single card, no row to the full list', (tester) async {

@@ -72,15 +72,45 @@ class KNumberSpec {
     return format(next);
   }
 
-  /// [value] as field text: at most 10 decimals (no `0.30000000000000004`),
-  /// no trailing zeros, no decimal point when whole. Never throws: huge or
-  /// non-finite values use [double.toString].
-  String format(double value) {
+  /// Number of decimal places implied by [step] (0 for integer fields or a
+  /// whole step). Caps at 10 to stay free of float noise.
+  static int _decimalsFor({required bool integer, required double step}) {
+    if (integer || !step.isFinite || step.abs() >= 1e21) return 0;
+    final trimmed = step
+        .toStringAsFixed(10)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
+    final dot = trimmed.indexOf('.');
+    return dot < 0 ? 0 : trimmed.length - dot - 1;
+  }
+
+  /// Formats [value] as field text: at most 10 decimals (no float noise),
+  /// keeping at least the decimal places of [step] when [integer] is false so
+  /// stepping never shifts the text width. Never throws: huge or non-finite
+  /// values use [double.toString].
+  static String formatValue(
+    double value, {
+    bool integer = false,
+    double step = 1,
+  }) {
     if (!value.isFinite || value.abs() >= 1e21) return value.toString();
+    final minDecimals = _decimalsFor(integer: integer, step: step);
     var text = value.toStringAsFixed(10);
     if (text.contains('.')) {
       text = text.replaceFirst(RegExp(r'\.?0+$'), '');
     }
-    return text == '-0' || text.isEmpty ? '0' : text;
+    if (text == '-0' || text.isEmpty) text = '0';
+    if (minDecimals > 0) {
+      final dot = text.indexOf('.');
+      final have = dot < 0 ? 0 : text.length - dot - 1;
+      if (have < minDecimals) {
+        final pad = '0' * (minDecimals - have);
+        text = dot < 0 ? '$text.$pad' : '$text$pad';
+      }
+    }
+    return text;
   }
+
+  /// Formats [value] for this spec via [formatValue].
+  String format(double value) =>
+      formatValue(value, integer: integer, step: step);
 }
