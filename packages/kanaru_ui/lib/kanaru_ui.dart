@@ -116,4 +116,5 @@ export 'src/widgets/setup/k_dependent_rows.dart';
 export 'src/widgets/setup/k_reveal.dart';
 export 'src/widgets/setup/k_switch.dart';
 export 'src/widgets/setup/setup_widgets.dart';
+export 'src/widgets/player_panel/k_panel_geometry.dart';
 export 'src/widgets/pull/pull_widgets.dart';
