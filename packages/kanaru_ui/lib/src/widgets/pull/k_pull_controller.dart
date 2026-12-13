@@ -93,6 +93,10 @@ class KPullController {
     }
   }
 
+  /// Stops any active drag or settle animation.
+  ///
+  /// Because this calls [animation.stop], dispose this controller before
+  /// disposing [animation].
   void dispose() => interrupt();
 }
 

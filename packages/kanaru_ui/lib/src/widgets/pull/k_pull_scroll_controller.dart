@@ -43,6 +43,7 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
   bool _carried = false;
   bool _mayPull = false;
   bool _swallow = false;
+  bool _startedAboveTop = false;
   PointerDeviceKind? _kind;
 
   KPullScopeState? get _scope => KPullScope.maybeOf(context.storageContext);
@@ -60,6 +61,7 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
     _p = 0;
     _sum = 0;
     _carried = false;
+    _startedAboveTop = !atTop;
     _kind = kind;
     _swallow = scope != null && kind == PointerDeviceKind.mouse && !fits;
     _mayPull = scope != null && kind != PointerDeviceKind.trackpad && !_swallow;
@@ -109,7 +111,7 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
         final give = math.min(-rest, -_p);
         final moved = _pull!.update(give);
         _p += moved;
-        rest += give;
+        rest += moved;
       }
       if (rest < 0 && !fits) {
         super.applyUserOffset(rest);
@@ -126,7 +128,10 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
     if (_pull != null) {
       final pull = _pull!;
       final moved = _p != 0;
-      final speed = _kind == PointerDeviceKind.mouse ? 0.0 : velocity;
+      // Mouse drags and drags that started while scrolled settle by distance only.
+      final speed = _kind == PointerDeviceKind.mouse || _startedAboveTop
+          ? 0.0
+          : velocity;
       _pull = null;
       _p = 0;
       if (moved) {

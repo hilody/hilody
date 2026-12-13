@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -199,7 +200,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(starts, 0);
-    expect(c.offset, greaterThanOrEqualTo(0));
+    expect(c.offset, 0);
   }, variant: _platforms);
 
   testWidgets('(e) started at -0.5 or 1e-7 pulls immediately', (tester) async {
@@ -578,11 +579,18 @@ void main() {
   ) async {
     final c = KPullScrollController();
     addTearDown(c.dispose);
+    var overscrollTotal = 0.0;
     await tester.pumpWidget(
-      buildList(
-        controller: c,
-        contentHeight: 2000,
-        onStart: () => _FakeDrag(acceptUpdate: (_) => 0),
+      NotificationListener<OverscrollNotification>(
+        onNotification: (n) {
+          overscrollTotal += n.overscroll;
+          return false;
+        },
+        child: buildList(
+          controller: c,
+          contentHeight: 2000,
+          onStart: () => _FakeDrag(acceptUpdate: (_) => 0),
+        ),
       ),
     );
 
@@ -595,10 +603,86 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
 
-    // On iOS bouncing physics, unmoved delta bounces pixels negative; on
-    // Android clamping physics, pixels stay at 0. Either way no exception.
-    if (tester.platformDispatcher.views.isNotEmpty) {
-      expect(offsetDuringDrag, lessThanOrEqualTo(0));
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      expect(offsetDuringDrag, lessThan(0));
+    } else {
+      expect(offsetDuringDrag, 0);
+      expect(overscrollTotal, lessThan(0));
     }
   }, variant: _platforms);
+
+  testWidgets(
+    '(p) drag started scrolled and flung past top ends with velocity 0',
+    (tester) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      _FakeDrag? drag;
+      await tester.pumpWidget(
+        buildList(
+          controller: c,
+          contentHeight: 2000,
+          onStart: () => drag = _FakeDrag(),
+        ),
+      );
+      c.jumpTo(30);
+      await tester.pump();
+
+      final g = await tester.startGesture(const Offset(195, 200));
+      for (var i = 1; i <= 4; i++) {
+        await g.moveBy(
+          const Offset(0, 17.5),
+          timeStamp: Duration(milliseconds: i * 8),
+        );
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await g.up(timeStamp: const Duration(milliseconds: 36));
+      await tester.pump();
+
+      expect(c.offset, 0);
+      expect(drag, isNotNull);
+      expect(drag!.total, closeTo(-40, 1e-3));
+      expect(drag!.endCalls, 1);
+      expect(drag!.endVelocity, 0);
+    },
+    variant: _platforms,
+  );
+
+  testWidgets(
+    '(q) dead drag does not swallow upward movement back into the list',
+    (tester) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      _FakeDrag? drag;
+      await tester.pumpWidget(
+        buildList(
+          controller: c,
+          contentHeight: 2000,
+          onStart: () => drag = _FakeDrag(),
+        ),
+      );
+
+      final g = await tester.startGesture(const Offset(195, 300));
+      for (var i = 0; i < 4; i++) {
+        await g.moveBy(const Offset(0, 15));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(drag, isNotNull);
+      expect(drag!.total, closeTo(-60, 1e-3));
+
+      // Kill the drag (as Back or goTo does) while the finger is still down.
+      drag!.cancel();
+      expect(drag!.alive, isFalse);
+
+      // Moving back up must scroll the list instead of being swallowed.
+      for (var i = 0; i < 5; i++) {
+        await g.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(c.offset, closeTo(50, 1e-3));
+
+      await g.up();
+      await tester.pumpAndSettle();
+    },
+    variant: _platforms,
+  );
 }
