@@ -459,19 +459,16 @@ class _TitleRow extends StatelessWidget {
             ),
           ),
           if (trackId != null)
-            // Beside the artist and album lines, hidden with the text while
-            // the queue sheet flies it. It never sets the height.
-            Padding(
-              padding: EdgeInsets.only(top: titleExtent),
-              child: ValueListenableBuilder<bool>(
-                valueListenable: flight.hidden,
-                builder: (context, hidden, child) =>
-                    Opacity(opacity: hidden ? 0 : 1, child: child),
-                child: Align(
-                  child: FavoriteButton(
-                    trackId: trackId!,
-                    iconSize: KIconSize.lg,
-                  ),
+            // Centred vertically on the three-line block, hidden with the text
+            // while the queue sheet flies it. It never sets the height.
+            ValueListenableBuilder<bool>(
+              valueListenable: flight.hidden,
+              builder: (context, hidden, child) =>
+                  Opacity(opacity: hidden ? 0 : 1, child: child),
+              child: Align(
+                child: FavoriteButton(
+                  trackId: trackId!,
+                  iconSize: KIconSize.lg,
                 ),
               ),
             ),

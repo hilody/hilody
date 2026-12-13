@@ -755,17 +755,30 @@ void main() {
       expect(album.top, greaterThan(rect.bottom + 15));
     });
 
-    testWidgets('the heart sits beside the artist and album lines and never '
-        'sets the height', (tester) async {
-      final info = _SwitchableInfo()..shape = _full;
-      await _open(tester, overrides: [info.override]);
-      final title = tester.getRect(_labelOf(_longTitle));
-      final album = tester.getRect(_labelOf('A' * 200));
-      final heart = tester.getRect(find.byType(FavoriteButton));
-      expect(heart.center.dy, greaterThan(title.bottom));
-      expect(heart.center.dy, lessThan(album.bottom));
-      expect(heart.left, greaterThanOrEqualTo(album.right));
-    });
+    for (final (name, shape, scale, titleText) in [
+      ('all three lines', _full, 1.0, _longTitle),
+      ('without album', _artistOnly, 1.0, 'Song'),
+      ('text x2.0', _full, 2.0, _longTitle),
+    ]) {
+      testWidgets(
+        'the heart is centred on the title block and never sets the height '
+        '($name)',
+        (tester) async {
+          final info = _SwitchableInfo()..shape = shape;
+          await _open(tester, textScale: scale, overrides: [info.override]);
+          final block = tester.getRect(
+            find.ancestor(
+              of: _labelOf(titleText),
+              matching: find.byType(KPressDim),
+            ),
+          );
+          final heart = tester.getRect(find.byType(FavoriteButton));
+          expect(heart.center.dy, closeTo(block.center.dy, 0.5));
+          expect(heart.left, greaterThanOrEqualTo(block.right));
+          expect(heart.height, lessThanOrEqualTo(block.height));
+        },
+      );
+    }
 
     testWidgets('the album hides and stops scrolling while the text flies', (
       tester,
