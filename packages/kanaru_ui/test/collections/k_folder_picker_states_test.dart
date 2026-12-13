@@ -143,4 +143,10 @@ void main() {
     );
     expect(t.getSize(find.byType(KFolderPickerBody)).height, lessThan(400));
   });
+
+  testWidgets('a failed load sizes the body to its content', (t) async {
+    await pumpBody(t, FnSource((_) => throw StateError('boom')));
+    expect(find.text('Could not load folders'), findsOneWidget);
+    expect(t.getSize(find.byType(KFolderPickerBody)).height, lessThan(400));
+  });
 }
