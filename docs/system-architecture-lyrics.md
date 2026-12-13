@@ -321,14 +321,16 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
 - **`PlainLyricsView`**: the note "Lời thường, không có mốc thời gian: không tự cuộn." then a lazy `ListView.builder` (a blank line is
   a break); no highlight, no seek, no auto-scroll.
 - **Intro gap**: `withIntroGap` (`domain/lyrics_intro_gap.dart`, applied once in `trackLyricsProvider`) adds a gap line at 0 s to synced lyrics whose first line is sung and starts at `introGapThreshold` (5 s) or later, so it is the current line during the intro (tap seeks to 0). Plain lyrics, a first line that is already a gap and mid-song silences are untouched. Line indexes always refer to this shown list. The gap exists only in the shown lyrics (`trackLyricsProvider`): saving or editing lyrics later must read the raw lyrics, not the shown list.
-- **`LyricsStateView(lyrics, desktop, onOpenChoice, onFindOnline, onAddSource)`**: one `switch` over every `TrackLyrics` state, so a
+- **`LyricsStateView(lyrics, desktop, onOpenChoice, onFindOnline, onOpenSettings, onAddSource)`**: one `switch` over every `TrackLyrics` state, so a
   new state is a compile error. `KEmpty` (icon, title, sentence, tonal button; a button is drawn only when its callback is given).
   **Titles come from `lyricStateTitle` (`now_playing_lyric_state.dart`), the one source shared with Now Playing**, so a situation has the same name
   on every screen: "Chưa có lời trong máy" (none, automatic search off; button "Tìm thủ công…"), "Không có lời" (a song that cannot be searched,
   is not the playing one or has no local file: sentence only), "Đã tìm, không thấy lời" (not found; "Đã tìm ở N nguồn đang bật. M nguồn khác đang tắt." + "Tìm lời trực tuyến…";
   "Nguồn lời đang tắt" when every source is off), "Chưa cài nguồn lời trực tuyến" (no plugin; when the playing source answered "no lyrics" (`LyricsNoSource.missedAt`) the sentence names it:
   "<tên> (nguồn đang phát) không có lời cho bài này và chưa cài plugin lời nào." + "Cài plugin lời bài"), "Bài nhạc không lời" (instrumental; "Không phải? Tìm lời trực tuyến…"),
-  "Lỗi mạng khi tìm lời" / "Nguồn lời không trả lời" / "Nguồn lời cần cấu hình" (lookup failed: error icon, the reason and the retry time, `failedAreaMessage`),
+  "Lỗi mạng khi tìm lời" / "Nguồn lời không trả lời" / "Nguồn lời cần cấu hình" (lookup failed: `failedAreaMessage` keeps the network reason
+  and retry time, shows only a scheduled retry time for unanswered requests, and keeps the configuration explanation.
+  "Mở cài đặt" leaves Now Playing for Settings › Lyrics at the online sources when configuration is needed),
   "Nguồn lời đang bận" (paused: clock icon, until when), "Đã tắt lời cho bài này" (off; desktop or mobile sentence + "Lời cho bài này"). Searching is
   `LyricsSearchingView`: a `KEmpty` layout with a spinner in the icon slot (a still arc with animations off; `KEmpty` cannot hold a
   widget). `LyricsBody` wires `onFindOnline` to `openFindOnline` and `onAddSource` to `openLyricsPluginStore`.

@@ -67,15 +67,19 @@ String failReasonShort(AppLocalizations l10n, LookupFailReason reason) =>
       LookupFailReason.noAnswer => l10n.lyricsFailShortNoAnswer,
     };
 
-/// The sentence of the "Tìm lỗi" state: the reason, with the retry time when
-/// one is scheduled.
-String failedAreaMessage(
+/// A missing response is already explained by the title.
+String? failedAreaMessage(
   BuildContext context,
   LookupFailReason reason,
   int asked,
   DateTime? retryAt,
 ) {
   final l10n = AppLocalizations.of(context);
+  if (reason == LookupFailReason.noAnswer) {
+    return retryAt == null
+        ? null
+        : l10n.lyricsFailedRetryAt(timeOfDayText(retryAt));
+  }
   final why = failReasonLong(l10n, reason, asked);
   return retryAt == null
       ? l10n.lyricsFailedMessage(why)

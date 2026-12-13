@@ -8,6 +8,7 @@ import '../domain/lyrics_status.dart';
 import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
 import 'lyrics_state_view.dart';
+import 'now_playing_lyric_tap.dart';
 import 'online/open_lyrics_plugin_store.dart';
 import 'online/open_online_targets.dart';
 import 'plain_lyrics_view.dart';
@@ -63,6 +64,7 @@ class LyricsBody extends ConsumerWidget {
         lyrics: state,
         desktop: desktop,
         onOpenChoice: onOpenChoice,
+        onOpenSettings: () => openLyricsSourcesSettings(context, ref),
         onFindOnline: trackId == null
             ? null
             : () => openFindOnline(context, trackId),

@@ -99,7 +99,7 @@
   "lyricsSettingsSpeech": "Tạo lời từ âm thanh",
   "lyricsSettingsSpeechHint": "Plugin chuyển giọng nói thành chữ, dùng cho “Tạo lời từ âm thanh…” trong Lời cho bài này.",
   "lyricsSettingsFontSize": "Cỡ chữ lời",
-  "lyricsSettingsFontSizeCaption": "Áp cho màn lời, tab Lời bài và thẻ lời.",
+  "lyricsSettingsFontSizeCaption": "Áp cho màn lời, tab Lời bài và thẻ lời trên máy màn nhỏ.",
   "lyricsSettingsSizeSmall": "Nhỏ",
   "lyricsSettingsSizeMedium": "Vừa",
   "lyricsSettingsSizeLarge": "Lớn",
@@ -151,7 +151,7 @@
   },
   "lyricsSettingsTrTargetCaption": "Dùng cho những bài chưa chọn ngôn ngữ riêng.",
   "lyricsSettingsTrSize": "Cỡ chữ bản dịch",
-  "lyricsSettingsTrSizeCaption": "Dòng dịch dưới lời, hoặc dòng lời gốc nhỏ khi Thay dòng. Áp cho màn lời, tab Lời bài và thẻ lời.",
+  "lyricsSettingsTrSizeCaption": "Dòng dịch dưới lời, hoặc dòng lời gốc nhỏ khi Thay dòng. Áp cho màn lời, tab Lời bài, dòng lời dưới bìa và thẻ lời.",
   "lyricsSettingsTrServiceNeedsConfig": "Cần cấu hình: {fields}",
   "@lyricsSettingsTrServiceNeedsConfig": {
     "placeholders": {
@@ -208,6 +208,14 @@
   "@lyricsFailedMessage": {
     "placeholders": {
       "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsFailedRetryAt": "Tự thử lại lúc {time}.",
+  "@lyricsFailedRetryAt": {
+    "placeholders": {
+      "time": {
         "type": "String"
       }
     }

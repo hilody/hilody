@@ -30,7 +30,8 @@ void main() {
   final live = <(String, String?, String, String, String)>[
     (
       'Lyrics text size',
-      'Applies to the lyrics screen, the Lyrics tab and the lyrics card.',
+      'Applies to the lyrics screen, the Lyrics tab and the lyrics card '
+          'on small phones.',
       'Large',
       'lyrics.font_scale',
       'large',

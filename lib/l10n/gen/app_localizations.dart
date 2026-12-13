@@ -8689,7 +8689,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsFontSizeCaption.
   ///
   /// In en, this message translates to:
-  /// **'Applies to the lyrics screen, the Lyrics tab and the lyrics card.'**
+  /// **'Applies to the lyrics screen, the Lyrics tab and the lyrics card on small phones.'**
   String get lyricsSettingsFontSizeCaption;
 
   /// No description provided for @lyricsSettingsSizeSmall.
@@ -8959,7 +8959,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsTrSizeCaption.
   ///
   /// In en, this message translates to:
-  /// **'The translation line under the lyrics, or the small original line when the translation replaces it. Applies to the lyrics screen, the Lyrics tab and the lyrics card.'**
+  /// **'The translation line under the lyrics, or the small original line when the translation replaces it. Applies to the lyrics screen, the Lyrics tab, the line under the cover and the lyrics card.'**
   String get lyricsSettingsTrSizeCaption;
 
   /// No description provided for @lyricsSettingsTrServiceNeedsConfig.
@@ -9069,6 +9069,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{reason}.'**
   String lyricsFailedMessage(String reason);
+
+  /// No description provided for @lyricsFailedRetryAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Trying again at {time}.'**
+  String lyricsFailedRetryAt(String time);
 
   /// No description provided for @lyricsFailedMessageRetry.
   ///

@@ -5849,7 +5849,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsFontSizeCaption =>
-      'Áp cho màn lời, tab Lời bài và thẻ lời.';
+      'Áp cho màn lời, tab Lời bài và thẻ lời trên máy màn nhỏ.';
 
   @override
   String get lyricsSettingsSizeSmall => 'Nhỏ';
@@ -5996,7 +5996,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsTrSizeCaption =>
-      'Dòng dịch dưới lời, hoặc dòng lời gốc nhỏ khi Thay dòng. Áp cho màn lời, tab Lời bài và thẻ lời.';
+      'Dòng dịch dưới lời, hoặc dòng lời gốc nhỏ khi Thay dòng. Áp cho màn lời, tab Lời bài, dòng lời dưới bìa và thẻ lời.';
 
   @override
   String lyricsSettingsTrServiceNeedsConfig(String fields) {
@@ -6087,6 +6087,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String lyricsFailedMessage(String reason) {
     return '$reason.';
+  }
+
+  @override
+  String lyricsFailedRetryAt(String time) {
+    return 'Tự thử lại lúc $time.';
   }
 
   @override
