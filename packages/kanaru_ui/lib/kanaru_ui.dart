@@ -14,6 +14,7 @@ export 'src/tokens/k_font.dart';
 export 'src/tokens/k_icon_size.dart';
 export 'src/tokens/k_layout.dart';
 export 'src/tokens/k_motion.dart';
+export 'src/tokens/k_panel_feel.dart';
 export 'src/tokens/k_shape.dart';
 export 'src/tokens/k_space.dart';
 export 'src/widgets/anchored_panel_layout.dart' show KAnchorAlign;
