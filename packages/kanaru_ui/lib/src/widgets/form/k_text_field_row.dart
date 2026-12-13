@@ -182,7 +182,11 @@ class KTextFieldRow extends StatelessWidget {
           : TextInputAction.done,
       onSubmitted: onSubmitted,
       onChanged: onChanged,
-      style: theme.textTheme.bodyLarge,
+      style: spec == null
+          ? theme.textTheme.bodyLarge
+          : theme.textTheme.bodyLarge?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
       decoration: InputDecoration(
         labelText: text != null && !isRequired ? text : null,
         label: text != null && isRequired

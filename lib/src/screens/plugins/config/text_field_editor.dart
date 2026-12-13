@@ -78,8 +78,16 @@ class _TextFieldEditorState extends State<TextFieldEditor>
   /// What the box shows for [value]: the saved value, else the default.
   String _shown(Object? value) {
     final v = value ?? widget.field.defaultValue;
+    final f = widget.field;
+    final isNumeric =
+        f.format == InputFormat.number || f.format == InputFormat.integer;
     return switch (v) {
       null => '',
+      num() when isNumeric => KNumberSpec.formatValue(
+        v.toDouble(),
+        integer: f.format == InputFormat.integer,
+        step: (f.step ?? 1).toDouble(),
+      ),
       int() => '$v',
       num() => configNumberText(v),
       _ => '$v',

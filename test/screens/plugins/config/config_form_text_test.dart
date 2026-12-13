@@ -147,7 +147,7 @@ void main() {
       ) async {
         final h = ConfigHarness([_temperature, _retries]);
         await pumpConfigForm(tester, h, size: size);
-        expect(textIn(tester, 'Temperature'), '0.5');
+        expect(textIn(tester, 'Temperature'), '0.50');
         await typeAndLeave(tester, 'Temperature', '1e');
         expect(find.text('Enter a number'), findsOneWidget);
         await typeAndLeave(tester, 'Temperature', '2');
@@ -160,8 +160,8 @@ void main() {
         // Each tap on + saves at once.
         await tester.tap(byIconButton('Increase by 0.25'));
         await tester.pumpAndSettle();
-        expect(h.calls.last, 'set:temp=1');
-        expect(textIn(tester, 'Temperature'), '1');
+        expect(h.calls.last, 'set:temp=1.0');
+        expect(textIn(tester, 'Temperature'), '1.00');
         await tester.tap(byIconButton('Decrease by 0.25'));
         await tester.pumpAndSettle();
         expect(h.calls.last, 'set:temp=0.75');
