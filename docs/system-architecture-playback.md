@@ -1401,11 +1401,12 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
   with the panel open and no route. While the player has not answered yet it does not leave. The panel state lives in
   `playback/state/now_playing_panel.dart` so `screens/` can reach it.
 - `MobileNowPlaying` (`ui/mobile/`), from top to bottom:
-  - Header (`NowPlayingHeader`): 56 at every text size, two bare `onSurface` buttons `[⌄]` and `[⋮]`, no text. The whole middle is the
-    drag-to-close area (release past 120 dp closes, less springs back).
+  - Header (`NowPlayingHeader`): 56 at every text size, two bare `onSurface` buttons `[⌄]` and `[⋮]`, no text. It scrolls with the cover
+    on a single tinted background. A drag starting in the middle at offset zero pulls the page down (release past 120 dp
+    closes, less springs back). A drag starting while scrolled stays with the scroll view even after reaching the top.
   - Cover: the only flexible block. `NowPlayingScrollPage` (kanaru_ui) gives it what the viewport leaves after the fixed blocks, and
     `NowPlayingCoverBox.sideWithin` clamps that to 184..`min(420, width - 64)`, down to a whole dp; the page hands over `giveUp` = 44 (the
-    sound bar block of 64 less the old gap of 20), so the least cover is 140. With V the viewport height, B the title
+    sound bar block of 64 less the old gap of 20), so the least cover is 140. With V the viewport height less the 56 dp header, B the title
     block to the tiles with the sound bar in it (`reservedBelow`, 359.2 at 100 % text) and L the height of the lyric line (88 at 100 %):
     `withLine = V - 8 - 24 - L - 8 - B + 48`. Of the 56 dp tile row, at least 8 stay visible below the sound bar.
   - **Line or card.** If both the width cap and `withLine` reach 192, the sung line stands 24 under the cover and 8 above the title

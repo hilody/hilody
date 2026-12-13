@@ -99,7 +99,7 @@ void main() {
       find
           .descendant(
             of: find.byType(NowPlayingHeader),
-            matching: find.byType(GestureDetector),
+            matching: find.byType(RawGestureDetector),
           )
           .first,
     );
@@ -115,7 +115,7 @@ void main() {
     final header = find.byType(NowPlayingHeader);
     final pull = find.descendant(
       of: header,
-      matching: find.byType(GestureDetector),
+      matching: find.byType(RawGestureDetector),
     );
     expect(
       find.ancestor(

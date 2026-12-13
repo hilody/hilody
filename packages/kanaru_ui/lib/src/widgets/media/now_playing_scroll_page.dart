@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_space.dart';
 import 'now_playing_cover_box.dart';
 
-/// The scrolling body of the mobile Now Playing page: the cover on top, then
+/// The scrolling body of the mobile Now Playing page: the header, cover and
 /// the rest. The cover is the only flexible piece: it takes the height that
 /// the viewport leaves after the fixed blocks, between
 /// [NowPlayingCoverBox.minSide] (less what the page gives up) and its cap.
@@ -23,6 +23,7 @@ import 'now_playing_cover_box.dart';
 class NowPlayingScrollPage extends StatelessWidget {
   const NowPlayingScrollPage({
     super.key,
+    this.header,
     required this.reservedBelow,
     this.belowFoldTail = 0,
     required this.cover,
@@ -31,6 +32,10 @@ class NowPlayingScrollPage extends StatelessWidget {
     required this.below,
     required this.card,
   });
+
+  /// Scrolls above the cover. Its height still counts against the first
+  /// screen even after the header has scrolled out of view.
+  final PreferredSizeWidget? header;
 
   /// Height at the end of [below] allowed to cross the fold. Keep at least
   /// [foldPeek] visible so the user can discover the rest.
@@ -124,7 +129,8 @@ class NowPlayingScrollPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final height = box.maxHeight;
+      final headerHeight = header?.preferredSize.height ?? 0;
+      final height = box.maxHeight - headerHeight;
       final withLine = lineBudgetFor(
         height,
         reservedBelow,
@@ -144,6 +150,8 @@ class NowPlayingScrollPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Column(
               children: [
+                if (header != null)
+                  SizedBox(height: headerHeight, child: header),
                 const SizedBox(height: topGap),
                 cover(
                   context,

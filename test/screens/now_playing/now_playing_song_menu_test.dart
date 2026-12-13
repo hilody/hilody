@@ -50,6 +50,7 @@ final _routes = <RouteBase>[
 /// Mobile Now Playing over a playing, tagged song; [open] taps ⋮.
 Future<UiHost> _pump(
   WidgetTester tester, {
+  Size size = const Size(390, 900),
   bool tagged = true,
   bool open = true,
   bool inLibrary = true,
@@ -59,7 +60,7 @@ Future<UiHost> _pump(
     tester,
     const Text('home'),
     routes: _routes,
-    size: const Size(390, 900),
+    size: size,
     play: false,
     overrides: [
       extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
@@ -139,6 +140,24 @@ double _y(WidgetTester tester, String label) =>
     tester.getTopLeft(find.text(label)).dy;
 
 void main() {
+  testWidgets('More opens the song menu after scrolling back to the top', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(360, 780), open: false);
+    final more = byIconButton('More');
+    final page = Scrollable.of(tester.element(more)).position;
+    expect(page.maxScrollExtent, greaterThan(56));
+    page.jumpTo(page.maxScrollExtent);
+    await tester.pump();
+    expect(more.hitTestable(), findsNothing);
+    await tester.dragFrom(const Offset(180, 300), const Offset(0, 180));
+    await tester.pumpAndSettle();
+    expect(page.pixels, 0);
+    await _openMenu(tester);
+    expect(find.text('Lyrics source'), findsOneWidget);
+    await _finish(tester);
+  });
+
   testWidgets('groups follow the song menu: go to | sleep, lyrics, translate, '
       'effects | the rest; no Select, no queue footer', (tester) async {
     await _pump(tester);

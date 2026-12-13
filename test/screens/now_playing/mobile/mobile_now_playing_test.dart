@@ -376,6 +376,46 @@ void main() {
     );
   });
 
+  for (final (mode, size) in _modes) {
+    testWidgets('the header scrolls with the $mode and a drag back to the top '
+        'does not close the page', (tester) async {
+      final host = await _open(tester, size: size);
+      await tester.pumpAndSettle();
+      final header = find.byType(NowPlayingHeader);
+      final page = Scrollable.of(tester.element(header)).position;
+      final start = tester.getRect(header);
+      final cover = tester.getRect(find.byType(NowPlayingCoverBox));
+      expect(page.pixels, 0);
+      page.jumpTo(20);
+      await tester.pump();
+      expect(tester.getRect(header), start.translate(0, -20));
+      expect(
+        tester.getRect(find.byType(NowPlayingCoverBox)),
+        cover.translate(0, -20),
+      );
+
+      await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+      await tester.pumpAndSettle();
+      expect(page.pixels, greaterThan(20));
+      expect(tester.getRect(header), start.translate(0, -page.pixels));
+      page.jumpTo(20);
+      await tester.pump();
+
+      // Start on the visible part of the header. Even a long downward
+      // swipe belongs to the page until the finger is lifted.
+      await tester.dragFrom(_headerCentre(tester), const Offset(0, 180));
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      expect(page.pixels, 0);
+      expect(tester.getRect(header), start);
+      await tester.tap(byIconButton('Minimise'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(_location(host), '/');
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
   testWidgets('the chevron closes the page', (tester) async {
     final host = await _open(tester);
     await tester.tap(byIconButton('Minimise'));
@@ -1238,7 +1278,7 @@ void main() {
       final reserved =
           tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
           tester.getRect(find.text('T0')).top;
-      final budget = viewport - 8 - 24 - reserved - 16;
+      final budget = viewport - nowPlayingHeaderHeight - 8 - 24 - reserved - 16;
       final expected = budget.clamp(
         _smallestCover,
         NowPlayingCoverBox.sideFor(360),
