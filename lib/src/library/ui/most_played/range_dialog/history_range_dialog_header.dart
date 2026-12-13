@@ -178,21 +178,25 @@ class HistoryRangeFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = MaterialLocalizations.of(context);
-    // Wraps instead of overflowing at a large text scale.
-    return Wrap(
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: KSpace.x2,
-      children: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(loc.cancelButtonLabel),
-        ),
-        TextButton(
-          onPressed: onSave,
-          child: Text(AppLocalizations.of(context).historyRangeSave),
-        ),
-      ],
+    // Full width so WrapAlignment.end puts the buttons on the right even under
+    // a start-aligned Column; wraps instead of overflowing at a large text scale.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: KSpace.x2,
+        children: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(loc.cancelButtonLabel),
+          ),
+          TextButton(
+            onPressed: onSave,
+            child: Text(AppLocalizations.of(context).historyRangeSave),
+          ),
+        ],
+      ),
     );
   }
 }

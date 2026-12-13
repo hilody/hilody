@@ -555,4 +555,45 @@ void main() {
       handle.dispose();
     });
   });
+
+  group('footer alignment', () {
+    testWidgets('Cancel and Save sit on the right edge at 100 % text', (
+      tester,
+    ) async {
+      await _open(tester);
+      final footerRect = tester.getRect(find.byType(HistoryRangeFooter));
+      final pickerRect = tester.getRect(find.byType(HistoryRangePicker));
+      final cancelRect = tester.getRect(
+        find.widgetWithText(TextButton, 'Cancel'),
+      );
+      final saveRect = tester.getRect(find.widgetWithText(TextButton, 'Save'));
+      expect(footerRect.right, moreOrLessEquals(pickerRect.right - 16, epsilon: 1));
+      expect(saveRect.right, moreOrLessEquals(footerRect.right, epsilon: 1));
+      expect(cancelRect.right, lessThan(saveRect.left));
+      expect(cancelRect.left, greaterThan(footerRect.left));
+    });
+
+    testWidgets('Cancel and Save stay right-aligned at 200 % text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _open(tester, textScale: 2);
+      final footerRect = tester.getRect(find.byType(HistoryRangeFooter));
+      final cancelRect = tester.getRect(
+        find.widgetWithText(TextButton, 'Cancel'),
+      );
+      final saveRect = tester.getRect(find.widgetWithText(TextButton, 'Save'));
+      expect(saveRect.right, moreOrLessEquals(footerRect.right, epsilon: 1));
+      // If wrapped onto two lines, Cancel is also right-aligned; if on one line,
+      // Cancel sits just left of Save (still away from the left edge).
+      if (cancelRect.bottom <= saveRect.top + 1) {
+        expect(cancelRect.right, moreOrLessEquals(footerRect.right, epsilon: 1));
+      } else {
+        expect(cancelRect.right, lessThan(saveRect.left));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
