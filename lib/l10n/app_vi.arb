@@ -8,9 +8,7 @@
   "navOnline": "Trực tuyến",
   "navSettings": "Cài đặt",
   "emptyHome": "Chưa có gì ở đây. Nhạc của bạn sẽ hiện ở đây.",
-  "emptyPlaylists": "Chưa có playlist nào.",
   "emptySearch": "Tìm trong nhạc của bạn.",
-  "emptyOnline": "Chưa có nguồn trực tuyến nào.",
   "proBadge": "Pro",
   "tooltipToggleSidebar": "Hiện hoặc ẩn thanh bên",
   "tooltipBack": "Quay lại",
@@ -1360,14 +1358,6 @@
   },
   "libraryInfoFormat": "Định dạng",
   "libraryInfoBitrate": "Bitrate",
-  "libraryInfoBitrateValue": "{kbps} kbps",
-  "@libraryInfoBitrateValue": {
-    "placeholders": {
-      "kbps": {
-        "type": "int"
-      }
-    }
-  },
   "libraryInfoSampleRate": "Tần số lấy mẫu",
   "libraryInfoSampleRateValue": "{khz} kHz",
   "@libraryInfoSampleRateValue": {
@@ -1908,15 +1898,6 @@
       }
     }
   },
-  "playlistRemovedEntries": "Đã bỏ {count} bài",
-  "@playlistRemovedEntries": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistRemovedDuplicates": "Đã bỏ {count} bài trùng",
   "@playlistRemovedDuplicates": {
     "placeholders": {
@@ -1937,14 +1918,6 @@
   },
   "playlistClearedFavorites": "Đã bỏ hết khỏi Yêu thích",
   "playlistSaved": "Đã lưu playlist",
-  "playlistCreated": "Đã tạo {name}",
-  "@playlistCreated": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "playlistDuplicated": "Đã tạo “{name}”",
   "@playlistDuplicated": {
     "placeholders": {
@@ -2107,7 +2080,6 @@
     }
   },
   "playlistAddFailed": "Không thêm được vào playlist",
-  "playlistProSmartNote": "Smart playlist có trong bản Pro",
   "playlistM3uFileTypes": "Tệp playlist",
   "playlistM3uImported": "Đã nhập {count} bài vào {name}",
   "@playlistM3uImported": {
@@ -3464,7 +3436,6 @@
       }
     }
   },
-  "sleepTimerRunning": "Đang chạy",
   "sleepTimerRunningWith": "Đang chạy · {status}",
   "@sleepTimerRunningWith": {
     "placeholders": {
@@ -3999,7 +3970,6 @@
       }
     }
   },
-  "historyMostPlayedTopLabel": "Số bài hiển thị",
   "historyMostPlayedLimitCustom": "Tuỳ chọn…",
   "historyMostPlayedLimitHint": "Từ 1 đến 1000 bài",
   "historyMostPlayedLimitCustomValue": "Top {count} · từ 1 đến 1000 bài",
@@ -6741,7 +6711,6 @@
   "pluginsPkgCheckingSeekbar": "Kiểm plugin.json, tên tệp, ảnh",
   "pluginsPkgFactsHint": "Hilody tự tính từ gói; AI không sửa được.",
   "pluginsPkgFactsHintTooltip": "Giải thích về dữ kiện tĩnh",
-  "pluginsSkFactPackage": "Gói",
   "pluginsSkFactCode": "Mã",
   "pluginsSkFactBase": "Nền",
   "pluginsSkFactLicense": "Giấy phép",
@@ -6883,14 +6852,6 @@
   "@pluginsSkFactsSummary": {
     "placeholders": {
       "package": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkUseGone": "{name} không còn được cài",
-  "@pluginsSkUseGone": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -9127,8 +9088,6 @@
   "onlineTabsForwardTooltip": "Tab sau",
   "onlineTabsScrollBack": "Cuộn tab lùi",
   "onlineTabsScrollForward": "Cuộn tab tới",
-  "onlineShelfScrollBack": "Cuộn lùi",
-  "onlineShelfScrollForward": "Cuộn tới",
   "onlineKindRadio": "Radio",
   "onlineAddTo": "Thêm vào…",
   "onlineCopyLink": "Sao chép liên kết",

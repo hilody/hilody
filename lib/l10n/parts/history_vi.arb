@@ -274,7 +274,6 @@
       }
     }
   },
-  "historyMostPlayedTopLabel": "Số bài hiển thị",
   "historyMostPlayedLimitCustom": "Tuỳ chọn…",
   "historyMostPlayedLimitHint": "Từ 1 đến 1000 bài",
   "historyMostPlayedLimitCustomValue": "Top {count} · từ 1 đến 1000 bài",

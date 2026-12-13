@@ -87,7 +87,6 @@
       }
     }
   },
-  "sleepTimerRunning": "Đang chạy",
   "sleepTimerRunningWith": "Đang chạy · {status}",
   "@sleepTimerRunningWith": {
     "placeholders": {

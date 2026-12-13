@@ -24,10 +24,15 @@ final _okParts = {
 };
 
 void main() {
-  test('the committed arb files match the parts', () {
+  test('the committed arb files match the parts and have no unused keys', () {
     final out = StringBuffer();
     expect(
-      runMergeArb(Directory('lib/l10n'), check: true, out: out),
+      runMergeArb(
+        Directory('lib/l10n'),
+        check: true,
+        sourceDirs: defaultArbSourceDirs(Directory.current),
+        out: out,
+      ),
       0,
       reason: '$out',
     );
@@ -108,5 +113,50 @@ void main() {
   test('an unknown part file fails', () {
     final dir = _l10n({..._okParts, 'extra_en': '{}'});
     expect(() => mergeArbParts(dir), throwsA(isA<ArbMergeException>()));
+  });
+
+  test('--check fails when an ARB key is unused in sourceDirs', () {
+    final root = Directory.systemTemp.createTempSync('merge_arb_unused');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final l10n = Directory('${root.path}/lib/l10n')
+      ..createSync(recursive: true);
+    Directory('${l10n.path}/parts').createSync();
+    _okParts.forEach(
+      (name, body) =>
+          File('${l10n.path}/parts/$name.arb').writeAsStringSync(body),
+    );
+    expect(runMergeArb(l10n, check: false, out: StringBuffer()), 0);
+    // Generated file inside lib/l10n mentions both keys, but must be skipped.
+    File('${l10n.path}/gen.dart').writeAsStringSync('navHome scanExample');
+    // Only navHome is referenced by production code.
+    File('${root.path}/lib/app.dart')
+        .writeAsStringSync('final x = l10n.navHome;');
+
+    final out = StringBuffer();
+    expect(
+      runMergeArb(
+        l10n,
+        check: true,
+        sourceDirs: [Directory('${root.path}/lib')],
+        out: out,
+      ),
+      1,
+    );
+    expect(out.toString(), contains('unused ARB key'));
+    expect(out.toString(), contains('scanExample'));
+    expect(out.toString(), isNot(contains('navHome')));
+
+    // Referencing scanExample makes --check pass.
+    File('${root.path}/lib/app.dart')
+        .writeAsStringSync('final x = l10n.navHome + l10n.scanExample;');
+    expect(
+      runMergeArb(
+        l10n,
+        check: true,
+        sourceDirs: [Directory('${root.path}/lib')],
+        out: StringBuffer(),
+      ),
+      0,
+    );
   });
 }

@@ -140,23 +140,11 @@ abstract class AppLocalizations {
   /// **'Nothing here yet. Your music will show up here.'**
   String get emptyHome;
 
-  /// No description provided for @emptyPlaylists.
-  ///
-  /// In en, this message translates to:
-  /// **'No playlists yet.'**
-  String get emptyPlaylists;
-
   /// No description provided for @emptySearch.
   ///
   /// In en, this message translates to:
   /// **'Search your music.'**
   String get emptySearch;
-
-  /// No description provided for @emptyOnline.
-  ///
-  /// In en, this message translates to:
-  /// **'No online sources yet.'**
-  String get emptyOnline;
 
   /// No description provided for @proBadge.
   ///
@@ -2880,12 +2868,6 @@ abstract class AppLocalizations {
   /// **'Bitrate'**
   String get libraryInfoBitrate;
 
-  /// No description provided for @libraryInfoBitrateValue.
-  ///
-  /// In en, this message translates to:
-  /// **'{kbps} kbps'**
-  String libraryInfoBitrateValue(int kbps);
-
   /// No description provided for @libraryInfoSampleRate.
   ///
   /// In en, this message translates to:
@@ -3942,12 +3924,6 @@ abstract class AppLocalizations {
   /// **'Removed “{title}” from Favorites'**
   String playlistRemovedFavorite(String title);
 
-  /// No description provided for @playlistRemovedEntries.
-  ///
-  /// In en, this message translates to:
-  /// **'Removed {count, plural, =1{1 song} other{{count} songs}}'**
-  String playlistRemovedEntries(int count);
-
   /// No description provided for @playlistRemovedDuplicates.
   ///
   /// In en, this message translates to:
@@ -3971,12 +3947,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist saved'**
   String get playlistSaved;
-
-  /// No description provided for @playlistCreated.
-  ///
-  /// In en, this message translates to:
-  /// **'Created {name}'**
-  String playlistCreated(String name);
 
   /// No description provided for @playlistDuplicated.
   ///
@@ -4282,12 +4252,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t add to the playlist'**
   String get playlistAddFailed;
-
-  /// No description provided for @playlistProSmartNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Smart playlists are part of Pro'**
-  String get playlistProSmartNote;
 
   /// No description provided for @playlistM3uFileTypes.
   ///
@@ -7036,12 +7000,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 track left} other{{count} tracks left}} · {duration}'**
   String sleepTimerLeftTracksDuration(int count, String duration);
 
-  /// No description provided for @sleepTimerRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'Running'**
-  String get sleepTimerRunning;
-
   /// No description provided for @sleepTimerRunningWith.
   ///
   /// In en, this message translates to:
@@ -7929,12 +7887,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Top {count}'**
   String historyMostPlayedTop(int count);
-
-  /// No description provided for @historyMostPlayedTopLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Songs shown'**
-  String get historyMostPlayedTopLabel;
 
   /// No description provided for @historyMostPlayedLimitCustom.
   ///
@@ -13317,12 +13269,6 @@ abstract class AppLocalizations {
   /// **'About the static facts'**
   String get pluginsPkgFactsHintTooltip;
 
-  /// No description provided for @pluginsSkFactPackage.
-  ///
-  /// In en, this message translates to:
-  /// **'Package'**
-  String get pluginsSkFactPackage;
-
   /// No description provided for @pluginsSkFactCode.
   ///
   /// In en, this message translates to:
@@ -13556,12 +13502,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{package} · no flags'**
   String pluginsSkFactsSummary(String package);
-
-  /// No description provided for @pluginsSkUseGone.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is no longer installed'**
-  String pluginsSkUseGone(String name);
 
   /// No description provided for @pluginsSkUseFailed.
   ///
@@ -16880,18 +16820,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scroll tabs forward'**
   String get onlineTabsScrollForward;
-
-  /// No description provided for @onlineShelfScrollBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Scroll back'**
-  String get onlineShelfScrollBack;
-
-  /// No description provided for @onlineShelfScrollForward.
-  ///
-  /// In en, this message translates to:
-  /// **'Scroll forward'**
-  String get onlineShelfScrollForward;
 
   /// No description provided for @onlineKindRadio.
   ///

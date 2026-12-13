@@ -35,13 +35,10 @@ Future<void> walkTabMore(
   final shot = PgShots(tester, shell, b);
   final rig = await _open(tester, shell, b);
   expect(seeAllOf('Top Songs'), findsOneWidget);
-  expect(iconTip(l10n.onlineShelfScrollBack), findsNothing);
-  expect(iconTip(l10n.onlineShelfScrollForward), findsNothing);
   await shot('tab-sections');
   await scrollUntilFound(tester, find.text('Quick Picks'));
   expect(seeAllOf('Quick Picks'), findsNothing);
   expect(seeAllOf('Playlists For You'), findsOneWidget);
-  expect(iconTip(l10n.onlineShelfScrollForward), findsNothing);
   await shot('tab-sections-lower');
   await scrollToStart(tester);
 
@@ -138,7 +135,6 @@ Future<void> walkSearchMore(
   for (final t in const ['Songs', 'Artists']) {
     expect(seeAllOf(t), findsOneWidget);
   }
-  expect(iconTip(l10n.onlineShelfScrollForward), findsNothing);
   await shot('search-sections');
   await scrollUntilFound(tester, find.text('Playlists'));
   expect(seeAllOf('Playlists'), findsOneWidget);

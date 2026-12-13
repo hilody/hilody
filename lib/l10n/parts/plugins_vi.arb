@@ -1312,7 +1312,6 @@
   "pluginsPkgCheckingSeekbar": "Kiểm plugin.json, tên tệp, ảnh",
   "pluginsPkgFactsHint": "Hilody tự tính từ gói; AI không sửa được.",
   "pluginsPkgFactsHintTooltip": "Giải thích về dữ kiện tĩnh",
-  "pluginsSkFactPackage": "Gói",
   "pluginsSkFactCode": "Mã",
   "pluginsSkFactBase": "Nền",
   "pluginsSkFactLicense": "Giấy phép",
@@ -1392,10 +1391,25 @@
   "pluginsRemoveSeekBars": "Thanh tua về Vạch.",
   "pluginsRemoveSeekStar": "★ về Thanh phẳng.",
   "pluginsRemovedNote": "Đã gỡ “{name}”. {note}",
-  "@pluginsRemovedNote": {"placeholders": {"name": {"type": "String"}, "note": {"type": "String"}}},
+  "@pluginsRemovedNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsPkgUseNow": "Dùng ngay",
   "pluginsSkUsed": "Thanh tua: {name}",
-  "@pluginsSkUsed": {"placeholders": {"name": {"type": "String"}}},
+  "@pluginsSkUsed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkPreview": "Xem trước",
   "pluginsSkFactHost": "Host khai trong manifest",
   "pluginsSkFactHostSub": "Không có: gói không kết nối mạng",
@@ -1409,17 +1423,48 @@
   "pluginsSkBaseCanStar": "Dùng được làm ★ khi bài chưa có dạng sóng",
   "pluginsSkBaseNoStar": "Kiểu sóng: không làm ★ được",
   "pluginsSkShaPending": "Nội dung được kiểm tra là gói sắp cài (sha256 {sha}), không phải repo.",
-  "@pluginsSkShaPending": {"placeholders": {"sha": {"type": "String"}}},
+  "@pluginsSkShaPending": {
+    "placeholders": {
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkShaInstalled": "Nội dung được kiểm tra là gói đang cài (sha256 {sha}), không phải repo.",
-  "@pluginsSkShaInstalled": {"placeholders": {"sha": {"type": "String"}}},
+  "@pluginsSkShaInstalled": {
+    "placeholders": {
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkFactsDialogSub": "{name} · bản {version} · gói đang cài",
-  "@pluginsSkFactsDialogSub": {"placeholders": {"name": {"type": "String"}, "version": {"type": "int"}}},
+  "@pluginsSkFactsDialogSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsSkFactsSummary": "{package} · không có cờ",
-  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}},
-  "pluginsSkUseGone": "{name} không còn được cài",
-  "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
+  "@pluginsSkFactsSummary": {
+    "placeholders": {
+      "package": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkUseFailed": "Không chọn được {name}",
-  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}},
+  "@pluginsSkUseFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsDataSavedLyricsMisses": "Chưa có · {count} bài không có lời",
   "@pluginsDataSavedLyricsMisses": {
     "placeholders": {

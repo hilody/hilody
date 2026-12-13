@@ -159,15 +159,6 @@
       }
     }
   },
-  "playlistRemovedEntries": "Removed {count, plural, =1{1 song} other{{count} songs}}",
-  "@playlistRemovedEntries": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistRemovedDuplicates": "Removed {count, plural, =1{1 duplicate} other{{count} duplicates}}",
   "@playlistRemovedDuplicates": {
     "placeholders": {
@@ -188,14 +179,6 @@
   },
   "playlistClearedFavorites": "Removed everything from Favorites",
   "playlistSaved": "Playlist saved",
-  "playlistCreated": "Created {name}",
-  "@playlistCreated": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "playlistDuplicated": "Created “{name}”",
   "@playlistDuplicated": {
     "placeholders": {
@@ -358,7 +341,6 @@
     }
   },
   "playlistAddFailed": "Couldn't add to the playlist",
-  "playlistProSmartNote": "Smart playlists are part of Pro",
   "playlistM3uFileTypes": "Playlist files",
   "playlistM3uImported": "Imported {count, plural, =1{1 song} other{{count} songs}} into {name}",
   "@playlistM3uImported": {
