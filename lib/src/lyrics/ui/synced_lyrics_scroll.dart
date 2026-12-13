@@ -110,7 +110,11 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
       return;
     }
     scroll
-        .animateTo(target, duration: KMotion.normal, curve: KMotion.emphasized)
+        .animateTo(
+          target,
+          duration: KMotion.lyricStep,
+          curve: KMotion.lyricStepCurve,
+        )
         .whenComplete(() {
           if (generation != _scrollGeneration) return;
           scrollingItself = false;

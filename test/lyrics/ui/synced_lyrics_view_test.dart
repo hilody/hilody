@@ -66,6 +66,29 @@ void main() {
     await settleScroll(tester);
   }
 
+  testWidgets('changing font size keeps the current line at its anchor', (
+    tester,
+  ) async {
+    final lyrics = syncedLyrics(80);
+    host = LyricsUiHost(line: 30);
+    await host.pump(tester, _view(lyrics, size: 20));
+    await settleScroll(tester);
+    await host.pump(tester, _view(lyrics, size: 28));
+    final line = find.ancestor(
+      of: find.text('Line 30'),
+      matching: find.byType(LyricsLine),
+    );
+    for (final elapsed in [
+      Duration.zero,
+      const Duration(milliseconds: 100),
+      const Duration(milliseconds: 300),
+    ]) {
+      await tester.pump(elapsed);
+      final rect = tester.getRect(line);
+      expect(rect.top + .4 * rect.height, closeTo(800 * .4, 1));
+    }
+  });
+
   testWidgets('the current line is the selected one and sits at the anchor', (
     tester,
   ) async {
@@ -76,6 +99,54 @@ void main() {
     final y = tester.getCenter(find.text('Line 4')).dy;
     expect(y, closeTo(800 * 0.4, 40));
     handle.dispose();
+  });
+
+  testWidgets('the glide and line style finish on the same frame', (
+    tester,
+  ) async {
+    await open(tester, syncedLyrics(60), line: 20);
+    Color color() =>
+        DefaultTextStyle.of(tester.element(find.text('Line 21'))).style.color!;
+    final start = _offset(tester);
+    final idle = color();
+    host.setLine(21);
+    await tester.pump();
+    await tester.pump(KMotion.lyricStep ~/ 2);
+    final middle = _offset(tester);
+    final midColor = color();
+    expect(middle, greaterThan(start));
+    expect(midColor, isNot(idle));
+    await tester.pump(KMotion.lyricStep ~/ 2);
+    final end = _offset(tester);
+    final active = color();
+    expect(end, greaterThan(middle));
+    expect(midColor, isNot(active));
+    expect(
+      (middle - start) / (end - start),
+      closeTo(KMotion.lyricStepCurve.transform(.5), .001),
+    );
+    final rect = tester.getRect(
+      find.ancestor(
+        of: find.text('Line 21'),
+        matching: find.byType(LyricsLine),
+      ),
+    );
+    expect(rect.top + .4 * rect.height, closeTo(320, .001));
+    expect(active, Theme.of(tester.element(_list)).colorScheme.onSurface);
+    expect(
+      (midColor.a - idle.a) / (active.a - idle.a),
+      closeTo(KMotion.lyricStepCurve.transform(.5), .001),
+    );
+    // Flutter marks its interpolation done only when elapsed > duration.
+    // The final values above must already be painted at exactly one step.
+    await tester.pump(const Duration(microseconds: 1));
+    expect(
+      tester.state<ScrollableState>(_list).position.isScrollingNotifier.value,
+      isFalse,
+    );
+    await tester.pump(KMotion.lyricStep);
+    expect(color(), active);
+    expect(_offset(tester), end);
   });
 
   testWidgets('a line change rebuilds exactly two lines, a repeat none', (

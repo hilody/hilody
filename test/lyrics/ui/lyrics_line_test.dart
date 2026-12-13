@@ -11,6 +11,7 @@ final _fill = find.byKey(lyricsLineFillKey);
 Future<ValueNotifier<int>> _pump(
   WidgetTester tester, {
   LyricsDim dim = LyricsDim.light,
+  double size = 25,
   String text = 'Hello',
   bool disableAnimations = false,
 }) async {
@@ -32,7 +33,7 @@ Future<ValueNotifier<int>> _pump(
           line: LyricLine(Duration.zero, text),
           active: active,
           onTap: () {},
-          size: 25,
+          size: size,
           dim: dim,
           align: LyricsAlign.start,
         ),
@@ -63,6 +64,26 @@ void main() {
       expect(_fillColor(tester)!.a, 0);
     });
   }
+
+  testWidgets('size snaps and the next change of current line animates', (
+    tester,
+  ) async {
+    await _pump(tester, size: 20);
+    final active = await _pump(tester, size: 28);
+    TextStyle style() =>
+        DefaultTextStyle.of(tester.element(find.text('Hello'))).style;
+    expect(style().fontSize, 28);
+    final idle = style().color;
+    active.value = 0;
+    await tester.pump();
+    expect(tester.widget<AnimatedContainer>(_fill).duration, KMotion.lyricStep);
+    await tester.pump(KMotion.lyricStep ~/ 2);
+    final middle = style().color;
+    expect(middle, isNot(idle));
+    await tester.pump(KMotion.lyricStep ~/ 2);
+    expect(style().color, isNot(middle));
+    expect(style().fontSize, 28);
+  });
 
   testWidgets('the fill has the medium radius', (tester) async {
     await _pump(tester);

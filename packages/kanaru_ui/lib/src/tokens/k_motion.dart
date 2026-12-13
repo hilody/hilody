@@ -32,6 +32,11 @@ abstract final class KMotion {
   /// A line of text fading in where another one stood (the sung lyric line).
   static const Duration lineFade = Duration(milliseconds: 200);
 
+  /// A synced line becomes current in one beat, from scroll to style.
+  /// ScrollPosition.animateTo needs a curve to drive the glide.
+  static const Duration lyricStep = Duration(milliseconds: 300);
+  static const Curve lyricStepCurve = Curves.easeOutCubic;
+
   /// Delay between consecutive items of a staggered entrance (`KFabMenu`).
   static const Duration stagger = Duration(milliseconds: 50);
 

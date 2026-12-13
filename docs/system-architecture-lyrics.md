@@ -303,12 +303,14 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
   scrollbar. One `ref.listen(playingLyricsLineProvider)` moves one shared `ValueNotifier<int>`; each built `LyricsLine` rebuilds only
   when it becomes or stops being the current line, so a line change rebuilds two lines and a position
   tick none. Lines are all the same size and w700; the current one is `onSurface`, scaled 1.02 and has a rounded `onSurface` 8 % fill (`KRadius.md`, padding on every line so its height never changes; always, every dim level, gaps too; animated with the text colour; hover/press ink shows through), the others `onSurface` at the `lyrics.dim`
-  alpha; colour and scale animate `KMotion.slow`. A timed blank line is a gap: three music notes (`LyricsGapMark`, `KIcons.songs` at `KIconSize.sm`, text colour at half strength) that pulse (opacity + slight scale) only while it is
+  alpha; colour and scale animate over `KMotion.lyricStep`. A timed blank line is a gap: three music notes (`LyricsGapMark`, `KIcons.songs` at `KIconSize.sm`, text colour at half strength) that pulse (opacity + slight scale) only while it is
   current and animations are on (the ticker exists only then). Pressing a line (gaps too) seeks through `playerControllerProvider` and
   makes it current at once.
 - **Scrolling** (`SyncedLyricsScroll` mixin, ported from the old app): the current line is kept at 40 % of the height with the view's own
   `ScrollController` only (`getOffsetToReveal`, never `ensureVisible`; an enclosing scrollable never moves), a generation counter so an
-  overlapped glide cannot clear the "scrolling itself" flag of a newer one, glide `KMotion.normal`. A line that is built is revealed
+  overlapped glide cannot clear the "scrolling itself" flag of a newer one, glide `KMotion.lyricStep` (300 ms,
+  `KMotion.lyricStepCurve`) for line changes, approach, auto-return and locate. The line style follows the same beat.
+  Font and translation sizes snap so a single layout can restore the anchor. A line that is built is revealed
   through its render object (found in a map of the built lines, no key per line); one that is not (a seek or a return from far away)
   is reached through the list's `ListController.jumpToItem`, which jumps on estimated heights and corrects them as lines lay out,
   without building the lines between: an animated move jumps three lines short of it and glides the rest. The pill's arrow side
