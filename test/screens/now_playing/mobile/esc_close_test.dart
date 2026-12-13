@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen_route.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,6 +76,41 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(MobileNowPlaying), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Esc closes the lyrics screen over mobile Now Playing and leaves '
+      'Now Playing open', (tester) async {
+    final host = await pumpWithPlayer(
+      tester,
+      const Text('home'),
+      routes: _routes,
+      size: const Size(500, 800),
+    );
+    host.router!.push('/now-playing');
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await settleIo(tester);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+
+    showLyricsScreen(tester.element(find.byType(MobileNowPlaying)));
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await settleIo(tester);
+    expect(find.byType(LyricsScreen), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await settleIo(tester);
+    expect(find.byType(LyricsScreen), findsNothing);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
 }
