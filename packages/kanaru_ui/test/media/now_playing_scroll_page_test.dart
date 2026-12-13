@@ -718,4 +718,45 @@ void main() {
       semantics.dispose();
     }, variant: _mobile);
   });
+
+  testWidgets('with a KPullScope a fitting page accepts a drag', (
+    tester,
+  ) async {
+    final controller = KPullScrollController();
+    addTearDown(controller.dispose);
+    var starts = 0;
+    await tester.pumpWidget(
+      host(
+        SizedBox(
+          width: 390,
+          height: 900,
+          child: KPullScope(
+            onStart: () {
+              starts++;
+              return KPullDrag.dead;
+            },
+            child: NowPlayingScrollPage(
+              controller: controller,
+              reservedBelow: 200,
+              cover: (_, budget) =>
+                  SizedBox.square(dimension: budget.clamp(0, 200)),
+              line: const SizedBox.expand(),
+              lineHeight: 88,
+              below: const SizedBox(height: 200),
+              card: const SizedBox(height: 120),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(controller.position.maxScrollExtent, 0);
+    final g = await tester.startGesture(const Offset(195, 300));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(0, 15));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await tester.pump();
+    expect(starts, 1);
+  }, variant: _mobile);
 }

@@ -1,8 +1,10 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
+import '../pull/k_pull_scope.dart';
 import 'now_playing_cover_box.dart';
 
 /// The scrolling body of the mobile Now Playing page: the header, cover and
@@ -24,6 +26,7 @@ import 'now_playing_cover_box.dart';
 class NowPlayingScrollPage extends StatelessWidget {
   const NowPlayingScrollPage({
     super.key,
+    this.controller,
     this.header,
     required this.reservedBelow,
     this.belowFoldTail = 0,
@@ -34,6 +37,9 @@ class NowPlayingScrollPage extends StatelessWidget {
     required this.below,
     required this.card,
   });
+
+  /// Scroll controller for the page; null uses the primary controller.
+  final ScrollController? controller;
 
   /// Scrolls above the cover. Its height still counts against the first
   /// screen even after the header has scrolled out of view.
@@ -174,10 +180,15 @@ class NowPlayingScrollPage extends StatelessWidget {
       final layout = withLine == null
           ? null
           : layoutWithLine(box.maxWidth, withLine, belowFoldTail);
-      return CustomScrollView(
-        // The platform's physics as they are. Left out, a vertical
-        // CustomScrollView would also take drags when the whole page fits.
-        physics: const ScrollPhysics(),
+      final hasScope = KPullScope.maybeOf(context) != null;
+      final scrollView = CustomScrollView(
+        controller: controller,
+        // With a pull scope the list always accepts drags so fitting pages can
+        // hand downward pulls over. Without one, keep the platform physics as
+        // they are so a fitting page does not take drags.
+        physics: hasScope
+            ? const AlwaysScrollableScrollPhysics(parent: ScrollPhysics())
+            : const ScrollPhysics(),
         scrollCacheExtent: _semanticsReach,
         slivers: [
           SliverToBoxAdapter(
@@ -224,6 +235,14 @@ class NowPlayingScrollPage extends StatelessWidget {
             ),
           ),
         ],
+      );
+      if (!hasScope) return scrollView;
+      final behavior = ScrollConfiguration.of(context);
+      return ScrollConfiguration(
+        behavior: behavior.copyWith(
+          dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+        ),
+        child: scrollView,
       );
     },
   );
