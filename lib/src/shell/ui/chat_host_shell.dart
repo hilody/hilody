@@ -116,6 +116,7 @@ class ChatHostShell implements ChatHost {
       return;
     }
     final under = locationUnderChat(router);
+    final wasOpen = _ref.read(nowPlayingPanelProvider).open;
     if (under == null || !isSettingsLocation(location)) {
       _ref.read(chatReturnProvider.notifier).clear();
       _ref.read(nowPlayingPanelProvider.notifier).close();
@@ -130,6 +131,7 @@ class ChatHostShell implements ChatHost {
             openedPath: Uri.parse(location).path,
             underLocation: under.location,
             underExtra: under.extra,
+            nowPlayingOpen: wasOpen,
           ),
         );
     router.go(location);

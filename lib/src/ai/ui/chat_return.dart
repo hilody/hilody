@@ -8,6 +8,7 @@ import '../state/chat_return.dart';
 import '../../library/domain/library_tabs.dart';
 import '../../library/ui/library_locations.dart';
 import '../../library/ui/router_top_location.dart';
+import '../../playback/state/now_playing_panel.dart';
 import 'chat_host.dart';
 
 /// Whether Back at [path] leads to the phone chat (a settings page the chat
@@ -26,12 +27,17 @@ bool returnToChatIfPending(WidgetRef ref, GoRouter router) {
   final pending = ref.read(chatReturnProvider);
   final path = routerTopPath(router);
   if (!chatReturnAt(pending, path)) return false;
+  final panel = ref.read(nowPlayingPanelProvider.notifier);
   ref.read(chatReturnProvider.notifier).clear();
-  unawaited(_showChatOver(router, pending!));
+  unawaited(_showChatOver(router, pending!, panel));
   return true;
 }
 
-Future<void> _showChatOver(GoRouter router, ChatReturn target) async {
+Future<void> _showChatOver(
+  GoRouter router,
+  ChatReturn target,
+  NowPlayingPanel panel,
+) async {
   // A library detail restored with `go` would be alone in its tab, with no
   // page to leave to: put the library list below it and push the detail.
   final detail = _isLibraryDetail(target.underLocation);
@@ -51,7 +57,14 @@ Future<void> _showChatOver(GoRouter router, ChatReturn target) async {
       router.push<void>(target.underLocation, extra: target.underExtra),
     );
   }
-  await router.push<void>(chatPath);
+  final shown = router.push<void>(chatPath);
+  await WidgetsBinding.instance.endOfFrame;
+  if (target.nowPlayingOpen &&
+      router.routerDelegate.currentConfiguration.last.matchedLocation ==
+          chatPath) {
+    panel.open();
+  }
+  await shown;
 }
 
 /// A page below a library list (album, artist, genre, language and their

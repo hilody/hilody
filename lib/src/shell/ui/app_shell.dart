@@ -10,9 +10,11 @@ import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../playback/state/app_cover_seed.dart';
+import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 import '../../playback/state/playing_cover_colors.dart';
+import '../../screens/now_playing/now_playing_path.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
 import 'chat_host_shell.dart';
@@ -84,12 +86,17 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   /// Tells the chat which page it covers (desktop: the page beside the
-  /// panel, live; phone: the last page before `/chat` was pushed), so it can
-  /// offer that page's chip. After the current work: a route change can
-  /// arrive while the tree builds.
-  void _syncChatPageLocation() {
+  /// panel, live; phone: `nowPlayingPath` while the player panel is open, else
+  /// the last page before `/chat` was pushed), so it can offer that page's
+  /// chip. After the current work: a route change can arrive while the tree
+  /// builds.
+  void _syncChatPageLocation({bool? mobile}) {
     final router = _router;
-    final location = router == null ? null : pageUnderChat(router);
+    if (router == null) return;
+    final isMobile =
+        mobile ?? (mounted && FormFactor.of(context) == FormFactor.mobile);
+    final panelOpen = isMobile && ref.read(nowPlayingPanelProvider).open;
+    final location = panelOpen ? nowPlayingPath : pageUnderChat(router);
     if (location == null) return;
     scheduleMicrotask(() {
       if (mounted) ref.read(chatPageLocationProvider.notifier).set(location);
@@ -139,14 +146,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       _handingOverChat = false;
       if (!mounted || FormFactor.of(context) != FormFactor.desktop) return;
       final router = GoRouter.of(context);
-      // A page below that left on its own (Now Playing) may have taken the
-      // chat page with it; the panel still takes over.
-      if (chatPageOnTop(router)) {
-        if (router.canPop()) {
-          router.pop();
-        } else {
-          router.go('/');
-        }
+      if (!chatPageOnTop(router)) return;
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/');
       }
       ref.read(rightPanelProvider.notifier).show(RightPanelKind.chat);
     });
@@ -184,7 +188,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final registry = ref.watch(extensionRegistryProvider);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
+    final formFactorChanged = _wasMobile != null && _wasMobile != mobile;
     _syncChatPlace(mobile);
+    if (formFactorChanged) _syncChatPageLocation(mobile: mobile);
+    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, _) {
+      _syncChatPageLocation(mobile: mobile);
+    });
     return AiPlayContextLabelSync(
       child: PlaybackNoticeListener(
         key: _notices,
