@@ -31,13 +31,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyHome => 'Nothing here yet. Your music will show up here.';
 
   @override
-  String get emptyPlaylists => 'No playlists yet.';
-
-  @override
   String get emptySearch => 'Search your music.';
-
-  @override
-  String get emptyOnline => 'No online sources yet.';
 
   @override
   String get proBadge => 'Pro';
@@ -2112,11 +2106,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryInfoBitrate => 'Bitrate';
 
   @override
-  String libraryInfoBitrateValue(int kbps) {
-    return '$kbps kbps';
-  }
-
-  @override
   String get libraryInfoSampleRate => 'Sample rate';
 
   @override
@@ -2865,21 +2854,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String playlistRemovedEntries(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString songs',
-      one: '1 song',
-    );
-    return 'Removed $_temp0';
-  }
-
-  @override
   String playlistRemovedDuplicates(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -2914,11 +2888,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistSaved => 'Playlist saved';
-
-  @override
-  String playlistCreated(String name) {
-    return 'Created $name';
-  }
 
   @override
   String playlistDuplicated(String name) {
@@ -3186,9 +3155,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistAddFailed => 'Couldn\'t add to the playlist';
-
-  @override
-  String get playlistProSmartNote => 'Smart playlists are part of Pro';
 
   @override
   String get playlistM3uFileTypes => 'Playlist files';
@@ -5162,9 +5128,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sleepTimerRunning => 'Running';
-
-  @override
   String sleepTimerRunningWith(String status) {
     return 'Running · $status';
   }
@@ -5852,9 +5815,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String historyMostPlayedTop(int count) {
     return 'Top $count';
   }
-
-  @override
-  String get historyMostPlayedTopLabel => 'Songs shown';
 
   @override
   String get historyMostPlayedLimitCustom => 'Custom…';
@@ -9437,9 +9397,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgFactsHintTooltip => 'About the static facts';
 
   @override
-  String get pluginsSkFactPackage => 'Package';
-
-  @override
   String get pluginsSkFactCode => 'Code';
 
   @override
@@ -9598,11 +9555,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String pluginsSkFactsSummary(String package) {
     return '$package · no flags';
-  }
-
-  @override
-  String pluginsSkUseGone(String name) {
-    return '$name is no longer installed';
   }
 
   @override
@@ -11935,12 +11887,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineTabsScrollForward => 'Scroll tabs forward';
-
-  @override
-  String get onlineShelfScrollBack => 'Scroll back';
-
-  @override
-  String get onlineShelfScrollForward => 'Scroll forward';
 
   @override
   String get onlineKindRadio => 'Radio';

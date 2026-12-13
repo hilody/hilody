@@ -31,13 +31,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get emptyHome => 'Chưa có gì ở đây. Nhạc của bạn sẽ hiện ở đây.';
 
   @override
-  String get emptyPlaylists => 'Chưa có playlist nào.';
-
-  @override
   String get emptySearch => 'Tìm trong nhạc của bạn.';
-
-  @override
-  String get emptyOnline => 'Chưa có nguồn trực tuyến nào.';
 
   @override
   String get proBadge => 'Pro';
@@ -1925,11 +1919,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryInfoBitrate => 'Bitrate';
 
   @override
-  String libraryInfoBitrateValue(int kbps) {
-    return '$kbps kbps';
-  }
-
-  @override
   String get libraryInfoSampleRate => 'Tần số lấy mẫu';
 
   @override
@@ -2636,15 +2625,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String playlistRemovedEntries(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Đã bỏ $countString bài';
-  }
-
-  @override
   String playlistRemovedDuplicates(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -2667,11 +2647,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playlistSaved => 'Đã lưu playlist';
-
-  @override
-  String playlistCreated(String name) {
-    return 'Đã tạo $name';
-  }
 
   @override
   String playlistDuplicated(String name) {
@@ -2902,9 +2877,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playlistAddFailed => 'Không thêm được vào playlist';
-
-  @override
-  String get playlistProSmartNote => 'Smart playlist có trong bản Pro';
 
   @override
   String get playlistM3uFileTypes => 'Tệp playlist';
@@ -4722,9 +4694,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get sleepTimerRunning => 'Đang chạy';
-
-  @override
   String sleepTimerRunningWith(String status) {
     return 'Đang chạy · $status';
   }
@@ -5361,9 +5330,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String historyMostPlayedTop(int count) {
     return 'Top $count';
   }
-
-  @override
-  String get historyMostPlayedTopLabel => 'Số bài hiển thị';
 
   @override
   String get historyMostPlayedLimitCustom => 'Tuỳ chọn…';
@@ -8825,9 +8791,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgFactsHintTooltip => 'Giải thích về dữ kiện tĩnh';
 
   @override
-  String get pluginsSkFactPackage => 'Gói';
-
-  @override
   String get pluginsSkFactCode => 'Mã';
 
   @override
@@ -8971,11 +8934,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String pluginsSkFactsSummary(String package) {
     return '$package · không có cờ';
-  }
-
-  @override
-  String pluginsSkUseGone(String name) {
-    return '$name không còn được cài';
   }
 
   @override
@@ -11107,12 +11065,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineTabsScrollForward => 'Cuộn tab tới';
-
-  @override
-  String get onlineShelfScrollBack => 'Cuộn lùi';
-
-  @override
-  String get onlineShelfScrollForward => 'Cuộn tới';
 
   @override
   String get onlineKindRadio => 'Radio';

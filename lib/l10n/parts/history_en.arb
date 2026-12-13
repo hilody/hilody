@@ -296,7 +296,6 @@
       }
     }
   },
-  "historyMostPlayedTopLabel": "Songs shown",
   "historyMostPlayedLimitCustom": "Custom…",
   "historyMostPlayedLimitHint": "From 1 to 1000 songs",
   "historyMostPlayedLimitCustomValue": "Top {count} · from 1 to 1000 songs",

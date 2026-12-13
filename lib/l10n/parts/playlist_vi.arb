@@ -159,15 +159,6 @@
       }
     }
   },
-  "playlistRemovedEntries": "Đã bỏ {count} bài",
-  "@playlistRemovedEntries": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistRemovedDuplicates": "Đã bỏ {count} bài trùng",
   "@playlistRemovedDuplicates": {
     "placeholders": {
@@ -188,14 +179,6 @@
   },
   "playlistClearedFavorites": "Đã bỏ hết khỏi Yêu thích",
   "playlistSaved": "Đã lưu playlist",
-  "playlistCreated": "Đã tạo {name}",
-  "@playlistCreated": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "playlistDuplicated": "Đã tạo “{name}”",
   "@playlistDuplicated": {
     "placeholders": {
@@ -358,7 +341,6 @@
     }
   },
   "playlistAddFailed": "Không thêm được vào playlist",
-  "playlistProSmartNote": "Smart playlist có trong bản Pro",
   "playlistM3uFileTypes": "Tệp playlist",
   "playlistM3uImported": "Đã nhập {count} bài vào {name}",
   "@playlistM3uImported": {

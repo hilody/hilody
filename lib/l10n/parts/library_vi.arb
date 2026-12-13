@@ -577,14 +577,6 @@
   },
   "libraryInfoFormat": "Định dạng",
   "libraryInfoBitrate": "Bitrate",
-  "libraryInfoBitrateValue": "{kbps} kbps",
-  "@libraryInfoBitrateValue": {
-    "placeholders": {
-      "kbps": {
-        "type": "int"
-      }
-    }
-  },
   "libraryInfoSampleRate": "Tần số lấy mẫu",
   "libraryInfoSampleRateValue": "{khz} kHz",
   "@libraryInfoSampleRateValue": {

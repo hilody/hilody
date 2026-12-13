@@ -577,14 +577,6 @@
   },
   "libraryInfoFormat": "Format",
   "libraryInfoBitrate": "Bitrate",
-  "libraryInfoBitrateValue": "{kbps} kbps",
-  "@libraryInfoBitrateValue": {
-    "placeholders": {
-      "kbps": {
-        "type": "int"
-      }
-    }
-  },
   "libraryInfoSampleRate": "Sample rate",
   "libraryInfoSampleRateValue": "{khz} kHz",
   "@libraryInfoSampleRateValue": {

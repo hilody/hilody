@@ -87,7 +87,6 @@
       }
     }
   },
-  "sleepTimerRunning": "Running",
   "sleepTimerRunningWith": "Running · {status}",
   "@sleepTimerRunningWith": {
     "placeholders": {

@@ -1312,7 +1312,6 @@
   "pluginsPkgCheckingSeekbar": "Checking plugin.json, file names, images",
   "pluginsPkgFactsHint": "Hilody works these out from the package; the AI cannot change them.",
   "pluginsPkgFactsHintTooltip": "About the static facts",
-  "pluginsSkFactPackage": "Package",
   "pluginsSkFactCode": "Code",
   "pluginsSkFactBase": "Base",
   "pluginsSkFactLicense": "License",
@@ -1392,10 +1391,25 @@
   "pluginsRemoveSeekBars": "Seek bar goes back to Bars.",
   "pluginsRemoveSeekStar": "★ goes back to Flat bar.",
   "pluginsRemovedNote": "Removed {name}. {note}",
-  "@pluginsRemovedNote": {"placeholders": {"name": {"type": "String"}, "note": {"type": "String"}}},
+  "@pluginsRemovedNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsPkgUseNow": "Use now",
   "pluginsSkUsed": "Seek bar: {name}",
-  "@pluginsSkUsed": {"placeholders": {"name": {"type": "String"}}},
+  "@pluginsSkUsed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkPreview": "Preview",
   "pluginsSkFactHost": "Hosts declared in the manifest",
   "pluginsSkFactHostSub": "None: the package makes no network connection",
@@ -1409,17 +1423,48 @@
   "pluginsSkBaseCanStar": "Can be the ★ style while a song has no waveform",
   "pluginsSkBaseNoStar": "Wave style: cannot be ★",
   "pluginsSkShaPending": "The content checked is the package about to be installed (sha256 {sha}), not the repository.",
-  "@pluginsSkShaPending": {"placeholders": {"sha": {"type": "String"}}},
+  "@pluginsSkShaPending": {
+    "placeholders": {
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkShaInstalled": "The content checked is the installed package (sha256 {sha}), not the repository.",
-  "@pluginsSkShaInstalled": {"placeholders": {"sha": {"type": "String"}}},
+  "@pluginsSkShaInstalled": {
+    "placeholders": {
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkFactsDialogSub": "{name} · version {version} · installed package",
-  "@pluginsSkFactsDialogSub": {"placeholders": {"name": {"type": "String"}, "version": {"type": "int"}}},
+  "@pluginsSkFactsDialogSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsSkFactsSummary": "{package} · no flags",
-  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}},
-  "pluginsSkUseGone": "{name} is no longer installed",
-  "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
+  "@pluginsSkFactsSummary": {
+    "placeholders": {
+      "package": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsSkUseFailed": "Couldn’t choose {name}",
-  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}},
+  "@pluginsSkUseFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsDataSavedLyricsMisses": "None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics",
   "@pluginsDataSavedLyricsMisses": {
     "placeholders": {

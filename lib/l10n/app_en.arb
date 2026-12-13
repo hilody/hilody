@@ -8,9 +8,7 @@
   "navOnline": "Online",
   "navSettings": "Settings",
   "emptyHome": "Nothing here yet. Your music will show up here.",
-  "emptyPlaylists": "No playlists yet.",
   "emptySearch": "Search your music.",
-  "emptyOnline": "No online sources yet.",
   "proBadge": "Pro",
   "tooltipToggleSidebar": "Show or hide the sidebar",
   "tooltipBack": "Back",
@@ -1360,14 +1358,6 @@
   },
   "libraryInfoFormat": "Format",
   "libraryInfoBitrate": "Bitrate",
-  "libraryInfoBitrateValue": "{kbps} kbps",
-  "@libraryInfoBitrateValue": {
-    "placeholders": {
-      "kbps": {
-        "type": "int"
-      }
-    }
-  },
   "libraryInfoSampleRate": "Sample rate",
   "libraryInfoSampleRateValue": "{khz} kHz",
   "@libraryInfoSampleRateValue": {
@@ -1908,15 +1898,6 @@
       }
     }
   },
-  "playlistRemovedEntries": "Removed {count, plural, =1{1 song} other{{count} songs}}",
-  "@playlistRemovedEntries": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "playlistRemovedDuplicates": "Removed {count, plural, =1{1 duplicate} other{{count} duplicates}}",
   "@playlistRemovedDuplicates": {
     "placeholders": {
@@ -1937,14 +1918,6 @@
   },
   "playlistClearedFavorites": "Removed everything from Favorites",
   "playlistSaved": "Playlist saved",
-  "playlistCreated": "Created {name}",
-  "@playlistCreated": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "playlistDuplicated": "Created “{name}”",
   "@playlistDuplicated": {
     "placeholders": {
@@ -2107,7 +2080,6 @@
     }
   },
   "playlistAddFailed": "Couldn't add to the playlist",
-  "playlistProSmartNote": "Smart playlists are part of Pro",
   "playlistM3uFileTypes": "Playlist files",
   "playlistM3uImported": "Imported {count, plural, =1{1 song} other{{count} songs}} into {name}",
   "@playlistM3uImported": {
@@ -3477,7 +3449,6 @@
       }
     }
   },
-  "sleepTimerRunning": "Running",
   "sleepTimerRunningWith": "Running · {status}",
   "@sleepTimerRunningWith": {
     "placeholders": {
@@ -4034,7 +4005,6 @@
       }
     }
   },
-  "historyMostPlayedTopLabel": "Songs shown",
   "historyMostPlayedLimitCustom": "Custom…",
   "historyMostPlayedLimitHint": "From 1 to 1000 songs",
   "historyMostPlayedLimitCustomValue": "Top {count} · from 1 to 1000 songs",
@@ -6776,7 +6746,6 @@
   "pluginsPkgCheckingSeekbar": "Checking plugin.json, file names, images",
   "pluginsPkgFactsHint": "Hilody works these out from the package; the AI cannot change them.",
   "pluginsPkgFactsHintTooltip": "About the static facts",
-  "pluginsSkFactPackage": "Package",
   "pluginsSkFactCode": "Code",
   "pluginsSkFactBase": "Base",
   "pluginsSkFactLicense": "License",
@@ -6918,14 +6887,6 @@
   "@pluginsSkFactsSummary": {
     "placeholders": {
       "package": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkUseGone": "{name} is no longer installed",
-  "@pluginsSkUseGone": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -9267,8 +9228,6 @@
   "onlineTabsForwardTooltip": "Next tab",
   "onlineTabsScrollBack": "Scroll tabs back",
   "onlineTabsScrollForward": "Scroll tabs forward",
-  "onlineShelfScrollBack": "Scroll back",
-  "onlineShelfScrollForward": "Scroll forward",
   "onlineKindRadio": "Radio",
   "onlineAddTo": "Add to…",
   "onlineCopyLink": "Copy link",
