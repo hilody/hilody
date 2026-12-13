@@ -130,15 +130,26 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   }
 
   void _onDragCancel(MiniDragLock lock) {
-    if (lock == MiniDragLock.x) {
-      _carousel.currentState?.dragCancel();
-    } else if (lock == MiniDragLock.up) {
+    if (lock == MiniDragLock.up) {
       final pull = _pull;
       _pull = null;
       pull?.cancel();
+      return;
+    }
+    if (!mounted) return;
+    if (lock == MiniDragLock.x) {
+      _carousel.currentState?.dragCancel();
     } else {
       _verticalKey.currentState?.cancel(lock);
     }
+  }
+
+  @override
+  void dispose() {
+    final pull = _pull;
+    _pull = null;
+    pull?.cancel();
+    super.dispose();
   }
 
   /// A semantics action runs a player command; a failure is logged, not lost.

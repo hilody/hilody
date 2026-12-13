@@ -68,6 +68,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   bool _settling = false;
   bool _hidingFlight = false;
   bool _wasTickersEnabled = true;
+  bool _wasCurrentRoute = true;
+  bool _active = true;
   bool _resizeScheduled = false;
   Size _lastSize = Size.zero;
 
@@ -98,6 +100,18 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
         if (mounted) ref.read(nowPlayingPanelProvider.notifier).close();
       });
     }
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _active = true;
+  }
+
+  @override
+  void deactivate() {
+    _active = false;
+    super.deactivate();
   }
 
   @override
@@ -227,7 +241,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       origin: _stage,
       limit: 1,
       onRelease: (target, v) => goTo(target, dpPerSecond: v),
-      onCancel: () => goTo(_stage),
+      onCancel: _cancelDrag,
     );
     if (drag.alive) {
       _settling = false;
@@ -236,11 +250,18 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     return drag;
   }
 
+  void _cancelDrag() {
+    if (!mounted || !_active) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _active && !_pull.dragging) goTo(_stage);
+    });
+  }
+
   /// Single exit for every non-finger event and release: ends any live drag,
   /// writes the stage before settling, closes host-owned routes when leaving
   /// stage 1, and settles (or jumps when animations or tickers are off).
   void goTo(int targetStage, {double dpPerSecond = 0, bool animate = true}) {
-    if (!mounted) return;
+    if (!mounted || !_active) return;
     final target = targetStage.clamp(0, 1);
     _pull.interrupt();
     if (target == 0) _closeOwnedRoutes();
@@ -323,6 +344,14 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       });
     }
     _wasTickersEnabled = tickersEnabled;
+
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    if (!isCurrentRoute && _wasCurrentRoute && !_settled.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_settled.value) goTo(_stage, animate: false);
+      });
+    }
+    _wasCurrentRoute = isCurrentRoute;
 
     final isUp = _up.value;
     final isSettled = _settled.value;

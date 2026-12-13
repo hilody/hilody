@@ -145,6 +145,9 @@ class _MiniCardLayerState extends ConsumerState<MiniCardLayer> {
   @override
   void dispose() {
     _cancelLongPress();
+    final lock = _lock;
+    _lock = null;
+    if (lock != null) widget.onCancel?.call(lock);
     super.dispose();
   }
 
