@@ -15,6 +15,7 @@ void main() {
     final icon = tester.getRect(find.byType(Icon));
     final text = tester.getRect(find.text('Từ Audius · plugin Audius'));
     expect(icon.right, lessThanOrEqualTo(text.left));
+    expect(icon.center.dy, moreOrLessEquals(text.center.dy, epsilon: 1));
     expect(find.bySemanticsLabel('Từ Audius · plugin Audius'), findsOneWidget);
     handle.dispose();
   });
@@ -36,5 +37,9 @@ void main() {
       tester.getSize(find.textContaining('Từ một')).height,
       greaterThan(30),
     );
+    // The globe stays centred on the first wrapped line, not stuck at the top.
+    final icon = tester.getRect(find.byType(Icon));
+    final text = tester.getRect(find.textContaining('Từ một'));
+    expect(icon.top, greaterThan(text.top));
   });
 }
