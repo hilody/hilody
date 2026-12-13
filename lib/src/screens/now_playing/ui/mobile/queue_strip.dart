@@ -124,7 +124,13 @@ TextStyle? _lerpStyle(TextStyle? from, TextStyle? to, double t) {
 
 /// Title and artist flying between [from] and [to].
 class StripText extends ConsumerWidget {
-  const StripText({super.key, required this.t, this.from, this.to});
+  const StripText({
+    super.key,
+    required this.t,
+    this.from,
+    this.to,
+    this.scaleWithTransform = false,
+  });
 
   final double t;
 
@@ -133,6 +139,11 @@ class StripText extends ConsumerWidget {
 
   /// Look at t = 1; null defaults to queue strip text.
   final FlightLook? to;
+
+  /// When true, lays out text once at its destination (Now Playing) font size
+  /// and scales down toward the start look via a [Transform.scale] so glyphs
+  /// do not jitter across frames.
+  final bool scaleWithTransform;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -164,6 +175,48 @@ class StripText extends ConsumerWidget {
         : rawScale;
     final toCap = to == null ? _stripMaxTextScale : to!.maxTextScale;
     final toScale = toCap != null ? math.min(rawScale, toCap) : rawScale;
+
+    if (scaleWithTransform) {
+      final fromPx = (fromTitle?.fontSize ?? 16) * fromScale;
+      final toPx = (toTitle?.fontSize ?? 22) * toScale;
+      final startRatio = toPx > 0 ? (fromPx / toPx).clamp(0.5, 2.0) : 1.0;
+      final scale = lerpDouble(startRatio, 1.0, progress)!;
+      final content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            info?.title ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: toTitle,
+          ),
+          if (info?.artist != null && info!.artist!.isNotEmpty)
+            _StripArtistLine(
+              artist: info.artist!,
+              style: toArtist?.copyWith(color: scheme.onSurfaceVariant),
+              iconColor: scheme.onSurfaceVariant,
+              iconPresence: iconPresence,
+            ),
+        ],
+      );
+      return MediaQuery(
+        data: media.copyWith(textScaler: TextScaler.linear(toScale)),
+        child: ClipRect(
+          child: OverflowBox(
+            minHeight: 0,
+            maxHeight: double.infinity,
+            alignment: AlignmentDirectional.centerStart,
+            child: Transform.scale(
+              scale: scale,
+              alignment: AlignmentDirectional.centerStart,
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
     final effectiveScale = lerpDouble(fromScale, toScale, progress)!;
 
     return MediaQuery(
@@ -257,12 +310,14 @@ class StripPlay extends StatelessWidget {
     required this.t,
     this.from,
     this.to,
+    this.scaleWithTransform = false,
   });
 
   final Rect rect;
   final double t;
   final FlightLook? from;
   final FlightLook? to;
+  final bool scaleWithTransform;
 
   @override
   Widget build(BuildContext context) {
@@ -271,49 +326,66 @@ class StripPlay extends StatelessWidget {
     final toFilled = to?.playFilled ?? true;
     final fromIcon = from?.playIconSize ?? KIconSize.xl;
     final toIcon = to?.playIconSize ?? KIconSize.lg;
-    final iconSize = lerpDouble(fromIcon, toIcon, progress);
+    final iconSize = scaleWithTransform
+        ? toIcon
+        : lerpDouble(fromIcon, toIcon, progress);
+    final iconScale = scaleWithTransform && toIcon > 0
+        ? lerpDouble(fromIcon / toIcon, 1.0, progress)!
+        : 1.0;
     final fillAlpha = lerpDouble(
       fromFilled ? 1 : 0,
       toFilled ? 1 : 0,
       progress,
     )!;
+    Widget wrapScale(Widget child) => scaleWithTransform
+        ? Transform.scale(scale: iconScale, child: child)
+        : child;
     if (fillAlpha >= 1) {
-      return PlayPauseButton(
-        filled: true,
-        iconSize: iconSize,
-        size: rect.width,
+      return wrapScale(
+        PlayPauseButton(filled: true, iconSize: iconSize, size: rect.width),
       );
     }
     if (fillAlpha <= 0) {
-      return Center(child: PlayPauseButton(filled: false, iconSize: iconSize));
+      return Center(
+        child: wrapScale(PlayPauseButton(filled: false, iconSize: iconSize)),
+      );
     }
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Opacity(
-          opacity: fillAlpha,
-          child: PlayPauseButton(
-            filled: true,
-            iconSize: iconSize,
-            size: rect.width,
+    return wrapScale(
+      Stack(
+        alignment: Alignment.center,
+        children: [
+          Opacity(
+            opacity: fillAlpha,
+            child: PlayPauseButton(
+              filled: true,
+              iconSize: iconSize,
+              size: rect.width,
+            ),
           ),
-        ),
-        Opacity(
-          opacity: 1 - fillAlpha,
-          child: PlayPauseButton(filled: false, iconSize: iconSize),
-        ),
-      ],
+          Opacity(
+            opacity: 1 - fillAlpha,
+            child: PlayPauseButton(filled: false, iconSize: iconSize),
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// Next flying between [from] and [to]: blends both icon size and colour.
 class StripNext extends StatelessWidget {
-  const StripNext({super.key, required this.t, this.from, this.to});
+  const StripNext({
+    super.key,
+    required this.t,
+    this.from,
+    this.to,
+    this.scaleWithTransform = false,
+  });
 
   final double t;
   final FlightLook? from;
   final FlightLook? to;
+  final bool scaleWithTransform;
 
   @override
   Widget build(BuildContext context) {
@@ -322,7 +394,16 @@ class StripNext extends StatelessWidget {
     final toProminent = to?.prominentNext ?? false;
     final fromIcon = from?.nextIconSize ?? KIconSize.lg;
     final toIcon = to?.nextIconSize ?? KIconSize.md;
-    final next = NextButton(iconSize: lerpDouble(fromIcon, toIcon, progress));
+    final iconSize = scaleWithTransform
+        ? toIcon
+        : lerpDouble(fromIcon, toIcon, progress);
+    final iconScale = scaleWithTransform && toIcon > 0
+        ? lerpDouble(fromIcon / toIcon, 1.0, progress)!
+        : 1.0;
+    Widget next = NextButton(iconSize: iconSize);
+    if (scaleWithTransform) {
+      next = Transform.scale(scale: iconScale, child: next);
+    }
     if (!fromProminent && !toProminent) return next;
     final scheme = Theme.of(context).colorScheme;
     final prominence = lerpDouble(

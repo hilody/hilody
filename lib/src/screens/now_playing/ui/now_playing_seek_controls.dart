@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,7 @@ class NowPlayingSeekControls extends ConsumerWidget {
     required this.controls,
     required this.discSize,
     this.onFormat,
+    this.panelProgress,
   });
 
   /// Key of the strip, for tests.
@@ -47,23 +49,36 @@ class NowPlayingSeekControls extends ConsumerWidget {
   /// would sit on the same place). Null: the strip, as on the lyrics screen.
   final VoidCallback? onFormat;
 
+  /// Panel progress (0 = mini, 1 = Now Playing, 2 = queue) for staggered fades.
+  final ValueListenable<double>? panelProgress;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final timeRow = onFormat == null
+        ? const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PlaybackTimeRow(),
+              SizedBox(height: nowPlayingTimeControlsGap),
+            ],
+          )
+        : PlaybackTimeRow(onFormat: onFormat, tail: nowPlayingTimeControlsGap);
     return Stack(
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const NowPlayingSeekSlot(),
-            if (onFormat == null) ...[
-              const PlaybackTimeRow(),
-              const SizedBox(height: nowPlayingTimeControlsGap),
-            ] else
-              // The gap belongs to the format button's tap area.
-              PlaybackTimeRow(
-                onFormat: onFormat,
-                tail: nowPlayingTimeControlsGap,
-              ),
+            KPanelFade(
+              progress: panelProgress,
+              fadeInStart: KPanelFeel.seekFadeInStart,
+              child: const NowPlayingSeekSlot(),
+            ),
+            KPanelFade(
+              progress: panelProgress,
+              fadeInStart: KPanelFeel.detailFadeInStart,
+              fadeOutEnd: KPanelFeel.queueTimeFadeOutEnd,
+              child: timeRow,
+            ),
             controls,
           ],
         ),

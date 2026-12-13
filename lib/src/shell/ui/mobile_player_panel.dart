@@ -9,7 +9,9 @@ import '../../playback/state/mini_player_flight.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/flight_source.dart';
+import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
+import '../../playback/ui/mini_seek_band.dart';
 import '../../screens/now_playing/ui/mobile/lyrics_screen_route.dart';
 import '../../screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
@@ -39,6 +41,10 @@ class MobilePlayerPanel extends ConsumerStatefulWidget {
   /// Nearest enclosing panel's [MobilePlayerPanelState.upListenable], or null.
   static ValueListenable<bool>? maybeUpOf(BuildContext context) =>
       context.findAncestorStateOfType<MobilePlayerPanelState>()?.upListenable;
+
+  /// Nearest enclosing panel's continuous value listenable (0..1), or null.
+  static ValueListenable<double>? maybeProgressOf(BuildContext context) =>
+      context.findAncestorStateOfType<MobilePlayerPanelState>()?.progress;
 
   @override
   ConsumerState<MobilePlayerPanel> createState() => MobilePlayerPanelState();
@@ -73,6 +79,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   bool get up => _up.value;
   ValueListenable<bool> get upListenable => _up;
   ValueListenable<bool> get settled => _settled;
+  ValueListenable<double> get progress => _animation;
   double get value => _animation.value;
   int get stage => _stage;
 
@@ -358,6 +365,11 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                     animation: _animation,
                     geometry: _geometry,
                     settled: isSettled,
+                    miniProgressLine: const MiniSeekBand(
+                      cardHeight: MiniPlayer.height,
+                      radius: KRadius.floating,
+                    ),
+                    miniProgressHeight: MiniPlayer.height,
                     child: RepaintBoundary(
                       key: _pageKey,
                       child: KPullScope(
@@ -367,6 +379,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                           child: MobileNowPlaying(
                             scrollController: _pageScroll,
                             settled: _settled,
+                            panelProgress: _animation,
                             flight: _pageFlight!,
                             onClose: () => goTo(0),
                             onQueue: _openQueue,

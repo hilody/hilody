@@ -2,6 +2,11 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Test keys for the panel motion transforms and fading mini progress line.
+const panelMiniProgressLineKey = ValueKey('panel-mini-progress-line');
+const panelPageBehindScaleKey = ValueKey('panel-page-behind-scale');
+const panelBottomBarSlideKey = ValueKey('panel-bottom-bar-slide');
+
 /// The covered shell layer behind the mobile player panel. Keeps the exact
 /// same widgets in the tree across every panel state so pages keep their state,
 /// while disabling heroes while the panel is up and taking the layer offstage
@@ -45,12 +50,16 @@ class PanelSurfaceLayer extends StatelessWidget {
     required this.animation,
     required this.geometry,
     required this.settled,
+    this.miniProgressLine,
+    this.miniProgressHeight = 0,
     required this.child,
   });
 
   final ValueListenable<double> animation;
   final KPanelGeometry Function() geometry;
   final bool settled;
+  final Widget? miniProgressLine;
+  final double miniProgressHeight;
   final Widget child;
 
   @override
@@ -67,6 +76,7 @@ class PanelSurfaceLayer extends StatelessWidget {
           final rect = geom.rectAt(v);
           final radius = geom.radiusAt(v);
           final veil = geom.veilAlphaAt(v);
+          final miniLineOpacity = (1.0 - v).clamp(0.0, 1.0);
           return ClipRRect(
             clipper: _PanelRRectClipper(
               RRect.fromRectAndRadius(rect, Radius.circular(radius)),
@@ -84,6 +94,22 @@ class PanelSurfaceLayer extends StatelessWidget {
                     child: IgnorePointer(
                       child: ColoredBox(
                         color: veilColor.withValues(alpha: veil),
+                      ),
+                    ),
+                  ),
+                if (miniProgressLine != null && !settled)
+                  Positioned(
+                    left: rect.left,
+                    top: rect.bottom - miniProgressHeight,
+                    width: rect.width,
+                    height: miniProgressHeight,
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: Opacity(
+                          key: panelMiniProgressLineKey,
+                          opacity: miniLineOpacity,
+                          child: miniProgressLine,
+                        ),
                       ),
                     ),
                   ),

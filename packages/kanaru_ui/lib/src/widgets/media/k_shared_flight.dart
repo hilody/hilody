@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ class KFlightLayer {
     required this.to,
     this.fromVisible,
     this.toVisible,
+    this.horizontalCurve,
     required this.builder,
   });
 
@@ -27,6 +30,10 @@ class KFlightLayer {
   /// The visible part of the piece at [to]; null means the whole piece. An
   /// empty rect is treated as missing (fade mode).
   final Rect? Function()? toVisible;
+
+  /// Optional curve mapping progress `t` in 0..1 to horizontal center progress
+  /// (null = linear `t`).
+  final double Function(double t)? horizontalCurve;
 
   /// Builds the piece for the current [rect] and progress `t` (0 = at
   /// [from], 1 = at [to]), so sizes and looks can follow.
@@ -50,6 +57,18 @@ class KSharedFlight extends StatelessWidget {
   final ValueListenable<double> progress;
   final List<KFlightLayer> layers;
 
+  static Rect _lerpRect(KFlightLayer layer, Rect from, Rect to, double t) {
+    final c = t.clamp(0.0, 1.0);
+    final curve = layer.horizontalCurve;
+    if (curve == null) return Rect.lerp(from, to, c)!;
+    final tx = curve(c).clamp(0.0, 1.0);
+    final cx = lerpDouble(from.center.dx, to.center.dx, tx)!;
+    final cy = lerpDouble(from.center.dy, to.center.dy, c)!;
+    final w = lerpDouble(from.width, to.width, c)!;
+    final h = lerpDouble(from.height, to.height, c)!;
+    return Rect.fromCenter(center: Offset(cx, cy), width: w, height: h);
+  }
+
   /// The rect of [layer] at progress [t]; stays at `from` when `to` is not
   /// laid out yet, or `to` when `from` is missing or [fade] is set.
   static Rect? rectAt(KFlightLayer layer, double t, {bool fade = false}) {
@@ -58,7 +77,7 @@ class KSharedFlight extends StatelessWidget {
     if (from == null && to == null) return null;
     if (from == null || fade) return to;
     if (to == null) return from;
-    return Rect.lerp(from, to, t.clamp(0.0, 1.0));
+    return _lerpRect(layer, from, to, t);
   }
 
   /// Opacity of [layer] at progress [t]: 1 while it flies, `t` while it fades.
@@ -140,8 +159,8 @@ class KSharedFlight extends StatelessWidget {
     }
 
     // Flying mode: interpolate both bounds and visible clip rect.
-    final rect = Rect.lerp(from, to, t)!;
-    final vis = Rect.lerp(fromVis ?? from, toVis ?? to, t)!;
+    final rect = _lerpRect(layer, from, to, t);
+    final vis = _lerpRect(layer, fromVis ?? from, toVis ?? to, t);
     return [
       _positioned(
         rect: rect,

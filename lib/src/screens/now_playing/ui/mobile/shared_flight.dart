@@ -75,8 +75,9 @@ List<KFlightLayer> flightLayers(
           from.visibleRectOf(FlightPiece.text, ancestor: ancestor()),
       toVisible: () =>
           to.visibleRectOf(FlightPiece.text, ancestor: destAncestor()),
-      builder: (context, rect, t) =>
-          tapWrap(StripText(t: t, from: from.look, to: to.look)),
+      builder: (context, rect, t) => tapWrap(
+        StripText(t: t, from: from.look, to: to.look, scaleWithTransform: true),
+      ),
     ),
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.play, ancestor: ancestor()),
@@ -85,8 +86,14 @@ List<KFlightLayer> flightLayers(
           from.visibleRectOf(FlightPiece.play, ancestor: ancestor()),
       toVisible: () =>
           to.visibleRectOf(FlightPiece.play, ancestor: destAncestor()),
-      builder: (context, rect, t) =>
-          StripPlay(rect: rect, t: t, from: from.look, to: to.look),
+      horizontalCurve: KPanelFeel.controlsHorizontalProgress,
+      builder: (context, rect, t) => StripPlay(
+        rect: rect,
+        t: t,
+        from: from.look,
+        to: to.look,
+        scaleWithTransform: true,
+      ),
     ),
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.next, ancestor: ancestor()),
@@ -95,8 +102,13 @@ List<KFlightLayer> flightLayers(
           from.visibleRectOf(FlightPiece.next, ancestor: ancestor()),
       toVisible: () =>
           to.visibleRectOf(FlightPiece.next, ancestor: destAncestor()),
-      builder: (context, rect, t) =>
-          StripNext(t: t, from: from.look, to: to.look),
+      horizontalCurve: KPanelFeel.controlsHorizontalProgress,
+      builder: (context, rect, t) => StripNext(
+        t: t,
+        from: from.look,
+        to: to.look,
+        scaleWithTransform: true,
+      ),
     ),
   ];
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,8 @@ import 'dock_geometry.dart' show dockGap, dockHasBar;
 import 'leave_branch.dart';
 import 'mobile_dock.dart';
 import 'mobile_player_panel.dart';
+import 'mobile_player_panel_layers.dart'
+    show panelBottomBarSlideKey, panelPageBehindScaleKey;
 import 'mobile_push_layout.dart';
 import 'mobile_sidebar.dart';
 import 'nav_groups.dart';
@@ -338,18 +342,55 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                   extendBody: true,
                   // Pages stay clear of the status bar and the cutout; their
                   // ground may paint behind both.
-                  body: ClipRect(
-                    child: KPageBleed(
-                      insets: MediaQuery.paddingOf(context).copyWith(bottom: 0),
-                      child: KBackSwipeHost(
-                        canSwipe: () => mobileAllowsSwipeBack(
-                          ref,
-                          GoRouter.of(context),
-                          panelMounted: !inSettings,
+                  body: Builder(
+                    builder: (panelCtx) {
+                      final body = RepaintBoundary(
+                        child: ClipRect(
+                          child: KPageBleed(
+                            insets: MediaQuery.paddingOf(context)
+                                .copyWith(bottom: 0),
+                            child: KBackSwipeHost(
+                              canSwipe: () => mobileAllowsSwipeBack(
+                                ref,
+                                GoRouter.of(context),
+                                panelMounted: !inSettings,
+                              ),
+                              child: SafeArea(
+                                bottom: false,
+                                child: navigationShell,
+                              ),
+                            ),
+                          ),
                         ),
-                        child: SafeArea(bottom: false, child: navigationShell),
-                      ),
-                    ),
+                      );
+                      final progress = MobilePlayerPanel.maybeProgressOf(
+                        panelCtx,
+                      );
+                      if (progress == null) return body;
+                      return AnimatedBuilder(
+                        animation: progress,
+                        child: body,
+                        builder: (context, child) {
+                          final reduced = MediaQuery.disableAnimationsOf(
+                            context,
+                          );
+                          final t = progress.value.clamp(0.0, 1.0);
+                          final scale = reduced
+                              ? 1.0
+                              : lerpDouble(
+                                  1.0,
+                                  KPanelFeel.pageBehindMinScale,
+                                  t,
+                                )!;
+                          return Transform.scale(
+                            key: panelPageBehindScaleKey,
+                            scale: scale,
+                            alignment: Alignment.center,
+                            child: child,
+                          );
+                        },
+                      );
+                    },
                   ),
                   // Null in Settings, and wide with no song, selection or bar: an
                   // empty dock would take the system inset away from the page.
@@ -386,37 +427,74 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                                 )
                               : null,
                           bottomBar: showBar
-                              ? KBottomBar(
-                                  selectedIndex: selected < 0 ? null : selected,
-                                  onSelected: (tab) {
-                                    final item = items[tabs[tab]];
-                                    // The footer item (Settings) opens its root
-                                    // like it does from the sidebar.
-                                    if (item.footer) {
-                                      _select(
-                                        context,
-                                        ref,
-                                        item,
-                                        current,
-                                        location,
-                                      );
-                                    } else {
-                                      _goBranch(
-                                        context,
-                                        tabs[tab],
-                                        initialLocation: tab == selected,
-                                      );
-                                    }
+                              ? Builder(
+                                  builder: (panelCtx) {
+                                    final bar = KBottomBar(
+                                      selectedIndex: selected < 0
+                                          ? null
+                                          : selected,
+                                      onSelected: (tab) {
+                                        final item = items[tabs[tab]];
+                                        // The footer item (Settings) opens its root
+                                        // like it does from the sidebar.
+                                        if (item.footer) {
+                                          _select(
+                                            context,
+                                            ref,
+                                            item,
+                                            current,
+                                            location,
+                                          );
+                                        } else {
+                                          _goBranch(
+                                            context,
+                                            tabs[tab],
+                                            initialLocation: tab == selected,
+                                          );
+                                        }
+                                      },
+                                      items: [
+                                        for (final branch in tabs)
+                                          KBottomBarItem(
+                                            icon: items[branch].icon,
+                                            selectedIcon:
+                                                items[branch].selectedIcon,
+                                            label: items[branch].label(context),
+                                          ),
+                                      ],
+                                    );
+                                    final progress =
+                                        MobilePlayerPanel.maybeProgressOf(
+                                          panelCtx,
+                                        );
+                                    if (progress == null) return bar;
+                                    return AnimatedBuilder(
+                                      animation: progress,
+                                      child: bar,
+                                      builder: (context, child) {
+                                        final reduced =
+                                            MediaQuery.disableAnimationsOf(
+                                              context,
+                                            );
+                                        final t = progress.value.clamp(
+                                          0.0,
+                                          1.0,
+                                        );
+                                        final dy = reduced
+                                            ? 0.0
+                                            : t *
+                                                  (KLayout.bottomBar +
+                                                      dockGap +
+                                                      media.padding.bottom +
+                                                      KSpace.x6);
+                                        return Transform.translate(
+                                          key: panelBottomBarSlideKey,
+                                          offset: Offset(0, dy),
+                                          child: child,
+                                        );
+                                      },
+                                    );
                                   },
-                                  items: [
-                                    for (final branch in tabs)
-                                      KBottomBarItem(
-                                        icon: items[branch].icon,
-                                        selectedIcon:
-                                            items[branch].selectedIcon,
-                                        label: items[branch].label(context),
-                                      ),
-                                  ],
                                 )
                               : null,
                         ),

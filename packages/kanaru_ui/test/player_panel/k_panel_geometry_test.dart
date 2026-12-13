@@ -16,11 +16,20 @@ void main() {
       );
 
       expect(geometry.rectAt(0), card);
-      expect(geometry.rectAt(0.5), Rect.lerp(card, Offset.zero & window, 0.5));
+      // Side margins and corner radius stay unchanged until cardEdgeCollapseStart.
+      expect(geometry.rectAt(0.5).left, card.left);
+      expect(geometry.rectAt(0.5).right, card.right);
+      expect(geometry.rectAt(0.5).top, closeTo(card.top / 2, 1e-6));
+      expect(geometry.rectAt(0.85).left, card.left);
+      expect(geometry.rectAt(0.85).right, card.right);
       expect(geometry.rectAt(1), Offset.zero & window);
 
       expect(geometry.radiusAt(0), KRadius.floating.topLeft.x);
-      expect(geometry.radiusAt(0.5), KRadius.floating.topLeft.x / 2);
+      expect(geometry.radiusAt(0.85), KRadius.floating.topLeft.x);
+      expect(
+        geometry.radiusAt(0.95),
+        closeTo(KRadius.floating.topLeft.x / 2, 1e-6),
+      );
       expect(geometry.radiusAt(1), 0);
 
       expect(geometry.veilAlphaAt(0), 1);

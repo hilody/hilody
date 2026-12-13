@@ -85,6 +85,7 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
     required this.flight,
     this.scrollController,
     this.settled,
+    this.panelProgress,
   });
 
   final VoidCallback onClose;
@@ -104,6 +105,9 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
   /// Whether the enclosing panel is at rest; null falls back to the enclosing
   /// route's animation status.
   final ValueListenable<bool>? settled;
+
+  /// Panel value (0 = mini, 1 = Now Playing, 2 = queue) for staggered fades.
+  final ValueListenable<double>? panelProgress;
 
   @override
   ConsumerState<MobileNowPlaying> createState() => _MobileNowPlayingState();
@@ -255,7 +259,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
                 ref.watch(translationSizeProvider),
               ),
               line: _Padded(
-                child: NowPlayingLyricLine(onOpenLyrics: widget.onOpenLyrics),
+                child: KPanelFade(
+                  progress: widget.panelProgress,
+                  fadeInStart: KPanelFeel.detailFadeInStart,
+                  child: NowPlayingLyricLine(onOpenLyrics: widget.onOpenLyrics),
+                ),
               ),
               card: _Padded(child: LyricsCard(onOpen: widget.onOpenLyrics)),
               below: Column(
@@ -266,6 +274,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
                         _TitleRow(
                           flight: widget.flight,
                           settled: widget.settled,
+                          panelProgress: widget.panelProgress,
                           title: info?.title ?? '',
                           artist: info?.artist,
                           album: info?.album,
@@ -289,6 +298,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
                           height: _seekControlsHeight(context),
                           child: NowPlayingSeekControls(
                             discSize: nowPlayingControlsHeight,
+                            panelProgress: widget.panelProgress,
                             // Always given: this page has no play strip,
                             // not even while a new song's info loads.
                             onFormat: () {
@@ -320,7 +330,13 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
                     child: NowPlayingSoundBar(),
                   ),
                   const SizedBox(height: NowPlayingSoundBar.gap),
-                  _Padded(child: NowPlayingButtonRow(onQueue: widget.onQueue)),
+                  _Padded(
+                    child: KPanelFade(
+                      progress: widget.panelProgress,
+                      fadeInStart: KPanelFeel.tilesFadeInStart,
+                      child: NowPlayingButtonRow(onQueue: widget.onQueue),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -411,6 +427,7 @@ class _TitleRow extends StatelessWidget {
   const _TitleRow({
     required this.flight,
     this.settled,
+    this.panelProgress,
     required this.title,
     required this.artist,
     required this.album,
@@ -420,6 +437,7 @@ class _TitleRow extends StatelessWidget {
 
   final FlightSource flight;
   final ValueListenable<bool>? settled;
+  final ValueListenable<double>? panelProgress;
   final String title;
   final String? artist;
   final String? album;
@@ -545,8 +563,15 @@ class _TitleRow extends StatelessWidget {
           ),
           if (trackId != null)
             // Centred vertically on the three-line block; never sets the height.
-            Align(
-              child: FavoriteButton(trackId: trackId!, iconSize: KIconSize.lg),
+            KPanelFade(
+              progress: panelProgress,
+              fadeInStart: KPanelFeel.detailFadeInStart,
+              child: Align(
+                child: FavoriteButton(
+                  trackId: trackId!,
+                  iconSize: KIconSize.lg,
+                ),
+              ),
             ),
         ],
       ),
