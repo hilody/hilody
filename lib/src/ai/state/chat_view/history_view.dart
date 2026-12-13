@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../domain/conversation/ai_conversation.dart';
 import '../ai_conversation_store_provider.dart';
+import '../chat_conversation_providers.dart';
 import '../chat_session.dart';
 import 'chat_view_state.dart';
 
@@ -171,16 +172,30 @@ class ChatHistoryActions extends Notifier<Set<int>> {
   }
 
   /// Saves a new name for [conversation]; a blank or unchanged name changes
-  /// nothing.
+  /// nothing. Holds an optimistic title until the list finishes reloading so
+  /// the row never flashes the old name.
   Future<void> rename(AiConversation conversation, String text) async {
     final name = text.trim();
-    if (name.isEmpty || name == conversation.title.trim()) return;
+    final id = conversation.id;
+    final current =
+        ref.read(pendingChatTitlesProvider)[id]?.title ?? conversation.title;
+    if (name.isEmpty || name == current.trim()) return;
+    final pending = ref.read(pendingChatTitlesProvider.notifier);
+    final seq = pending.set(id, name);
     try {
-      await ref
-          .read(chatSessionProvider.notifier)
-          .rename(conversation.id, name);
+      await ref.read(chatSessionProvider.notifier).rename(id, name);
+      if (ref.mounted && ref.exists(chatHistoryConversationsProvider)) {
+        ref.invalidate(chatHistoryConversationsProvider);
+        await ref.read(chatHistoryConversationsProvider.future);
+      }
+      if (ref.mounted && ref.exists(chatConversationProvider(id))) {
+        ref.invalidate(chatConversationProvider(id));
+        await ref.read(chatConversationProvider(id).future);
+      }
     } on Object catch (e, s) {
       _log.warning('rename failed: ${e.runtimeType}', e, s);
+    } finally {
+      if (ref.mounted) pending.clear(id, seq);
     }
   }
 }

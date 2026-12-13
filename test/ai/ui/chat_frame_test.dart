@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -296,6 +298,32 @@ void main() {
       expect(setup.session.calls, contains('rename 1 Gym'));
       expect(find.text('Gym'), findsOneWidget);
     });
+
+    testWidgets(
+      'header shows the new title immediately while rename is in flight, '
+      'and reverts on failure',
+      (tester) async {
+        final setup = await _pump(tester);
+        final gate = Completer<void>();
+        setup.session.renameGate = gate;
+
+        await tester.tap(find.text('New conversation'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, 'Roadtrip');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        // Single pump: rename() has NOT finished yet.
+        await tester.pump();
+        expect(setup.view.renaming, isFalse);
+        expect(find.text('Roadtrip'), findsOneWidget);
+        expect(find.text('New conversation'), findsNothing);
+
+        // Failing the write reverts back to the stored title.
+        gate.completeError(StateError('db'));
+        await tester.pumpAndSettle();
+        expect(find.text('New conversation'), findsOneWidget);
+        expect(find.text('Roadtrip'), findsNothing);
+      },
+    );
 
     testWidgets('Enter on an untouched placeholder saves nothing', (
       tester,

@@ -15,12 +15,16 @@ String chatTitleOf(WidgetRef ref, AppLocalizations l10n) {
   return title.trim().isEmpty ? l10n.aiChatNewTitle : title;
 }
 
-/// The name as stored: empty while the conversation has none yet.
+/// The name as stored: empty while the conversation has none yet. Prefers an
+/// in-flight rename title so closing the field never flashes the old name.
 String chatStoredTitleOf(WidgetRef ref) {
   final id = ref.watch(chatSessionProvider.select((s) => s.conversationId));
-  return id == null
-      ? ''
-      : ref.watch(chatConversationProvider(id)).value?.title ?? '';
+  if (id == null) return '';
+  final pending = ref.watch(
+    pendingChatTitlesProvider.select((m) => m[id]?.title),
+  );
+  if (pending != null) return pending;
+  return ref.watch(chatConversationProvider(id)).value?.title ?? '';
 }
 
 /// Title of the chat header. A tap turns it into an input (Enter saves, Esc
