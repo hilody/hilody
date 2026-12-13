@@ -86,7 +86,7 @@ class ChatViewNotifier extends Notifier<ChatViewState> {
     state = state.copyWith(renaming: false);
     try {
       await ref.read(chatSessionProvider.notifier).rename(id, text);
-      if (ref.mounted && ref.exists(chatConversationProvider(id))) {
+      if (ref.mounted && ref.read(chatConversationProvider(id).exists)) {
         ref.invalidate(chatConversationProvider(id));
         await ref.read(chatConversationProvider(id).future);
       }

@@ -184,11 +184,11 @@ class ChatHistoryActions extends Notifier<Set<int>> {
     final seq = pending.set(id, name);
     try {
       await ref.read(chatSessionProvider.notifier).rename(id, name);
-      if (ref.mounted && ref.exists(chatHistoryConversationsProvider)) {
+      if (ref.mounted && ref.read(chatHistoryConversationsProvider.exists)) {
         ref.invalidate(chatHistoryConversationsProvider);
         await ref.read(chatHistoryConversationsProvider.future);
       }
-      if (ref.mounted && ref.exists(chatConversationProvider(id))) {
+      if (ref.mounted && ref.read(chatConversationProvider(id).exists)) {
         ref.invalidate(chatConversationProvider(id));
         await ref.read(chatConversationProvider(id).future);
       }
