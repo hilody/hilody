@@ -55,6 +55,11 @@ final _routes = <RouteBase>[
     path: '/now-playing',
     builder: (context, state) => const NowPlayingPage(),
   ),
+  GoRoute(
+    path: '/library/albums/:key',
+    builder: (context, state) =>
+        Center(child: Text('album:${state.pathParameters['key']}')),
+  ),
 ];
 
 /// A host whose home page is a stand-in, with Now Playing pushed on top.
@@ -1590,5 +1595,193 @@ void main() {
         expect(find.byType(SongInfoView), findsNothing);
       }
     });
+  });
+
+  group('the title block opens song info', () {
+    List<Override> infoOverrides() => [
+      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+      fileManagerProvider.overrideWithValue(FakeFileManager()),
+    ];
+
+    Future<void> tapAt(WidgetTester tester, UiHost host, Offset at) async {
+      await tester.runAsync(() async {
+        await tester.tapAt(at);
+        await host.h.settle();
+      });
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> closeInfo(WidgetTester tester) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(KOverlayPageScope),
+          matching: byIconButton('Back'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'tapping title, artist, album or an empty line opens one song info '
+      'from the top; Back returns to Now Playing',
+      (tester) async {
+        final host = await _open(tester, overrides: infoOverrides());
+        await host.run(
+          tester,
+          () async => host.h.db.customUpdate(
+            "UPDATE tracks SET artist = 'Art', album = 'Alb' "
+            "WHERE title = 'T0'",
+            updates: {host.h.db.tracks},
+          ),
+        );
+        await settleIo(tester);
+
+        for (final label in ['T0', 'Art', 'Alb']) {
+          await tapAt(tester, host, tester.getCenter(find.text(label)));
+          expect(
+            find.byType(SongInfoView),
+            findsOneWidget,
+            reason: 'tapping $label opens song info',
+          );
+          expect(
+            tester.widget<SongInfoView>(find.byType(SongInfoView)).group,
+            isNull,
+            reason: 'opens from the top of the page, not a specific group',
+          );
+          await closeInfo(tester);
+          expect(find.byType(SongInfoView), findsNothing);
+          expect(find.byType(MobileNowPlaying), findsOneWidget);
+        }
+
+        // Empty artist and album lines still belong to the tap block.
+        await host.run(
+          tester,
+          () async => host.h.db.customUpdate(
+            "UPDATE tracks SET artist = NULL, album = NULL WHERE title = 'T0'",
+            updates: {host.h.db.tracks},
+          ),
+        );
+        await settleIo(tester);
+        final block = tester.getRect(
+          find.ancestor(of: find.text('T0'), matching: find.byType(KPressDim)),
+        );
+        await tapAt(tester, host, Offset(block.center.dx, block.bottom - 2));
+        expect(find.byType(SongInfoView), findsOneWidget);
+        await closeInfo(tester);
+        expect(find.byType(SongInfoView), findsNothing);
+      },
+    );
+
+    testWidgets('tapping the heart does not open song info', (tester) async {
+      final host = await _open(tester, overrides: infoOverrides());
+      await tapAt(tester, host, tester.getCenter(find.byType(FavoriteButton)));
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+    });
+
+    testWidgets('when track info is null, tapping the block does nothing', (
+      tester,
+    ) async {
+      final host = await _open(
+        tester,
+        overrides: [
+          ...infoOverrides(),
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        ],
+      );
+      final heart = tester.getRect(find.byType(FavoriteButton));
+      await tapAt(tester, host, Offset(heart.left - 40, heart.center.dy));
+      expect(find.byType(SongInfoView), findsNothing);
+    });
+
+    testWidgets(
+      'a vertical drag starting on the title block scrolls the page and '
+      'opens nothing',
+      (tester) async {
+        await _open(tester, size: _lowWindow, overrides: infoOverrides());
+        final scroll = find.descendant(
+          of: find.byType(NowPlayingScrollPage),
+          matching: find.byType(Scrollable),
+        );
+        final before = tester.state<ScrollableState>(scroll).position.pixels;
+        await tester.drag(find.text('T0'), const Offset(0, -120));
+        await tester.pumpAndSettle();
+        final after = tester.state<ScrollableState>(scroll).position.pixels;
+        expect(after, greaterThan(before));
+        expect(find.byType(SongInfoView), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'a link inside song info closes both song info and Now Playing',
+      (tester) async {
+        final host = await _open(tester, overrides: infoOverrides());
+        await host.run(
+          tester,
+          () async => host.h.db.customUpdate(
+            "UPDATE tracks SET artist = 'Art', album = 'Alb', "
+            "album_title_key = 'alb', album_artist_key = 'art' "
+            "WHERE title = 'T0'",
+            updates: {host.h.db.tracks},
+          ),
+        );
+        await settleIo(tester);
+
+        await tapAt(tester, host, tester.getCenter(find.text('T0')));
+        expect(find.byType(SongInfoView), findsOneWidget);
+
+        final albumLink = find.descendant(
+          of: find.byType(SongInfoView),
+          matching: find.text('Alb'),
+        );
+        await tapAt(tester, host, tester.getCenter(albumLink));
+        await tester.pumpAndSettle();
+        await settleIo(tester);
+
+        expect(find.byType(SongInfoView), findsNothing);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+        expect(find.textContaining('album:'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'screen reader sees the three-line block as one button naming title, '
+      'artist and album',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          final host = await _open(tester, overrides: infoOverrides());
+          await host.run(
+            tester,
+            () async => host.h.db.customUpdate(
+              "UPDATE tracks SET artist = 'Art', album = 'Alb' "
+              "WHERE title = 'T0'",
+              updates: {host.h.db.tracks},
+            ),
+          );
+          await settleIo(tester);
+
+          final block = find.ancestor(
+            of: find.text('T0'),
+            matching: find.byType(KPressDim),
+          );
+          expect(
+            tester.getSemantics(block),
+            matchesSemantics(
+              isButton: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              isFocusable: true,
+              hasTapAction: true,
+              label: 'T0, Art, Alb',
+              onTapHint: 'Open song info',
+            ),
+          );
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
   });
 }

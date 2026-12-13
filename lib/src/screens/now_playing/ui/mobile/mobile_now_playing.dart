@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/ui/info/open_song_info.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
 import '../../../../lyrics/ui/lyrics_card.dart';
@@ -191,6 +192,15 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                                 artist: info?.artist,
                                 album: info?.album,
                                 trackId: trackId,
+                                onTap: info == null
+                                    ? null
+                                    : () => unawaited(
+                                        openSongInfo(
+                                          context,
+                                          info,
+                                          beforeNavigate: widget.onClose,
+                                        ),
+                                      ),
                               ),
                               const SizedBox(height: _titleSeekGap),
                               // A fixed size: the bar and the time lay out again
@@ -319,6 +329,7 @@ class _TitleRow extends StatelessWidget {
     required this.artist,
     required this.album,
     required this.trackId,
+    this.onTap,
   });
 
   /// The text flies to the queue strip from here; the album and the ♥ hide
@@ -328,6 +339,9 @@ class _TitleRow extends StatelessWidget {
   final String? artist;
   final String? album;
   final TrackId? trackId;
+
+  /// Tap on the three-line text block (excluding ♥); null leaves it inert.
+  final VoidCallback? onTap;
 
   /// Height of the three reserved lines at the current text scale.
   static double heightFor(BuildContext context) {
@@ -365,68 +379,83 @@ class _TitleRow extends StatelessWidget {
     final albumExtent = _lineExtent(scaler, albumStyle);
     final a = artist;
     final al = album;
+    final textBlock = SizedBox(
+      width: double.infinity,
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: _RouteSettled(
+          builder: (context, settled) => ValueListenableBuilder<bool>(
+            valueListenable: flight.hidden,
+            builder: (context, hidden, _) {
+              final active = settled && !hidden;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // The flight's text piece covers only the lines drawn
+                  // (the title, plus the artist when there is one): the
+                  // flying text centres what it draws in this rect, so
+                  // it starts and ends exactly on the title. The empty
+                  // artist slot and the album stay outside.
+                  FlightPieceHost(
+                    source: flight,
+                    piece: FlightPiece.text,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _OneLine(
+                          text: title,
+                          style: titleStyle,
+                          height: titleExtent,
+                          active: active,
+                        ),
+                        if (a != null)
+                          _OneLine(
+                            text: a,
+                            style: artistStyle,
+                            height: artistExtent,
+                            active: active,
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (a == null) SizedBox(height: artistExtent),
+                  // Gone while the text flies, as the ♥ is.
+                  Opacity(
+                    opacity: hidden ? 0 : 1,
+                    child: al == null
+                        ? SizedBox(height: albumExtent)
+                        : _OneLine(
+                            text: al,
+                            style: albumStyle,
+                            height: albumExtent,
+                            active: active,
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    final labelParts = [
+      if (title.isNotEmpty) title,
+      if (a != null && a.isNotEmpty) a,
+      if (al != null && al.isNotEmpty) al,
+    ];
     return SizedBox(
       height: titleExtent + artistExtent + albumExtent,
       child: Row(
         children: [
           Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.topStart,
-              child: _RouteSettled(
-                builder: (context, settled) => ValueListenableBuilder<bool>(
-                  valueListenable: flight.hidden,
-                  builder: (context, hidden, _) {
-                    final active = settled && !hidden;
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // The flight's text piece covers only the lines drawn
-                        // (the title, plus the artist when there is one): the
-                        // flying text centres what it draws in this rect, so
-                        // it starts and ends exactly on the title. The empty
-                        // artist slot and the album stay outside.
-                        FlightPieceHost(
-                          source: flight,
-                          piece: FlightPiece.text,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _OneLine(
-                                text: title,
-                                style: titleStyle,
-                                height: titleExtent,
-                                active: active,
-                              ),
-                              if (a != null)
-                                _OneLine(
-                                  text: a,
-                                  style: artistStyle,
-                                  height: artistExtent,
-                                  active: active,
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (a == null) SizedBox(height: artistExtent),
-                        // Gone while the text flies, as the ♥ is.
-                        Opacity(
-                          opacity: hidden ? 0 : 1,
-                          child: al == null
-                              ? SizedBox(height: albumExtent)
-                              : _OneLine(
-                                  text: al,
-                                  style: albumStyle,
-                                  height: albumExtent,
-                                  active: active,
-                                ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+            child: KPressDim(
+              onPressed: onTap,
+              radius: KRadius.xs,
+              semanticLabel: labelParts.join(', '),
+              semanticHint: AppLocalizations.of(context).playbackOpenSongInfo,
+              child: textBlock,
             ),
           ),
           if (trackId != null)
