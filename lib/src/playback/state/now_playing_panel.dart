@@ -4,7 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// (not in `shell/`) because the shell, the screens and the player bar all
 /// open and close it.
 class NowPlayingPanelState {
-  const NowPlayingPanelState({this.open = false, this.covered = false});
+  const NowPlayingPanelState({
+    this.open = false,
+    this.covered = false,
+    this.instant = false,
+  });
 
   /// The panel is wanted open (it may still be animating in).
   final bool open;
@@ -13,20 +17,26 @@ class NowPlayingPanelState {
   /// Only the overlay sets it, once it is fully open.
   final bool covered;
 
-  NowPlayingPanelState copyWith({bool? open, bool? covered}) =>
+  /// The last open / close asked to skip its animation (a restore, not a
+  /// user gesture).
+  final bool instant;
+
+  NowPlayingPanelState copyWith({bool? open, bool? covered, bool? instant}) =>
       NowPlayingPanelState(
         open: open ?? this.open,
         covered: covered ?? this.covered,
+        instant: instant ?? false,
       );
 
   @override
   bool operator ==(Object other) =>
       other is NowPlayingPanelState &&
       other.open == open &&
-      other.covered == covered;
+      other.covered == covered &&
+      other.instant == instant;
 
   @override
-  int get hashCode => Object.hash(open, covered);
+  int get hashCode => Object.hash(open, covered, instant);
 }
 
 /// Opens and closes the desktop Now Playing panel.
@@ -34,7 +44,9 @@ class NowPlayingPanel extends Notifier<NowPlayingPanelState> {
   @override
   NowPlayingPanelState build() => const NowPlayingPanelState();
 
-  void open() => state = state.copyWith(open: true);
+  /// [animate] false jumps straight to fully open (restoring a state).
+  void open({bool animate = true}) =>
+      state = state.copyWith(open: true, instant: !animate);
 
   /// Closes the panel; it no longer covers anything.
   void close() => state = state.copyWith(open: false, covered: false);

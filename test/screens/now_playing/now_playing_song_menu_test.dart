@@ -581,7 +581,11 @@ void main() {
         tester.view.physicalSize = const Size(1300, 900);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
+        await settleIo(tester);
         expect(find.byType(SongInfoView), findsOneWidget);
+        // This host is the mobile shell only: the desktop overlay after
+        // widening is asserted in mobile_player_panel_links_test.
+        expect(find.text('home', skipOffstage: false), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pump(const Duration(seconds: 1));
       },

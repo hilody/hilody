@@ -408,7 +408,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   Widget build(BuildContext context) {
     ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, open) {
       final wanted = open ? 1 : 0;
-      if (wanted != _stage) goTo(wanted);
+      if (wanted != _stage) {
+        goTo(wanted, animate: !ref.read(nowPlayingPanelProvider).instant);
+      }
     });
     ref.listen(hasCurrentTrackProvider, (_, hasTrack) {
       if (!hasTrack && (up || _stage > 0)) goTo(0);

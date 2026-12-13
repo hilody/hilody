@@ -62,7 +62,7 @@ Future<void> _showChatOver(
   if (target.nowPlayingOpen &&
       router.routerDelegate.currentConfiguration.last.matchedLocation ==
           chatPath) {
-    panel.open();
+    panel.open(animate: false);
   }
   await shown;
 }

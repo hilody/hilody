@@ -102,6 +102,7 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.takeException(), isNull);
+          expect(find.bySemanticsLabel('Saved toast'), findsOneWidget);
           await tester.binding.handlePopRoute();
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
@@ -111,6 +112,7 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.takeException(), isNull);
+          expect(find.bySemanticsLabel('Saved toast'), findsOneWidget);
           host.router!.pop();
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
@@ -121,6 +123,10 @@ void main() {
           await settlePanel(tester);
           expect(_coveredHeroMode(tester).enabled, isTrue);
 
+          // The first toast would still queue ahead of the new one.
+          ScaffoldMessenger.of(tester.element(find.text('shell page')))
+              .clearSnackBars();
+          await tester.pump();
           showAppSnackBar(
             tester.element(find.text('shell page')),
             'Mid-drag toast',
@@ -128,6 +134,7 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 200));
 
+          await tester.pump(const Duration(milliseconds: 600));
           final card = tester.getRect(find.byType(MiniPlayer));
           final g = await tester.startGesture(card.center);
           await g.moveBy(Offset(0, -card.top * 0.5));
@@ -135,6 +142,9 @@ void main() {
           expect(panelState(tester).value, greaterThan(0.2));
           expect(panelState(tester).value, lessThan(0.8));
           expect(_coveredHeroMode(tester).enabled, isFalse);
+          // No semantics tree exists while a finger is down on the panel, so
+          // the toast is checked as visible text here.
+          expect(find.text('Mid-drag toast'), findsWidgets);
           expect(tester.takeException(), isNull);
 
           await g.up();

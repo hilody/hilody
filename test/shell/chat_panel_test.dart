@@ -40,6 +40,7 @@ import '../support/icon_button_finders.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
 import 'support/desktop_now_playing_host.dart';
+import 'support/player_panel_harness.dart' show panelState;
 
 /// A minimal library tab + album detail route so `_isLibraryDetail` runs
 /// without starting background library scanners.
@@ -775,9 +776,16 @@ void main() {
         // Back from settings restores the album page, pushes /chat, then opens the panel.
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pump();
+        var sawOpen = false;
         for (var i = 0; i < 8; i++) {
           await tester.pump(const Duration(milliseconds: 100));
+          // Restored without animation: fully open on the frame it opens.
+          if (container.read(nowPlayingPanelProvider).open) {
+            sawOpen = true;
+            expect(panelState(tester).value, 1.0);
+          }
         }
+        expect(sawOpen, isTrue);
         expect(top(), '/chat');
         expect(container.read(nowPlayingPanelProvider).open, isTrue);
 
