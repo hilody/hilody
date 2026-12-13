@@ -9,12 +9,10 @@ import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
-import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/app_cover_seed.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 import '../../playback/state/playing_cover_colors.dart';
-import '../../screens/now_playing/now_playing_path.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
 import 'chat_host_shell.dart';
@@ -37,11 +35,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   ProviderSubscription<PlayingCoverColors>? _coverColors;
   final _notices = GlobalKey<PlaybackNoticeListenerState>();
 
-  /// A hand-over of Now Playing from the desktop panel to the mobile page is
-  /// under way (set once per width change, cleared after the frame).
-  bool _handingOver = false;
-
-  /// The same for the chat, between the right panel and the `/chat` page.
+  /// A hand-over of the chat between the right panel and the `/chat` page.
   bool _handingOverChat = false;
 
   /// Layout of the previous build, to tell a window that just turned narrow
@@ -121,21 +115,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.dispose();
   }
 
-  /// The window turned narrow while the desktop Now Playing was open: the
-  /// mobile page takes over. Once per change, after the frame.
-  void _handOverToMobile() {
-    if (_handingOver) return;
-    _handingOver = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _handingOver = false;
-      if (!mounted) return;
-      final panel = ref.read(nowPlayingPanelProvider);
-      if (!panel.open || FormFactor.of(context) != FormFactor.mobile) return;
-      ref.read(nowPlayingPanelProvider.notifier).close();
-      GoRouter.of(context).push(nowPlayingPath);
-    });
-  }
-
   /// The window turned narrow with the chat in the right panel: the page
   /// takes over (panel closed, `/chat` pushed). Once per change, after the
   /// frame.
@@ -206,15 +185,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final registry = ref.watch(extensionRegistryProvider);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     _syncChatPlace(mobile);
-    // Opened while the window is narrow, or the window just turned narrow
-    // with the panel open (this build runs on the width change). A listener
-    // plus a read, so the shell does not rebuild on every open and close.
-    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, open) {
-      if (open && FormFactor.of(context) == FormFactor.mobile) {
-        _handOverToMobile();
-      }
-    });
-    if (mobile && ref.read(nowPlayingPanelProvider).open) _handOverToMobile();
     return AiPlayContextLabelSync(
       child: PlaybackNoticeListener(
         key: _notices,

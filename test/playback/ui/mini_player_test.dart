@@ -28,6 +28,32 @@ import '../../support/fake_remote_covers.dart';
 import '../support/ui_host.dart';
 import '../../support/icon_button_finders.dart';
 
+class _RecordingPullDrag implements KPullDrag {
+  _RecordingPullDrag({required this.onUpdate, required this.onEnd});
+
+  final double Function(double dp) onUpdate;
+  final void Function(double dpPerSecond) onEnd;
+  bool _alive = true;
+
+  @override
+  bool get alive => _alive;
+
+  @override
+  double update(double dp) => _alive ? onUpdate(dp) : 0;
+
+  @override
+  void end(double dpPerSecond) {
+    if (!_alive) return;
+    _alive = false;
+    onEnd(dpPerSecond);
+  }
+
+  @override
+  void cancel() {
+    _alive = false;
+  }
+}
+
 /// The card as the dock hosts it: shown while a track is current, with the
 /// dock's 8 dp around it (the card has no margin of its own).
 Widget _player(List<String> events) => Align(
@@ -373,21 +399,50 @@ void main() {
     expect(events, ['open']);
   });
 
-  testWidgets('swipe up more than 30 dp opens, less does not', (tester) async {
-    final events = <String>[];
-    await pumpWithPlayer(tester, _player(events));
-    await tester.dragFrom(
-      tester.getCenter(find.text('T0')),
+  testWidgets('swipe up feeds the panel pull drag with deltas and velocity', (
+    tester,
+  ) async {
+    final deltas = <double>[];
+    double? endVelocity;
+    await pumpWithPlayer(
+      tester,
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: MiniPlayer(
+            onOpen: () {},
+            onOpenQueue: () {},
+            onPullUp: () => _RecordingPullDrag(
+              onUpdate: (dp) {
+                deltas.add(dp);
+                return dp;
+              },
+              onEnd: (v) => endVelocity = v,
+            ),
+          ),
+        ),
+      ),
+    );
+    final g = await tester.startGesture(tester.getCenter(find.text('T0')));
+    await g.moveBy(
+      const Offset(0, -25),
+      timeStamp: const Duration(milliseconds: 10),
+    );
+    await g.moveBy(
+      const Offset(0, -25),
+      timeStamp: const Duration(milliseconds: 20),
+    );
+    await g.moveBy(
       const Offset(0, -20),
+      timeStamp: const Duration(milliseconds: 30),
     );
+    await g.up(timeStamp: const Duration(milliseconds: 35));
     await tester.pump();
-    expect(events, isEmpty);
-    await tester.dragFrom(
-      tester.getCenter(find.text('T0')),
-      const Offset(0, -80),
-    );
-    await tester.pump();
-    expect(events, ['open']);
+    expect(deltas.fold<double>(0, (a, b) => a + b), closeTo(70, 1e-3));
+    expect(deltas.every((d) => d <= 30), isTrue);
+    expect(endVelocity, isNotNull);
+    expect(endVelocity!, greaterThan(0));
   });
 
   testWidgets('Enter opens when focused', (tester) async {
@@ -654,7 +709,7 @@ void main() {
       final host = await pumpWithPlayer(tester, _player(events));
       final b = band(tester);
       final g = await tester.startGesture(Offset(b.left + 96, b.center.dy));
-      await g.moveBy(const Offset(0, -50));
+      await g.moveBy(Offset(0, -(KPanelFeel.commitDistance + 10)));
       await g.up();
       await tester.pump();
       expect(events, ['open'], reason: 'a swipe up, as anywhere on the card');
@@ -742,7 +797,7 @@ void main() {
         start,
         kind: PointerDeviceKind.mouse,
       );
-      await mouse.moveBy(const Offset(0, -60));
+      await mouse.moveBy(Offset(0, -(KPanelFeel.commitDistance + 10)));
       await mouse.up();
       await tester.pump();
       expect(events, ['open']);
@@ -1060,19 +1115,17 @@ void main() {
       expect(announcements.single['message'], 'Playback stopped');
     });
 
-    testWidgets('up follows the finger by at most 30 dp and opens past it', (
+    testWidgets('up past commitDistance opens and leaves the card at rest', (
       tester,
     ) async {
       final events = <String>[];
       final host = await pumpWithPlayer(tester, _player(events));
       final rest = tester.getTopLeft(find.byType(MiniPlayerBody)).dy;
       final g = await tester.startGesture(tester.getCenter(find.text('T0')));
-      await g.moveBy(const Offset(0, -20));
-      await tester.pump();
-      expect(tester.getTopLeft(find.byType(MiniPlayerBody)).dy, rest - 20);
       await g.moveBy(const Offset(0, -40));
       await tester.pump();
-      expect(tester.getTopLeft(find.byType(MiniPlayerBody)).dy, rest - 30);
+      await g.moveBy(Offset(0, -(KPanelFeel.commitDistance - 30)));
+      await tester.pump();
       await host.run(tester, g.up);
       await settle(tester, host);
       expect(events, ['open']);

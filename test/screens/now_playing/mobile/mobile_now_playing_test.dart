@@ -43,6 +43,8 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/k_marquee_text_loop.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../../../shell/support/player_panel_harness.dart';
+
 import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../support/async_settle.dart';
@@ -495,44 +497,86 @@ void main() {
   });
 
   for (final (mode, size) in _modes) {
-    testWidgets('the header scrolls with the $mode and a drag back to the top '
-        'does not close the page', (tester) async {
-      final host = await _open(tester, size: size);
-      await tester.pumpAndSettle();
-      final header = find.byType(NowPlayingHeader);
-      final page = Scrollable.of(tester.element(header)).position;
-      final start = tester.getRect(header);
-      final cover = tester.getRect(find.byType(NowPlayingCoverBox));
-      expect(page.pixels, 0);
-      page.jumpTo(20);
-      await tester.pump();
-      expect(tester.getRect(header), start.translate(0, -20));
-      expect(
-        tester.getRect(find.byType(NowPlayingCoverBox)),
-        cover.translate(0, -20),
-      );
+    testWidgets(
+      'the header scrolls with the $mode and a drag from a scrolled page goes '
+      'on into the panel at the top',
+      (tester) async {
+        await pumpPlayerPanel(tester, size: size);
+        await openNowPlaying(tester);
+        final header = find.byType(NowPlayingHeader);
+        final page = Scrollable.of(tester.element(header)).position;
+        final start = tester.getRect(header);
+        final cover = tester.getRect(find.byType(NowPlayingCoverBox));
+        expect(page.pixels, 0);
+        page.jumpTo(20);
+        await tester.pump();
+        expect(tester.getRect(header), start.translate(0, -20));
+        expect(
+          tester.getRect(find.byType(NowPlayingCoverBox)),
+          cover.translate(0, -20),
+        );
 
-      await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
-      await tester.pumpAndSettle();
-      expect(page.pixels, greaterThan(20));
-      expect(tester.getRect(header), start.translate(0, -page.pixels));
-      page.jumpTo(20);
-      await tester.pump();
+        await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+        await tester.pumpAndSettle();
+        expect(page.pixels, greaterThan(20));
+        expect(
+          tester.getRect(header).top,
+          closeTo(start.top - page.pixels, 1e-4),
+        );
+        page.jumpTo(20);
+        await tester.pump();
 
-      // Start on the visible part of the header. Even a long downward
-      // swipe belongs to the page until the finger is lifted.
-      await tester.dragFrom(_headerCentre(tester), const Offset(0, 180));
-      await tester.pumpAndSettle();
-      expect(find.byType(MobileNowPlaying), findsOneWidget);
-      expect(page.pixels, 0);
-      expect(tester.getRect(header), start);
-      await tester.tap(byIconButton('Minimise'));
-      await tester.pumpAndSettle();
-      expect(find.byType(MobileNowPlaying), findsNothing);
-      expect(_location(host), '/');
-      await tester.pump(const Duration(seconds: 1));
-    });
+        // Finger down 20 + commitDistance - 1: scrolls to top, pulls short of
+        // commitDistance, returns to open with pixels at 0.
+        final shortDrag = await tester.startGesture(_headerCentre(tester));
+        final shortTotal = 20 + KPanelFeel.commitDistance - 1;
+        for (var i = 1; i <= 6; i++) {
+          await shortDrag.moveBy(
+            Offset(0, shortTotal / 6),
+            timeStamp: Duration(milliseconds: i * 100),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await shortDrag.up(timeStamp: const Duration(milliseconds: 650));
+        await settlePanel(tester);
+        expect(find.byType(MobileNowPlaying), findsOneWidget);
+        expect(page.pixels, 0);
+
+        // Finger down 20 + commitDistance + 1 from offset 20: closes the panel.
+        page.jumpTo(20);
+        await tester.pump();
+        final closeDrag = await tester.startGesture(_headerCentre(tester));
+        final closeTotal = 20 + KPanelFeel.commitDistance + 1;
+        for (var i = 1; i <= 6; i++) {
+          await closeDrag.moveBy(
+            Offset(0, closeTotal / 6),
+            timeStamp: Duration(milliseconds: i * 100),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await closeDrag.up(timeStamp: const Duration(milliseconds: 650));
+        await settlePanel(tester);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+      },
+    );
   }
+
+  testWidgets('at the top a swipe up on the header scrolls the page', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await openNowPlaying(tester);
+    final header = find.byType(NowPlayingHeader);
+    final page = Scrollable.of(tester.element(header)).position;
+    expect(page.pixels, 0);
+    expect(page.maxScrollExtent, greaterThan(0));
+
+    await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(page.pixels, greaterThan(0));
+    expect(panelState(tester).stage, 1);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+  });
 
   testWidgets('the chevron closes the page', (tester) async {
     final host = await _open(tester);
@@ -558,41 +602,62 @@ void main() {
     testWidgets('a header pull closes while settling at offset $offset', (
       tester,
     ) async {
-      final host = await _open(tester);
-      await tester.pumpAndSettle();
+      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await openNowPlaying(tester);
       final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
           .position;
       page.jumpTo(offset);
       // Touch before the next frame of the bounce.
       expect(page.pixels, offset);
-      await tester.dragFrom(_headerCentre(tester), const Offset(0, 150));
-      await tester.pumpAndSettle();
+      final g = await tester.startGesture(_headerCentre(tester));
+      for (var i = 1; i <= 6; i++) {
+        await g.moveBy(
+          Offset(0, (KPanelFeel.commitDistance + 50) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
       expect(find.byType(MobileNowPlaying), findsNothing);
-      expect(_location(host), '/');
-      await tester.pump(const Duration(seconds: 1));
     }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   }
 
-  testWidgets('a 121 px pull on the header closes, 119 px returns', (
-    tester,
-  ) async {
-    final host = await _open(tester);
-    await tester.dragFrom(_headerCentre(tester), const Offset(0, 119));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.byType(NowPlayingHeader)).dy,
-      closeTo(0, 0.5),
-    );
-    await tester.dragFrom(_headerCentre(tester), const Offset(0, 121));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
-    await tester.pump(const Duration(seconds: 1));
-  });
+  testWidgets(
+    'a pull past commitDistance on the header closes, short returns',
+    (tester) async {
+      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await openNowPlaying(tester);
+
+      final short = await tester.startGesture(_headerCentre(tester));
+      for (var i = 1; i <= 6; i++) {
+        await short.moveBy(
+          Offset(0, (KPanelFeel.commitDistance - 1) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await short.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(NowPlayingHeader)).dy,
+        closeTo(0, 0.5),
+      );
+
+      final commit = await tester.startGesture(_headerCentre(tester));
+      for (var i = 1; i <= 6; i++) {
+        await commit.moveBy(
+          Offset(0, (KPanelFeel.commitDistance + 1) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await commit.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+    },
+  );
 
   for (final (width, height, line) in [
     (360.0, 900.0, true),
@@ -1005,56 +1070,35 @@ void main() {
       },
     );
 
-    testWidgets('the album hides and stops scrolling while the text flies', (
-      tester,
-    ) async {
-      final info = _SwitchableInfo()..shape = _full;
-      await _open(tester, overrides: [info.override]);
-      await tester.pump(const Duration(milliseconds: 500));
-      final flight = tester
-          .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-          .flight;
-      double albumOpacity() => tester
-          .widget<Opacity>(
-            find
-                .ancestor(
-                  of: _labelOf('A' * 200),
-                  matching: find.byType(Opacity),
-                )
-                .first,
-          )
-          .opacity;
-      expect(albumOpacity(), 1);
-      expect(_loopActive(tester, 'A' * 200), isTrue);
-      flight.hidden.value = true;
-      await tester.pump();
-      expect(albumOpacity(), 0);
-      expect(_loopActive(tester, 'A' * 200), isFalse);
-      flight.hidden.value = false;
-      await tester.pump();
-      expect(albumOpacity(), 1);
-      expect(_loopActive(tester, 'A' * 200), isTrue);
-    });
+    testWidgets(
+      'the album stays visible and stops scrolling while the text flies',
+      (tester) async {
+        final info = _SwitchableInfo()..shape = _full;
+        await _open(tester, overrides: [info.override]);
+        await tester.pump(const Duration(milliseconds: 500));
+        final flight = tester
+            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+            .flight;
+        expect(_loopActive(tester, 'A' * 200), isTrue);
+        flight.hide();
+        await tester.pump();
+        expect(_loopActive(tester, 'A' * 200), isFalse);
+        flight.show();
+        await tester.pump();
+        expect(_loopActive(tester, 'A' * 200), isTrue);
+      },
+    );
   });
 
-  testWidgets('the heart hides while the queue flies the text, then shows', (
+  testWidgets('the heart stays visible while the queue flies the text', (
     tester,
   ) async {
     await _open(tester);
-    double heartOpacity() => tester
-        .widget<Opacity>(
-          find
-              .ancestor(
-                of: find.descendant(
-                  of: find.byType(MobileNowPlaying),
-                  matching: find.byType(FavoriteButton),
-                ),
-                matching: find.byType(Opacity),
-              )
-              .first,
-        )
-        .opacity;
-    expect(heartOpacity(), 1);
+    final heart = find.descendant(
+      of: find.byType(MobileNowPlaying),
+      matching: find.byType(FavoriteButton),
+    );
+    expect(heart, findsOneWidget);
     final row = find.byType(NowPlayingButtonRow);
     await tester.ensureVisible(row);
     await tester.pump();
@@ -1071,14 +1115,13 @@ void main() {
           .value,
       isTrue,
     );
-    expect(heartOpacity(), 0);
+    expect(heart, findsOneWidget);
     await tester.binding.handlePopRoute();
-    // The sheet flies the pieces home, then its route is disposed.
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(MobileNowPlaying), findsOneWidget);
-    expect(heartOpacity(), 1);
+    expect(heart, findsOneWidget);
   });
 
   testWidgets('title is 22 bold with the heart on the right', (tester) async {

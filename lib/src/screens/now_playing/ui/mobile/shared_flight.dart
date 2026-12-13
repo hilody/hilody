@@ -46,8 +46,10 @@ List<KFlightLayer> flightLayers(
   FlightSource from,
   FlightSource to, {
   required RenderObject? Function() ancestor,
+  RenderObject? Function()? toAncestor,
   VoidCallback? onTapPiece,
 }) {
+  final destAncestor = toAncestor ?? ancestor;
   Widget tapWrap(Widget child) => onTapPiece == null
       ? child
       : GestureDetector(
@@ -58,38 +60,41 @@ List<KFlightLayer> flightLayers(
   return [
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.cover, ancestor: ancestor()),
-      to: () => to.rectOf(FlightPiece.cover, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.cover, ancestor: destAncestor()),
       fromVisible: () =>
           from.visibleRectOf(FlightPiece.cover, ancestor: ancestor()),
       toVisible: () =>
-          to.visibleRectOf(FlightPiece.cover, ancestor: ancestor()),
+          to.visibleRectOf(FlightPiece.cover, ancestor: destAncestor()),
       builder: (context, rect, t) =>
           tapWrap(StripCover(rect: rect, t: t, from: from.look, to: to.look)),
     ),
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.text, ancestor: ancestor()),
-      to: () => to.rectOf(FlightPiece.text, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.text, ancestor: destAncestor()),
       fromVisible: () =>
           from.visibleRectOf(FlightPiece.text, ancestor: ancestor()),
-      toVisible: () => to.visibleRectOf(FlightPiece.text, ancestor: ancestor()),
+      toVisible: () =>
+          to.visibleRectOf(FlightPiece.text, ancestor: destAncestor()),
       builder: (context, rect, t) =>
           tapWrap(StripText(t: t, from: from.look, to: to.look)),
     ),
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.play, ancestor: ancestor()),
-      to: () => to.rectOf(FlightPiece.play, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.play, ancestor: destAncestor()),
       fromVisible: () =>
           from.visibleRectOf(FlightPiece.play, ancestor: ancestor()),
-      toVisible: () => to.visibleRectOf(FlightPiece.play, ancestor: ancestor()),
+      toVisible: () =>
+          to.visibleRectOf(FlightPiece.play, ancestor: destAncestor()),
       builder: (context, rect, t) =>
           StripPlay(rect: rect, t: t, from: from.look, to: to.look),
     ),
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.next, ancestor: ancestor()),
-      to: () => to.rectOf(FlightPiece.next, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.next, ancestor: destAncestor()),
       fromVisible: () =>
           from.visibleRectOf(FlightPiece.next, ancestor: ancestor()),
-      toVisible: () => to.visibleRectOf(FlightPiece.next, ancestor: ancestor()),
+      toVisible: () =>
+          to.visibleRectOf(FlightPiece.next, ancestor: destAncestor()),
       builder: (context, rect, t) =>
           StripNext(t: t, from: from.look, to: to.look),
     ),

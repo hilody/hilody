@@ -29,6 +29,17 @@ Future<void> showQueueSheet(
   ).push(QueueSheetRoute(from: from));
 }
 
+/// Opens the mobile queue sheet and returns its route so the caller can remove
+/// it without animation when the surface underneath leaves.
+QueueSheetRoute showQueueSheetRoute(
+  BuildContext context, {
+  required FlightSource from,
+}) {
+  final route = QueueSheetRoute(from: from);
+  Navigator.of(context, rootNavigator: true).push(route);
+  return route;
+}
+
 /// A route that covers the screen with the strip and the sheet. It is a
 /// popup route so Back pops it before the page under it.
 class QueueSheetRoute extends PopupRoute<void> {

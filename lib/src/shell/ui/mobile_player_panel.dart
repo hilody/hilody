@@ -1,0 +1,398 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../playback/state/mini_player_flight.dart';
+import '../../playback/state/now_playing_panel.dart';
+import '../../playback/state/playback_providers.dart';
+import '../../playback/ui/flight_source.dart';
+import '../../playback/ui/mini_player_vertical.dart';
+import '../../screens/now_playing/ui/mobile/lyrics_screen_route.dart';
+import '../../screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
+import '../../screens/now_playing/ui/mobile/shared_flight.dart';
+import 'mobile_player_panel_layers.dart';
+
+/// Hosts Now Playing inside [MobileShell] as a single panel (value 0 = mini
+/// player, 1 = Now Playing) that follows the finger, flies the four shared
+/// pieces and settles with a spring.
+class MobilePlayerPanel extends ConsumerStatefulWidget {
+  const MobilePlayerPanel({
+    super.key,
+    required this.cardKey,
+    required this.verticalKey,
+    required this.child,
+  });
+
+  /// Placed on the mini player's [KFloatingBlock] to read its collapsed rect.
+  final GlobalKey cardKey;
+
+  /// Placed on [MiniPlayerVertical] so landing can trigger its dip.
+  final GlobalKey<MiniPlayerVerticalState> verticalKey;
+
+  /// The shell's covered layer (`SnackBarTheme` + `Scaffold`).
+  final Widget child;
+
+  /// Nearest enclosing panel's [MobilePlayerPanelState.upListenable], or null.
+  static ValueListenable<bool>? maybeUpOf(BuildContext context) =>
+      context.findAncestorStateOfType<MobilePlayerPanelState>()?.upListenable;
+
+  @override
+  ConsumerState<MobilePlayerPanel> createState() => MobilePlayerPanelState();
+}
+
+class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController.unbounded(
+    vsync: this,
+  );
+  late final KPullController _pull = KPullController(
+    animation: _animation,
+    dpPerStep: _dpPerStep,
+  );
+  final ValueNotifier<bool> _up = ValueNotifier(false);
+  final ValueNotifier<bool> _settled = ValueNotifier(true);
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _pageKey = GlobalKey();
+
+  int _stage = 0;
+  bool _settling = false;
+  bool _hidingFlight = false;
+  bool _wasTickersEnabled = true;
+  bool _resizeScheduled = false;
+  Size _lastSize = Size.zero;
+
+  KPullScrollController? _pageScroll;
+  FlightSource? _pageFlight;
+  LyricsScreenRoute? _lyricsRoute;
+  QueueSheetRoute? _queueRoute;
+
+  bool get up => _up.value;
+  ValueListenable<bool> get upListenable => _up;
+  ValueListenable<bool> get settled => _settled;
+  double get value => _animation.value;
+  int get stage => _stage;
+
+  @override
+  void initState() {
+    super.initState();
+    _animation.addListener(_onTick);
+    final open = ref.read(nowPlayingPanelProvider).open;
+    final hasTrack = ref.read(hasCurrentTrackProvider);
+    if (open && hasTrack) {
+      _stage = 1;
+      _animation.value = 1;
+      _syncState(rebuild: false);
+    } else if (open && !hasTrack) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(nowPlayingPanelProvider.notifier).close();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _animation.removeListener(_onTick);
+    _setFlightHidden(false);
+    _pull.dispose();
+    _animation.dispose();
+    _pageScroll?.dispose();
+    _pageFlight?.dispose();
+    _up.dispose();
+    _settled.dispose();
+    final lyrics = _lyricsRoute;
+    final queue = _queueRoute;
+    _lyricsRoute = null;
+    _queueRoute = null;
+    if (lyrics != null || queue != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (lyrics != null) closeLyricsScreen(lyrics, animated: false);
+        if (queue != null) _removeRoute(queue);
+      });
+    }
+    super.dispose();
+  }
+
+  void _onTick() {
+    _syncState();
+  }
+
+  void _syncState({bool rebuild = true}) {
+    final nowUp = _pull.dragging || _settling || _animation.value > 0;
+    final nowSettled = !_pull.dragging && !_settling && !_animation.isAnimating;
+    var changed = false;
+
+    if (nowUp != _up.value) {
+      if (nowUp) {
+        _pageScroll = KPullScrollController(debugLabel: 'nowPlayingPanel');
+        _pageFlight = FlightSource();
+      } else {
+        _setFlightHidden(false);
+        _pageScroll?.dispose();
+        _pageScroll = null;
+        _pageFlight?.dispose();
+        _pageFlight = null;
+      }
+      _up.value = nowUp;
+      changed = true;
+    }
+
+    if (nowSettled != _settled.value) {
+      _settled.value = nowSettled;
+      changed = true;
+    }
+
+    _setFlightHidden(nowUp && !nowSettled);
+
+    if (changed && rebuild && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _setFlightHidden(bool hide) {
+    if (hide == _hidingFlight) return;
+    _hidingFlight = hide;
+    final miniFlight = ref.read(miniPlayerFlightProvider);
+    if (hide) {
+      miniFlight.hide();
+      _pageFlight?.hide();
+    } else {
+      miniFlight.show();
+      _pageFlight?.show();
+    }
+  }
+
+  Rect? _collapsedRect() {
+    final cardCtx = widget.cardKey.currentContext;
+    final stackObj = _stackKey.currentContext?.findRenderObject();
+    if (cardCtx == null || stackObj is! RenderBox || !stackObj.attached) {
+      return null;
+    }
+    final cardObj = cardCtx.findRenderObject();
+    if (cardObj is! RenderBox || !cardObj.attached || !cardObj.hasSize) {
+      return null;
+    }
+    return cardObj.localToGlobal(Offset.zero, ancestor: stackObj) &
+        cardObj.size;
+  }
+
+  KPanelGeometry _geometry() => KPanelGeometry(
+    window: _lastSize,
+    collapsed: _collapsedRect(),
+    radiusOpen: 0,
+    radiusCollapsed: KRadius.floating.topLeft.x,
+  );
+
+  double _dpPerStep(int lowerStage) {
+    final dp = _geometry().dpPerStep(lowerStage);
+    return dp > 0 ? dp : 1;
+  }
+
+  /// Takes Back whenever the panel is up (also during a drag or a settle).
+  bool handleBack() {
+    if (!up) return false;
+    goTo(0);
+    return true;
+  }
+
+  /// Starts a vertical drag from the stored stage. Returns [KPullDrag.dead]
+  /// if another drag is already active or no track is current.
+  KPullDrag startDrag() {
+    if (!mounted || !ref.read(hasCurrentTrackProvider)) {
+      return KPullDrag.dead;
+    }
+    final drag = _pull.dragStart(
+      origin: _stage,
+      limit: 1,
+      onRelease: (target, v) => goTo(target, dpPerSecond: v),
+      onCancel: () => goTo(_stage),
+    );
+    if (drag.alive) {
+      _settling = false;
+      _syncState();
+    }
+    return drag;
+  }
+
+  /// Single exit for every non-finger event and release: ends any live drag,
+  /// writes the stage before settling, closes host-owned routes when leaving
+  /// stage 1, and settles (or jumps when animations or tickers are off).
+  void goTo(int targetStage, {double dpPerSecond = 0, bool animate = true}) {
+    if (!mounted) return;
+    final target = targetStage.clamp(0, 1);
+    _pull.interrupt();
+    if (target == 0) _closeOwnedRoutes();
+    _stage = target;
+    final notifier = ref.read(nowPlayingPanelProvider.notifier);
+    if (target > 0) {
+      notifier.open();
+    } else {
+      notifier.close();
+    }
+
+    final canAnimate =
+        animate &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+
+    if (!canAnimate) {
+      _settling = false;
+      _animation.value = target.toDouble();
+      _syncState();
+      return;
+    }
+
+    _settling = true;
+    _syncState();
+    unawaited(
+      _pull.settle(target, dpPerSecond: dpPerSecond, animate: true).then((
+        leftover,
+      ) {
+        if (!mounted || leftover == null) return;
+        _settling = false;
+        _syncState();
+        if (target == 0 && leftover != 0) {
+          widget.verticalKey.currentState?.dip(leftover);
+        }
+      }),
+    );
+  }
+
+  void _openLyrics() {
+    if (_lyricsRoute?.isActive ?? false) return;
+    _lyricsRoute = showLyricsScreen(context);
+  }
+
+  void _openQueue() {
+    final flight = _pageFlight;
+    if (flight == null || (_queueRoute?.isActive ?? false)) return;
+    _queueRoute = showQueueSheetRoute(context, from: flight);
+  }
+
+  void _closeOwnedRoutes() {
+    final lyrics = _lyricsRoute;
+    _lyricsRoute = null;
+    if (lyrics != null) closeLyricsScreen(lyrics, animated: false);
+    final queue = _queueRoute;
+    _queueRoute = null;
+    if (queue != null) _removeRoute(queue);
+  }
+
+  static void _removeRoute(Route<void> route) {
+    final nav = route.navigator;
+    if (nav == null || !route.isActive) return;
+    nav.removeRoute(route);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, open) {
+      final wanted = open ? 1 : 0;
+      if (wanted != _stage) goTo(wanted);
+    });
+    ref.listen(hasCurrentTrackProvider, (_, hasTrack) {
+      if (!hasTrack && (up || _stage > 0)) goTo(0);
+    });
+
+    final tickersEnabled = TickerMode.valuesOf(context).enabled;
+    if (!tickersEnabled && _wasTickersEnabled && !_settled.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_settled.value) goTo(_stage, animate: false);
+      });
+    }
+    _wasTickersEnabled = tickersEnabled;
+
+    final isUp = _up.value;
+    final isSettled = _settled.value;
+    final covered = _stage == 1 && isSettled;
+    final miniFlight = ref.read(miniPlayerFlightProvider);
+
+    return PopScope(
+      canPop: !isUp,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest;
+          if (_lastSize != Size.zero &&
+              _lastSize != size &&
+              !isSettled &&
+              !_resizeScheduled) {
+            _resizeScheduled = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _resizeScheduled = false;
+              if (mounted && !_settled.value) goTo(_stage, animate: false);
+            });
+          }
+          _lastSize = size;
+
+          return Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerCancel: (_) {
+              if (_pull.dragging) goTo(_stage);
+            },
+            child: Stack(
+              key: _stackKey,
+              fit: StackFit.expand,
+              children: [
+                PanelCoveredLayer(
+                  up: isUp,
+                  covered: covered,
+                  child: widget.child,
+                ),
+                if (isUp && _pageScroll != null && _pageFlight != null)
+                  PanelSurfaceLayer(
+                    animation: _animation,
+                    geometry: _geometry,
+                    settled: isSettled,
+                    child: RepaintBoundary(
+                      key: _pageKey,
+                      child: KPullScope(
+                        onStart: startDrag,
+                        child: PrimaryScrollController(
+                          controller: _pageScroll!,
+                          child: MobileNowPlaying(
+                            scrollController: _pageScroll,
+                            settled: _settled,
+                            flight: _pageFlight!,
+                            onClose: () => goTo(0),
+                            onQueue: _openQueue,
+                            onOpenLyrics: _openLyrics,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (isUp && !isSettled && _pageFlight != null)
+                  Positioned.fill(
+                    child: ExcludeSemantics(
+                      child: IgnorePointer(
+                        child: KSharedFlight(
+                          progress: _animation,
+                          layers: flightLayers(
+                            miniFlight,
+                            _pageFlight!,
+                            ancestor: () =>
+                                _stackKey.currentContext?.findRenderObject(),
+                            toAncestor: () =>
+                                _pageKey.currentContext?.findRenderObject(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (isUp && !isSettled)
+                  PanelDragLayer(
+                    animation: _animation,
+                    geometry: _geometry,
+                    onStart: startDrag,
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

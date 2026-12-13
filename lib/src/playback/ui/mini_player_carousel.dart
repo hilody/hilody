@@ -65,6 +65,15 @@ class MiniPlayerCarouselState extends ConsumerState<MiniPlayerCarousel>
     super.dispose();
   }
 
+  /// Puts a running spring at rest immediately (e.g. when a vertical pull up
+  /// starts on the card).
+  void settleImmediately() {
+    if (_x.isAnimating) {
+      _x.stop();
+      _x.value = 0;
+    }
+  }
+
   /// The drag locked to horizontal. False when not taken (queue sheet up,
   /// slide running, nothing current).
   bool dragStart() {

@@ -1,14 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, precisionErrorTolerance;
 import 'package:flutter/gestures.dart'
-    show
-        DragStartBehavior,
-        kDoubleTapTimeout,
-        PointerEvent,
-        PointerPanZoomStartEvent,
-        VerticalDragGestureRecognizer;
+    show PointerDeviceKind, PointerEvent, kDoubleTapTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
@@ -29,7 +25,6 @@ import '../../../../playback/state/playback_settings_providers.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../../../../playback/ui/sound/now_playing_sound_bar.dart';
-import '../../../../playback/ui/spring_to_rest.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/track_cover.dart';
 import '../favorite_button.dart';
@@ -46,9 +41,6 @@ import 'queue_strip.dart'
         nowPlayingFlightLook,
         nowPlayingTitleLineHeight;
 import 'now_playing_text_styles.dart';
-
-/// Pull of the header, in dp, past which letting go closes the page.
-const double nowPlayingCloseDistance = 120;
 
 /// Gaps of the block from the title to the button row, named once so the
 /// column and the height reserved for the cover read the same numbers.
@@ -91,6 +83,8 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
     this.onQueue,
     this.onOpenLyrics,
     required this.flight,
+    this.scrollController,
+    this.settled,
   });
 
   final VoidCallback onClose;
@@ -101,23 +95,63 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
   /// The lyric line or card: opens the lyrics screen; null leaves it inert.
   final VoidCallback? onOpenLyrics;
 
-  /// The pieces that fly to the queue strip.
+  /// The pieces that fly between player surfaces.
   final FlightSource flight;
+
+  /// Scroll controller owned by the panel host; null uses the primary one.
+  final ScrollController? scrollController;
+
+  /// Whether the enclosing panel is at rest; null falls back to the enclosing
+  /// route's animation status.
+  final ValueListenable<bool>? settled;
 
   @override
   ConsumerState<MobileNowPlaying> createState() => _MobileNowPlayingState();
 }
 
-class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
-    with SingleTickerProviderStateMixin {
-  // Unbounded: the spring that brings an unfinished pull back may overshoot.
-  late final AnimationController _pull = AnimationController.unbounded(
-    vsync: this,
-  );
-
+class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
   final _pointers = <int>{};
   Timer? _skipWindow;
   bool _deferred = false;
+  bool? _frozen;
+  bool _wasSettled = true;
+  bool _lastLineHidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wasSettled = widget.settled?.value ?? true;
+    widget.settled?.addListener(_onSettledChanged);
+    if (!_wasSettled) {
+      _frozen = ref.read(lyricsBlockHiddenProvider) || _deferred;
+    }
+  }
+
+  @override
+  void didUpdateWidget(MobileNowPlaying old) {
+    super.didUpdateWidget(old);
+    if (old.settled != widget.settled) {
+      old.settled?.removeListener(_onSettledChanged);
+      _wasSettled = widget.settled?.value ?? true;
+      widget.settled?.addListener(_onSettledChanged);
+      if (!_wasSettled && _frozen == null) {
+        _frozen = _lastLineHidden;
+      } else if (_wasSettled && _frozen != null) {
+        _frozen = null;
+      }
+    }
+  }
+
+  void _onSettledChanged() {
+    final nowSettled = widget.settled?.value ?? true;
+    if (nowSettled == _wasSettled) return;
+    _wasSettled = nowSettled;
+    if (!nowSettled) {
+      _frozen = _lastLineHidden;
+    } else if (_frozen != null) {
+      setState(() => _frozen = null);
+    }
+  }
 
   void _skip() {
     _skipWindow?.cancel();
@@ -137,21 +171,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   @override
   void dispose() {
+    widget.settled?.removeListener(_onSettledChanged);
     _skipWindow?.cancel();
-    _pull.dispose();
     super.dispose();
-  }
-
-  void _pullUpdate(DragUpdateDetails d) {
-    _pull.value = (_pull.value + d.delta.dy).clamp(0, double.infinity);
-  }
-
-  void _pullEnd(DragEndDetails _) {
-    if (_pull.value > nowPlayingCloseDistance) {
-      widget.onClose();
-    } else {
-      animateSpringTo(context, _pull, 0, KSpring.snappy);
-    }
   }
 
   @override
@@ -173,140 +195,133 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
           (_pointers.isNotEmpty || _skipWindow?.isActive == true);
     });
     final hidden = ref.watch(lyricsBlockHiddenProvider);
+    final rawHidden = hidden || _deferred;
+    _lastLineHidden = rawHidden;
     final cover = ref.watch(playingCoverColorsProvider);
     return CoverTintBackground(
       palette: cover.palette,
       loading: cover.isPending,
-      child: AnimatedBuilder(
-        animation: _pull,
-        builder: (context, child) =>
-            Transform.translate(offset: Offset(0, _pull.value), child: child),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          // The page has no text field; a keyboard of a dialog over it must
-          // not resize it (the cover would shrink and the line turn into the
-          // card behind the scrim).
-          resizeToAvoidBottomInset: false,
-          // The bottom bar stays counted while a keyboard covers it (the
-          // insets then replace `padding.bottom`), so the cover keeps its size.
-          body: SafeArea(
-            maintainBottomViewPadding: true,
-            child: Listener(
-              onPointerDown: (event) => _pointers.add(event.pointer),
-              onPointerUp: _release,
-              onPointerCancel: _release,
-              child: NowPlayingScrollPage(
-                lineHidden: hidden || _deferred,
-                header: NowPlayingHeader(
-                  onClose: widget.onClose,
-                  onMore: () => unawaited(
-                    openNowPlayingSongMenu(
-                      context,
-                      closeNowPlaying: widget.onClose,
-                    ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        // The page has no text field; a keyboard of a dialog over it must
+        // not resize it (the cover would shrink and the line turn into the
+        // card behind the scrim).
+        resizeToAvoidBottomInset: false,
+        // The bottom bar stays counted while a keyboard covers it (the
+        // insets then replace `padding.bottom`), so the cover keeps its size.
+        body: SafeArea(
+          maintainBottomViewPadding: true,
+          child: Listener(
+            onPointerDown: (event) => _pointers.add(event.pointer),
+            onPointerUp: _release,
+            onPointerCancel: _release,
+            child: NowPlayingScrollPage(
+              controller: widget.scrollController,
+              lineHidden: _frozen ?? rawHidden,
+              header: NowPlayingHeader(
+                onClose: widget.onClose,
+                onMore: () => unawaited(
+                  openNowPlayingSongMenu(
+                    context,
+                    closeNowPlaying: widget.onClose,
                   ),
-                  dragHandle: (child) => Builder(
-                    builder: (context) {
-                      final position = Scrollable.of(context).position;
-                      return RawGestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        gestures: {
-                          _HeaderPull:
-                              GestureRecognizerFactoryWithHandlers<_HeaderPull>(
-                                _HeaderPull.new,
-                                (pull) => pull
-                                  ..position = position
-                                  ..dragStartBehavior = DragStartBehavior.down
-                                  ..onUpdate = _pullUpdate
-                                  ..onEnd = _pullEnd,
-                              ),
-                        },
-                        child: child,
-                      );
+                ),
+                dragHandle: (child) => Builder(
+                  builder: (context) => KPullArea(
+                    devices: const {PointerDeviceKind.mouse},
+                    onStart: () {
+                      final p = Scrollable.of(context).position;
+                      final scope = KPullScope.maybeOf(context);
+                      return scope != null &&
+                              p.pixels <=
+                                  p.minScrollExtent +
+                                      math.max(precisionErrorTolerance, 1e-7)
+                          ? scope.start()
+                          : KPullDrag.dead;
                     },
+                    child: child,
                   ),
                 ),
-                reservedBelow: _reservedBelow(context),
-                belowFoldTail: nowPlayingButtonRowHeight,
-                cover: (context, budget) => _Cover(
-                  onSkip: _skip,
-                  flight: widget.flight,
-                  heightBudget: budget,
-                ),
-                lineHeight: NowPlayingLyricLine.heightFor(
-                  context,
-                  ref.watch(translationSizeProvider),
-                ),
-                line: _Padded(
-                  child: NowPlayingLyricLine(onOpenLyrics: widget.onOpenLyrics),
-                ),
-                card: _Padded(child: LyricsCard(onOpen: widget.onOpenLyrics)),
-                below: Column(
-                  children: [
-                    _Padded(
-                      child: Column(
-                        children: [
-                          _TitleRow(
-                            flight: widget.flight,
-                            title: info?.title ?? '',
-                            artist: info?.artist,
-                            album: info?.album,
-                            trackId: trackId,
-                            onTap: info == null
-                                ? null
-                                : () => unawaited(
-                                    openSongInfo(
-                                      context,
-                                      info,
-                                      beforeNavigate: widget.onClose,
-                                    ),
-                                  ),
-                          ),
-                          const SizedBox(height: _titleSeekGap),
-                          // A fixed size: the bar and the time lay out again
-                          // on every playback tick, and that stops here
-                          // instead of going through the whole page.
-                          SizedBox(
-                            width: double.infinity,
-                            height: _seekControlsHeight(context),
-                            child: NowPlayingSeekControls(
-                              discSize: nowPlayingControlsHeight,
-                              // Always given: this page has no play strip,
-                              // not even while a new song's info loads.
-                              onFormat: () {
-                                if (info == null) return;
-                                unawaited(
+              ),
+              reservedBelow: _reservedBelow(context),
+              belowFoldTail: nowPlayingButtonRowHeight,
+              cover: (context, budget) => _Cover(
+                onSkip: _skip,
+                flight: widget.flight,
+                heightBudget: budget,
+              ),
+              lineHeight: NowPlayingLyricLine.heightFor(
+                context,
+                ref.watch(translationSizeProvider),
+              ),
+              line: _Padded(
+                child: NowPlayingLyricLine(onOpenLyrics: widget.onOpenLyrics),
+              ),
+              card: _Padded(child: LyricsCard(onOpen: widget.onOpenLyrics)),
+              below: Column(
+                children: [
+                  _Padded(
+                    child: Column(
+                      children: [
+                        _TitleRow(
+                          flight: widget.flight,
+                          settled: widget.settled,
+                          title: info?.title ?? '',
+                          artist: info?.artist,
+                          album: info?.album,
+                          trackId: trackId,
+                          onTap: info == null
+                              ? null
+                              : () => unawaited(
                                   openSongInfo(
                                     context,
                                     info,
-                                    group: 'audio',
                                     beforeNavigate: widget.onClose,
                                   ),
-                                );
-                              },
-                              controls: NowPlayingControls(
-                                onSkip: _skip,
-                                flight: widget.flight,
-                              ),
+                                ),
+                        ),
+                        const SizedBox(height: _titleSeekGap),
+                        // A fixed size: the bar and the time lay out again
+                        // on every playback tick, and that stops here
+                        // instead of going through the whole page.
+                        SizedBox(
+                          width: double.infinity,
+                          height: _seekControlsHeight(context),
+                          child: NowPlayingSeekControls(
+                            discSize: nowPlayingControlsHeight,
+                            // Always given: this page has no play strip,
+                            // not even while a new song's info loads.
+                            onFormat: () {
+                              if (info == null) return;
+                              unawaited(
+                                openSongInfo(
+                                  context,
+                                  info,
+                                  group: 'audio',
+                                  beforeNavigate: widget.onClose,
+                                ),
+                              );
+                            },
+                            controls: NowPlayingControls(
+                              onSkip: _skip,
+                              flight: widget.flight,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: NowPlayingSoundBar.gap),
-                    // Reaches past the column of the tiles on both sides.
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: KSpace.x6 - NowPlayingSoundBar.overhang,
-                      ),
-                      child: NowPlayingSoundBar(),
+                  ),
+                  const SizedBox(height: NowPlayingSoundBar.gap),
+                  // Reaches past the column of the tiles on both sides.
+                  const Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: KSpace.x6 - NowPlayingSoundBar.overhang,
                     ),
-                    const SizedBox(height: NowPlayingSoundBar.gap),
-                    _Padded(
-                      child: NowPlayingButtonRow(onQueue: widget.onQueue),
-                    ),
-                  ],
-                ),
+                    child: NowPlayingSoundBar(),
+                  ),
+                  const SizedBox(height: NowPlayingSoundBar.gap),
+                  _Padded(child: NowPlayingButtonRow(onQueue: widget.onQueue)),
+                ],
               ),
             ),
           ),
@@ -314,25 +329,6 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
       ),
     );
   }
-}
-
-/// Decide at pointer down. A drag that brings the header back to the top
-/// belongs to the scroll view until the user lifts their finger.
-class _HeaderPull extends VerticalDragGestureRecognizer {
-  late ScrollPosition position;
-
-  // A bounce can leave a positive residue larger than Flutter's rounding error.
-  bool get _atTop =>
-      position.pixels <=
-      position.minScrollExtent + math.max(precisionErrorTolerance, 1e-7);
-
-  @override
-  bool isPointerAllowed(PointerEvent event) =>
-      _atTop && super.isPointerAllowed(event);
-
-  @override
-  bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) =>
-      _atTop && super.isPointerPanZoomAllowed(event);
 }
 
 class _Padded extends StatelessWidget {
@@ -414,6 +410,7 @@ class _Cover extends ConsumerWidget {
 class _TitleRow extends StatelessWidget {
   const _TitleRow({
     required this.flight,
+    this.settled,
     required this.title,
     required this.artist,
     required this.album,
@@ -421,9 +418,8 @@ class _TitleRow extends StatelessWidget {
     this.onTap,
   });
 
-  /// The text flies to the queue strip from here; the album and the ♥ hide
-  /// with it.
   final FlightSource flight;
+  final ValueListenable<bool>? settled;
   final String title;
   final String? artist;
   final String? album;
@@ -473,10 +469,11 @@ class _TitleRow extends StatelessWidget {
       child: Align(
         alignment: AlignmentDirectional.topStart,
         child: _RouteSettled(
-          builder: (context, settled) => ValueListenableBuilder<bool>(
+          settled: settled,
+          builder: (context, isSettled) => ValueListenableBuilder<bool>(
             valueListenable: flight.hidden,
             builder: (context, hidden, _) {
-              final active = settled && !hidden;
+              final active = isSettled && !hidden;
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -607,8 +604,9 @@ class _OneLine extends StatelessWidget {
 /// Tells its builder whether the enclosing route has finished its transition
 /// (a missing route or animation counts as finished).
 class _RouteSettled extends StatefulWidget {
-  const _RouteSettled({required this.builder});
+  const _RouteSettled({this.settled, required this.builder});
 
+  final ValueListenable<bool>? settled;
   final Widget Function(BuildContext context, bool settled) builder;
 
   @override
@@ -619,11 +617,13 @@ class _RouteSettledState extends State<_RouteSettled> {
   Animation<double>? _animation;
 
   bool get _settled =>
-      _animation == null || _animation!.status == AnimationStatus.completed;
+      widget.settled?.value ??
+      (_animation == null || _animation!.status == AnimationStatus.completed);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.settled != null) return;
     final next = ModalRoute.of(context)?.animation;
     if (next != _animation) {
       _animation?.removeStatusListener(_onStatus);
@@ -642,5 +642,14 @@ class _RouteSettledState extends State<_RouteSettled> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _settled);
+  Widget build(BuildContext context) {
+    final external = widget.settled;
+    if (external != null) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: external,
+        builder: (context, settled, _) => widget.builder(context, settled),
+      );
+    }
+    return widget.builder(context, _settled);
+  }
 }

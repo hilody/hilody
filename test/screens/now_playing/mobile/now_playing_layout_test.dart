@@ -144,6 +144,14 @@ void main() {
       expect(_cover(tester).height, closeTo(_cover(tester).width, 0.001));
       if (line) {
         _checkFold(tester, size.height - bars.$2);
+        final page = _page(tester);
+        if (page.maxScrollExtent > 0) {
+          page.jumpTo(page.maxScrollExtent);
+          await tester.pump();
+          expect(_cover(tester).top, greaterThanOrEqualTo(bars.$1 - 0.001));
+          page.jumpTo(0);
+          await tester.pump();
+        }
       } else {
         expect(_page(tester).maxScrollExtent, greaterThan(0));
       }

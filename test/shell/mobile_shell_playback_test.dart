@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/ui_host.dart';
 import '../support/async_settle.dart';
+import '../support/icon_button_finders.dart';
 
 /// The real [MobileShell] with its default mini player wiring (no `onOpen`
 /// or `onOpenQueue` override) over a stand-in page.
@@ -72,12 +73,13 @@ void main() {
     await tester.tap(find.byType(MiniPlayer));
     await tester.pump();
     await _frames(tester);
-    expect(_location(host), '/now-playing');
+    expect(_location(host), '/shell');
     expect(find.byType(MobileNowPlaying), findsOneWidget);
-    // Back returns to the shell page.
-    host.router!.pop();
+    // Chevron returns to the shell page.
+    await tester.tap(byIconButton('Minimise'));
     await tester.pump();
     await _frames(tester);
+    expect(find.byType(MobileNowPlaying), findsNothing);
     expect(find.text('shell page'), findsOneWidget);
   });
 
