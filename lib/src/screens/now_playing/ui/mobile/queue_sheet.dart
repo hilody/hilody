@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../playback/ui/spring_to_rest.dart';
 
+import '../../../../playback/state/now_playing_panel.dart';
 import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../queue_host.dart';
@@ -255,7 +256,16 @@ class _Sheet extends StatelessWidget {
               host: QueueHost.sheet,
               onClose: onClose,
               onEmptied: onClose,
-              beforeNavigate: onClose,
+              beforeNavigate: () {
+                onClose();
+                final container = ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                );
+                if (container.read(nowPlayingPanelProvider).open) {
+                  container.read(nowPlayingPanelProvider.notifier).close();
+                }
+              },
               headWrapper: handle,
             ),
           ),

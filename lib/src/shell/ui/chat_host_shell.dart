@@ -9,6 +9,7 @@ import '../../ai/state/chat_return.dart';
 import '../../ai/ui/chat_host.dart';
 import '../../ai/ui/chat_return.dart';
 import '../../playback/state/mini_player_flight.dart';
+import '../../playback/state/now_playing_panel.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/right_panel.dart';
 
@@ -117,9 +118,11 @@ class ChatHostShell implements ChatHost {
     final under = locationUnderChat(router);
     if (under == null || !isSettingsLocation(location)) {
       _ref.read(chatReturnProvider.notifier).clear();
+      _ref.read(nowPlayingPanelProvider.notifier).close();
       router.go(location);
       return;
     }
+    _ref.read(nowPlayingPanelProvider.notifier).close();
     _ref
         .read(chatReturnProvider.notifier)
         .set(

@@ -12,6 +12,7 @@ import '../../playback/domain/playable.dart';
 import '../../playback/domain/playback_loading.dart';
 import '../../playback/domain/playback_notice.dart';
 import '../../playback/domain/repeat_mode.dart';
+import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../foundation/format/duration_clock.dart';
@@ -216,9 +217,13 @@ void showPlaybackNotice(
     case NoticeAction.openSettings:
       final router = GoRouter.maybeOf(context);
       if (notice is PausedNeedsConfig && router != null) {
+        final container = ProviderScope.containerOf(context, listen: false);
         label = l10n.playbackNoticeOpenSettings;
         final path = PluginPaths.plugin(notice.installId);
-        onAction = () => unawaited(router.push<void>(path));
+        onAction = () {
+          container.read(nowPlayingPanelProvider.notifier).close();
+          unawaited(router.push<void>(path));
+        };
       } else if (notice is PausedNeedsConfig) {
         // Shown without its action: there is no router to open the page with.
         _log.warning('needs-config notice without a router: no action shown');

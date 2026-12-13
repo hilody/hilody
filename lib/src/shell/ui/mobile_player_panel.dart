@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,6 +78,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   FlightSource? _pageFlight;
   LyricsScreenRoute? _lyricsRoute;
   QueueSheetRoute? _queueRoute;
+  GoRouter? _router;
+  String? _lastShellLocation;
 
   bool get up => _up.value;
   ValueListenable<bool> get upListenable => _up;
@@ -103,6 +106,45 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (!identical(router, _router)) {
+      _router?.routerDelegate.removeListener(_onRouteChange);
+      _router = router;
+      if (router != null) {
+        _lastShellLocation = _shellLocationOf(router);
+        router.routerDelegate.addListener(_onRouteChange);
+      }
+    }
+  }
+
+  /// Current matched location when it belongs to the shell, or null for routes
+  /// pushed above the shell (such as `/chat`).
+  String? _shellLocationOf(GoRouter router) {
+    final config = router.routerDelegate.currentConfiguration;
+    if (config.isEmpty) return null;
+    final location = config.last.matchedLocation;
+    final inShell = router.configuration
+        .findMatch(Uri.parse(location))
+        .matches
+        .any((m) => m is ShellRouteMatch);
+    return inShell ? location : null;
+  }
+
+  void _onRouteChange() {
+    final router = _router;
+    if (!mounted || router == null) return;
+    final location = _shellLocationOf(router);
+    if (location == null || location == _lastShellLocation) return;
+    _lastShellLocation = location;
+    if (!up) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && up) goTo(0);
+    });
+  }
+
+  @override
   void activate() {
     super.activate();
     _active = true;
@@ -116,6 +158,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
 
   @override
   void dispose() {
+    _router?.routerDelegate.removeListener(_onRouteChange);
     _animation.removeListener(_onTick);
     _setFlightHidden(false);
     _pull.dispose();
