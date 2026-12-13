@@ -1,3 +1,5 @@
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 import 'package:material_ui/material_ui.dart';
 
 import 'colour_contrast.dart';
@@ -6,13 +8,21 @@ import 'page_ground.dart';
 /// Smallest WCAG contrast the accent keeps on the ground.
 const _minContrast = 4.5;
 
+/// Fixed HCT tone steps tried when `primary` falls under 4.5 : 1 on the ground.
+/// In light mode `primary` is T40 while `onSurfaceVariant` is T30, so T30
+/// usually passes in one step on typical cover tints, with T20 as fallback if
+/// mid-tween colours or rounding still drop below 4.5 : 1.
+const _lightTones = [30.0, 20.0];
+const _darkTones = [90.0];
+
 /// Gives [builder] the colour for accented text on the page ground above: the
-/// theme's `primary`, or `onSurface` when `primary` is under 4.5 : 1 on the
-/// base or on any stop painted over it.
+/// theme's `primary`, stepped to a darker (light theme) or lighter (dark theme)
+/// HCT tone of `primary` when needed to keep 4.5 : 1 on the base and every
+/// painted stop, or `onSurface` if no step reaches 4.5 : 1.
 ///
 /// The ground tweens its colours for 300 ms; this widget listens to them but
-/// rebuilds only when the answer flips. With no ground above (or one that
-/// draws nothing yet) the surface is the only colour checked.
+/// rebuilds only when the chosen colour changes. With no ground above (or one
+/// that draws nothing yet) the surface is the only colour checked.
 class KGroundAccent extends StatefulWidget {
   const KGroundAccent({super.key, required this.builder});
 
@@ -24,7 +34,10 @@ class KGroundAccent extends StatefulWidget {
 
 class _KGroundAccentState extends State<KGroundAccent> {
   KPageGroundPaint? _paint;
-  bool _plain = false;
+  Color? _cachedPrimary;
+  Brightness? _cachedBrightness;
+  List<Color> _candidates = const [];
+  Color _accent = const Color(0x00000000);
 
   @override
   void didChangeDependencies() {
@@ -35,7 +48,7 @@ class _KGroundAccentState extends State<KGroundAccent> {
       _paint = paint;
       paint?.addListener(_onPaint);
     }
-    _plain = _isPlain();
+    _accent = _resolveAccent();
   }
 
   @override
@@ -45,34 +58,57 @@ class _KGroundAccentState extends State<KGroundAccent> {
   }
 
   void _onPaint() {
-    final plain = _isPlain();
-    if (plain != _plain) setState(() => _plain = plain);
+    final accent = _resolveAccent();
+    if (accent != _accent) setState(() => _accent = accent);
   }
 
-  /// True when `primary` fails somewhere on the ground.
-  bool _isPlain() {
-    final scheme = Theme.of(context).colorScheme;
-    final primary = scheme.primary;
+  List<Color> _accentCandidates(ColorScheme scheme) {
+    if (scheme.primary == _cachedPrimary &&
+        scheme.brightness == _cachedBrightness) {
+      return _candidates;
+    }
+    _cachedPrimary = scheme.primary;
+    _cachedBrightness = scheme.brightness;
+    final hct = Hct.fromInt(scheme.primary.toARGB32());
+    final light = scheme.brightness == Brightness.light;
+    final tones = light ? _lightTones : _darkTones;
+    _candidates = [
+      scheme.primary,
+      for (final tone in tones)
+        if (light ? tone < hct.tone : tone > hct.tone)
+          Color(Hct.from(hct.hue, hct.chroma, tone).toInt()),
+    ];
+    return _candidates;
+  }
+
+  bool _readsEverywhere(Color color, Color surface) {
     final paint = _paint;
     if (paint == null) {
-      return contrastRatio(primary, scheme.surface) < _minContrast;
+      return contrastRatio(color, surface) >= _minContrast;
     }
     final base = paint.base.withValues(alpha: 1);
-    if (contrastRatio(primary, base) < _minContrast) return true;
-    if (!paint.drawn) return false;
+    if (contrastRatio(color, base) < _minContrast) return false;
+    if (!paint.drawn) return true;
     for (final stop in paint.stops) {
       final painted = Color.alphaBlend(
         stop.withValues(alpha: stop.a * paint.strength),
         base,
       );
-      if (contrastRatio(primary, painted) < _minContrast) return true;
+      if (contrastRatio(color, painted) < _minContrast) return false;
     }
-    return false;
+    return true;
+  }
+
+  /// First candidate (primary, then stepped HCT tones) that reaches 4.5 : 1 on
+  /// the base and every painted stop; `onSurface` if none does.
+  Color _resolveAccent() {
+    final scheme = Theme.of(context).colorScheme;
+    for (final candidate in _accentCandidates(scheme)) {
+      if (_readsEverywhere(candidate, scheme.surface)) return candidate;
+    }
+    return scheme.onSurface;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return widget.builder(context, _plain ? scheme.onSurface : scheme.primary);
-  }
+  Widget build(BuildContext context) => widget.builder(context, _accent);
 }
