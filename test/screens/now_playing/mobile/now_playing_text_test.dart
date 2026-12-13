@@ -21,7 +21,7 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       Center(
-        child: StripText(t: t, look: look),
+        child: StripText(t: t, from: look),
       ),
       textScale: scale,
       play: false,
@@ -142,11 +142,11 @@ void main() {
           child: StripCover(
             rect: const Rect.fromLTWH(0, 0, 56, 56),
             t: t,
-            look: look,
+            from: look,
           ),
         ),
       );
-      return tester.widget<TrackCover>(find.byType(TrackCover)).radius;
+      return tester.widget<TrackCover>(find.byType(TrackCover).first).radius;
     }
 
     testWidgets('cover corners start at the source radius', (tester) async {

@@ -191,5 +191,64 @@ void main() {
       expect(covers.held, 0);
       expect(covers.released, 1);
     });
+
+    testWidgets(
+      'blankUntilImage paints nothing while remote full cover is pending or missing',
+      (tester) async {
+        for (final answer in <RemoteCoverResult?>[
+          null,
+          const RemoteCoverNone(),
+        ]) {
+          final covers = FakeRemoteCovers(answer: answer);
+          addTearDown(covers.close);
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
+                coverMissesProvider.overrideWithValue(sink),
+                remoteCoversProvider.overrideWithValue(covers),
+              ],
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Stack(
+                  children: [
+                    const SizedBox(
+                      key: ValueKey('thumb'),
+                      width: 120,
+                      height: 120,
+                    ),
+                    TrackCover(
+                      art: TrackArt.remote(
+                        remoteCoverOfTrack(remote),
+                        seed: 'album',
+                      ),
+                      size: CoverSize.full,
+                      dimension: 120,
+                      blankUntilImage: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(find.byKey(const ValueKey('thumb')), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(TrackCover),
+              matching: find.byType(DecoratedBox),
+            ),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(TrackCover),
+              matching: find.byType(Image),
+            ),
+            findsNothing,
+          );
+        }
+      },
+    );
   });
 }

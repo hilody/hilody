@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,8 +32,20 @@ void main() {
         tester,
         Column(
           children: [
-            StripNext(t: t, prominent: true),
-            StripNext(t: t),
+            StripNext(
+              t: t,
+              from: const FlightLook(
+                coverRadius: KRadius.lg,
+                prominentNext: true,
+              ),
+            ),
+            StripNext(
+              t: t,
+              from: const FlightLook(
+                coverRadius: KRadius.md,
+                prominentNext: false,
+              ),
+            ),
           ],
         ),
       );

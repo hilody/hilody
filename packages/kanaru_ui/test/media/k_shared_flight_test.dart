@@ -7,9 +7,17 @@ import '../support/host.dart';
 const _from = Rect.fromLTWH(10, 100, 200, 200);
 const _to = Rect.fromLTWH(20, 20, 72, 72);
 
-KFlightLayer _layer({Rect? from = _from, List<double>? seen}) => KFlightLayer(
-  from: from,
-  to: _to,
+KFlightLayer _layer({
+  Rect? from = _from,
+  Rect? to = _to,
+  Rect? fromVisible,
+  Rect? toVisible,
+  List<double>? seen,
+}) => KFlightLayer(
+  from: () => from,
+  to: () => to,
+  fromVisible: fromVisible == null ? null : () => fromVisible,
+  toVisible: toVisible == null ? null : () => toVisible,
   builder: (context, rect, t) {
     seen?.add(t);
     return ColoredBox(key: const ValueKey('piece'), color: Colors.red);
@@ -74,26 +82,108 @@ void main() {
     expect(seen, containsAll([0.0, 0.5, 1.0]));
   });
 
-  testWidgets('with reduced motion the piece is at the target at once', (
+  testWidgets('unknown to keeps the piece at from until to appears', (
     tester,
   ) async {
-    final progress = ValueNotifier<double>(0.5);
+    final progress = ValueNotifier<double>(0.25);
     addTearDown(progress.dispose);
+    Rect? dest;
+    final layer = KFlightLayer(
+      from: () => _from,
+      to: () => dest,
+      builder: (context, rect, t) =>
+          ColoredBox(key: const ValueKey('piece'), color: Colors.red),
+    );
     await tester.pumpWidget(
       host(
         SizedBox.expand(
-          child: KSharedFlight(progress: progress, layers: [_layer()]),
+          child: KSharedFlight(progress: progress, layers: [layer]),
         ),
-        reduceMotion: true,
       ),
     );
     final origin = tester.getTopLeft(find.byType(KSharedFlight));
     expect(
       tester.getRect(find.byKey(const ValueKey('piece'))),
-      _to.shift(origin),
+      _from.shift(origin),
     );
-    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.5);
+    dest = _to;
+    progress.value = 0.5;
+    await tester.pump();
+    expect(
+      tester.getRect(find.byKey(const ValueKey('piece'))),
+      Rect.lerp(_from, _to, 0.5)!.shift(origin),
+    );
   });
+
+  testWidgets(
+    'fade mode paints both ends at t = 0.5 with opacities 0.5 / 0.5',
+    (tester) async {
+      final progress = ValueNotifier<double>(0.5);
+      addTearDown(progress.dispose);
+      await tester.pumpWidget(
+        host(
+          SizedBox.expand(
+            child: KSharedFlight(
+              progress: progress,
+              layers: [
+                KFlightLayer(
+                  from: () => _from,
+                  to: () => _to,
+                  builder: (context, rect, t) =>
+                      ColoredBox(key: ValueKey('end-$t'), color: Colors.red),
+                ),
+              ],
+            ),
+          ),
+          reduceMotion: true,
+        ),
+      );
+      final origin = tester.getTopLeft(find.byType(KSharedFlight));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('end-0.0'))),
+        _from.shift(origin),
+      );
+      expect(
+        tester.getRect(find.byKey(const ValueKey('end-1.0'))),
+        _to.shift(origin),
+      );
+      final opacities = tester
+          .widgetList<Opacity>(find.byType(Opacity))
+          .map((o) => o.opacity)
+          .toList();
+      expect(opacities, [0.5, 0.5]);
+    },
+  );
+
+  testWidgets(
+    'clips to the visible part at t = 0 and shows the whole piece at t = 1',
+    (tester) async {
+      final progress = ValueNotifier<double>(0);
+      addTearDown(progress.dispose);
+      const lowerHalf = Rect.fromLTWH(10, 200, 200, 100);
+      await tester.pumpWidget(
+        host(
+          SizedBox.expand(
+            child: KSharedFlight(
+              progress: progress,
+              layers: [_layer(fromVisible: lowerHalf)],
+            ),
+          ),
+        ),
+      );
+      final clipFinder = find.descendant(
+        of: find.byType(KSharedFlight),
+        matching: find.byType(ClipRect),
+      );
+      final clipAtZero = tester.widget<ClipRect>(clipFinder);
+      final clipRect = clipAtZero.clipper!.getClip(_from.size);
+      expect(clipRect, const Rect.fromLTWH(0, 100, 200, 100));
+
+      progress.value = 1;
+      await tester.pump();
+      expect(clipFinder, findsNothing);
+    },
+  );
 
   testWidgets('each layer repaints on its own', (tester) async {
     final progress = ValueNotifier<double>(0);

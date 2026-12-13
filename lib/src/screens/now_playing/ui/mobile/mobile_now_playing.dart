@@ -41,7 +41,10 @@ import 'now_playing_button_row.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_header.dart';
 import 'queue_strip.dart'
-    show nowPlayingArtistLineHeight, nowPlayingTitleLineHeight;
+    show
+        nowPlayingArtistLineHeight,
+        nowPlayingFlightLook,
+        nowPlayingTitleLineHeight;
 import 'now_playing_text_styles.dart';
 
 /// Pull of the header, in dp, past which letting go closes the page.
@@ -153,6 +156,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   @override
   Widget build(BuildContext context) {
+    widget.flight.look = nowPlayingFlightLook(Theme.of(context).textTheme);
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
@@ -507,19 +511,16 @@ class _TitleRow extends StatelessWidget {
                     ),
                   ),
                   if (a == null) SizedBox(height: artistExtent),
-                  // Gone while the text flies, as the ♥ is.
-                  Opacity(
-                    opacity: hidden ? 0 : 1,
-                    child: al == null
-                        ? SizedBox(height: albumExtent)
-                        : _OneLine(
-                            text: al,
-                            style: albumStyle,
-                            height: albumExtent,
-                            active: active,
-                            icon: KIcons.album,
-                          ),
-                  ),
+                  if (al == null)
+                    SizedBox(height: albumExtent)
+                  else
+                    _OneLine(
+                      text: al,
+                      style: albumStyle,
+                      height: albumExtent,
+                      active: active,
+                      icon: KIcons.album,
+                    ),
                 ],
               );
             },
@@ -546,18 +547,9 @@ class _TitleRow extends StatelessWidget {
             ),
           ),
           if (trackId != null)
-            // Centred vertically on the three-line block, hidden with the text
-            // while the queue sheet flies it. It never sets the height.
-            ValueListenableBuilder<bool>(
-              valueListenable: flight.hidden,
-              builder: (context, hidden, child) =>
-                  Opacity(opacity: hidden ? 0 : 1, child: child),
-              child: Align(
-                child: FavoriteButton(
-                  trackId: trackId!,
-                  iconSize: KIconSize.lg,
-                ),
-              ),
+            // Centred vertically on the three-line block; never sets the height.
+            Align(
+              child: FavoriteButton(trackId: trackId!, iconSize: KIconSize.lg),
             ),
         ],
       ),

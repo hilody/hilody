@@ -40,39 +40,100 @@ class QueueFlightProgress extends ChangeNotifier
   }
 }
 
-/// The four flying layers between [source] and the strip. A piece whose
-/// source rect cannot be read flies from nowhere and fades in instead.
+/// The four flying layers between any two [FlightSource] surfaces, read per
+/// tick relative to [ancestor].
+List<KFlightLayer> flightLayers(
+  FlightSource from,
+  FlightSource to, {
+  required RenderObject? Function() ancestor,
+  VoidCallback? onTapPiece,
+}) {
+  Widget tapWrap(Widget child) => onTapPiece == null
+      ? child
+      : GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTapPiece,
+          child: child,
+        );
+  return [
+    KFlightLayer(
+      from: () => from.rectOf(FlightPiece.cover, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.cover, ancestor: ancestor()),
+      fromVisible: () =>
+          from.visibleRectOf(FlightPiece.cover, ancestor: ancestor()),
+      toVisible: () =>
+          to.visibleRectOf(FlightPiece.cover, ancestor: ancestor()),
+      builder: (context, rect, t) =>
+          tapWrap(StripCover(rect: rect, t: t, from: from.look, to: to.look)),
+    ),
+    KFlightLayer(
+      from: () => from.rectOf(FlightPiece.text, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.text, ancestor: ancestor()),
+      fromVisible: () =>
+          from.visibleRectOf(FlightPiece.text, ancestor: ancestor()),
+      toVisible: () => to.visibleRectOf(FlightPiece.text, ancestor: ancestor()),
+      builder: (context, rect, t) =>
+          tapWrap(StripText(t: t, from: from.look, to: to.look)),
+    ),
+    KFlightLayer(
+      from: () => from.rectOf(FlightPiece.play, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.play, ancestor: ancestor()),
+      fromVisible: () =>
+          from.visibleRectOf(FlightPiece.play, ancestor: ancestor()),
+      toVisible: () => to.visibleRectOf(FlightPiece.play, ancestor: ancestor()),
+      builder: (context, rect, t) =>
+          StripPlay(rect: rect, t: t, from: from.look, to: to.look),
+    ),
+    KFlightLayer(
+      from: () => from.rectOf(FlightPiece.next, ancestor: ancestor()),
+      to: () => to.rectOf(FlightPiece.next, ancestor: ancestor()),
+      fromVisible: () =>
+          from.visibleRectOf(FlightPiece.next, ancestor: ancestor()),
+      toVisible: () => to.visibleRectOf(FlightPiece.next, ancestor: ancestor()),
+      builder: (context, rect, t) =>
+          StripNext(t: t, from: from.look, to: to.look),
+    ),
+  ];
+}
+
+/// The four flying layers between [source] and the queue strip. A piece whose
+/// source rect cannot be read (or is wholly scrolled out of sight) fades
+/// instead of flying.
 List<KFlightLayer> queueFlightLayers(
   FlightSource source,
   KQueueStripGeometry strip, {
   VoidCallback? onTapPiece,
 }) => [
   KFlightLayer(
-    from: source.rectOf(FlightPiece.cover),
-    to: strip.cover,
+    from: () => source.rectOf(FlightPiece.cover),
+    to: () => strip.cover,
+    fromVisible: () => source.visibleRectOf(FlightPiece.cover),
     builder: (context, rect, t) => GestureDetector(
       onTap: onTapPiece,
-      child: StripCover(rect: rect, t: t, look: source.look),
+      child: StripCover(rect: rect, t: t, from: source.look),
     ),
   ),
   KFlightLayer(
-    from: source.rectOf(FlightPiece.text),
-    to: strip.text,
+    from: () => source.rectOf(FlightPiece.text),
+    to: () => strip.text,
+    fromVisible: () => source.visibleRectOf(FlightPiece.text),
     builder: (context, rect, t) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTapPiece,
-      child: StripText(t: t, look: source.look),
+      child: StripText(t: t, from: source.look),
     ),
   ),
   KFlightLayer(
-    from: source.rectOf(FlightPiece.play),
-    to: strip.play,
-    builder: (context, rect, t) => StripPlay(rect: rect, t: t),
+    from: () => source.rectOf(FlightPiece.play),
+    to: () => strip.play,
+    fromVisible: () => source.visibleRectOf(FlightPiece.play),
+    builder: (context, rect, t) =>
+        StripPlay(rect: rect, t: t, from: source.look),
   ),
   KFlightLayer(
-    from: source.rectOf(FlightPiece.next),
-    to: strip.next,
-    builder: (context, rect, t) =>
-        StripNext(t: t, prominent: source.look?.prominentNext ?? true),
+    from: () => source.rectOf(FlightPiece.next),
+    to: () => strip.next,
+    fromVisible: () => source.visibleRectOf(FlightPiece.next),
+    builder: (context, rect, t) => StripNext(t: t, from: source.look),
   ),
 ];

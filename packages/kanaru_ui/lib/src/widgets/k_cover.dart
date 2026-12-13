@@ -74,6 +74,8 @@ class KCover extends StatelessWidget {
     this.circle = false,
     this.placeholderIcon,
     this.errorFallback,
+    this.blankUntilImage = false,
+    this.decodeSize,
   }) : loading = false;
 
   /// Skeleton for "not yet known which image this is": a plain
@@ -89,6 +91,8 @@ class KCover extends StatelessWidget {
        placeholderSeed = '',
        placeholderIcon = null,
        errorFallback = null,
+       blankUntilImage = false,
+       decodeSize = null,
        loading = true;
 
   final ImageProvider? image;
@@ -100,6 +104,15 @@ class KCover extends StatelessWidget {
 
   /// Shown instead of the placeholder when [image] fails to load.
   final Widget? errorFallback;
+
+  /// When true, paints nothing while [image] is null, still decoding, or
+  /// failed to decode (no loading box, no placeholder, no fade-in). Used when
+  /// a sharp cover sits above an already-painted thumbnail during a flight.
+  final bool blankUntilImage;
+
+  /// Logical size used for image decoding instead of [size], so an animated
+  /// cover can keep one constant cache key while its box resizes.
+  final double? decodeSize;
 
   /// Drawing the skeleton of [KCover.loading].
   final bool loading;
@@ -116,8 +129,31 @@ class KCover extends StatelessWidget {
       );
     }
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final px = (size * dpr).ceil();
+    final px = ((decodeSize ?? size) * dpr).ceil();
     final provider = image;
+    if (blankUntilImage) {
+      if (provider == null) return SizedBox.square(dimension: size);
+      final img = Image(
+        image: ResizeImage(
+          provider,
+          width: px,
+          height: px,
+          policy: ResizeImagePolicy.fit,
+        ),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => SizedBox.square(dimension: size),
+        frameBuilder: (context, child, frame, sync) {
+          if (sync || frame != null) return child;
+          return SizedBox.square(dimension: size);
+        },
+      );
+      return circle
+          ? ClipOval(child: img)
+          : ClipRRect(borderRadius: radius ?? KRadius.sm, child: img);
+    }
     final placeholder = _Placeholder(
       seed: placeholderSeed,
       size: size,

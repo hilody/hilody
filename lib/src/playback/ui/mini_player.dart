@@ -110,6 +110,10 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       coverRadius: MiniPlayerBody.coverRadius,
       prominentNext: false,
       artistIcon: false,
+      playFilled: false,
+      maxTextScale: MiniPlayerBody.maxTextScale(MiniPlayer.height),
+      playIconSize: KIconSize.lg,
+      nextIconSize: KIconSize.md,
     );
     final l10n = AppLocalizations.of(context);
     return Semantics(

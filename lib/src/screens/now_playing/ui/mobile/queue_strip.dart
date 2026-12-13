@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,61 +18,121 @@ import 'now_playing_text_styles.dart';
 const _stripCoverRadius = BorderRadius.all(Radius.circular(8));
 const _nowPlayingCoverRadius = BorderRadius.all(Radius.circular(20));
 
-/// The cover of the strip (and of the flight): grows from the source's size
-/// to 72, its corners follow.
+/// Default [FlightLook] of the Now Playing page.
+FlightLook nowPlayingFlightLook(TextTheme text) => FlightLook(
+  title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
+  artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
+  coverRadius: _nowPlayingCoverRadius,
+  prominentNext: true,
+  artistIcon: true,
+  playFilled: true,
+  playIconSize: KIconSize.xl,
+  nextIconSize: KIconSize.lg,
+);
+
+const _stripMaxTextScale = 1.5;
+
+/// Default [FlightLook] of the queue strip.
+FlightLook stripFlightLook(TextTheme text) => FlightLook(
+  title: stripTitleStyle(text),
+  artist: stripArtistStyle(text),
+  coverRadius: _stripCoverRadius,
+  prominentNext: false,
+  artistIcon: false,
+  playFilled: true,
+  maxTextScale: _stripMaxTextScale,
+  playIconSize: KIconSize.lg,
+  nextIconSize: KIconSize.md,
+);
+
+/// The flying cover: scales smoothly between [from] and [to] while keeping a
+/// constant decode size for both the thumbnail below and the sharp full cover
+/// above, so no frame blanks or re-decodes while resizing.
 class StripCover extends ConsumerWidget {
-  const StripCover({super.key, required this.rect, required this.t, this.look});
+  const StripCover({
+    super.key,
+    required this.rect,
+    required this.t,
+    this.from,
+    this.to,
+    this.decodeSize,
+  });
 
   final Rect rect;
   final double t;
 
-  /// Look of the surface the flight starts from; null starts like the Now
-  /// Playing cover.
-  final FlightLook? look;
+  /// Look at t = 0; null defaults to the Now Playing cover.
+  final FlightLook? from;
+
+  /// Look at t = 1; null defaults to the queue strip cover.
+  final FlightLook? to;
+
+  /// Fixed logical decode size for the full-resolution cover; defaults to the
+  /// full Now Playing cover size for the window width.
+  final double? decodeSize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     final info = id == null ? null : ref.watch(trackInfoProvider(id)).value;
-    return TrackCover(
-      art: TrackArt.ofOrNone(info),
-      size: rect.width > 120 ? CoverSize.full : CoverSize.thumb,
-      dimension: rect.width,
-      radius:
-          BorderRadius.lerp(
-            _stripCoverRadius,
-            look?.coverRadius ?? _nowPlayingCoverRadius,
-            1 - t,
-          ) ??
-          _stripCoverRadius,
+    final art = TrackArt.ofOrNone(info);
+    final radius =
+        BorderRadius.lerp(
+          from?.coverRadius ?? _nowPlayingCoverRadius,
+          to?.coverRadius ?? _stripCoverRadius,
+          t.clamp(0.0, 1.0),
+        ) ??
+        _stripCoverRadius;
+    final fullDecode =
+        decodeSize ?? NowPlayingCoverBox.fullDecodeSizeOf(context);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        TrackCover(
+          art: art,
+          size: CoverSize.thumb,
+          dimension: rect.width,
+          decodeSize: KMediaCard.coverSize,
+          radius: radius,
+        ),
+        TrackCover(
+          art: art,
+          size: CoverSize.full,
+          dimension: rect.width,
+          decodeSize: fullDecode,
+          radius: radius,
+          blankUntilImage: true,
+        ),
+      ],
     );
   }
 }
 
-/// Title and artist; the type size follows the flight.
 /// Line heights of the title and artist on Now Playing and in the strip. The
 /// flying text is laid out in the rect of the Now Playing title block, so the
 /// two must agree or the flight overflows that rect by a few pixels.
 const double nowPlayingTitleLineHeight = 1.2;
 const double nowPlayingArtistLineHeight = 1.3;
 
-/// Style between the strip's ([strip]) and the source's ([from]) at [amount]
-/// (0 = strip, 1 = source), line height included.
-TextStyle? _lerpFrom(TextStyle? strip, TextStyle from, double amount) =>
-    TextStyle.lerp(
-      strip?.copyWith(height: strip.height ?? from.height),
-      from,
-      amount,
-    );
+/// Interpolates between [from] and [to] at [t] (0 = from, 1 = to), preserving
+/// explicit line height when only one end specifies it.
+TextStyle? _lerpStyle(TextStyle? from, TextStyle? to, double t) {
+  final f = from?.copyWith(height: from.height ?? to?.height);
+  final dest = to?.copyWith(height: to.height ?? from?.height);
+  return TextStyle.lerp(f, dest, t);
+}
 
+/// Title and artist flying between [from] and [to].
 class StripText extends ConsumerWidget {
-  const StripText({super.key, required this.t, this.look});
+  const StripText({super.key, required this.t, this.from, this.to});
 
   final double t;
 
-  /// Look of the surface the flight starts from; null starts like the Now
-  /// Playing text.
-  final FlightLook? look;
+  /// Look at t = 0; null defaults to Now Playing text.
+  final FlightLook? from;
+
+  /// Look at t = 1; null defaults to queue strip text.
+  final FlightLook? to;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,42 +140,64 @@ class StripText extends ConsumerWidget {
     final info = id == null ? null : ref.watch(trackInfoProvider(id)).value;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final lookTitle = look?.title;
-    final lookArtist = look?.artist;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          info?.title ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          // t = 0 is the Now Playing title, t = 1 the strip title.
-          style: lookTitle != null
-              ? _lerpFrom(stripTitleStyle(text), lookTitle, 1 - t)
-              : TextStyle.lerp(
-                  stripTitleStyle(text),
-                  coverTitleStyle(text),
-                  1 - t,
-                )?.copyWith(height: nowPlayingTitleLineHeight),
-        ),
-        if (info?.artist != null && info!.artist!.isNotEmpty)
-          _StripArtistLine(
-            artist: info.artist!,
-            style:
-                (lookArtist != null
-                        ? _lerpFrom(stripArtistStyle(text), lookArtist, 1 - t)
-                        : TextStyle.lerp(
-                            stripArtistStyle(text),
-                            coverArtistStyle(text),
-                            1 - t,
-                          )?.copyWith(height: nowPlayingArtistLineHeight))
-                    ?.copyWith(color: scheme.onSurfaceVariant),
-            iconColor: scheme.onSurfaceVariant,
-            t: t,
-            hasIcon: look?.artistIcon ?? true,
+    final progress = t.clamp(0.0, 1.0);
+
+    final fromTitle =
+        from?.title ??
+        coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight);
+    final toTitle = to?.title ?? stripTitleStyle(text);
+    final fromArtist =
+        from?.artist ??
+        coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight);
+    final toArtist = to?.artist ?? stripArtistStyle(text);
+
+    final iconPresence = lerpDouble(
+      (from?.artistIcon ?? true) ? 1 : 0,
+      (to?.artistIcon ?? false) ? 1 : 0,
+      progress,
+    )!;
+
+    final media = MediaQuery.of(context);
+    final rawScale = media.textScaler.scale(1);
+    final fromScale = from?.maxTextScale != null
+        ? math.min(rawScale, from!.maxTextScale!)
+        : rawScale;
+    final toCap = to == null ? _stripMaxTextScale : to!.maxTextScale;
+    final toScale = toCap != null ? math.min(rawScale, toCap) : rawScale;
+    final effectiveScale = lerpDouble(fromScale, toScale, progress)!;
+
+    return MediaQuery(
+      data: media.copyWith(textScaler: TextScaler.linear(effectiveScale)),
+      child: ClipRect(
+        child: OverflowBox(
+          minHeight: 0,
+          maxHeight: double.infinity,
+          alignment: AlignmentDirectional.centerStart,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                info?.title ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _lerpStyle(fromTitle, toTitle, progress),
+              ),
+              if (info?.artist != null && info!.artist!.isNotEmpty)
+                _StripArtistLine(
+                  artist: info.artist!,
+                  style: _lerpStyle(
+                    fromArtist,
+                    toArtist,
+                    progress,
+                  )?.copyWith(color: scheme.onSurfaceVariant),
+                  iconColor: scheme.onSurfaceVariant,
+                  iconPresence: iconPresence,
+                ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -122,23 +205,20 @@ class StripText extends ConsumerWidget {
 /// Horizontal indent of the artist text on Now Playing: icon + gap.
 const double _artistIconIndent = KIconSize.xs + KSpace.x1;
 
-/// Artist line of [StripText]. When flying from Now Playing ([hasIcon]), the
-/// text starts indented by [_artistIconIndent] beside [KIcons.artists] and
-/// slides flush with the title as the icon fades out.
+/// Artist line of [StripText]. When either end draws a leading icon, the text
+/// slides smoothly between indented and flush as the icon fades.
 class _StripArtistLine extends StatelessWidget {
   const _StripArtistLine({
     required this.artist,
     required this.style,
     required this.iconColor,
-    required this.t,
-    required this.hasIcon,
+    required this.iconPresence,
   });
 
   final String artist;
   final TextStyle? style;
   final Color iconColor;
-  final double t;
-  final bool hasIcon;
+  final double iconPresence;
 
   @override
   Widget build(BuildContext context) {
@@ -148,22 +228,19 @@ class _StripArtistLine extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: style,
     );
-    if (!hasIcon) return text;
-    final progress = t.clamp(0.0, 1.0);
-    final iconOpacity = 1 - progress;
-    final indent = _artistIconIndent * (1 - progress);
+    if (iconPresence <= 0) return text;
+    final p = iconPresence.clamp(0.0, 1.0);
     return Stack(
       alignment: AlignmentDirectional.centerStart,
       children: [
-        if (iconOpacity > 0)
-          Opacity(
-            opacity: iconOpacity,
-            child: ExcludeSemantics(
-              child: Icon(KIcons.artists, size: KIconSize.xs, color: iconColor),
-            ),
+        Opacity(
+          opacity: p,
+          child: ExcludeSemantics(
+            child: Icon(KIcons.artists, size: KIconSize.xs, color: iconColor),
           ),
+        ),
         Padding(
-          padding: EdgeInsetsDirectional.only(start: indent),
+          padding: EdgeInsetsDirectional.only(start: _artistIconIndent * p),
           child: text,
         ),
       ],
@@ -171,40 +248,90 @@ class _StripArtistLine extends StatelessWidget {
   }
 }
 
-/// Play/pause of the strip: 56 dp with a light fill.
+/// Play/pause flying between [from] and [to]; fades the filled disc in or out
+/// when one end is plain and the other is filled.
 class StripPlay extends StatelessWidget {
-  const StripPlay({super.key, required this.rect, required this.t});
+  const StripPlay({
+    super.key,
+    required this.rect,
+    required this.t,
+    this.from,
+    this.to,
+  });
 
   final Rect rect;
   final double t;
-
-  @override
-  Widget build(BuildContext context) => PlayPauseButton(
-    filled: true,
-    iconSize: lerpDouble(KIconSize.lg, KIconSize.xl, 1 - t),
-    size: rect.width,
-  );
-}
-
-/// Next of the strip: grows with the flight like the other pieces. A
-/// [prominent] source (Now Playing) draws it in `onSurface`; the strip's own
-/// is the quiet colour, so the flying one blends between the two with [t] and
-/// changes in no single step at either end.
-class StripNext extends StatelessWidget {
-  const StripNext({super.key, required this.t, this.prominent = false});
-
-  final double t;
-  final bool prominent;
+  final FlightLook? from;
+  final FlightLook? to;
 
   @override
   Widget build(BuildContext context) {
-    final next = NextButton(
-      iconSize: lerpDouble(KIconSize.md, KIconSize.lg, 1 - t),
+    final progress = t.clamp(0.0, 1.0);
+    final fromFilled = from?.playFilled ?? true;
+    final toFilled = to?.playFilled ?? true;
+    final fromIcon = from?.playIconSize ?? KIconSize.xl;
+    final toIcon = to?.playIconSize ?? KIconSize.lg;
+    final iconSize = lerpDouble(fromIcon, toIcon, progress);
+    final fillAlpha = lerpDouble(
+      fromFilled ? 1 : 0,
+      toFilled ? 1 : 0,
+      progress,
+    )!;
+    if (fillAlpha >= 1) {
+      return PlayPauseButton(
+        filled: true,
+        iconSize: iconSize,
+        size: rect.width,
+      );
+    }
+    if (fillAlpha <= 0) {
+      return Center(child: PlayPauseButton(filled: false, iconSize: iconSize));
+    }
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: fillAlpha,
+          child: PlayPauseButton(
+            filled: true,
+            iconSize: iconSize,
+            size: rect.width,
+          ),
+        ),
+        Opacity(
+          opacity: 1 - fillAlpha,
+          child: PlayPauseButton(filled: false, iconSize: iconSize),
+        ),
+      ],
     );
-    if (!prominent) return next;
+  }
+}
+
+/// Next flying between [from] and [to]: blends both icon size and colour.
+class StripNext extends StatelessWidget {
+  const StripNext({super.key, required this.t, this.from, this.to});
+
+  final double t;
+  final FlightLook? from;
+  final FlightLook? to;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = t.clamp(0.0, 1.0);
+    final fromProminent = from?.prominentNext ?? true;
+    final toProminent = to?.prominentNext ?? false;
+    final fromIcon = from?.nextIconSize ?? KIconSize.lg;
+    final toIcon = to?.nextIconSize ?? KIconSize.md;
+    final next = NextButton(iconSize: lerpDouble(fromIcon, toIcon, progress));
+    if (!fromProminent && !toProminent) return next;
     final scheme = Theme.of(context).colorScheme;
+    final prominence = lerpDouble(
+      fromProminent ? 1 : 0,
+      toProminent ? 1 : 0,
+      progress,
+    )!;
     return KIconButtonColors(
-      rest: Color.lerp(scheme.onSurfaceVariant, scheme.onSurface, 1 - t),
+      rest: Color.lerp(scheme.onSurfaceVariant, scheme.onSurface, prominence),
       child: next,
     );
   }

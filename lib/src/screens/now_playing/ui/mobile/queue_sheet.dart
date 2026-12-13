@@ -54,13 +54,13 @@ class QueueSheetRoute extends PopupRoute<void> {
   @override
   TickerFuture didPush() {
     // The source pieces are drawn by the flight from now on.
-    from.setHidden(true);
+    from.hide();
     return super.didPush();
   }
 
   @override
   void dispose() {
-    from.setHidden(false);
+    from.show();
     super.dispose();
   }
 

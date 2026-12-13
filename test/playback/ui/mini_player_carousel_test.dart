@@ -401,7 +401,7 @@ void main() {
       final flight = FlightSource();
       addTearDown(flight.dispose);
       final host = await pumpWithPlayer(tester, _player([], flight: flight));
-      flight.setHidden(true);
+      flight.hide();
       await tester.pump();
       await _swipe(tester, host, -_width(tester) * 0.5);
       expect(_current(host), 0);
