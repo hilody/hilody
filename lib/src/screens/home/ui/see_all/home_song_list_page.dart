@@ -8,6 +8,7 @@ import '../../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../../library/ui/browse/play_actions.dart';
 import '../../../../library/ui/browse/play_shuffle_buttons.dart';
 import '../../../../library/ui/detail/detail_header.dart';
+import '../../../../library/ui/selection/select_all_claim.dart';
 import '../../../../library/ui/songs/song_tile.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_id.dart';
@@ -22,7 +23,7 @@ import 'home_see_all_body.dart';
 /// row `i` plays the same list from `i`. The rows are the pages loaded so
 /// far. The list comes from [provider] (one of the four see-all lists); the
 /// play context is the Home shelf [shelfId] named [title].
-class HomeSongListPage extends ConsumerWidget {
+class HomeSongListPage extends ConsumerStatefulWidget {
   const HomeSongListPage({
     super.key,
     required this.title,
@@ -45,22 +46,47 @@ class HomeSongListPage extends ConsumerWidget {
   final Widget? chips;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(provider);
-    final list = ref.read(provider.notifier);
+  ConsumerState<HomeSongListPage> createState() => _HomeSongListPageState();
+}
+
+class _HomeSongListPageState extends ConsumerState<HomeSongListPage> {
+  late final SelectAllClaim _claim;
+
+  @override
+  void initState() {
+    super.initState();
+    _claim = SelectAllClaim(context, ref);
+  }
+
+  @override
+  void dispose() {
+    _claim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(widget.provider);
+    final list = ref.read(widget.provider.notifier);
+    _claim.sync(
+      (ModalRoute.isCurrentOf(context) ?? true) &&
+          TickerMode.valuesOf(context).enabled,
+      state.ready ? state.keys : const [],
+      () => mounted,
+    );
     final playContext = PlayContext(
       PlayContextKind.home,
-      ref: shelfId,
-      label: title,
+      ref: widget.shelfId,
+      label: widget.title,
     );
     return DetailFrame(
-      title: title,
+      title: widget.title,
       titleInContent: false,
       fallback: HomeLocations.root,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (chips case final chips?)
+          if (widget.chips case final chips?)
             Padding(
               padding: EdgeInsets.fromLTRB(
                 libraryGutter(context),
@@ -78,7 +104,7 @@ class HomeSongListPage extends ConsumerWidget {
               onRetry: list.retry,
               onLoadNext: list.loadNext,
               emptyIcon: KIcons.songs,
-              emptyText: emptyText,
+              emptyText: widget.emptyText,
               rows: (context, rows) => [
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(

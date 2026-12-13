@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../media/domain/track_id.dart';
-import '../../../state/browse/selection_providers.dart';
-import '../../selection/selection_shortcuts.dart';
+import '../../../media/domain/track_id.dart';
+import '../../state/browse/selection_providers.dart';
+import 'selection_shortcuts.dart';
 
 /// Makes a page the target of "select all" (Ctrl+A) while it is the one on
 /// screen: registers its playable ids in `activeTrackListProvider` (after the
