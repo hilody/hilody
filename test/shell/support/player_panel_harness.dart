@@ -79,7 +79,9 @@ Future<UiHost> pumpPlayerPanel(
 
 /// Returns the mounted [MobilePlayerPanelState] in the tree.
 MobilePlayerPanelState panelState(WidgetTester tester) =>
-    tester.state<MobilePlayerPanelState>(find.byType(MobilePlayerPanel));
+    tester.state<MobilePlayerPanelState>(
+      find.byType(MobilePlayerPanel, skipOffstage: false),
+    );
 
 /// Pumps frames until the panel settles (or up to [maxFrames]).
 Future<void> settlePanel(WidgetTester tester, {int maxFrames = 60}) async {

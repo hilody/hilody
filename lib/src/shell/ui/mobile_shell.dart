@@ -169,6 +169,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   ///    claim, which would swallow Back at Home.
   Future<bool> _onBack(BuildContext context, WidgetRef ref) async {
     if (ModalRoute.of(context)?.isCurrent == false) return false;
+    if (_panelKey.currentState?.handleBack() ?? false) return true;
     // Settings opened from the phone chat: Back shows the chat again, before
     // the branch navigator pops its own pages.
     if (returnToChatIfPending(ref, GoRouter.of(context))) return true;
@@ -269,6 +270,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
         if (didPop) return;
         if (sidebarOpen) {
           ref.read(mobileSidebarOpenProvider.notifier).close();
+        } else if (_panelKey.currentState?.handleBack() ?? false) {
+          return;
         } else if (panelExpanded) {
           ref.read(librarySelectionProvider.notifier).setExpanded(false);
         } else {
