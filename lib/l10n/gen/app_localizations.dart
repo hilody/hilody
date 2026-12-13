@@ -8386,6 +8386,36 @@ abstract class AppLocalizations {
   /// **'Instrumental break'**
   String get lyricsGapLabel;
 
+  /// No description provided for @lyricsHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get lyricsHide;
+
+  /// No description provided for @lyricsHideLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide lyrics until the next song'**
+  String get lyricsHideLabel;
+
+  /// No description provided for @lyricsShowAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Show lyrics'**
+  String get lyricsShowAgain;
+
+  /// No description provided for @lyricsHiddenNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics hidden until the next song. Reopen in ⋮.'**
+  String get lyricsHiddenNotice;
+
+  /// No description provided for @lyricsUndoHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Show again'**
+  String get lyricsUndoHide;
+
   /// No description provided for @lyricsCardOpenHint.
   ///
   /// In en, this message translates to:

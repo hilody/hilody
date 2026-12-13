@@ -1435,7 +1435,8 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
     (`2/11`), Hỏi AI (disabled), Hẹn giờ, Playlist (adds the playing song). Captions show on all four or none, never an ellipsis; the row's
     captions list holds the widest queue place and sleep value, so nothing is measured again on a tick.
 
-  There is no card with the play count; that is in the song info. Every block has a height fixed per text scale, so nothing moves between
+  - **Hide lyrics** keeps the cover calculation unchanged. The line and its 8 dp gap collapse together (96 dp at normal scale, 184 at double scale), or the card and its gap disappear. Only hiding animates. Show again in the SnackBar and Show lyrics after Lyrics source in the mobile menu restore the block immediately. On entry change, restoration waits for all page pointers to lift and for `kDoubleTapTimeout` after the last Next or Previous button or cover swipe.
+  There is no card with the play count; that is in the song info. Except for Hide, every block has a height fixed per text scale, so nothing moves between
   songs, lyrics lines or lyrics states. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
   It owns a `FlightSource` (cover, text, play, next pieces) for the queue flights.
 - **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): an opaque full-screen

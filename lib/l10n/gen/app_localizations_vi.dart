@@ -5691,6 +5691,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override
+  String get lyricsHide => 'Ẩn';
+
+  @override
+  String get lyricsHideLabel => 'Ẩn lời tới bài sau';
+
+  @override
+  String get lyricsShowAgain => 'Hiện lời';
+
+  @override
+  String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
+
+  @override
+  String get lyricsUndoHide => 'Hiện lại';
+
+  @override
   String get lyricsCardOpenHint => 'Mở màn lời';
 
   @override

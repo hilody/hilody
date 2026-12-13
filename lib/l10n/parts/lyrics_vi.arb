@@ -22,6 +22,11 @@
     }
   },
   "lyricsGapLabel": "Khoảng nhạc không lời",
+  "lyricsHide": "Ẩn",
+  "lyricsHideLabel": "Ẩn lời tới bài sau",
+  "lyricsShowAgain": "Hiện lời",
+  "lyricsHiddenNotice": "Đã ẩn lời tới bài sau. Mở lại ở ⋮.",
+  "lyricsUndoHide": "Hiện lại",
   "lyricsCardOpenHint": "Mở màn lời",
   "lyricsCardLabel": "{title} · {source}",
   "@lyricsCardLabel": {

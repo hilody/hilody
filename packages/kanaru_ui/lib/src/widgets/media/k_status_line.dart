@@ -3,15 +3,14 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_shape.dart';
+import '../k_press_dim.dart';
 
-/// One row that says a short state and, optionally, offers an action:
-/// `[leading] text [action]`. The row has no tap of its own: it sits inside
-/// the button that acts, and the action is a tinted label, not a button.
-/// Its spoken name is "text. action".
+/// A status sentence and optional action label. By default they share a
+/// single row inside the primary button. Long sentences ellipsize first.
 ///
-/// A text that does not fit ends with an ellipsis; the action is never cut (one
-/// wider than the row by itself is drawn smaller).
-/// The row grows with the text scale (32 dp at 100 %).
+/// With [secondaryAction], both actions sit below the sentence. Place the
+/// primary button behind this widget in a Stack so the secondary button gets
+/// an independent hit target and spoken name.
 class KStatusLine extends StatelessWidget {
   const KStatusLine({
     super.key,
@@ -19,6 +18,7 @@ class KStatusLine extends StatelessWidget {
     this.leading,
     this.action,
     this.centered = false,
+    this.secondaryAction,
   });
 
   /// Icon or ring before the text; drawn 18 dp wide. An [Icon] without a size
@@ -31,6 +31,14 @@ class KStatusLine extends StatelessWidget {
 
   /// Centre the content when it is narrower than the row.
   final bool centered;
+
+  /// With a secondary action, the sentence sits above the actions. The
+  /// enclosing primary button sits behind this row in a Stack.
+  final ({String text, String label, IconData icon, VoidCallback onPressed})?
+  secondaryAction;
+
+  static double actionsHeight(BuildContext context) =>
+      max(48, MediaQuery.textScalerOf(context).scale(24) + 16);
 
   static const double _leadingSize = 18;
   static const double _gap = 6;
@@ -45,6 +53,111 @@ class KStatusLine extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: scheme.onSurfaceVariant,
     );
+    final secondary = secondaryAction;
+    if (secondary != null) {
+      final scale = MediaQuery.textScalerOf(context);
+      final height = actionsHeight(context);
+      final iconSize = scale.scale(_leadingSize);
+      final style = textStyle.copyWith(height: 20 / 14);
+      Widget face(String title, {IconData? icon}) {
+        final primary = icon == null;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: primary
+                ? scheme.secondaryContainer
+                : centered
+                ? scheme.surfaceContainerHigh
+                : scheme.onSurface.withValues(alpha: 0.08),
+            borderRadius: KRadius.sm,
+          ),
+          child: SizedBox(
+            height: height - 16,
+            child: Padding(
+              padding: EdgeInsets.only(left: primary ? 12 : 10, right: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: _gap,
+                children: [
+                  if (icon != null)
+                    Icon(icon, size: iconSize, color: scheme.onSurfaceVariant),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: primary
+                        ? style.copyWith(
+                            color: scheme.onSecondaryContainer,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : style,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      // Only the secondary button intercepts taps or contributes semantics.
+      Widget passive(Widget child) =>
+          ExcludeSemantics(child: IgnorePointer(child: child));
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: centered
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          passive(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: _gap,
+              children: [
+                if (leading != null)
+                  IconTheme.merge(
+                    data: IconThemeData(
+                      size: iconSize,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    child: leading!,
+                  ),
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              if (action != null)
+                Flexible(
+                  child: passive(
+                    FittedBox(fit: BoxFit.scaleDown, child: face(action!)),
+                  ),
+                ),
+              KPressDim(
+                onPressed: secondary.onPressed,
+                semanticLabel: secondary.label,
+                radius: KRadius.sm,
+                child: SizedBox(
+                  height: height,
+                  child: Center(
+                    widthFactor: 1,
+                    child: face(secondary.text, icon: secondary.icon),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
     final actionStyle = textStyle.copyWith(color: scheme.onSecondaryContainer);
     final label = action == null ? text : '$text. $action';
     final lead = leading;

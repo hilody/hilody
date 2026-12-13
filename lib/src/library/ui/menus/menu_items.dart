@@ -25,6 +25,14 @@ MenuItemSpec soonRow(
   danger: danger,
 );
 
+MenuItemSpec showLyricsRow(AppLocalizations l10n, void Function() show) =>
+    MenuItemSpec(
+      MenuItemId.showLyrics,
+      icon: KIcons.eye,
+      title: l10n.lyricsShowAgain,
+      action: MenuAction.run((_) async => show()),
+    );
+
 /// "Lyrics source": opens the lyrics modal of the song through [open] with
 /// [label] as subtitle. Without [open] (no lyrics module) it is a soon row at
 /// the same place.

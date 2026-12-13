@@ -6190,6 +6190,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsGapLabel => 'Instrumental break';
 
   @override
+  String get lyricsHide => 'Hide';
+
+  @override
+  String get lyricsHideLabel => 'Hide lyrics until the next song';
+
+  @override
+  String get lyricsShowAgain => 'Show lyrics';
+
+  @override
+  String get lyricsHiddenNotice =>
+      'Lyrics hidden until the next song. Reopen in ⋮.';
+
+  @override
+  String get lyricsUndoHide => 'Show again';
+
+  @override
   String get lyricsCardOpenHint => 'Open the lyrics screen';
 
   @override

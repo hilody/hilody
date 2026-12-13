@@ -4244,6 +4244,11 @@
     }
   },
   "lyricsGapLabel": "Instrumental break",
+  "lyricsHide": "Hide",
+  "lyricsHideLabel": "Hide lyrics until the next song",
+  "lyricsShowAgain": "Show lyrics",
+  "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
+  "lyricsUndoHide": "Show again",
   "lyricsCardOpenHint": "Open the lyrics screen",
   "lyricsCardLabel": "{title} · {source}",
   "@lyricsCardLabel": {

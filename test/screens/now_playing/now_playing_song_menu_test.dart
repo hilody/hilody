@@ -52,6 +52,7 @@ Future<UiHost> _pump(
   WidgetTester tester, {
   Size size = const Size(390, 900),
   bool tagged = true,
+  bool off = false,
   bool open = true,
   bool inLibrary = true,
   bool loadFails = false,
@@ -74,7 +75,7 @@ Future<UiHost> _pump(
           (ref, id) => Stream.error(StateError('read failed')),
         ),
       trackLyricsProvider.overrideWith(
-        (ref, id) => LyricsShown(syncedLyrics(2)),
+        (ref, id) => off ? const LyricsOff(null) : LyricsShown(syncedLyrics(2)),
       ),
     ],
   );
@@ -140,6 +141,26 @@ double _y(WidgetTester tester, String label) =>
     tester.getTopLeft(find.text(label)).dy;
 
 void main() {
+  testWidgets('Show lyrics immediately follows Lyrics source while hidden', (
+    tester,
+  ) async {
+    await _pump(tester, open: false, off: true);
+    await tester.tap(find.text('Hide'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Turn on'), findsNothing);
+    await _openMenu(tester);
+    expect(_y(tester, 'Show lyrics'), greaterThan(_y(tester, 'Lyrics source')));
+    expect(
+      _y(tester, 'Show lyrics'),
+      lessThan(_y(tester, 'Translate lyrics…')),
+    );
+    await tester.tap(find.text('Show lyrics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Turn on'), findsOneWidget);
+    await _finish(tester);
+  });
+
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,
   ) async {
@@ -155,6 +176,7 @@ void main() {
     expect(page.pixels, 0);
     await _openMenu(tester);
     expect(find.text('Lyrics source'), findsOneWidget);
+    expect(find.text('Show lyrics'), findsNothing);
     await _finish(tester);
   });
 

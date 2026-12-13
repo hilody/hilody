@@ -179,6 +179,7 @@ void main() {
       ]) {
         final state = NowPlayingLyricState.of(l10n, playing);
         expect((state.text, state.action), words);
+        expect(state.hideable, words.$1.isNotEmpty);
         expect(state.icon, row.icon);
         expect(state.target, row.target);
         expect(state.searching, row.lyrics is LyricsSearching);
@@ -205,6 +206,7 @@ void main() {
       AppLocalizationsEn(),
       PlayingLyrics.none,
     );
+    expect(state.hideable, isFalse);
     expect(state.text, isEmpty);
     expect(state.action, isNull);
     expect(state.target, LyricTapTarget.none);

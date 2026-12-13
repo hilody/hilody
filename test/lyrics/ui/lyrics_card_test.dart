@@ -19,6 +19,27 @@ double _y(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
+  testWidgets('Hide has its own spoken button and never opens lyrics', (
+    tester,
+  ) async {
+    final host = LyricsUiHost(lyrics: const LyricsOff(null));
+    var opened = 0;
+    await host.pump(tester, _card(onOpen: () => opened++));
+    for (final label in [
+      'Lyrics · Lyrics are off for this song. Turn on',
+      'Hide lyrics until the next song',
+    ]) {
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+    }
+    await tester.tap(find.text('Hide'));
+    await tester.pump();
+    expect(opened, 0);
+    expect(find.text('Show again'), findsOneWidget);
+  });
+
   testWidgets('synced: the line before, the current one and the next', (
     tester,
   ) async {
@@ -26,6 +47,7 @@ void main() {
     await host.pump(tester, _card());
     expect(find.text('Lyrics'), findsOneWidget);
     expect(find.text('In tag'), findsOneWidget);
+    expect(find.text('Hide'), findsNothing);
     expect(find.text('Line 3'), findsOneWidget);
     expect(find.text('Line 2'), findsOneWidget);
     expect(find.text('Line 4'), findsOneWidget);
@@ -180,28 +202,20 @@ void main() {
     expect(withGap, withText);
   });
 
-  testWidgets('plain: the first three lines at 15', (tester) async {
-    final host = LyricsUiHost(lyrics: LyricsShown(plainLyrics(8)));
-    await host.pump(tester, _card());
-    for (final i in [0, 1, 2]) {
-      expect(find.text('Plain $i'), findsOneWidget);
-    }
-    expect(find.text('Plain 3'), findsNothing);
-    expect(tester.widget<Text>(find.text('Plain 0')).style!.fontSize, 15);
-    expect(find.text('LRC file'), findsOneWidget);
-  });
-
-  testWidgets('plain: a row under the lines says they do not follow the '
-      'song', (tester) async {
-    final host = LyricsUiHost(lyrics: LyricsShown(plainLyrics(8)));
-    await host.pump(tester, _card());
-    expect(find.text('Lyrics don’t follow the song'), findsOneWidget);
-    expect(find.text('Show all'), findsOneWidget);
-    expect(
-      _y(tester, 'Plain 2'),
-      lessThan(_y(tester, 'Lyrics don’t follow the song')),
-    );
-  });
+  testWidgets(
+    'plain lyrics keep the source and replace the preview with the actions',
+    (tester) async {
+      final host = LyricsUiHost(lyrics: LyricsShown(plainLyrics(8)));
+      await host.pump(tester, _card());
+      expect(find.textContaining('Plain '), findsNothing);
+      expect(find.text('LRC file'), findsOneWidget);
+      expect(
+        _y(tester, 'Lyrics don’t follow the song'),
+        lessThan(_y(tester, 'Show all')),
+      );
+      expect(find.text('Hide'), findsOneWidget);
+    },
+  );
 
   for (final (lyrics, text, action) in [
     (const LyricsNone(), 'No lyrics on this device', 'Search online'),
@@ -214,6 +228,7 @@ void main() {
       await host.pump(tester, _card());
       expect(find.text(text), findsOneWidget);
       expect(find.text(action), findsOneWidget);
+      expect(find.text('Hide'), findsOneWidget);
     });
   }
 
@@ -229,6 +244,7 @@ void main() {
     final host = LyricsUiHost(lyrics: const LyricsLoading());
     await host.pump(tester, _card());
     expect(find.text('Lyrics'), findsOneWidget);
+    expect(find.text('Hide'), findsNothing);
     expect(find.textContaining('No lyrics'), findsNothing);
     final height = tester.getSize(find.byType(LyricsCard)).height;
     host.setLyrics(const LyricsSearching(1));

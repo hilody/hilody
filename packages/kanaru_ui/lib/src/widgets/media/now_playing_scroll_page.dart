@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 
+import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import 'now_playing_cover_box.dart';
 
@@ -27,6 +28,7 @@ class NowPlayingScrollPage extends StatelessWidget {
     required this.reservedBelow,
     this.belowFoldTail = 0,
     required this.cover,
+    this.lineHidden = false,
     required this.line,
     required this.lineHeight,
     required this.below,
@@ -68,6 +70,34 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// The lyric line under the cover, in a box of exactly [lineHeight].
   final Widget line;
   final double lineHeight;
+
+  /// Collapse only the lyrics and gap. Keep the full cover budget calculation.
+  final bool lineHidden;
+
+  // Animate the fraction only. Changes to the child's own size, including
+  // text scaling and live card updates during a bounce, must stay immediate.
+  Widget _lyrics(BuildContext context, Widget child) =>
+      TweenAnimationBuilder<double>(
+        tween: Tween(end: lineHidden ? 0.0 : 1.0),
+        duration: lineHidden && !MediaQuery.disableAnimationsOf(context)
+            ? KMotion.normal
+            : Duration.zero,
+        curve: KMotion.emphasized,
+        child: child,
+        builder: (_, fraction, content) {
+          if (fraction == 0) return const SizedBox.shrink();
+          return ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: fraction,
+              child: IgnorePointer(
+                ignoring: lineHidden,
+                child: ExcludeSemantics(excluding: lineHidden, child: content),
+              ),
+            ),
+          );
+        },
+      );
 
   /// From the title to the button row, [reservedBelow] high.
   final Widget below;
@@ -161,22 +191,34 @@ class NowPlayingScrollPage extends StatelessWidget {
                   layout?.side ?? budgetFor(height, reservedBelow),
                 ),
                 const SizedBox(height: coverGap),
-                if (withLine != null) ...[
-                  // Tight: a new line lays out and paints in here alone.
-                  SizedBox(
-                    height: lineHeight,
-                    width: double.infinity,
-                    child: RepaintBoundary(child: line),
+                if (withLine != null)
+                  _lyrics(
+                    context,
+                    Column(
+                      children: [
+                        // Tight: a new line lays out and paints in here alone.
+                        SizedBox(
+                          height: lineHeight,
+                          width: double.infinity,
+                          child: RepaintBoundary(child: line),
+                        ),
+                        const SizedBox(height: lineGap),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: lineGap),
-                ],
                 // The key keeps its state when the line gives way to the card
                 // or comes back.
                 KeyedSubtree(key: const ValueKey('below'), child: below),
-                if (withLine == null) ...[
-                  const SizedBox(height: cardGap),
-                  card,
-                ],
+                if (withLine == null)
+                  _lyrics(
+                    context,
+                    Column(
+                      children: [
+                        const SizedBox(height: cardGap),
+                        card,
+                      ],
+                    ),
+                  ),
                 SizedBox(height: layout?.bottomAir ?? air),
               ],
             ),

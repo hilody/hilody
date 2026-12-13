@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import 'package:kanaru/src/extension/state/extension_registry.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
@@ -211,6 +213,79 @@ Offset _headerCentre(WidgetTester tester) =>
     tester.getCenter(find.byType(NowPlayingHeader));
 
 void main() {
+  final plain = trackLyricsProvider.overrideWith(
+    (ref, id) => const LyricsShown(
+      Lyrics(
+        lines: [LyricLine(Duration.zero, 'Words')],
+        synced: false,
+        origin: LyricsOrigin.tag,
+      ),
+    ),
+  );
+
+  for (final (mode, size) in _modes) {
+    testWidgets(
+      'Hide collapses the $mode and Show again restores the lyrics screen entry',
+      (tester) async {
+        await _open(tester, size: size, overrides: [plain]);
+        final cover = find.byType(NowPlayingCoverBox);
+        final before = tester.getSize(cover);
+        final next = find.byType(NextButton);
+        final y = tester.getCenter(next).dy;
+        await tester.ensureVisible(find.text('Hide'));
+        await tester.pump();
+        await tester.tap(find.text('Hide'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(lyricsBlock(), findsNothing);
+        expect(tester.getSize(cover), before);
+        if (mode == 'line') expect(tester.getCenter(next).dy, y - 96);
+        await tester.tap(find.text('Show again'));
+        await tester.pump();
+        expect(lyricsBlock(), findsOneWidget);
+        if (mode == 'line') expect(tester.getCenter(next).dy, y);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.ensureVisible(find.text('Show all'));
+        await tester.pump();
+        await tester.tapAt(tester.getCenter(find.text('Show all')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(LyricsScreen), findsOneWidget);
+      },
+    );
+  }
+
+  for (final hold in [true, false]) {
+    testWidgets(
+      'reopening waits for the ${hold ? "pointer release" : "Next double tap window"}',
+      (tester) async {
+        final host = await _open(tester, overrides: [plain]);
+        await tester.tap(find.text('Hide'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final next = find.byType(NextButton);
+        final y = tester.getCenter(next).dy;
+        final finger = hold
+            ? await tester.startGesture(const Offset(10, 300))
+            : null;
+        if (!hold) tester.widget<NextButton>(next).onSkip!();
+        await host.run(tester, () async => host.h.c.next());
+        await settleIo(tester);
+        await tester.pump(
+          hold
+              ? kDoubleTapTimeout
+              : kDoubleTapTimeout - const Duration(milliseconds: 1),
+        );
+        expect(lyricsBlock(), findsNothing);
+        expect(tester.getCenter(next).dy, y);
+        await finger?.cancel();
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(lyricsBlock(), findsOneWidget);
+        expect(tester.getCenter(next).dy, y + 96);
+      },
+    );
+  }
+
   testWidgets('the tint takes the playing cover palette', (tester) async {
     await _open(
       tester,
