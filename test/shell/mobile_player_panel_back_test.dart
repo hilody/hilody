@@ -1,7 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/state/browse/selection_providers.dart';
+import 'package:kanaru/src/library/ui/selection/selection_bar.dart';
+import 'package:kanaru/src/library/ui/selection/selection_panel.dart';
 import 'package:kanaru/src/playback/state/mini_player_flight.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
+import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
@@ -164,6 +168,125 @@ void main() {
         isFalse,
       );
       expect(find.byType(NowPlayingHeader), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Back order: queue selection panel -> queue route -> repeat menu -> panel -> page below stays',
+    (tester) async {
+      final host = await pumpPlayerPanel(tester);
+      await openNowPlaying(tester);
+
+      // Open repeat menu on Now Playing, then Back closes only the menu.
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(RepeatButton)),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNothing);
+      expect(panelState(tester).stage, 1);
+
+      // Open queue sheet and expand selection panel inside it.
+      await tester.ensureVisible(byQueueTile());
+      await tester.pump();
+      await tester.tap(byQueueTile());
+      await tester.pump();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await settleIo(tester);
+      expect(find.byType(QueueSheetPage), findsOneWidget);
+
+      final selection = host.container.read(librarySelectionProvider.notifier);
+      selection.toggle(host.h.tracks[1]);
+      await tester.pump();
+      selection.setExpanded(true);
+      await tester.pump();
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(SelectionPanel), findsOneWidget);
+      expect(host.container.read(librarySelectionProvider).expanded, isTrue);
+
+      // 1. Back collapses the queue selection panel (aboveNowPlaying).
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(host.container.read(librarySelectionProvider).expanded, isFalse);
+      expect(find.byType(QueueSheetPage), findsOneWidget);
+      expect(panelState(tester).stage, 1);
+
+      // 2. Back closes the queue route.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(QueueSheetPage), findsNothing);
+      expect(panelState(tester).stage, 1);
+
+      // 3. Back closes the player panel; the page below stays.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 0);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(find.text('Library row 0'), findsOneWidget);
+
+      selection.clear();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
+    'expanded dock selection panel behind open player panel yields to panel first',
+    (tester) async {
+      final host = await pumpPlayerPanel(
+        tester,
+        selectionBar: const LibrarySelectionBar(docked: true),
+      );
+      final selection = host.container.read(librarySelectionProvider.notifier);
+      selection.toggle(host.h.tracks[1]);
+      await tester.pump();
+      selection.setExpanded(true);
+      await tester.pump();
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(host.container.read(librarySelectionProvider).expanded, isTrue);
+
+      // Open the player panel over the expanded dock selection panel.
+      panelState(tester).goTo(1);
+      await tester.pump();
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 1);
+
+      // First Back closes the player panel, not the hidden dock selection panel.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 0);
+      expect(host.container.read(librarySelectionProvider).expanded, isTrue);
+
+      // Second Back collapses the now-visible dock selection panel.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(host.container.read(librarySelectionProvider).expanded, isFalse);
+
+      selection.clear();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
     },
   );
 }

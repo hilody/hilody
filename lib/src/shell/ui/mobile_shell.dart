@@ -14,6 +14,7 @@ import '../../extension/state/registry_entries.dart';
 import '../../library/state/browse/selection_providers.dart';
 import '../../library/ui/selection/selection_bar.dart';
 import '../../playback/state/mini_player_flight.dart';
+import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
@@ -76,6 +77,17 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   final _panelKey = GlobalKey<MobilePlayerPanelState>();
   final _cardKey = GlobalKey();
   final _verticalKey = GlobalKey<MiniPlayerVerticalState>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(nowPlayingPanelProvider).open &&
+        ref.read(mobileSidebarOpenProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(mobileSidebarOpenProvider.notifier).close();
+      });
+    }
+  }
 
   StatefulNavigationShell get navigationShell => widget.navigationShell;
   List<NavItem> get items => widget.items;
@@ -203,6 +215,11 @@ class _MobileShellState extends ConsumerState<MobileShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, open) {
+      if (open && ref.read(mobileSidebarOpenProvider)) {
+        ref.read(mobileSidebarOpenProvider.notifier).close();
+      }
+    });
     final l10n = AppLocalizations.of(context);
     final hasTrack = ref.watch(hasCurrentTrackProvider);
     final flight = ref.watch(miniPlayerFlightProvider);

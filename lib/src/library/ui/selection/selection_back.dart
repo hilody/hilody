@@ -22,7 +22,15 @@ bool rootModalOpen(BuildContext context) =>
 /// - Esc: a key handler with the same two conditions that also yields while a
 ///   text field has focus (Esc then closes that field).
 class SelectionBackScope extends ConsumerStatefulWidget {
-  const SelectionBackScope({super.key, required this.child});
+  const SelectionBackScope({
+    super.key,
+    this.aboveNowPlaying = false,
+    required this.child,
+  });
+
+  /// True when the selection panel is hosted above Now Playing (for example
+  /// inside the mobile queue sheet), so an open player panel does not block it.
+  final bool aboveNowPlaying;
 
   final Widget child;
 
@@ -48,8 +56,9 @@ class _SelectionBackScopeState extends ConsumerState<SelectionBackScope> {
       mounted &&
       ref.read(librarySelectionProvider).expanded &&
       ModalRoute.of(context)?.isCurrent != false &&
-      // Desktop Now Playing lies over the page: its Esc comes first.
-      !ref.read(nowPlayingPanelProvider).open;
+      // Now Playing covers the shell's selection bar; a bar hosted above it
+      // (the mobile queue sheet) still answers Back and Esc first.
+      (widget.aboveNowPlaying || !ref.read(nowPlayingPanelProvider).open);
 
   /// Collapses the panel when it is open and nothing covers it.
   bool _collapse() {

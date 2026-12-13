@@ -29,10 +29,17 @@ import 'selection_row.dart';
 /// all songs of the screen, and open / collapse. Open, it lists the selected
 /// songs in play order, which can be dragged to reorder.
 class SelectionPanel extends ConsumerWidget {
-  const SelectionPanel({super.key, this.docked = false});
+  const SelectionPanel({
+    super.key,
+    this.docked = false,
+    this.aboveNowPlaying = false,
+  });
 
   /// Passed on to [KSelectionPanel.docked].
   final bool docked;
+
+  /// Passed on to [SelectionBackScope.aboveNowPlaying].
+  final bool aboveNowPlaying;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,6 +52,7 @@ class SelectionPanel extends ConsumerWidget {
     );
     final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
     return SelectionBackScope(
+      aboveNowPlaying: aboveNowPlaying,
       child: KSelectionPanel(
         semanticLabel: l10n.libraryPanelLabel,
         docked: docked,

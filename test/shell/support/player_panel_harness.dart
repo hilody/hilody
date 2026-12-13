@@ -33,6 +33,7 @@ Future<UiHost> pumpPlayerPanel(
   bool reduceMotion = false,
   bool play = true,
   Widget? shellBody,
+  Widget selectionBar = const SizedBox.shrink(),
   ScrollController? libraryScroll,
   ValueNotifier<Brightness>? brightness,
   List<Override> overrides = const [],
@@ -44,7 +45,7 @@ Future<UiHost> pumpPlayerPanel(
           navigationShell: shell,
           items: const [],
           sidebarItems: [_settingsItem],
-          selectionBar: const SizedBox.shrink(),
+          selectionBar: selectionBar,
         );
         if (brightness != null) {
           final inner = mobileShell;
