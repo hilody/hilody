@@ -25,7 +25,7 @@ class SetupPathRow extends StatelessWidget {
   final Widget title;
   final Widget path;
 
-  /// For example "242 songs"; shown after the path.
+  /// For example "242 songs"; shown on its own line under the path.
   final Widget? count;
 
   /// Small label next to the title, for example "Suggested".
@@ -70,13 +70,13 @@ class SetupPathRow extends StatelessWidget {
           ],
         ],
       ),
-      subtitle: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          path,
-          if (count != null) ...[const Text(' · '), count!],
-        ],
-      ),
+      subtitle: count == null
+          ? path
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [path, count!],
+            ),
       trailing: onRemove == null
           ? null
           : KIconButton(

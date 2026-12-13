@@ -51,6 +51,13 @@ void main() {
       ),
     );
     expect(find.text('14 songs'), findsOneWidget);
+    expect(find.text(' · '), findsNothing);
+    final pathRect = tester.getRect(
+      find.text('Internal storage › Music › Ringtones'),
+    );
+    final countRect = tester.getRect(find.text('14 songs'));
+    expect(countRect.top, greaterThanOrEqualTo(pathRect.bottom));
+    expect(countRect.left, moreOrLessEquals(pathRect.left, epsilon: 1));
     expect(find.text('Suggested'), findsOneWidget);
     expect(find.byIcon(KIcons.folderOff), findsOneWidget);
     await tester.tap(find.byIcon(KIcons.close));
