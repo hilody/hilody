@@ -4,8 +4,6 @@ import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
@@ -26,6 +24,7 @@ import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
+import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:kanaru/src/playback/ui/playback_time_label.dart';
@@ -36,16 +35,14 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/k_marquee_text_loop.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
-import '../../../shell/support/player_panel_harness.dart';
-
 import '../../../playback/support/ui_host.dart';
+import '../../../shell/support/player_panel_harness.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../support/async_settle.dart';
 import '../support/lyrics_block.dart';
@@ -60,17 +57,13 @@ const _lowWindow = Size(360, 640);
 
 final _routes = <RouteBase>[
   GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
-  GoRoute(
     path: '/library/albums/:key',
     builder: (context, state) =>
         Center(child: Text('album:${state.pathParameters['key']}')),
   ),
 ];
 
-/// A host whose home page is a stand-in, with Now Playing pushed on top.
+/// A host whose home page is a stand-in, with Now Playing opened in the panel.
 Future<UiHost> _open(
   WidgetTester tester, {
   Size? size,
@@ -78,22 +71,21 @@ Future<UiHost> _open(
   List<Override> overrides = const [],
   bool settle = true,
 }) async {
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Center(child: Text('home page')),
+    shellBody: const Center(child: Text('home page')),
     overrides: overrides,
-    routes: _routes,
+    shellRoutes: _routes,
     size: size ?? const Size(390, 844),
     textScale: textScale,
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
   if (!settle) {
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     return host;
   }
-  await tester.pump(const Duration(milliseconds: 400));
-  await settleIo(tester);
+  await openNowPlaying(tester);
   return host;
 }
 
@@ -417,7 +409,7 @@ void main() {
       expect(_seeks(host), isEmpty);
       expect(scrolled(tester), 0);
       expect(find.byType(MobileNowPlaying), findsOneWidget);
-      expect(_location(host), '/now-playing');
+      expect(panelState(tester).stage, 1);
 
       // The same drag without going up seeks once.
       final again = await tester.startGesture(
@@ -582,9 +574,9 @@ void main() {
     final host = await _open(tester);
     await tester.tap(byIconButton('Minimise'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
+    expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -592,9 +584,9 @@ void main() {
     final host = await _open(tester);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
+    expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -1343,9 +1335,9 @@ void main() {
     final ids = {for (final i in host.h.c.queueState.items) i.entryId};
     await host.run(tester, () async => host.h.c.remove(ids));
     await settleIo(tester);
-    await tester.pump(const Duration(milliseconds: 500));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
+    expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -1627,12 +1619,21 @@ void main() {
 
   group('pulled past an edge on iOS while the song goes on', () {
     // Use a short window by default so the card can be pulled past either edge.
+    // Pumps MobileNowPlaying directly (standard ScrollController) to verify
+    // iOS BouncingScrollPhysics does not jump during playback updates.
     Future<UiHost> open(
       WidgetTester tester,
       int startMs, {
       Size size = _lowWindow,
     }) async {
-      final host = await _open(tester, size: size, overrides: [syncedLyrics]);
+      final flight = FlightSource();
+      addTearDown(flight.dispose);
+      final host = await pumpWithPlayer(
+        tester,
+        MobileNowPlaying(onClose: () {}, flight: flight),
+        size: size,
+        overrides: [syncedLyrics],
+      );
       await _loadDuration(tester, host);
       await host.run(
         tester,
@@ -1779,7 +1780,6 @@ void main() {
   group('the format line', () {
     // What the song info page reads besides the database.
     List<Override> infoOverrides() => [
-      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
       fileManagerProvider.overrideWithValue(FakeFileManager()),
     ];
 
@@ -1911,7 +1911,6 @@ void main() {
 
   group('the title block opens song info', () {
     List<Override> infoOverrides() => [
-      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
       fileManagerProvider.overrideWithValue(FakeFileManager()),
     ];
 

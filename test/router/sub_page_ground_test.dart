@@ -29,9 +29,6 @@ const _topLevelExceptions = <String, String>{
   '/welcome':
       'First-run gate page (plain builder): nothing sits below it, its own '
       'Scaffold paints the theme surface.',
-  '/now-playing':
-      'Own slide (CustomTransitionPage); CoverTintBackground paints an '
-      'opaque base colour.',
   '/chat':
       'Own slide (CustomTransitionPage); Scaffold with the opaque surface '
       'colour.',

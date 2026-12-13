@@ -26,6 +26,7 @@ import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_he
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_side_pane.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
@@ -634,20 +635,14 @@ void main() {
     expect(find.byTooltip('Open Now Playing'), findsNothing);
   });
 
-  testWidgets('narrowing the window hands Now Playing to the mobile page', (
+  testWidgets('narrowing the window hands Now Playing to the mobile panel', (
     tester,
   ) async {
     final container = await pumpKanaruApp(
       tester,
       overrides: [hasCurrentTrackProvider.overrideWithValue(true)],
     );
-    final locations = <String>[];
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
-    void record() => locations.add(
-      router.routerDelegate.currentConfiguration.last.matchedLocation,
-    );
-    router.routerDelegate.addListener(record);
-    addTearDown(() => router.routerDelegate.removeListener(record));
 
     container.read(nowPlayingPanelProvider.notifier).open();
     await tester.pump();
@@ -658,13 +653,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
     }
     await tester.pumpAndSettle();
-    // One hand-over to the page (which leaves again: nothing is playing in
-    // this app harness), the panel is closed, and nothing loops.
-    expect(locations.where((l) => l == '/now-playing').length, 1);
-    expect(container.read(nowPlayingPanelProvider).open, isFalse);
+    // Same shared stage, no route pushed; mobile panel is mounted on the shell.
+    expect(container.read(nowPlayingPanelProvider).open, isTrue);
     expect(
       router.routerDelegate.currentConfiguration.last.matchedLocation,
-      isNot('/now-playing'),
+      '/',
     );
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
 }

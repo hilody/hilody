@@ -32,8 +32,7 @@ import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
 import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
@@ -254,9 +253,9 @@ Future<void> _run(WidgetTester tester) async {
       selfcheck('3 mini player (412x915): cover drawn');
     }
     final shell = Platform.isLinux ? mobileShell : main;
-    unawaited(router.push(nowPlayingPath));
+    c.read(nowPlayingPanelProvider.notifier).open();
     await pumpFor(tester);
-    final nowPlaying = find.byType(NowPlayingPage);
+    final nowPlaying = find.byType(MobileNowPlaying);
     await app.pumpUntil(
       () => remoteCoversShown(scope: nowPlaying) >= 1,
       what: 'Now Playing drawing the plugin cover',
@@ -406,16 +405,11 @@ Future<void> _run(WidgetTester tester) async {
     router.pop();
     await pumpFor(tester);
 
-    // 5d. ⋮ of Now Playing. Desktop shows it as an overlay panel opened
-    // through the panel provider; the mobile page is the /now-playing route.
+    // 5d. ⋮ of Now Playing. Both shells open through the panel provider.
     final npPanel = c.read(nowPlayingPanelProvider.notifier);
     // Decide by the shell that is showing, not by the platform.
     final desktopShowing = find.byType(DesktopShell).evaluate().isNotEmpty;
-    if (desktopShowing) {
-      npPanel.open();
-    } else {
-      unawaited(router.push(nowPlayingPath));
-    }
+    npPanel.open();
     // KIconButton keeps its tooltip out of semantics: find.byTooltip never
     // matches it. Scope to the header: the queue panel has "More" buttons too.
     final moreButton = find.descendant(
@@ -447,7 +441,7 @@ Future<void> _run(WidgetTester tester) async {
         'DesktopNowPlaying=${find.byType(DesktopNowPlaying).evaluate().length} '
         'location=${router.state.uri} panelOpen='
         '${c.read(nowPlayingPanelProvider).open} '
-        'NowPlayingPage=${find.byType(NowPlayingPage).evaluate().length} '
+        'MobileNowPlaying=${find.byType(MobileNowPlaying).evaluate().length} '
         'DesktopNowPlayingOverlay='
         '${find.byType(DesktopNowPlayingOverlay).evaluate().length}',
       );

@@ -81,6 +81,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   FocusNode? _previousFocus;
   Size _lastSize = Size.zero;
 
+  late final FlightSource _miniFlight = ref.read(miniPlayerFlightProvider);
   KPullScrollController? _pageScroll;
   FlightSource? _pageFlight;
   LyricsScreenRoute? _lyricsRoute;
@@ -252,12 +253,11 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   void _setFlightHidden(bool hide) {
     if (hide == _hidingFlight) return;
     _hidingFlight = hide;
-    final miniFlight = ref.read(miniPlayerFlightProvider);
     if (hide) {
-      miniFlight.hide();
+      _miniFlight.hide();
       _pageFlight?.hide();
     } else {
-      miniFlight.show();
+      _miniFlight.show();
       _pageFlight?.show();
     }
   }
@@ -338,7 +338,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   /// stage 1, and settles (or jumps when animations or tickers are off).
   void goTo(int targetStage, {double dpPerSecond = 0, bool animate = true}) {
     if (!mounted || !_active) return;
-    final target = targetStage.clamp(0, 1);
+    var target = targetStage.clamp(0, 1);
+    if (target > 0 && !ref.read(hasCurrentTrackProvider)) target = 0;
     _pull.interrupt();
     if (target == 0) _closeOwnedRoutes();
     _stage = target;

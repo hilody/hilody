@@ -2,8 +2,6 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/data/playlists/playlist_repository.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../library/ui/add_to_playlist/support/flow_harness.dart';
 import '../../../library/ui/add_to_playlist/support/picker_host.dart';
@@ -11,14 +9,6 @@ import '../../../playback/support/ui_host.dart';
 
 export '../../../library/ui/add_to_playlist/support/flow_harness.dart'
     show pumpFlowUntil, pumpUntilFound, pressAdd, tick, toast;
-
-/// Now Playing as its own route, for hosts that push it over a home page.
-final nowPlayingRoutes = <RouteBase>[
-  GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
-];
 
 /// Creates a playlist named [name] holding [tracks] and returns its uid.
 Future<String> createPlaylist(

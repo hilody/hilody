@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/controller_harness.dart' show ctx;
 import '../../playback/support/ui_host.dart';
+import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/add_to_playlist_support.dart';
@@ -114,16 +115,14 @@ void main() {
     tester,
   ) async {
     addTearDown(resetAddToPlaylistGuard);
-    final host = await pumpWithPlayer(
+    final host = await pumpPlayerPanel(
       tester,
-      const Text('home'),
-      routes: nowPlayingRoutes,
+      shellBody: const Text('home'),
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
+    await openNowPlaying(tester);
+    await tester.ensureVisible(byQueueTile());
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await settleIo(tester);
     await tester.tap(byQueueTile());
     await tester.pump();
     for (var i = 0; i < 8; i++) {

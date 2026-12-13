@@ -2,11 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -278,22 +278,17 @@ void main() {
       expect(_location(c), firstRunPath);
     });
 
-    testWidgets('Now Playing pushes above the shell and returns to Settings', (
-      tester,
-    ) async {
-      final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
-      await _go(tester, c, '/settings');
-      final seen = <String>[];
-      void record() => seen.add(_location(c));
-      _router(c).routerDelegate.addListener(record);
-      addTearDown(() => _router(c).routerDelegate.removeListener(record));
-      _router(c).push(nowPlayingPath);
-      await tester.pumpAndSettle();
-      // The page sat on the root navigator, above the shell. With nothing
-      // playing it leaves again on its own, back to where it came from.
-      expect(seen, contains(nowPlayingPath));
-      expect(_location(c), '/settings');
-      expect(bottomBar(), findsNothing);
-    });
+    testWidgets(
+      'opening the player panel with nothing playing keeps Settings',
+      (tester) async {
+        final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
+        await _go(tester, c, '/settings');
+        c.read(nowPlayingPanelProvider.notifier).open();
+        await tester.pumpAndSettle();
+        expect(c.read(nowPlayingPanelProvider).open, isFalse);
+        expect(_location(c), '/settings');
+        expect(bottomBar(), findsNothing);
+      },
+    );
   });
 }

@@ -36,12 +36,12 @@ void main() {
     expect(r.navItems.where((n) => n.id == 'queue'), isEmpty);
   });
 
-  test('the Now Playing page is a registered route', () {
+  test('Now Playing is hosted by the shell panel, not a registered route', () {
     final r = ExtensionRegistry();
     registerNowPlaying(r);
     expect(
       r.routes.whereType<GoRoute>().map((g) => g.path),
-      contains('/now-playing'),
+      isNot(contains('/now-playing')),
     );
   });
 

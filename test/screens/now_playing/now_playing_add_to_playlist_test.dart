@@ -9,12 +9,13 @@ import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
 import '../../shell/support/desktop_now_playing_host.dart';
+import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/add_to_playlist_support.dart';
@@ -26,17 +27,13 @@ Future<UiHost> _openMobileSheet(
   bool menuOpens = true,
 }) async {
   addTearDown(resetAddToPlaylistGuard);
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Text('home'),
+    shellBody: const Text('home'),
     overrides: overrides,
-    routes: nowPlayingRoutes,
     size: const Size(390, 900),
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await settleIo(tester);
+  await openNowPlaying(tester);
   await tester.tap(byIconButton('More'));
   await menuLoads(tester, mustShow: menuOpens);
   return host;
@@ -47,17 +44,13 @@ Future<UiHost> _openMobilePage(
   List<Override> overrides = const [],
 }) async {
   addTearDown(resetAddToPlaylistGuard);
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Text('home'),
+    shellBody: const Text('home'),
     overrides: overrides,
-    routes: nowPlayingRoutes,
     size: const Size(390, 900),
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await settleIo(tester);
+  await openNowPlaying(tester);
   return host;
 }
 
@@ -96,11 +89,8 @@ void main() {
 
       await cancelPicker(tester);
       expect(find.text('New playlist…'), findsNothing);
-      expect(find.byType(NowPlayingPage), findsOneWidget);
-      expect(
-        host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/now-playing',
-      );
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     });
 
     testWidgets('adding shows the toast above the page and writes the row', (
@@ -151,11 +141,8 @@ void main() {
 
       await cancelPicker(tester);
       expect(find.text('New playlist…'), findsNothing);
-      expect(find.byType(NowPlayingPage), findsOneWidget);
-      expect(
-        host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/now-playing',
-      );
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     });
 
     testWidgets('a song gone from the library: the toast, no picker', (
@@ -181,7 +168,7 @@ void main() {
       tester,
     ) async {
       final info = Completer<TrackInfo?>();
-      final host = await _openMobilePage(
+      await _openMobilePage(
         tester,
         overrides: [
           trackInfoProvider.overrideWith(
@@ -191,9 +178,9 @@ void main() {
       );
       await tester.tap(_playlistTile);
       await tester.pump();
-      host.router!.go('/');
-      await settle(tester);
-      expect(find.byType(NowPlayingPage), findsNothing);
+      panelState(tester).goTo(0);
+      await settlePanel(tester);
+      expect(find.byType(MobileNowPlaying), findsNothing);
       info.complete(null);
       await settle(tester);
       // The read's wait ends at its limit; nobody is left to tell.

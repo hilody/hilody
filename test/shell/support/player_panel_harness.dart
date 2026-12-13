@@ -36,6 +36,8 @@ Future<UiHost> pumpPlayerPanel(
   Widget selectionBar = const SizedBox.shrink(),
   ScrollController? libraryScroll,
   ValueNotifier<Brightness>? brightness,
+  List<RouteBase> shellRoutes = const [],
+  List<RouteBase> rootRoutes = const [],
   List<Override> overrides = const [],
 }) async {
   final routes = <RouteBase>[
@@ -78,6 +80,7 @@ Future<UiHost> pumpPlayerPanel(
                     itemBuilder: (_, i) => Text('Library row $i'),
                   ),
             ),
+            ...shellRoutes,
           ],
         ),
         StatefulShellBranch(
@@ -90,6 +93,7 @@ Future<UiHost> pumpPlayerPanel(
         ),
       ],
     ),
+    ...rootRoutes,
   ];
 
   final host = await pumpWithPlayer(

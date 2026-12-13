@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
@@ -16,7 +15,6 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../lyrics/ui/lyrics_ui_host.dart' show plainLyrics, syncedLyrics;
 import '../../../lyrics/ui/translation/translation_ui_host.dart';
 import '../../../playback/support/ui_host.dart';
+import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
 import '../support/lyrics_block.dart';
 
@@ -49,9 +48,9 @@ Future<UiHost> _open(
   tester.view.padding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
   tester.view.viewPadding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
   addTearDown(tester.view.resetViewPadding);
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Center(child: Text('home page')),
+    shellBody: const Center(child: Text('home page')),
     overrides: [
       playingLyricsProvider.overrideWith(
         (ref) => PlayingLyrics(
@@ -63,19 +62,10 @@ Future<UiHost> _open(
       trackLyricsProvider.overrideWith((ref, id) => ref.watch(_songLyrics)),
       ...extra,
     ],
-    routes: [
-      GoRoute(
-        path: '/now-playing',
-        builder: (context, state) => const NowPlayingPage(),
-      ),
-    ],
     size: size,
     textScale: textScale,
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await settleIo(tester);
+  await openNowPlaying(tester);
   // To the end of the page transition: the rects below are compared exactly.
   await tester.pump(const Duration(seconds: 1));
   return host;
@@ -194,14 +184,11 @@ void main() {
     await settleIo(tester);
     expect(host.h.c.queueState.current, 1);
     expect(_page(tester).pixels, offset);
-    host.router!.pop();
+    panelState(tester).goTo(0);
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    host.router!.push('/now-playing');
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await settleIo(tester);
+    await openNowPlaying(tester);
     expect(_page(tester).pixels, 0);
   });
 

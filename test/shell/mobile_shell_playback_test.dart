@@ -6,7 +6,6 @@ import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,10 +32,6 @@ final _routes = <RouteBase>[
         ],
       ),
     ],
-  ),
-  GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
   ),
 ];
 

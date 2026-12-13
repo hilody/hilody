@@ -6,8 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/ai/ui/chat_return.dart' show routerTopPath;
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/now_playing.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -131,20 +132,21 @@ void main() {
   testWidgets('Now Playing opened while the page is held: neither is lost', (
     tester,
   ) async {
-    final (_, router) = await _open(
+    final (c, router) = await _open(
       tester,
       nowPlaying: const NowPlaying(entryId: 1, trackId: TrackId(9)),
     );
     await _push(tester, router, _album);
     final f = await TimedFinger.down(tester, 30);
     await f.move(260);
-    unawaited(router.push<void>(nowPlayingPath));
+    c.read(nowPlayingPanelProvider.notifier).open();
     await _run(tester);
     await f.up();
     await _run(tester);
-    expect(_top(router), nowPlayingPath);
-    router.pop();
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+    c.read(nowPlayingPanelProvider.notifier).close();
     await _run(tester);
+    expect(find.byType(MobileNowPlaying), findsNothing);
     expect(_top(router), _album);
     expect(tester.getTopLeft(_ground).dx, 0);
     expect(tester.takeException(), isNull);

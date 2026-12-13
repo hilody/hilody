@@ -32,9 +32,9 @@ import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 
+import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
 import '../support/lyrics_block.dart';
 import '../support/play_strip_checks.dart';
@@ -54,10 +54,6 @@ class _IdleTranslation extends TrackTranslation {
 }
 
 final _routes = <RouteBase>[
-  GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
   GoRoute(
     path: lyricsSettingsLocation,
     builder: (context, state) => const Text('lyrics settings page'),
@@ -105,16 +101,14 @@ Future<UiHost> _openScreen(
     trackTranslationProvider.overrideWith2((id) => _IdleTranslation(id)),
     ...extra,
   ];
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Text('home'),
+    shellBody: const Text('home'),
     overrides: overrides,
-    routes: _routes,
+    rootRoutes: _routes,
     size: const Size(390, 844),
   );
-  host.router!.push('/now-playing');
-  await _pumpFor(tester, 5);
-  await settleIo(tester);
+  await openNowPlaying(tester);
   await tapLyrics(tester);
   await _pumpFor(tester);
   host.container.read(_songLyrics.notifier).set(lyrics);
@@ -671,9 +665,9 @@ void main() {
   });
 
   testWidgets('a tablet width uses the larger lyrics line', (tester) async {
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
+      shellBody: const Text('home'),
       overrides: [
         playingLyricsProvider.overrideWithValue(
           PlayingLyrics(
@@ -683,12 +677,10 @@ void main() {
           ),
         ),
       ],
-      routes: _routes,
+      rootRoutes: _routes,
       size: const Size(700, 1000),
     );
-    host.router!.push('/now-playing');
-    await _pumpFor(tester, 5);
-    await settleIo(tester);
+    await openNowPlaying(tester);
     await tapLyrics(tester);
     await _pumpFor(tester);
     final style = tester.widget<Text>(find.text('Plain 0')).style!;

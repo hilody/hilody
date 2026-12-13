@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/platform/state/system_audio_provider.dart';
@@ -12,14 +11,13 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sound/sound_test_host.dart'
     show RecordingSystemAudio;
-import '../../../support/async_settle.dart';
+import '../../../shell/support/player_panel_harness.dart';
 
 Future<UiHost> _open(
   WidgetTester tester, {
@@ -31,25 +29,16 @@ Future<UiHost> _open(
   tester.view.padding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
   tester.view.viewPadding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
   addTearDown(tester.view.resetViewPadding);
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Center(child: Text('home page')),
+    shellBody: const Center(child: Text('home page')),
     overrides: [
       if (audio != null) systemAudioProvider.overrideWithValue(audio),
-    ],
-    routes: [
-      GoRoute(
-        path: '/now-playing',
-        builder: (context, state) => const NowPlayingPage(),
-      ),
     ],
     size: size,
     textScale: textScale,
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await settleIo(tester);
+  await openNowPlaying(tester);
   await tester.pump(const Duration(seconds: 1));
   return host;
 }
@@ -200,6 +189,7 @@ void main() {
             name == 'down' ? lessThan(start) : greaterThan(start),
           );
         }
+        await settlePanel(tester);
       });
     }
   }
@@ -212,6 +202,7 @@ void main() {
     expect(_page(tester).maxScrollExtent, greaterThan(0));
     await tester.drag(find.byType(KSlider), const Offset(0, -150));
     await tester.pump();
+    await settlePanel(tester);
     expect(_page(tester).pixels, greaterThan(100));
     expect(host.container.read(volumeSettingProvider), 40);
   });
