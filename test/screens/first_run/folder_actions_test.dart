@@ -1,9 +1,13 @@
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/screens/first_run/ui/folder_actions.dart';
-import 'package:flutter/widgets.dart' show Locale;
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
+import 'package:kanaru/src/library/state/scan/music_folder_editor.dart';
+import 'package:kanaru/src/library/state/scan/music_folder_editor_provider.dart';
 import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:kanaru/src/platform/domain/media_permissions.dart';
+import 'package:kanaru/src/screens/first_run/ui/first_run_page.dart';
+import 'package:kanaru/src/screens/first_run/ui/folder_actions.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/first_run_host.dart';
@@ -139,4 +143,44 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+
+  testWidgets('an unexpected write error shows write-failed, not load-failed', (
+    tester,
+  ) async {
+    final catalog = FakeCatalog(android: true)
+      ..folders = const [AudioFolderSummary(path: _music, audioCount: 10)];
+    await pumpFirstRun(
+      tester,
+      android: true,
+      permission: perms(_ok, _ok),
+      catalog: catalog,
+      child: ProviderScope(
+        overrides: [
+          musicFolderEditorProvider.overrideWithValue(_ThrowingEditor()),
+        ],
+        child: const FirstRunPage(),
+      ),
+    );
+    await tester.tap(find.text('Add folder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Music').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use this folder'));
+    await tester.pump();
+    expect(find.text('Could not save that change. Try again.'), findsOneWidget);
+    expect(find.text('Could not load this section.'), findsNothing);
+    // Picker stays open after a write failure.
+    expect(find.text('Use this folder'), findsOneWidget);
+  });
+}
+
+class _ThrowingEditor implements MusicFolderEditor {
+  @override
+  Future<AddFolderResult> addFolder(
+    String rawPath, {
+    bool fromCatalog = false,
+  }) async => throw StateError('disk full');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
