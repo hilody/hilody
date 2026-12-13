@@ -3,6 +3,7 @@
 //
 //   dart run tool/merge_arb.dart            write the merged files
 //   dart run tool/merge_arb.dart --check    fail when a merged file is stale
+//                                           or an ARB key is unused in code
 //
 // Each part owns a key prefix so lanes never edit the same file; the merge
 // fails on a duplicate key, a key outside its part's prefix, a key present in
@@ -167,9 +168,59 @@ Map<String, Object?> _mergeLocale(String locale, Map<String, File> parts) {
   return out;
 }
 
-/// Writes (or with [check] verifies) the merged files. Returns the process
-/// exit code.
-int runMergeArb(Directory l10nDir, {required bool check, StringSink? out}) {
+/// Directories scanned for ARB key references by `--check`.
+List<Directory> defaultArbSourceDirs(Directory repoRoot) => [
+  Directory('${repoRoot.path}/lib'),
+  Directory('${repoRoot.path}/packages'),
+];
+
+/// Keys in [keys] that never appear as an identifier in any `.dart` file under
+/// [sourceDirs] (excluding [skipDir], typically `lib/l10n`).
+List<String> findUnusedArbKeys(
+  Set<String> keys,
+  List<Directory> sourceDirs, {
+  Directory? skipDir,
+}) {
+  if (keys.isEmpty) return const [];
+  final skipPath = skipDir?.absolute.resolveSymbolicLinksSync();
+  final tokenPattern = RegExp(r'\b[a-z][A-Za-z0-9_]*\b');
+  final used = <String>{};
+
+  void scan(Directory dir) {
+    if (!dir.existsSync()) return;
+    if (skipPath != null &&
+        dir.absolute.resolveSymbolicLinksSync() == skipPath) {
+      return;
+    }
+    for (final entity in dir.listSync(followLinks: false)) {
+      if (entity is Directory) {
+        scan(entity);
+      } else if (entity is File && entity.path.endsWith('.dart')) {
+        for (final match in tokenPattern.allMatches(
+          entity.readAsStringSync(),
+        )) {
+          final token = match.group(0)!;
+          if (keys.contains(token)) used.add(token);
+        }
+      }
+    }
+  }
+
+  for (final dir in sourceDirs) {
+    scan(dir);
+  }
+  return keys.difference(used).toList()..sort();
+}
+
+/// Writes (or with [check] verifies) the merged files. When [check] is true
+/// and [sourceDirs] is provided, also fails if any ARB key is unused in code.
+/// Returns the process exit code.
+int runMergeArb(
+  Directory l10nDir, {
+  required bool check,
+  List<Directory>? sourceDirs,
+  StringSink? out,
+}) {
   final sink = out ?? stdout;
   final Map<String, String> merged;
   try {
@@ -178,26 +229,40 @@ int runMergeArb(Directory l10nDir, {required bool check, StringSink? out}) {
     sink.writeln('merge_arb: $e');
     return 1;
   }
-  var stale = false;
+  var failed = false;
   for (final entry in merged.entries) {
     final file = File('${l10nDir.path}/app_${entry.key}.arb');
     final current = file.existsSync() ? file.readAsStringSync() : null;
     if (current == entry.value) continue;
     if (check) {
-      stale = true;
+      failed = true;
       sink.writeln('merge_arb: ${file.path} is stale');
     } else {
       file.writeAsStringSync(entry.value);
       sink.writeln('merge_arb: wrote ${file.path}');
     }
   }
-  if (stale) {
+  if (failed) {
     sink.writeln(
       'merge_arb: run `dart run tool/merge_arb.dart && flutter gen-l10n`',
     );
-    return 1;
   }
-  return 0;
+  if (check && sourceDirs != null) {
+    final template =
+        jsonDecode(merged[templateLocale]!) as Map<String, Object?>;
+    final unused = findUnusedArbKeys(
+      _messageKeys(template),
+      sourceDirs,
+      skipDir: l10nDir,
+    );
+    if (unused.isNotEmpty) {
+      failed = true;
+      sink.writeln(
+        'merge_arb: ${unused.length} unused ARB key(s): ${unused.join(', ')}',
+      );
+    }
+  }
+  return failed ? 1 : 0;
 }
 
 void main(List<String> args) {
@@ -209,5 +274,11 @@ void main(List<String> args) {
   }
   // Resolve relative to this file so it works from any directory.
   final root = File.fromUri(Platform.script).parent.parent;
-  exit(runMergeArb(Directory('${root.path}/lib/l10n'), check: check));
+  exit(
+    runMergeArb(
+      Directory('${root.path}/lib/l10n'),
+      check: check,
+      sourceDirs: check ? defaultArbSourceDirs(root) : null,
+    ),
+  );
 }
