@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../fonts/state/font_selector.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
+import '../../../first_run/ui/library_tabs_section.dart';
+import '../../../first_run/ui/setup_mode.dart';
 import '../../settings_routes.dart';
 import '../../state/appearance_settings.dart';
 import '../../state/display_settings.dart';
@@ -19,7 +21,7 @@ import 'theme_language_rows.dart';
 const int _defaultTextScale = 100;
 
 /// Appearance: theme and language (the first-run rows), colour and motion,
-/// text, and the seek bar.
+/// text, display, and the library tabs.
 class AppearanceSettingsPage extends ConsumerStatefulWidget {
   const AppearanceSettingsPage({super.key});
 
@@ -137,6 +139,7 @@ class _AppearanceSettingsPageState
               ),
           ],
         ),
+        const LibraryTabsSection(mode: SetupMode.settings),
       ],
     );
   }

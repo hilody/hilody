@@ -6,7 +6,6 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/ui/library_settings_links.dart';
 import '../../../../platform/state/media_permissions_provider.dart';
 import '../../../first_run/ui/exclusions_section.dart';
-import '../../../first_run/ui/library_tabs_section.dart';
 import '../../../first_run/ui/music_folders_section.dart';
 import '../../../first_run/ui/permissions_section.dart';
 import '../../../first_run/ui/setup_mode.dart';
@@ -17,8 +16,8 @@ import 'organise_block.dart';
 import 'scan_rules_block.dart';
 
 /// Settings › Library: the overview, the permissions (Android), the first-run
-/// blocks for folders, exclusions and tabs, then the scan rules, the
-/// arrangement and the removed tracks.
+/// blocks for folders and exclusions, then the scan rules, the arrangement and
+/// the removed tracks.
 ///
 /// `?section=folders` scrolls to the music folders and pulses them once (also
 /// when the page is already open behind another tab).
@@ -43,7 +42,6 @@ class LibrarySettingsPage extends ConsumerWidget {
           child: MusicFoldersSection(mode: SetupMode.settings),
         ),
         const ExclusionsSection(mode: SetupMode.settings),
-        const LibraryTabsSection(mode: SetupMode.settings),
         const ScanRulesBlock(),
         const OrganiseBlock(),
         const RemovedBlock(),

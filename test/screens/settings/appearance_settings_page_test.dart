@@ -6,6 +6,7 @@ import 'package:kanaru/src/fonts/data/font_storage.dart';
 import 'package:kanaru/src/fonts/state/font_providers.dart';
 import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../playback/support/seek_style_fixtures.dart';
 import '../../support/icon_button_finders.dart';
@@ -13,9 +14,9 @@ import 'support/settings_host.dart';
 import '../../support/test_app_paths.dart';
 
 void main() {
-  const tall = Size(400, 1600);
+  const tall = Size(400, 1800);
 
-  testWidgets('shows the four blocks', (tester) async {
+  testWidgets('shows the five blocks', (tester) async {
     await pumpSettings(tester, location: SettingsPaths.appearance, size: tall);
     for (final text in [
       'Appearance',
@@ -29,11 +30,27 @@ void main() {
       'Text size',
       'Display',
       'Seek bar',
+      'Library tabs',
     ]) {
       expect(find.text(text), findsAtLeastNWidgets(1), reason: text);
     }
     // The system window frame row is desktop only.
     expect(find.text('System window frame'), findsNothing);
+  });
+
+  testWidgets('the tabs note names where tabs show on this shell', (
+    tester,
+  ) async {
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.appearance,
+      size: const Size(1400, 2000),
+    );
+    final help = find.byWidgetPredicate(
+      (w) =>
+          w is KHelpIcon && w.message.contains('Library items in the sidebar'),
+    );
+    expect(help, findsOneWidget);
   });
 
   testWidgets('desktop adds the window frame row, coming soon', (tester) async {

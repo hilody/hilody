@@ -3390,13 +3390,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsRootAppearanceDesc =>
-      'Chủ đề, ngôn ngữ, màu, chữ, thanh tua';
+      'Chủ đề, ngôn ngữ, màu, chữ, thanh tua, tab';
 
   @override
   String get settingsRootLibrary => 'Thư viện';
 
   @override
-  String get settingsRootLibraryDesc => 'Thư mục nhạc, quét, tab, tách nghệ sĩ';
+  String get settingsRootLibraryDesc => 'Thư mục nhạc, quét, tách nghệ sĩ';
 
   @override
   String get settingsRootLibraryMissingPermission => ' · thiếu quyền nhạc';

@@ -1966,7 +1966,7 @@ tint. `KDetailLayout` draws no background. The album artist link is
 
 | Key | Setting / provider | Default | Used by |
 |---|---|---|---|
-| `library.tabs` | `libraryTabsSetting`, `libraryTabsProvider` | all six tabs, default order | mobile sub-tabs; Settings › Library tabs block (the first-run section in `SetupMode.settings`) |
+| `library.tabs` | `libraryTabsSetting`, `libraryTabsProvider` | all six tabs, default order | mobile sub-tabs; Settings › Appearance tabs block (the first-run section in `SetupMode.settings`, below Display) |
 | `library.list_views` | `libraryListViewsSetting`, `libraryListViewsProvider` (`setSort`, `setView`, `setFolderView`) | first criterion per list (descending for detail songs and languages), albums as grid, others as rows, folders as tree | sort chip, view switch, folder view switch |
 | `library.playlist_track_sorts` | `playlistTrackSortsSetting`, `playlistTrackSortsProvider` (`set`, `reset`, `forget`) | none (a playlist without an entry uses playlist order) | track sort of each playlist, by uid |
 | `library.compact_folders` | `compactFoldersSetting`, `compactFoldersProvider` | `true` | `folder_place.dart` merges single-subfolder chains into one row (rows only; Back and the header climb real folders); Settings › Library › Organise switch |
@@ -1977,9 +1977,10 @@ tint. `KDetailLayout` draws no background. The album artist link is
 `/settings/library` (`LibrarySettingsPage`, `screens/settings/ui/library/`):
 the overview card (counts from `libraryOverviewProvider`, "Rescan", the last
 scan line only after a `ScanFinished` this session, `ProgressNoticeCard` while
-tags and covers are read), the permission card on Android, the three first-run
-blocks (`MusicFoldersSection`, `ExclusionsSection`, `LibraryTabsSection`) in
-`SetupMode.settings`, then Scan (`ScanRulesBlock`), Organise
+tags and covers are read), the permission card on Android, the two first-run
+blocks (`MusicFoldersSection`, `ExclusionsSection`) in
+`SetupMode.settings` (`LibraryTabsSection` lives in Settings › Appearance below
+Display), then Scan (`ScanRulesBlock`), Organise
 (`OrganiseBlock`) and Removed (coming soon). Organise holds the Split artists row
 ("7 separators", opens `/settings/library/artist-split`: separators and kept names in a
 `KChipEditor`, a live example, a confirmed restore), the Language source picker ("Detection

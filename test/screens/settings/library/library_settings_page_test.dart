@@ -310,24 +310,12 @@ void main() {
       tester,
     ) async {
       await openLibrary(tester);
-      // Three sections with a whole-section note.
-      expect(find.byType(KHelpIcon), findsNWidgets(3));
+      // Two sections with a whole-section note (Music folders, Exclusions).
+      expect(find.byType(KHelpIcon), findsNWidgets(2));
       expect(
         find.text('Hilody scans these folders and everything inside them.'),
         findsNothing,
       );
-    });
-
-    testWidgets('the tabs note names where tabs show on this shell', (
-      tester,
-    ) async {
-      await openLibrary(tester, size: const Size(1400, 2400));
-      final help = find.byWidgetPredicate(
-        (w) =>
-            w is KHelpIcon &&
-            w.message.contains('Library items in the sidebar'),
-      );
-      expect(help, findsOneWidget);
     });
 
     testWidgets('the last music folder cannot be removed', (tester) async {
