@@ -262,6 +262,8 @@ void main() {
   testWidgets(
     'iOS status-bar tap scrolls Now Playing to top and leaves library offset unchanged',
     (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 44);
+      addTearDown(tester.view.resetPadding);
       final libraryScroll = ScrollController();
       addTearDown(libraryScroll.dispose);
       await pumpPlayerPanel(
@@ -284,12 +286,9 @@ void main() {
       await tester.pump();
       expect(npScrollable.position.pixels, greaterThan(0));
 
-      // Trigger the primary scroll controller inside Now Playing's Scaffold
-      // (what Scaffold's status-bar tap calls on iOS).
-      final primary = PrimaryScrollController.of(
-        tester.element(find.byType(NowPlayingScrollPage)),
-      );
-      primary.jumpTo(0);
+      // Send the real iOS status-bar scroll-to-top signal: Now Playing's
+      // Scaffold must scroll to top while the covered library list stays at 300.
+      tester.simulateStatusBarTap();
       await tester.pumpAndSettle();
 
       expect(npScrollable.position.pixels, 0);

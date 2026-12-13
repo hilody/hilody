@@ -12,6 +12,15 @@ import 'package:material_ui/material_ui.dart';
 import 'support/player_panel_harness.dart';
 
 double _opacityOf(WidgetTester tester, Finder descendant) {
+  final fadeFinder = find.ancestor(
+    of: descendant,
+    matching: find.byType(KPanelFade),
+  );
+  if (fadeFinder.evaluate().isNotEmpty) {
+    final ro = tester.renderObject(fadeFinder.first);
+    final painted = KPanelFade.opacityOfRenderObject(ro);
+    if (painted != null) return painted;
+  }
   final opFinder = find.ancestor(
     of: descendant,
     matching: find.byType(Opacity),

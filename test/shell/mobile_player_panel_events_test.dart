@@ -400,6 +400,35 @@ void main() {
       await catchSeek.up(timeStamp: const Duration(milliseconds: 350));
       await settlePanel(tester);
       expect(panelState(tester).stage, 1);
+
+      // Start closing again, catch on the panel's status-bar strip and drag up -> returns to 1.
+      tester.view.padding = const FakeViewPadding(top: 44);
+      addTearDown(tester.view.resetPadding);
+      await tester.pump();
+      await tester.tap(byIconButton('Minimise'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final vCatch = panelState(tester).value;
+      expect(vCatch, lessThan(1));
+      expect(vCatch, greaterThan(0.1));
+      final panelRectTop =
+          (1 - vCatch) *
+          tester.getRect(find.byType(MiniPlayer, skipOffstage: false)).top;
+      final catchStatus = await tester.startGesture(
+        Offset(195, panelRectTop + 12),
+      );
+      for (var i = 1; i <= 6; i++) {
+        await catchStatus.moveBy(
+          const Offset(0, -25),
+          timeStamp: Duration(milliseconds: i * 50),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(panelState(tester).value, greaterThan(vCatch));
+      await catchStatus.up(timeStamp: const Duration(milliseconds: 350));
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 1);
     },
   );
 
@@ -432,6 +461,224 @@ void main() {
     }
     expect(panelState(tester).value, greaterThan(vBefore));
     await g.up(timeStamp: const Duration(milliseconds: 300));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 1);
+  });
+
+  testWidgets(
+    'scrolled 40 dp: hard downward fling stays open, drag past top by commitDistance + 1 closes; at top: short fast fling closes',
+    (tester) async {
+      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await openNowPlaying(tester);
+
+      ScrollPosition pagePos() =>
+          Scrollable.of(tester.element(find.byType(NowPlayingHeader))).position;
+
+      // Ensure the page can scroll at least 40 dp.
+      expect(pagePos().maxScrollExtent, greaterThanOrEqualTo(40));
+
+      // 1. Scrolled 40 dp, hard downward fling that passes top by ~40 dp (< commitDistance):
+      // release uses distance only -> stays at Now Playing (value 1).
+      pagePos().jumpTo(40);
+      await tester.pump();
+      final hardFling = await tester.startGesture(
+        tester.getCenter(find.byType(CoverSwiper)),
+      );
+      for (var i = 1; i <= 4; i++) {
+        await hardFling.moveBy(
+          const Offset(0, 20),
+          timeStamp: Duration(milliseconds: i * 8),
+        );
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await hardFling.up(timeStamp: const Duration(milliseconds: 36));
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 1);
+      expect(panelState(tester).value, 1);
+      expect(pagePos().pixels, 0);
+
+      // 2. Scrolled 40 dp, drag down past top by commitDistance + 1 -> closes.
+      pagePos().jumpTo(40);
+      await tester.pump();
+      final totalDown = 40 + KPanelFeel.commitDistance + 1;
+      final pastCommit = await tester.startGesture(
+        tester.getCenter(find.byType(CoverSwiper)),
+      );
+      for (var i = 1; i <= 6; i++) {
+        await pastCommit.moveBy(
+          Offset(0, totalDown / 6),
+          timeStamp: Duration(milliseconds: i * 80),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await pastCommit.up(timeStamp: const Duration(milliseconds: 520));
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 0);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+
+      // 3. At top, short fast fling (< commitDistance, > commitFling) -> closes.
+      await openNowPlaying(tester);
+      expect(pagePos().pixels, 0);
+      final shortFling = await tester.startGesture(
+        tester.getCenter(find.byType(CoverSwiper)),
+      );
+      for (var i = 1; i <= 3; i++) {
+        await shortFling.moveBy(
+          const Offset(0, 15),
+          timeStamp: Duration(milliseconds: i * 8),
+        );
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await shortFling.up(timeStamp: const Duration(milliseconds: 28));
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 0);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'card gone mid-drag (navigating to Settings) cancels the drag, settles back, and later drags work',
+    (tester) async {
+      final host = await pumpPlayerPanel(tester);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(MiniPlayer)),
+      );
+      for (var i = 1; i <= 5; i++) {
+        await g.moveBy(
+          const Offset(0, -40),
+          timeStamp: Duration(milliseconds: i * 50),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(panelState(tester).up, isTrue);
+      expect(panelState(tester).value, greaterThan(0));
+
+      // Navigate to Settings: mini player card unmounts mid-drag.
+      host.router!.go('/settings');
+      await tester.pump();
+      await settlePanel(tester);
+
+      expect(panelState(tester).stage, 0);
+      expect(panelState(tester).value, 0);
+      expect(panelState(tester).settled.value, isTrue);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+
+      await g.moveBy(const Offset(0, -80));
+      await g.up();
+      await tester.pump();
+
+      // Return to shell: mini player is back and a later drag opens the panel.
+      host.router!.go('/shell');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byType(MiniPlayer), findsOneWidget);
+
+      final g2 = await tester.startGesture(
+        tester.getCenter(find.byType(MiniPlayer)),
+      );
+      for (var i = 1; i <= 6; i++) {
+        await g2.moveBy(
+          Offset(0, -(KPanelFeel.commitDistance + 20) / 6),
+          timeStamp: Duration(milliseconds: i * 80),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g2.up(timeStamp: const Duration(milliseconds: 520));
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 1);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+    },
+  );
+
+  testWidgets('theme change mid-drag keeps the finger active', (tester) async {
+    final brightness = ValueNotifier(Brightness.light);
+    addTearDown(brightness.dispose);
+    await pumpPlayerPanel(tester, brightness: brightness);
+
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await g.moveBy(
+      const Offset(0, -40),
+      timeStamp: const Duration(milliseconds: 40),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    final vBefore = panelState(tester).value;
+    expect(vBefore, greaterThan(0));
+
+    // Flip theme mid-drag.
+    brightness.value = Brightness.dark;
+    await tester.pump();
+
+    // Same finger keeps driving the panel past commitDistance.
+    for (var i = 1; i <= 5; i++) {
+      await g.moveBy(
+        const Offset(0, -30),
+        timeStamp: Duration(milliseconds: 40 + i * 50),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(panelState(tester).value, greaterThan(vBefore));
+    await g.up(timeStamp: const Duration(milliseconds: 350));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 1);
+  });
+
+  testWidgets('route pushed mid-drag cancels cleanly and later drags work', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    for (var i = 1; i <= 4; i++) {
+      await g.moveBy(
+        const Offset(0, -40),
+        timeStamp: Duration(milliseconds: i * 50),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(panelState(tester).up, isTrue);
+
+    // Push a full-screen route over the shell mid-drag.
+    final nav = Navigator.of(
+      tester.element(find.byType(MiniPlayer)),
+      rootNavigator: true,
+    );
+    nav.push<void>(
+      MaterialPageRoute(
+        builder: (_) => const Scaffold(body: Center(child: Text('Pushed'))),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(panelState(tester).stage, 0);
+    expect(panelState(tester).value, 0);
+    expect(panelState(tester).settled.value, isTrue);
+
+    // Old finger moves do nothing.
+    await g.moveBy(const Offset(0, -100));
+    await g.up();
+    await tester.pump();
+    expect(panelState(tester).value, 0);
+
+    // Pop route and confirm a later drag works.
+    nav.pop();
+    await tester.pumpAndSettle();
+
+    final g2 = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    for (var i = 1; i <= 6; i++) {
+      await g2.moveBy(
+        Offset(0, -(KPanelFeel.commitDistance + 20) / 6),
+        timeStamp: Duration(milliseconds: i * 80),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g2.up(timeStamp: const Duration(milliseconds: 520));
     await settlePanel(tester);
     expect(panelState(tester).stage, 1);
   });

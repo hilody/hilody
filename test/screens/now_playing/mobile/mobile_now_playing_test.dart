@@ -1079,50 +1079,62 @@ void main() {
         final flight = tester
             .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
             .flight;
+        final albumText = find.text('A' * 200).first;
         expect(_loopActive(tester, 'A' * 200), isTrue);
+        expect(_effectiveOpacityOf(tester, albumText), 1.0);
         flight.hide();
         await tester.pump();
         expect(_loopActive(tester, 'A' * 200), isFalse);
+        expect(_effectiveOpacityOf(tester, albumText), 1.0);
         flight.show();
         await tester.pump();
         expect(_loopActive(tester, 'A' * 200), isTrue);
+        expect(_effectiveOpacityOf(tester, albumText), 1.0);
       },
     );
   });
 
-  testWidgets('the heart stays visible while the queue flies the text', (
-    tester,
-  ) async {
-    await _open(tester);
-    final heart = find.descendant(
-      of: find.byType(MobileNowPlaying),
-      matching: find.byType(FavoriteButton),
-    );
-    expect(heart, findsOneWidget);
-    final row = find.byType(NowPlayingButtonRow);
-    await tester.ensureVisible(row);
-    await tester.pump();
-    await tester.tap(
-      find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(
-      tester
-          .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-          .flight
-          .hidden
-          .value,
-      isTrue,
-    );
-    expect(heart, findsOneWidget);
-    await tester.binding.handlePopRoute();
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
-    expect(heart, findsOneWidget);
-  });
+  testWidgets(
+    'the heart stays painted with page opacity while the queue flies the text',
+    (tester) async {
+      await _open(tester);
+      final heart = find.descendant(
+        of: find.byType(MobileNowPlaying),
+        matching: find.byType(FavoriteButton),
+      );
+      expect(heart, findsOneWidget);
+      expect(_effectiveOpacityOf(tester, heart), 1.0);
+
+      final row = find.byType(NowPlayingButtonRow);
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(
+        find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        tester
+            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+            .flight
+            .hidden
+            .value,
+        isTrue,
+      );
+      // During the queue flight the heart is not hidden (keeps page opacity 1.0).
+      expect(_effectiveOpacityOf(tester, heart), 1.0);
+
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_effectiveOpacityOf(tester, heart), 1.0);
+
+      await tester.binding.handlePopRoute();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      expect(_effectiveOpacityOf(tester, heart), 1.0);
+    },
+  );
 
   testWidgets('title is 22 bold with the heart on the right', (tester) async {
     await _open(tester);
@@ -2069,4 +2081,27 @@ void main() {
       },
     );
   });
+}
+
+/// Product of every [Opacity], [AnimatedOpacity] and [FadeTransition] ancestor
+/// of [target] inside [MobileNowPlaying].
+double _effectiveOpacityOf(WidgetTester tester, Finder target) {
+  final root = tester.element(find.byType(MobileNowPlaying));
+  var opacity = 1.0;
+  tester.element(target).visitAncestorElements((e) {
+    if (e == root) return false;
+    final w = e.widget;
+    final fadeOpacity = KPanelFade.opacityOfRenderObject(e.renderObject);
+    if (fadeOpacity != null) {
+      opacity *= fadeOpacity;
+    } else if (w is Opacity) {
+      opacity *= w.opacity;
+    } else if (w is AnimatedOpacity) {
+      opacity *= w.opacity;
+    } else if (w is FadeTransition) {
+      opacity *= w.opacity.value;
+    }
+    return true;
+  });
+  return opacity;
 }

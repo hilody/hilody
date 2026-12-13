@@ -3,13 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/extension/state/extension_registry.dart';
+import 'package:kanaru/src/extension/state/registry_entries.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/shell/ui/mobile_player_panel.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
 import '../../support/async_settle.dart';
+
+final _settingsItem = NavItem(
+  id: 'settings',
+  path: '/settings',
+  icon: KIcons.settings,
+  selectedIcon: KIcons.settings,
+  label: (_) => 'Settings',
+  order: 99,
+  footer: true,
+);
 
 /// Pumps the real [MobileShell] with a playing queue and the player panel
 /// wired in. Optionally supplies [shellBody] (defaults to a scrollable list so
@@ -22,16 +34,29 @@ Future<UiHost> pumpPlayerPanel(
   bool play = true,
   Widget? shellBody,
   ScrollController? libraryScroll,
+  ValueNotifier<Brightness>? brightness,
   List<Override> overrides = const [],
 }) async {
   final routes = <RouteBase>[
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) {
-        final mobileShell = MobileShell(
+        Widget mobileShell = MobileShell(
           navigationShell: shell,
           items: const [],
+          sidebarItems: [_settingsItem],
           selectionBar: const SizedBox.shrink(),
         );
+        if (brightness != null) {
+          final inner = mobileShell;
+          mobileShell = ValueListenableBuilder<Brightness>(
+            valueListenable: brightness,
+            builder: (_, b, child) => Theme(
+              data: buildKanaruTheme(brightness: b),
+              child: child!,
+            ),
+            child: inner,
+          );
+        }
         if (!reduceMotion) return mobileShell;
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -54,6 +79,14 @@ Future<UiHost> pumpPlayerPanel(
             ),
           ],
         ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/settings',
+              builder: (_, _) => const Center(child: Text('Settings page')),
+            ),
+          ],
+        ),
       ],
     ),
   ];
@@ -72,7 +105,7 @@ Future<UiHost> pumpPlayerPanel(
   );
   host.router!.go('/shell');
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 900));
   await settleIo(tester);
   return host;
 }
