@@ -131,8 +131,8 @@ class _PartState extends State<_Part> {
 Future<void> _pumpModes(
   WidgetTester tester,
   Size size, {
-  double reserved = 315.2,
-  double lineHeight = 60,
+  double reserved = 359.2,
+  double lineHeight = 88,
   List<String>? built,
   ValueNotifier<String>? live,
 }) async {
@@ -141,11 +141,13 @@ Future<void> _pumpModes(
     host(
       NowPlayingScrollPage(
         reservedBelow: reserved,
+        belowFoldTail: 56,
         cover: (context, budget) => _Part(
           'cover',
           built,
           child: NowPlayingCoverBox(
             heightBudget: budget,
+            minSideGiveUp: 44,
             builder: (context, side) => const SizedBox.expand(key: _coverKey),
           ),
         ),
@@ -343,17 +345,17 @@ void main() {
 
   group('the lyric line or the card', () {
     // The height of the real page from the title to the buttons, text ×1.
-    const reserved = 315.2;
+    const reserved = 359.2;
 
     for (final (width, height, line, side) in [
       (412.0, 811.0, true, 348.0),
-      (360.0, 696.0, true, 264.0),
-      (390.0, 707.0, true, 275.0),
+      (360.0, 696.0, true, 256.0),
+      (390.0, 707.0, true, 267.0),
       (393.0, 769.0, true, 329.0),
-      (375.0, 591.0, false, 227.0),
-      (360.0, 536.0, false, 184.0),
+      (375.0, 591.0, false, 183.0),
+      (360.0, 536.0, false, 140.0),
       // A landscape phone and a tablet follow the same rule.
-      (844.0, 334.0, false, 184.0),
+      (844.0, 334.0, false, 140.0),
       (800.0, 1224.0, true, 420.0),
     ]) {
       testWidgets('$width x $height: ${line ? 'line' : 'card'}, cover $side', (
@@ -369,10 +371,20 @@ void main() {
         if (line) {
           final box = tester.getRect(find.byKey(_lineKey));
           expect(box.top, cover.bottom + 24);
-          expect(box.height, 60);
+          expect(box.height, 88);
           expect(below.top, box.bottom + 8);
-          expect(_position(tester).maxScrollExtent, 0);
-          expect(below.bottom, lessThanOrEqualTo(height - 16));
+          expect(
+            _position(tester).maxScrollExtent,
+            closeTo(
+              width == 800
+                  ? 0
+                  : width == 412
+                  ? 40.2
+                  : 63.2,
+              .001,
+            ),
+          );
+          expect(below.bottom - 56, lessThanOrEqualTo(height - 8));
         } else {
           expect(below.top, cover.bottom + 24);
           expect(
@@ -385,14 +397,9 @@ void main() {
     }
 
     // The heights of the real title-to-buttons block and lyric line.
-    for (final (scale, reserved, line) in [
-      (1.0, 315.2, 60.0),
-      (1.1, 323.12, 66.0),
-      (1.15, 327.08, 69.0),
-      (1.3, 338.96000000000004, 78.0),
-      (1.5, 354.8, 90.0),
-      (2.0, 394.4, 120.0),
-    ]) {
+    for (final scale in [1.0, 1.1, 1.15, 1.3, 1.5, 2.0]) {
+      final reserved = 280 + 79.2 * scale;
+      final line = 88 * scale;
       testWidgets('with the line there is never a hair to scroll, at any '
           'window height, text ×$scale', (tester) async {
         for (final width in [360.0, 393.0]) {
@@ -403,42 +410,66 @@ void main() {
             lineHeight: line,
           );
           var lines = 0;
-          // The page under a header of 56 in windows from 560 to 1000.
-          for (var height = 504.0; height <= 944; height += 0.5) {
+          final cap = NowPlayingCoverBox.sideFor(width);
+          final fixed = 40 + line + reserved;
+          for (final height in [
+            for (var h = 504.0; h <= 944; h += .5) h,
+            for (var side = 200.0; side <= 296; side++) fixed + 16 + side,
+            for (var delta = -1.0; delta <= 1; delta += .25)
+              fixed + cap + 16 + delta,
+          ]) {
             tester.view.physicalSize = Size(width, height);
             await tester.pump();
-            if (find.text('line').evaluate().isEmpty) continue;
+            if (find.text('line').evaluate().isEmpty) {
+              expect(height - fixed + 48, lessThan(192));
+              continue;
+            }
             lines++;
-            if (_position(tester).maxScrollExtent != 0) {
-              fail(
-                'scrolls by ${_position(tester).maxScrollExtent} '
-                'at $width x $height',
-              );
+            final cut = tester.getRect(find.byKey(_belowKey)).bottom - height;
+            expect(cut, lessThanOrEqualTo(48.000001));
+            final extent = _position(tester).maxScrollExtent;
+            if (cut < .999999) {
+              expect(extent, 0, reason: '$width x $height');
+            } else {
+              expect(extent, closeTo(cut + 16, .000001));
             }
           }
           expect(lines, greaterThan(100));
-          // Heights where the leftover is a whole dp and the cover takes all
-          // of it: only the last bit of the sum decides there.
-          var whole = 0;
-          for (var side = 200.0; side <= 296; side++) {
-            tester.view.physicalSize = Size(
-              width,
-              8 + 24 + line + 8 + reserved + 16 + side,
-            );
-            await tester.pump();
-            if (find.text('line').evaluate().isEmpty) continue;
-            whole++;
-            if (_position(tester).maxScrollExtent != 0) {
-              fail(
-                'scrolls by ${_position(tester).maxScrollExtent} '
-                'at $width x cover $side',
-              );
-            }
-          }
-          expect(whole, greaterThan(50));
         }
       });
     }
+
+    test('the actual width and the visible end limit the line', () {
+      double? budget(double width) => NowPlayingScrollPage.lineBudgetFor(
+        572,
+        300,
+        88,
+        width: width,
+        tail: 56,
+      );
+      expect(budget(255.9), isNull);
+      expect(budget(256), 192);
+    });
+
+    test('air absorbs overflow until a whole dp of tiles is cut', () {
+      for (final (overflow, side, air) in [
+        (-1.0, 348, 16),
+        (0.0, 348, 16),
+        (8.0, 348, 8),
+        (16.0, 348, 0),
+        (16.5, 347, .5),
+        (17.0, 348, 16),
+        (64.0, 348, 16),
+      ]) {
+        final layout = NowPlayingScrollPage.layoutWithLine(
+          412,
+          348 + 64 - overflow,
+          56,
+        );
+        expect(layout.side, side);
+        expect(layout.bottomAir, air);
+      }
+    });
 
     test('the line shows from a cover of 192 on', () {
       const fixed = 8 + 24 + 88 + 8 + 300 + 16;
@@ -469,13 +500,15 @@ void main() {
     testWidgets('a finger that holds the page during the swap: the page ends '
         'up at its top', (tester) async {
       await _pumpModes(tester, const Size(360, 536));
+      _position(tester).jumpTo(30);
+      await tester.pump();
       final g = await tester.startGesture(const Offset(180, 300));
       for (var i = 0; i < 4; i++) {
         await g.moveBy(const Offset(0, -20));
         await tester.pump();
       }
       expect(_position(tester).pixels, greaterThan(0));
-      tester.view.physicalSize = const Size(360, 696);
+      tester.view.physicalSize = const Size(360, 840);
       await tester.pump();
       await g.moveBy(const Offset(0, -20));
       await g.up();
@@ -485,23 +518,45 @@ void main() {
       expect(find.text('line'), findsOneWidget);
     }, variant: _mobile);
 
-    testWidgets('with the line the page takes no drag, also while the line '
-        'changes', (tester) async {
+    testWidgets(
+      'a fitting page with the line takes no drag, also while the line '
+      'changes',
+      (tester) async {
+        final text = ValueNotifier('one');
+        addTearDown(text.dispose);
+        await _pumpModes(tester, const Size(360, 840), live: text);
+        final below = tester.getRect(find.byKey(_belowKey));
+        for (final dy in [150.0, -150.0]) {
+          final g = await _hold(tester, dy);
+          expect(_position(tester).pixels, 0);
+          text.value = 'a much longer line $dy';
+          await tester.pump();
+          expect(_position(tester).pixels, 0);
+          expect(tester.getRect(find.byKey(_belowKey)), below);
+          await g.up();
+          await tester.pumpAndSettle();
+          expect(_position(tester).pixels, 0);
+        }
+      },
+      variant: _mobile,
+    );
+
+    testWidgets('scrolling to the tiles survives a line change', (
+      tester,
+    ) async {
       final text = ValueNotifier('one');
       addTearDown(text.dispose);
       await _pumpModes(tester, const Size(360, 696), live: text);
-      final below = tester.getRect(find.byKey(_belowKey));
-      for (final dy in [150.0, -150.0]) {
-        final g = await _hold(tester, dy);
-        expect(_position(tester).pixels, 0);
-        text.value = 'a much longer line $dy';
-        await tester.pump();
-        expect(_position(tester).pixels, 0);
-        expect(tester.getRect(find.byKey(_belowKey)), below);
-        await g.up();
-        await tester.pumpAndSettle();
-        expect(_position(tester).pixels, 0);
-      }
+      await tester.dragFrom(
+        tester.getCenter(find.byKey(_coverKey)),
+        const Offset(0, -120),
+      );
+      await tester.pumpAndSettle();
+      final offset = _position(tester).pixels;
+      expect(offset, greaterThan(0));
+      text.value = 'another line';
+      await tester.pump();
+      expect(_position(tester).pixels, offset);
     }, variant: _mobile);
 
     testWidgets('the line is a layout and a paint boundary of its own', (
@@ -516,7 +571,7 @@ void main() {
             )
             .first,
       );
-      expect(box.constraints, BoxConstraints.tight(const Size(360, 60)));
+      expect(box.constraints, BoxConstraints.tight(const Size(360, 88)));
       expect(box.isRepaintBoundary, isTrue);
     });
   });

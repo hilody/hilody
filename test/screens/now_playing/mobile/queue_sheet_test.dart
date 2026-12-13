@@ -71,6 +71,8 @@ Future<UiHost> _openFromNowPlaying(
   await tester.pump();
   await _frames(tester, 5);
   await settleIo(tester);
+  await tester.ensureVisible(byQueueTile());
+  await tester.pump();
   await tester.tap(byQueueTile());
   await tester.pump();
   await _frames(tester);
@@ -156,6 +158,8 @@ void main() {
     expect(_sheet, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
     await _frames(tester);
@@ -273,6 +277,8 @@ void main() {
           )
           .first,
     );
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
@@ -452,6 +458,8 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
     await _frames(tester);
@@ -575,6 +583,8 @@ void main() {
     await settleIo(tester);
     final scheme = Theme.of(tester.element(find.byType(MobileNowPlaying)))
         .colorScheme;
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
     final colours = await nextColours(tester, 40);
@@ -656,6 +666,8 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

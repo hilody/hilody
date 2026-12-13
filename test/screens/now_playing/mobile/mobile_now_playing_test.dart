@@ -309,33 +309,38 @@ void main() {
       expect(_seeks(host), hasLength(1));
     });
 
-    testWidgets('a hold then straight up scrolls the page, no seek', (
-      tester,
-    ) async {
-      final host = await _open(tester, size: _lowWindow);
-      await _loadDuration(tester, host);
-      // Without room to scroll there is no vertical ancestor and the bar's
-      // own drag would take the move.
-      final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
-      expect(page.position.maxScrollExtent, greaterThan(0));
-      final bar = tester.getRect(find.byType(KWaveformSeekBar));
-      final g = await tester.startGesture(bar.center);
-      await tester.pump(const Duration(milliseconds: 200));
-      // The middle of a 240 s bar, as the elapsed time (and in the bubble).
-      expect(_elapsed(tester), '2:00');
-      await g.moveBy(const Offset(0, -30));
-      await g.moveBy(const Offset(0, -30));
-      await tester.pump();
-      // The page has little to scroll at this size; any scroll shows that
-      // the drag went to it.
-      expect(scrolled(tester), greaterThan(0));
-      expect(find.text('2:00'), findsNothing);
-      expect(_elapsed(tester), '0:00');
-      expect(find.text('Release to cancel'), findsNothing);
-      await _release(tester, host, g);
-      expect(_seeks(host), isEmpty);
-      expect(find.byType(MobileNowPlaying), findsOneWidget);
-    });
+    for (final size in [_lowWindow, const Size(390, 844)]) {
+      testWidgets(
+        'a hold then straight up scrolls the page, no seek at $size',
+        (tester) async {
+          final host = await _open(tester, size: size);
+          await _loadDuration(tester, host);
+          // Without room to scroll there is no vertical ancestor and the bar's
+          // own drag would take the move.
+          final page = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          expect(page.position.maxScrollExtent, greaterThan(0));
+          final bar = tester.getRect(find.byType(KWaveformSeekBar));
+          final g = await tester.startGesture(bar.center);
+          await tester.pump(const Duration(milliseconds: 200));
+          // The middle of a 240 s bar, as the elapsed time (and in the bubble).
+          expect(_elapsed(tester), '2:00');
+          await g.moveBy(const Offset(0, -30));
+          await g.moveBy(const Offset(0, -30));
+          await tester.pump();
+          // The page has little to scroll at this size; any scroll shows that
+          // the drag went to it.
+          expect(scrolled(tester), greaterThan(0));
+          expect(find.text('2:00'), findsNothing);
+          expect(_elapsed(tester), '0:00');
+          expect(find.text('Release to cancel'), findsNothing);
+          await _release(tester, host, g);
+          expect(_seeks(host), isEmpty);
+          expect(find.byType(MobileNowPlaying), findsOneWidget);
+        },
+      );
+    }
   });
 
   testWidgets('the album is the third line under the title, none without '
@@ -449,7 +454,7 @@ void main() {
           cover.width,
           // At 800 the height is what limits it (412 before the sound bar
           // took its 44 more).
-          width == 800 ? 340 : NowPlayingCoverBox.sideFor(width),
+          width == 800 ? 404 : NowPlayingCoverBox.sideFor(width),
         );
       }
       expect(cover.height, cover.width);
@@ -874,6 +879,8 @@ void main() {
         .opacity;
     expect(heartOpacity(), 1);
     final row = find.byType(NowPlayingButtonRow);
+    await tester.ensureVisible(row);
+    await tester.pump();
     await tester.tap(
       find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
     );
@@ -1372,7 +1379,7 @@ void main() {
   );
 
   group('pulled past an edge on iOS while the song goes on', () {
-    // Only the page with the card scrolls, so only that one can be pulled.
+    // Use a short window by default so the card can be pulled past either edge.
     Future<UiHost> open(
       WidgetTester tester,
       int startMs, {
@@ -1454,26 +1461,28 @@ void main() {
         ];
 
     for (final (what, startMs, change, shown) in changes) {
-      testWidgets('with the line, pulled both ways: $what, nothing moves', (
-        tester,
-      ) async {
-        final host = await open(tester, startMs, size: const Size(390, 844));
-        expect(find.byType(NowPlayingLyricLine), findsOneWidget);
-        expect(shown(), isFalse);
-        final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
-        final g = await hold(tester, 150);
-        await host.run(tester, () => change(host));
-        await settleIo(tester);
-        expect(shown(), isTrue);
-        for (final dy in [0.0, -300.0]) {
-          await g.moveBy(Offset(0, dy));
-          await tester.pump();
+      testWidgets(
+        'with a fitting line page, pulled both ways: $what, nothing moves',
+        (tester) async {
+          final host = await open(tester, startMs, size: const Size(390, 900));
+          expect(find.byType(NowPlayingLyricLine), findsOneWidget);
+          expect(shown(), isFalse);
+          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          final g = await hold(tester, 150);
+          await host.run(tester, () => change(host));
+          await settleIo(tester);
+          expect(shown(), isTrue);
+          for (final dy in [0.0, -300.0]) {
+            await g.moveBy(Offset(0, dy));
+            await tester.pump();
+            expect(page(tester).pixels, 0);
+            expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+          }
+          await _release(tester, host, g);
           expect(page(tester).pixels, 0);
-          expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
-        }
-        await _release(tester, host, g);
-        expect(page(tester).pixels, 0);
-      }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        },
+        variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+      );
 
       for (final (edge, dy) in [('top', 150.0), ('bottom', -150.0)]) {
         testWidgets('held past the $edge: $what, the page stays put', (

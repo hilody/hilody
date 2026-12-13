@@ -67,8 +67,8 @@ double _reservedBelow(BuildContext context) =>
 
 /// The mobile Now Playing page: header, cover, the line being sung, title,
 /// seek, controls, the sound bar and the button row, on the cover's tint.
-/// Where the line has no
-/// room the lyrics card stands under the buttons instead and the page scrolls
+/// The button row can scroll into view. Where the line has no room,
+/// the lyrics card stands under the buttons
 /// ([NowPlayingScrollPage] decides). It never watches the whole now-playing
 /// value, only narrow selects.
 class MobileNowPlaying extends ConsumerStatefulWidget {
@@ -167,6 +167,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 Expanded(
                   child: NowPlayingScrollPage(
                     reservedBelow: _reservedBelow(context),
+                    belowFoldTail: nowPlayingButtonRowHeight,
                     cover: (context, budget) =>
                         _Cover(flight: widget.flight, heightBudget: budget),
                     lineHeight: NowPlayingLyricLine.heightFor(

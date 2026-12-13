@@ -1407,9 +1407,12 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
     `NowPlayingCoverBox.sideWithin` clamps that to 184..`min(420, width - 64)`, down to a whole dp; the page hands over `giveUp` = 44 (the
     sound bar block of 64 less the old gap of 20), so the least cover is 140. With V the viewport height, B the title
     block to the tiles with the sound bar in it (`reservedBelow`, 359.2 at 100 % text) and L the height of the lyric line (88 at 100 %):
-    `withLine = V - 8 - 24 - L - 8 - B - 16`; the line shows where that is at least 192, so the bar's 44 count against it.
-  - **Line or card.** `withLine >= 192`: the sung line (`NowPlayingLyricLine`) stands 24 under the cover and 8 above the title, in a tight box
-    with its own `RepaintBoundary`; the page then fits exactly (`maxScrollExtent` 0) and takes no drag. Else there is no line: the cover gets
+    `withLine = V - 8 - 24 - L - 8 - B + 48`. Of the 56 dp tile row, at least 8 stay visible below the sound bar.
+  - **Line or card.** If both the width cap and `withLine` reach 192, the sung line stands 24 under the cover and 8 above the title
+    in its own tight repaint boundary. The cover takes the smaller limit rounded down. Overflow with full bottom air is
+    `side - withLine + 64`. Keep all 16 dp of air when everything fits. For overflow up to 16, spend air first. Between 16 and 17,
+    shrink the cover by one dp and spend air. From 17 through 64 the page scrolls by the full overflow. Vertical drags on the
+    volume strip or straight up after holding the seek bar can then scroll the page. In card mode the cover gets
     `V - 8 - 24 - B - 16`, the `LyricsCard` stands 20 under the tiles and the page scrolls. The scroll page decides, for every window (landscape
     and 600 to 1199 wide too), and builds only one of them, because a mounted lyrics view asks for the translation. Both do what their state
     offers, else open the lyrics screen through `NowPlayingPage` (see `system-architecture-lyrics.md`).

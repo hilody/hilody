@@ -9,10 +9,10 @@ import 'now_playing_cover_box.dart';
 /// the viewport leaves after the fixed blocks, between
 /// [NowPlayingCoverBox.minSide] (less what the page gives up) and its cap.
 ///
-/// The lyrics stand in one of two places: as the [line] under the cover where
-/// the cover keeps [NowPlayingCoverBox.lineMinSide] with it, and the page then
-/// fits and does not scroll; else as the [card] under everything, reached by
-/// scrolling. Only the one that shows is ever built. Reading the viewport
+/// With the [line] under the cover, the page scrolls only when the button
+/// row is cut. If the cover cannot keep [NowPlayingCoverBox.lineMinSide],
+/// the [card] goes below the buttons instead, reached by scrolling.
+/// Only the visible mode is built. Reading the viewport
 /// height to size a layout is allowed only in this package.
 ///
 /// A sliver viewport, not a [SingleChildScrollView]: that one moves an offset
@@ -24,12 +24,21 @@ class NowPlayingScrollPage extends StatelessWidget {
   const NowPlayingScrollPage({
     super.key,
     required this.reservedBelow,
+    this.belowFoldTail = 0,
     required this.cover,
     required this.line,
     required this.lineHeight,
     required this.below,
     required this.card,
   });
+
+  /// Height at the end of [below] allowed to cross the fold. Keep at least
+  /// [foldPeek] visible so the user can discover the rest.
+  final double belowFoldTail;
+  static const double foldPeek = KSpace.x2;
+
+  static double _allowance(double tail) =>
+      tail == 0 ? 0 : air + (tail - foldPeek).clamp(0.0, tail);
 
   /// Gap above the cover, and air kept under the last block.
   static const double topGap = KSpace.x2;
@@ -80,18 +89,52 @@ class NowPlayingScrollPage extends StatelessWidget {
   static double? lineBudgetFor(
     double viewportHeight,
     double reservedBelow,
-    double lineHeight,
-  ) {
+    double lineHeight, {
+    double width = double.infinity,
+    double tail = 0,
+  }) {
     final budget =
-        budgetFor(viewportHeight, reservedBelow) - lineHeight - lineGap;
-    return budget >= NowPlayingCoverBox.lineMinSide ? budget : null;
+        budgetFor(viewportHeight, reservedBelow) -
+        lineHeight -
+        lineGap +
+        _allowance(tail);
+    final side = NowPlayingCoverBox.sideWithin(width, budget);
+    return side >= NowPlayingCoverBox.lineMinSide ? budget : null;
+  }
+
+  /// Spend trailing air before scrolling. For a cut under one dp, give
+  /// up one whole dp of cover so the viewport has no fractional scroll.
+  static ({double side, double bottomAir}) layoutWithLine(
+    double width,
+    double budget,
+    double tail,
+  ) {
+    var side = NowPlayingCoverBox.sideWithin(width, budget);
+    var overflow = side - budget + _allowance(tail);
+    if (overflow > air && overflow < air + 1) {
+      side--;
+      overflow--;
+    }
+    return (
+      side: side,
+      bottomAir: overflow > air ? air : (air - overflow).clamp(0.0, air),
+    );
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final height = box.maxHeight;
-      final withLine = lineBudgetFor(height, reservedBelow, lineHeight);
+      final withLine = lineBudgetFor(
+        height,
+        reservedBelow,
+        lineHeight,
+        width: box.maxWidth,
+        tail: belowFoldTail,
+      );
+      final layout = withLine == null
+          ? null
+          : layoutWithLine(box.maxWidth, withLine, belowFoldTail);
       return CustomScrollView(
         // The platform's physics as they are. Left out, a vertical
         // CustomScrollView would also take drags when the whole page fits.
@@ -102,7 +145,10 @@ class NowPlayingScrollPage extends StatelessWidget {
             child: Column(
               children: [
                 const SizedBox(height: topGap),
-                cover(context, withLine ?? budgetFor(height, reservedBelow)),
+                cover(
+                  context,
+                  layout?.side ?? budgetFor(height, reservedBelow),
+                ),
                 const SizedBox(height: coverGap),
                 if (withLine != null) ...[
                   // Tight: a new line lays out and paints in here alone.
@@ -120,7 +166,7 @@ class NowPlayingScrollPage extends StatelessWidget {
                   const SizedBox(height: cardGap),
                   card,
                 ],
-                const SizedBox(height: air),
+                SizedBox(height: layout?.bottomAir ?? air),
               ],
             ),
           ),

@@ -46,6 +46,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await settleIo(tester);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
     for (var i = 0; i < 8; i++) {
