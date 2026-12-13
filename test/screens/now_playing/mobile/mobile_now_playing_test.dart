@@ -1102,8 +1102,18 @@ void main() {
         of: find.byType(MobileNowPlaying),
         matching: find.byType(FavoriteButton),
       );
+      final titleText = find.descendant(
+        of: find.byType(MobileNowPlaying),
+        matching: find.text('T0'),
+      );
       expect(heart, findsOneWidget);
-      expect(_effectiveOpacityOf(tester, heart), 1.0);
+      expect(
+        find.ancestor(of: heart, matching: find.byType(FlightPieceHost)),
+        findsNothing,
+      );
+      final alphaBefore = _effectiveOpacityOf(tester, heart);
+      expect(alphaBefore, 1.0);
+      expect(_effectiveOpacityOf(tester, titleText), 1.0);
 
       final row = find.byType(NowPlayingButtonRow);
       await tester.ensureVisible(row);
@@ -1121,18 +1131,23 @@ void main() {
             .value,
         isTrue,
       );
-      // During the queue flight the heart is not hidden (keeps page opacity 1.0).
-      expect(_effectiveOpacityOf(tester, heart), 1.0);
+      // Flying title text is hidden by flight.hidden; the heart keeps its
+      // real pre-flight alpha throughout.
+      expect(_effectiveOpacityOf(tester, titleText), 0.0);
+      final alphaDuring = _effectiveOpacityOf(tester, heart);
+      expect(alphaDuring, alphaBefore);
 
       await tester.pump(const Duration(milliseconds: 400));
-      expect(_effectiveOpacityOf(tester, heart), 1.0);
+      expect(_effectiveOpacityOf(tester, heart), alphaBefore);
 
       await tester.binding.handlePopRoute();
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byType(MobileNowPlaying), findsOneWidget);
-      expect(_effectiveOpacityOf(tester, heart), 1.0);
+      final alphaAfter = _effectiveOpacityOf(tester, heart);
+      expect(alphaAfter, alphaBefore);
+      expect(_effectiveOpacityOf(tester, titleText), 1.0);
     },
   );
 

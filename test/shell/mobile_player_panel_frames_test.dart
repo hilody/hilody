@@ -148,16 +148,10 @@ void main() {
       await host.run(tester, host.h.c.playPause);
       await settleIo(tester);
 
-      final cardRect = tester.getRect(find.byType(MiniPlayer));
-      final travel = cardRect.top;
-
-      // Start an upward drag so the panel is already mounted and up, then let
-      // any initial async providers (e.g. lyrics load) settle before measuring.
-      final g = await tester.startGesture(cardRect.center);
-      await g.moveBy(const Offset(0, -25));
-      await tester.pump();
-      await tester.pump();
-      await settleIo(tester);
+      // Open and settle so every KPanelFade RepaintBoundary has populated its
+      // cached layer once, then drag down across 1 -> 0.05 and back up to 0.98
+      // so we cross v 0.75..1 in both directions with 0 faded-child repaints.
+      await openNowPlaying(tester);
       expect(find.byType(MobileNowPlaying), findsOneWidget);
 
       // Capture real render objects inside Now Playing's fading slots to verify
@@ -167,6 +161,17 @@ void main() {
         tester.renderObject(find.byType(NowPlayingButtonRow)),
         tester.renderObject(find.byType(NowPlayingSeekSlot)),
       };
+
+      // Start a downward drag from the top of the page so the panel is active
+      // and settled -> false has already rebuilt once before we start measuring.
+      final travel = tester.getSize(find.byType(MobileNowPlaying)).height;
+      final g = await tester.startGesture(const Offset(180, 120));
+      await g.moveBy(const Offset(0, 25));
+      await tester.pump();
+      await g.moveBy(const Offset(0, 10));
+      await tester.pump();
+      expect(panelState(tester).settled.value, isFalse);
+      expect(panelState(tester).value, lessThan(1.0));
 
       // Reset counters and hook rebuild + paint observers after mount.
       behindRebuilds = 0;
@@ -181,11 +186,7 @@ void main() {
       try {
         debugOnRebuildDirtyWidget = (Element e, bool builtOnce) {
           if (e.widget is MobileNowPlaying ||
-              e.widget is NowPlayingScrollPage) {
-            npRebuilds++;
-            rebuiltWidgets.add(e.widget.runtimeType.toString());
-          } else if (e.findAncestorWidgetOfExactType<NowPlayingScrollPage>() !=
-              null) {
+              e.findAncestorWidgetOfExactType<MobileNowPlaying>() != null) {
             npRebuilds++;
             rebuiltWidgets.add(e.widget.runtimeType.toString());
           }
@@ -196,17 +197,31 @@ void main() {
           previousPaint?.call(ro);
         };
 
-        // Drag across the full range from ~0.03 through 0.75..0.98 (35 moves).
-        final step = (travel * 0.94) / 35;
-        var sawFadeWindow = false;
-        for (var i = 0; i < 35; i++) {
+        // Drag down across 0.95 -> 0.05 (20 moves), then back up to ~0.98
+        // (20 moves), crossing 0.75..1 in both directions.
+        final step = (travel * 0.85) / 20;
+        var sawFadeWindowDown = false;
+        for (var i = 0; i < 20; i++) {
+          await g.moveBy(Offset(0, step));
+          await tester.pump(const Duration(milliseconds: 16));
+          final v = panelState(tester).value;
+          if (v >= KPanelFeel.tilesFadeInStart && v < 1.0) {
+            sawFadeWindowDown = true;
+          }
+        }
+        expect(sawFadeWindowDown, isTrue);
+        expect(panelState(tester).value, lessThan(0.2));
+
+        var sawFadeWindowUp = false;
+        for (var i = 0; i < 20; i++) {
           await g.moveBy(Offset(0, -step));
           await tester.pump(const Duration(milliseconds: 16));
           final v = panelState(tester).value;
-          if (v >= KPanelFeel.tilesFadeInStart && v < 1.0) sawFadeWindow = true;
+          if (v >= KPanelFeel.tilesFadeInStart && v < 1.0) {
+            sawFadeWindowUp = true;
+          }
         }
-
-        expect(sawFadeWindow, isTrue);
+        expect(sawFadeWindowUp, isTrue);
         expect(panelState(tester).value, greaterThan(0.9));
       } finally {
         debugOnRebuildDirtyWidget = previousRebuild;
@@ -219,9 +234,7 @@ void main() {
       expect(npRebuilds, 0, reason: 'rebuilt: $rebuiltWidgets');
       expect(npBodyCounts.layouts, 0);
       expect(npBodyCounts.paints, 0);
-      // Each KPanelFade child may paint at most once when crossing from
-      // opacity 0 -> >0 to populate its cached RepaintBoundary layer.
-      expect(fadedChildPaints, lessThanOrEqualTo(fadedChildren.length));
+      expect(fadedChildPaints, 0);
 
       await g.up();
       await settlePanel(tester);
