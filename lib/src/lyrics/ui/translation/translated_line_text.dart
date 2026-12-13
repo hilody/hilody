@@ -24,6 +24,7 @@ class TranslatedLineText extends StatelessWidget {
     required this.originalStyle,
     required this.textAlign,
     required this.duration,
+    this.curve = KMotion.emphasized,
   });
 
   final String original;
@@ -39,11 +40,14 @@ class TranslatedLineText extends StatelessWidget {
   /// How long a colour change takes.
   final Duration duration;
 
+  /// Style changes use [KMotion.emphasized] by default or [KMotion.lyricStepCurve] to match synced scrolling.
+  final Curve curve;
+
   Widget _added(String text, TextStyle style, {TextDirection? direction}) =>
       AnimatedDefaultTextStyle(
         style: style,
         duration: duration,
-        curve: KMotion.emphasized,
+        curve: curve,
         textAlign: textAlign,
         child: Text(text, textDirection: direction),
       );

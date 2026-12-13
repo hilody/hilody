@@ -32,6 +32,14 @@ abstract final class KMotion {
   /// A line of text fading in where another one stood (the sung lyric line).
   static const Duration lineFade = Duration(milliseconds: 200);
 
+  /// A synced line becomes current in one beat, from scroll to style.
+  static const Duration lyricStep = Duration(milliseconds: 300);
+
+  /// Exception to the default spring in 04-ui-rules.md §3.5.
+  /// ScrollPosition.animateTo requires a curve, and the line style must
+  /// follow the same curve to stay in sync with the scroll.
+  static const Curve lyricStepCurve = Curves.easeOutCubic;
+
   /// Delay between consecutive items of a staggered entrance (`KFabMenu`).
   static const Duration stagger = Duration(milliseconds: 50);
 

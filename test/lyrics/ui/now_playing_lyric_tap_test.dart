@@ -7,6 +7,7 @@ import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KStatusLine;
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';
@@ -37,6 +38,19 @@ void main() {
   for (final (name, type, build) in _blocks) {
     group(name, () {
       final block = find.byType(type);
+      // The centre can now be the separate Hide target. Tap the sentence
+      // when present, keeping the original block target for sung lines.
+      Future<void> tapPrimary(WidgetTester tester) {
+        final row = find.descendant(
+          of: block,
+          matching: find.byType(KStatusLine),
+        );
+        if (row.evaluate().isEmpty) return tester.tap(block);
+        final sentence = find
+            .descendant(of: row, matching: find.byType(Text))
+            .first;
+        return tester.tapAt(tester.getCenter(sentence));
+      }
 
       Future<LyricBlockHost> open(
         WidgetTester tester,
@@ -61,7 +75,7 @@ void main() {
       ]) {
         testWidgets('$state: opens the lyrics screen', (tester) async {
           final host = await open(tester, lyrics);
-          await tester.tap(block);
+          await tapPrimary(tester);
           expect(host.lyricsScreens, 1);
         });
       }
@@ -75,7 +89,7 @@ void main() {
           tester,
         ) async {
           final host = await open(tester, lyrics);
-          await tester.tap(block);
+          await tapPrimary(tester);
           await tester.tap(block, warnIfMissed: false);
           await _settle(tester);
           expect(find.byType(LyricsForTrackBody), findsOneWidget);
@@ -93,10 +107,10 @@ void main() {
             const LyricsNone(),
             afterSearch: after,
           );
-          await tester.tap(block);
+          await tapPrimary(tester);
           await tester.pump();
           // The second tap of a double tap does not act on the new row.
-          await tester.tap(block);
+          await tapPrimary(tester);
           await _settle(tester);
           expect(host.searched, {const TrackId(1)});
           expect(host.lyricsScreens, 0);
@@ -107,7 +121,7 @@ void main() {
       testWidgets('automatic search off and nothing changes: the lyrics '
           'screen opens', (tester) async {
         final host = await open(tester, const LyricsNone());
-        await tester.tap(block);
+        await tapPrimary(tester);
         expect(host.searched, {const TrackId(1)});
         expect(host.lyricsScreens, 1);
       });
@@ -123,11 +137,11 @@ void main() {
             tester,
             LyricsLookupFailed(reason: reason, asked: 1),
           );
-          await tester.tap(block);
-          await tester.tap(block);
+          await tapPrimary(tester);
+          await tapPrimary(tester);
           expect(host.retried, [const TrackId(1)]);
           host.later();
-          await tester.tap(block);
+          await tapPrimary(tester);
           expect(host.retried, hasLength(2));
           expect(host.lyricsScreens, 0);
         });
@@ -143,7 +157,7 @@ void main() {
             asked: 1,
           ),
         );
-        await tester.tap(block);
+        await tapPrimary(tester);
         await _settle(tester);
         expect(find.text('settings sources'), findsOneWidget);
         expect(block, findsNothing);
@@ -153,7 +167,7 @@ void main() {
         tester,
       ) async {
         await open(tester, const LyricsNoSource());
-        await tester.tap(block);
+        await tapPrimary(tester);
         await _settle(tester);
         expect(find.text('store lyrics'), findsOneWidget);
       });
@@ -163,9 +177,9 @@ void main() {
       ) async {
         final host = await open(tester, const LyricsOff(null));
         host.choices.gate = Completer();
-        await tester.tap(block);
+        await tapPrimary(tester);
         host.later();
-        await tester.tap(block);
+        await tapPrimary(tester);
         await tester.pump();
         expect(host.choices.calls, ['clear:1']);
         expect(find.text(_toast), findsNothing);
@@ -178,14 +192,14 @@ void main() {
           'tried again', (tester) async {
         final host = await open(tester, const LyricsOff(null));
         host.choices.gate = Completer();
-        await tester.tap(block);
+        await tapPrimary(tester);
         host.choices.gate!.completeError(StateError('refused'));
         await _settle(tester);
         expect(find.text(_toast), findsNothing);
         expect(tester.takeException(), isNull);
         host.choices.gate = null;
         host.later();
-        await tester.tap(block);
+        await tapPrimary(tester);
         await _settle(tester);
         expect(find.text(_toast), findsOneWidget);
       });
@@ -194,7 +208,7 @@ void main() {
           'toast', (tester) async {
         final host = await open(tester, const LyricsOff(null));
         host.choices.gate = Completer();
-        await tester.tap(block);
+        await tapPrimary(tester);
         host.play(2, const LyricsSearching(1));
         host.choices.gate!.complete();
         await _settle(tester);
@@ -206,7 +220,7 @@ void main() {
           'nothing more', (tester) async {
         final host = await open(tester, const LyricsOff(null));
         host.choices.gate = Completer();
-        await tester.tap(block);
+        await tapPrimary(tester);
         host.router.go('/settings/plugins');
         await _settle(tester);
         expect(block, findsNothing);
@@ -228,7 +242,7 @@ void main() {
           final host = await open(tester, lyrics);
           // The new song is there, its frame is not.
           host.play(2, lyrics);
-          await tester.tap(block);
+          await tapPrimary(tester);
           await _settle(tester);
           expect(host.searched, isEmpty);
           expect(host.retried, isEmpty);
@@ -244,7 +258,7 @@ void main() {
       ) async {
         final host = await open(tester, _network);
         host.play(1, LyricsShown(syncedLyrics(2)));
-        await tester.tap(block);
+        await tapPrimary(tester);
         expect(host.retried, isEmpty);
         expect(host.lyricsScreens, 0);
       });
@@ -271,6 +285,7 @@ void main() {
       ) async {
         final handle = tester.ensureSemantics();
         final host = await open(tester, _network);
+        final spoken = find.bySemanticsLabel(RegExp(r'^Lyrics · '));
         Matcher button(String label, [String? hint]) => isSemantics(
           label: label,
           isButton: true,
@@ -278,13 +293,13 @@ void main() {
           onTapHint: hint,
         );
         expect(
-          tester.getSemantics(block),
+          tester.getSemantics(spoken),
           button('Lyrics · Network error while searching. Try again'),
         );
         host.play(1, const LyricsSearching(1));
         await tester.pump();
         expect(
-          tester.getSemantics(block),
+          tester.getSemantics(spoken),
           button('Lyrics · Searching for lyrics…', 'Open the lyrics screen'),
         );
         // The action is in the name, not in the hint: iOS ignores the hint,
@@ -292,7 +307,7 @@ void main() {
         host.play(1, LyricsShown(plainLyrics(3)));
         await tester.pump();
         expect(
-          tester.getSemantics(block),
+          tester.getSemantics(spoken),
           button(
             // The card names the source of lyrics that show; the line the state.
             name == 'card'

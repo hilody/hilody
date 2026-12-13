@@ -76,6 +76,27 @@ final _states = <(String, TrackLyrics)>[
 ];
 
 void main() {
+  testWidgets('Hide has its own spoken button and never opens lyrics', (
+    tester,
+  ) async {
+    final host = LyricsUiHost(lyrics: const LyricsOff(null));
+    var opened = 0;
+    await host.pump(tester, NowPlayingLyricLine(onOpenLyrics: () => opened++));
+    for (final label in [
+      'Lyrics · Lyrics are off for this song. Turn on',
+      'Hide lyrics until the next song',
+    ]) {
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+    }
+    await tester.tap(find.text('Hide'));
+    await tester.pump();
+    expect(opened, 0);
+    expect(find.text('Show again'), findsOneWidget);
+  });
+
   setUpAll(() async {
     // The test font is as wide as it is tall: load the real face.
     final loader = FontLoader('Nunito');
@@ -87,10 +108,10 @@ void main() {
   });
 
   for (final (scale, height) in [
-    (0.85, 52.4),
-    (1.0, 60.0),
-    (1.3, 78.0),
-    (2.0, 120.0),
+    (0.85, 74.8),
+    (1.0, 88.0),
+    (1.3, 114.4),
+    (2.0, 176.0),
   ]) {
     for (final (brightness, language) in [
       (Brightness.light, 'vi'),
@@ -118,6 +139,14 @@ void main() {
           host.setLyrics(lyrics);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
+          final hideable =
+              lyrics is! LyricsLoading &&
+              !(lyrics is LyricsShown && lyrics.lyrics.synced);
+          expect(
+            find.text(language == 'vi' ? 'Ẩn' : 'Hide'),
+            hideable ? findsOneWidget : findsNothing,
+            reason: name,
+          );
           expect(_height(tester), closeTo(height, 0.01), reason: name);
           expect(tester.getTopLeft(find.byKey(_below)), below, reason: name);
           expect(tester.takeException(), isNull, reason: name);
@@ -243,24 +272,21 @@ void main() {
     expect(SchedulerBinding.instance.transientCallbackCount, 0);
   });
 
-  testWidgets('lyrics without times: the first line that has words, over the '
-      'row that says so', (tester) async {
-    final host = LyricsUiHost(
-      lyrics: LyricsShown(plainLyrics(4, text: (i) => i == 0 ? '' : 'Row $i')),
-    );
-    await host.pump(tester, _page());
-    final scheme = Theme.of(tester.element(find.text('Row 1'))).colorScheme;
-    expect(
-      tester.widget<Text>(find.text('Row 1')).style!.color,
-      scheme.onSurfaceVariant,
-    );
-    expect(find.text('Row 2'), findsNothing);
-    expect(find.text('Show all'), findsOneWidget);
-    expect(
-      tester.getCenter(find.text('Row 1')).dy,
-      lessThan(tester.getCenter(find.text('Lyrics don’t follow the song')).dy),
-    );
-  });
+  testWidgets(
+    'plain lyrics show the sentence above both actions in place of the preview',
+    (tester) async {
+      final host = LyricsUiHost(lyrics: LyricsShown(plainLyrics(4)));
+      await host.pump(tester, _page());
+      expect(find.textContaining('Plain '), findsNothing);
+      double y(String text) => tester.getCenter(find.text(text)).dy;
+      expect(y('Lyrics don’t follow the song'), lessThan(y('Show all')));
+      expect(y('Hide'), y('Show all'));
+      expect(
+        tester.getCenter(find.text('Hide')).dx,
+        greaterThan(tester.getCenter(find.text('Show all')).dx),
+      );
+    },
+  );
 
   testWidgets('searching turns a ring; a still arc with animations off', (
     tester,

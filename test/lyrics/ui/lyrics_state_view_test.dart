@@ -8,6 +8,7 @@ import 'package:kanaru/src/lyrics/ui/lyrics_state_view.dart';
 import 'package:kanaru/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';
@@ -40,6 +41,7 @@ Future<List<String>> _pump(
       desktop: desktop,
       onOpenChoice: wired ? () => pressed.add('choice') : null,
       onFindOnline: wired ? () => pressed.add('find') : null,
+      onOpenSettings: wired ? () => pressed.add('settings') : null,
       onAddSource: wired ? () => pressed.add('add') : null,
     ),
     textScale: textScale,
@@ -213,7 +215,7 @@ void main() {
     testWidgets('needs configuration, nothing scheduled: no retry time', (
       tester,
     ) async {
-      await _pump(
+      final pressed = await _pump(
         tester,
         const LyricsLookupFailed(
           reason: LookupFailReason.needsConfig,
@@ -221,6 +223,9 @@ void main() {
         ),
       );
       expect(find.text('The sources need setting up.'), findsOneWidget);
+      expect(find.text('Find lyrics online…'), findsNothing);
+      await tester.tap(_button('Open settings'));
+      expect(pressed, ['settings']);
     });
 
     testWidgets('sources that do not answer', (tester) async {
@@ -232,11 +237,23 @@ void main() {
           retryAt: retry,
         ),
       );
-      expect(
-        find.text('The lyrics sources did not answer · trying again at 21:05.'),
-        findsOneWidget,
-      );
+      expect(find.text('Lyrics sources didn’t answer'), findsOneWidget);
+      expect(find.text('Trying again at 21:05.'), findsOneWidget);
+      expect(_button('Find lyrics online…'), findsOneWidget);
     });
+
+    testWidgets(
+      'no answer without a scheduled retry has only the title and action',
+      (tester) async {
+        await _pump(
+          tester,
+          const LyricsLookupFailed(reason: LookupFailReason.noAnswer, asked: 1),
+        );
+        expect(find.text('Lyrics sources didn’t answer'), findsOneWidget);
+        expect(tester.widget<KEmpty>(find.byType(KEmpty)).message, isNull);
+        expect(_button('Find lyrics online…'), findsOneWidget);
+      },
+    );
   });
 
   testWidgets('paused: until when, and the find button stays', (tester) async {

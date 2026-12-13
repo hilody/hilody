@@ -17,13 +17,16 @@ const double _sideWidth = _edge + KIconButton.defaultWidth;
 /// `[⌄] · pull area · [⋮]`: two bare icon buttons in `onSurface` and nothing
 /// between them. The whole part between the side slots is the drag handle the
 /// page owner attaches a gesture to ([dragHandle]); it has no semantics.
-class NowPlayingHeader extends StatelessWidget {
+class NowPlayingHeader extends StatelessWidget implements PreferredSizeWidget {
   const NowPlayingHeader({
     super.key,
     required this.onClose,
     required this.onMore,
     required this.dragHandle,
   });
+
+  @override
+  Size get preferredSize => const Size.fromHeight(nowPlayingHeaderHeight);
 
   final VoidCallback onClose;
   final VoidCallback onMore;

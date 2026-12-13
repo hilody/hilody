@@ -1401,15 +1401,19 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
   with the panel open and no route. While the player has not answered yet it does not leave. The panel state lives in
   `playback/state/now_playing_panel.dart` so `screens/` can reach it.
 - `MobileNowPlaying` (`ui/mobile/`), from top to bottom:
-  - Header (`NowPlayingHeader`): 56 at every text size, two bare `onSurface` buttons `[⌄]` and `[⋮]`, no text. The whole middle is the
-    drag-to-close area (release past 120 dp closes, less springs back).
+  - Header (`NowPlayingHeader`): 56 at every text size, two bare `onSurface` buttons `[⌄]` and `[⋮]`, no text. It scrolls with the cover
+    on a single tinted background. A drag starting in the middle at offset zero pulls the page down (release past 120 dp
+    closes, less springs back). A drag starting while scrolled stays with the scroll view even after reaching the top.
   - Cover: the only flexible block. `NowPlayingScrollPage` (kanaru_ui) gives it what the viewport leaves after the fixed blocks, and
     `NowPlayingCoverBox.sideWithin` clamps that to 184..`min(420, width - 64)`, down to a whole dp; the page hands over `giveUp` = 44 (the
-    sound bar block of 64 less the old gap of 20), so the least cover is 140. With V the viewport height, B the title
-    block to the tiles with the sound bar in it (`reservedBelow`, 359.2 at 100 % text) and L the height of the lyric line (60 at 100 %):
-    `withLine = V - 8 - 24 - L - 8 - B - 16`; the line shows where that is at least 200, so the bar's 44 count against it.
-  - **Line or card.** `withLine >= 200`: the sung line (`NowPlayingLyricLine`) stands 24 under the cover and 8 above the title, in a tight box
-    with its own `RepaintBoundary`; the page then fits exactly (`maxScrollExtent` 0) and takes no drag. Else there is no line: the cover gets
+    sound bar block of 64 less the old gap of 20), so the least cover is 140. With V the viewport height less the 56 dp header, B the title
+    block to the tiles with the sound bar in it (`reservedBelow`, 359.2 at 100 % text) and L the height of the lyric line (88 at 100 %):
+    `withLine = V - 8 - 24 - L - 8 - B + 48`. Of the 56 dp tile row, at least 8 stay visible below the sound bar.
+  - **Line or card.** If both the width cap and `withLine` reach 192, the sung line stands 24 under the cover and 8 above the title
+    in its own tight repaint boundary. The cover takes the smaller limit rounded down. Overflow with full bottom air is
+    `side - withLine + 64`. Keep all 16 dp of air when everything fits. For overflow up to 16, spend air first. Between 16 and 17,
+    shrink the cover by one dp and spend air. From 17 through 64 the page scrolls by the full overflow. Vertical drags on the
+    volume strip or straight up after holding the seek bar can then scroll the page. In card mode the cover gets
     `V - 8 - 24 - B - 16`, the `LyricsCard` stands 20 under the tiles and the page scrolls. The scroll page decides, for every window (landscape
     and 600 to 1199 wide too), and builds only one of them, because a mounted lyrics view asks for the translation. Both do what their state
     offers, else open the lyrics screen through `NowPlayingPage` (see `system-architecture-lyrics.md`).
@@ -1431,7 +1435,8 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
     (`2/11`), Hỏi AI (disabled), Hẹn giờ, Playlist (adds the playing song). Captions show on all four or none, never an ellipsis; the row's
     captions list holds the widest queue place and sleep value, so nothing is measured again on a tick.
 
-  There is no card with the play count; that is in the song info. Every block has a height fixed per text scale, so nothing moves between
+  - **Hide lyrics** keeps the cover calculation unchanged. The line and its 8 dp gap collapse together (96 dp at normal scale, 184 at double scale), or the card and its gap disappear. Only hiding animates. Show again in the SnackBar and Show lyrics after Lyrics source in the mobile menu restore the block immediately. On entry change, restoration waits for all page pointers to lift and for `kDoubleTapTimeout` after the last Next or Previous button or cover swipe.
+  There is no card with the play count; that is in the song info. Except for Hide, every block has a height fixed per text scale, so nothing moves between
   songs, lyrics lines or lyrics states. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
   It owns a `FlightSource` (cover, text, play, next pieces) for the queue flights.
 - **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): an opaque full-screen

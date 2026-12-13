@@ -30,6 +30,38 @@ Widget _line({
 
 void main() {
   setUpAll(loadBundledNunito);
+  for (final (scale, height, target) in [
+    (1.0, 68.0, 48.0),
+    (2.0, 104.0, 64.0),
+  ]) {
+    testWidgets('secondary action below the sentence at scale $scale', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: SizedBox(
+              width: 264,
+              child: KStatusLine(
+                text: 'Lyrics are off for this song',
+                action: 'Turn on',
+                centered: true,
+                secondaryAction: (
+                  text: 'Hide',
+                  label: 'Hide lyrics',
+                  icon: KIcons.eyeOff,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+          textScale: scale,
+        ),
+      );
+      expect(tester.getSize(find.byType(KStatusLine)).height, height);
+      expect(tester.getSize(find.byType(KPressDim)).height, target);
+    });
+  }
 
   testWidgets('is 32 high at 100 % and grows with the text', (tester) async {
     await tester.pumpWidget(_line());

@@ -161,32 +161,47 @@ void main() {
     );
   });
 
-  // Where the page fits it takes no vertical drag, so nothing but the strip's
-  // own recogniser keeps an up or down swipe from changing the volume.
-  for (final (name, step) in [
-    ('down', const Offset(1, 4)),
-    ('up', const Offset(1, -4)),
-    ('diagonal', const Offset(2, 2.4)),
-  ]) {
-    testWidgets('a swipe $name from the strip at 390 x 844 keeps the volume', (
-      tester,
-    ) async {
-      final host = await _open(tester, size: const Size(390, 844));
-      expect(_page(tester).maxScrollExtent, 0, reason: 'nothing to scroll');
-      await host.run(tester, () => host.h.c.setVolume(40));
-      final strip = tester.getRect(find.byType(KSlider));
-      await tester.runAsync(() async {
-        final g = await tester.startGesture(strip.center);
-        for (var i = 0; i < 30; i++) {
-          await g.moveBy(step);
+  for (final size in [const Size(390, 844), const Size(800, 1280)]) {
+    for (final (name, step) in [
+      ('down', const Offset(1, 4)),
+      ('up', const Offset(1, -4)),
+      ('diagonal', const Offset(2, 2.4)),
+    ]) {
+      testWidgets('a swipe $name from the strip at $size keeps the volume', (
+        tester,
+      ) async {
+        final host = await _open(tester, size: size, bars: (0, 0));
+        final page = _page(tester);
+        final fits = size.width == 800;
+        expect(page.maxScrollExtent, closeTo(fits ? 0 : 41.2, .001));
+        if (name == 'down') {
+          page.jumpTo(page.maxScrollExtent);
+          await tester.pump();
         }
-        await host.h.settle();
-        await g.up();
-        await host.h.settle();
+        final start = page.pixels;
+        await host.run(tester, () => host.h.c.setVolume(40));
+        final strip = tester.getRect(find.byType(KSlider));
+        await tester.runAsync(() async {
+          final g = await tester.startGesture(strip.center);
+          for (var i = 0; i < 30; i++) {
+            await g.moveBy(step);
+          }
+          await host.h.settle();
+          await g.up();
+          await host.h.settle();
+        });
+        await tester.pump();
+        expect(host.container.read(volumeSettingProvider), 40);
+        if (fits) {
+          expect(page.pixels, 0);
+        } else if (name != 'diagonal') {
+          expect(
+            page.pixels,
+            name == 'down' ? lessThan(start) : greaterThan(start),
+          );
+        }
       });
-      await tester.pump();
-      expect(host.container.read(volumeSettingProvider), 40);
-    });
+    }
   }
 
   testWidgets('a vertical drag from the strip scrolls the page', (
@@ -244,7 +259,7 @@ void main() {
     }
   });
 
-  group('the sung line needs the cover to keep 200 with the bar counted', () {
+  group('the sung line needs the cover to keep 192 with the bar counted', () {
     for (final (width, scale) in [(393.0, 1.0), (360.0, 1.0), (393.0, 1.3)]) {
       testWidgets('$width wide, text ×$scale: the first height with a line', (
         tester,
@@ -266,14 +281,14 @@ void main() {
             low = mid;
           }
         }
-        // Just above: the line, the cover keeps 200 and the page fits with
-        // the bar in it (a bar that was not counted would scroll).
+        // Just above: the line, the cover keeps 192 and the tiles peek out.
         await _resize(tester, Size(width, high));
         expect(_hasLine(tester), isTrue);
         expect(find.byType(LyricsCard), findsNothing);
-        expect(_cover(tester).width, inInclusiveRange(200, 201));
-        expect(_page(tester).maxScrollExtent, 0);
+        expect(_cover(tester).width, inInclusiveRange(192, 193));
+        expect(_page(tester).maxScrollExtent, inInclusiveRange(63, 64));
         expect(_bar(tester).bottom, lessThan(_tiles(tester).top));
+        expect(_tiles(tester).top, lessThanOrEqualTo(high - 24 - 8));
         // One dp lower: the card, and the page scrolls.
         await _resize(tester, Size(width, low));
         expect(_hasLine(tester), isFalse);
@@ -296,19 +311,24 @@ void main() {
       },
     );
 
-    testWidgets('412 x 915: nothing scrolls', (tester) async {
+    testWidgets('412 x 915: the full cover leaves the sound bar visible', (
+      tester,
+    ) async {
       await _open(tester, size: const Size(412, 915));
       expect(_hasLine(tester), isTrue);
-      expect(_page(tester).maxScrollExtent, 0);
+      expect(_cover(tester).width, 348);
+      expect(_bar(tester).bottom, lessThanOrEqualTo(915 - 24));
+      expect(_page(tester).maxScrollExtent, closeTo(40.2, .001));
     });
 
-    testWidgets('360 x 800 with gesture bars: the line and a cover of 220', (
+    testWidgets('360 x 800 with gesture bars: the line and a cover of 256', (
       tester,
     ) async {
       await _open(tester, size: const Size(360, 800));
       expect(_hasLine(tester), isTrue);
-      expect(_cover(tester).width, closeTo(220, 1));
-      expect(_tiles(tester).bottom, lessThanOrEqualTo(800 - 24));
+      expect(_cover(tester).width, 256);
+      expect(_bar(tester).bottom, lessThanOrEqualTo(800 - 24));
+      expect(_tiles(tester).top, lessThanOrEqualTo(800 - 24 - 8));
       expect(tester.takeException(), isNull);
     });
 

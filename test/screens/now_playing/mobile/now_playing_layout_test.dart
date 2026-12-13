@@ -10,6 +10,7 @@ import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
+import 'package:kanaru/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
@@ -96,22 +97,38 @@ ScrollPosition _page(WidgetTester tester) =>
 const _line = Size(390, 844);
 const _card = Size(360, 640);
 
+void _checkFold(WidgetTester tester, double bottom) {
+  final tiles = tester.getRect(find.byType(NowPlayingButtonRow));
+  expect(
+    tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
+    lessThanOrEqualTo(bottom),
+  );
+  expect(tiles.top, lessThanOrEqualTo(bottom - 8 + .000001));
+  final cut = tiles.bottom - bottom;
+  final extent = _page(tester).maxScrollExtent;
+  if (cut < .999999) {
+    expect(extent, 0);
+  } else {
+    expect(extent, closeTo(cut + 16, .000001));
+  }
+}
+
 void main() {
   for (final (size, bars, scale, line, side) in [
-    (const Size(412, 915), (24.0, 24.0), 1.0, true, 335.0),
-    (const Size(360, 800), (24.0, 24.0), 1.0, true, 220.0),
-    (const Size(390, 844), (47.0, 34.0), 1.0, true, 231.0),
+    (const Size(412, 915), (24.0, 24.0), 1.0, true, 348.0),
+    (const Size(360, 800), (24.0, 24.0), 1.0, true, 256.0),
+    (const Size(390, 844), (47.0, 34.0), 1.0, true, 267.0),
     (const Size(375, 667), (20.0, 0.0), 1.0, false, 183.0),
     (const Size(360, 640), (24.0, 24.0), 1.0, false, 140.0),
-    (const Size(393, 873), (24.0, 24.0), 1.0, true, 293.0),
-    (const Size(412, 915), (24.0, 24.0), 2.0, false, 324.0),
+    (const Size(393, 873), (24.0, 24.0), 1.0, true, 329.0),
+    (const Size(412, 915), (24.0, 24.0), 2.0, true, 204.0),
     (const Size(393, 873), (24.0, 24.0), 2.0, false, 282.0),
     (const Size(393, 873), (24.0, 13.5), 2.0, false, 293.0),
     (const Size(360, 800), (24.0, 24.0), 2.0, false, 209.0),
     (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
-    (const Size(600, 960), (24.0, 24.0), 1.0, true, 380.0),
+    (const Size(600, 960), (24.0, 24.0), 1.0, true, 416.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
-    (const Size(900, 700), (0.0, 0.0), 1.0, false, 236.0),
+    (const Size(900, 700), (0.0, 0.0), 1.0, true, 204.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
   ]) {
     testWidgets('${size.width} x ${size.height}, bars $bars, text ×$scale: '
@@ -126,12 +143,59 @@ void main() {
       expect(_cover(tester).width, closeTo(side, 1));
       expect(_cover(tester).height, closeTo(_cover(tester).width, 0.001));
       if (line) {
-        expect(_page(tester).maxScrollExtent, 0);
+        _checkFold(tester, size.height - bars.$2);
       } else {
         expect(_page(tester).maxScrollExtent, greaterThan(0));
       }
     });
   }
+
+  testWidgets('a body drag exposes the tiles, a cover swipe keeps the offset '
+      'and reopening starts at the top', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final host = await _open(
+      tester,
+      size: const Size(360, 800),
+      bars: (24, 24),
+    );
+    final tiles = find.byType(KActionTile);
+    expect(
+      [for (var i = 0; i < 4; i++) tester.getSemantics(tiles.at(i)).label],
+      [
+        'Queue, song 1 of 6',
+        'Ask AI · Coming soon',
+        'Sleep timer',
+        'Add to playlist',
+      ],
+    );
+    semantics.dispose();
+    await tester.drag(find.byType(NowPlayingLyricLine), const Offset(0, -120));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+    final offset = _page(tester).pixels;
+    expect(offset, greaterThan(0));
+    await tester.runAsync(() async {
+      await tester.timedDrag(
+        find.byType(NowPlayingCoverBox),
+        const Offset(-200, 0),
+        const Duration(milliseconds: 400),
+      );
+      await host.h.settle();
+    });
+    await tester.pump(const Duration(seconds: 1));
+    await settleIo(tester);
+    expect(host.h.c.queueState.current, 1);
+    expect(_page(tester).pixels, offset);
+    host.router!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(MobileNowPlaying), findsNothing);
+    host.router!.push('/now-playing');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await settleIo(tester);
+    expect(_page(tester).pixels, 0);
+  });
 
   testWidgets('a keyboard opened over the page does not resize it', (
     tester,
@@ -163,7 +227,7 @@ void main() {
       // The scroll page's own test goes through every half dp; here the real
       // blocks must be as high as the page says they are.
       testWidgets(
-        'at any height the page with the line fits exactly: $width wide, '
+        'the line leaves the sound bar and at least 8 of the tiles visible: $width wide, '
         'text ×$scale',
         (tester) async {
           await _open(tester, size: Size(width, 560), textScale: scale);
@@ -180,9 +244,7 @@ void main() {
                 continue;
               }
               lines++;
-              if (_page(tester).maxScrollExtent != 0) {
-                fail('scrolls by ${_page(tester).maxScrollExtent} at $height');
-              }
+              _checkFold(tester, height);
             }
           }
           expect(lines, greaterThan(0));
@@ -276,34 +338,51 @@ void main() {
         });
       }
 
-      testWidgets('the queue flight starts on the cover and comes back to it', (
-        tester,
-      ) async {
-        await _open(tester, size: size);
-        final cover = _cover(tester);
-        final flight = tester
-            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-            .flight;
-        expect(flight.rectOf(FlightPiece.cover), cover);
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NowPlayingButtonRow),
-            matching: find.byIcon(KIcons.queueMusic),
-          ),
+      for (final scrolled in [false, true]) {
+        testWidgets(
+          'the queue flight returns to the cover, scrolled $scrolled',
+          (tester) async {
+            await _open(
+              tester,
+              size: !scrolled && mode == 'line' ? const Size(390, 900) : size,
+            );
+            final row = find.byType(NowPlayingButtonRow);
+            if (scrolled) {
+              await tester.ensureVisible(row);
+            } else {
+              await Scrollable.ensureVisible(
+                tester.element(row),
+                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+              );
+            }
+            await tester.pump();
+            expect(_page(tester).pixels, scrolled ? greaterThan(0) : isZero);
+            final cover = _cover(tester);
+            final flight = tester
+                .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+                .flight;
+            expect(flight.rectOf(FlightPiece.cover), cover);
+            await tester.tap(
+              find.descendant(
+                of: find.byType(NowPlayingButtonRow),
+                matching: find.byIcon(KIcons.queueMusic),
+              ),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 600));
+            expect(find.byType(QueueSheetPage), findsOneWidget);
+            expect(flight.hidden.value, isTrue);
+            expect(flight.rectOf(FlightPiece.cover), cover);
+            await tester.binding.handlePopRoute();
+            for (var i = 0; i < 12; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            expect(find.byType(QueueSheetPage), findsNothing);
+            expect(flight.hidden.value, isFalse);
+            expect(_cover(tester), cover);
+          },
         );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(find.byType(QueueSheetPage), findsOneWidget);
-        expect(flight.hidden.value, isTrue);
-        expect(flight.rectOf(FlightPiece.cover), cover);
-        await tester.binding.handlePopRoute();
-        for (var i = 0; i < 12; i++) {
-          await tester.pump(const Duration(milliseconds: 100));
-        }
-        expect(find.byType(QueueSheetPage), findsNothing);
-        expect(flight.hidden.value, isFalse);
-        expect(_cover(tester), cover);
-      });
+      }
     });
   }
 

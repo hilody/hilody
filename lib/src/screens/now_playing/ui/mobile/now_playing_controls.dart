@@ -20,13 +20,19 @@ const double lyricsFooterPlaySize = 56;
 /// the lyrics screen has a 56 dp disc, smaller glyphs and no flight. Repeat
 /// opens its menu above the row.
 class NowPlayingControls extends StatelessWidget {
-  const NowPlayingControls({super.key, this.flight, this.compact = false});
+  const NowPlayingControls({
+    super.key,
+    this.flight,
+    this.compact = false,
+    this.onSkip,
+  });
 
   /// The pieces that fly to the queue sheet; null for none.
   final FlightSource? flight;
 
   /// The smaller footer layout.
   final bool compact;
+  final VoidCallback? onSkip;
 
   Widget _fly(FlightPiece piece, Widget child) => flight == null
       ? child
@@ -39,7 +45,7 @@ class NowPlayingControls extends StatelessWidget {
     return KTransportRow(
       start: ShuffleButton(iconSize: side),
       cluster: [
-        PreviousButton(iconSize: outer, prominent: true),
+        PreviousButton(iconSize: outer, prominent: true, onSkip: onSkip),
         _fly(
           FlightPiece.play,
           PlayPauseButton(
@@ -49,7 +55,10 @@ class NowPlayingControls extends StatelessWidget {
             size: compact ? lyricsFooterPlaySize : nowPlayingControlsHeight,
           ),
         ),
-        _fly(FlightPiece.next, NextButton(iconSize: outer, prominent: true)),
+        _fly(
+          FlightPiece.next,
+          NextButton(iconSize: outer, prominent: true, onSkip: onSkip),
+        ),
       ],
       end: RepeatButton(iconSize: side, menuAbove: true),
     );

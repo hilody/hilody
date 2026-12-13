@@ -67,6 +67,8 @@ class LyricsLine extends StatefulWidget {
 }
 
 class _LyricsLineState extends State<LyricsLine> {
+  double? _builtSize;
+  TranslationSize? _builtTrSize;
   late bool _current = _isCurrent();
 
   bool _isCurrent() => widget.active.value == widget.index;
@@ -127,15 +129,23 @@ class _LyricsLineState extends State<LyricsLine> {
       ),
       textAlign: lyricsTextAlign(widget.align),
       duration: duration,
+      curve: KMotion.lyricStepCurve,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final duration = MediaQuery.disableAnimationsOf(context)
+    // Re-anchor at the final height. The next active-line notification
+    // can rebuild this state without a widget update.
+    final snap =
+        _builtSize != null &&
+        (_builtSize != widget.size || _builtTrSize != widget.translationSize);
+    _builtSize = widget.size;
+    _builtTrSize = widget.translationSize;
+    final duration = snap || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : KMotion.slow;
+        : KMotion.lyricStep;
     final centered = widget.align == LyricsAlign.center;
     final isCurrent = _current;
     final onSurface = Theme.of(context).colorScheme.onSurface;
@@ -161,7 +171,7 @@ class _LyricsLineState extends State<LyricsLine> {
             child: AnimatedContainer(
               key: lyricsLineFillKey,
               duration: duration,
-              curve: KMotion.emphasized,
+              curve: KMotion.lyricStepCurve,
               padding: const EdgeInsets.symmetric(
                 horizontal: lyricsLineInset,
                 vertical: KSpace.x2,
@@ -174,11 +184,11 @@ class _LyricsLineState extends State<LyricsLine> {
                 scale: isCurrent ? _currentScale : 1,
                 alignment: centered ? Alignment.center : Alignment.centerLeft,
                 duration: duration,
-                curve: KMotion.emphasized,
+                curve: KMotion.lyricStepCurve,
                 child: AnimatedDefaultTextStyle(
                   style: style,
                   duration: duration,
-                  curve: KMotion.emphasized,
+                  curve: KMotion.lyricStepCurve,
                   textAlign: lyricsTextAlign(widget.align),
                   child: widget.line.isGap
                       ? _Gap(

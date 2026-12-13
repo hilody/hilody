@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../lyrics_ui_host.dart';
 import 'translation_ui_host.dart';
 
+final _long = ('And every time the radio is playing ' * 6).trim();
+
 void main() {
   Future<LyricsUiHost> open(
     WidgetTester tester, {
@@ -21,9 +23,12 @@ void main() {
     String target = 'vi',
     TranslationSize size = TranslationSize.medium,
     double textScale = 1,
+    String Function(int)? line,
   }) async {
     final host = LyricsUiHost(
-      lyrics: LyricsShown(syncedLyrics(10)),
+      lyrics: LyricsShown(
+        line == null ? syncedLyrics(10) : syncedLyrics(10, text: line),
+      ),
       line: 3,
       extra: translationOverrides(target: target),
     );
@@ -43,13 +48,11 @@ void main() {
   Text text(WidgetTester tester, String data) =>
       tester.widget<Text>(find.text(data));
 
-  testWidgets('the translation stands under the line, which then takes one '
-      'row', (tester) async {
+  testWidgets('the translation stands under the line', (tester) async {
     await open(tester, view: readyView({'Line 3': 'Dòng 3'}));
     final scheme = Theme.of(tester.element(find.text('Dòng 3'))).colorScheme;
     expect(text(tester, 'Dòng 3').style!.fontSize, 13);
     expect(text(tester, 'Dòng 3').style!.color, scheme.onSurfaceVariant);
-    expect(text(tester, 'Line 3').maxLines, 1);
     expect(tester.getSize(find.text('Line 3')).height, 24);
     expect(tester.getSize(find.text('Dòng 3')).height, 20);
     expect(
@@ -57,6 +60,27 @@ void main() {
       tester.getBottomLeft(find.text('Line 3')).dy,
     );
   });
+
+  for (final replace in [false, true]) {
+    testWidgets('a long line and its long translation take two rows each, '
+        'replace $replace', (tester) async {
+      final translated = ('Mỗi khi chiếc đài cũ vang lên ' * 8).trim();
+      final host = await open(
+        tester,
+        view: pendingView,
+        replace: replace,
+        line: (_) => _long,
+      );
+      // It keeps its rows while the translation is awaited.
+      expect(tester.getSize(find.text(_long)).height, 48);
+      host.container.read(viewBox.notifier).set(readyView({_long: translated}));
+      await tester.pump();
+      expect(tester.getSize(find.text(_long)).height, replace ? 32 : 48);
+      expect(tester.getSize(find.text(translated)).height, replace ? 48 : 40);
+      expect(height(tester), 88);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a line the translation does not cover stands alone', (
     tester,
@@ -150,8 +174,8 @@ void main() {
   });
 
   for (final (name, view, replace) in [
-    ('under the line', readyView({'Line 3': 'Dòng 3 ' * 20}), false),
-    ('replacing it', readyView({'Line 3': 'Dòng 3 ' * 20}), true),
+    ('under the line', readyView({_long: 'Dòng 3 ' * 40}), false),
+    ('replacing it', readyView({_long: 'Dòng 3 ' * 40}), true),
     ('still coming', pendingView, false),
   ]) {
     testWidgets('a translation $name fits the block at every text size', (
@@ -165,10 +189,11 @@ void main() {
             replace: replace,
             size: size,
             textScale: scale,
+            line: (_) => _long,
           );
           expect(tester.takeException(), isNull);
           final translated = height(tester);
-          expect(translated, closeTo(scale == 0.85 ? 52.4 : 60 * scale, 0.01));
+          expect(translated, closeTo(88 * scale, 0.01));
           await tester.pumpWidget(const SizedBox());
         }
       }
@@ -177,11 +202,11 @@ void main() {
 
   for (final size in TranslationSize.values) {
     testWidgets('size ${size.name}: ${size.card} on a row of 20, the block '
-        'stays 60', (tester) async {
+        'stays 88', (tester) async {
       await open(tester, view: readyView({'Line 3': 'Dòng 3'}), size: size);
       expect(text(tester, 'Dòng 3').style!.fontSize, size.card);
       expect(tester.getSize(find.text('Dòng 3')).height, closeTo(20, 0.01));
-      expect(height(tester), closeTo(60, 0.01));
+      expect(height(tester), closeTo(88, 0.01));
     });
   }
 }

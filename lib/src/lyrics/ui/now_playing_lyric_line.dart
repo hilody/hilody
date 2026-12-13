@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -14,14 +13,10 @@ import 'now_playing_lyric_state.dart';
 import 'now_playing_lyric_tap.dart';
 import 'now_playing_sung_line.dart';
 
-/// Smallest height of the row that says a state (a [KStatusLine] at 100 %).
-const double _stateRow = 32;
-
 /// The lyrics of the playing song as one centred block under the cover: the
-/// line being sung with its translation, or one row that says why there is
-/// none and what can be done. The whole block is one button; a tap does what
-/// the row offers, else it opens the lyrics screen ([onOpenLyrics]; null
-/// leaves the block inert).
+/// line being sung with its translation, or a status and its actions.
+/// Hide has its own target. A tap elsewhere runs the primary action or
+/// opens the lyrics screen. Null [onOpenLyrics] disables the primary tap.
 ///
 /// Its height depends only on the text scale and on the translation size, so
 /// a new line, a late translation or a change of state moves nothing.
@@ -30,18 +25,12 @@ class NowPlayingLyricLine extends ConsumerStatefulWidget {
 
   final VoidCallback? onOpenLyrics;
 
-  /// Height of the block: a line, a romanised row and a translation, 60 at
-  /// 100 % text and 120 at 200 %.
-  static double heightFor(BuildContext context, TranslationSize size) {
-    final line = SungLineRow.line.heightIn(context);
-    return max(
-      line +
-          SungLineRow.small.heightIn(context) +
-          SungLineRow.translation(size).heightIn(context),
-      // Below 100 % text the state row under a first line stops shrinking.
-      line + _stateRow,
-    );
-  }
+  /// Height of the block: two rows of the line and two of its translation, 88
+  /// at 100 % text and 176 at 200 %.
+  static double heightFor(BuildContext context, TranslationSize size) =>
+      SungLineRow.maxRows *
+      (SungLineRow.line.heightIn(context) +
+          SungLineRow.translation(size).heightIn(context));
 
   @override
   ConsumerState<NowPlayingLyricLine> createState() =>
@@ -61,7 +50,7 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
     if (state.target == LyricTapTarget.none) return SizedBox(height: height);
     final open = widget.onOpenLyrics;
     final lyrics = playing.lyrics;
-    return KPressDim(
+    final primary = KPressDim(
       onPressed: open == null
           ? null
           : () => unawaited(
@@ -83,26 +72,15 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
               lyrics: lyrics,
               translationSize: size,
             ),
-            LyricsShown(:final lyrics) => Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SungLineRow.line.text(
-                  context,
-                  lyrics.lines
-                          .where((line) => line.text.isNotEmpty)
-                          .firstOrNull
-                          ?.text ??
-                      '',
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                LyricStateRow(state, centered: true, underFirstLine: true),
-              ],
-            ),
-            _ when state.text.isEmpty => null,
-            _ => LyricStateRow(state, centered: true),
+            _ => null,
           },
         ),
       ),
+    );
+    if (!state.hideable) return primary;
+    return Stack(
+      alignment: Alignment.center,
+      children: [primary, LyricStateRow(state, centered: true)],
     );
   }
 }

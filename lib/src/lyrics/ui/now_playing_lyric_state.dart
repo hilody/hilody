@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/format/time_of_day_text.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/online/lookup_outcome.dart';
+import '../state/lyrics_hidden_provider.dart';
 import '../state/playing_lyrics_providers.dart';
 import 'lyrics_spinner.dart';
 
@@ -154,6 +156,8 @@ class NowPlayingLyricState {
   /// The tinted word at the end of the row.
   final String? action;
   final LyricTapTarget target;
+
+  bool get hideable => text.isNotEmpty && target != LyricTapTarget.none;
 }
 
 /// What a screen reader says for the lyrics of Now Playing in [state]:
@@ -169,26 +173,42 @@ String lyricStateLabel(AppLocalizations l10n, NowPlayingLyricState state) {
 
 /// The row of a [NowPlayingLyricState], on the line and on the card. It takes
 /// the same height with and without words.
-class LyricStateRow extends StatelessWidget {
-  const LyricStateRow(
-    this.state, {
-    super.key,
-    this.centered = false,
-    this.underFirstLine = false,
-  });
+class LyricStateRow extends ConsumerWidget {
+  const LyricStateRow(this.state, {super.key, this.centered = false});
 
   final NowPlayingLyricState state;
   final bool centered;
 
-  /// It stands right under the first line of the lyrics: no icon.
-  final bool underFirstLine;
-
   @override
-  Widget build(BuildContext context) {
-    final icon = underFirstLine ? null : state.icon;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final icon = state.icon;
+    final l10n = AppLocalizations.of(context);
+    final playing = ref.watch(playingLyricsProvider);
+    if (!state.hideable) {
+      return SizedBox(
+        height:
+            MediaQuery.textScalerOf(context).scale(20) +
+            KStatusLine.actionsHeight(context),
+      );
+    }
     return KStatusLine(
       centered: centered,
-      text: state.text.isEmpty ? ' ' : state.text,
+      secondaryAction: (
+        text: l10n.lyricsHide,
+        label: l10n.lyricsHideLabel,
+        icon: KIcons.eyeOff,
+        onPressed: () {
+          final hidden = ref.read(lyricsHiddenProvider.notifier);
+          if (!hidden.hide(playing)) return;
+          showAppSnackBar(
+            context,
+            l10n.lyricsHiddenNotice,
+            actionLabel: l10n.lyricsUndoHide,
+            onAction: hidden.show,
+          );
+        },
+      ),
+      text: state.text,
       action: state.action,
       leading: state.searching
           ? Center(

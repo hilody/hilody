@@ -6190,6 +6190,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsGapLabel => 'Instrumental break';
 
   @override
+  String get lyricsHide => 'Hide';
+
+  @override
+  String get lyricsHideLabel => 'Hide lyrics until the next song';
+
+  @override
+  String get lyricsShowAgain => 'Show lyrics';
+
+  @override
+  String get lyricsHiddenNotice =>
+      'Lyrics hidden until the next song. Reopen in ⋮.';
+
+  @override
+  String get lyricsUndoHide => 'Show again';
+
+  @override
   String get lyricsCardOpenHint => 'Open the lyrics screen';
 
   @override
@@ -6349,7 +6365,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsFontSizeCaption =>
-      'Applies to the lyrics screen, the Lyrics tab and the lyrics card.';
+      'Applies to the lyrics screen, the Lyrics tab and the lyrics card on small phones.';
 
   @override
   String get lyricsSettingsSizeSmall => 'Small';
@@ -6497,7 +6513,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsTrSizeCaption =>
-      'The translation line under the lyrics, or the small original line when the translation replaces it. Applies to the lyrics screen, the Lyrics tab and the lyrics card.';
+      'The translation line under the lyrics, or the small original line when the translation replaces it. Applies to the lyrics screen, the Lyrics tab, the line under the cover and the lyrics card.';
 
   @override
   String lyricsSettingsTrServiceNeedsConfig(String fields) {
@@ -6592,6 +6608,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lyricsFailedMessage(String reason) {
     return '$reason.';
+  }
+
+  @override
+  String lyricsFailedRetryAt(String time) {
+    return 'Trying again at $time.';
   }
 
   @override

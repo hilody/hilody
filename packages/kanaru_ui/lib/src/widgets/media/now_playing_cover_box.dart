@@ -21,8 +21,9 @@ class NowPlayingCoverBox extends StatelessWidget {
   /// to another block says how much with [minSideGiveUp].
   static const double minSide = 184;
 
-  /// The lyric line stands under the cover only where the cover keeps this.
-  static const double lineMinSide = 200;
+  /// The lyric line stands under the cover only where the cover keeps this
+  /// (the line block is 88 dp).
+  static const double lineMinSide = 192;
 
   /// Widest cover.
   static const double maxSide = 420;

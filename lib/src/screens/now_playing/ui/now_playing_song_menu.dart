@@ -6,9 +6,11 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/menus/menu_items.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/open_menu.dart';
 import '../../../library/ui/menus/song_lyrics_entry.dart';
+import '../../../lyrics/state/lyrics_hidden_provider.dart';
 import '../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../lyrics/ui/translation/translate_entry.dart';
@@ -134,6 +136,11 @@ Future<void> _open(
           ),
         ],
         after: [
+          if (!keyHints && container.read(lyricsBlockHiddenProvider))
+            showLyricsRow(
+              l10n,
+              container.read(lyricsHiddenProvider.notifier).show,
+            ),
           MenuItemSpec(
             MenuItemId.translate,
             icon: KIcons.language,

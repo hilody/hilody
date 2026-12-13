@@ -62,7 +62,7 @@ class LyricTap {
           _markActed(ref);
           ref.read(lyricsRetryProvider)(id);
         case LyricTapTarget.settings:
-          _openSourcesSettings(context, ref);
+          openLyricsSourcesSettings(context, ref);
         case LyricTapTarget.store:
           openLyricsPluginStore(context, ref);
         case LyricTapTarget.turnOn:
@@ -99,13 +99,6 @@ class LyricTap {
     if (now.target == LyricTapTarget.searchOnce) openLyrics();
   }
 
-  /// Settings › Lyrics at the online sources; leaves Now Playing.
-  void _openSourcesSettings(BuildContext context, WidgetRef ref) {
-    final router = GoRouter.of(context);
-    ref.read(nowPlayingPanelProvider.notifier).close();
-    router.go(lyricsSourcesSettingsLocation);
-  }
-
   /// Back to automatic selection for [id], which also shows a kept online
   /// copy again. A refused write is logged: the row still says "off".
   Future<void> _turnOn(BuildContext context, WidgetRef ref, TrackId id) async {
@@ -120,4 +113,11 @@ class LyricTap {
     }
     showAppSnackBar(context, AppLocalizations.of(context).lyricsToastTurnedOn);
   }
+}
+
+/// Settings › Lyrics at the online sources; leaves Now Playing.
+void openLyricsSourcesSettings(BuildContext context, WidgetRef ref) {
+  final router = GoRouter.of(context);
+  ref.read(nowPlayingPanelProvider.notifier).close();
+  router.go(lyricsSourcesSettingsLocation);
 }

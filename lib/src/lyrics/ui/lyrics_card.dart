@@ -22,11 +22,8 @@ const double _sourceMaxWidth = 160;
 
 /// The lyrics card of the mobile Now Playing page: title, the source and an
 /// open icon on top, then three lines that follow the song (the one before
-/// and after dimmed, the current one strong), the first three lines of plain
-/// lyrics over a row that says they do not follow the song, or the row of a
-/// state without lyrics. The whole card is one button: it does what the row
-/// offers, else it opens the lyrics screen ([onOpen]; null leaves the card
-/// inert). With nothing loaded it is no button.
+/// and after dimmed, the current one strong), or a status with a separate
+/// Hide button. Tapping elsewhere runs the action or opens the lyrics.
 class LyricsCard extends ConsumerStatefulWidget {
   const LyricsCard({super.key, required this.onOpen});
 
@@ -64,7 +61,7 @@ class _LyricsCardState extends ConsumerState<LyricsCard> {
         : () => unawaited(
             _tap.run(context, ref, shown: playing, openLyrics: open),
           );
-    return Semantics(
+    Widget primary(Widget child) => Semantics(
       container: true,
       button: button,
       enabled: button ? onTap != null : null,
@@ -75,110 +72,97 @@ class _LyricsCardState extends ConsumerState<LyricsCard> {
           : l10n.lyricsCardOpenHint,
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: KRadius.lg,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(KSpace.x4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  spacing: KSpace.x2,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n.playbackLyricsCard,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall,
-                      ),
+      child: child,
+    );
+    final content = Padding(
+      padding: const EdgeInsets.all(KSpace.x4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: IgnorePointer(
+              child: Row(
+                spacing: KSpace.x2,
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.playbackLyricsCard,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall,
                     ),
-                    // The source (plugin icon and name, or the short label)
-                    // sits against the open icon; a long name ellipsizes.
-                    if (online != null || source.isNotEmpty)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: _sourceMaxWidth),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: KSpace.x2,
-                          children: [
-                            if (online != null)
-                              PluginAvatar(
-                                providerId: online.providerId,
-                                name: online.providerName,
-                                size: KIconSize.xs,
-                              ),
-                            if (source.isNotEmpty)
-                              Flexible(
-                                child: Text(
-                                  source,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text.labelMedium?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
+                  ),
+                  // The source (plugin icon and name, or the short label)
+                  // sits against the open icon; a long name ellipsizes.
+                  if (online != null || source.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: _sourceMaxWidth),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: KSpace.x2,
+                        children: [
+                          if (online != null)
+                            PluginAvatar(
+                              providerId: online.providerId,
+                              name: online.providerName,
+                              size: KIconSize.xs,
+                            ),
+                          if (source.isNotEmpty)
+                            Flexible(
+                              child: Text(
+                                source,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
-                    Icon(
-                      KIcons.openFull,
-                      size: KIconSize.sm,
-                      color: scheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
-                const SizedBox(height: KSpace.x2),
-                _CardBody(lyrics: lyrics, state: state),
-              ],
+                  Icon(
+                    KIcons.openFull,
+                    size: KIconSize.sm,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: KSpace.x2),
+          if (lyrics is LyricsShown && lyrics.lyrics.synced)
+            ExcludeSemantics(
+              child: IgnorePointer(
+                child: CardSyncedLines(
+                  trackId: playing.trackId,
+                  lyrics: lyrics.lyrics,
+                  size:
+                      KLyricsMetrics.cardLineSize *
+                      ref.watch(lyricsFontScaleProvider).factor,
+                  dim: ref.watch(lyricsDimProvider),
+                  textAlign: lyricsTextAlign(ref.watch(lyricsAlignProvider)),
+                ),
+              ),
+            )
+          else
+            LyricStateRow(state),
+        ],
       ),
     );
-  }
-}
-
-class _CardBody extends ConsumerWidget {
-  const _CardBody({required this.lyrics, required this.state});
-
-  final TrackLyrics lyrics;
-  final NowPlayingLyricState state;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final shown = lyrics;
-    if (shown is! LyricsShown) return LyricStateRow(state);
-    final lines = shown.lyrics;
-    final fontScale = ref.watch(lyricsFontScaleProvider).factor;
-    final textAlign = lyricsTextAlign(ref.watch(lyricsAlignProvider));
-    if (lines.synced) {
-      return CardSyncedLines(
-        trackId: ref.watch(playingLyricsProvider.select((p) => p.trackId)),
-        lyrics: lines,
-        size: KLyricsMetrics.cardLineSize * fontScale,
-        dim: ref.watch(lyricsDimProvider),
-        textAlign: textAlign,
-      );
-    }
-    final style = lyricsPlainStyle(
-      context,
-      size: KLyricsMetrics.cardPlainLineSize * fontScale,
-    ).copyWith(fontWeight: FontWeight.w500, height: 22 / 15);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final line
-            in lines.lines.where((line) => line.text.isNotEmpty).take(3))
-          CardOneLine(text: line.text, style: style, textAlign: textAlign),
-        const SizedBox(height: KSpace.x2),
-        LyricStateRow(state),
-      ],
+    final card = Material(
+      color: scheme.surfaceContainerHigh,
+      borderRadius: KRadius.lg,
+      clipBehavior: Clip.antiAlias,
+      child: state.hideable
+          ? Stack(
+              children: [
+                Positioned.fill(child: primary(InkWell(onTap: onTap))),
+                content,
+              ],
+            )
+          : InkWell(onTap: onTap, child: content),
     );
+    return state.hideable ? card : primary(card);
   }
 }

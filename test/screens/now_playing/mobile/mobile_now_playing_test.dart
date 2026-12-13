@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -6,10 +9,13 @@ import 'package:kanaru/src/extension/state/extension_registry.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/state/lyrics_hidden_provider.dart';
+import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
@@ -211,6 +217,118 @@ Offset _headerCentre(WidgetTester tester) =>
     tester.getCenter(find.byType(NowPlayingHeader));
 
 void main() {
+  final plain = trackLyricsProvider.overrideWith(
+    (ref, id) => const LyricsShown(
+      Lyrics(
+        lines: [LyricLine(Duration.zero, 'Words')],
+        synced: false,
+        origin: LyricsOrigin.tag,
+      ),
+    ),
+  );
+
+  for (final (mode, size) in _modes) {
+    testWidgets(
+      'Hide collapses the $mode and Show again restores the lyrics screen entry',
+      (tester) async {
+        await _open(tester, size: size, overrides: [plain]);
+        final cover = find.byType(NowPlayingCoverBox);
+        final before = tester.getSize(cover);
+        final next = find.byType(NextButton);
+        final y = tester.getCenter(next).dy;
+        await tester.ensureVisible(find.text('Hide'));
+        await tester.pump();
+        await tester.tap(find.text('Hide'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(lyricsBlock(), findsNothing);
+        expect(tester.getSize(cover), before);
+        if (mode == 'line') expect(tester.getCenter(next).dy, y - 96);
+        await tester.tap(find.text('Show again'));
+        await tester.pump();
+        expect(lyricsBlock(), findsOneWidget);
+        if (mode == 'line') expect(tester.getCenter(next).dy, y);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.ensureVisible(find.text('Show all'));
+        await tester.pump();
+        await tester.tapAt(tester.getCenter(find.text('Show all')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(LyricsScreen), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets(
+    'Hide without a queue entry leaves lyrics visible and shows no notice',
+    (tester) async {
+      final host = await _open(
+        tester,
+        overrides: [
+          playingLyricsProvider.overrideWithValue(
+            const PlayingLyrics(trackId: TrackId(1), lyrics: LyricsOff(null)),
+          ),
+        ],
+      );
+      await tester.tap(find.text('Hide'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(host.container.read(lyricsHiddenProvider), isNull);
+      expect(find.text('Hide'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    },
+  );
+
+  for (final hold in [true, false]) {
+    testWidgets(
+      'reopening waits for the ${hold ? "pointer release" : "Next double tap window"}',
+      (tester) async {
+        final host = await _open(tester, overrides: [plain]);
+        await tester.tap(find.text('Hide'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final next = find.byType(NextButton);
+        final y = tester.getCenter(next).dy;
+        final finger = hold
+            ? await tester.startGesture(const Offset(10, 300))
+            : null;
+        final before = host.container.read(playingLyricsProvider).entryId;
+        expect(before, isNotNull);
+        // Queue writes need real I/O, but pump must control the double-tap
+        // window so we can check the last millisecond before it expires.
+        final clock = Zone.current;
+        await host.run(
+          tester,
+          () => runZoned(
+            () => tester.tap(byIconButton('Next')),
+            zoneSpecification: ZoneSpecification(
+              createTimer: (self, parent, zone, duration, callback) =>
+                  duration == kDoubleTapTimeout
+                  ? clock.createTimer(duration, callback)
+                  : parent.createTimer(zone, duration, callback),
+            ),
+          ),
+        );
+        await pumpUntil(tester, () {
+          final current = host.container.read(playingLyricsProvider).entryId;
+          return current != null && current != before;
+        }, what: 'Next loads a different queue entry');
+        await settleIo(tester);
+        await tester.pump(
+          hold
+              ? kDoubleTapTimeout
+              : kDoubleTapTimeout - const Duration(milliseconds: 1),
+        );
+        expect(lyricsBlock(), findsNothing);
+        expect(tester.getCenter(next).dy, y);
+        await finger?.cancel();
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(lyricsBlock(), findsOneWidget);
+        expect(tester.getCenter(next).dy, y + 96);
+      },
+    );
+  }
+
   testWidgets('the tint takes the playing cover palette', (tester) async {
     await _open(
       tester,
@@ -309,33 +427,38 @@ void main() {
       expect(_seeks(host), hasLength(1));
     });
 
-    testWidgets('a hold then straight up scrolls the page, no seek', (
-      tester,
-    ) async {
-      final host = await _open(tester, size: _lowWindow);
-      await _loadDuration(tester, host);
-      // Without room to scroll there is no vertical ancestor and the bar's
-      // own drag would take the move.
-      final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
-      expect(page.position.maxScrollExtent, greaterThan(0));
-      final bar = tester.getRect(find.byType(KWaveformSeekBar));
-      final g = await tester.startGesture(bar.center);
-      await tester.pump(const Duration(milliseconds: 200));
-      // The middle of a 240 s bar, as the elapsed time (and in the bubble).
-      expect(_elapsed(tester), '2:00');
-      await g.moveBy(const Offset(0, -30));
-      await g.moveBy(const Offset(0, -30));
-      await tester.pump();
-      // The page has little to scroll at this size; any scroll shows that
-      // the drag went to it.
-      expect(scrolled(tester), greaterThan(0));
-      expect(find.text('2:00'), findsNothing);
-      expect(_elapsed(tester), '0:00');
-      expect(find.text('Release to cancel'), findsNothing);
-      await _release(tester, host, g);
-      expect(_seeks(host), isEmpty);
-      expect(find.byType(MobileNowPlaying), findsOneWidget);
-    });
+    for (final size in [_lowWindow, const Size(390, 844)]) {
+      testWidgets(
+        'a hold then straight up scrolls the page, no seek at $size',
+        (tester) async {
+          final host = await _open(tester, size: size);
+          await _loadDuration(tester, host);
+          // Without room to scroll there is no vertical ancestor and the bar's
+          // own drag would take the move.
+          final page = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          expect(page.position.maxScrollExtent, greaterThan(0));
+          final bar = tester.getRect(find.byType(KWaveformSeekBar));
+          final g = await tester.startGesture(bar.center);
+          await tester.pump(const Duration(milliseconds: 200));
+          // The middle of a 240 s bar, as the elapsed time (and in the bubble).
+          expect(_elapsed(tester), '2:00');
+          await g.moveBy(const Offset(0, -30));
+          await g.moveBy(const Offset(0, -30));
+          await tester.pump();
+          // The page has little to scroll at this size; any scroll shows that
+          // the drag went to it.
+          expect(scrolled(tester), greaterThan(0));
+          expect(find.text('2:00'), findsNothing);
+          expect(_elapsed(tester), '0:00');
+          expect(find.text('Release to cancel'), findsNothing);
+          await _release(tester, host, g);
+          expect(_seeks(host), isEmpty);
+          expect(find.byType(MobileNowPlaying), findsOneWidget);
+        },
+      );
+    }
   });
 
   testWidgets('the album is the third line under the title, none without '
@@ -371,6 +494,46 @@ void main() {
     );
   });
 
+  for (final (mode, size) in _modes) {
+    testWidgets('the header scrolls with the $mode and a drag back to the top '
+        'does not close the page', (tester) async {
+      final host = await _open(tester, size: size);
+      await tester.pumpAndSettle();
+      final header = find.byType(NowPlayingHeader);
+      final page = Scrollable.of(tester.element(header)).position;
+      final start = tester.getRect(header);
+      final cover = tester.getRect(find.byType(NowPlayingCoverBox));
+      expect(page.pixels, 0);
+      page.jumpTo(20);
+      await tester.pump();
+      expect(tester.getRect(header), start.translate(0, -20));
+      expect(
+        tester.getRect(find.byType(NowPlayingCoverBox)),
+        cover.translate(0, -20),
+      );
+
+      await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+      await tester.pumpAndSettle();
+      expect(page.pixels, greaterThan(20));
+      expect(tester.getRect(header), start.translate(0, -page.pixels));
+      page.jumpTo(20);
+      await tester.pump();
+
+      // Start on the visible part of the header. Even a long downward
+      // swipe belongs to the page until the finger is lifted.
+      await tester.dragFrom(_headerCentre(tester), const Offset(0, 180));
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      expect(page.pixels, 0);
+      expect(tester.getRect(header), start);
+      await tester.tap(byIconButton('Minimise'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(_location(host), '/');
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
   testWidgets('the chevron closes the page', (tester) async {
     final host = await _open(tester);
     await tester.tap(byIconButton('Minimise'));
@@ -390,6 +553,25 @@ void main() {
     expect(_location(host), '/');
     await tester.pump(const Duration(seconds: 1));
   });
+
+  for (final offset in [-.5, .0000001]) {
+    testWidgets('a header pull closes while settling at offset $offset', (
+      tester,
+    ) async {
+      final host = await _open(tester);
+      await tester.pumpAndSettle();
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+          .position;
+      page.jumpTo(offset);
+      // Touch before the next frame of the bounce.
+      expect(page.pixels, offset);
+      await tester.dragFrom(_headerCentre(tester), const Offset(0, 150));
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(_location(host), '/');
+      await tester.pump(const Duration(seconds: 1));
+    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+  }
 
   testWidgets('a 121 px pull on the header closes, 119 px returns', (
     tester,
@@ -449,7 +631,7 @@ void main() {
           cover.width,
           // At 800 the height is what limits it (412 before the sound bar
           // took its 44 more).
-          width == 800 ? 368 : NowPlayingCoverBox.sideFor(width),
+          width == 800 ? 404 : NowPlayingCoverBox.sideFor(width),
         );
       }
       expect(cover.height, cover.width);
@@ -495,7 +677,7 @@ void main() {
             0.01,
           ),
         );
-        expect(block.height, closeTo(60, 0.01));
+        expect(block.height, closeTo(88, 0.01));
         expect(block.width, closeTo(width - 48, 0.01));
       }
     });
@@ -874,6 +1056,8 @@ void main() {
         .opacity;
     expect(heartOpacity(), 1);
     final row = find.byType(NowPlayingButtonRow);
+    await tester.ensureVisible(row);
+    await tester.pump();
     await tester.tap(
       find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
     );
@@ -1231,7 +1415,7 @@ void main() {
       final reserved =
           tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
           tester.getRect(find.text('T0')).top;
-      final budget = viewport - 8 - 24 - reserved - 16;
+      final budget = viewport - nowPlayingHeaderHeight - 8 - 24 - reserved - 16;
       final expected = budget.clamp(
         _smallestCover,
         NowPlayingCoverBox.sideFor(360),
@@ -1372,7 +1556,7 @@ void main() {
   );
 
   group('pulled past an edge on iOS while the song goes on', () {
-    // Only the page with the card scrolls, so only that one can be pulled.
+    // Use a short window by default so the card can be pulled past either edge.
     Future<UiHost> open(
       WidgetTester tester,
       int startMs, {
@@ -1454,26 +1638,28 @@ void main() {
         ];
 
     for (final (what, startMs, change, shown) in changes) {
-      testWidgets('with the line, pulled both ways: $what, nothing moves', (
-        tester,
-      ) async {
-        final host = await open(tester, startMs, size: const Size(390, 844));
-        expect(find.byType(NowPlayingLyricLine), findsOneWidget);
-        expect(shown(), isFalse);
-        final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
-        final g = await hold(tester, 150);
-        await host.run(tester, () => change(host));
-        await settleIo(tester);
-        expect(shown(), isTrue);
-        for (final dy in [0.0, -300.0]) {
-          await g.moveBy(Offset(0, dy));
-          await tester.pump();
+      testWidgets(
+        'with a fitting line page, pulled both ways: $what, nothing moves',
+        (tester) async {
+          final host = await open(tester, startMs, size: const Size(390, 900));
+          expect(find.byType(NowPlayingLyricLine), findsOneWidget);
+          expect(shown(), isFalse);
+          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          final g = await hold(tester, 150);
+          await host.run(tester, () => change(host));
+          await settleIo(tester);
+          expect(shown(), isTrue);
+          for (final dy in [0.0, -300.0]) {
+            await g.moveBy(Offset(0, dy));
+            await tester.pump();
+            expect(page(tester).pixels, 0);
+            expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+          }
+          await _release(tester, host, g);
           expect(page(tester).pixels, 0);
-          expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
-        }
-        await _release(tester, host, g);
-        expect(page(tester).pixels, 0);
-      }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        },
+        variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+      );
 
       for (final (edge, dy) in [('top', 150.0), ('bottom', -150.0)]) {
         testWidgets('held past the $edge: $what, the page stays put', (

@@ -4244,6 +4244,11 @@
     }
   },
   "lyricsGapLabel": "Instrumental break",
+  "lyricsHide": "Hide",
+  "lyricsHideLabel": "Hide lyrics until the next song",
+  "lyricsShowAgain": "Show lyrics",
+  "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
+  "lyricsUndoHide": "Show again",
   "lyricsCardOpenHint": "Open the lyrics screen",
   "lyricsCardLabel": "{title} · {source}",
   "@lyricsCardLabel": {
@@ -4321,7 +4326,7 @@
   "lyricsSettingsSpeech": "Create lyrics from audio",
   "lyricsSettingsSpeechHint": "Speech-to-text plugins, used by “Create lyrics from audio…” in Lyrics for this song.",
   "lyricsSettingsFontSize": "Lyrics text size",
-  "lyricsSettingsFontSizeCaption": "Applies to the lyrics screen, the Lyrics tab and the lyrics card.",
+  "lyricsSettingsFontSizeCaption": "Applies to the lyrics screen, the Lyrics tab and the lyrics card on small phones.",
   "lyricsSettingsSizeSmall": "Small",
   "lyricsSettingsSizeMedium": "Medium",
   "lyricsSettingsSizeLarge": "Large",
@@ -4373,7 +4378,7 @@
   },
   "lyricsSettingsTrTargetCaption": "Used for songs that have no language of their own.",
   "lyricsSettingsTrSize": "Translation text size",
-  "lyricsSettingsTrSizeCaption": "The translation line under the lyrics, or the small original line when the translation replaces it. Applies to the lyrics screen, the Lyrics tab and the lyrics card.",
+  "lyricsSettingsTrSizeCaption": "The translation line under the lyrics, or the small original line when the translation replaces it. Applies to the lyrics screen, the Lyrics tab, the line under the cover and the lyrics card.",
   "lyricsSettingsTrServiceNeedsConfig": "Needs setup: {fields}",
   "@lyricsSettingsTrServiceNeedsConfig": {
     "placeholders": {
@@ -4430,6 +4435,14 @@
   "@lyricsFailedMessage": {
     "placeholders": {
       "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsFailedRetryAt": "Trying again at {time}.",
+  "@lyricsFailedRetryAt": {
+    "placeholders": {
+      "time": {
         "type": "String"
       }
     }

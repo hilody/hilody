@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/state/translation/track_translation_notifier.dart';
@@ -595,6 +596,34 @@ void main() {
     expect(find.byType(LyricsScreen), findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
+
+  testWidgets(
+    'source configuration leaves both player pages for source settings',
+    (tester) async {
+      final host = await _openScreen(
+        tester,
+        lyrics: const LyricsLookupFailed(
+          reason: LookupFailReason.needsConfig,
+          asked: 1,
+        ),
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(LyricsBody),
+          matching: find.text('Open settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(LyricsScreen), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+      expect(find.text('lyrics settings page'), findsOneWidget);
+      expect(
+        host.router!.routerDelegate.currentConfiguration.uri.toString(),
+        lyricsSourcesSettingsLocation,
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
 
   testWidgets('the off state shows a button that opens the modal', (
     tester,

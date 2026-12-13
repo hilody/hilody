@@ -15,10 +15,16 @@ export 'repeat_button.dart' show RepeatButton;
 /// are `onSurfaceVariant`. A parent [KIconButtonColors] sets the rest colour
 /// of a button that is not [prominent].
 class NextButton extends ConsumerWidget {
-  const NextButton({super.key, this.iconSize, this.prominent = false});
+  const NextButton({
+    super.key,
+    this.iconSize,
+    this.prominent = false,
+    this.onSkip,
+  });
 
   final double? iconSize;
   final bool prominent;
+  final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => KIconButton(
@@ -26,7 +32,10 @@ class NextButton extends ConsumerWidget {
     size: iconSize ?? KIconSize.md,
     color: prominent ? Theme.of(context).colorScheme.onSurface : null,
     tooltip: AppLocalizations.of(context).playbackNext,
-    onPressed: () => ref.read(playerControllerProvider).next(),
+    onPressed: () {
+      onSkip?.call();
+      ref.read(playerControllerProvider).next();
+    },
   );
 }
 
@@ -35,10 +44,16 @@ class NextButton extends ConsumerWidget {
 /// the controller raises the "first track" notice. [prominent] as on
 /// [NextButton].
 class PreviousButton extends ConsumerWidget {
-  const PreviousButton({super.key, this.iconSize, this.prominent = false});
+  const PreviousButton({
+    super.key,
+    this.iconSize,
+    this.prominent = false,
+    this.onSkip,
+  });
 
   final double? iconSize;
   final bool prominent;
+  final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => KIconButton(
@@ -46,7 +61,10 @@ class PreviousButton extends ConsumerWidget {
     size: iconSize ?? KIconSize.md,
     color: prominent ? Theme.of(context).colorScheme.onSurface : null,
     tooltip: AppLocalizations.of(context).playbackPrevious,
-    onPressed: () => ref.read(playerControllerProvider).previousPressed(),
+    onPressed: () {
+      onSkip?.call();
+      ref.read(playerControllerProvider).previousPressed();
+    },
   );
 }
 

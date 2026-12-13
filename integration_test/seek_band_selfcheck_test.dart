@@ -13,6 +13,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:kanaru/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
@@ -254,36 +255,44 @@ void main() {
         // The box spans the column; its height is the cover's side.
         final side = cover.height;
         final cap = NowPlayingCoverBox.sideFor(view.width);
-        final min = math.min(NowPlayingCoverBox.minSide, cap);
+        final min = math.min(
+          NowPlayingCoverBox.minSide - (NowPlayingSoundBar.blockHeight - 20),
+          cap,
+        );
         check(
           side >= min - 0.5 && side <= cap + 0.5,
           '$label: cover ${f1(side)} outside ${f1(min)}..${f1(cap)}',
         );
-        // With the lyric line the page fits whole and the cover keeps 200.
+        // The line keeps the sound bar and the start of the tiles visible.
         final line = find.descendant(
           of: scope,
           matching: find.byType(NowPlayingLyricLine),
         );
         final hasLine = line.evaluate().isNotEmpty;
         sb2.write(' lyrics=${hasLine ? 'line' : 'card'}');
-        if (hasLine) {
-          check(
-            side >= math.min(NowPlayingCoverBox.lineMinSide, cap) &&
-                extent == 0,
-            '$label: lyric line with cover ${f1(side)}, scrolls by $extent',
-          );
-        }
-        // While the cover is above its minimum, the first screen holds the
-        // whole block down to the button row (the page scrolls only for the
-        // lyrics card under it).
         final row = find.descendant(
           of: scope,
           matching: find.byType(NowPlayingButtonRow),
         );
+        if (hasLine) {
+          final bar = find.descendant(
+            of: scope,
+            matching: find.byType(NowPlayingSoundBar),
+          );
+          check(
+            side >= math.min(NowPlayingCoverBox.lineMinSide, cap) &&
+                (extent == 0 ||
+                    (bar.evaluate().isNotEmpty &&
+                        row.evaluate().isNotEmpty &&
+                        tester.getRect(bar.first).bottom <= view.height &&
+                        tester.getRect(row.first).top <= view.height - 8)),
+            '$label: lyric line with cover ${f1(side)}, scrolls by $extent',
+          );
+        }
         if (row.evaluate().isNotEmpty) {
           final bottom = tester.getRect(row.first).bottom;
           sb2.write(' buttonRowBottom=${f1(bottom)}');
-          if (side > min + 0.5) {
+          if (!hasLine && side > min + 0.5) {
             check(
               bottom <= view.height + 0.5,
               '$label: cover ${f1(side)} above its minimum but the button '

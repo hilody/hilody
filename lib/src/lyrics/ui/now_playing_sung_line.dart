@@ -27,6 +27,9 @@ class SungLineRow {
   /// The original above a replacing translation.
   static const small = SungLineRow._(12, 16, 0.4);
 
+  /// Most rows a text of the block takes before "…".
+  static const maxRows = 2;
+
   final double fontSize;
   final double lineHeight;
   final double letterSpacing;
@@ -43,13 +46,13 @@ class SungLineRow {
         color: color,
       );
 
-  /// [text] centred in this row, "…" when it is longer. The strut keeps the
-  /// row height for a script the app font does not have.
+  /// [text] centred, "…" when it is longer than [maxLines]. The strut keeps
+  /// the row height for a script the app font does not have.
   Widget text(
     BuildContext context,
     String text, {
     required Color color,
-    int maxLines = 1,
+    int maxLines = maxRows,
     TextDirection? direction,
   }) {
     final style = styleOf(context, color);
@@ -116,8 +119,8 @@ class SungLine extends ConsumerWidget {
   }
 }
 
-/// The rows of one sung line: the line (two rows when it is alone), or the
-/// line and its translation, or the small original above a replacing one.
+/// One sung line: the line alone, the line and its translation, or the small
+/// original above a replacing one. Each text takes up to two rows.
 class _SungRows extends ConsumerWidget {
   const _SungRows({
     required this.trackId,
@@ -158,12 +161,7 @@ class _SungRows extends ConsumerWidget {
               main.text(context, translated, color: accent, direction: rtl),
             ]
           : [
-              main.text(
-                context,
-                line.text,
-                color: accent,
-                maxLines: translated == null && !shown.pending ? 2 : 1,
-              ),
+              main.text(context, line.text, color: accent),
               if (translated != null)
                 extra.text(context, translated, color: quiet, direction: rtl)
               else if (shown.pending)

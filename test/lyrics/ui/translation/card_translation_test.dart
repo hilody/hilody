@@ -102,7 +102,9 @@ void main() {
   ) async {
     await open(tester, view: readyView({'Plain 0': 'Bản 0'}), plain: true);
     expect(find.text('Bản 0'), findsNothing);
-    expect(find.text('Plain 0'), findsOneWidget);
+    expect(find.text('Plain 0'), findsNothing);
+    expect(find.text('Show all'), findsOneWidget);
+    expect(find.text('Hide'), findsOneWidget);
   });
 
   // The line height is the medium 18 / 13 at every size.

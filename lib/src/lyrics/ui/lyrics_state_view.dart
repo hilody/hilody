@@ -4,19 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/lyrics_status.dart';
+import '../domain/online/lookup_outcome.dart';
 import 'lyrics_searching_view.dart';
 import 'now_playing_lyric_state.dart';
 import 'online/online_labels.dart';
 
 /// The lyrics area of a track that shows no lyrics: an icon (a spinner while
-/// searching), a title ([lyricStateTitle], the words of Now Playing), one
+/// searching), a title ([lyricStateTitle], the words of Now Playing), an optional
 /// sentence and, where there is something to do, a button. [lyrics] is the
 /// track's state; [desktop] picks the sentence of the desktop tab
 /// (right-click) or of the mobile screen for "off".
 ///
 /// A button shows only when the owner gives its callback: [onOpenChoice]
 /// ("Lời cho bài này", off state), [onFindOnline] ("Tìm lời trực tuyến…",
-/// "Tìm thủ công…") and [onAddSource] ("Thêm nguồn lời trực tuyến"). Loading
+/// "Tìm thủ công…"), [onOpenSettings] ("Mở cài đặt") and [onAddSource]
+/// ("Thêm nguồn lời trực tuyến"). Loading
 /// stays blank; lyrics to show are not this widget's business.
 class LyricsStateView extends StatelessWidget {
   const LyricsStateView({
@@ -25,6 +27,7 @@ class LyricsStateView extends StatelessWidget {
     required this.desktop,
     this.onOpenChoice,
     this.onFindOnline,
+    this.onOpenSettings,
     this.onAddSource,
   });
 
@@ -32,6 +35,7 @@ class LyricsStateView extends StatelessWidget {
   final bool desktop;
   final VoidCallback? onOpenChoice;
   final VoidCallback? onFindOnline;
+  final VoidCallback? onOpenSettings;
   final VoidCallback? onAddSource;
 
   @override
@@ -114,11 +118,13 @@ class LyricsStateView extends StatelessWidget {
         icon: KIcons.offline,
         title: title,
         message: failedAreaMessage(context, reason, asked, retryAt),
-        action: _button(
-          onFindOnline,
-          l10n.lyricsFindOnline,
-          icon: KIcons.online,
-        ),
+        action: reason == LookupFailReason.needsConfig
+            ? _button(
+                onOpenSettings,
+                l10n.lyricsStateOpenSettings,
+                icon: KIcons.settings,
+              )
+            : _button(onFindOnline, l10n.lyricsFindOnline, icon: KIcons.online),
       ),
       LyricsLookupPaused(:final until) => KEmpty(
         icon: KIcons.comingSoon,

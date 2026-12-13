@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_body.dart';
@@ -9,6 +10,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';
+import 'now_playing_lyric_host.dart';
 
 LyricsBody _body({
   KLyricsSurface surface = KLyricsSurface.screen,
@@ -21,6 +23,22 @@ LyricsBody _body({
 );
 
 void main() {
+  testWidgets('the Lyrics tab opens settings at the online sources', (
+    tester,
+  ) async {
+    final host = LyricBlockHost(
+      const LyricsLookupFailed(reason: LookupFailReason.needsConfig, asked: 1),
+    );
+    await host.pump(
+      tester,
+      (_) => Expanded(child: _body(surface: KLyricsSurface.tab)),
+    );
+    await tester.tap(find.text('Open settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('settings sources'), findsOneWidget);
+    expect(find.byType(LyricsBody), findsNothing);
+  });
+
   testWidgets('loading is blank', (tester) async {
     final host = LyricsUiHost();
     await host.pump(tester, _body());
