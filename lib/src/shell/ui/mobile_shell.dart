@@ -13,12 +13,10 @@ import '../../extension/state/extension_providers.dart';
 import '../../extension/state/registry_entries.dart';
 import '../../library/state/browse/selection_providers.dart';
 import '../../library/ui/selection/selection_bar.dart';
-import '../../playback/state/mini_player_flight.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
-import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
 import 'chat_host_shell.dart';
@@ -66,7 +64,7 @@ class MobileShell extends ConsumerStatefulWidget {
   /// Mini player: tap. Null opens the player panel.
   final VoidCallback? onOpenNowPlaying;
 
-  /// Mini player: long press. Null opens the queue sheet.
+  /// Mini player: long press. Null opens the queue.
   final VoidCallback? onOpenQueue;
 
   @override
@@ -222,7 +220,6 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     });
     final l10n = AppLocalizations.of(context);
     final hasTrack = ref.watch(hasCurrentTrackProvider);
-    final flight = ref.watch(miniPlayerFlightProvider);
     // Extension actions for the header (Pro's own, next to the built-in AI
     // button).
     final aiActions = [
@@ -422,16 +419,17 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                           miniPlayer: showMini
                               ? Builder(
                                   builder: (panelCtx) => MiniPlayer(
-                                    flight: flight,
+                                    flight: panelCtx
+                                        .findAncestorStateOfType<
+                                          MobilePlayerPanelState
+                                        >()!
+                                        .miniFlight,
                                     onOpen:
                                         onOpenNowPlaying ??
                                         () => _panelKey.currentState?.goTo(1),
                                     onOpenQueue:
                                         onOpenQueue ??
-                                        () => showQueueSheet(
-                                          panelCtx,
-                                          from: flight,
-                                        ),
+                                        () => _panelKey.currentState?.goTo(2),
                                     onPullUp: () =>
                                         _panelKey.currentState?.startDrag() ??
                                         KPullDrag.dead,

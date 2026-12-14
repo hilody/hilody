@@ -55,12 +55,16 @@ void main() {
     required ScrollController controller,
     required double contentHeight,
     bool withScope = true,
+    bool end = false,
+    ScrollPhysics? physics,
     KPullDrag Function()? onStart,
   }) {
     final scrollView = CustomScrollView(
       key: ValueKey(controller),
       controller: controller,
-      physics: const AlwaysScrollableScrollPhysics(parent: ScrollPhysics()),
+      physics:
+          physics ??
+          const AlwaysScrollableScrollPhysics(parent: ScrollPhysics()),
       slivers: [SliverToBoxAdapter(child: SizedBox(height: contentHeight))],
     );
     final configured = Builder(
@@ -80,6 +84,7 @@ void main() {
         height: 600,
         child: withScope
             ? KPullScope(
+                pullAtEnd: end,
                 onStart: onStart ?? () => KPullDrag.dead,
                 child: configured,
               )
@@ -88,6 +93,156 @@ void main() {
     );
   }
 
+  testWidgets(
+    'changing physics absorbs the position and cancels after layout',
+    (tester) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      final drag = _FakeDrag();
+      Widget list(ScrollPhysics physics) => buildList(
+        controller: c,
+        contentHeight: 2000,
+        physics: physics,
+        onStart: () => drag,
+      );
+      await tester.pumpWidget(list(const ClampingScrollPhysics()));
+      final old = c.position;
+      final g = await tester.startGesture(const Offset(190, 200));
+      await g.moveBy(const Offset(0, 30));
+      await g.moveBy(const Offset(0, 80));
+      await tester.pump();
+      expect(drag.total, lessThan(0));
+      expect(drag.cancelCalls, 0);
+      var checked = false;
+      tester.binding.addPostFrameCallback((_) {
+        expect(c.position, isNot(same(old)));
+        expect(drag.cancelCalls, 0);
+        checked = true;
+      });
+      await tester.pumpWidget(list(const BouncingScrollPhysics()));
+      expect(checked, isTrue);
+      expect(drag.cancelCalls, 1);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(drag.cancelCalls, 1);
+    },
+    variant: _platforms,
+  );
+
+  testWidgets('a rejected pull bounces exactly as far as ordinary scrolling', (
+    tester,
+  ) async {
+    Future<double> overscroll(bool end) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        buildList(
+          controller: c,
+          contentHeight: 2000,
+          end: end,
+          onStart: () => _FakeDrag(acceptUpdate: (_) => 0),
+        ),
+      );
+      c.jumpTo(c.position.maxScrollExtent);
+      final finger = await tester.startGesture(const Offset(190, 300));
+      for (var i = 0; i < 7; i++) {
+        await finger.moveBy(const Offset(0, -15));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final distance = c.offset - c.position.maxScrollExtent;
+      await finger.up();
+      await tester.pumpAndSettle();
+      return distance;
+    }
+
+    final baseline = await overscroll(false);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      expect(baseline, greaterThan(0));
+    }
+    expect(await overscroll(true), baseline);
+  }, variant: _platforms);
+
+  for (final scenario in [
+    'reverse',
+    'fits',
+    'approach',
+    'overflow',
+    'dispose',
+    'bounce',
+  ]) {
+    testWidgets('end pull: $scenario', (tester) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      final drag = _FakeDrag(
+        acceptUpdate: scenario == 'overflow' ? (_) => 0 : null,
+      );
+      var starts = 0;
+      await tester.pumpWidget(
+        buildList(
+          controller: c,
+          contentHeight: scenario == 'fits' ? 100 : 2000,
+          end: true,
+          onStart: () {
+            starts++;
+            return drag;
+          },
+        ),
+      );
+      final end = c.position.maxScrollExtent;
+      c.jumpTo(end - (scenario == 'approach' || scenario == 'bounce' ? 30 : 0));
+      Future<TestGesture> move(double dy) async {
+        final g = await tester.startGesture(const Offset(190, 300));
+        await g.moveBy(Offset(0, dy.sign * 25));
+        await g.moveBy(Offset(0, dy - dy.sign * 25));
+        await tester.pump();
+        return g;
+      }
+
+      var g = await move(scenario == 'fits' ? 50 : -150);
+      if (scenario == 'bounce') {
+        expect(starts, 0);
+        await g.up();
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          expect(c.offset, greaterThan(end));
+        }
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await tester.pumpAndSettle();
+        }
+        g = await move(-150);
+        expect(drag.total, 150);
+      } else if (scenario == 'fits') {
+        expect(drag.total, -50);
+        await g.moveBy(const Offset(0, -120));
+        expect(drag.total, 70);
+      } else if (scenario == 'approach') {
+        expect(starts, 0);
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(c.offset, end);
+        return;
+      } else if (scenario == 'overflow') {
+        expect(starts, 1);
+        expect(
+          c.offset,
+          defaultTargetPlatform == TargetPlatform.iOS
+              ? greaterThan(end)
+              : equals(end),
+        );
+      } else if (scenario == 'dispose') {
+        expect(drag.total, 150);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        expect(drag.cancelCalls, 1);
+      } else {
+        expect(drag.total, 150);
+        await g.moveBy(const Offset(0, 190));
+        expect(drag.total, 0);
+        expect(c.offset, end - 40);
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+    }, variant: _platforms);
+  }
   testWidgets('(a) at top, finger down 150 delivers 150 dp including slop', (
     tester,
   ) async {

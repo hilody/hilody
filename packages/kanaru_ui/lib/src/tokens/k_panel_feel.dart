@@ -5,7 +5,7 @@ import 'k_motion.dart';
 /// Every number of how the player panel and pull-down pages feel.
 /// Tuned on the phone; tests read these, never copies.
 abstract final class KPanelFeel {
-  /// A slow release commits past this, in every direction. From queueSheetCloseDistance.
+  /// A slow release commits past this, in every direction. From the original queue pull threshold.
   static const double commitDistance = 100;
 
   /// A flick commits at any distance and wins over the distance. From miniDropFling (0.5 px/ms).

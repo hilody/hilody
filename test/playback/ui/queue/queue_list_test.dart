@@ -8,6 +8,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_list.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row_hooks.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
@@ -22,6 +23,53 @@ List<int> _ids(WidgetTester tester) => [
 ];
 
 void main() {
+  testWidgets(
+    'reordering to the top and swiping a row never hand over a pull',
+    (tester) async {
+      var starts = 0;
+      final host = await pumpWithPlayer(
+        tester,
+        KPullScope(
+          onStart: () {
+            starts++;
+            return KPullDrag.dead;
+          },
+          pullAtEnd: true,
+          child: _list,
+        ),
+      );
+      final handle = find.byType(ReorderableDragStartListener);
+      final g = await tester.startGesture(tester.getCenter(handle.at(2)));
+      await tester.pump(const Duration(milliseconds: 50));
+      final distance = rowExtent() * 2;
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(Offset(0, -distance / 6));
+        await tester.pump(const Duration(milliseconds: 90));
+      }
+      await tester.runAsync(g.up);
+      await settleIo(tester);
+      expect(starts, 0);
+      final before = host.h.c.queueState.length;
+      final row = find.byType(QueueRow).at(2);
+      final swipe = await tester.startGesture(tester.getCenter(row));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 2; i++) {
+          await swipe.moveBy(Offset(tester.getSize(row).width * .42, 0));
+        }
+        await tester.pump();
+        await swipe.up();
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await host.h.settle();
+      });
+      await settleIo(tester);
+      expect(starts, 0);
+      expect(host.h.c.queueState.length, before - 1);
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
   testWidgets('20 000 entries build fewer than 50 rows and load few infos', (
     tester,
   ) async {

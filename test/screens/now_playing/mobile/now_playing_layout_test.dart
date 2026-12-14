@@ -14,7 +14,7 @@ import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -365,14 +365,14 @@ void main() {
             );
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 600));
-            expect(find.byType(QueueSheetPage), findsOneWidget);
+            expect(find.byType(QueueStage), findsOneWidget);
             expect(flight.hidden.value, isTrue);
             expect(flight.rectOf(FlightPiece.cover), cover);
             await tester.binding.handlePopRoute();
             for (var i = 0; i < 12; i++) {
               await tester.pump(const Duration(milliseconds: 100));
             }
-            expect(find.byType(QueueSheetPage), findsNothing);
+            expect(find.byType(QueueStage), findsNothing);
             expect(flight.hidden.value, isFalse);
             expect(_cover(tester), cover);
           },

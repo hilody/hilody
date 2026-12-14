@@ -63,7 +63,7 @@ Future<UiHost> _pumpToastHost(WidgetTester tester) async {
 
 HeroMode _coveredHeroMode(WidgetTester tester) => tester.widget<HeroMode>(
   find.descendant(
-    of: find.byType(PanelCoveredLayer),
+    of: find.byType(PanelCoveredLayer).first,
     matching: find.byType(HeroMode),
   ),
 );
@@ -324,6 +324,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(MobileNowPlaying), findsOneWidget);
 
+        host.container.read(nowPlayingPanelProvider.notifier).openQueue();
+        await settlePanel(tester);
+        expect(panelState(tester).value, 2);
+        tester.view.physicalSize = const Size(1280, 900);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(host.container.read(nowPlayingPanelProvider).queue, isTrue);
+        tester.view.physicalSize = const Size(800, 900);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(panelState(tester).value, 2);
+        await tester.binding.handlePopRoute();
+        await settlePanel(tester);
+        expect(panelState(tester).value, 1);
         panelState(tester).goTo(0);
         await tester.pump();
         await settlePanel(tester);

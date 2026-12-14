@@ -1,3 +1,4 @@
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +12,6 @@ import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +68,7 @@ Future<UiHost> _openFromNowPlaying(
   return host;
 }
 
-Finder get _sheet => find.byType(QueueSheetPage);
+Finder get _sheet => find.byType(QueueStage);
 
 void main() {
   testWidgets('the tint takes the playing cover palette', (tester) async {
@@ -131,7 +131,7 @@ void main() {
   ) async {
     await _openFromNowPlaying(tester);
     expect(_sheet, findsOneWidget);
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
+    expect(find.byType(MobileNowPlaying, skipOffstage: false), findsOneWidget);
     expect(find.byType(QueueRow), findsWidgets);
     expect(find.text('Queue'), findsWidgets);
     await _frames(tester, 3);
@@ -157,7 +157,7 @@ void main() {
     await tester.pump();
     final focus = FocusManager.instance.primaryFocus;
     expect(
-      focus?.context?.findAncestorWidgetOfExactType<QueueSheetPage>(),
+      focus?.context?.findAncestorWidgetOfExactType<QueueStage>(),
       isNotNull,
       reason: 'focus is inside the sheet',
     );
@@ -224,16 +224,32 @@ void main() {
   ) async {
     await _openFromNowPlaying(tester);
     final hosts = find
-        .byType(FlightPieceHost)
+        .byType(FlightPieceHost, skipOffstage: false)
         .evaluate()
-        .map((e) => e.widget as FlightPieceHost);
+        .map((e) => e.widget as FlightPieceHost)
+        .where(
+          (h) =>
+              h.source ==
+              tester
+                  .widget<MobileNowPlaying>(
+                    find.byType(MobileNowPlaying, skipOffstage: false),
+                  )
+                  .flight,
+        )
+        .toList();
     expect(hosts.length, 4);
     for (final h in hosts) {
       expect(h.source.hidden.value, isTrue);
     }
     final hiddenOpacity = find.descendant(
-      of: find.byType(FlightPieceHost).first,
-      matching: find.byType(Opacity),
+      of: find
+          .byWidgetPredicate(
+            (w) => w is FlightPieceHost && w.source == hosts.first.source,
+            skipOffstage: false,
+          )
+          .first,
+      matching: find.byType(Opacity, skipOffstage: false),
+      skipOffstage: false,
     );
     expect(tester.widget<Opacity>(hiddenOpacity.first).opacity, 0);
     await tester.binding.handlePopRoute();
@@ -374,7 +390,7 @@ void main() {
 
   testWidgets('a 99 dp pull on the head returns to open', (tester) async {
     await _openFromNowPlaying(tester);
-    await pullHead(tester, 99);
+    await pullHead(tester, KPanelFeel.commitDistance - 1);
     expect(_sheet, findsOneWidget);
     expect(tester.getRect(find.byType(StripCover)).width, closeTo(72, 0.01));
     await _frames(tester, 3);
@@ -382,16 +398,15 @@ void main() {
 
   testWidgets('a 101 dp pull on the head closes the sheet', (tester) async {
     await _openFromNowPlaying(tester);
-    await pullHead(tester, 101);
+    await pullHead(tester, KPanelFeel.commitDistance + 1);
     expect(_sheet, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     await _frames(tester, 3);
   });
 
   testWidgets('the sheet keeps its height with a single entry', (tester) async {
-    final host = await pumpWithPlayer(
+    final host = await pumpPlayerPanel(
       tester,
-      const Text('home'),
       size: const Size(390, 844),
       play: false,
     );
@@ -399,8 +414,10 @@ void main() {
       tester,
       () => host.h.c.playTracks([host.h.tracks.first], context: ctx),
     );
-    final context = tester.element(find.text('home'));
-    showQueueSheet(context, from: FlightSource());
+    await openNowPlaying(tester);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
+    await tester.tap(byQueueTile());
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -417,7 +434,7 @@ void main() {
   testWidgets('scrolling the list does not move the sheet', (tester) async {
     await _openFromNowPlaying(tester);
     final before = tester.getTopLeft(find.text('Queue').last);
-    await tester.drag(find.byType(QueueRow).first, const Offset(0, 200));
+    await tester.drag(find.byType(QueueRow).first, const Offset(0, -200));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.getTopLeft(find.text('Queue').last), before);
     await _frames(tester, 3);
@@ -455,81 +472,68 @@ void main() {
       host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
       '/shell',
     );
+    expect(find.byType(MiniPlayer), findsNothing);
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text("Undo"));
+      await host.h.settle();
+      await _frames(tester);
+    });
+    await settleIo(tester);
+    await _frames(tester);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    expect(panelState(tester).value, 0);
     await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('a source that is not on screen makes the pieces fade in', (
     tester,
   ) async {
-    final host = await pumpWithPlayer(
-      tester,
-      const Text('home'),
-      size: const Size(390, 844),
-    );
-    // A source whose keys are mounted nowhere.
     final orphan = FlightSource();
     addTearDown(orphan.dispose);
-    final context = tester.element(find.text('home'));
-    showQueueSheet(context, from: orphan);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    final value = AnimationController.unbounded(vsync: tester, value: 1.4);
+    addTearDown(value.dispose);
+    final host = await pumpWithPlayer(
+      tester,
+      QueueStage(
+        value: value,
+        flight: orphan,
+        onStart: () => KPullDrag.dead,
+        onClose: () {},
+      ),
+      size: const Size(390, 844),
+    );
     final opacities = find.descendant(
       of: find.byType(KSharedFlight),
       matching: find.byType(Opacity),
     );
     expect(tester.widget<Opacity>(opacities.first).opacity, lessThan(1));
+    value.value = 2;
     await _frames(tester);
     expect(tester.widget<Opacity>(opacities.first).opacity, 1);
     expect(host, isNotNull);
     await _frames(tester, 3);
   });
 
-  testWidgets(
-    'a long press on the mini player opens the sheet on that screen',
-    (tester) async {
-      final source = FlightSource();
-      addTearDown(source.dispose);
-      late BuildContext screen;
-      final host = await pumpWithPlayer(
-        tester,
-        Builder(
-          builder: (context) {
-            screen = context;
-            return Align(
-              alignment: Alignment.bottomCenter,
-              // The dock's 8 dp around the card (it has no margin itself).
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: MiniPlayer(
-                  flight: source,
-                  onOpen: () {},
-                  onOpenQueue: () => showQueueSheet(context, from: source),
-                ),
-              ),
-            );
-          },
-        ),
-        size: const Size(390, 844),
-      );
-      final g = await tester.startGesture(tester.getCenter(find.text('T0')));
-      await tester.pump(const Duration(milliseconds: 600));
-      await g.up();
-      await tester.pump();
-      await _frames(tester);
-      expect(_sheet, findsOneWidget);
-      expect(find.byType(MobileNowPlaying), findsNothing);
-      // Its originals are hidden; Back flies the pieces home.
-      expect(source.hidden.value, isTrue);
-      await tester.binding.handlePopRoute();
-      await tester.pump();
-      await _frames(tester);
-      expect(_sheet, findsNothing);
-      expect(source.hidden.value, isFalse);
-      expect(screen.mounted, isTrue);
-      expect(host, isNotNull);
-      await _frames(tester, 3);
-    },
-  );
+  testWidgets('a long press hides the originals until the panel returns home', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester, shellBody: const Text('home'));
+    final card = find.byType(MiniPlayer);
+    final source = tester.widget<MiniPlayer>(card).flight!;
+    final screen = tester.element(find.text('home'));
+    await tester.longPress(card);
+    await settlePanel(tester);
+    expect(_sheet, findsOneWidget);
+    expect(find.byType(MobileNowPlaying), findsNothing);
+    expect(source.hidden.value, isTrue);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    expect(_sheet, findsNothing);
+    expect(source.hidden.value, isFalse);
+    expect(screen.mounted, isTrue);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+  });
 
   /// Distance between two colours (sum of channel differences).
   double apart(Color a, Color b) =>
@@ -595,35 +599,26 @@ void main() {
     await _frames(tester, 3);
   });
 
-  testWidgets('the Next that flies from the mini player keeps its colour', (
+  testWidgets('Next goes through the page colour on the way to the strip', (
     tester,
   ) async {
-    final source = FlightSource();
-    addTearDown(source.dispose);
-    await pumpWithPlayer(
-      tester,
-      Builder(
-        builder: (context) => Align(
-          alignment: Alignment.bottomCenter,
-          child: MiniPlayer(
-            flight: source,
-            onOpen: () {},
-            onOpenQueue: () => showQueueSheet(context, from: source),
-          ),
-        ),
-      ),
-      size: const Size(390, 844),
-    );
+    await pumpPlayerPanel(tester);
     final scheme = Theme.of(tester.element(find.byType(MiniPlayer)))
         .colorScheme;
-    final g = await tester.startGesture(tester.getCenter(find.text('T0')));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
     await tester.pump(const Duration(milliseconds: 600));
     await g.up();
     await tester.pump();
     final colours = await nextColours(tester, 40);
     expect(colours, isNotEmpty);
-    for (final c in colours) {
-      expect(c, scheme.onSurfaceVariant);
+    expect(colours.last, scheme.onSurfaceVariant);
+    final span = apart(scheme.onSurface, scheme.onSurfaceVariant);
+    expect(apart(colours.first, scheme.onSurfaceVariant), lessThan(span * .4));
+    expect(colours.any((c) => apart(c, scheme.onSurface) < span * .4), isTrue);
+    for (var i = 1; i < colours.length; i++) {
+      expect(apart(colours[i], colours[i - 1]), lessThan(span * .5));
     }
     await _frames(tester, 6);
   });

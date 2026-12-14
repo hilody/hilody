@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 
 /// A scroll controller whose first layout keeps the starting offset inside
 /// the content: a short queue that "starts at row 40" simply starts at the
 /// top, with no frame drawn past the end.
-class QueueScrollController extends ScrollController {
+class QueueScrollController extends KPullScrollController {
   QueueScrollController({super.initialScrollOffset});
 
   @override
@@ -19,7 +20,7 @@ class QueueScrollController extends ScrollController {
   );
 }
 
-class _QueueScrollPosition extends ScrollPositionWithSingleContext {
+class _QueueScrollPosition extends KPullScrollPosition {
   _QueueScrollPosition({
     required super.physics,
     required super.context,

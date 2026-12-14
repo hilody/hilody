@@ -13,7 +13,7 @@ import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
 import 'package:kanaru/src/shell/ui/app_shell.dart';
 import 'package:kanaru/src/shell/ui/chat_host_shell.dart';
@@ -188,7 +188,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await settleIo(tester);
-      expect(find.byType(QueueSheetPage), findsOneWidget);
+      expect(find.byType(QueueStage), findsOneWidget);
 
       await tester.tap(
         find
@@ -205,7 +205,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(panelState(tester).stage, 0);
-      expect(find.byType(QueueSheetPage), findsNothing);
+      expect(find.byType(QueueStage), findsNothing);
       expect(find.byType(MobileNowPlaying), findsNothing);
       expect(_location(host), _albumLocation);
       final albumMatches = host
