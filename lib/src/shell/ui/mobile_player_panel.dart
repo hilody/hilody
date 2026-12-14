@@ -75,6 +75,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   bool _wasCurrentRoute = true;
   bool _active = true;
   bool _resizeScheduled = false;
+  bool _behindCovered = false;
   bool _wasSettledOpen = false;
   bool _tookFocus = false;
   FocusNode? _previousFocus;
@@ -240,6 +241,11 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     }
 
     final nowSettledOpen = _stage > 0 && nowSettled;
+    final behindCovered = nowSettledOpen || value >= 1;
+    if (_behindCovered != behindCovered) {
+      _behindCovered = behindCovered;
+      changed = true;
+    }
     if (nowSettledOpen != _wasSettledOpen) {
       _wasSettledOpen = nowSettledOpen;
       if (nowSettledOpen) {
@@ -564,7 +570,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
               children: [
                 PanelCoveredLayer(
                   up: isUp,
-                  covered: covered,
+                  covered: _behindCovered,
                   child: widget.child,
                 ),
                 if (isUp && _pageScroll != null && _pageFlight != null)
