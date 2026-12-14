@@ -18,7 +18,6 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
-import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
 import 'chat_host_shell.dart';
@@ -66,7 +65,7 @@ class MobileShell extends ConsumerStatefulWidget {
   /// Mini player: tap. Null opens the player panel.
   final VoidCallback? onOpenNowPlaying;
 
-  /// Mini player: long press. Null opens the queue sheet.
+  /// Mini player: long press. Null opens the queue.
   final VoidCallback? onOpenQueue;
 
   @override
@@ -428,10 +427,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                                         () => _panelKey.currentState?.goTo(1),
                                     onOpenQueue:
                                         onOpenQueue ??
-                                        () => showQueueSheet(
-                                          panelCtx,
-                                          from: flight,
-                                        ),
+                                        () => _panelKey.currentState?.goTo(2),
                                     onPullUp: () =>
                                         _panelKey.currentState?.startDrag() ??
                                         KPullDrag.dead,

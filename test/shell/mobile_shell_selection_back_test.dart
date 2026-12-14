@@ -8,7 +8,6 @@ import 'package:kanaru/src/library/ui/selection/selection_panel.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -65,7 +64,7 @@ void main() {
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
-    expect(find.byType(QueueSheetPage), findsOneWidget);
+    expect(find.byType(QueueStage), findsOneWidget);
     // The shell's panel under the sheet and the sheet's own.
     expect(find.byType(SelectionPanel, skipOffstage: false), findsNWidgets(2));
     selection.setExpanded(true);
@@ -75,13 +74,13 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await _frames(tester);
-    expect(find.byType(QueueSheetPage), findsOneWidget);
+    expect(find.byType(QueueStage), findsOneWidget);
     expect(host.container.read(librarySelectionProvider).expanded, isFalse);
 
     await tester.binding.handlePopRoute();
     await tester.pump();
     await _frames(tester);
-    expect(find.byType(QueueSheetPage), findsNothing);
+    expect(find.byType(QueueStage), findsNothing);
     expect(host.container.read(librarySelectionProvider).ids, [
       host.h.tracks[1],
     ]);

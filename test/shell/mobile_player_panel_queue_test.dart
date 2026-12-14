@@ -24,6 +24,29 @@ Future<void> openQueue(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets("holding the mini player travels through one without settling", (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await tester.longPress(find.byType(MiniPlayer));
+    final panel = panelState(tester);
+    expect(panel.stage, 2);
+    var crossed = false;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (panel.value > 1) {
+        crossed = true;
+      }
+      if (panel.settled.value) {
+        expect(panel.value, 2);
+        break;
+      }
+    }
+    expect(crossed, isTrue);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    expect(panel.value, 1);
+  });
   testWidgets(
     "catching the opening page before the end cannot open the queue",
     (tester) async {

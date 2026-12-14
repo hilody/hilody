@@ -5,7 +5,7 @@ import 'package:kanaru/src/extension/state/extension_registry.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -86,14 +86,15 @@ void main() {
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
-    expect(find.byType(QueueSheetPage), findsOneWidget);
+    expect(find.byType(QueueStage), findsOneWidget);
     expect(find.byType(QueueRow), findsWidgets);
     // A sheet, not a page: the location did not change.
     expect(_location(host), '/shell');
     await tester.binding.handlePopRoute();
     await tester.pump();
     await _frames(tester);
-    expect(find.byType(QueueSheetPage), findsNothing);
+    expect(find.byType(QueueStage), findsNothing);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
 
   testWidgets('swiping the mini player down removes it and the dock shrinks', (

@@ -502,52 +502,25 @@ void main() {
     await _frames(tester, 3);
   });
 
-  testWidgets(
-    'a long press on the mini player opens the sheet on that screen',
-    (tester) async {
-      final source = FlightSource();
-      addTearDown(source.dispose);
-      late BuildContext screen;
-      final host = await pumpWithPlayer(
-        tester,
-        Builder(
-          builder: (context) {
-            screen = context;
-            return Align(
-              alignment: Alignment.bottomCenter,
-              // The dock's 8 dp around the card (it has no margin itself).
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: MiniPlayer(
-                  flight: source,
-                  onOpen: () {},
-                  onOpenQueue: () => showQueueSheet(context, from: source),
-                ),
-              ),
-            );
-          },
-        ),
-        size: const Size(390, 844),
-      );
-      final g = await tester.startGesture(tester.getCenter(find.text('T0')));
-      await tester.pump(const Duration(milliseconds: 600));
-      await g.up();
-      await tester.pump();
-      await _frames(tester);
-      expect(_sheet, findsOneWidget);
-      expect(find.byType(MobileNowPlaying), findsNothing);
-      // Its originals are hidden; Back flies the pieces home.
-      expect(source.hidden.value, isTrue);
-      await tester.binding.handlePopRoute();
-      await tester.pump();
-      await _frames(tester);
-      expect(_sheet, findsNothing);
-      expect(source.hidden.value, isFalse);
-      expect(screen.mounted, isTrue);
-      expect(host, isNotNull);
-      await _frames(tester, 3);
-    },
-  );
+  testWidgets('a long press hides the originals until the panel returns home', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester, shellBody: const Text('home'));
+    final card = find.byType(MiniPlayer);
+    final source = tester.widget<MiniPlayer>(card).flight!;
+    final screen = tester.element(find.text('home'));
+    await tester.longPress(card);
+    await settlePanel(tester);
+    expect(_sheet, findsOneWidget);
+    expect(find.byType(MobileNowPlaying), findsNothing);
+    expect(source.hidden.value, isTrue);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    expect(_sheet, findsNothing);
+    expect(source.hidden.value, isFalse);
+    expect(screen.mounted, isTrue);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+  });
 
   /// Distance between two colours (sum of channel differences).
   double apart(Color a, Color b) =>
@@ -613,35 +586,26 @@ void main() {
     await _frames(tester, 3);
   });
 
-  testWidgets('the Next that flies from the mini player keeps its colour', (
+  testWidgets('Next goes through the page colour on the way to the strip', (
     tester,
   ) async {
-    final source = FlightSource();
-    addTearDown(source.dispose);
-    await pumpWithPlayer(
-      tester,
-      Builder(
-        builder: (context) => Align(
-          alignment: Alignment.bottomCenter,
-          child: MiniPlayer(
-            flight: source,
-            onOpen: () {},
-            onOpenQueue: () => showQueueSheet(context, from: source),
-          ),
-        ),
-      ),
-      size: const Size(390, 844),
-    );
+    await pumpPlayerPanel(tester);
     final scheme = Theme.of(tester.element(find.byType(MiniPlayer)))
         .colorScheme;
-    final g = await tester.startGesture(tester.getCenter(find.text('T0')));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
     await tester.pump(const Duration(milliseconds: 600));
     await g.up();
     await tester.pump();
     final colours = await nextColours(tester, 40);
     expect(colours, isNotEmpty);
-    for (final c in colours) {
-      expect(c, scheme.onSurfaceVariant);
+    expect(colours.last, scheme.onSurfaceVariant);
+    final span = apart(scheme.onSurface, scheme.onSurfaceVariant);
+    expect(apart(colours.first, scheme.onSurfaceVariant), lessThan(span * .4));
+    expect(colours.any((c) => apart(c, scheme.onSurface) < span * .4), isTrue);
+    for (var i = 1; i < colours.length; i++) {
+      expect(apart(colours[i], colours[i - 1]), lessThan(span * .5));
     }
     await _frames(tester, 6);
   });
