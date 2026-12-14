@@ -1944,5 +1944,7 @@ and on platforms without system volume.
 Zero or mute pauses without a fade. `PlayerController` holds the entry and pause time, exposed as
 `TransportView.silenceHeld`. Raising the volume on the same output can resume within
 `playback.resume_after_silence_min` (default 5, 0 never, −1 always). A change of output ends the wait.
-Switching to a silent speaker pauses without a hold. On Android, `mayResume` requires a resumed or
-inactive app while `backgroundResumeFor` is zero. An audible first reading on return clears the hold.
+Switching to a silent speaker pauses without a hold. The resume also runs while the app is hidden:
+on Android the media service stays in the foreground during any pause (`androidStopForegroundOnPause:
+false`), because Android 12+ refuses to start it again from the background (spike V0). An audible
+first reading that arrives with a return to the screen clears the hold (raised while frozen).

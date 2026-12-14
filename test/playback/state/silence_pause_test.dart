@@ -7,7 +7,6 @@ import 'package:kanaru/src/playback/domain/play_intent.dart';
 import 'package:kanaru/src/playback/domain/playback_settings.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/state/silence_pause.dart';
-import 'package:logging/logging.dart';
 
 import '../../support/fake_system_audio.dart';
 import '../support/controller_harness.dart';
@@ -48,7 +47,7 @@ void main() {
   late FakeSystemAudio audio;
   late SilencePause pause;
   late TransportView view;
-  late bool enabled, own, allowed;
+  late bool enabled, own;
   late Duration? limit;
   late List<_OneShot> timers;
   late int now;
@@ -70,7 +69,6 @@ void main() {
     settleMs = settle;
     enabled = on;
     own = ownMode;
-    allowed = true;
     limit = const Duration(minutes: 5);
     audio = FakeSystemAudio(output: output, index: level, available: available);
     h = await Harness.create(
@@ -90,7 +88,6 @@ void main() {
       systemAudio: audio,
       enabled: () => enabled,
       ownCounts: () => own || !available,
-      mayResume: () => allowed,
       limit: () => limit,
       settle: Duration(milliseconds: settle),
       timer: (delay, callback) {
@@ -473,22 +470,12 @@ void main() {
   group('lifecycle and limits', () {
     setUp(make);
 
-    test('H3: hidden raise drops the hold without play or focus', () async {
-      expect(backgroundResumeFor, Duration.zero);
+    test('hidden: a raise resumes (the service stays foreground)', () async {
       await hold();
-      final requests = h.focus.activations;
-      final logs = <String>[];
-      final sub = Logger.root.onRecord
-          .where((r) => r.loggerName == 'SilencePause')
-          .listen((r) => logs.add(r.message));
-      addTearDown(sub.cancel);
-      allowed = false;
       pause.appShown(false);
       await level(10);
-      staysPaused();
-      expect(h.focus.activations, requests);
-      expect(h.engine.commands, isEmpty);
-      expect(logs.single, isNot(contains(_buds.name!)));
+      expect(view.intent, PlayIntent.playing);
+      expect(h.engine.commands, contains('play'));
     });
 
     test('H3: visible throughout resumes', () async {

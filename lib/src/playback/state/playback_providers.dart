@@ -98,33 +98,19 @@ void _watchSilence(Ref ref, PlayerController controller) {
   final audio = ref.read(systemAudioProvider);
   bool shown(AppLifecycleState? state) =>
       state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
-  DateTime? hiddenSince;
-  bool mayResume() {
-    if (!Platform.isAndroid || shown(WidgetsBinding.instance.lifecycleState)) {
-      return true;
-    }
-    final since = hiddenSince;
-    if (since == null) return false;
-    final elapsed = DateTime.now().difference(since);
-    return !elapsed.isNegative && elapsed < backgroundResumeFor;
-  }
-
   final pause = SilencePause(
     controller: controller,
     systemAudio: audio,
     enabled: () => ref.read(pauseAtSilenceProvider),
     limit: () => silenceResumeLimit(ref.read(resumeAfterSilenceMinProvider)),
     ownCounts: () => !audio.available || ref.read(ownVolumeSettingProvider),
-    mayResume: mayResume,
   );
   ref.listen(pauseAtSilenceProvider, (_, _) => pause.settingsChanged());
   ref.listen(resumeAfterSilenceMinProvider, (_, _) => pause.settingsChanged());
   ref.listen(ownVolumeSettingProvider, (_, _) => pause.settingsChanged());
 
   void onStateChange(AppLifecycleState? state) {
-    final visible = shown(state);
-    hiddenSince = visible ? null : hiddenSince ?? DateTime.now();
-    pause.appShown(visible);
+    pause.appShown(shown(state));
   }
 
   // Only Android has system events that may arrive after the app was

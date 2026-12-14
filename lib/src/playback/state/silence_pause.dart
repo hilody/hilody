@@ -8,9 +8,6 @@ import '../domain/playback_views.dart';
 import '../domain/silence_rule.dart';
 import 'player_controller.dart';
 
-/// Android may only resume in the foreground until background starts are safe.
-const backgroundResumeFor = Duration.zero;
-
 final _log = Logger('SilencePause');
 
 /// Listens outside the command chain. System level and output can arrive in
@@ -23,7 +20,6 @@ class SilencePause {
     required this.enabled,
     required this.limit,
     required this.ownCounts,
-    required this.mayResume,
     this.settle = const Duration(milliseconds: 600),
     this.timer = Timer.new,
   }) {
@@ -36,7 +32,6 @@ class SilencePause {
   final bool Function() enabled;
   final Duration? Function() limit;
   final bool Function() ownCounts;
-  final bool Function() mayResume;
   final Duration settle;
   final Timer Function(Duration, void Function()) timer;
 
@@ -128,12 +123,9 @@ class SilencePause {
       case SilenceAction.resume:
         if (!_waiting) return;
         _sent = false;
-        if (mayResume()) {
-          unawaited(controller.resumeFromSilence(limit()));
-        } else {
-          _drop();
-          _log.info('Skipped automatic resume while hidden');
-        }
+        // Safe while hidden too: the media service stays in the foreground
+        // during a pause (media_controls_provider.dart).
+        unawaited(controller.resumeFromSilence(limit()));
       case SilenceAction.endWait:
         _drop();
       case SilenceAction.nothing:
