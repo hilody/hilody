@@ -1,0 +1,88 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+void main() {
+  group('KPanelGeometry', () {
+    test('interpolates rect, radius and veil with a collapsed card', () {
+      const window = Size(393, 873);
+      const card = Rect.fromLTWH(12, 720, 369, 64);
+      final geometry = KPanelGeometry(
+        window: window,
+        collapsed: card,
+        radiusOpen: 0,
+        radiusCollapsed: KRadius.floating.topLeft.x,
+      );
+
+      expect(geometry.rectAt(0), card);
+      // Side margins and corner radius stay unchanged until cardEdgeCollapseStart.
+      expect(geometry.rectAt(0.5).left, card.left);
+      expect(geometry.rectAt(0.5).right, card.right);
+      expect(geometry.rectAt(0.5).top, closeTo(card.top / 2, 1e-6));
+      expect(geometry.rectAt(0.85).left, card.left);
+      expect(geometry.rectAt(0.85).right, card.right);
+      expect(geometry.rectAt(1), Offset.zero & window);
+
+      expect(geometry.radiusAt(0), KRadius.floating.topLeft.x);
+      expect(geometry.radiusAt(0.85), KRadius.floating.topLeft.x);
+      expect(
+        geometry.radiusAt(0.95),
+        closeTo(KRadius.floating.topLeft.x / 2, 1e-6),
+      );
+      expect(geometry.radiusAt(1), 0);
+
+      expect(geometry.veilAlphaAt(0), 1);
+      expect(
+        geometry.veilAlphaAt(KPanelFeel.pageFadedInAt / 2),
+        closeTo(0.5, 1e-6),
+      );
+      expect(geometry.veilAlphaAt(KPanelFeel.pageFadedInAt), 0);
+      expect(geometry.veilAlphaAt(1), 0);
+
+      expect(geometry.dpPerStep(0), card.top);
+    });
+
+    test(
+      'falls back to a zero-height strip at the bottom when no card exists',
+      () {
+        const window = Size(393, 873);
+        final geometry = KPanelGeometry(
+          window: window,
+          radiusOpen: 0,
+          radiusCollapsed: KRadius.floating.topLeft.x,
+        );
+
+        const expectedClosed = Rect.fromLTWH(0, 873, 393, 0);
+        expect(geometry.rectAt(0), expectedClosed);
+        expect(
+          geometry.rectAt(0.5),
+          Rect.lerp(expectedClosed, Offset.zero & window, 0.5),
+        );
+        expect(geometry.rectAt(1), Offset.zero & window);
+        expect(geometry.dpPerStep(0), window.height);
+      },
+    );
+
+    test('handles compact (360x640) and wide mobile (1199) windows', () {
+      for (final window in const [Size(360, 640), Size(1199, 800)]) {
+        final card = Rect.fromLTWH(
+          16,
+          window.height - 140,
+          window.width - 32,
+          64,
+        );
+        final geometry = KPanelGeometry(
+          window: window,
+          collapsed: card,
+          radiusOpen: 0,
+          radiusCollapsed: KRadius.floating.topLeft.x,
+        );
+
+        expect(geometry.rectAt(0), card);
+        expect(geometry.rectAt(1), Offset.zero & window);
+        expect(geometry.dpPerStep(0), card.top);
+      }
+    });
+  });
+}

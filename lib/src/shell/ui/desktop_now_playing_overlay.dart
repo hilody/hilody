@@ -39,7 +39,7 @@ class _DesktopNowPlayingOverlayState
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: nowPlayingSlideDuration,
-  )..addStatusListener(_onStatus);
+  );
   late final Animation<Offset> _slide = Tween(
     begin: const Offset(0, 1),
     end: Offset.zero,
@@ -61,6 +61,7 @@ class _DesktopNowPlayingOverlayState
       // frame.
       WidgetsBinding.instance.addPostFrameCallback((_) => _cover());
     }
+    _controller.addStatusListener(_onStatus);
   }
 
   /// Marks the region as covered, if the screen is still fully up.

@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/ui/selection/selection_panel.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
@@ -14,22 +13,15 @@ import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/controller_harness.dart' show ctx;
 import '../../../playback/support/ui_host.dart';
+import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/song_menu_pump.dart' show menuLoads;
-
-final _routes = <RouteBase>[
-  GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
-];
 
 Future<void> _frames(WidgetTester tester, [int n = 8]) async {
   for (var i = 0; i < n; i++) {
@@ -45,10 +37,9 @@ Future<UiHost> _openFromNowPlaying(
   bool withArtist = false,
   List<Override> overrides = const [],
 }) async {
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Text('home'),
-    routes: _routes,
+    shellBody: const Text('home'),
     size: size,
     textScale: textScale,
     overrides: [
@@ -67,10 +58,7 @@ Future<UiHost> _openFromNowPlaying(
         ),
     ],
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
-  await _frames(tester, 5);
-  await settleIo(tester);
+  await openNowPlaying(tester);
   await tester.ensureVisible(byQueueTile());
   await tester.pump();
   await tester.tap(byQueueTile());
@@ -259,16 +247,12 @@ void main() {
   });
 
   testWidgets('mid-flight the cover is between its two places', (tester) async {
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
-      routes: _routes,
+      shellBody: const Text('home'),
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
-    await tester.pump();
-    await _frames(tester, 5);
-    await settleIo(tester);
+    await openNowPlaying(tester);
     final big = tester.getRect(
       find
           .descendant(
@@ -302,7 +286,7 @@ void main() {
     expect(find.byType(MobileNowPlaying), findsNothing);
     expect(
       host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
-      '/',
+      '/shell',
     );
     await tester.pump(const Duration(seconds: 1));
   });
@@ -408,7 +392,6 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
-      routes: _routes,
       size: const Size(390, 844),
       play: false,
     );
@@ -443,10 +426,9 @@ void main() {
   testWidgets('removing the only entry closes the sheet and the page', (
     tester,
   ) async {
-    final host = await pumpWithPlayer(
+    final host = await pumpPlayerPanel(
       tester,
-      const Text('home'),
-      routes: _routes,
+      shellBody: const Text('home'),
       size: const Size(390, 844),
       play: false,
     );
@@ -454,10 +436,9 @@ void main() {
       tester,
       () => host.h.c.playTracks([host.h.tracks.first], context: ctx),
     );
-    host.router!.push('/now-playing');
     await tester.pump();
-    await _frames(tester, 5);
     await settleIo(tester);
+    await openNowPlaying(tester);
     await tester.ensureVisible(byQueueTile());
     await tester.pump();
     await tester.tap(byQueueTile());
@@ -472,7 +453,7 @@ void main() {
     expect(find.byType(MobileNowPlaying), findsNothing);
     expect(
       host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
-      '/',
+      '/shell',
     );
     await tester.pump(const Duration(seconds: 1));
   });
@@ -483,7 +464,6 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
-      routes: _routes,
       size: const Size(390, 844),
     );
     // A source whose keys are mounted nowhere.
@@ -571,16 +551,12 @@ void main() {
 
   testWidgets('the Next that flies from Now Playing blends from onSurface to '
       'the strip colour, in no single step', (tester) async {
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
-      routes: _routes,
+      shellBody: const Text('home'),
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
-    await tester.pump();
-    await _frames(tester, 5);
-    await settleIo(tester);
+    await openNowPlaying(tester);
     final scheme = Theme.of(tester.element(find.byType(MobileNowPlaying)))
         .colorScheme;
     await tester.ensureVisible(byQueueTile());
@@ -656,16 +632,12 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
-      routes: _routes,
+      shellBody: const Text('home'),
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
-    await tester.pump();
-    await _frames(tester, 5);
-    await settleIo(tester);
+    await openNowPlaying(tester);
     await tester.ensureVisible(byQueueTile());
     await tester.pump();
     await tester.tap(byQueueTile());

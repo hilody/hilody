@@ -4,8 +4,6 @@ import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
@@ -26,6 +24,7 @@ import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
+import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:kanaru/src/playback/ui/playback_time_label.dart';
@@ -36,7 +35,6 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -44,6 +42,7 @@ import 'package:kanaru_ui/src/widgets/k_marquee_text_loop.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../playback/support/ui_host.dart';
+import '../../../shell/support/player_panel_harness.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../support/async_settle.dart';
 import '../support/lyrics_block.dart';
@@ -58,17 +57,13 @@ const _lowWindow = Size(360, 640);
 
 final _routes = <RouteBase>[
   GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
-  GoRoute(
     path: '/library/albums/:key',
     builder: (context, state) =>
         Center(child: Text('album:${state.pathParameters['key']}')),
   ),
 ];
 
-/// A host whose home page is a stand-in, with Now Playing pushed on top.
+/// A host whose home page is a stand-in, with Now Playing opened in the panel.
 Future<UiHost> _open(
   WidgetTester tester, {
   Size? size,
@@ -76,22 +71,21 @@ Future<UiHost> _open(
   List<Override> overrides = const [],
   bool settle = true,
 }) async {
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Center(child: Text('home page')),
+    shellBody: const Center(child: Text('home page')),
     overrides: overrides,
-    routes: _routes,
+    shellRoutes: _routes,
     size: size ?? const Size(390, 844),
     textScale: textScale,
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
   if (!settle) {
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     return host;
   }
-  await tester.pump(const Duration(milliseconds: 400));
-  await settleIo(tester);
+  await openNowPlaying(tester);
   return host;
 }
 
@@ -415,7 +409,7 @@ void main() {
       expect(_seeks(host), isEmpty);
       expect(scrolled(tester), 0);
       expect(find.byType(MobileNowPlaying), findsOneWidget);
-      expect(_location(host), '/now-playing');
+      expect(panelState(tester).stage, 1);
 
       // The same drag without going up seeks once.
       final again = await tester.startGesture(
@@ -495,52 +489,94 @@ void main() {
   });
 
   for (final (mode, size) in _modes) {
-    testWidgets('the header scrolls with the $mode and a drag back to the top '
-        'does not close the page', (tester) async {
-      final host = await _open(tester, size: size);
-      await tester.pumpAndSettle();
-      final header = find.byType(NowPlayingHeader);
-      final page = Scrollable.of(tester.element(header)).position;
-      final start = tester.getRect(header);
-      final cover = tester.getRect(find.byType(NowPlayingCoverBox));
-      expect(page.pixels, 0);
-      page.jumpTo(20);
-      await tester.pump();
-      expect(tester.getRect(header), start.translate(0, -20));
-      expect(
-        tester.getRect(find.byType(NowPlayingCoverBox)),
-        cover.translate(0, -20),
-      );
+    testWidgets(
+      'the header scrolls with the $mode and a drag from a scrolled page goes '
+      'on into the panel at the top',
+      (tester) async {
+        await pumpPlayerPanel(tester, size: size);
+        await openNowPlaying(tester);
+        final header = find.byType(NowPlayingHeader);
+        final page = Scrollable.of(tester.element(header)).position;
+        final start = tester.getRect(header);
+        final cover = tester.getRect(find.byType(NowPlayingCoverBox));
+        expect(page.pixels, 0);
+        page.jumpTo(20);
+        await tester.pump();
+        expect(tester.getRect(header), start.translate(0, -20));
+        expect(
+          tester.getRect(find.byType(NowPlayingCoverBox)),
+          cover.translate(0, -20),
+        );
 
-      await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
-      await tester.pumpAndSettle();
-      expect(page.pixels, greaterThan(20));
-      expect(tester.getRect(header), start.translate(0, -page.pixels));
-      page.jumpTo(20);
-      await tester.pump();
+        await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+        await tester.pumpAndSettle();
+        expect(page.pixels, greaterThan(20));
+        expect(
+          tester.getRect(header).top,
+          closeTo(start.top - page.pixels, 1e-4),
+        );
+        page.jumpTo(20);
+        await tester.pump();
 
-      // Start on the visible part of the header. Even a long downward
-      // swipe belongs to the page until the finger is lifted.
-      await tester.dragFrom(_headerCentre(tester), const Offset(0, 180));
-      await tester.pumpAndSettle();
-      expect(find.byType(MobileNowPlaying), findsOneWidget);
-      expect(page.pixels, 0);
-      expect(tester.getRect(header), start);
-      await tester.tap(byIconButton('Minimise'));
-      await tester.pumpAndSettle();
-      expect(find.byType(MobileNowPlaying), findsNothing);
-      expect(_location(host), '/');
-      await tester.pump(const Duration(seconds: 1));
-    });
+        // Finger down 20 + commitDistance - 1: scrolls to top, pulls short of
+        // commitDistance, returns to open with pixels at 0.
+        final shortDrag = await tester.startGesture(_headerCentre(tester));
+        final shortTotal = 20 + KPanelFeel.commitDistance - 1;
+        for (var i = 1; i <= 6; i++) {
+          await shortDrag.moveBy(
+            Offset(0, shortTotal / 6),
+            timeStamp: Duration(milliseconds: i * 100),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await shortDrag.up(timeStamp: const Duration(milliseconds: 650));
+        await settlePanel(tester);
+        expect(find.byType(MobileNowPlaying), findsOneWidget);
+        expect(page.pixels, 0);
+
+        // Finger down 20 + commitDistance + 1 from offset 20: closes the panel.
+        page.jumpTo(20);
+        await tester.pump();
+        final closeDrag = await tester.startGesture(_headerCentre(tester));
+        final closeTotal = 20 + KPanelFeel.commitDistance + 1;
+        for (var i = 1; i <= 6; i++) {
+          await closeDrag.moveBy(
+            Offset(0, closeTotal / 6),
+            timeStamp: Duration(milliseconds: i * 100),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await closeDrag.up(timeStamp: const Duration(milliseconds: 650));
+        await settlePanel(tester);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+      },
+    );
   }
+
+  testWidgets('at the top a swipe up on the header scrolls the page', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await openNowPlaying(tester);
+    final header = find.byType(NowPlayingHeader);
+    final page = Scrollable.of(tester.element(header)).position;
+    expect(page.pixels, 0);
+    expect(page.maxScrollExtent, greaterThan(0));
+
+    await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(page.pixels, greaterThan(0));
+    expect(panelState(tester).stage, 1);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+  });
 
   testWidgets('the chevron closes the page', (tester) async {
     final host = await _open(tester);
     await tester.tap(byIconButton('Minimise'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
+    expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -548,9 +584,9 @@ void main() {
     final host = await _open(tester);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
+    expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -558,41 +594,62 @@ void main() {
     testWidgets('a header pull closes while settling at offset $offset', (
       tester,
     ) async {
-      final host = await _open(tester);
-      await tester.pumpAndSettle();
+      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await openNowPlaying(tester);
       final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
           .position;
       page.jumpTo(offset);
       // Touch before the next frame of the bounce.
       expect(page.pixels, offset);
-      await tester.dragFrom(_headerCentre(tester), const Offset(0, 150));
-      await tester.pumpAndSettle();
+      final g = await tester.startGesture(_headerCentre(tester));
+      for (var i = 1; i <= 6; i++) {
+        await g.moveBy(
+          Offset(0, (KPanelFeel.commitDistance + 50) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
       expect(find.byType(MobileNowPlaying), findsNothing);
-      expect(_location(host), '/');
-      await tester.pump(const Duration(seconds: 1));
     }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   }
 
-  testWidgets('a 121 px pull on the header closes, 119 px returns', (
-    tester,
-  ) async {
-    final host = await _open(tester);
-    await tester.dragFrom(_headerCentre(tester), const Offset(0, 119));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.byType(NowPlayingHeader)).dy,
-      closeTo(0, 0.5),
-    );
-    await tester.dragFrom(_headerCentre(tester), const Offset(0, 121));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
-    await tester.pump(const Duration(seconds: 1));
-  });
+  testWidgets(
+    'a pull past commitDistance on the header closes, short returns',
+    (tester) async {
+      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await openNowPlaying(tester);
+
+      final short = await tester.startGesture(_headerCentre(tester));
+      for (var i = 1; i <= 6; i++) {
+        await short.moveBy(
+          Offset(0, (KPanelFeel.commitDistance - 1) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await short.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(NowPlayingHeader)).dy,
+        closeTo(0, 0.5),
+      );
+
+      final commit = await tester.startGesture(_headerCentre(tester));
+      for (var i = 1; i <= 6; i++) {
+        await commit.moveBy(
+          Offset(0, (KPanelFeel.commitDistance + 1) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await commit.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+    },
+  );
 
   for (final (width, height, line) in [
     (360.0, 900.0, true),
@@ -1005,81 +1062,86 @@ void main() {
       },
     );
 
-    testWidgets('the album hides and stops scrolling while the text flies', (
-      tester,
-    ) async {
-      final info = _SwitchableInfo()..shape = _full;
-      await _open(tester, overrides: [info.override]);
-      await tester.pump(const Duration(milliseconds: 500));
-      final flight = tester
-          .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-          .flight;
-      double albumOpacity() => tester
-          .widget<Opacity>(
-            find
-                .ancestor(
-                  of: _labelOf('A' * 200),
-                  matching: find.byType(Opacity),
-                )
-                .first,
-          )
-          .opacity;
-      expect(albumOpacity(), 1);
-      expect(_loopActive(tester, 'A' * 200), isTrue);
-      flight.hidden.value = true;
-      await tester.pump();
-      expect(albumOpacity(), 0);
-      expect(_loopActive(tester, 'A' * 200), isFalse);
-      flight.hidden.value = false;
-      await tester.pump();
-      expect(albumOpacity(), 1);
-      expect(_loopActive(tester, 'A' * 200), isTrue);
-    });
+    testWidgets(
+      'the album stays visible and stops scrolling while the text flies',
+      (tester) async {
+        final info = _SwitchableInfo()..shape = _full;
+        await _open(tester, overrides: [info.override]);
+        await tester.pump(const Duration(milliseconds: 500));
+        final flight = tester
+            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+            .flight;
+        final albumText = find.text('A' * 200).first;
+        expect(_loopActive(tester, 'A' * 200), isTrue);
+        expect(_effectiveOpacityOf(tester, albumText), 1.0);
+        flight.hide();
+        await tester.pump();
+        expect(_loopActive(tester, 'A' * 200), isFalse);
+        expect(_effectiveOpacityOf(tester, albumText), 1.0);
+        flight.show();
+        await tester.pump();
+        expect(_loopActive(tester, 'A' * 200), isTrue);
+        expect(_effectiveOpacityOf(tester, albumText), 1.0);
+      },
+    );
   });
 
-  testWidgets('the heart hides while the queue flies the text, then shows', (
-    tester,
-  ) async {
-    await _open(tester);
-    double heartOpacity() => tester
-        .widget<Opacity>(
-          find
-              .ancestor(
-                of: find.descendant(
-                  of: find.byType(MobileNowPlaying),
-                  matching: find.byType(FavoriteButton),
-                ),
-                matching: find.byType(Opacity),
-              )
-              .first,
-        )
-        .opacity;
-    expect(heartOpacity(), 1);
-    final row = find.byType(NowPlayingButtonRow);
-    await tester.ensureVisible(row);
-    await tester.pump();
-    await tester.tap(
-      find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(
-      tester
-          .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-          .flight
-          .hidden
-          .value,
-      isTrue,
-    );
-    expect(heartOpacity(), 0);
-    await tester.binding.handlePopRoute();
-    // The sheet flies the pieces home, then its route is disposed.
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
-    expect(heartOpacity(), 1);
-  });
+  testWidgets(
+    'the heart stays painted with page opacity while the queue flies the text',
+    (tester) async {
+      await _open(tester);
+      final heart = find.descendant(
+        of: find.byType(MobileNowPlaying),
+        matching: find.byType(FavoriteButton),
+      );
+      final titleText = find.descendant(
+        of: find.byType(MobileNowPlaying),
+        matching: find.text('T0'),
+      );
+      expect(heart, findsOneWidget);
+      expect(
+        find.ancestor(of: heart, matching: find.byType(FlightPieceHost)),
+        findsNothing,
+      );
+      final alphaBefore = _effectiveOpacityOf(tester, heart);
+      expect(alphaBefore, 1.0);
+      expect(_effectiveOpacityOf(tester, titleText), 1.0);
+
+      final row = find.byType(NowPlayingButtonRow);
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(
+        find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        tester
+            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+            .flight
+            .hidden
+            .value,
+        isTrue,
+      );
+      // Flying title text is hidden by flight.hidden; the heart keeps its
+      // real pre-flight alpha throughout.
+      expect(_effectiveOpacityOf(tester, titleText), 0.0);
+      final alphaDuring = _effectiveOpacityOf(tester, heart);
+      expect(alphaDuring, alphaBefore);
+
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_effectiveOpacityOf(tester, heart), alphaBefore);
+
+      await tester.binding.handlePopRoute();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      final alphaAfter = _effectiveOpacityOf(tester, heart);
+      expect(alphaAfter, alphaBefore);
+      expect(_effectiveOpacityOf(tester, titleText), 1.0);
+    },
+  );
 
   testWidgets('title is 22 bold with the heart on the right', (tester) async {
     await _open(tester);
@@ -1273,9 +1335,9 @@ void main() {
     final ids = {for (final i in host.h.c.queueState.items) i.entryId};
     await host.run(tester, () async => host.h.c.remove(ids));
     await settleIo(tester);
-    await tester.pump(const Duration(milliseconds: 500));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(_location(host), '/');
+    expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -1557,12 +1619,21 @@ void main() {
 
   group('pulled past an edge on iOS while the song goes on', () {
     // Use a short window by default so the card can be pulled past either edge.
+    // Pumps MobileNowPlaying directly (standard ScrollController) to verify
+    // iOS BouncingScrollPhysics does not jump during playback updates.
     Future<UiHost> open(
       WidgetTester tester,
       int startMs, {
       Size size = _lowWindow,
     }) async {
-      final host = await _open(tester, size: size, overrides: [syncedLyrics]);
+      final flight = FlightSource();
+      addTearDown(flight.dispose);
+      final host = await pumpWithPlayer(
+        tester,
+        MobileNowPlaying(onClose: () {}, flight: flight),
+        size: size,
+        overrides: [syncedLyrics],
+      );
       await _loadDuration(tester, host);
       await host.run(
         tester,
@@ -1709,7 +1780,6 @@ void main() {
   group('the format line', () {
     // What the song info page reads besides the database.
     List<Override> infoOverrides() => [
-      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
       fileManagerProvider.overrideWithValue(FakeFileManager()),
     ];
 
@@ -1841,7 +1911,6 @@ void main() {
 
   group('the title block opens song info', () {
     List<Override> infoOverrides() => [
-      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
       fileManagerProvider.overrideWithValue(FakeFileManager()),
     ];
 
@@ -2026,4 +2095,27 @@ void main() {
       },
     );
   });
+}
+
+/// Product of every [Opacity], [AnimatedOpacity] and [FadeTransition] ancestor
+/// of [target] inside [MobileNowPlaying].
+double _effectiveOpacityOf(WidgetTester tester, Finder target) {
+  final root = tester.element(find.byType(MobileNowPlaying));
+  var opacity = 1.0;
+  tester.element(target).visitAncestorElements((e) {
+    if (e == root) return false;
+    final w = e.widget;
+    final fadeOpacity = KPanelFade.opacityOfRenderObject(e.renderObject);
+    if (fadeOpacity != null) {
+      opacity *= fadeOpacity;
+    } else if (w is Opacity) {
+      opacity *= w.opacity;
+    } else if (w is AnimatedOpacity) {
+      opacity *= w.opacity;
+    } else if (w is FadeTransition) {
+      opacity *= w.opacity.value;
+    }
+    return true;
+  });
+  return opacity;
 }

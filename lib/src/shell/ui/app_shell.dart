@@ -9,8 +9,8 @@ import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
-import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/app_cover_seed.dart';
+import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 import '../../playback/state/playing_cover_colors.dart';
@@ -37,11 +37,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   ProviderSubscription<PlayingCoverColors>? _coverColors;
   final _notices = GlobalKey<PlaybackNoticeListenerState>();
 
-  /// A hand-over of Now Playing from the desktop panel to the mobile page is
-  /// under way (set once per width change, cleared after the frame).
-  bool _handingOver = false;
-
-  /// The same for the chat, between the right panel and the `/chat` page.
+  /// A hand-over of the chat between the right panel and the `/chat` page.
   bool _handingOverChat = false;
 
   /// Layout of the previous build, to tell a window that just turned narrow
@@ -90,12 +86,17 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   /// Tells the chat which page it covers (desktop: the page beside the
-  /// panel, live; phone: the last page before `/chat` was pushed), so it can
-  /// offer that page's chip. After the current work: a route change can
-  /// arrive while the tree builds.
-  void _syncChatPageLocation() {
+  /// panel, live; phone: `nowPlayingPath` while the player panel is open, else
+  /// the last page before `/chat` was pushed), so it can offer that page's
+  /// chip. After the current work: a route change can arrive while the tree
+  /// builds.
+  void _syncChatPageLocation({bool? mobile}) {
     final router = _router;
-    final location = router == null ? null : pageUnderChat(router);
+    if (router == null) return;
+    final isMobile =
+        mobile ?? (mounted && FormFactor.of(context) == FormFactor.mobile);
+    final panelOpen = isMobile && ref.read(nowPlayingPanelProvider).open;
+    final location = panelOpen ? nowPlayingPath : pageUnderChat(router);
     if (location == null) return;
     scheduleMicrotask(() {
       if (mounted) ref.read(chatPageLocationProvider.notifier).set(location);
@@ -119,21 +120,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     _coverColors?.close();
     _history?.dispose();
     super.dispose();
-  }
-
-  /// The window turned narrow while the desktop Now Playing was open: the
-  /// mobile page takes over. Once per change, after the frame.
-  void _handOverToMobile() {
-    if (_handingOver) return;
-    _handingOver = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _handingOver = false;
-      if (!mounted) return;
-      final panel = ref.read(nowPlayingPanelProvider);
-      if (!panel.open || FormFactor.of(context) != FormFactor.mobile) return;
-      ref.read(nowPlayingPanelProvider.notifier).close();
-      GoRouter.of(context).push(nowPlayingPath);
-    });
   }
 
   /// The window turned narrow with the chat in the right panel: the page
@@ -160,14 +146,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       _handingOverChat = false;
       if (!mounted || FormFactor.of(context) != FormFactor.desktop) return;
       final router = GoRouter.of(context);
-      // A page below that left on its own (Now Playing) may have taken the
-      // chat page with it; the panel still takes over.
-      if (chatPageOnTop(router)) {
-        if (router.canPop()) {
-          router.pop();
-        } else {
-          router.go('/');
-        }
+      if (!chatPageOnTop(router)) return;
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/');
       }
       ref.read(rightPanelProvider.notifier).show(RightPanelKind.chat);
     });
@@ -205,16 +188,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final registry = ref.watch(extensionRegistryProvider);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
+    final formFactorChanged = _wasMobile != null && _wasMobile != mobile;
     _syncChatPlace(mobile);
-    // Opened while the window is narrow, or the window just turned narrow
-    // with the panel open (this build runs on the width change). A listener
-    // plus a read, so the shell does not rebuild on every open and close.
-    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, open) {
-      if (open && FormFactor.of(context) == FormFactor.mobile) {
-        _handOverToMobile();
-      }
+    if (formFactorChanged) _syncChatPageLocation(mobile: mobile);
+    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, _) {
+      _syncChatPageLocation(mobile: mobile);
     });
-    if (mobile && ref.read(nowPlayingPanelProvider).open) _handOverToMobile();
     return AiPlayContextLabelSync(
       child: PlaybackNoticeListener(
         key: _notices,

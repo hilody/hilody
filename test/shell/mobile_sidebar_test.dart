@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
@@ -446,6 +447,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('45'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('opening the player panel closes an open sidebar', (
+      tester,
+    ) async {
+      final h = await pumpShort(tester);
+      await _open(tester);
+      expect(h.open, isTrue);
+      h.container.read(nowPlayingPanelProvider.notifier).open();
+      await tester.pumpAndSettle();
+      expect(h.open, isFalse);
+      expect(find.byType(MobileSidebar, skipOffstage: false), findsNothing);
     });
   });
 }

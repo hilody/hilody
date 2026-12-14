@@ -1,40 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
-import '../../../support/async_settle.dart';
+import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/icon_button_finders.dart';
 
-final _routes = <RouteBase>[
-  GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
-];
-
 Future<UiHost> _open(WidgetTester tester, {double textScale = 1}) async {
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Center(child: Text('home page')),
+    shellBody: const Center(child: Text('home page')),
     overrides: [
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
       ...sleepEstimates(),
     ],
-    routes: _routes,
     size: const Size(390, 844),
     textScale: textScale,
   );
-  host.router!.push('/now-playing');
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await settleIo(tester);
+  await openNowPlaying(tester);
   return host;
 }
 
@@ -136,18 +123,21 @@ void main() {
   });
 
   testWidgets('a pull that starts at 25 % width closes', (tester) async {
-    final host = await _open(tester);
+    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await openNowPlaying(tester);
     final top = tester.getTopLeft(find.byType(NowPlayingHeader));
     final start = Offset(390 * 0.25, top.dy + nowPlayingHeaderHeight / 2);
-    await tester.dragFrom(start, const Offset(0, 130));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    final g = await tester.startGesture(start);
+    for (var i = 1; i <= 6; i++) {
+      await g.moveBy(
+        Offset(0, (KPanelFeel.commitDistance + 30) / 6),
+        timeStamp: Duration(milliseconds: i * 100),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up(timeStamp: const Duration(milliseconds: 650));
+    await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
-    expect(
-      host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
-      '/',
-    );
-    await tester.pump(const Duration(seconds: 1));
   });
 
   for (final scale in [1.0, 2.0]) {

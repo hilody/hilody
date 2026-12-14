@@ -3,8 +3,6 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
 import 'package:kanaru/src/library/ui/info/song_info_view.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:kanaru/src/library/ui/menus/song_lyrics_entry.dart';
@@ -19,7 +17,6 @@ import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_song_menu.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,15 +25,12 @@ import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../library/ui/info/song_info_harness.dart' show link;
+import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
 
 final _routes = <RouteBase>[
-  GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
   GoRoute(
     path: '/library/albums/:id',
     builder: (context, state) => const Scaffold(body: Text('album page')),
@@ -57,14 +51,13 @@ Future<UiHost> _pump(
   bool inLibrary = true,
   bool loadFails = false,
 }) async {
-  final host = await pumpWithPlayer(
+  final host = await pumpPlayerPanel(
     tester,
-    const Text('home'),
-    routes: _routes,
+    shellBody: const Text('home'),
+    shellRoutes: _routes,
     size: size,
     play: false,
     overrides: [
-      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
       ...sleepEstimates(),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
@@ -93,10 +86,9 @@ Future<UiHost> _pump(
     }
     await host.h.play();
   });
-  host.router!.push('/now-playing');
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
   await settleIo(tester);
+  await openNowPlaying(tester);
   if (open) {
     await _openMenu(
       tester,
@@ -171,7 +163,9 @@ void main() {
     page.jumpTo(page.maxScrollExtent);
     await tester.pump();
     expect(more.hitTestable(), findsNothing);
-    await tester.dragFrom(const Offset(180, 300), const Offset(0, 180));
+    // Scroll back to the top without dragging past commitDistance.
+    await tester.dragFrom(const Offset(180, 300), const Offset(0, 90));
+    await settlePanel(tester);
     await tester.pumpAndSettle();
     expect(page.pixels, 0);
     await _openMenu(tester);
@@ -253,7 +247,7 @@ void main() {
 
   testWidgets('sleep timer closes the menu, opens its modal on the root and '
       'leaves Now Playing in place', (tester) async {
-    final host = await _pump(tester);
+    await _pump(tester);
     await tester.tap(find.text('Sleep timer'));
     await tester.pumpAndSettle();
     expect(find.text('Turn off timer'), findsNothing);
@@ -262,7 +256,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Tap an item to start right away.'), findsNothing);
-    expect(_location(host), '/now-playing');
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
 
   testWidgets('the lyrics row opens "Lyrics for this song" of the playing '
@@ -276,20 +270,20 @@ void main() {
     await host.run(tester, host.h.c.next);
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsNothing);
-    expect(_location(host), '/now-playing');
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
   });
 
   testWidgets('the lyrics modal stays open until Back when the song does '
       'not change', (tester) async {
-    final host = await _pump(tester);
+    await _pump(tester);
     await tester.tap(find.text('Lyrics source'));
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsNothing);
-    expect(_location(host), '/now-playing');
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
   });
 
@@ -299,15 +293,11 @@ void main() {
     final host = await _pump(tester);
     await tester.tap(find.text('Go to album'));
     await tester.pump();
+    await settlePanel(tester);
     await tester.pump(const Duration(milliseconds: 600));
     expect(_location(host), LibraryLocations.album(AlbumKey('art one', 'alb')));
     expect(find.text('album page'), findsOneWidget);
-    // Now Playing was closed first (not left under the album).
-    final stack = host.router!.routerDelegate.currentConfiguration.matches;
-    expect([
-      for (final m in stack) m.matchedLocation,
-    ], isNot(contains('/now-playing')));
-    expect(find.byType(NowPlayingPage, skipOffstage: false), findsNothing);
+    expect(find.byType(MobileNowPlaying, skipOffstage: false), findsNothing);
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -322,12 +312,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(link('Alb').first);
     await tester.pump();
+    await settlePanel(tester);
     await tester.pump(const Duration(milliseconds: 600));
     expect(_location(host), LibraryLocations.album(AlbumKey('art one', 'alb')));
-    final stack = host.router!.routerDelegate.currentConfiguration.matches;
-    expect([
-      for (final m in stack) m.matchedLocation,
-    ], isNot(contains('/now-playing')));
+    expect(find.byType(MobileNowPlaying, skipOffstage: false), findsNothing);
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -346,13 +334,13 @@ void main() {
   testWidgets('a song without an album has a dimmed, inert Go to album', (
     tester,
   ) async {
-    final host = await _pump(tester, tagged: false);
+    await _pump(tester, tagged: false);
     final handle = tester.ensureSemantics();
     expect(_enabled(tester, 'Go to album'), isFalse);
     handle.dispose();
     await tester.tap(find.text('Go to album'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(_location(host), '/now-playing');
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
 
   testWidgets('a song that is not in the library shows the toast, no menu', (
@@ -424,14 +412,13 @@ void main() {
     Future<(UiHost, FocusNode)> pumpFocus(WidgetTester tester) async {
       final node = FocusNode(debugLabel: 'more');
       addTearDown(node.dispose);
-      final host = await pumpWithPlayer(
+      final host = await pumpPlayerPanel(
         tester,
-        Focus(focusNode: node, child: const Text('home')),
-        routes: _routes,
+        shellBody: Focus(focusNode: node, child: const Text('home')),
+        shellRoutes: _routes,
         size: const Size(390, 900),
         play: false,
         overrides: [
-          extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
           sleepTimerProvider.overrideWith(FakeSleepTimer.new),
           ...sleepEstimates(),
           songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
@@ -445,20 +432,27 @@ void main() {
         );
         await host.h.play();
       });
-      host.router!.push('/now-playing');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
       await settleIo(tester);
+      await openNowPlaying(tester);
       return (host, node);
     }
 
     testWidgets('a dismissed menu gives focus back to the ⋮ button', (
       tester,
     ) async {
-      final (_, node) = await pumpFocus(tester);
+      await _pump(tester, open: false);
+      final node = Focus.of(
+        tester.element(
+          find.descendant(
+            of: byIconButton('More'),
+            matching: find.byType(Icon),
+          ),
+        ),
+      );
       unawaited(
         openNowPlayingSongMenu(
-          tester.element(find.text('home', skipOffstage: false)),
+          tester.element(find.byType(MobileNowPlaying)),
           returnFocus: node,
         ),
       );
@@ -572,55 +566,56 @@ void main() {
       await menuLoads(tester, until: find.text('Go to album'));
       await tester.tap(find.text('Go to album'));
       await tester.pump();
+      await settlePanel(tester);
       await tester.pump(const Duration(milliseconds: 600));
       expectOnAlbumPage(host);
       await backToHome(tester, host);
       await tester.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('widening with the info open leaves nothing blank behind', (
-      tester,
-    ) async {
-      final host = await pumpWithFormat(tester);
-      await openInfo(tester, host);
-      tester.view.physicalSize = const Size(1300, 900);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump(const Duration(seconds: 2));
-      expect(find.byType(SongInfoView), findsNothing);
-      expect(find.byType(MobileNowPlaying), findsNothing);
-      expect(host.router!.canPop(), isFalse);
-      expect(find.text('home'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pump(const Duration(seconds: 1));
-    });
+    testWidgets(
+      'widening with the info open keeps info usable and nothing blank',
+      (tester) async {
+        final host = await pumpWithFormat(tester);
+        await openInfo(tester, host);
+        tester.view.physicalSize = const Size(1300, 900);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        await settleIo(tester);
+        expect(find.byType(SongInfoView), findsOneWidget);
+        // This host is the mobile shell only: the desktop overlay after
+        // widening is asserted in mobile_player_panel_links_test.
+        expect(find.text('home', skipOffstage: false), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
 
-    testWidgets('an emptied queue with the info open closes both', (
-      tester,
-    ) async {
-      final host = await pumpWithFormat(tester);
-      await openInfo(tester, host);
-      await host.run(tester, host.h.c.clearQueue);
-      await settleIo(tester);
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(SongInfoView), findsNothing);
-      expect(find.byType(MobileNowPlaying), findsNothing);
-      expect(host.router!.canPop(), isFalse);
-      expect(find.text('home'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pump(const Duration(seconds: 1));
-    });
+    testWidgets(
+      'an emptied queue with the info open closes the panel and keeps info usable',
+      (tester) async {
+        final host = await pumpWithFormat(tester);
+        await openInfo(tester, host);
+        await host.run(tester, host.h.c.clearQueue);
+        await settleIo(tester);
+        await settlePanel(tester);
+        expect(find.byType(SongInfoView), findsOneWidget);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
 
-    testWidgets('widening while the page is on its way out keeps the app', (
+    testWidgets('widening while the panel is on its way out keeps the app', (
       tester,
     ) async {
-      final host = await pumpWithFormat(tester);
-      host.router!.pop();
+      await pumpWithFormat(tester);
+      panelState(tester).goTo(0);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       tester.view.physicalSize = const Size(1300, 900);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
+      await settlePanel(tester);
       expect(find.byType(MobileNowPlaying), findsNothing);
       expect(find.text('home'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -18,10 +19,15 @@ import 'transport_buttons.dart';
 
 final _log = Logger('MiniPlayer');
 
-/// Mobile mini player: a 72 dp card, radius [KRadius.floating], with no outer margin; the dock around it
-/// owns every gap and shows it only while a track is current.
+final ValueNotifier<bool> _alwaysVisible = ValueNotifier(false);
+
+/// Mobile mini player: a 72 dp card, radius [KRadius.floating], with no outer
+/// margin; the dock around it owns every gap and shows it only while a track
+/// is current.
 ///
-/// - Tap, Enter or Space: [onOpen]. A swipe up of more than 30 dp: [onOpen].
+/// - Tap, Enter or Space: [onOpen].
+/// - Swipe up: feeds [onPullUp] (the player panel), or calls [onOpen] when no
+///   panel drag is wired.
 /// - Every drag on the card is decided by [MiniCardDragRecognizer]; a drag
 ///   that starts in the seek band is always a seek.
 /// - Long press (500 ms without moving 10 dp): haptic, then [onOpenQueue].
@@ -32,10 +38,13 @@ class MiniPlayer extends ConsumerStatefulWidget {
     required this.onOpen,
     required this.onOpenQueue,
     this.flight,
+    this.onPullUp,
+    this.cardKey,
+    this.verticalKey,
+    this.hidden,
   });
 
   static const double height = 72;
-  static const double swipeDistance = 30;
 
   /// Empty strip after Next that belongs to the card: a tap there opens Now
   /// Playing like the other empty areas.
@@ -44,9 +53,21 @@ class MiniPlayer extends ConsumerStatefulWidget {
   final VoidCallback onOpen;
   final VoidCallback onOpenQueue;
 
-  /// Where the queue sheet flies from and back to; its pieces are hidden
-  /// while the sheet is up.
+  /// Where flights start from and return to; pieces are hidden while flying.
   final FlightSource? flight;
+
+  /// Set by the panel host: a drag up on the card feeds this drag directly.
+  final KPullDrag Function()? onPullUp;
+
+  /// Placed on the card's [KFloatingBlock] so the panel host can read its rect.
+  final GlobalKey? cardKey;
+
+  /// Used instead of a private key when the panel host drives [MiniPlayerVerticalState.dip].
+  final GlobalKey<MiniPlayerVerticalState>? verticalKey;
+
+  /// While true the card paints with opacity 0 (still laid out, still holding
+  /// the active finger).
+  final ValueListenable<bool>? hidden;
 
   @override
   ConsumerState<MiniPlayer> createState() => _MiniPlayerState();
@@ -55,37 +76,80 @@ class MiniPlayer extends ConsumerStatefulWidget {
 class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   final _carousel = GlobalKey<MiniPlayerCarouselState>();
   final _vertical = GlobalKey<MiniPlayerVerticalState>();
+  KPullDrag? _pull;
+  double _sent = 0;
+
+  GlobalKey<MiniPlayerVerticalState> get _verticalKey =>
+      widget.verticalKey ?? _vertical;
 
   void _onLock(MiniDragLock lock) {
     if (lock == MiniDragLock.x) {
       _carousel.currentState?.dragStart();
+    } else if (lock == MiniDragLock.up) {
+      _carousel.currentState?.settleImmediately();
+      final start = widget.onPullUp;
+      if (start != null) {
+        _pull = start();
+        _sent = 0;
+      }
     } else {
-      _vertical.currentState?.lock(lock);
+      _verticalKey.currentState?.lock(lock);
     }
   }
 
   void _onDragUpdate(MiniDragLock lock, Offset total) {
     if (lock == MiniDragLock.x) {
       _carousel.currentState?.dragUpdate(total.dx);
+    } else if (lock == MiniDragLock.up) {
+      final pull = _pull;
+      if (pull != null) {
+        final delta = -total.dy - _sent;
+        pull.update(delta);
+        _sent += delta;
+      }
     } else {
-      _vertical.currentState?.update(lock, total.dy);
+      _verticalKey.currentState?.update(lock, total.dy);
     }
   }
 
   void _onDragEnd(MiniDragLock lock, Offset total, Offset velocity) {
     if (lock == MiniDragLock.x) {
       _carousel.currentState?.dragEnd(total.dx, velocity.dx);
+    } else if (lock == MiniDragLock.up) {
+      final pull = _pull;
+      _pull = null;
+      if (pull != null) {
+        pull.end(-velocity.dy * 1000);
+      } else if (-total.dy >= KPanelFeel.commitDistance ||
+          -velocity.dy * 1000 >= KPanelFeel.commitFling) {
+        widget.onOpen();
+      }
     } else {
-      _vertical.currentState?.end(lock, total.dy, velocity.dy);
+      _verticalKey.currentState?.end(lock, total.dy, velocity.dy);
     }
   }
 
   void _onDragCancel(MiniDragLock lock) {
+    if (lock == MiniDragLock.up) {
+      final pull = _pull;
+      _pull = null;
+      pull?.cancel();
+      return;
+    }
+    if (!mounted) return;
     if (lock == MiniDragLock.x) {
       _carousel.currentState?.dragCancel();
     } else {
-      _vertical.currentState?.cancel(lock);
+      _verticalKey.currentState?.cancel(lock);
     }
+  }
+
+  @override
+  void dispose() {
+    final pull = _pull;
+    _pull = null;
+    pull?.cancel();
+    super.dispose();
   }
 
   /// A semantics action runs a player command; a failure is logged, not lost.
@@ -103,13 +167,17 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    // The queue flight starts from this look (text sizes, cover corners).
+    // The flight starts from this look (text sizes, cover corners, plain play).
     widget.flight?.look = FlightLook(
       title: KMediaCardMetrics.titleStyle(text),
       artist: KMediaCardMetrics.lineStyle(text),
       coverRadius: MiniPlayerBody.coverRadius,
       prominentNext: false,
       artistIcon: false,
+      playFilled: false,
+      maxTextScale: MiniPlayerBody.maxTextScale(MiniPlayer.height),
+      playIconSize: KIconSize.lg,
+      nextIconSize: KIconSize.md,
     );
     final l10n = AppLocalizations.of(context);
     return Semantics(
@@ -126,57 +194,62 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
         CustomSemanticsAction(label: l10n.playbackPrevious): () =>
             _command((c) => c.previous()),
         CustomSemanticsAction(label: l10n.playbackStopAndClear): () =>
-            _vertical.currentState?.stopPlayback(animate: false),
+            _verticalKey.currentState?.stopPlayback(animate: false),
       },
-      child: MiniPlayerVertical(
-        key: _vertical,
-        onOpen: widget.onOpen,
-        travel: MiniPlayer.height + KSpace.x2,
-        child: KFloatingBlock(
-          borderRadius: KRadius.floating,
-          child: SizedBox(
-            height: MiniPlayer.height,
-            child: Stack(
-              children: [
-                // The whole card takes the tap and the long press. Play and
-                // Next sit above it and take their own touches first, so
-                // holding either never reaches this layer.
-                Positioned.fill(
-                  child: MiniCardLayer(
-                    cardHeight: MiniPlayer.height,
-                    radius: KRadius.floating,
-                    onTap: widget.onOpen,
-                    onLongPress: widget.onOpenQueue,
-                    onLock: _onLock,
-                    onUpdate: _onDragUpdate,
-                    onEnd: _onDragEnd,
-                    onCancel: _onDragCancel,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: widget.hidden ?? _alwaysVisible,
+        builder: (_, hidden, child) =>
+            Opacity(opacity: hidden ? 0 : 1, child: child),
+        child: MiniPlayerVertical(
+          key: _verticalKey,
+          travel: MiniPlayer.height + KSpace.x2,
+          child: KFloatingBlock(
+            key: widget.cardKey,
+            borderRadius: KRadius.floating,
+            child: SizedBox(
+              height: MiniPlayer.height,
+              child: Stack(
+                children: [
+                  // The whole card takes the tap and the long press. Play and
+                  // Next sit above it and take their own touches first, so
+                  // holding either never reaches this layer.
+                  Positioned.fill(
+                    child: MiniCardLayer(
+                      cardHeight: MiniPlayer.height,
+                      radius: KRadius.floating,
+                      onTap: widget.onOpen,
+                      onLongPress: widget.onOpenQueue,
+                      onLock: _onLock,
+                      onUpdate: _onDragUpdate,
+                      onEnd: _onDragEnd,
+                      onCancel: _onDragCancel,
+                    ),
                   ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: IgnorePointer(
-                        child: MiniPlayerCarousel(
-                          key: _carousel,
-                          cardHeight: MiniPlayer.height,
-                          radius: KRadius.floating,
-                          flight: widget.flight,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: IgnorePointer(
+                          child: MiniPlayerCarousel(
+                            key: _carousel,
+                            cardHeight: MiniPlayer.height,
+                            radius: KRadius.floating,
+                            flight: widget.flight,
+                          ),
                         ),
                       ),
-                    ),
-                    _piece(
-                      FlightPiece.play,
-                      const PlayPauseButton(iconSize: KIconSize.lg),
-                    ),
-                    _piece(
-                      FlightPiece.next,
-                      const NextButton(iconSize: KIconSize.md),
-                    ),
-                    const SizedBox(width: MiniPlayer.endPadding),
-                  ],
-                ),
-              ],
+                      _piece(
+                        FlightPiece.play,
+                        const PlayPauseButton(iconSize: KIconSize.lg),
+                      ),
+                      _piece(
+                        FlightPiece.next,
+                        const NextButton(iconSize: KIconSize.md),
+                      ),
+                      const SizedBox(width: MiniPlayer.endPadding),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

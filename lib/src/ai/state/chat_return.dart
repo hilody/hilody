@@ -7,6 +7,7 @@ class ChatReturn {
     required this.openedPath,
     required this.underLocation,
     this.underExtra,
+    this.nowPlayingOpen = false,
   });
 
   /// Path of the page the chat opened (a Settings page). Back applies at
@@ -18,6 +19,9 @@ class ChatReturn {
 
   /// The `extra` that page was reached with, if any.
   final Object? underExtra;
+
+  /// Whether the mobile Now Playing panel was open under the chat.
+  final bool nowPlayingOpen;
 }
 
 /// The pending return to the phone chat, or null (no chat to go back to).

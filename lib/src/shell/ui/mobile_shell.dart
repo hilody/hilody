@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,9 +14,10 @@ import '../../extension/state/registry_entries.dart';
 import '../../library/state/browse/selection_providers.dart';
 import '../../library/ui/selection/selection_bar.dart';
 import '../../playback/state/mini_player_flight.dart';
+import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
-import '../../screens/now_playing/now_playing_path.dart';
+import '../../playback/ui/mini_player_vertical.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
@@ -23,6 +26,9 @@ import 'stable_back_listener.dart';
 import 'dock_geometry.dart' show dockGap, dockHasBar;
 import 'leave_branch.dart';
 import 'mobile_dock.dart';
+import 'mobile_player_panel.dart';
+import 'mobile_player_panel_layers.dart'
+    show panelBottomBarSlideKey, panelPageBehindScaleKey;
 import 'mobile_push_layout.dart';
 import 'mobile_sidebar.dart';
 import 'nav_groups.dart';
@@ -33,7 +39,7 @@ const String searchNavId = 'search';
 /// Phone and tablet layout: the page runs to the bottom edge behind a floating
 /// dock (selection panel, mini player, icon-only bar), with a push sidebar
 /// behind the content.
-class MobileShell extends ConsumerWidget {
+class MobileShell extends ConsumerStatefulWidget {
   const MobileShell({
     super.key,
     required this.navigationShell,
@@ -57,11 +63,38 @@ class MobileShell extends ConsumerWidget {
   /// selection bar; replaceable so the shell can be tested with a stand-in.
   final Widget selectionBar;
 
-  /// Mini player: tap or swipe up. Null opens the Now Playing route.
+  /// Mini player: tap. Null opens the player panel.
   final VoidCallback? onOpenNowPlaying;
 
   /// Mini player: long press. Null opens the queue sheet.
   final VoidCallback? onOpenQueue;
+
+  @override
+  ConsumerState<MobileShell> createState() => _MobileShellState();
+}
+
+class _MobileShellState extends ConsumerState<MobileShell> {
+  final _panelKey = GlobalKey<MobilePlayerPanelState>();
+  final _cardKey = GlobalKey();
+  final _verticalKey = GlobalKey<MiniPlayerVerticalState>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(nowPlayingPanelProvider).open &&
+        ref.read(mobileSidebarOpenProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(mobileSidebarOpenProvider.notifier).close();
+      });
+    }
+  }
+
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+  List<NavItem> get items => widget.items;
+  List<NavItem> get sidebarItems => widget.sidebarItems;
+  Widget get selectionBar => widget.selectionBar;
+  VoidCallback? get onOpenNowPlaying => widget.onOpenNowPlaying;
+  VoidCallback? get onOpenQueue => widget.onOpenQueue;
 
   /// Runs [navigate] after dropping the Settings pages pushed into the tab
   /// being left (see [leaveBranch]): one rule for every exit through the nav.
@@ -152,6 +185,7 @@ class MobileShell extends ConsumerWidget {
   ///    claim, which would swallow Back at Home.
   Future<bool> _onBack(BuildContext context, WidgetRef ref) async {
     if (ModalRoute.of(context)?.isCurrent == false) return false;
+    if (_panelKey.currentState?.handleBack() ?? false) return true;
     // Settings opened from the phone chat: Back shows the chat again, before
     // the branch navigator pops its own pages.
     if (returnToChatIfPending(ref, GoRouter.of(context))) return true;
@@ -180,7 +214,12 @@ class MobileShell extends ConsumerWidget {
       .copyWith(insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, dockGap));
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, open) {
+      if (open && ref.read(mobileSidebarOpenProvider)) {
+        ref.read(mobileSidebarOpenProvider.notifier).close();
+      }
+    });
     final l10n = AppLocalizations.of(context);
     final hasTrack = ref.watch(hasCurrentTrackProvider);
     final flight = ref.watch(miniPlayerFlightProvider);
@@ -252,6 +291,8 @@ class MobileShell extends ConsumerWidget {
         if (didPop) return;
         if (sidebarOpen) {
           ref.read(mobileSidebarOpenProvider.notifier).close();
+        } else if (_panelKey.currentState?.handleBack() ?? false) {
+          return;
         } else if (panelExpanded) {
           ref.read(librarySelectionProvider.notifier).setExpanded(false);
         } else {
@@ -304,84 +345,177 @@ class MobileShell extends ConsumerWidget {
               onSelect: (item) =>
                   _select(context, ref, item, current, location),
             ),
-            content: SnackBarTheme(
-              // A SnackBar sits exactly one dock gap above the dock; only this
-              // shell's scaffold, so pages above it keep Material's margin.
-              // Only the SnackBar data is captured by the sheets and dialogs
-              // opened from a page, so they keep following the app theme.
-              data: _snackBarAboveDock(SnackBarTheme.of(context)),
-              child: Scaffold(
-                extendBody: true,
-                // Pages stay clear of the status bar and the cutout; their
-                // ground may paint behind both.
-                body: ClipRect(
-                  child: KPageBleed(
-                    insets: MediaQuery.paddingOf(context).copyWith(bottom: 0),
-                    child: KBackSwipeHost(
-                      canSwipe: () => mobileAllowsSwipeBack(
-                        ref,
-                        GoRouter.of(context),
-                        panelMounted: !inSettings,
-                      ),
-                      child: SafeArea(bottom: false, child: navigationShell),
-                    ),
+            content: MobilePlayerPanel(
+              key: _panelKey,
+              cardKey: _cardKey,
+              verticalKey: _verticalKey,
+              child: SnackBarTheme(
+                // A SnackBar sits exactly one dock gap above the dock; only this
+                // shell's scaffold, so pages above it keep Material's margin.
+                // Only the SnackBar data is captured by the sheets and dialogs
+                // opened from a page, so they keep following the app theme.
+                data: _snackBarAboveDock(SnackBarTheme.of(context)),
+                child: Scaffold(
+                  extendBody: true,
+                  // Pages stay clear of the status bar and the cutout; their
+                  // ground may paint behind both.
+                  body: Builder(
+                    builder: (panelCtx) {
+                      final body = RepaintBoundary(
+                        child: ClipRect(
+                          child: KPageBleed(
+                            insets: MediaQuery.paddingOf(context)
+                                .copyWith(bottom: 0),
+                            child: KBackSwipeHost(
+                              canSwipe: () => mobileAllowsSwipeBack(
+                                ref,
+                                GoRouter.of(context),
+                                panelMounted: !inSettings,
+                              ),
+                              child: SafeArea(
+                                bottom: false,
+                                child: navigationShell,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                      final progress = MobilePlayerPanel.maybeProgressOf(
+                        panelCtx,
+                      );
+                      if (progress == null) return body;
+                      return AnimatedBuilder(
+                        animation: progress,
+                        child: body,
+                        builder: (context, child) {
+                          final reduced = MediaQuery.disableAnimationsOf(
+                            context,
+                          );
+                          final t = progress.value.clamp(0.0, 1.0);
+                          final scale = reduced
+                              ? 1.0
+                              : lerpDouble(
+                                  1.0,
+                                  KPanelFeel.pageBehindMinScale,
+                                  t,
+                                )!;
+                          return Transform.scale(
+                            key: panelPageBehindScaleKey,
+                            scale: scale,
+                            alignment: Alignment.center,
+                            child: child,
+                          );
+                        },
+                      );
+                    },
                   ),
-                ),
-                // Null in Settings, and wide with no song, selection or bar: an
-                // empty dock would take the system inset away from the page.
-                bottomNavigationBar: dockIsEmpty
-                    ? null
-                    : MobileDock(
-                        hidden: MediaQuery.viewInsetsOf(context).bottom > 0,
-                        topInset: MediaQuery.paddingOf(context).top,
-                        miniPlayerHeight: MiniPlayer.height,
-                        selection: inSettings ? null : selectionBar,
-                        selectionShown: showSelection,
-                        miniPlayer: showMini
-                            ? MiniPlayer(
-                                flight: flight,
-                                onOpen:
-                                    onOpenNowPlaying ??
-                                    () => context.push(nowPlayingPath),
-                                onOpenQueue:
-                                    onOpenQueue ??
-                                    () => showQueueSheet(context, from: flight),
-                              )
-                            : null,
-                        bottomBar: showBar
-                            ? KBottomBar(
-                                selectedIndex: selected < 0 ? null : selected,
-                                onSelected: (tab) {
-                                  final item = items[tabs[tab]];
-                                  // The footer item (Settings) opens its root
-                                  // like it does from the sidebar.
-                                  if (item.footer) {
-                                    _select(
-                                      context,
-                                      ref,
-                                      item,
-                                      current,
-                                      location,
-                                    );
-                                  } else {
-                                    _goBranch(
-                                      context,
-                                      tabs[tab],
-                                      initialLocation: tab == selected,
-                                    );
-                                  }
-                                },
-                                items: [
-                                  for (final branch in tabs)
-                                    KBottomBarItem(
-                                      icon: items[branch].icon,
-                                      selectedIcon: items[branch].selectedIcon,
-                                      label: items[branch].label(context),
+                  // Null in Settings, and wide with no song, selection or bar: an
+                  // empty dock would take the system inset away from the page.
+                  bottomNavigationBar: dockIsEmpty
+                      ? null
+                      : MobileDock(
+                          hidden: MediaQuery.viewInsetsOf(context).bottom > 0,
+                          topInset: MediaQuery.paddingOf(context).top,
+                          miniPlayerHeight: MiniPlayer.height,
+                          selection: inSettings ? null : selectionBar,
+                          selectionShown: showSelection,
+                          miniPlayer: showMini
+                              ? Builder(
+                                  builder: (panelCtx) => MiniPlayer(
+                                    flight: flight,
+                                    onOpen:
+                                        onOpenNowPlaying ??
+                                        () => _panelKey.currentState?.goTo(1),
+                                    onOpenQueue:
+                                        onOpenQueue ??
+                                        () => showQueueSheet(
+                                          panelCtx,
+                                          from: flight,
+                                        ),
+                                    onPullUp: () =>
+                                        _panelKey.currentState?.startDrag() ??
+                                        KPullDrag.dead,
+                                    cardKey: _cardKey,
+                                    verticalKey: _verticalKey,
+                                    hidden: MobilePlayerPanel.maybeUpOf(
+                                      panelCtx,
                                     ),
-                                ],
-                              )
-                            : null,
-                      ),
+                                  ),
+                                )
+                              : null,
+                          bottomBar: showBar
+                              ? Builder(
+                                  builder: (panelCtx) {
+                                    final bar = KBottomBar(
+                                      selectedIndex: selected < 0
+                                          ? null
+                                          : selected,
+                                      onSelected: (tab) {
+                                        final item = items[tabs[tab]];
+                                        // The footer item (Settings) opens its root
+                                        // like it does from the sidebar.
+                                        if (item.footer) {
+                                          _select(
+                                            context,
+                                            ref,
+                                            item,
+                                            current,
+                                            location,
+                                          );
+                                        } else {
+                                          _goBranch(
+                                            context,
+                                            tabs[tab],
+                                            initialLocation: tab == selected,
+                                          );
+                                        }
+                                      },
+                                      items: [
+                                        for (final branch in tabs)
+                                          KBottomBarItem(
+                                            icon: items[branch].icon,
+                                            selectedIcon:
+                                                items[branch].selectedIcon,
+                                            label: items[branch].label(context),
+                                          ),
+                                      ],
+                                    );
+                                    final progress =
+                                        MobilePlayerPanel.maybeProgressOf(
+                                          panelCtx,
+                                        );
+                                    if (progress == null) return bar;
+                                    return AnimatedBuilder(
+                                      animation: progress,
+                                      child: bar,
+                                      builder: (context, child) {
+                                        final reduced =
+                                            MediaQuery.disableAnimationsOf(
+                                              context,
+                                            );
+                                        final t = progress.value.clamp(
+                                          0.0,
+                                          1.0,
+                                        );
+                                        final dy = reduced
+                                            ? 0.0
+                                            : t *
+                                                  (KLayout.bottomBar +
+                                                      dockGap +
+                                                      media.padding.bottom +
+                                                      KSpace.x6);
+                                        return Transform.translate(
+                                          key: panelBottomBarSlideKey,
+                                          offset: Offset(0, dy),
+                                          child: child,
+                                        );
+                                      },
+                                    );
+                                  },
+                                )
+                              : null,
+                        ),
+                ),
               ),
             ),
           ),

@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/ai/state/chat_return.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../database/support/test_db.dart';
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
+import 'support/player_panel_harness.dart';
 
 class _Child implements KanaruExtension {
   const _Child();
@@ -414,5 +417,23 @@ void main() {
       expect(await _back(tester), isTrue);
       expect(exits, hasLength(1));
     });
+
+    testWidgets(
+      'player panel sits after expanded selection and before chat return',
+      (tester) async {
+        final host = await pumpPlayerPanel(tester);
+        const pending = ChatReturn(openedPath: '/shell', underLocation: '/');
+        host.container.read(chatReturnProvider.notifier).set(pending);
+        await openNowPlaying(tester);
+        expect(find.byType(MobileNowPlaying), findsOneWidget);
+
+        // Panel takes Back before chat return.
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await settlePanel(tester);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+        expect(host.container.read(chatReturnProvider), pending);
+      },
+    );
   });
 }

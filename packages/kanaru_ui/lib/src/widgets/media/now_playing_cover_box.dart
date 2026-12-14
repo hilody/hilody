@@ -35,6 +35,11 @@ class NowPlayingCoverBox extends StatelessWidget {
   static double sideFor(double width) =>
       math.max(0, math.min(maxSide, width - sideMargin));
 
+  /// Full Now Playing cover side for the current window width, used as a
+  /// constant decode size during flights.
+  static double fullDecodeSizeOf(BuildContext context) =>
+      sideFor(MediaQuery.sizeOf(context).width);
+
   /// Side of the cover in a column [width] wide when at most [heightBudget]
   /// dp of height are left for it: between [minSide] less [giveUp] and
   /// [sideFor], following the budget, down to a whole dp, so a page that just

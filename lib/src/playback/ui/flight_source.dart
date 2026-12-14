@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The four pieces that fly between a player surface (Now Playing, the mini
-/// player) and the strip at the top of the queue sheet.
+/// The four pieces that fly between player surfaces (mini player, Now Playing,
+/// queue strip).
 enum FlightPiece { cover, text, play, next }
 
-/// How a surface draws its title, artist and cover corners, so the flight to
-/// the queue strip starts from exactly that look. Styles are already resolved
-/// from the theme. A null style means "the Now Playing text".
+/// How a surface draws its title, artist, cover corners and buttons, so a
+/// flight can move between any two looks. Styles are already resolved from the
+/// theme. A null style means "the Now Playing text".
 class FlightLook {
   const FlightLook({
     this.title,
@@ -14,6 +14,10 @@ class FlightLook {
     required this.coverRadius,
     this.prominentNext = true,
     this.artistIcon = true,
+    this.playFilled = true,
+    this.maxTextScale,
+    this.playIconSize,
+    this.nextIconSize,
   });
 
   final TextStyle? title;
@@ -21,43 +25,64 @@ class FlightLook {
   final BorderRadius coverRadius;
 
   /// Whether the surface draws its Next button in full strength (`onSurface`,
-  /// Now Playing) rather than the quiet colour (the mini player), so the
-  /// flying one starts from the same colour.
+  /// Now Playing) rather than the quiet colour (mini player / strip).
   final bool prominentNext;
 
   /// Whether the surface draws a leading artist icon (Now Playing) rather than
-  /// plain artist text (the mini player), so the flying artist text starts
-  /// indented and the icon fades out on its way to the strip.
+  /// plain artist text (mini player / strip).
   final bool artistIcon;
+
+  /// Whether the Play button has a filled disc (Now Playing / strip) or is a
+  /// plain icon button (mini player).
+  final bool playFilled;
+
+  /// Cap on the text scale factor at this surface (the mini player caps it to
+  /// fit its fixed card height; Now Playing does not).
+  final double? maxTextScale;
+
+  /// Play icon size on this surface (defaults to Now Playing / strip size).
+  final double? playIconSize;
+
+  /// Next icon size on this surface (defaults to Now Playing / strip size).
+  final double? nextIconSize;
 }
 
-/// A surface the queue sheet flies from and back to: it owns a key per piece
-/// (to read where the piece is) and a flag the surface uses to hide its own
-/// pieces while the flight draws them, so nothing shows twice.
+/// A surface a flight starts from or lands on: it owns a key per piece (to
+/// read where the piece is) and a counted flag the surface uses to hide its
+/// own pieces while one or more flights draw them, so nothing shows twice.
 class FlightSource {
   FlightSource() : keys = {for (final p in FlightPiece.values) p: GlobalKey()};
 
   final Map<FlightPiece, GlobalKey> keys;
 
   /// Look of the surface's pieces; the surface sets it when it builds. Null
-  /// flies the Now Playing look.
+  /// means the Now Playing look.
   FlightLook? look;
 
-  /// True while the queue sheet is open or moving.
+  /// True while at least one flight is hiding this source's pieces.
   final ValueNotifier<bool> hidden = ValueNotifier(false);
+  int _hideCount = 0;
   bool _disposed = false;
 
-  /// Hides or shows the pieces; ignored once the surface is gone (the sheet
-  /// can outlive the page it flew from by a frame).
-  void setHidden(bool value) {
-    if (!_disposed) hidden.value = value;
+  /// Increments the hide count; ignored once the surface is disposed.
+  void hide() {
+    if (_disposed) return;
+    _hideCount++;
+    hidden.value = true;
+  }
+
+  /// Decrements the hide count (clamped at 0); ignored once disposed.
+  void show() {
+    if (_disposed) return;
+    if (_hideCount > 0) _hideCount--;
+    hidden.value = _hideCount > 0;
   }
 
   GlobalKey key(FlightPiece piece) => keys[piece]!;
 
-  /// The piece's rect in global coordinates, or null when it is not on
-  /// screen (not mounted, not laid out).
-  Rect? rectOf(FlightPiece piece) {
+  /// The piece's rect relative to [ancestor] (null = global), or null when it
+  /// is not on screen (not mounted, not laid out).
+  Rect? rectOf(FlightPiece piece, {RenderObject? ancestor}) {
     final context = keys[piece]?.currentContext;
     if (context == null) return null;
     try {
@@ -65,11 +90,34 @@ class FlightSource {
       if (object is! RenderBox || !object.attached || !object.hasSize) {
         return null;
       }
-      return object.localToGlobal(Offset.zero) & object.size;
+      return object.localToGlobal(Offset.zero, ancestor: ancestor) &
+          object.size;
     } on Object {
-      // The surface is leaving the tree (its element is inactive): the piece
-      // then has no place to fly from and the flight fades instead.
       return null;
+    }
+  }
+
+  /// [rectOf] clipped by the viewport of the nearest [Scrollable] above the
+  /// piece. Returns [Rect.zero] when the piece is wholly scrolled out of sight,
+  /// or null when [rectOf] is null.
+  Rect? visibleRectOf(FlightPiece piece, {RenderObject? ancestor}) {
+    final rect = rectOf(piece, ancestor: ancestor);
+    if (rect == null) return null;
+    final context = keys[piece]?.currentContext;
+    if (context == null) return rect;
+    try {
+      final scrollable = Scrollable.maybeOf(context);
+      final vpObject = scrollable?.context.findRenderObject();
+      if (vpObject is! RenderBox || !vpObject.attached || !vpObject.hasSize) {
+        return rect;
+      }
+      final viewport =
+          vpObject.localToGlobal(Offset.zero, ancestor: ancestor) &
+          vpObject.size;
+      final clipped = rect.intersect(viewport);
+      return clipped.isEmpty ? Rect.zero : clipped;
+    } on Object {
+      return rect;
     }
   }
 

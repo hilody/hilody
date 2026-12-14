@@ -141,7 +141,7 @@ class _FloatingBar extends StatelessWidget {
       left: mobile ? KSpace.x2 : 0,
       right: mobile ? KSpace.x2 : 0,
       bottom: _barGap + (mobile ? _barPadding : 0),
-      child: const LibrarySelectionBar(),
+      child: const LibrarySelectionBar(aboveNowPlaying: true),
     );
   }
 }

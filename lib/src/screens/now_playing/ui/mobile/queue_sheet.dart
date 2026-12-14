@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../playback/ui/spring_to_rest.dart';
 
+import '../../../../playback/state/now_playing_panel.dart';
 import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../queue_host.dart';
@@ -27,6 +28,17 @@ Future<void> showQueueSheet(
     context,
     rootNavigator: true,
   ).push(QueueSheetRoute(from: from));
+}
+
+/// Opens the mobile queue sheet and returns its route so the caller can remove
+/// it without animation when the surface underneath leaves.
+QueueSheetRoute showQueueSheetRoute(
+  BuildContext context, {
+  required FlightSource from,
+}) {
+  final route = QueueSheetRoute(from: from);
+  Navigator.of(context, rootNavigator: true).push(route);
+  return route;
 }
 
 /// A route that covers the screen with the strip and the sheet. It is a
@@ -54,13 +66,13 @@ class QueueSheetRoute extends PopupRoute<void> {
   @override
   TickerFuture didPush() {
     // The source pieces are drawn by the flight from now on.
-    from.setHidden(true);
+    from.hide();
     return super.didPush();
   }
 
   @override
   void dispose() {
-    from.setHidden(false);
+    from.show();
     super.dispose();
   }
 
@@ -244,7 +256,16 @@ class _Sheet extends StatelessWidget {
               host: QueueHost.sheet,
               onClose: onClose,
               onEmptied: onClose,
-              beforeNavigate: onClose,
+              beforeNavigate: () {
+                onClose();
+                final container = ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                );
+                if (container.read(nowPlayingPanelProvider).open) {
+                  container.read(nowPlayingPanelProvider.notifier).close();
+                }
+              },
               headWrapper: handle,
             ),
           ),

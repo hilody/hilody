@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
@@ -6,28 +8,45 @@ class KFlightLayer {
   const KFlightLayer({
     required this.from,
     required this.to,
+    this.fromVisible,
+    this.toVisible,
+    this.horizontalCurve,
     required this.builder,
   });
 
-  /// Where the piece starts, in the flight's own coordinates. Null when the
-  /// source is gone (a mini player that left, a rotation): the piece then
-  /// fades in at [to] instead of flying.
-  final Rect? from;
+  /// Read every tick, in the flight's own coordinates. Null when the start
+  /// surface is gone: the piece fades in at [to] instead of flying.
+  final Rect? Function() from;
 
-  /// Where the piece ends.
-  final Rect to;
+  /// Read every tick, in the flight's own coordinates. Null when the end
+  /// surface is not laid out yet: the piece stays at [from] until it appears.
+  final Rect? Function() to;
+
+  /// The visible part of the piece at [from] (e.g. clipped by a scroll
+  /// viewport); null means the whole piece. An empty rect is treated as
+  /// missing (fade mode).
+  final Rect? Function()? fromVisible;
+
+  /// The visible part of the piece at [to]; null means the whole piece. An
+  /// empty rect is treated as missing (fade mode).
+  final Rect? Function()? toVisible;
+
+  /// Optional curve mapping progress `t` in 0..1 to horizontal center progress
+  /// (null = linear `t`).
+  final double Function(double t)? horizontalCurve;
 
   /// Builds the piece for the current [rect] and progress `t` (0 = at
-  /// [from], 1 = at [to]), so sizes and text styles can follow.
+  /// [from], 1 = at [to]), so sizes and looks can follow.
   final Widget Function(BuildContext context, Rect rect, double t) builder;
 }
 
 /// Shared-element flight: every layer moves from its [KFlightLayer.from] rect
 /// to its [KFlightLayer.to] rect as [progress] goes 0 to 1 (and back). The
-/// caller drives [progress] (an animation or any listenable value): a timed animation, or a drag.
+/// caller drives [progress] (an animation or any listenable value): a timed
+/// animation, or a drag.
 ///
-/// Layers fade instead of fly when their source rect is missing or the
-/// platform asks for reduced motion. Each layer repaints on its own.
+/// Layers fade at both ends when an end is missing, wholly out of sight, or
+/// when the platform asks for reduced motion. Each layer repaints on its own.
 class KSharedFlight extends StatelessWidget {
   const KSharedFlight({
     super.key,
@@ -38,45 +57,147 @@ class KSharedFlight extends StatelessWidget {
   final ValueListenable<double> progress;
   final List<KFlightLayer> layers;
 
-  /// The rect of [layer] at progress [t]; its `to` rect when it has no source
-  /// or [fade] is set.
-  static Rect rectAt(KFlightLayer layer, double t, {bool fade = false}) {
-    final from = layer.from;
-    if (from == null || fade) return layer.to;
-    return Rect.lerp(from, layer.to, t.clamp(0.0, 1.0))!;
+  static Rect _lerpRect(KFlightLayer layer, Rect from, Rect to, double t) {
+    final c = t.clamp(0.0, 1.0);
+    final curve = layer.horizontalCurve;
+    if (curve == null) return Rect.lerp(from, to, c)!;
+    final tx = curve(c).clamp(0.0, 1.0);
+    final cx = lerpDouble(from.center.dx, to.center.dx, tx)!;
+    final cy = lerpDouble(from.center.dy, to.center.dy, c)!;
+    final w = lerpDouble(from.width, to.width, c)!;
+    final h = lerpDouble(from.height, to.height, c)!;
+    return Rect.fromCenter(center: Offset(cx, cy), width: w, height: h);
+  }
+
+  /// The rect of [layer] at progress [t]; stays at `from` when `to` is not
+  /// laid out yet, or `to` when `from` is missing or [fade] is set.
+  static Rect? rectAt(KFlightLayer layer, double t, {bool fade = false}) {
+    final from = layer.from();
+    final to = layer.to();
+    if (from == null && to == null) return null;
+    if (from == null || fade) return to;
+    if (to == null) return from;
+    return _lerpRect(layer, from, to, t);
   }
 
   /// Opacity of [layer] at progress [t]: 1 while it flies, `t` while it fades.
   static double opacityAt(KFlightLayer layer, double t, {bool fade = false}) =>
-      layer.from == null || fade ? t.clamp(0.0, 1.0) : 1;
+      layer.from() == null || fade ? t.clamp(0.0, 1.0) : 1;
 
   @override
   Widget build(BuildContext context) {
-    final fade = MediaQuery.disableAnimationsOf(context);
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return AnimatedBuilder(
       animation: progress,
       builder: (context, _) {
-        final t = progress.value;
+        final t = progress.value.clamp(0.0, 1.0);
         return Stack(
           clipBehavior: Clip.none,
           children: [
             for (final layer in layers)
-              Positioned.fromRect(
-                rect: rectAt(layer, t, fade: fade),
-                child: RepaintBoundary(
-                  child: Opacity(
-                    opacity: opacityAt(layer, t, fade: fade),
-                    child: layer.builder(
-                      context,
-                      rectAt(layer, t, fade: fade),
-                      t,
-                    ),
-                  ),
-                ),
-              ),
+              ..._buildLayer(context, layer, t, reduced),
           ],
         );
       },
     );
   }
+
+  List<Widget> _buildLayer(
+    BuildContext context,
+    KFlightLayer layer,
+    double t,
+    bool reduced,
+  ) {
+    final fromRaw = layer.from();
+    final toRaw = layer.to();
+    final fromVisRaw = layer.fromVisible?.call();
+    final toVisRaw = layer.toVisible?.call();
+    final fromEmpty = fromVisRaw != null && fromVisRaw.isEmpty;
+    final toEmpty = toVisRaw != null && toVisRaw.isEmpty;
+
+    final from = fromEmpty ? null : fromRaw;
+    final to = toEmpty ? null : toRaw;
+    final fromVis = fromEmpty ? null : fromVisRaw;
+    final toVis = toEmpty ? null : toVisRaw;
+
+    if (from == null && to == null) return const [];
+
+    // Destination not laid out yet (first frame): hold the piece at its start.
+    if (!reduced && from != null && toRaw == null) {
+      return [
+        _positioned(
+          rect: from,
+          visible: fromVis ?? from,
+          child: RepaintBoundary(child: layer.builder(context, from, 0)),
+        ),
+      ];
+    }
+
+    // Fade mode: reduced motion, or either end missing / wholly clipped out.
+    if (reduced || from == null || to == null) {
+      return [
+        if (from != null)
+          _positioned(
+            rect: from,
+            visible: fromVis ?? from,
+            child: RepaintBoundary(
+              child: Opacity(
+                opacity: 1 - t,
+                child: layer.builder(context, from, 0),
+              ),
+            ),
+          ),
+        if (to != null)
+          _positioned(
+            rect: to,
+            visible: toVis ?? to,
+            child: RepaintBoundary(
+              child: Opacity(opacity: t, child: layer.builder(context, to, 1)),
+            ),
+          ),
+      ];
+    }
+
+    // Flying mode: interpolate both bounds and visible clip rect.
+    final rect = _lerpRect(layer, from, to, t);
+    final vis = _lerpRect(layer, fromVis ?? from, toVis ?? to, t);
+    return [
+      _positioned(
+        rect: rect,
+        visible: vis,
+        child: RepaintBoundary(child: layer.builder(context, rect, t)),
+      ),
+    ];
+  }
+
+  Widget _positioned({
+    required Rect rect,
+    required Rect visible,
+    required Widget child,
+  }) {
+    final local = visible.shift(-rect.topLeft);
+    final needsClip =
+        local.left > 0.01 ||
+        local.top > 0.01 ||
+        local.right < rect.width - 0.01 ||
+        local.bottom < rect.height - 0.01;
+    return Positioned.fromRect(
+      rect: rect,
+      child: needsClip
+          ? ClipRect(clipper: _RectClipper(local), child: child)
+          : child,
+    );
+  }
+}
+
+class _RectClipper extends CustomClipper<Rect> {
+  const _RectClipper(this.rect);
+
+  final Rect rect;
+
+  @override
+  Rect getClip(Size size) => rect;
+
+  @override
+  bool shouldReclip(_RectClipper oldClipper) => oldClipper.rect != rect;
 }

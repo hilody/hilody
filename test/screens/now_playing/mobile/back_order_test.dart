@@ -1,26 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show SelectionRow;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
-import '../../../support/async_settle.dart';
+import '../../../shell/support/player_panel_harness.dart';
 import '../support/lyrics_block.dart';
 import '../support/song_with_lyrics.dart';
 import '../../../support/icon_button_finders.dart';
-
-final _routes = <RouteBase>[
-  GoRoute(
-    path: '/now-playing',
-    builder: (context, state) => const NowPlayingPage(),
-  ),
-];
 
 Future<void> _back(WidgetTester tester) async {
   await tester.binding.handlePopRoute();
@@ -34,18 +25,12 @@ void main() {
   testWidgets('Back: sheet, then Now Playing, then the screen under them', (
     tester,
   ) async {
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
-      routes: _routes,
+      shellBody: const Text('home'),
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
-    await tester.pump();
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await settleIo(tester);
+    await openNowPlaying(tester);
     await tester.ensureVisible(byQueueTile());
     await tester.pump();
     await tester.tap(byQueueTile());
@@ -68,19 +53,13 @@ void main() {
   testWidgets('Back: lyrics screen, then Now Playing, then the screen under', (
     tester,
   ) async {
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
+      shellBody: const Text('home'),
       overrides: songWithLyrics(),
-      routes: _routes,
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
-    await tester.pump();
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await settleIo(tester);
+    await openNowPlaying(tester);
     await tapLyrics(tester);
     await tester.pump();
     for (var i = 0; i < 8; i++) {
@@ -110,18 +89,12 @@ void main() {
 
   testWidgets('Back with the repeat menu open on Now Playing: menu first, '
       'then the page', (tester) async {
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
-      routes: _routes,
+      shellBody: const Text('home'),
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
-    await tester.pump();
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await settleIo(tester);
+    await openNowPlaying(tester);
     await holdRepeat(tester);
 
     await _back(tester);
@@ -136,19 +109,13 @@ void main() {
 
   testWidgets('Back with the repeat menu open on the lyrics screen: menu '
       'first, then the screen', (tester) async {
-    final host = await pumpWithPlayer(
+    await pumpPlayerPanel(
       tester,
-      const Text('home'),
+      shellBody: const Text('home'),
       overrides: songWithLyrics(),
-      routes: _routes,
       size: const Size(390, 844),
     );
-    host.router!.push('/now-playing');
-    await tester.pump();
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await settleIo(tester);
+    await openNowPlaying(tester);
     await tapLyrics(tester);
     await tester.pump();
     for (var i = 0; i < 8; i++) {
@@ -180,7 +147,6 @@ void main() {
           child: const Text('open'),
         ),
       ),
-      routes: _routes,
       size: const Size(390, 844),
     );
     await tester.tap(find.text('open'));

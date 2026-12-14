@@ -1,9 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
@@ -41,6 +43,7 @@ Future<void> _show(
   Size size = const Size(400, 800),
   List<RouteBase> routes = const [],
   _Clock? clock,
+  ProviderContainer? container,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -63,16 +66,22 @@ Future<void> _show(
     ],
   );
   addTearDown(router.dispose);
+  // The app always runs under a ProviderScope (the listener is a Consumer).
+  final scope = container ?? ProviderContainer();
+  if (container == null) addTearDown(scope.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(
-      routerConfig: router,
-      theme: buildKanaruTheme(brightness: Brightness.light),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
+    UncontrolledProviderScope(
+      container: scope,
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: buildKanaruTheme(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
       ),
     ),
   );
@@ -233,9 +242,15 @@ void main() {
       expect(calls, 1);
     });
 
-    testWidgets('needs-config opens the plugin page', (tester) async {
+    testWidgets('needs-config closes the panel and opens the plugin page', (
+      tester,
+    ) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(nowPlayingPanelProvider.notifier).open();
       await _show(
         tester,
+        container: container,
         const PausedNeedsConfig(sourceName: 'Audius', installId: 'aud 1'),
         routes: [
           GoRoute(
@@ -248,6 +263,7 @@ void main() {
       await tester.tap(find.text('Open settings'));
       await tester.pumpAndSettle();
       expect(find.text('plugin aud 1'), findsOneWidget);
+      expect(container.read(nowPlayingPanelProvider).open, isFalse);
     });
 
     testWidgets('countdown: disabled, ticks, enables, then closes', (

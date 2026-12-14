@@ -31,6 +31,8 @@ class TrackCover extends ConsumerStatefulWidget {
     required this.dimension,
     this.radius,
     this.circle = false,
+    this.blankUntilImage = false,
+    this.decodeSize,
   });
 
   final TrackArt art;
@@ -38,6 +40,8 @@ class TrackCover extends ConsumerStatefulWidget {
   final double dimension;
   final BorderRadius? radius;
   final bool circle;
+  final bool blankUntilImage;
+  final double? decodeSize;
 
   @override
   ConsumerState<TrackCover> createState() => _TrackCoverState();
@@ -106,6 +110,8 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
       placeholderSeed: widget.art.seed,
       radius: widget.radius,
       circle: widget.circle,
+      blankUntilImage: widget.blankUntilImage,
+      decodeSize: widget.decodeSize,
     );
   }
 }

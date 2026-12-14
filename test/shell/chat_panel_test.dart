@@ -11,12 +11,17 @@ import 'package:kanaru/src/ai/ui/chat_host.dart';
 import 'package:kanaru/src/ai/state/chat_session.dart';
 import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
 import 'package:kanaru/src/ai/state/chat_view/composer_draft.dart';
+import 'package:kanaru/src/ai/state/chat_view/page_suggestions.dart';
 import 'package:kanaru/src/ai/ui/history_page.dart';
 import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
 import 'package:kanaru/src/ai/ui/chat_surface.dart';
+import 'package:kanaru/src/library/ui/library_locations.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/now_playing.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/playback/state/player_ready.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/screens_extension.dart';
@@ -35,6 +40,46 @@ import '../support/icon_button_finders.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
 import 'support/desktop_now_playing_host.dart';
+import 'support/player_panel_harness.dart' show panelState;
+
+/// A minimal library tab + album detail route so `_isLibraryDetail` runs
+/// without starting background library scanners.
+class _LibraryAlbumProbe implements KanaruExtension {
+  const _LibraryAlbumProbe();
+  @override
+  String get id => 'library_album_probe';
+  @override
+  void register(ExtensionRegistry r) => r
+    ..addNavItem(
+      NavItem(
+        id: 'library',
+        path: '/library',
+        icon: KIcons.placeholder,
+        selectedIcon: KIcons.placeholder,
+        label: (_) => 'Library',
+        order: 20,
+        mobileTab: true,
+        mobileOrder: 20,
+      ),
+    )
+    ..addRoute(
+      GoRoute(
+        path: '/library',
+        redirect: (_, state) =>
+            state.uri.path == '/library' ? '/library/songs' : null,
+        routes: [
+          GoRoute(
+            path: 'songs',
+            builder: (_, _) => const Center(child: Text('songs')),
+          ),
+          GoRoute(
+            path: 'albums/:album',
+            builder: (_, _) => const Center(child: Text('album detail')),
+          ),
+        ],
+      ),
+    );
+}
 
 /// A shell tab whose page shows its `extra`, to prove what a return restores.
 class _Probe implements KanaruExtension {
@@ -628,20 +673,136 @@ void main() {
         ),
       );
       final router = container.read(routerProvider);
-      unawaited(router.push(nowPlayingPath));
+      container.read(nowPlayingPanelProvider.notifier).open();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       openChatPage(router);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(_stack(container).reversed.take(2), ['/chat', nowPlayingPath]);
+      expect(_stack(container).last, '/chat');
+      expect(container.read(nowPlayingPanelProvider).open, isTrue);
       await _resize(tester, 1280);
       await tester.pump(const Duration(seconds: 1));
       expect(_stack(container), isNot(contains('/chat')));
-      expect(_stack(container), isNot(contains(nowPlayingPath)));
       expect(container.read(rightPanelProvider), RightPanelKind.chat);
+      expect(container.read(nowPlayingPanelProvider).open, isTrue);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'Ask AI over the mobile player panel keeps the panel open when chat closes and hides the page chip',
+      (tester) async {
+        final (container, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [const ScreensExtension(), const AiExtension()],
+          nowPlaying: const NowPlaying(
+            entryId: 1,
+            trackId: TrackId(1),
+            index: 0,
+            length: 1,
+          ),
+        );
+        final router = container.read(routerProvider);
+        container.read(nowPlayingPanelProvider.notifier).open();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(container.read(chatPageLocationProvider), nowPlayingPath);
+
+        openChatPage(router);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ChatPageMobile), findsOneWidget);
+        expect(container.read(chatPageLocationProvider), nowPlayingPath);
+
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ChatPageMobile), findsNothing);
+        expect(container.read(nowPlayingPanelProvider).open, isTrue);
+        expect(find.byType(MobileNowPlaying), findsOneWidget);
+
+        // Widening to desktop restores the real page location for the desktop chip.
+        await _resize(tester, 1280);
+        await tester.pump(const Duration(seconds: 1));
+        expect(container.read(chatPageLocationProvider), isNot(nowPlayingPath));
+      },
+    );
+
+    testWidgets(
+      'returning from chat settings with an album page below reopens the player panel under chat',
+      (tester) async {
+        final (container, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: const [
+            ScreensExtension(),
+            AiExtension(),
+            _LibraryAlbumProbe(),
+          ],
+          nowPlaying: const NowPlaying(
+            entryId: 1,
+            trackId: TrackId(1),
+            index: 0,
+            length: 1,
+          ),
+        );
+        final router = container.read(routerProvider);
+        final album = LibraryLocations.album(AlbumKey('art', 'alb'));
+        String top() =>
+            router.routerDelegate.currentConfiguration.last.matchedLocation;
+        router.go('/library/songs');
+        await tester.pumpAndSettle();
+        unawaited(router.push(album));
+        await tester.pumpAndSettle();
+        expect(top(), album);
+
+        // Open player panel over the album page, then push /chat above it.
+        container.read(nowPlayingPanelProvider.notifier).open();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        openChatPage(router);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        // Open AI settings from chat: closes the panel and records ChatReturn.
+        container.read(chatHostProvider).openSettings('/settings/ai');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(top(), '/settings/ai');
+        expect(container.read(nowPlayingPanelProvider).open, isFalse);
+        expect(container.read(chatReturnProvider)?.nowPlayingOpen, isTrue);
+
+        // Back from settings restores the album page, pushes /chat, then opens the panel.
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pump();
+        var sawOpen = false;
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          // Restored without animation: fully open on the frame it opens.
+          if (container.read(nowPlayingPanelProvider).open) {
+            sawOpen = true;
+            expect(panelState(tester).value, 1.0);
+          }
+        }
+        expect(sawOpen, isTrue);
+        expect(top(), '/chat');
+        expect(container.read(nowPlayingPanelProvider).open, isTrue);
+
+        // Closing chat reveals the open Now Playing panel; Back again returns to the album.
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(MobileNowPlaying), findsOneWidget);
+
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(find.byType(MobileNowPlaying), findsNothing);
+        expect(top(), album);
+      },
+    );
 
     testWidgets('the draft and the open conversation cross the hand-over', (
       tester,

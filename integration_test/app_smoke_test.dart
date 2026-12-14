@@ -10,9 +10,7 @@ import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import 'support/harness.dart';
@@ -98,9 +96,9 @@ void main() {
       await tester.tap(find.byType(MiniPlayer));
       await app.pumpUntil(
         () =>
-            container.read(routerProvider).state.uri.path == nowPlayingPath &&
-            find.byType(NowPlayingPage).evaluate().isNotEmpty,
-        what: 'the Now Playing page',
+            container.read(nowPlayingPanelProvider).open &&
+            find.byType(MobileNowPlaying).evaluate().isNotEmpty,
+        what: 'the Now Playing panel',
       );
     } else {
       container.read(nowPlayingPanelProvider.notifier).open();

@@ -309,4 +309,89 @@ void main() {
       expect(tester.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius, r);
     });
   });
+
+  group('blankUntilImage and decodeSize', () {
+    testWidgets('paints nothing while decoding or after a decode error', (
+      tester,
+    ) async {
+      final pending = Completer<ui.Image>().future;
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KCover(
+              image: _PendingImage(pending),
+              size: 80,
+              placeholderSeed: 's',
+              blankUntilImage: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(KCover),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(find.byIcon(KIcons.songs), findsNothing);
+
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KCover(
+              image: _BadImage(),
+              size: 80,
+              placeholderSeed: 's',
+              blankUntilImage: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(KCover),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(find.byIcon(KIcons.songs), findsNothing);
+    });
+
+    testWidgets('keeps one ResizeImage cache key across animated sizes', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final provider = MemoryImage(_png);
+      ResizeImage? firstKey;
+      for (var i = 0; i < 10; i++) {
+        final size = 56.0 + i * 28.0;
+        await tester.pumpWidget(
+          host(
+            Center(
+              child: KCover(
+                image: provider,
+                size: size,
+                decodeSize: 320,
+                placeholderSeed: 's',
+                blankUntilImage: true,
+              ),
+            ),
+          ),
+        );
+        final img = tester.widget<Image>(find.byType(Image));
+        final resized = img.image as ResizeImage;
+        expect(resized.width, 640);
+        expect(resized.height, 640);
+        expect(resized.policy, ResizeImagePolicy.fit);
+        expect(img.gaplessPlayback, isTrue);
+        firstKey ??= resized;
+        expect(resized, firstKey);
+      }
+    });
+  });
 }
