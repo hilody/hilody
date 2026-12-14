@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../media/domain/track_id.dart';
 import '../../state/playback_providers.dart';
+import '../../state/playback_settings_providers.dart';
 import '../../state/player_ready.dart';
 import 'sound_speed_section.dart';
 
@@ -50,13 +52,7 @@ class SoundSpeedBinding extends ConsumerWidget {
       lockedReason: lockedReason,
       songSpeed: track == null || speeds == null
           ? null
-          : (
-              own: speeds.own,
-              general: speeds.general,
-              onChanged: (on) => unawaited(
-                ref.read(playerControllerProvider).setSongSpeed(track, on: on),
-              ),
-            ),
+          : (track: track, own: speeds.own, general: speeds.general),
     );
   }
 }
@@ -73,7 +69,7 @@ class _EntrySpeed extends ConsumerStatefulWidget {
 
   final int? entry;
   final String? lockedReason;
-  final SongSpeedControl? songSpeed;
+  final ({TrackId track, bool own, double general})? songSpeed;
 
   @override
   ConsumerState<_EntrySpeed> createState() => _EntrySpeedState();
@@ -82,11 +78,13 @@ class _EntrySpeed extends ConsumerStatefulWidget {
 class _EntrySpeedState extends ConsumerState<_EntrySpeed> {
   /// Taken now so a press that ends while the sheet closes can still send.
   late final ProviderContainer _container;
+  late final double _openingGeneral;
 
   @override
   void initState() {
     super.initState();
     _container = ProviderScope.containerOf(context, listen: false);
+    _openingGeneral = widget.songSpeed?.general ?? ref.read(speedProvider);
   }
 
   double? _wanted;
@@ -128,11 +126,26 @@ class _EntrySpeedState extends ConsumerState<_EntrySpeed> {
 
   @override
   Widget build(BuildContext context) {
+    final song = widget.songSpeed;
     return SoundSpeedSection(
       value: _wanted ?? ref.watch(activeSpeedProvider),
       onChanged: (v) => unawaited(_send(v)),
       lockedReason: widget.lockedReason,
-      songSpeed: widget.songSpeed,
+      songSpeed: song == null
+          ? null
+          : (
+              own: song.own,
+              general: song.general,
+              onChanged: (on) => unawaited(
+                ref
+                    .read(playerControllerProvider)
+                    .setSongSpeed(
+                      song.track,
+                      on: on,
+                      restoreGeneral: on ? _openingGeneral : null,
+                    ),
+              ),
+            ),
     );
   }
 }

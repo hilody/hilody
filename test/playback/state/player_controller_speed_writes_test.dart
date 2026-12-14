@@ -44,6 +44,26 @@ class _Store implements SongSpeedStore {
 
 void main() {
   test(
+    'turning on restores general and sends only the heard speed once',
+    () async {
+      final h = await Harness.create();
+      addTearDown(h.close);
+      await h.play();
+      await h.settle();
+      await h.c.setSpeed(1.5);
+      final base = h.engine.speeds.length;
+      final id = h.tracks.first;
+      await h.c.setSongSpeed(id, on: true, restoreGeneral: 1.25);
+      expect(readSetting(h.settings, speedSetting), 1.25);
+      expect(h.engine.speeds.skip(base), [1.5]);
+      await h.settle();
+      await h.c.flushPlayback();
+      expect(await DbSongSpeedStore(h.db).loadAll(), {id: 1.5});
+      expect(h.engine.speeds.skip(base), [1.5], reason: 'setting echo');
+    },
+  );
+
+  test(
     'on captures the setting, edits survive restore, off works paused',
     () async {
       final h = await Harness.create();
