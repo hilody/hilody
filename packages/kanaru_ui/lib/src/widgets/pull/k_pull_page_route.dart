@@ -43,6 +43,9 @@ class KPullPageRoute<T> extends PopupRoute<T> {
   final _pulling = ValueNotifier(false);
   final _moving = ValueNotifier(false);
   late final KPullController _pull;
+  late final _boxOpacity = animation!.drive(
+    CurveTween(curve: KMotion.dialogCurve),
+  );
   late final FlutterView _view;
   late final _metrics = _MetricsObserver(_didChangeMetrics);
   late Size _lastSize;
@@ -222,8 +225,9 @@ class KPullPageRoute<T> extends PopupRoute<T> {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(_metrics);
-    animation!.removeStatusListener(_statusChanged);
-    _pull.dispose();
+    animation?.removeStatusListener(_statusChanged);
+    // A route discarded before installation never created its pull controller.
+    if (controller != null) _pull.dispose();
     _pulling.dispose();
     _moving.dispose();
     super.dispose();
@@ -235,8 +239,15 @@ class KPullPageRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
+    // A recognizer can win on down or after a move. Listener sees that
+    // event first, then the active pull keeps its pointer until release.
+    void trackPointer(PointerEvent event) {
+      if (!_pull.dragging) _pointer = event.pointer;
+    }
+
     return Listener(
-      onPointerDown: (event) => _pointer ??= event.pointer,
+      onPointerDown: trackPointer,
+      onPointerMove: trackPointer,
       onPointerUp: (event) {
         if (_pointer == event.pointer) _pointer = null;
       },
@@ -287,9 +298,7 @@ class KPullPageRoute<T> extends PopupRoute<T> {
         else
           const SizedBox.shrink(),
         FadeTransition(
-          opacity: page
-              ? kAlwaysCompleteAnimation
-              : animation.drive(CurveTween(curve: KMotion.dialogCurve)),
+          opacity: page ? kAlwaysCompleteAnimation : _boxOpacity,
           child: Transform.translate(
             offset: Offset(0, dy),
             child: ClipRRect(

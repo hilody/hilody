@@ -148,6 +148,33 @@ class _Fixture {
 }
 
 void main() {
+  testWidgets('disposing a route before installation is safe', (t) async {
+    final route = KPullPageRoute<void>(builder: (_) => const SizedBox());
+    expect(route.dispose, returnsNormally);
+  });
+
+  testWidgets('only cancelling the finger that started the pull stops it', (
+    t,
+  ) async {
+    final f = _Fixture(t);
+    await f.open();
+    final resting = await t.startGesture(
+      t.getCenter(find.byKey(_button)),
+      pointer: 91,
+    );
+    final pulling = await f.pull(80);
+    f.position(80);
+    await resting.cancel();
+    await t.pump();
+    expect(f.route.pulling.value, isTrue);
+    await f.move(pulling, 70);
+    f.position(150);
+    await pulling.cancel();
+    await t.pumpAndSettle();
+    expect(f.route.pulling.value, isFalse);
+    f.position(0);
+  });
+
   const distance = KPanelFeel.commitDistance;
   const fling = KPanelFeel.commitFling;
   for (final (dy, speed, closes) in [
@@ -507,10 +534,10 @@ void main() {
     final fade = find
         .ancestor(of: find.byKey(_page), matching: find.byType(FadeTransition))
         .first;
-    expect(
-      t.widget<FadeTransition>(fade).opacity.value,
-      closeTo(KMotion.dialogCurve.transform(.5), 1e-6),
-    );
+    final opacity = t.widget<FadeTransition>(fade).opacity;
+    expect(opacity.value, closeTo(KMotion.dialogCurve.transform(.5), 1e-6));
+    await t.pump(_frame);
+    expect(t.widget<FadeTransition>(fade).opacity, same(opacity));
     await t.tap(find.byKey(_button));
     expect(f.taps, 1);
     await t.pumpAndSettle();
