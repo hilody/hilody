@@ -1133,7 +1133,15 @@ void main() {
           );
           final painted = _effectiveOpacityOf(tester, heart);
           expect(painted, closeTo(expected, 1 / 255));
-          expect(painted, _effectiveOpacityOf(tester, line));
+          final lyricOpacity = KPanelFeel.windowOpacity(
+            panel.value,
+            fadeInStart: KPanelFeel.detailFadeInStart,
+            fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
+          );
+          expect(
+            _effectiveOpacityOf(tester, line),
+            closeTo(lyricOpacity, 1 / 255),
+          );
           sawPartial |= painted > 0 && painted < 1;
           sawTransparent |= painted == 0;
         }
@@ -1304,16 +1312,16 @@ void main() {
     );
   });
 
-  testWidgets('button row: Queue, Ask AI (soon), Sleep timer, Playlist', (
+  testWidgets('button row: Sleep timer, Ask AI (soon), Playlist, Queue', (
     tester,
   ) async {
     await _open(tester);
     final row = find.byType(NowPlayingButtonRow);
     final icons = [
-      KIcons.queueMusic,
-      KIcons.ai,
       KIcons.sleepTimer,
+      KIcons.ai,
       KIcons.playlistAdd,
+      KIcons.queueMusic,
     ];
     final xs = [
       for (final icon in icons)

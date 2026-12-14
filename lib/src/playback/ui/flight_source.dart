@@ -14,7 +14,7 @@ class FlightLook {
     required this.coverRadius,
     this.prominentNext = true,
     this.artistIcon = true,
-    this.playFilled = true,
+    this.playInset = 0,
     this.maxTextScale,
     this.playIconSize,
     this.nextIconSize,
@@ -32,9 +32,8 @@ class FlightLook {
   /// plain artist text (mini player / strip).
   final bool artistIcon;
 
-  /// Whether the Play button has a filled disc (Now Playing / strip) or is a
-  /// plain icon button (mini player).
-  final bool playFilled;
+  /// Space on each side between the Play hit target and its filled disc.
+  final double playInset;
 
   /// Cap on the text scale factor at this surface (the mini player caps it to
   /// fit its fixed card height; Now Playing does not).

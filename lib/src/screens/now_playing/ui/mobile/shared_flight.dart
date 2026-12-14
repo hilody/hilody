@@ -51,13 +51,8 @@ List<KFlightLayer> flightLayers(
       toVisible: () =>
           to.visibleRectOf(FlightPiece.play, ancestor: destAncestor()),
       horizontalCurve: KPanelFeel.controlsHorizontalProgress,
-      builder: (context, rect, t) => StripPlay(
-        rect: rect,
-        t: t,
-        from: from.look,
-        to: to.look,
-        scaleWithTransform: true,
-      ),
+      builder: (context, rect, t) =>
+          StripPlay(rect: rect, t: t, from: from.look, to: to.look),
     ),
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.next, ancestor: ancestor()),
@@ -109,12 +104,8 @@ List<KFlightLayer> queueFlightLayers(
     to: () => strip.play,
     horizontalCurve: KPanelFeel.controlsHorizontalProgress,
     fromVisible: () => source.visibleRectOf(FlightPiece.play),
-    builder: (context, rect, t) => StripPlay(
-      rect: rect,
-      t: t,
-      from: source.look,
-      scaleWithTransform: true,
-    ),
+    builder: (context, rect, t) =>
+        StripPlay(rect: rect, t: t, from: source.look),
   ),
   KFlightLayer(
     from: () => source.rectOf(FlightPiece.next),

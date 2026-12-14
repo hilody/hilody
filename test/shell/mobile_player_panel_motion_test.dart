@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
@@ -9,6 +10,7 @@ import 'package:kanaru/src/shell/ui/mobile_player_panel_layers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
 
 double _opacityOf(WidgetTester tester, Finder descendant) {
@@ -36,6 +38,57 @@ double _scaleOf(WidgetTester tester, Key key) {
 }
 
 void main() {
+  testWidgets('the lyric line clears the title early in the queue flight', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    final line = find.byType(NowPlayingLyricLine);
+    expect(_opacityOf(tester, line), 1);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
+    await tester.tap(byQueueTile());
+    final panel = panelState(tester);
+    for (var i = 0; i < 30 && panel.value < 1.10; i++) {
+      await tester.pump(const Duration(milliseconds: 4));
+    }
+    expect(panel.value, inInclusiveRange(1.10, 1.15));
+    expect(_opacityOf(tester, line), 0);
+    expect(
+      _opacityOf(tester, find.byType(NowPlayingButtonRow)),
+      greaterThan(0),
+    );
+    await settlePanel(tester);
+  });
+
+  testWidgets('the page cover shadow hides with its flight source', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 64));
+    final shadow = find.descendant(
+      of: find.byType(NowPlayingCoverBox),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).boxShadow?.isNotEmpty == true,
+      ),
+    );
+    expect(panelState(tester).value, inExclusiveRange(0, 1));
+    expect(shadow, findsOneWidget);
+    final hidden = find.ancestor(
+      of: shadow,
+      matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0),
+    );
+    expect(hidden, findsOneWidget);
+    await settlePanel(tester);
+    expect(shadow, findsOneWidget);
+    expect(hidden, findsNothing);
+  });
+
   testWidgets(
     'staggered fades: seek bar 0 at v=0.7 & 1 at v=1; heart 0 at v=0.85; mini progress line ≈ 1-v',
     (tester) async {
@@ -99,6 +152,54 @@ void main() {
     },
   );
 
+  testWidgets('page snapshot lasts only through drag and settle', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final panel = panelState(tester);
+    final scale = find.byKey(panelPageBehindScaleKey, skipOffstage: false);
+    final row = find.text('Library row 0').hitTestable();
+
+    bool snapshotting() {
+      final child = tester.widget<Transform>(scale).child;
+      expect(child, isA<SnapshotWidget>());
+      return (child! as SnapshotWidget).controller.allowSnapshotting;
+    }
+
+    expect(snapshotting(), isFalse);
+    expect(row, findsOneWidget);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await finger.moveBy(const Offset(0, -40));
+    await finger.moveBy(const Offset(0, -260));
+    await tester.pump();
+    expect(panel.value, inExclusiveRange(0, 1));
+    expect(snapshotting(), isTrue);
+    await finger.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(panel.value, inExclusiveRange(0, 1));
+    expect(snapshotting(), isTrue);
+    await settlePanel(tester);
+    expect(panel.value, 1);
+    expect(snapshotting(), isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(snapshotting(), isTrue);
+    await settlePanel(tester);
+    expect(panel.value, 0);
+    expect(snapshotting(), isFalse);
+    expect(row, findsOneWidget);
+
+    await tester.longPress(find.byType(MiniPlayer));
+    await settlePanel(tester);
+    expect(panel.value, 2);
+    expect(snapshotting(), isFalse);
+  });
+
   testWidgets('page-behind scales 1.0 at v=0 to 0.95 at v=1', (tester) async {
     await pumpPlayerPanel(tester);
     expect(_scaleOf(tester, panelPageBehindScaleKey), 1.0);
@@ -117,6 +218,31 @@ void main() {
     expect(_scaleOf(tester, panelPageBehindScaleKey), 1.0);
     await openNowPlaying(tester);
     expect(_scaleOf(tester, panelPageBehindScaleKey), 1.0);
+  });
+
+  testWidgets('a single filled Play disc scales from the card to the page', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await finger.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await finger.moveBy(const Offset(0, -300));
+    await tester.pump();
+    final value = panelState(tester).value;
+    expect(value, inExclusiveRange(0, 1));
+    final flying = find.descendant(
+      of: find.byType(StripPlay),
+      matching: find.byType(KPlayButton),
+    );
+    expect(flying, findsOneWidget);
+    final button = tester.widget<KPlayButton>(flying);
+    expect(button.filled, isTrue);
+    expect(button.size, closeTo(44 + (72 - 44) * value, 0.01));
+    await finger.up();
+    await settlePanel(tester);
   });
 
   testWidgets('card corner radius is unchanged at v = 0.85', (tester) async {

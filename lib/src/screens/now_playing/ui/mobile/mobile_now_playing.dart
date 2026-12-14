@@ -267,6 +267,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
                   child: KPanelFade(
                     progress: widget.panelProgress,
                     fadeInStart: KPanelFeel.detailFadeInStart,
+                    fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
                     child: NowPlayingLyricLine(
                       onOpenLyrics: widget.onOpenLyrics,
                     ),
@@ -420,14 +421,15 @@ class _Cover extends ConsumerWidget {
       child: NowPlayingCoverBox(
         heightBudget: heightBudget,
         minSideGiveUp: _coverGiveUp,
-        builder: (context, side) => FlightPieceHost(
+        wrapCover: (cover) => FlightPieceHost(
           source: flight,
           piece: FlightPiece.cover,
-          child: TrackCover(
-            art: TrackArt.ofOrNone(loaded),
-            size: CoverSize.full,
-            dimension: side,
-          ),
+          child: cover,
+        ),
+        builder: (context, side) => TrackCover(
+          art: TrackArt.ofOrNone(loaded),
+          size: CoverSize.full,
+          dimension: side,
         ),
       ),
     );
