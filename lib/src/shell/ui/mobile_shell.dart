@@ -75,6 +75,13 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   final _panelKey = GlobalKey<MobilePlayerPanelState>();
   final _cardKey = GlobalKey();
   final _verticalKey = GlobalKey<MiniPlayerVerticalState>();
+  final _pageSnapshot = SnapshotController();
+
+  @override
+  void dispose() {
+    _pageSnapshot.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -383,12 +390,21 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                       if (progress == null) return body;
                       return AnimatedBuilder(
                         animation: progress,
-                        child: body,
+                        child: SnapshotWidget(
+                          controller: _pageSnapshot,
+                          mode: SnapshotMode.permissive,
+                          child: body,
+                        ),
                         builder: (context, child) {
                           final reduced = MediaQuery.disableAnimationsOf(
                             context,
                           );
-                          final t = progress.value.clamp(0.0, 1.0);
+                          final value = progress.value;
+                          // Disabling at each stop releases the raster so the
+                          // next move starts with the current page.
+                          _pageSnapshot.allowSnapshotting =
+                              !reduced && value > 0 && value < 2 && value != 1;
+                          final t = value.clamp(0.0, 1.0);
                           final scale = reduced
                               ? 1.0
                               : lerpDouble(

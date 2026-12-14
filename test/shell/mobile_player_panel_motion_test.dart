@@ -99,6 +99,49 @@ void main() {
     },
   );
 
+  testWidgets('page snapshot lasts only through drag and settle', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final panel = panelState(tester);
+    final scale = find.byKey(panelPageBehindScaleKey, skipOffstage: false);
+    final row = find.text('Library row 0').hitTestable();
+
+    bool snapshotting() {
+      final child = tester.widget<Transform>(scale).child;
+      expect(child, isA<SnapshotWidget>());
+      return (child! as SnapshotWidget).controller.allowSnapshotting;
+    }
+
+    expect(snapshotting(), isFalse);
+    expect(row, findsOneWidget);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await finger.moveBy(const Offset(0, -40));
+    await finger.moveBy(const Offset(0, -260));
+    await tester.pump();
+    expect(panel.value, inExclusiveRange(0, 1));
+    expect(snapshotting(), isTrue);
+    await finger.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(panel.value, inExclusiveRange(0, 1));
+    expect(snapshotting(), isTrue);
+    await settlePanel(tester);
+    expect(panel.value, 1);
+    expect(snapshotting(), isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(snapshotting(), isTrue);
+    await settlePanel(tester);
+    expect(panel.value, 0);
+    expect(snapshotting(), isFalse);
+    expect(row, findsOneWidget);
+  });
+
   testWidgets('page-behind scales 1.0 at v=0 to 0.95 at v=1', (tester) async {
     await pumpPlayerPanel(tester);
     expect(_scaleOf(tester, panelPageBehindScaleKey), 1.0);
