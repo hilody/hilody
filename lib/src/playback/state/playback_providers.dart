@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -15,13 +18,16 @@ import '../domain/now_playing.dart';
 import '../domain/playback_commands.dart';
 import '../domain/playback_focus.dart';
 import '../domain/playback_loading.dart';
+import '../domain/silence_resume_limits.dart';
 import 'audio_engine_provider.dart';
 import 'listen_recorder_provider.dart';
+import 'playback_settings_providers.dart';
 import 'player_controller.dart';
 import 'queue_row_infos.dart';
 import 'replay_gain_sync.dart';
 import 'player_ready.dart';
 import 'saved_queue_recorder_provider.dart';
+import 'silence_pause.dart';
 import 'sleep_ticker_provider.dart';
 import 'playback_data_providers.dart';
 
@@ -71,6 +77,9 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
   final recorder = ref.read(savedQueueRecorderProvider);
   final replacedSub = controller.queueReplaced.listen(recorder.onReplaced);
   ref.onDispose(() => unawaited(replacedSub.cancel()));
+  _watchSilence(ref, controller);
+  // Riverpod runs callbacks in registration order. Stop listening before
+  // the player closes its transport stream.
   ref.onDispose(controller.dispose);
   replayGain.watch(controller.queueView);
   ref.onDispose(replayGain.dispose);
@@ -84,6 +93,49 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
   );
   return controller;
 });
+
+void _watchSilence(Ref ref, PlayerController controller) {
+  final audio = ref.read(systemAudioProvider);
+  bool shown(AppLifecycleState? state) =>
+      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+  DateTime? hiddenSince;
+  bool mayResume() {
+    if (!Platform.isAndroid || shown(WidgetsBinding.instance.lifecycleState)) {
+      return true;
+    }
+    final since = hiddenSince;
+    if (since == null) return false;
+    final elapsed = DateTime.now().difference(since);
+    return !elapsed.isNegative && elapsed < backgroundResumeFor;
+  }
+
+  final pause = SilencePause(
+    controller: controller,
+    systemAudio: audio,
+    enabled: () => ref.read(pauseAtSilenceProvider),
+    limit: () => silenceResumeLimit(ref.read(resumeAfterSilenceMinProvider)),
+    ownCounts: () => !audio.available || ref.read(ownVolumeSettingProvider),
+    mayResume: mayResume,
+  );
+  ref.listen(pauseAtSilenceProvider, (_, _) => pause.settingsChanged());
+  ref.listen(resumeAfterSilenceMinProvider, (_, _) => pause.settingsChanged());
+  ref.listen(ownVolumeSettingProvider, (_, _) => pause.settingsChanged());
+
+  void onStateChange(AppLifecycleState? state) {
+    final visible = shown(state);
+    hiddenSince = visible ? null : hiddenSince ?? DateTime.now();
+    pause.appShown(visible);
+  }
+
+  // Only Android has system events that may arrive after the app was
+  // frozen. Own-volume commands on desktop and iOS are always live.
+  if (Platform.isAndroid) {
+    onStateChange(WidgetsBinding.instance.lifecycleState);
+    final lifecycle = AppLifecycleListener(onStateChange: onStateChange);
+    ref.onDispose(lifecycle.dispose);
+  }
+  ref.onDispose(pause.dispose);
+}
 
 final _log = Logger('start_guard');
 

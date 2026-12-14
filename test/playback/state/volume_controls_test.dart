@@ -1179,6 +1179,60 @@ void main() {
       return h.engine.commands.where((x) => x.startsWith('volume:')).toList();
     }
 
+    test('real provider follows mute, resume limit and own mode without rebuilding', () async {
+      final h = await Harness.create();
+      final audio = FakeSystemAudio();
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(h.settings),
+          appDatabaseProvider.overrideWithValue(h.db),
+          audioEngineFactoryProvider.overrideWithValue(() => h.engine),
+          sleepTickerProvider.overrideWithValue(h.ticker.call),
+          systemAudioProvider.overrideWithValue(audio),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await pumpEventQueue();
+        await h.close();
+      });
+      final c = container.read(playerControllerProvider);
+      final controls = container.read(volumeControlsProvider.notifier);
+      Future<void> flush() async {
+        await pumpEventQueue();
+        await c.settled();
+      }
+
+      await c.playTracks(h.tracks, context: ctx);
+      await flush();
+      expect(audio.listenCalls, 1);
+      await c.setOwnVolume(true);
+      await flush();
+      await controls.toggleMute();
+      await flush();
+      expect((await c.transport.first).silenceHeld, isTrue);
+      await controls.toggleMute();
+      await flush();
+      expect(c.intent, PlayIntent.playing);
+      await controls.toggleMute();
+      await flush();
+      expect((await c.transport.first).silenceHeld, isTrue);
+      await container.read(resumeAfterSilenceMinProvider.notifier).set(0);
+      await flush();
+      expect((await c.transport.first).silenceHeld, isFalse);
+      expect(audio.activeListeners, 0);
+      await controls.toggleMute();
+      await flush();
+      expect(c.intent, PlayIntent.paused);
+      await c.play();
+      await flush();
+      expect(audio.activeListeners, 1);
+      await container.read(pauseAtSilenceProvider.notifier).set(false);
+      await flush();
+      expect(audio.activeListeners, 0);
+      expect(container.read(playerControllerProvider), same(c));
+    });
+
     test('Android in system mode: engine at 100, stored level kept', () async {
       expect(
         (await engineVolumes(android: true, ownVolume: false)).last,

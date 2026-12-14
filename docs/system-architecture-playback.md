@@ -1926,10 +1926,23 @@ both modes), `_system`, `_app` (parts of it), `_view` (`VolumeView`), `_writer` 
   level would jump: the next one starts from a third of the range); a mute seen while watched keeps its level.
   Each system-mode command ends a running sleep fade, only if the player already exists; hardware keys and
   events do not. App-mode commands end it in the controller.
-- **Listening.** `SystemAudio.watch()` is listened to only while a view watches in system mode (a feed provider
+- **UI listening.** The UI listens to `SystemAudio.watch()` while a view watches in system mode (a feed provider
   that listens to the stream itself, so events arrive in order and a hidden page keeps only the newest state) or
   something watches `systemAudioStateProvider` (auto-dispose; the sound sheet reads it in app mode too for the
   system level and the output). When the last watcher leaves the state is dropped, so a new watcher's first frames are `VolumeView.unknown()` (locked) until the phone answers; the sound bar draws them quietly; a command with no state first
   reads one from the stream (0.5 s; commands that come together share the read, and its listener goes away when it ends, times out, the mode switches or the facade is disposed), and if none comes makes one bare native call (`step`, `setMuted`, `setVolume`).
 - **Engine level.** `playerControllerProvider` passes `systemVolume: SystemAudio.available`: in system mode the
   engine plays at 100 and the stored app level stays untouched for when own volume is turned on.
+
+#### Pause at volume 0
+
+`playback.pause_at_silence` defaults to on. While playing or waiting to resume, `SilencePause` watches
+system volume independently of the UI. It waits 600 ms after the latest event so output and level settle
+together. The first reading sets a baseline. The app's own level counts immediately in own-volume mode
+and on platforms without system volume.
+
+Zero or mute pauses without a fade. `PlayerController` holds the entry and pause time, exposed as
+`TransportView.silenceHeld`. Raising the volume on the same output can resume within
+`playback.resume_after_silence_min` (default 5, 0 never, −1 always). A change of output ends the wait.
+Switching to a silent speaker pauses without a hold. On Android, `mayResume` requires a resumed or
+inactive app while `backgroundResumeFor` is zero. An audible first reading on return clears the hold.
