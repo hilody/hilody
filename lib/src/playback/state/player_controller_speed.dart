@@ -24,9 +24,17 @@ extension _Speeds on PlayerController {
     await _sendSpeed();
   }
 
-  Future<void> _toggleSongSpeed(TrackId track, bool on) async {
+  Future<void> _toggleSongSpeed(
+    TrackId track,
+    bool on,
+    double? restoreGeneral,
+  ) async {
     if (_queue.currentItem?.trackId != track) return;
     _keepSpeed(track, on ? _activeSpeed : null);
+    if (on && restoreGeneral != null && restoreGeneral != _speed) {
+      _speed = restoreGeneral;
+      _writeSetting(speedSetting, _speed);
+    }
     await _sendSpeed();
   }
 

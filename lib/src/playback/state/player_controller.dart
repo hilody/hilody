@@ -1064,8 +1064,13 @@ class PlayerController implements PlaybackCommands {
 
   /// Keeps the speed currently heard for [track], or returns it to the
   /// general speed. A late switch for a different song has no effect.
-  Future<void> setSongSpeed(TrackId track, {required bool on}) => _cmd(
-    () => _toggleSongSpeed(track, on),
+  /// When turning on, [restoreGeneral] rolls back edits since opening the controls.
+  Future<void> setSongSpeed(
+    TrackId track, {
+    required bool on,
+    double? restoreGeneral,
+  }) => _cmd(
+    () => _toggleSongSpeed(track, on, restoreGeneral),
     reconcile: false,
     keepsSleepFade: true,
   );

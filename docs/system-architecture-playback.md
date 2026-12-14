@@ -691,7 +691,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   `PlaybackSpeed` clamps finite values to 0.5–2 before counting whole steps of 0.05. Non-finite values
   become 1. At restore the player reads `song_speeds` into a map by track id. A read failure is logged
   and playback continues with the general speed. All queue entries for the same song share one speed.
-  - `setSongSpeed(track, on: true)` keeps the speed heard now. Switching it off removes the row and
+  - `setSongSpeed(track, on: true, restoreGeneral: ...)` keeps the speed heard now and restores the general speed from when the sheet or panel opened on this queue entry. Switching it off removes the row and
     returns to the general speed. A switch for a song that is no longer current is ignored.
     `setSpeed(speed, forEntry: ...)` ignores a stale entry id. Without that argument it acts on the
     current entry, as does `changeSpeedBy(steps)`. Both target the song's speed if present, otherwise
