@@ -45,6 +45,9 @@ abstract final class KPanelFeel {
   /// Panel value where Now Playing controls finish fading out into the queue (1..1.25). Starting value to tune on the phone.
   static const double queueFadeOutEnd = 1.25;
 
+  /// Clear the line before the title crosses it (from the effects check 14/12).
+  static const double queueLyricFadeOutEnd = 1.08;
+
   /// Panel value where time labels finish fading out into the queue (1..1.10). Starting value to tune on the phone.
   static const double queueTimeFadeOutEnd = 1.10;
 

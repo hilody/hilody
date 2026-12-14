@@ -1133,7 +1133,15 @@ void main() {
           );
           final painted = _effectiveOpacityOf(tester, heart);
           expect(painted, closeTo(expected, 1 / 255));
-          expect(painted, _effectiveOpacityOf(tester, line));
+          final lyricOpacity = KPanelFeel.windowOpacity(
+            panel.value,
+            fadeInStart: KPanelFeel.detailFadeInStart,
+            fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
+          );
+          expect(
+            _effectiveOpacityOf(tester, line),
+            closeTo(lyricOpacity, 1 / 255),
+          );
           sawPartial |= painted > 0 && painted < 1;
           sawTransparent |= painted == 0;
         }

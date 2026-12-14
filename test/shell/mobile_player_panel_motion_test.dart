@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
@@ -9,6 +10,7 @@ import 'package:kanaru/src/shell/ui/mobile_player_panel_layers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
 
 double _opacityOf(WidgetTester tester, Finder descendant) {
@@ -36,6 +38,29 @@ double _scaleOf(WidgetTester tester, Key key) {
 }
 
 void main() {
+  testWidgets('the lyric line clears the title early in the queue flight', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    final line = find.byType(NowPlayingLyricLine);
+    expect(_opacityOf(tester, line), 1);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
+    await tester.tap(byQueueTile());
+    final panel = panelState(tester);
+    for (var i = 0; i < 30 && panel.value < 1.10; i++) {
+      await tester.pump(const Duration(milliseconds: 4));
+    }
+    expect(panel.value, inInclusiveRange(1.10, 1.15));
+    expect(_opacityOf(tester, line), 0);
+    expect(
+      _opacityOf(tester, find.byType(NowPlayingButtonRow)),
+      greaterThan(0),
+    );
+    await settlePanel(tester);
+  });
+
   testWidgets('the page cover shadow hides with its flight source', (
     tester,
   ) async {

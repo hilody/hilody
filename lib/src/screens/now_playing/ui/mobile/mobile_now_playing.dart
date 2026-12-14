@@ -267,6 +267,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
                   child: KPanelFade(
                     progress: widget.panelProgress,
                     fadeInStart: KPanelFeel.detailFadeInStart,
+                    fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
                     child: NowPlayingLyricLine(
                       onOpenLyrics: widget.onOpenLyrics,
                     ),
