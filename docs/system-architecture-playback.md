@@ -1956,6 +1956,32 @@ both modes), `_system`, `_app` (parts of it), `_view` (`VolumeView`), `_writer` 
 - **Engine level.** `playerControllerProvider` passes `systemVolume: SystemAudio.available`: in system mode the
   engine plays at 100 and the stored app level stays untouched for when own volume is turned on.
 
+#### Desktop sound controls
+
+In the Now Playing header, `SoundButton` follows the sleep timer and the optional `SpeedPill`.
+Hover reveals the compact 84 dp volume slider to the right of the speaker. `KInlineReveal`
+uses the remaining space in the row, shrinks the slider to 48 dp if needed and leaves just
+the button below that. The header stays pinned through a drag and for 300 ms after the
+pointer leaves both controls. The wheel steps from the last audible level over either
+control. Right-clicking the speaker toggles mute. The player bar keeps its click-to-mute
+`VolumeControl`, with the same slider and wheel behaviour and no speed pill.
+
+Click, Enter or Space opens Sound under the speaker or the speed pill. The pill appears
+only at speeds other than 1×. The header pins itself with `chrome.whilePinned` and hides
+the hover slider. `showSoundPanel` captures the anchor rect once and uses the stay-below
+placement of `showKAnchoredPanel`. At 320 dp wide (360 dp from 200 % text), the shared
+`SoundBody` uses dropdown sizes and scrolls below a fixed title. Output is currently
+Android-only. Keyboard activation focuses the volume slider. A pointer opening has no
+focus ring. Esc, clicking outside or clicking the anchor again returns focus to the
+opener, falling back to the speaker if resetting the speed removed the pill.
+
+Plain Up and Down step volume only in the Now Playing focus tree, after focused sliders
+have had their turn. Each step reveals the same slider for a second. The desktop shell
+handles M (mute once per press) and `[` and `]` (speed by −0.05× and +0.05× through
+`changeSpeedBy`) even with an empty queue. Arrows and brackets repeat. Text fields,
+menus, dialogs and sheets retain their keys. The volume step is five points in app mode
+or the corresponding native step in system mode.
+
 #### Pause at volume 0
 
 `playback.pause_at_silence` defaults to on. While playing or waiting to resume, `SilencePause` watches

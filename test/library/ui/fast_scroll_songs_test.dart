@@ -16,8 +16,15 @@ import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
 import 'package:kanaru/src/library/state/browse/type_ahead_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
+import 'package:kanaru/src/library/ui/browse/library_routes.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
+
+import '../../database/support/test_db.dart' show addSource;
+import '../../shell/support/desktop_now_playing_host.dart';
+import '../../support/async_settle.dart';
 
 import '../../support/icon_button_finders.dart';
 import '../browse/support/library_fixture.dart';
@@ -310,6 +317,69 @@ void main() {
       expect(find.text('Jump to song title: z'), findsOneWidget);
       await _settleTip(tester);
     });
+
+    testWidgets(
+      'M and brackets change sound mid-name without jumping, Ctrl+R repeats, Down moves one row',
+      (tester) async {
+        final host = await pumpDesktopShell(tester, routes: [libraryRoute()]);
+        await host.run(tester, () => host.h.c.setVolume(60));
+        // Not in runAsync: a real-zone insert waits forever on drift's lock
+        // held by the shell's fake-zone streams (as `_pump` adds them).
+        final db = host.h.db;
+        final source = await addSource(db);
+        for (final name in ['Ann', 'Bob', 'Mike']) {
+          for (var i = 0; i < 20; i++) {
+            final title = '$name ${i.toString().padLeft(2, '0')}';
+            await addLibraryTrack(
+              db,
+              source: source,
+              locator: '$title.flac',
+              title: title,
+            );
+          }
+        }
+        host.routerRef.go('/library/songs');
+        await settleIo(tester, rounds: 5, step: const Duration(seconds: 2));
+        await _type(tester, 'b', LogicalKeyboardKey.keyB);
+        await settleIo(tester);
+        String? focusedSong() => FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<SongTile>()
+            ?.info
+            .title;
+        expect(focusedSong(), 'Bob 00');
+        final offset = _scroller(tester).controller.offset;
+        expect(offset, greaterThan(0));
+        Future<void> shortcut(LogicalKeyboardKey key, String char) async {
+          await host.run(tester, () async {
+            await tester.sendKeyEvent(key, character: char);
+          });
+          expect(find.text('Jump to name: b'), findsOneWidget);
+          expect(focusedSong(), 'Bob 00');
+          expect(_scroller(tester).controller.offset, offset);
+        }
+
+        await shortcut(LogicalKeyboardKey.keyM, 'm');
+        expect(host.container.read(volumeSettingProvider), 0);
+        await shortcut(LogicalKeyboardKey.bracketLeft, '[');
+        expect(host.container.read(speedProvider), 0.95);
+        await shortcut(LogicalKeyboardKey.bracketRight, ']');
+        expect(host.container.read(speedProvider), 1);
+        await _type(tester, 'o', LogicalKeyboardKey.keyO);
+        await settleIo(tester);
+        expect(find.text('Jump to name: bo'), findsOneWidget);
+        await _settleTip(tester);
+        await host.run(tester, () async {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        });
+        expect(host.container.read(repeatSettingProvider), RepeatMode.all);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(focusedSong(), 'Bob 01');
+        expect(host.container.read(volumeSettingProvider), 0);
+      },
+    );
 
     testWidgets('M, [ and ] belong to the audio shortcuts: no jump', (
       tester,

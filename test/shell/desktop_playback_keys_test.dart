@@ -6,7 +6,11 @@ import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/online/ui/source/refresh_keys.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
+import 'package:kanaru/src/playback/ui/sound/sound_button.dart';
+import 'package:kanaru/src/platform/state/system_audio_provider.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/shell/state/right_panel.dart';
 import 'package:kanaru/src/shell/ui/desktop_playback_keys.dart';
@@ -14,7 +18,10 @@ import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../screens/now_playing/support/song_menu_pump.dart';
 import '../support/async_settle.dart';
+import '../support/fake_system_audio.dart';
+import '../playback/ui/sound/sound_test_host.dart' show watchDesktopSilence;
 import '../support/icon_button_finders.dart';
 import 'support/desktop_now_playing_host.dart';
 
@@ -54,7 +61,185 @@ Duration _position(DesktopHost host) =>
     host.container.read(playbackPositionProvider).value?.position ??
     Duration.zero;
 
+Future<void> _expectSoundKeysIgnored(
+  WidgetTester tester,
+  DesktopHost host,
+) async {
+  final initial = host.container.read(volumeSettingProvider);
+  final speed = host.container.read(speedProvider);
+  for (final key in [
+    LogicalKeyboardKey.keyM,
+    LogicalKeyboardKey.bracketLeft,
+    LogicalKeyboardKey.bracketRight,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowUp,
+  ]) {
+    await _key(tester, host, key);
+    expect(
+      host.container.read(volumeSettingProvider),
+      initial,
+      reason: key.debugName,
+    );
+    expect(host.container.read(speedProvider), speed, reason: key.debugName);
+  }
+}
+
 void main() {
+  testWidgets(
+    'outside Now Playing with no focus, Down and Up leave sound alone',
+    (tester) async {
+      final host = await pumpDesktopShell(tester);
+      await host.run(tester, () => host.h.c.setVolume(55));
+      for (final key in [
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.arrowUp,
+      ]) {
+        await _key(tester, host, key);
+        expect(host.container.read(volumeSettingProvider), 55);
+      }
+    },
+  );
+
+  testWidgets('M and brackets work with an empty queue, only brackets repeat', (
+    tester,
+  ) async {
+    final host = await pumpDesktopShell(tester, play: false);
+    expect(host.h.c.queueState.items, isEmpty);
+    await host.run(tester, () => host.h.c.setVolume(55));
+    await _key(tester, host, LogicalKeyboardKey.keyM, repeat: true);
+    expect(host.container.read(volumeSettingProvider), 0);
+    await _key(tester, host, LogicalKeyboardKey.keyM);
+    expect(host.container.read(volumeSettingProvider), 55);
+    await _key(tester, host, LogicalKeyboardKey.bracketLeft, repeat: true);
+    expect(host.container.read(speedProvider), 0.90);
+    await _key(tester, host, LogicalKeyboardKey.bracketRight, repeat: true);
+    expect(host.container.read(speedProvider), 1);
+  });
+
+  testWidgets('M mutes and pauses a playing song once per press', (
+    tester,
+  ) async {
+    final host = await pumpDesktopShell(tester);
+    await watchDesktopSilence(tester, host);
+    await host.run(tester, host.h.c.playPause);
+    expect(host.h.c.intent, PlayIntent.playing);
+    await _key(tester, host, LogicalKeyboardKey.keyM, repeat: true);
+    expect(host.container.read(volumeSettingProvider), 0);
+    expect(host.h.c.intent, PlayIntent.paused);
+    await _key(tester, host, LogicalKeyboardKey.keyM);
+    expect(host.h.c.intent, PlayIntent.playing);
+  });
+
+  testWidgets('sound shortcuts leave modified keys alone', (tester) async {
+    final host = await pumpDesktopShell(tester);
+    host.container.read(nowPlayingPanelProvider.notifier).open();
+    await settleSlide(tester);
+    await host.run(tester, () => host.h.c.setVolume(55));
+    for (final modifier in [
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      for (final key in [
+        LogicalKeyboardKey.keyM,
+        LogicalKeyboardKey.bracketLeft,
+        LogicalKeyboardKey.bracketRight,
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.arrowUp,
+      ]) {
+        await _key(tester, host, key, modifier: modifier);
+        expect(host.container.read(volumeSettingProvider), 55);
+        expect(host.container.read(speedProvider), 1);
+      }
+    }
+  });
+
+  for (final button in [false, true]) {
+    testWidgets(
+      'Up and Down repeat by five and reveal for one second with ${button ? 'header button' : 'Now Playing'} focused',
+      (tester) async {
+        final host = await pumpDesktopShell(tester);
+        await host.run(tester, () => host.h.c.setVolume(55));
+        host.container.read(nowPlayingPanelProvider.notifier).open();
+        await settleSlide(tester);
+        final sound = find.byType(SoundButton);
+        final slider = find.descendant(
+          of: sound,
+          matching: find.byType(KSlider),
+        );
+        if (button) {
+          tester.widget<SoundButton>(sound).focusNode.requestFocus();
+          await tester.pump();
+          expect(
+            tester.widget<SoundButton>(sound).focusNode.hasPrimaryFocus,
+            isTrue,
+          );
+        }
+        expect(slider, findsNothing);
+        await host.run(tester, () async {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+          await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+        });
+        expect(host.container.read(volumeSettingProvider), 45);
+        await tester.pump(const Duration(milliseconds: 850));
+        expect(slider, findsOneWidget);
+        await host.run(tester, () async {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+          await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+        });
+        expect(host.container.read(volumeSettingProvider), 55);
+        await tester.pump(const Duration(milliseconds: 900));
+        expect(slider, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 110));
+        await tester.pump(KMotion.fast);
+        expect(slider, findsNothing);
+      },
+    );
+  }
+
+  testWidgets('a tablet keyboard changes the system level and mute', (
+    tester,
+  ) async {
+    final audio = FakeSystemAudio(index: 8, max: 15);
+    final host = await pumpDesktopShell(
+      tester,
+      overrides: [systemAudioProvider.overrideWithValue(audio)],
+    );
+    host.container.read(nowPlayingPanelProvider.notifier).open();
+    await settleSlide(tester);
+    await _key(tester, host, LogicalKeyboardKey.arrowDown);
+    await _key(tester, host, LogicalKeyboardKey.keyM);
+    expect(audio.calls, ['set:7', 'mute']);
+  });
+
+  testWidgets(
+    'in Now Playing, a dialog or the song menu keeps the sound keys',
+    (tester) async {
+      final host = await pumpDesktopShell(tester);
+      await host.run(tester, () => host.h.c.setVolume(55));
+      host.container.read(nowPlayingPanelProvider.notifier).open();
+      await settleSlide(tester);
+      final page = find.byType(DesktopNowPlaying);
+      await tester.tap(
+        find.descendant(of: page, matching: find.byIcon(KIcons.moreVert)),
+      );
+      await menuLoads(tester);
+      await _expectSoundKeysIgnored(tester, host);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      showKDialog<void>(
+        tester.element(page),
+        builder: (_) => const AlertDialog(content: Text('dialog')),
+      );
+      await tester.pumpAndSettle();
+      await _expectSoundKeysIgnored(tester, host);
+    },
+  );
+
   for (final focused in [false, true]) {
     final mode = focused ? 'with focus in the shell' : 'with nothing focused';
     group('desktop playback keys $mode', () {
@@ -470,6 +655,7 @@ void main() {
       isNotNull,
     );
 
+    await _expectSoundKeysIgnored(tester, host);
     final commandsBefore = host.h.engine.commands.length;
     await _key(tester, host, LogicalKeyboardKey.space);
     await _key(tester, host, LogicalKeyboardKey.arrowRight, repeat: true);
@@ -515,6 +701,8 @@ void main() {
       expect(host.container.read(shuffleSettingProvider), isFalse);
       expect(host.container.read(repeatSettingProvider), RepeatMode.off);
       expect(host.h.engine.commands.length, commandsBefore);
+      // Arrow navigation can focus a menu item that Space would activate.
+      await _expectSoundKeysIgnored(tester, host);
     }
 
     testWidgets('dialog open', (tester) async {
@@ -601,6 +789,10 @@ void main() {
 
       final initialVolume = host.container.read(volumeSettingProvider);
       expect(initialVolume, 50);
+      await _key(tester, host, LogicalKeyboardKey.arrowDown);
+      expect(host.container.read(volumeSettingProvider), 45);
+      await _key(tester, host, LogicalKeyboardKey.arrowUp);
+      expect(host.container.read(volumeSettingProvider), 50);
 
       await _key(tester, host, LogicalKeyboardKey.arrowRight);
       expect(host.container.read(volumeSettingProvider), greaterThan(50));

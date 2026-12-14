@@ -6,21 +6,27 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   final key = GlobalKey();
 
-  Widget app({KAnchorAlign align = KAnchorAlign.start}) => MaterialApp(
+  Widget app({
+    KAnchorAlign align = KAnchorAlign.start,
+    bool stayBelow = false,
+    double panelHeight = 100,
+    Alignment alignment = Alignment.topCenter,
+  }) => MaterialApp(
     home: Builder(
       builder: (context) => Scaffold(
         body: Align(
-          alignment: Alignment.topCenter,
+          alignment: alignment,
           child: TextButton(
             key: key,
             onPressed: () => showKAnchoredPanel<void>(
               context,
               anchor: kAnchorRectOf(key)!,
               align: align,
-              builder: (_) => const SizedBox(
-                key: ValueKey('panel'),
+              stayBelow: stayBelow,
+              builder: (_) => SizedBox(
+                key: const ValueKey('panel'),
                 width: 200,
-                height: 100,
+                height: panelHeight,
               ),
             ),
             child: const Text('open'),
@@ -60,5 +66,33 @@ void main() {
   ) async {
     expect(kAnchorRectOf(GlobalKey()), isNull);
     expect(kAnchorRectOf(null), isNull);
+  });
+
+  group('a panel taller than the room under its anchor', () {
+    Future<void> open(WidgetTester tester, {required bool stayBelow}) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app(stayBelow: stayBelow, panelHeight: 700));
+      await tester.tap(find.byKey(key));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('moves up over the anchor by default', (tester) async {
+      await open(tester, stayBelow: false);
+      final anchor = tester.getRect(find.byKey(key));
+      final panel = tester.getRect(find.byKey(const ValueKey('panel')));
+      expect(panel.top, lessThan(anchor.bottom));
+    });
+
+    testWidgets('stays under the anchor and gets only the room below', (
+      tester,
+    ) async {
+      await open(tester, stayBelow: true);
+      final anchor = tester.getRect(find.byKey(key));
+      final panel = tester.getRect(find.byKey(const ValueKey('panel')));
+      expect(panel.top, closeTo(anchor.bottom + KSpace.x1, 0.5));
+      expect(panel.bottom, lessThanOrEqualTo(400 - KSpace.x4 + 0.5));
+    });
   });
 }

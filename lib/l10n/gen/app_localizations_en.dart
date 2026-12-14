@@ -1082,6 +1082,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackVolumeLevel(int percent) {
+    return 'Volume $percent %';
+  }
+
+  @override
+  String get playbackVolumeMuted => 'Volume muted';
+
+  @override
   String get playbackVolumeOwn => 'Hilody volume';
 
   @override

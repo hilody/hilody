@@ -8,7 +8,8 @@ import 'k_row_edges.dart';
 /// Opens [child] as the desktop panel anchored to [anchor] (a global rect, see
 /// [AnchoredPanelLayout.rectOf]): tonal surface, large squircle corners,
 /// elevation 3, placed under the anchor (flipped above when there is no
-/// room), no barrier tint. A tap outside and Esc close it. [child] sets its
+/// room, or with [stayBelow] always under it, shortened to the room there so
+/// the content scrolls), no barrier tint. A tap outside and Esc close it. [child] sets its
 /// own width. [insetRows] gives rows inside the rounded, inset tint of a
 /// panel; false leaves them as the caller built them.
 ///
@@ -20,6 +21,7 @@ Future<T?> showKAnchoredPanel<T>(
   required WidgetBuilder builder,
   KAnchorAlign align = KAnchorAlign.start,
   bool insetRows = true,
+  bool stayBelow = false,
 }) {
   // reuse-ok: kui-raw-dialog: modal surface owner: anchored panel route
   return showDialog<T>(
@@ -35,6 +37,7 @@ Future<T?> showKAnchoredPanel<T>(
           anchor,
           align: align,
           bottomInset: MediaQuery.paddingOf(context).bottom,
+          stayBelow: stayBelow,
         ),
         child: kAnchoredPanelMaterial(context, builder(context)),
       );

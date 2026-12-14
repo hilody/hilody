@@ -47,6 +47,7 @@ class SoundOutputSection extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: density.rowMinHeight),
             child: KListRow(
+              dense: density.dense,
               leading: Icon(shape.icon),
               title: Text(shape.title),
               subtitle: shape.subtitle == null ? null : Text(shape.subtitle!),

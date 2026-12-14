@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,12 +12,17 @@ import 'package:kanaru/src/lyrics/ui/translation/translate_pill.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
-import 'package:kanaru/src/playback/ui/volume_control.dart';
+import 'package:kanaru/src/playback/ui/sound/sound_button.dart';
+import 'package:kanaru/src/playback/ui/sound/sound_body.dart';
+import 'package:kanaru/src/playback/domain/play_intent.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../playback/ui/sound/sound_test_host.dart'
+    show watchDesktopSilence;
 import '../../../support/icon_button_finders.dart';
 import '../support/song_menu_pump.dart';
 
@@ -42,10 +48,12 @@ Future<DesktopHost> _open(
   WidgetTester tester, {
   Size size = const Size(1280, 800),
   int queueTracks = 7,
+  bool withChat = false,
 }) async {
   final host = await pumpDesktopShell(
     tester,
     size: size,
+    withChat: withChat,
     overrides: [
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
       ...sleepEstimates(queueTracks: queueTracks),
@@ -91,6 +99,259 @@ Finder _in(Finder inside, Finder f) => find.descendant(of: inside, matching: f);
 void main() {
   final header = find.byType(DesktopNowPlayingHeader);
 
+  final sound = find.byType(SoundButton);
+  final speaker = _in(sound, find.byType(KIconButton));
+  final slider = _in(sound, find.byType(KSlider));
+  final panel = find.byType(SoundBody);
+
+  Future<TestGesture> hover(WidgetTester tester) async {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(speaker));
+    await tester.pump();
+    return mouse;
+  }
+
+  testWidgets(
+    'speaker stays still through reveal, 300 ms crossings and dismissal',
+    (tester) async {
+      final host = await _open(tester);
+      await host.run(tester, () => host.h.c.setVolume(80));
+      expect(tester.widget<KIconButton>(speaker).tooltip, 'Volume 80 %');
+      expect(slider, findsNothing);
+      final origin = tester.getRect(speaker);
+      final mouse = await hover(tester);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(tester.getRect(speaker), origin);
+      }
+      expect(tester.getSize(slider).width, 84);
+      expect(tester.getTopLeft(slider).dx, origin.right);
+      expect(
+        tester
+            .widget<TooltipVisibility>(
+              _in(sound, find.byType(TooltipVisibility)),
+            )
+            .visible,
+        isFalse,
+      );
+      final away = tester.getBottomRight(header) + const Offset(-8, 60);
+      for (final target in [slider, speaker]) {
+        await mouse.moveTo(away);
+        await tester.pump(const Duration(milliseconds: 299));
+        expect(slider, findsOneWidget);
+        await mouse.moveTo(tester.getCenter(target));
+        await tester.pump(const Duration(seconds: 4));
+        expect(slider, findsOneWidget);
+        expect(_headerOpacity(tester), 1);
+      }
+      await mouse.moveTo(away);
+      await tester.pump(const Duration(milliseconds: 300));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(tester.getRect(speaker), origin);
+      }
+      expect(slider, findsNothing);
+      expect(
+        tester
+            .widget<TooltipVisibility>(
+              _in(sound, find.byType(TooltipVisibility)),
+            )
+            .visible,
+        isTrue,
+      );
+      await tester.pump(const Duration(seconds: 4));
+      expect(_headerOpacity(tester), 0);
+    },
+  );
+
+  for (final cancel in [true, false]) {
+    testWidgets(
+      'volume drag outside keeps header and track until ${cancel ? 'cancel' : 'release'} plus 300 ms',
+      (tester) async {
+        final host = await _open(tester);
+        final mouse = await hover(tester);
+        await tester.pump(KMotion.fast);
+        await host.run(tester, () async {
+          await mouse.down(tester.getCenter(slider));
+          await mouse.moveTo(const Offset(500, 450));
+        });
+        await tester.pump(const Duration(seconds: 5));
+        expect(slider, findsOneWidget);
+        expect(_headerOpacity(tester), 1);
+        expect(
+          tester.widget<DesktopNowPlayingHeader>(header).chrome.isHeld,
+          isTrue,
+        );
+        if (cancel) {
+          await mouse.cancel();
+        } else {
+          await mouse.up();
+        }
+        await tester.pump(const Duration(milliseconds: 299));
+        expect(slider, findsOneWidget);
+        expect(
+          tester.widget<DesktopNowPlayingHeader>(header).chrome.isHeld,
+          isFalse,
+        );
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump(KMotion.fast);
+        expect(slider, findsNothing);
+      },
+    );
+  }
+
+  testWidgets(
+    'right click mutes and pauses, wheel on either control steps from the prior level',
+    (tester) async {
+      final host = await _open(tester);
+      await watchDesktopSilence(tester, host);
+      await host.run(tester, () async {
+        await host.h.c.setVolume(60);
+        await host.h.c.playPause();
+      });
+      expect(host.h.c.intent, PlayIntent.playing);
+      await host.run(
+        tester,
+        () => tester.tap(speaker, buttons: kSecondaryButton),
+      );
+      expect(host.h.c.intent, PlayIntent.paused);
+      expect(host.container.read(volumeSettingProvider), 0);
+      expect(tester.widget<KIconButton>(speaker).tooltip, 'Volume muted');
+      expect(panel, findsNothing);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      Future<void> wheel(Finder over, double dy) async {
+        await host.run(tester, () async {
+          await tester.sendEventToBinding(
+            pointer.hover(tester.getCenter(over)),
+          );
+          await tester.sendEventToBinding(pointer.scroll(Offset(0, dy)));
+        });
+        await tester.pump(KMotion.fast);
+      }
+
+      await wheel(speaker, -40);
+      expect(host.container.read(volumeSettingProvider), 65);
+      await wheel(slider, 40);
+      expect(host.container.read(volumeSettingProvider), 60);
+    },
+  );
+
+  testWidgets(
+    'click hides the track, pins Sound under the button, second click closes',
+    (tester) async {
+      await _open(tester);
+      await hover(tester);
+      await tester.pump(KMotion.fast);
+      final anchor = tester.getRect(speaker);
+      await tester.tap(speaker);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 4));
+      expect(_headerOpacity(tester), 1);
+      expect(slider, findsNothing);
+      expect(tester.getTopLeft(panel), anchor.bottomLeft + const Offset(0, 4));
+      expect(
+        tester
+            .widgetList<KFocusRing>(_in(panel, find.byType(KFocusRing)))
+            .any((r) => r.visible),
+        isFalse,
+      );
+      await tester.tapAt(anchor.center);
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(
+        tester.widget<SoundButton>(sound).focusNode.hasPrimaryFocus,
+        isTrue,
+      );
+    },
+  );
+
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+    testWidgets(
+      '${key.keyLabel} opens Sound on the volume slider, Esc returns to the button',
+      (tester) async {
+        final host = await _open(tester);
+        final focus = tester.widget<SoundButton>(sound).focusNode;
+        focus.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSemantics(_in(panel, find.byType(KSlider)).first),
+          isSemantics(isSlider: true, isFocused: true),
+        );
+        expect(host.h.c.intent, PlayIntent.paused);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(focus.hasPrimaryFocus, isTrue);
+      },
+    );
+  }
+
+  testWidgets(
+    'speed pill anchors Sound, resetting speed leaves the panel still and returns to the speaker',
+    (tester) async {
+      final host = await _open(tester);
+      final pill = _in(header, find.byType(KPill));
+      expect(pill, findsNothing);
+      await host.run(tester, () => host.h.c.setSpeed(1.25));
+      expect(tester.widget<KPill>(pill).label, '1.25×');
+      final anchor = tester.getRect(pill);
+      expect(
+        anchor.left,
+        greaterThan(_x(tester, _in(header, find.byIcon(KIcons.sleepTimer)))),
+      );
+      expect(anchor.right, lessThanOrEqualTo(tester.getTopLeft(speaker).dx));
+      tester.widget<KPill>(pill).focusNode!.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      final corner = tester.getTopLeft(panel);
+      expect(corner, anchor.bottomLeft + const Offset(0, 4));
+      await host.tap(tester, _in(panel, find.byType(KChip)).at(1));
+      await tester.pumpAndSettle();
+      expect(pill, findsNothing);
+      expect(tester.getTopLeft(panel), corner);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SoundButton>(sound).focusNode.hasPrimaryFocus,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    '1200 with chat, 200 percent text, speed pill and hover track fits',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final host = await _open(
+        tester,
+        size: const Size(1200, 800),
+        withChat: true,
+      );
+      await host.run(tester, () => host.h.c.setSpeed(1.25));
+      final mouse = await hover(tester);
+      await tester.pump(KMotion.fast);
+      expect(find.text('New conversation'), findsOneWidget);
+      expect(_in(header, find.byType(KPill)), findsOneWidget);
+      expect(tester.getSize(slider).width, inInclusiveRange(48, 84));
+      expect(tester.takeException(), isNull);
+      (host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer).set(
+        runningEndOf(SleepTimerMode.endOfQueue),
+      );
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(speaker));
+      await tester.pump(KMotion.fast);
+      expect(_in(header, find.byType(KPill)), findsNWidgets(2));
+      expect(tester.getSize(slider).width, inInclusiveRange(48, 84));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('left: close, view button | favourite, sleep timer, volume; '
       'right: playlist, lyrics source, translate, more', (tester) async {
     await _open(tester);
@@ -99,7 +360,7 @@ void main() {
       _x(tester, _in(header, find.byIcon(KIcons.sidebarCover))),
       _x(tester, _in(header, find.byType(FavoriteButton))),
       _x(tester, _in(header, find.byIcon(KIcons.sleepTimer))),
-      _x(tester, _in(header, find.byType(VolumeControl))),
+      _x(tester, _in(header, find.byType(SoundButton))),
       _x(tester, _in(header, find.byIcon(KIcons.playlistAdd))),
       _x(tester, _in(header, find.byType(LyricsSourceButton))),
       _x(tester, _in(header, find.text('Translate'))),
@@ -107,9 +368,7 @@ void main() {
     ];
     expect(xs, [...xs]..sort());
     // The two groups are apart: the volume ends well before the playlist.
-    final volumeEnd = tester.getTopRight(
-      _in(header, find.byType(VolumeControl)),
-    );
+    final volumeEnd = tester.getTopRight(_in(header, find.byType(SoundButton)));
     final playlist = tester.getTopLeft(
       _in(header, find.byIcon(KIcons.playlistAdd)),
     );
@@ -131,9 +390,9 @@ void main() {
 
     final headerRight = tester.getRect(header).right;
     xs.add(focusedX());
-    // Close, view button, heart, sleep, mute, slider, playlist, lyrics
-    // source, translate, more: ten stops, all inside the header.
-    for (var i = 0; i < 9; i++) {
+    // Close, view button, heart, sleep, sound, playlist, lyrics
+    // source, translate, more: nine stops (the hidden slider is skipped), all inside the header.
+    for (var i = 0; i < 8; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       xs.add(focusedX());
@@ -215,7 +474,7 @@ void main() {
       x,
       greaterThan(_x(tester, _in(header, find.byType(FavoriteButton)))),
     );
-    expect(x, lessThan(_x(tester, _in(header, find.byType(VolumeControl)))));
+    expect(x, lessThan(_x(tester, _in(header, find.byType(SoundButton)))));
   });
 
   testWidgets('the longest end-of-queue value fits the header at 1200 wide', (

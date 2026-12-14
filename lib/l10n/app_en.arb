@@ -733,6 +733,15 @@
       }
     }
   },
+  "playbackVolumeLevel": "Volume {percent} %",
+  "@playbackVolumeLevel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackVolumeMuted": "Volume muted",
   "playbackVolumeOwn": "Hilody volume",
   "playbackSoundSpeed": "Speed",
   "playbackSpeedSlider": "Playback speed",

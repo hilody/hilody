@@ -995,6 +995,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackVolumeLevel(int percent) {
+    return 'Âm lượng $percent %';
+  }
+
+  @override
+  String get playbackVolumeMuted => 'Âm lượng tắt tiếng';
+
+  @override
   String get playbackVolumeOwn => 'Âm lượng của Hilody';
 
   @override

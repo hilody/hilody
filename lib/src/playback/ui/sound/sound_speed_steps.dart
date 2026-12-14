@@ -1,6 +1,8 @@
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'sound_density.dart';
+
 /// One − or + button of the speed: a tap, Enter, Space or a screen reader is
 /// one step, applied at once ([onStepOnce], the button's own press). A press
 /// held for 400 ms goes on by itself (see [KHoldRepeat]): [onStep] for each
@@ -29,16 +31,20 @@ class SoundSpeedStepButton extends StatelessWidget {
   final FocusNode? focusNode;
 
   @override
-  Widget build(BuildContext context) => KHoldRepeat(
-    enabled: enabled,
-    onStep: onStep,
-    onEnd: onEnd,
-    child: KIconButton(
-      icon: icon,
-      tooltip: tooltip,
-      focusNode: focusNode,
-      padding: const EdgeInsets.all(KSpace.x3),
-      onPressed: enabled ? onStepOnce : null,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final density = SoundDensityScope.of(context);
+    return KHoldRepeat(
+      enabled: enabled,
+      onStep: onStep,
+      onEnd: onEnd,
+      child: KIconButton(
+        icon: icon,
+        tooltip: tooltip,
+        focusNode: focusNode,
+        size: density.controlIconSize,
+        padding: EdgeInsets.all(density.controlPadding),
+        onPressed: enabled ? onStepOnce : null,
+      ),
+    );
+  }
 }

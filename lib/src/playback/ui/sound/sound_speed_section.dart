@@ -149,7 +149,7 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
         children: [
           SoundHeading(
             title: l10n.playbackSoundSpeed,
-            top: KSpace.x1,
+            top: density.speedHeadingTop,
             bottom: 0,
             trailing: SoundSpeedField(
               key: _fieldKey,
@@ -185,6 +185,7 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
                     keyStep: PlaybackSpeed.step,
                     wheelStep: PlaybackSpeed.step,
                     drag: KSliderDrag.exclusive,
+                    density: density.sliderDensity,
                     semanticLabel: l10n.playbackSpeedSlider,
                     valueToText: (v) => formatSpeed(context, v),
                     onChanged: _locked
@@ -213,12 +214,10 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
               ],
             ),
           ),
-          // The ends sit under the two ends of the slider (button 48 + gap 4
-          // + gutter 12 = 64 on each side).
+          // The ends sit under the two ends of the slider (gutter, button and
+          // the gap after it on each side).
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: density.controlGutter + KSpace.x9 + KSpace.x1,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: density.sliderInset),
             child: ExcludeSemantics(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -240,7 +239,7 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
           Padding(
             padding: EdgeInsets.fromLTRB(
               density.gutter,
-              KSpace.x3,
+              density.chipsTop,
               density.gutter,
               0,
             ),
@@ -260,6 +259,7 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
                         PlaybackSpeed.stepsOf(chip) ==
                             PlaybackSpeed.stepsOf(shown),
                     enabled: !_locked,
+                    dense: density.dense,
                     onTap: () {
                       _settleTyping();
                       _commit(chip);

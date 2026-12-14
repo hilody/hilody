@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/playback_speed.dart';
 import '../sleep_timer/sleep_timer_draft.dart' show asciiDigitsOf;
+import 'sound_density.dart';
 import 'sound_format.dart';
 
 /// The speed in the heading: a small tonal field. A tap types in place (no
@@ -163,19 +164,17 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final style = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: FontWeight.w700,
-      fontFeatures: const [FontFeature.tabularFigures()],
-      color: scheme.onSurface,
-    );
+    final density = SoundDensityScope.of(context);
+    final style = density.speedFieldStyle(theme);
     final text = formatSpeed(context, widget.speed);
     // The same height (the touch area) and the same inner width in every
     // state, so the heading and the sheet never change size when typing
     // starts or the field locks.
-    final inner = MediaQuery.textScalerOf(context).scale(_innerWidth);
+    final inner = MediaQuery.textScalerOf(context)
+        .scale(density.speedFieldInnerWidth);
     if (widget.locked) {
-      return SizedBox(
-        height: KSpace.x9,
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: density.speedFieldHeight),
         child: Center(
           child: SizedBox(
             width: inner + _padding,
@@ -190,7 +189,7 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
       );
     }
     final box = ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 64),
+      constraints: BoxConstraints(minWidth: density.speedFieldMinWidth),
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: _hover && !widget.editing
@@ -200,7 +199,7 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
                 )
               : scheme.surfaceContainerHighest,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(density.speedFieldRadius),
             side: widget.editing
                 ? BorderSide(color: scheme.primary, width: 2)
                 : BorderSide.none,
@@ -225,13 +224,13 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
     if (widget.editing) {
       return Semantics(
         label: l10n.playbackSpeedField,
-        child: SizedBox(
-          height: KSpace.x9,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: density.speedFieldHeight),
           child: Center(child: box),
         ),
       );
     }
-    // One tap handler: the 48 dp area around the visible field.
+    // One tap handler: the touch area around the visible field.
     return Semantics(
       button: true,
       label: l10n.playbackSpeedTapToType(text),
@@ -241,17 +240,14 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => widget.onEditingChanged(true),
-          child: SizedBox(
-            height: KSpace.x9,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: density.speedFieldHeight),
             child: Center(child: ExcludeSemantics(child: box)),
           ),
         ),
       ),
     );
   }
-
-  /// Width of the text area at 100 % text, shown and typing alike.
-  static const double _innerWidth = 48;
 
   /// The field's side padding (10 + 10), for the locked text to line up.
   static const double _padding = 20;

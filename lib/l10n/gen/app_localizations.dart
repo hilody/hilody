@@ -1602,6 +1602,18 @@ abstract class AppLocalizations {
   /// **'System volume {percent} %, open the phone\'s volume panel'**
   String playbackSoundSystemVolumeSemantic(int percent);
 
+  /// No description provided for @playbackVolumeLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume {percent} %'**
+  String playbackVolumeLevel(int percent);
+
+  /// No description provided for @playbackVolumeMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume muted'**
+  String get playbackVolumeMuted;
+
   /// No description provided for @playbackVolumeOwn.
   ///
   /// In en, this message translates to:

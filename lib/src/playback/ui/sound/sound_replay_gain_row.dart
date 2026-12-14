@@ -18,11 +18,11 @@ class SoundReplayGainRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final mode = ref.watch(replayGainModeProvider);
+    final density = SoundDensityScope.of(context);
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: SoundDensityScope.of(context).rowMinHeight,
-      ),
+      constraints: BoxConstraints(minHeight: density.rowMinHeight),
       child: KListRow(
+        dense: density.dense,
         leading: const Icon(KIcons.replayGain),
         title: Text(
           l10n.playbackSoundReplayGain(replayGainModeLabel(l10n, mode)),

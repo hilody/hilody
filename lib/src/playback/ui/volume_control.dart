@@ -7,7 +7,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../state/volume_controls.dart';
 import 'volume_icon.dart';
 
-/// Desktop volume: mute button and an 84 dp slider. It follows
+/// Desktop player bar: mute button and an 84 dp slider. It follows
 /// [volumeViewProvider] and changes the level through [volumeControlsProvider].
 /// The scroll wheel over the control steps the volume by one notch.
 class VolumeControl extends ConsumerWidget {
@@ -15,22 +15,12 @@ class VolumeControl extends ConsumerWidget {
 
   static const double sliderWidth = 84;
 
-  /// Scrolling up raises the volume. Muted, it continues from the level
-  /// before the mute (the facade knows it).
-  void _onScroll(WidgetRef ref, PointerSignalEvent event) {
-    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
-    ref
-        .read(volumeControlsProvider.notifier)
-        .stepBy(event.scrollDelta.dy < 0 ? 1 : -1);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(volumeViewProvider);
     final controls = ref.read(volumeControlsProvider.notifier);
-    return Listener(
-      onPointerSignal: (e) => _onScroll(ref, e),
+    return VolumeWheel(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -43,27 +33,55 @@ class VolumeControl extends ConsumerWidget {
                 : l10n.playbackMute,
             onPressed: view.enabled ? controls.toggleMute : null,
           ),
-          SizedBox(
-            width: VolumeControl.sliderWidth,
-            child: KSlider(
-              value: view.value,
-              min: view.min,
-              max: view.max,
-              divisions: view.divisions,
-              density: KSliderDensity.compact,
-              // The outer listener owns the wheel (it also covers the mute
-              // button and unmutes from the level before the mute).
-              wheel: false,
-              // A click here must not take the arrow keys from the player.
-              focusOnClick: false,
-              stepFrom: view.stepFrom,
-              keyStep: view.step,
-              semanticLabel: l10n.playbackVolume,
-              valueToText: (v) => '${view.percentOf(v)}%',
-              onChanged: view.enabled ? (v) => controls.set(v.round()) : null,
-            ),
-          ),
+          const DesktopVolumeSlider(),
         ],
+      ),
+    );
+  }
+}
+
+/// The header and player bar share one wheel handler across button and track.
+class VolumeWheel extends ConsumerWidget {
+  const VolumeWheel({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Listener(
+    onPointerSignal: (event) {
+      if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+      ref
+          .read(volumeControlsProvider.notifier)
+          .stepBy(event.scrollDelta.dy < 0 ? 1 : -1);
+    },
+    child: child,
+  );
+}
+
+/// The same compact track in the player bar and beside the sound button.
+class DesktopVolumeSlider extends ConsumerWidget {
+  const DesktopVolumeSlider({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(volumeViewProvider);
+    final controls = ref.read(volumeControlsProvider.notifier);
+    return SizedBox(
+      width: VolumeControl.sliderWidth,
+      child: KSlider(
+        value: view.value,
+        min: view.min,
+        max: view.max,
+        divisions: view.divisions,
+        density: KSliderDensity.compact,
+        wheel: false,
+        // Clicking must leave the page's arrow keys alone.
+        focusOnClick: false,
+        stepFrom: view.stepFrom,
+        keyStep: view.step,
+        semanticLabel: AppLocalizations.of(context).playbackVolume,
+        valueToText: (v) => '${view.percentOf(v)}%',
+        onChanged: view.enabled ? (v) => controls.set(v.round()) : null,
       ),
     );
   }

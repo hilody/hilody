@@ -66,6 +66,11 @@ abstract final class KMotion {
   /// position = spring).
   static const Curve emphasized = Curves.easeInOutCubicEmphasized;
 
+  /// Material's emphasized-decelerate curve, `cubic-bezier(.05, .7, .1, 1)`:
+  /// quick start, long soft landing. For things that slide into place (the
+  /// hover volume slider of the desktop header).
+  static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
+
   /// Fade back of an icon button after a press. `KPressable` keeps its scale
   /// for cards and rows; icon buttons only change opacity.
   static const Duration press = Duration(milliseconds: 200);

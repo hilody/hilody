@@ -733,6 +733,15 @@
       }
     }
   },
+  "playbackVolumeLevel": "Âm lượng {percent} %",
+  "@playbackVolumeLevel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackVolumeMuted": "Âm lượng tắt tiếng",
   "playbackVolumeOwn": "Âm lượng của Hilody",
   "playbackSoundSpeed": "Tốc độ",
   "playbackSpeedSlider": "Tốc độ phát",

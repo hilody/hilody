@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,28 @@ NowPlayingPanelState _state(DesktopHost host) =>
     host.container.read(nowPlayingPanelProvider);
 
 void main() {
+  testWidgets('the chat composer keeps Up and Down beside Now Playing', (
+    tester,
+  ) async {
+    final host = await pumpDesktopShell(tester, withChat: true);
+    await host.run(tester, () => host.h.c.setVolume(45));
+    _panel(host).open();
+    await settleSlide(tester);
+    final composer = find.byType(EditableText).last;
+    final node = tester.widget<EditableText>(composer).focusNode;
+    node.requestFocus();
+    await tester.pump();
+    for (final key in [
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowDown,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await host.run(tester, () async {});
+      expect(node.hasPrimaryFocus, isTrue);
+      expect(host.container.read(volumeSettingProvider), 45);
+    }
+  });
+
   testWidgets('opening builds the screen and slides it up', (tester) async {
     final host = await pumpDesktopShell(tester);
     expect(find.byType(DesktopNowPlaying), findsNothing);

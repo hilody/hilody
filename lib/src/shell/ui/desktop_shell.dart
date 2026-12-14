@@ -11,6 +11,7 @@ import '../../extension/state/registry_entries.dart';
 import '../../library/ui/selection/selection_bar.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
+import '../../playback/state/volume_controls.dart';
 import '../state/nav_history.dart';
 import '../../ai/state/chat_view/chat_view_state.dart';
 import '../state/right_panel.dart';
@@ -169,7 +170,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// takes Alt+Enter first).
   bool _onFocusedKey(KeyEvent event) {
     if (isSongInfoKey(event)) return _onSongInfoKey();
-    return handleDesktopPlaybackKey(event, ref.read(playerControllerProvider));
+    return handleDesktopPlaybackKey(
+      event,
+      ref.read(playerControllerProvider),
+      ref.read(volumeControlsProvider.notifier),
+    );
   }
 
   /// Ctrl+Shift+Q toggles the queue panel, Ctrl+J the chat, Ctrl+Shift+O
