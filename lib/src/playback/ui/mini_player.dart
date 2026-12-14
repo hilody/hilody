@@ -45,6 +45,7 @@ class MiniPlayer extends ConsumerStatefulWidget {
   });
 
   static const double height = 72;
+  static const double playSize = 44;
 
   /// Empty strip after Next that belongs to the card: a tap there opens Now
   /// Playing like the other empty areas.
@@ -167,16 +168,16 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    // The flight starts from this look (text sizes, cover corners, plain play).
+    // Match the card's cover, text and controls at the start of the flight.
     widget.flight?.look = FlightLook(
       title: KMediaCardMetrics.titleStyle(text),
       artist: KMediaCardMetrics.lineStyle(text),
       coverRadius: MiniPlayerBody.coverRadius,
       prominentNext: false,
       artistIcon: false,
-      playFilled: false,
+      playInset: (kMinInteractiveDimension - MiniPlayer.playSize) / 2,
       maxTextScale: MiniPlayerBody.maxTextScale(MiniPlayer.height),
-      playIconSize: KIconSize.lg,
+      playIconSize: KIconSize.md,
       nextIconSize: KIconSize.md,
     );
     final l10n = AppLocalizations.of(context);
@@ -239,7 +240,11 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                       ),
                       _piece(
                         FlightPiece.play,
-                        const PlayPauseButton(iconSize: KIconSize.lg),
+                        const PlayPauseButton(
+                          filled: true,
+                          size: MiniPlayer.playSize,
+                          iconSize: KIconSize.md,
+                        ),
                       ),
                       _piece(
                         FlightPiece.next,

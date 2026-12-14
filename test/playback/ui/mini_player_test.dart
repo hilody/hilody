@@ -104,23 +104,27 @@ void main() {
     expect(glyphColorOf(tester, byIconButton('Next')), scheme.onSurfaceVariant);
   });
 
-  testWidgets('Play is a large glyph and Next a medium one, no 48 dp boxes', (
-    tester,
-  ) async {
-    await pumpWithPlayer(tester, _player([]));
-    final play = tester.widget<KIconButton>(byIconButton('Pause'));
-    final next = tester.widget<KIconButton>(byIconButton('Next'));
-    expect(play.size, KIconSize.lg);
-    expect(next.size, KIconSize.md);
-    expect(
-      tester.getSize(byIconButton('Pause')),
-      const Size(KIconSize.lg + 16, KIconSize.lg),
-    );
-    expect(
-      tester.getSize(byIconButton('Next')),
-      const Size(KIconSize.md + 16, KIconSize.md),
-    );
-  });
+  testWidgets(
+    'mini Play has a filled 44 dp disc and 48 dp target, Next stays plain',
+    (tester) async {
+      await pumpWithPlayer(tester, _player([]));
+      final play = tester.widget<KPlayButton>(find.byType(KPlayButton));
+      expect(play.filled, isTrue);
+      expect(play.size, 44);
+      expect(play.iconSize, KIconSize.md);
+      expect(tester.getSize(find.byType(KPlayButton)), const Size.square(48));
+      final next = tester.widget<KIconButton>(byIconButton('Next'));
+      expect(next.size, KIconSize.md);
+      expect(
+        tester.getSize(byIconButton('Next')),
+        const Size(KIconSize.md + 16, KIconSize.md),
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
+  );
 
   for (final scale in [1.5, 2.0]) {
     testWidgets('title uses the song row size and fits at text scale $scale', (
@@ -305,7 +309,7 @@ void main() {
   ) async {
     final events = <String>[];
     await pumpWithPlayer(tester, _player(events));
-    final pause = tester.getTopLeft(byIconButton('Pause'));
+    final pause = tester.getTopLeft(byAnyIconButton('Pause'));
     await tester.tapAt(Offset(pause.dx - 6, pause.dy + 10));
     await tester.pump();
     expect(events, ['open']);
@@ -316,7 +320,7 @@ void main() {
   ) async {
     final events = <String>[];
     final host = await pumpWithPlayer(tester, _player(events));
-    await host.tap(tester, byIconButton('Pause'));
+    await host.tap(tester, byAnyIconButton('Pause'));
     expect(events, isEmpty);
     expect(host.h.c.intent, PlayIntent.paused);
   });
@@ -325,7 +329,7 @@ void main() {
     final events = <String>[];
     await pumpWithPlayer(tester, _player(events));
     final gesture = await tester.startGesture(
-      tester.getCenter(byIconButton('Pause')),
+      tester.getCenter(byAnyIconButton('Pause')),
     );
     await tester.pump(const Duration(milliseconds: 100));
     final scale = tester.widget<AnimatedScale>(
@@ -347,7 +351,7 @@ void main() {
       final events = <String>[];
       final host = await pumpWithPlayer(tester, _player(events));
       final first = await tester.startGesture(
-        tester.getCenter(byIconButton('Pause')),
+        tester.getCenter(byAnyIconButton('Pause')),
       );
       final second = await tester.startGesture(
         tester.getCenter(find.text('T0')),
@@ -370,7 +374,7 @@ void main() {
     final events = <String>[];
     final host = await pumpWithPlayer(tester, _player(events));
     final first = await tester.startGesture(
-      tester.getCenter(byIconButton('Pause')),
+      tester.getCenter(byAnyIconButton('Pause')),
     );
     // Finger 1 alone for longer than the long-press time: no queue.
     await tester.pump(const Duration(milliseconds: 700));
@@ -473,7 +477,7 @@ void main() {
     expect(shown.inset, KPressable.ringInset);
     final ink = tester.widget<InkWell>(
       find.descendant(
-        of: find.byType(MiniPlayer),
+        of: find.byType(KPressable),
         matching: find.byType(InkWell),
       ),
     );
@@ -565,16 +569,38 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('Play/Pause toggles the player', (tester) async {
-    final host = await pumpWithPlayer(tester, _player([]));
-    expect(host.h.c.intent, PlayIntent.playing); // playTracks started it
-    await host.tap(tester, byIconButton('Pause'));
-    expect(host.h.c.intent, PlayIntent.paused);
-    expect(byIconButton('Play'), findsOneWidget);
-    await host.tap(tester, byIconButton('Play'));
-    expect(host.h.c.intent, PlayIntent.playing);
-    expect(byIconButton('Pause'), findsOneWidget);
-  });
+  testWidgets(
+    'the filled mini control announces and toggles playback in Vietnamese',
+    (tester) async {
+      final host = await pumpWithPlayer(
+        tester,
+        Builder(
+          builder: (context) => Localizations.override(
+            context: context,
+            locale: const Locale('vi'),
+            delegates: GlobalMaterialLocalizations.delegates,
+            child: _player([]),
+          ),
+        ),
+      );
+      final button = find.byType(KPlayButton);
+      void check(String label) {
+        expect(tester.widget<KPlayButton>(button).filled, isTrue);
+        expect(
+          find.semantics.byLabel(label).evaluate().single,
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+        );
+      }
+
+      check('Tạm dừng');
+      await host.tap(tester, button);
+      expect(host.h.c.intent, PlayIntent.paused);
+      check('Phát');
+      await host.tap(tester, button);
+      expect(host.h.c.intent, PlayIntent.playing);
+      check('Tạm dừng');
+    },
+  );
 
   testWidgets('Next moves to the second track', (tester) async {
     final host = await pumpWithPlayer(tester, _player([]));
@@ -587,7 +613,7 @@ void main() {
     final events = <String>[];
     await pumpWithPlayer(tester, _player(events));
     final gesture = await tester.startGesture(
-      tester.getCenter(byIconButton('Pause')),
+      tester.getCenter(byAnyIconButton('Pause')),
     );
     await tester.pump(const Duration(milliseconds: 700));
     await gesture.up();
@@ -742,7 +768,7 @@ void main() {
       final host = await pumpWithPlayer(tester, _player(events));
       await loaded(tester, host);
       final g = await tester.startGesture(
-        tester.getCenter(byIconButton('Pause')),
+        tester.getCenter(byAnyIconButton('Pause')),
       );
       await g.moveBy(const Offset(-60, 0));
       await host.run(tester, g.up);

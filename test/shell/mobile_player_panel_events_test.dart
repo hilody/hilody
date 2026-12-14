@@ -383,7 +383,7 @@ void main() {
     tester,
   ) async {
     final host = await pumpPlayerPanel(tester);
-    final playCenter = tester.getCenter(byIconButton('Pause'));
+    final playCenter = tester.getCenter(byAnyIconButton('Pause'));
     expect(host.container.read(isPlayingProvider), isTrue);
 
     // Drag up slightly so panel is at ~0.02 and unsettled (drag layer covers it).

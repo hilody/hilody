@@ -25,7 +25,6 @@ FlightLook nowPlayingFlightLook(TextTheme text) => FlightLook(
   coverRadius: _nowPlayingCoverRadius,
   prominentNext: true,
   artistIcon: true,
-  playFilled: true,
   playIconSize: KIconSize.xl,
   nextIconSize: KIconSize.lg,
 );
@@ -39,7 +38,6 @@ FlightLook stripFlightLook(TextTheme text) => FlightLook(
   coverRadius: _stripCoverRadius,
   prominentNext: false,
   artistIcon: false,
-  playFilled: true,
   maxTextScale: _stripMaxTextScale,
   playIconSize: KIconSize.lg,
   nextIconSize: KIconSize.md,
@@ -301,8 +299,7 @@ class _StripArtistLine extends StatelessWidget {
   }
 }
 
-/// Play/pause flying between [from] and [to]; fades the filled disc in or out
-/// when one end is plain and the other is filled.
+/// The disc and glyph scale together between the two play controls.
 class StripPlay extends StatelessWidget {
   const StripPlay({
     super.key,
@@ -310,63 +307,30 @@ class StripPlay extends StatelessWidget {
     required this.t,
     this.from,
     this.to,
-    this.scaleWithTransform = false,
   });
 
   final Rect rect;
   final double t;
   final FlightLook? from;
   final FlightLook? to;
-  final bool scaleWithTransform;
 
   @override
   Widget build(BuildContext context) {
     final progress = t.clamp(0.0, 1.0);
-    final fromFilled = from?.playFilled ?? true;
-    final toFilled = to?.playFilled ?? true;
-    final fromIcon = from?.playIconSize ?? KIconSize.xl;
-    final toIcon = to?.playIconSize ?? KIconSize.lg;
-    final iconSize = scaleWithTransform
-        ? toIcon
-        : lerpDouble(fromIcon, toIcon, progress);
-    final iconScale = scaleWithTransform && toIcon > 0
-        ? lerpDouble(fromIcon / toIcon, 1.0, progress)!
-        : 1.0;
-    final fillAlpha = lerpDouble(
-      fromFilled ? 1 : 0,
-      toFilled ? 1 : 0,
+    final inset = lerpDouble(
+      from?.playInset ?? 0,
+      to?.playInset ?? 0,
       progress,
     )!;
-    Widget wrapScale(Widget child) => scaleWithTransform
-        ? Transform.scale(scale: iconScale, child: child)
-        : child;
-    if (fillAlpha >= 1) {
-      return wrapScale(
-        PlayPauseButton(filled: true, iconSize: iconSize, size: rect.width),
-      );
-    }
-    if (fillAlpha <= 0) {
-      return Center(
-        child: wrapScale(PlayPauseButton(filled: false, iconSize: iconSize)),
-      );
-    }
-    return wrapScale(
-      Stack(
-        alignment: Alignment.center,
-        children: [
-          Opacity(
-            opacity: fillAlpha,
-            child: PlayPauseButton(
-              filled: true,
-              iconSize: iconSize,
-              size: rect.width,
-            ),
-          ),
-          Opacity(
-            opacity: 1 - fillAlpha,
-            child: PlayPauseButton(filled: false, iconSize: iconSize),
-          ),
-        ],
+    return Center(
+      child: PlayPauseButton(
+        filled: true,
+        size: rect.width - 2 * inset,
+        iconSize: lerpDouble(
+          from?.playIconSize ?? KIconSize.xl,
+          to?.playIconSize ?? KIconSize.lg,
+          progress,
+        ),
       ),
     );
   }

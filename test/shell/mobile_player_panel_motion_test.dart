@@ -215,6 +215,31 @@ void main() {
     expect(_scaleOf(tester, panelPageBehindScaleKey), 1.0);
   });
 
+  testWidgets('a single filled Play disc scales from the card to the page', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await finger.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await finger.moveBy(const Offset(0, -300));
+    await tester.pump();
+    final value = panelState(tester).value;
+    expect(value, inExclusiveRange(0, 1));
+    final flying = find.descendant(
+      of: find.byType(StripPlay),
+      matching: find.byType(KPlayButton),
+    );
+    expect(flying, findsOneWidget);
+    final button = tester.widget<KPlayButton>(flying);
+    expect(button.filled, isTrue);
+    expect(button.size, closeTo(44 + (72 - 44) * value, 0.01));
+    await finger.up();
+    await settlePanel(tester);
+  });
+
   testWidgets('card corner radius is unchanged at v = 0.85', (tester) async {
     const window = Size(393, 873);
     const card = Rect.fromLTWH(12, 720, 369, 72);

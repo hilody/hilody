@@ -156,7 +156,6 @@ void main() {
               coverRadius: MiniPlayerBody.coverRadius,
               prominentNext: false,
               artistIcon: false,
-              playFilled: false,
               maxTextScale: MiniPlayerBody.maxTextScale(MiniPlayer.height),
             );
             return Center(

@@ -5,10 +5,9 @@
 ///   banner) and small glyphs (sort, breadcrumb chevron, filter bar).
 /// - [sm] 20: pressable icons next to text (row heart and more button,
 ///   selection bar, menu row icons, queue row menu, count stepper, top bar).
-/// - [md] 24: the default icon button, the repeat glyphs, the mini player
-///   Next button.
-/// - [lg] 32: Previous/Next on Now Playing, player-bar Play/Pause, the mini
-///   player Play button at the end of the flight, the setup next button.
+/// - [md] 24: the default icon button, the repeat glyphs, mini Play and Next.
+/// - [lg] 32: Previous/Next on Now Playing, player-bar and queue strip
+///   Play/Pause, the setup next button.
 /// - [xl] 40: mobile Now Playing Play/Pause (inside its 72 dp disc), the
 ///   first-run logo.
 /// - [hero] 48: empty states.

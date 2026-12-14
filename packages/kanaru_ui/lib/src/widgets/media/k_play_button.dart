@@ -13,7 +13,7 @@ part 'k_play_loading_shape.dart';
 
 /// Play / pause button. While [loading] (the player's "shown" state: the delay
 /// is counted by the caller) the disc itself changes shape, blank inside and
-/// without an icon. A button without a disc (the mini player) shows a shape
+/// without an icon. A button without a disc shows a shape
 /// a fixed 32 dp in place of the icon.
 ///
 /// Looks: plain (a [KIconButton], the default) or [filled] (the Material
@@ -190,6 +190,8 @@ class _KPlayButtonState extends State<KPlayButton>
           ? null
           : IconButton.styleFrom(
               fixedSize: size == null ? null : Size.square(size),
+              // Keep small discs tappable even on narrow desktop windows.
+              tapTargetSize: size == null ? null : MaterialTapTargetSize.padded,
               // The shape is the disc while it shows.
               backgroundColor: shown ? const Color(0x00000000) : null,
             ),
