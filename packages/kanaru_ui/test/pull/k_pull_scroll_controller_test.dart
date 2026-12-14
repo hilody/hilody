@@ -56,12 +56,15 @@ void main() {
     required double contentHeight,
     bool withScope = true,
     bool end = false,
+    ScrollPhysics? physics,
     KPullDrag Function()? onStart,
   }) {
     final scrollView = CustomScrollView(
       key: ValueKey(controller),
       controller: controller,
-      physics: const AlwaysScrollableScrollPhysics(parent: ScrollPhysics()),
+      physics:
+          physics ??
+          const AlwaysScrollableScrollPhysics(parent: ScrollPhysics()),
       slivers: [SliverToBoxAdapter(child: SizedBox(height: contentHeight))],
     );
     final configured = Builder(
@@ -90,12 +93,79 @@ void main() {
     );
   }
 
+  testWidgets(
+    'changing physics absorbs the position and cancels after layout',
+    (tester) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      final drag = _FakeDrag();
+      Widget list(ScrollPhysics physics) => buildList(
+        controller: c,
+        contentHeight: 2000,
+        physics: physics,
+        onStart: () => drag,
+      );
+      await tester.pumpWidget(list(const ClampingScrollPhysics()));
+      final old = c.position;
+      final g = await tester.startGesture(const Offset(190, 200));
+      await g.moveBy(const Offset(0, 30));
+      await g.moveBy(const Offset(0, 80));
+      await tester.pump();
+      expect(drag.total, lessThan(0));
+      expect(drag.cancelCalls, 0);
+      var checked = false;
+      tester.binding.addPostFrameCallback((_) {
+        expect(c.position, isNot(same(old)));
+        expect(drag.cancelCalls, 0);
+        checked = true;
+      });
+      await tester.pumpWidget(list(const BouncingScrollPhysics()));
+      expect(checked, isTrue);
+      expect(drag.cancelCalls, 1);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(drag.cancelCalls, 1);
+    },
+    variant: _platforms,
+  );
+
+  testWidgets('a rejected pull bounces exactly as far as ordinary scrolling', (
+    tester,
+  ) async {
+    Future<double> overscroll(bool end) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        buildList(
+          controller: c,
+          contentHeight: 2000,
+          end: end,
+          onStart: () => _FakeDrag(acceptUpdate: (_) => 0),
+        ),
+      );
+      c.jumpTo(c.position.maxScrollExtent);
+      final finger = await tester.startGesture(const Offset(190, 300));
+      await finger.moveBy(const Offset(0, -25));
+      await finger.moveBy(const Offset(0, -75));
+      final distance = c.offset - c.position.maxScrollExtent;
+      await finger.up();
+      await tester.pumpAndSettle();
+      return distance;
+    }
+
+    final baseline = await overscroll(false);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      expect(baseline, greaterThan(0));
+    }
+    expect(await overscroll(true), baseline);
+  }, variant: _platforms);
+
   for (final scenario in [
     'reverse',
     'fits',
     'approach',
     'overflow',
-    'replace',
+    'dispose',
     'bounce',
   ]) {
     testWidgets('end pull: $scenario', (tester) async {
@@ -156,7 +226,7 @@ void main() {
               ? greaterThan(end)
               : equals(end),
         );
-      } else if (scenario == 'replace') {
+      } else if (scenario == 'dispose') {
         expect(drag.total, 150);
         await tester.pumpWidget(const SizedBox());
         await tester.pump();

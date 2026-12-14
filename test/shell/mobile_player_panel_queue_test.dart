@@ -8,6 +8,7 @@ import '../playback/support/controller_harness.dart' show ctx;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 
 import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
@@ -24,6 +25,29 @@ Future<void> openQueue(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'a full pull from the strip keeps the queue mounted until release',
+    (tester) async {
+      await pumpPlayerPanel(tester);
+      await openNowPlaying(tester);
+      await openQueue(tester);
+      final panel = panelState(tester);
+      final queue = tester.element(find.byType(QueueStage));
+      final finger = await tester.startGesture(const Offset(3, 3));
+      for (var i = 0; i < 43; i++) {
+        await finger.moveBy(const Offset(0, 20));
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(queue.mounted, isTrue);
+      }
+      expect(panel.value, 1);
+      expect(panel.settled.value, isFalse);
+      await finger.up();
+      await settlePanel(tester);
+      expect(panel.value, 1);
+      expect(queue.mounted, isFalse);
+    },
+  );
+
   testWidgets("holding the mini player travels through one without settling", (
     tester,
   ) async {
@@ -152,7 +176,43 @@ void main() {
       await openQueue(tester);
       final row = find.byType(QueueRow).first;
       final position = Scrollable.of(tester.element(row)).position;
+      final panel = panelState(tester);
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      final up = await tester.startGesture(const Offset(190, 225));
+      for (var i = 0; i < 4; i++) {
+        await up.moveBy(const Offset(0, -30));
+        await tester.pump();
+        expect(panel.settled.value, isTrue);
+        expect(panel.value, 2);
+      }
+      await up.up();
+      position.jumpTo(0);
+      await tester.pump();
       if (count == 200) {
+        position.jumpTo(600);
+        await tester.pump();
+        final down = await tester.startGesture(const Offset(190, 300));
+        for (var i = 0; i < 5; i++) {
+          await down.moveBy(const Offset(0, 40));
+          await tester.pump(const Duration(milliseconds: 60));
+          expect(panel.settled.value, isTrue);
+          expect(panel.value, 2);
+        }
+        expect(position.pixels, inExclusiveRange(0, 600));
+        await down.up();
+        await tester.flingFrom(
+          const Offset(190, 300),
+          const Offset(0, 150),
+          4000,
+        );
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(panel.value, 2);
+          expect(panel.settled.value, isTrue);
+        }
+        expect(position.pixels, 0);
+
         await tester.drag(row, const Offset(0, -200));
         await settlePanel(tester);
         expect(position.pixels, greaterThan(0));

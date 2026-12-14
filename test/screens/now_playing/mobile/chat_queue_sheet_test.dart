@@ -79,6 +79,8 @@ void main() {
       expect(host.container.read(nowPlayingPanelProvider).open, !navigate);
       if (navigate) {
         expect(find.text('album page'), findsOneWidget);
+        expect(find.text('conversation', skipOffstage: false), findsNothing);
+        expect(conversation.mounted, isFalse);
       } else {
         expect(tester.element(find.text('conversation')), same(conversation));
       }

@@ -130,16 +130,21 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
             ? 0.0
             : (maxScrollExtent - pixels).clamp(0.0, -rest);
         if (scroll > 0) super.applyUserOffset(-scroll);
-        var up = -rest - scroll;
+        final up = -rest - scroll;
         if (up <= 0) return;
         final scope = _scope;
         if (scope == null) return super.applyUserOffset(-up);
+        // Only the pull compensates for slop. The list gets at most its raw delta.
+        var requested = up;
         _pull ??= scope.start();
         if (!_carried) {
-          up += math.max(0.0, (scope.downY ?? 0) - (scope.fingerY ?? 0) + _sum);
+          requested += math.max(
+            0.0,
+            (scope.downY ?? 0) - (scope.fingerY ?? 0) + _sum,
+          );
           _carried = true;
         }
-        final moved = _pull!.update(up);
+        final moved = _pull!.update(requested);
         _p += moved;
         if (up > moved) super.applyUserOffset(moved - up);
       } else if (rest < 0 && !fits) {

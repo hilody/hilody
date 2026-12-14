@@ -78,7 +78,6 @@ class QueueStage extends ConsumerWidget {
                   ),
                   child: KPullScope(
                     onStart: onStart,
-                    pullAtEnd: true,
                     child: _Sheet(
                       color: Theme.of(context).colorScheme.surfaceContainerLow,
                       handle: handle,

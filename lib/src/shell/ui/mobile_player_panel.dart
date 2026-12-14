@@ -245,7 +245,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       }
     }
 
-    final showQueue = value > 1 || (_settling && _stage == 2);
+    final showQueue =
+        value > 1 || (_stage == 2 && (_settling || _pull.dragging));
     if (showQueue != _showQueue) {
       changed = true;
       _showQueue = showQueue;
