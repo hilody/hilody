@@ -49,6 +49,7 @@ class KSlider extends StatefulWidget {
     this.semanticLabel,
     this.valueToText,
     this.autofocus = false,
+    this.autofocusViaKeyboard = false,
     this.focusOnClick = true,
   }) : assert(max > min, 'max must be above min');
 
@@ -83,6 +84,11 @@ class KSlider extends StatefulWidget {
   /// Text of a value for screen readers; default is a percentage of the range.
   final String Function(double value)? valueToText;
   final bool autofocus;
+
+  /// With [autofocus]: the slider is focused because the keyboard opened its
+  /// host (Enter on a button), so its focus ring shows at once. Without it
+  /// the ring waits for the first key, as after a click.
+  final bool autofocusViaKeyboard;
 
   /// A click or tap puts keyboard focus on the slider (sheets). False for a
   /// slider in a bar whose keys belong to the page (a click must not take
@@ -143,7 +149,9 @@ class _KSliderState extends State<KSlider> {
     super.initState();
     _node.onKeyEvent = (_, event) => _onKey(event);
     // Opened by the mouse (no key down) the ring waits for the first key.
-    if (widget.autofocus) _tracker.pointerFocuses();
+    if (widget.autofocus && !widget.autofocusViaKeyboard) {
+      _tracker.pointerFocuses();
+    }
   }
 
   @override

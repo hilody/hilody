@@ -16,7 +16,11 @@ import 'sound_heading.dart';
 /// system level and opens the phone's volume panel. A fixed-volume output
 /// dims the slider and the button.
 class SoundVolumeSection extends ConsumerWidget {
-  const SoundVolumeSection({super.key});
+  const SoundVolumeSection({super.key, this.autofocusSlider = false});
+
+  /// The slider takes focus, its ring shown, when the section appears: a
+  /// panel opened with the keyboard.
+  final bool autofocusSlider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,7 +40,7 @@ class SoundVolumeSection extends ConsumerWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             density.controlGutter,
-            4,
+            density.controlsTop,
             density.gutter,
             0,
           ),
@@ -45,7 +49,8 @@ class SoundVolumeSection extends ConsumerWidget {
               KIconButton(
                 icon: volumeIconFor(view),
                 tooltip: view.muted ? l10n.playbackUnmute : l10n.playbackMute,
-                padding: const EdgeInsets.all(KSpace.x3),
+                size: density.controlIconSize,
+                padding: EdgeInsets.all(density.controlPadding),
                 onPressed: view.enabled ? controls.toggleMute : null,
               ),
               const SizedBox(width: KSpace.x1),
@@ -56,6 +61,9 @@ class SoundVolumeSection extends ConsumerWidget {
                   max: view.max,
                   divisions: view.divisions,
                   drag: KSliderDrag.exclusive,
+                  density: density.sliderDensity,
+                  autofocus: autofocusSlider,
+                  autofocusViaKeyboard: true,
                   stepFrom: view.stepFrom,
                   keyStep: view.step,
                   semanticLabel: own
@@ -74,10 +82,7 @@ class SoundVolumeSection extends ConsumerWidget {
                   child: Text(
                     l10n.settingsPercent(level),
                     textAlign: TextAlign.end,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    style: density.valueStyle(theme),
                   ),
                 ),
               ),

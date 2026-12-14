@@ -30,11 +30,6 @@ extension _KSliderLayers on _KSliderState {
     return widget.min + t * _range;
   }
 
-  /// Touch height of a regular slider (48 dp). A compact one (a bar) fills the
-  /// height its parent gives, at least [_compactTouchHeight].
-  static const double _touchHeight = 48;
-  static const double _compactTouchHeight = 24;
-
   Widget _slider(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final r = _pad;
@@ -77,8 +72,8 @@ extension _KSliderLayers on _KSliderState {
     );
     final compact = widget.density == KSliderDensity.compact;
     BoxConstraints box() => BoxConstraints(
-      minHeight: compact ? _compactTouchHeight : _touchHeight,
-      maxHeight: compact ? double.infinity : _touchHeight,
+      minHeight: widget.density.touchHeight,
+      maxHeight: compact ? double.infinity : widget.density.touchHeight,
     );
     // The ring hugs the painted track, centred in the press area.
     Widget ring(Widget child) => Center(
@@ -95,12 +90,12 @@ extension _KSliderLayers on _KSliderState {
           ? LayoutBuilder(
               builder: (context, c) => SizedBox(
                 height: c.hasBoundedHeight
-                    ? math.max(c.maxHeight, _compactTouchHeight)
-                    : _compactTouchHeight,
+                    ? math.max(c.maxHeight, widget.density.touchHeight)
+                    : widget.density.touchHeight,
                 child: child,
               ),
             )
-          : SizedBox(height: _touchHeight, child: child);
+          : SizedBox(height: widget.density.touchHeight, child: child);
       return sized(
         Stack(
           fit: StackFit.passthrough,

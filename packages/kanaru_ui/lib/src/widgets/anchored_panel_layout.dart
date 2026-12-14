@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_space.dart';
@@ -13,13 +15,14 @@ enum KAnchorAlign {
 
 /// Places a panel under [anchor] ([align]: left or right edges aligned),
 /// clamped to the screen and flipped above the anchor when there is no room
-/// below. Used by the desktop popovers and panels that open from a row or an
+/// below (or, with [stayBelow], kept under it and shortened). Used by the desktop popovers and panels that open from a row or an
 /// icon.
 class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   AnchoredPanelLayout(
     this.anchor, {
     this.align = KAnchorAlign.start,
     this.bottomInset = 0,
+    this.stayBelow = false,
   });
 
   final Rect anchor;
@@ -27,6 +30,16 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
 
   /// Space at the bottom the panel must stay clear of (system navigation).
   final double bottomInset;
+
+  /// The panel always sits under the anchor and gets only the room below it
+  /// (its content scrolls), instead of moving up over the anchor when it is
+  /// too tall. For a panel opened by a button that must stay visible and
+  /// clickable.
+  final bool stayBelow;
+
+  /// Least height a [stayBelow] panel keeps when the anchor is almost at the
+  /// bottom of the window, so the constraints stay valid.
+  static const double minStayBelowHeight = 48;
 
   /// Global rect of the box behind [key], or null when it is not on screen.
   static Rect? rectOf(GlobalKey? key) {
@@ -37,11 +50,22 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   }
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints(
-        maxWidth: constraints.maxWidth - 2 * KSpace.x4,
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final maxWidth = constraints.maxWidth - 2 * KSpace.x4;
+    if (!stayBelow) {
+      return BoxConstraints(
+        maxWidth: maxWidth,
         maxHeight: constraints.maxHeight - 2 * KSpace.x4 - bottomInset,
       );
+    }
+    final room = constraints.maxHeight - KSpace.x4 - bottomInset - _belowAnchor;
+    return BoxConstraints(
+      maxWidth: maxWidth,
+      maxHeight: math.max(room, minStayBelowHeight),
+    );
+  }
+
+  double get _belowAnchor => anchor.bottom + KSpace.x1;
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -54,7 +78,8 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
       (size.width - childSize.width - KSpace.x4).clamp(KSpace.x4, size.width),
     );
     final limit = size.height - KSpace.x4 - bottomInset;
-    final below = anchor.bottom + KSpace.x1;
+    final below = _belowAnchor;
+    if (stayBelow) return Offset(x, below);
     final y = below + childSize.height <= limit
         ? below
         : (anchor.top - KSpace.x1 - childSize.height).clamp(
@@ -68,5 +93,6 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(AnchoredPanelLayout oldDelegate) =>
       anchor != oldDelegate.anchor ||
       align != oldDelegate.align ||
-      bottomInset != oldDelegate.bottomInset;
+      bottomInset != oldDelegate.bottomInset ||
+      stayBelow != oldDelegate.stayBelow;
 }

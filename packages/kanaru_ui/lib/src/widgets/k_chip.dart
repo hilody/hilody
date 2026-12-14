@@ -31,6 +31,7 @@ class KChip extends StatelessWidget {
     this.onRaised = false,
     this.tintWhenSelected = true,
     this.outlined = false,
+    this.dense = false,
   }) : trailing = null,
        tone = KTagTone.neutral,
        _interactive = true,
@@ -46,7 +47,8 @@ class KChip extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.onRaised = false,
-  }) : icon = null,
+  }) : dense = false,
+       icon = null,
        selected = false,
        enabled = true,
        trailing = null,
@@ -62,7 +64,8 @@ class KChip extends StatelessWidget {
   /// ink. [trailing] (a remove button) sits at the end with less padding.
   /// Use it for chips that only show something, or hold their own action.
   const KChip.static({super.key, required this.label, this.trailing})
-    : icon = null,
+    : dense = false,
+      icon = null,
       selected = false,
       enabled = true,
       onTap = null,
@@ -90,7 +93,8 @@ class KChip extends StatelessWidget {
     this.tone = KTagTone.neutral,
     this.icon,
     this.enabled = true,
-  }) : selected = false,
+  }) : dense = false,
+       selected = false,
        onTap = null,
        semanticLabel = null,
        onRaised = false,
@@ -112,7 +116,8 @@ class KChip extends StatelessWidget {
     this.enabled = true,
     this.onTap,
     this.semanticLabel,
-  }) : icon = null,
+  }) : dense = false,
+       icon = null,
        selected = false,
        onRaised = false,
        trailing = null,
@@ -149,6 +154,10 @@ class KChip extends StatelessWidget {
   /// Widget after the label of a [KChip.static] (its own action).
   final Widget? trailing;
 
+  /// A chip of a dropdown panel: 28 dp tall, 12 dp side padding, `labelMedium`
+  /// text. Only for [KChip] itself; every other kind has its own size.
+  final bool dense;
+
   /// Outline instead of fill (a [KChip] that is not selected, and [KChip.tag]).
   final bool outlined;
 
@@ -168,6 +177,8 @@ class KChip extends StatelessWidget {
     final shell = FormFactor.of(context);
     final minHeight = _field
         ? (touch ? KLayout.minTarget : KLayout.minTargetDesktop)
+        : dense
+        ? _denseHeight
         : KButtonMetrics.height(shell);
     final tinted = selected && tintWhenSelected;
     final fg = tinted ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
@@ -175,13 +186,17 @@ class KChip extends StatelessWidget {
       constraints: BoxConstraints(minHeight: minHeight),
       child: Padding(
         padding: EdgeInsetsDirectional.only(
-          start: KSpace.x4,
-          end: trailing == null ? KSpace.x4 : KSpace.x2,
+          start: dense ? KSpace.x3 : KSpace.x4,
+          end: trailing == null ? (dense ? KSpace.x3 : KSpace.x4) : KSpace.x2,
         ),
         child: IconTheme.merge(
           data: IconThemeData(color: fg, size: KIconSize.xs),
           child: DefaultTextStyle.merge(
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: fg),
+            style:
+                (dense
+                        ? Theme.of(context).textTheme.labelMedium
+                        : Theme.of(context).textTheme.labelLarge)
+                    ?.copyWith(color: fg),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -283,6 +298,7 @@ class KChip extends StatelessWidget {
     );
   }
 
+  static const double _denseHeight = 28;
   static const double _tokenHeight = 28;
   static const double _tokenRadius = 8;
   static const double _tokenPadding = 10;

@@ -18,15 +18,26 @@ enum KSliderDrag {
   relativeSideways,
 }
 
-/// Size of the thumb: [regular] for sheets, [compact] for a bar.
+/// Size of the thumb and of the touch box: [regular] for sheets, [compact] for
+/// a bar, [dense] for a dropdown panel.
 enum KSliderDensity {
-  regular(10),
-  compact(6);
+  /// Thumb 20, touch box 48 tall.
+  regular(10, 48),
 
-  const KSliderDensity(this.thumbRadius);
+  /// Thumb 12; the box fills the height its parent gives (at least 24).
+  compact(6, 24),
+
+  /// Thumb 20 in a 24 tall box: a slider inside a dropdown panel, where the
+  /// rows are 40 dp and a 48 dp box would break the rhythm.
+  dense(10, 24);
+
+  const KSliderDensity(this.thumbRadius, this.touchHeight);
 
   /// Radius of the thumb in dp.
   final double thumbRadius;
+
+  /// Height of the press area; for [compact] the least height.
+  final double touchHeight;
 }
 
 /// Wins the gesture arena on pointer down and reports the pointer itself, so
