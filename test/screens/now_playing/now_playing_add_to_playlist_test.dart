@@ -54,8 +54,7 @@ Future<UiHost> _openMobilePage(
   return host;
 }
 
-// The fourth tile of the button row.
-Finder get _playlistTile => find.byType(KActionTile).at(3);
+Finder get _playlistTile => byActionTile('Add to playlist');
 
 Future<DesktopHost> _openDesktop(
   WidgetTester tester, {

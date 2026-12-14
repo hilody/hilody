@@ -11,6 +11,12 @@ Finder byIconButton(String tooltip) => find.byWidgetPredicate(
   description: 'KIconButton "$tooltip"',
 );
 
+/// Finds the action tile that exposes [label] to screen readers.
+Finder byActionTile(Pattern label) => find.ancestor(
+  of: find.bySemanticsLabel(label),
+  matching: find.byType(KActionTile),
+);
+
 /// Finds the queue tile of the Now Playing button row. Its tooltip names the
 /// song's place in the queue, so it is found by what it opens.
 Finder byQueueTile() => find.byWidgetPredicate(

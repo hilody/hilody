@@ -22,11 +22,11 @@ final _log = Logger('NowPlayingButtonRow');
 /// Height of the button row.
 const double nowPlayingButtonRowHeight = KActionTile.height;
 
-/// Queue (captioned with the place, `2/11`) · Ask AI (inert until the app has
-/// the chat) · Sleep timer · Playlist (adds the playing song), equal widths,
-/// 56 dp tall, radius 16, 8 apart; each tile is one button from edge to edge,
-/// with its caption under the icon. [KActionTileRow] shows the captions on all
-/// four tiles or on none.
+/// Sleep timer · Ask AI (disabled until chat is available) · Playlist (adds
+/// the playing song) · Queue (shows the current position, e.g. `2/11`).
+/// Each tile is an equal-width button, 56 dp tall with radius 16 and 8 dp
+/// between tiles. [KActionTileRow] shows captions under all four icons or
+/// hides them all.
 class NowPlayingButtonRow extends ConsumerWidget {
   const NowPlayingButtonRow({super.key, required this.onQueue});
 
@@ -59,23 +59,16 @@ class NowPlayingButtonRow extends ConsumerWidget {
     );
     return KActionTileRow(
       captions: [
+        l10n.playbackSleepCaption,
+        ...?sleepReserved?.texts,
+        l10n.playbackAskAi,
+        l10n.playbackPlaylistCaption,
         // The widest the place can be in this queue, so the captions do not
         // appear and vanish between songs.
         place == null ? l10n.playbackNavQueue : '${place.$2}/${place.$2}',
-        l10n.playbackAskAi,
-        l10n.playbackSleepCaption,
-        ...?sleepReserved?.texts,
-        l10n.playbackPlaylistCaption,
       ],
       tiles: [
-        KActionTile(
-          icon: KIcons.queueMusic,
-          caption: queueCaption,
-          tooltip: place == null
-              ? l10n.playbackNavQueue
-              : l10n.playbackQueuePosition(place.$1, place.$2),
-          onPressed: onQueue,
-        ),
+        const SleepTimerTile(),
         KActionTile(
           icon: KIcons.ai,
           caption: l10n.playbackAskAi,
@@ -86,12 +79,19 @@ class NowPlayingButtonRow extends ConsumerWidget {
               ? null
               : () => askAi.ask(context, const AskAiTarget.nowPlaying()),
         ),
-        const SleepTimerTile(),
         KActionTile(
           icon: KIcons.playlistAdd,
           caption: l10n.playbackPlaylistCaption,
           tooltip: l10n.playbackAddToPlaylist,
           onPressed: hasSong ? () => _addPlayingToPlaylist(context) : null,
+        ),
+        KActionTile(
+          icon: KIcons.queueMusic,
+          caption: queueCaption,
+          tooltip: place == null
+              ? l10n.playbackNavQueue
+              : l10n.playbackQueuePosition(place.$1, place.$2),
+          onPressed: onQueue,
         ),
       ],
     );

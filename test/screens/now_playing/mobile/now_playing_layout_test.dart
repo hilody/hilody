@@ -160,10 +160,10 @@ void main() {
     expect(
       [for (var i = 0; i < 4; i++) tester.getSemantics(tiles.at(i)).label],
       [
-        'Queue, song 1 of 6',
-        'Ask AI · Coming soon',
         'Sleep timer',
+        'Ask AI · Coming soon',
         'Add to playlist',
+        'Queue, song 1 of 6',
       ],
     );
     semantics.dispose();

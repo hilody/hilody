@@ -1312,16 +1312,16 @@ void main() {
     );
   });
 
-  testWidgets('button row: Queue, Ask AI (soon), Sleep timer, Playlist', (
+  testWidgets('button row: Sleep timer, Ask AI (soon), Playlist, Queue', (
     tester,
   ) async {
     await _open(tester);
     final row = find.byType(NowPlayingButtonRow);
     final icons = [
-      KIcons.queueMusic,
-      KIcons.ai,
       KIcons.sleepTimer,
+      KIcons.ai,
       KIcons.playlistAdd,
+      KIcons.queueMusic,
     ];
     final xs = [
       for (final icon in icons)

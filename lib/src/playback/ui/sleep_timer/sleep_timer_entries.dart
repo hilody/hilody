@@ -104,7 +104,7 @@ class _RunningPill extends ConsumerWidget {
   }
 }
 
-/// The mobile entry: the third tile of the button row on Now Playing. It is
+/// The mobile entry is the first tile in the Now Playing button row. It is
 /// always there: the timer icon and the caption "Hẹn giờ" while off; while a
 /// timer runs, in every mode, the filled timer with a dot and the short value
 /// as its caption (`23:41`, `3 bài`, `Album`). Whether captions show is the
