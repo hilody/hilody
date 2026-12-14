@@ -62,14 +62,18 @@ void main() {
     expect((await store.loadAll())[track], PlaybackSpeed.max);
   });
 
+  test('finite extremes are clamped before scaling and stored', () async {
+    expect(await store.set(track, double.maxFinite), isTrue);
+    expect((await store.loadAll())[track], PlaybackSpeed.max);
+    expect((await rows()).single['speed_pct'], 200);
+    expect(await store.set(track, -double.maxFinite), isTrue);
+    expect((await store.loadAll())[track], PlaybackSpeed.min);
+    expect((await rows()).single['speed_pct'], 50);
+  });
+
   test('a value that is not finite is refused and changes nothing', () async {
     await store.set(track, 1.5);
-    for (final v in [
-      double.nan,
-      double.infinity,
-      double.negativeInfinity,
-      double.maxFinite,
-    ]) {
+    for (final v in [double.nan, double.infinity, double.negativeInfinity]) {
       expect(await store.set(track, v), isFalse);
     }
     expect((await store.loadAll())[track], 1.5);
