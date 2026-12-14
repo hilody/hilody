@@ -172,6 +172,22 @@ void main() {
       },
     );
 
+    test('the expiry drops a pause that waits for the sound', () async {
+      await s.play();
+      final held = <bool>[];
+      s.h.c.transport.listen((t) => held.add(t.silenceHeld));
+      s.timer.startMinutes(1);
+      await s.h.c.pauseForSilence(hold: true);
+      await s.h.settle();
+      expect(held.last, isTrue);
+      await s.pass(const Duration(seconds: 70));
+      expect(s.state, const SleepTimerState.off());
+      expect(held.last, isFalse);
+      await s.h.c.resumeFromSilence(null);
+      await s.h.settle();
+      expect(s.h.c.intent, PlayIntent.paused);
+    });
+
     test('playing starts the fade late with what is left', () async {
       await s.play();
       s.timer.startMinutes(1);

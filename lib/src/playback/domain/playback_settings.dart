@@ -5,6 +5,7 @@ import 'listen_accumulator.dart';
 import 'playback_speed.dart';
 import 'repeat_mode.dart';
 import 'replay_gain.dart';
+import 'silence_resume_limits.dart';
 
 T _enumByName<T extends Enum>(List<T> values, Object? json) {
   if (json is String) {
@@ -245,4 +246,26 @@ final Setting<double> speedSetting = Setting<double>(
     return PlaybackSpeed.snap(json.toDouble());
   },
   encode: PlaybackSpeed.snap,
+);
+
+/// Settings key `playback.pause_at_silence`, default on: playing pauses when
+/// the volume reaches 0.
+final Setting<bool> pauseAtSilenceSetting = Setting<bool>(
+  'playback.pause_at_silence',
+  true,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('Not a bool: $json');
+  },
+  encode: (v) => v,
+);
+
+/// Settings key `playback.resume_after_silence_min`, default 5: minutes a
+/// pause at silence still plays again when the volume rises (0 = never,
+/// -1 = always). A stored value off the stops is snapped to the nearest one.
+final Setting<int> resumeAfterSilenceMinSetting = Setting<int>(
+  'playback.resume_after_silence_min',
+  silenceResumeDefaultMin,
+  decode: (json) => snapSilenceResumeMin(_int(json)),
+  encode: snapSilenceResumeMin,
 );
