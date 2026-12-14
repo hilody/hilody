@@ -526,6 +526,18 @@ void main() {
       expect(view.intent, PlayIntent.playing);
     });
 
+    test(
+      'K5b: back on screen with nothing changed, a later raise resumes',
+      () async {
+        await hold();
+        pause.appShown(false);
+        pause.appShown(true);
+        await pass(1200);
+        await level(8);
+        expect(view.intent, PlayIntent.playing);
+      },
+    );
+
     test('expiry drops the listener even without a raise', () async {
       await hold();
       await pass(299999);

@@ -44,6 +44,7 @@ class SilencePause {
   StreamSubscription<SystemAudioState>? _system;
   Timer? _settling;
   Timer? _expiry;
+  Timer? _returnWindow;
   int? _heldAt;
   var _view = const TransportView();
   SilenceReading? _last;
@@ -171,7 +172,14 @@ class SilencePause {
 
   void appShown(bool shown) {
     if (_disposed) return;
-    if (shown && _hidden && _waiting) _returned = true;
+    if (shown && _hidden && _waiting) {
+      _returned = true;
+      // Only a reading that arrives with the return counts as "raised while
+      // hidden". The system repeats no equal state, so with nothing changed
+      // no reading comes, and a later raise on screen must still resume.
+      _returnWindow?.cancel();
+      _returnWindow = timer(settle * 2, () => _returned = false);
+    }
     _hidden = !shown;
   }
 
@@ -180,6 +188,7 @@ class SilencePause {
     _system = null;
     _settling?.cancel();
     _expiry?.cancel();
+    _returnWindow?.cancel();
     _last = null;
     _settledSystem = null;
     _sent = false;
