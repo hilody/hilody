@@ -106,6 +106,8 @@ Future<UiHost> pumpWithPlayer(
         );
   final host = UiHost(h, container, router: router);
   addTearDown(() async {
+    // A failed assertion can leave an active flight for settleIo to rebuild.
+    await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
     await settleIo(tester);
     await tester.runAsync(h.close);

@@ -1114,28 +1114,45 @@ void main() {
         find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(
-        tester
-            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-            .flight
-            .hidden
-            .value,
-        isTrue,
-      );
-      // Flying title text is hidden by flight.hidden; the heart keeps its
-      // real pre-flight alpha throughout.
-      expect(_effectiveOpacityOf(tester, titleText), 0.0);
-      final alphaDuring = _effectiveOpacityOf(tester, heart);
-      expect(alphaDuring, alphaBefore);
-
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(_effectiveOpacityOf(tester, heart), alphaBefore);
-
-      await tester.binding.handlePopRoute();
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+      final panel = panelState(tester);
+      final page = find.byType(MobileNowPlaying);
+      final flight = tester.widget<MobileNowPlaying>(page).flight;
+      final line = find.byType(NowPlayingLyricLine);
+      Future<void> checkFlight() async {
+        var sawPartial = false;
+        var sawTransparent = false;
+        for (var i = 0; i < 60 && !panel.settled.value; i++) {
+          await tester.pump(const Duration(milliseconds: 8));
+          if (panel.settled.value || panel.value <= 1) continue;
+          expect(flight.hidden.value, isTrue);
+          expect(_effectiveOpacityOf(tester, titleText), 0.0);
+          // The title flies, but the heart follows the page detail fade.
+          final expected = KPanelFeel.windowOpacity(
+            panel.value,
+            fadeInStart: KPanelFeel.detailFadeInStart,
+          );
+          final painted = _effectiveOpacityOf(tester, heart);
+          expect(painted, closeTo(expected, 1 / 255));
+          expect(painted, _effectiveOpacityOf(tester, line));
+          sawPartial |= painted > 0 && painted < 1;
+          sawTransparent |= painted == 0;
+        }
+        expect(sawPartial, isTrue);
+        expect(sawTransparent, isTrue);
+        expect(panel.settled.value, isTrue);
       }
+
+      await checkFlight();
+      expect(panel.value, 2);
+      expect(page, findsNothing);
+      expect(
+        find.byType(MobileNowPlaying, skipOffstage: false),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await checkFlight();
+      expect(panel.value, 1);
+      expect(flight.hidden.value, isFalse);
       expect(find.byType(MobileNowPlaying), findsOneWidget);
       final alphaAfter = _effectiveOpacityOf(tester, heart);
       expect(alphaAfter, alphaBefore);
@@ -2105,7 +2122,11 @@ double _effectiveOpacityOf(WidgetTester tester, Finder target) {
   tester.element(target).visitAncestorElements((e) {
     if (e == root) return false;
     final w = e.widget;
-    final fadeOpacity = KPanelFade.opacityOfRenderObject(e.renderObject);
+    // A fade and its repaint boundary expose the same painted alpha.
+    // Count it once, at the widget that owns it.
+    final fadeOpacity = w is KPanelFade
+        ? KPanelFade.opacityOfRenderObject(e.renderObject)
+        : null;
     if (fadeOpacity != null) {
       opacity *= fadeOpacity;
     } else if (w is Opacity) {
