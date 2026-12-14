@@ -1,3 +1,4 @@
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
@@ -38,6 +39,41 @@ Future<void> startHoldFlight(WidgetTester tester) async {
 }
 
 void main() {
+  for (final stage in [1, 2]) {
+    testWidgets('a short pull at stage $stage skips page and row rebuilds', (
+      tester,
+    ) async {
+      await pumpPlayerPanel(tester);
+      await openNowPlaying(tester);
+      if (stage == 2) {
+        await openQueue(tester);
+        expect(find.byType(QueueRow), findsWidgets);
+      }
+      final panel = panelState(tester);
+      final previous = debugOnRebuildDirtyWidget;
+      var pages = 0;
+      var rows = 0;
+      try {
+        debugOnRebuildDirtyWidget = (element, builtOnce) {
+          if (element.widget is MobileNowPlaying) pages++;
+          if (element.widget is QueueRow) rows++;
+          previous?.call(element, builtOnce);
+        };
+        final finger = await tester.startGesture(const Offset(3, 3));
+        await finger.moveBy(const Offset(0, 20));
+        await tester.pump();
+        expect(panel.settled.value, isFalse);
+        await finger.up();
+        await settlePanel(tester);
+        expect(panel.settled.value, isTrue);
+        expect(panel.value, stage);
+        expect([pages, rows], [0, 0]);
+      } finally {
+        debugOnRebuildDirtyWidget = previous;
+      }
+    });
+  }
+
   for (final entry in ['rest', 'hold', 'tile', 'swipe']) {
     testWidgets(
       'hard header fling and recatch stop at Now Playing from $entry',

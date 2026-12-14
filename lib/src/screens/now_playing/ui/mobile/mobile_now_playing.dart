@@ -157,7 +157,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
     if (!nowSettled) {
       _frozen = _lastLineHidden;
     } else if (_frozen != null) {
-      setState(() => _frozen = null);
+      if (_frozen == (ref.read(lyricsBlockHiddenProvider) || _deferred)) {
+        _frozen = null;
+      } else {
+        setState(() => _frozen = null);
+      }
     }
   }
 

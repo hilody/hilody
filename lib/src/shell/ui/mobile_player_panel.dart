@@ -83,6 +83,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   final FlightSource miniFlight = FlightSource();
   KPullScrollController? _pageScroll;
   FlightSource? _pageFlight;
+  Widget? _page;
+  Widget? _queue;
+  FlightSource? _queueFlight;
   LyricsScreenRoute? _lyricsRoute;
   bool _showQueue = false;
   bool _queueFromMini = false;
@@ -198,6 +201,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     var changed = false;
 
     if (nowUp != _up.value) {
+      _page = null;
+      _queue = null;
+      _queueFlight = null;
       if (nowUp) {
         _previousFocus ??= FocusManager.instance.primaryFocus;
         _pageScroll = KPullScrollController(debugLabel: 'nowPlayingPanel');
@@ -448,6 +454,43 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _lyricsRoute = showLyricsScreen(context);
   }
 
+  void _collapse() => goTo(0);
+  void _closeQueue() => goTo(1);
+
+  Widget _buildPage() => RepaintBoundary(
+    key: _pageKey,
+    child: KPullScope(
+      pullAtEnd: true,
+      onStart: startDrag,
+      child: PrimaryScrollController(
+        controller: _pageScroll!,
+        child: MobileNowPlaying(
+          scrollController: _pageScroll,
+          settled: _settled,
+          panelProgress: _animation,
+          flight: _pageFlight!,
+          onClose: _collapse,
+          onQueue: _openQueue,
+          onOpenLyrics: _openLyrics,
+        ),
+      ),
+    ),
+  );
+
+  Widget _queueStage() {
+    final flight = _queueFromMini ? null : _pageFlight;
+    if (_queue == null || _queueFlight != flight) {
+      _queueFlight = flight;
+      _queue = QueueStage(
+        value: _animation,
+        flight: flight,
+        onStart: startDrag,
+        onClose: _closeQueue,
+      );
+    }
+    return _queue!;
+  }
+
   void _openQueue() => goTo(2);
 
   void _closeOwnedRoutes() {
@@ -560,35 +603,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                                   PanelCoveredLayer(
                                     up: _showQueue,
                                     covered: _stage == 2 && isSettled,
-                                    child: RepaintBoundary(
-                                      key: _pageKey,
-                                      child: KPullScope(
-                                        pullAtEnd: true,
-                                        onStart: startDrag,
-                                        child: PrimaryScrollController(
-                                          controller: _pageScroll!,
-                                          child: MobileNowPlaying(
-                                            scrollController: _pageScroll,
-                                            settled: _settled,
-                                            panelProgress: _animation,
-                                            flight: _pageFlight!,
-                                            onClose: () => goTo(0),
-                                            onQueue: _openQueue,
-                                            onOpenLyrics: _openLyrics,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                    child: _page ??= _buildPage(),
                                   ),
-                                  if (_showQueue)
-                                    QueueStage(
-                                      value: _animation,
-                                      flight: _queueFromMini
-                                          ? null
-                                          : _pageFlight!,
-                                      onStart: startDrag,
-                                      onClose: () => goTo(1),
-                                    ),
+                                  if (_showQueue) _queueStage(),
                                 ],
                               ),
                             ),
