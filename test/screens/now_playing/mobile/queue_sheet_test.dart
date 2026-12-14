@@ -1,3 +1,4 @@
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -68,7 +69,8 @@ Future<UiHost> _openFromNowPlaying(
   return host;
 }
 
-Finder get _sheet => find.byType(QueueSheetPage);
+Finder get _sheet =>
+    find.byWidgetPredicate((w) => w is QueueStage || w is QueueSheetPage);
 
 void main() {
   testWidgets('the tint takes the playing cover palette', (tester) async {
@@ -131,7 +133,7 @@ void main() {
   ) async {
     await _openFromNowPlaying(tester);
     expect(_sheet, findsOneWidget);
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
+    expect(find.byType(MobileNowPlaying, skipOffstage: false), findsOneWidget);
     expect(find.byType(QueueRow), findsWidgets);
     expect(find.text('Queue'), findsWidgets);
     await _frames(tester, 3);
@@ -157,7 +159,7 @@ void main() {
     await tester.pump();
     final focus = FocusManager.instance.primaryFocus;
     expect(
-      focus?.context?.findAncestorWidgetOfExactType<QueueSheetPage>(),
+      focus?.context?.findAncestorWidgetOfExactType<QueueStage>(),
       isNotNull,
       reason: 'focus is inside the sheet',
     );
@@ -224,16 +226,32 @@ void main() {
   ) async {
     await _openFromNowPlaying(tester);
     final hosts = find
-        .byType(FlightPieceHost)
+        .byType(FlightPieceHost, skipOffstage: false)
         .evaluate()
-        .map((e) => e.widget as FlightPieceHost);
+        .map((e) => e.widget as FlightPieceHost)
+        .where(
+          (h) =>
+              h.source ==
+              tester
+                  .widget<MobileNowPlaying>(
+                    find.byType(MobileNowPlaying, skipOffstage: false),
+                  )
+                  .flight,
+        )
+        .toList();
     expect(hosts.length, 4);
     for (final h in hosts) {
       expect(h.source.hidden.value, isTrue);
     }
     final hiddenOpacity = find.descendant(
-      of: find.byType(FlightPieceHost).first,
-      matching: find.byType(Opacity),
+      of: find
+          .byWidgetPredicate(
+            (w) => w is FlightPieceHost && w.source == hosts.first.source,
+            skipOffstage: false,
+          )
+          .first,
+      matching: find.byType(Opacity, skipOffstage: false),
+      skipOffstage: false,
     );
     expect(tester.widget<Opacity>(hiddenOpacity.first).opacity, 0);
     await tester.binding.handlePopRoute();
@@ -417,7 +435,7 @@ void main() {
   testWidgets('scrolling the list does not move the sheet', (tester) async {
     await _openFromNowPlaying(tester);
     final before = tester.getTopLeft(find.text('Queue').last);
-    await tester.drag(find.byType(QueueRow).first, const Offset(0, 200));
+    await tester.drag(find.byType(QueueRow).first, const Offset(0, -200));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.getTopLeft(find.text('Queue').last), before);
     await _frames(tester, 3);

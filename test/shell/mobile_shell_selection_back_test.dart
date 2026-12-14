@@ -1,3 +1,4 @@
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
@@ -121,7 +122,7 @@ void main() {
       await tester.pump();
       await _frames(tester);
       await settleIo(tester);
-      expect(find.byType(QueueSheetPage), findsOneWidget);
+      expect(find.byType(QueueStage), findsOneWidget);
 
       final selection = host.container.read(librarySelectionProvider.notifier);
       selection.toggle(host.h.tracks[1]);
@@ -136,7 +137,7 @@ void main() {
       await tester.pump();
       await _frames(tester);
       expect(host.container.read(librarySelectionProvider).expanded, isFalse);
-      expect(find.byType(QueueSheetPage), findsOneWidget);
+      expect(find.byType(QueueStage), findsOneWidget);
       expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
 
       selection.clear();

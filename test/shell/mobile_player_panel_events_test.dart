@@ -274,7 +274,7 @@ void main() {
   });
 
   testWidgets(
-    'scrolled halfway, one drag down past top closes; next opening starts at top; swipe up at end opens nothing',
+    'scrolled halfway, one drag down past top closes; next opening starts at top; swipe up at end opens the queue',
     (tester) async {
       await pumpPlayerPanel(tester, size: const Size(390, 844));
       await openNowPlaying(tester);
@@ -283,13 +283,16 @@ void main() {
           .position;
       expect(page.maxScrollExtent, greaterThan(0));
 
-      // Swipe up at the end opens nothing (no queue stage yet).
+      // A fresh swipe at the end opens the queue.
       page.jumpTo(page.maxScrollExtent);
       await tester.pump();
       await tester.dragFrom(
         tester.getCenter(find.byType(CoverSwiper)),
         const Offset(0, -150),
       );
+      await settlePanel(tester);
+      expect(panelState(tester).stage, 2);
+      await tester.binding.handlePopRoute();
       await settlePanel(tester);
       expect(panelState(tester).stage, 1);
 

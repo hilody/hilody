@@ -249,6 +249,9 @@ class _QueueListBodyState extends ConsumerState<_QueueListBody> {
         children: [
           ReorderableListView.builder(
             scrollController: _scroll,
+            physics: KPullScope.maybeOf(context) == null
+                ? null
+                : const AlwaysScrollableScrollPhysics(),
             itemExtent: widget.extent,
             buildDefaultDragHandles: false,
             padding: EdgeInsets.only(

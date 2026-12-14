@@ -16,7 +16,7 @@ import '../../playback/ui/mini_player_vertical.dart';
 import '../../playback/ui/mini_seek_band.dart';
 import '../../screens/now_playing/ui/mobile/lyrics_screen_route.dart';
 import '../../screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
+import '../../screens/now_playing/ui/mobile/queue_stage.dart';
 import '../../screens/now_playing/ui/mobile/shared_flight.dart';
 import 'mobile_player_panel_layers.dart';
 
@@ -85,7 +85,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   KPullScrollController? _pageScroll;
   FlightSource? _pageFlight;
   LyricsScreenRoute? _lyricsRoute;
-  QueueSheetRoute? _queueRoute;
+  bool _showQueue = false;
+  double _topInset = 0;
   GoRouter? _router;
   String? _lastShellLocation;
 
@@ -103,8 +104,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     final open = ref.read(nowPlayingPanelProvider).open;
     final hasTrack = ref.read(hasCurrentTrackProvider);
     if (open && hasTrack) {
-      _stage = 1;
-      _animation.value = 1;
+      _stage = ref.read(nowPlayingPanelProvider).queue ? 2 : 1;
+      _animation.value = _stage.toDouble();
       _syncState(rebuild: false);
     } else if (open && !hasTrack) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -177,13 +178,10 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _up.dispose();
     _settled.dispose();
     final lyrics = _lyricsRoute;
-    final queue = _queueRoute;
     _lyricsRoute = null;
-    _queueRoute = null;
-    if (lyrics != null || queue != null) {
+    if (lyrics != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (lyrics != null) closeLyricsScreen(lyrics, animated: false);
-        if (queue != null) _removeRoute(queue);
+        closeLyricsScreen(lyrics, animated: false);
       });
     }
     super.dispose();
@@ -234,12 +232,12 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       if (!nowSettled && _panelFocusScope.hasFocus) _panelFocusScope.unfocus();
     }
 
-    final nowSettledOpen = _stage == 1 && nowSettled;
+    final nowSettledOpen = _stage > 0 && nowSettled;
     if (nowSettledOpen != _wasSettledOpen) {
       _wasSettledOpen = nowSettledOpen;
       if (nowSettledOpen) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || _stage != 1 || !_settled.value) return;
+          if (!mounted || _stage == 0 || !_settled.value) return;
           if (ModalRoute.of(context)?.isCurrent == false) return;
           _tookFocus = true;
           _panelFocusScope.requestFocus();
@@ -247,7 +245,12 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       }
     }
 
-    _setFlightHidden(nowUp && !nowSettled);
+    final showQueue = value > 1 || (_settling && _stage == 2);
+    if (showQueue != _showQueue) {
+      changed = true;
+      _showQueue = showQueue;
+    }
+    _setFlightHidden(nowUp && (!nowSettled || showQueue));
 
     if (changed && rebuild && mounted) {
       setState(() {});
@@ -294,6 +297,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
 
   KPanelGeometry _geometry() => KPanelGeometry(
     window: _lastSize,
+    topInset: _topInset,
     collapsed: _collapsedRect(),
     radiusOpen: 0,
     radiusCollapsed: KRadius.floating.topLeft.x,
@@ -307,7 +311,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   /// Takes Back whenever the panel is up (also during a drag or a settle).
   bool handleBack() {
     if (!up) return false;
-    goTo(0);
+    goTo(_stage - 1);
     return true;
   }
 
@@ -317,9 +321,16 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     if (!mounted || !ref.read(hasCurrentTrackProvider)) {
       return KPullDrag.dead;
     }
+    final scroll = _pageScroll;
+    final atEnd =
+        scroll != null &&
+        scroll.hasClients &&
+        scroll.position.hasContentDimensions &&
+        (scroll.position as KPullScrollPosition).atEnd;
     final drag = _pull.dragStart(
       origin: _stage,
-      limit: 1,
+      limit: 2,
+      max: _stage == 1 && value <= 1 && !atEnd ? 1 : null,
       onRelease: (target, v) => goTo(target, dpPerSecond: v),
       onCancel: _cancelDrag,
     );
@@ -342,13 +353,15 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   /// stage 1, and settles (or jumps when animations or tickers are off).
   void goTo(int targetStage, {double dpPerSecond = 0, bool animate = true}) {
     if (!mounted || !_active) return;
-    var target = targetStage.clamp(0, 1);
+    var target = targetStage.clamp(0, 2);
     if (target > 0 && !ref.read(hasCurrentTrackProvider)) target = 0;
     _pull.interrupt();
     if (target == 0) _closeOwnedRoutes();
     _stage = target;
     final notifier = ref.read(nowPlayingPanelProvider.notifier);
-    if (target > 0) {
+    if (target == 2) {
+      notifier.openQueue();
+    } else if (target > 0) {
       notifier.open();
     } else {
       notifier.close();
@@ -369,16 +382,23 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _settling = true;
     _syncState();
     unawaited(
-      _pull.settle(target, dpPerSecond: dpPerSecond, animate: true).then((
-        leftover,
-      ) {
-        if (!mounted || leftover == null) return;
-        _settling = false;
-        _syncState();
-        if (target == 0 && leftover != 0) {
-          widget.verticalKey.currentState?.dip(leftover);
-        }
-      }),
+      _pull
+          .settle(
+            target,
+            spring: target == 2 || (target == 1 && value > 1)
+                ? KPanelFeel.queue
+                : null,
+            dpPerSecond: dpPerSecond,
+            animate: true,
+          )
+          .then((leftover) {
+            if (!mounted || leftover == null) return;
+            _settling = false;
+            _syncState();
+            if (target == 0 && leftover != 0) {
+              widget.verticalKey.currentState?.dip(leftover);
+            }
+          }),
     );
   }
 
@@ -387,31 +407,23 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _lyricsRoute = showLyricsScreen(context);
   }
 
-  void _openQueue() {
-    final flight = _pageFlight;
-    if (flight == null || (_queueRoute?.isActive ?? false)) return;
-    _queueRoute = showQueueSheetRoute(context, from: flight);
-  }
+  void _openQueue() => goTo(2);
 
   void _closeOwnedRoutes() {
     final lyrics = _lyricsRoute;
     _lyricsRoute = null;
     if (lyrics != null) closeLyricsScreen(lyrics, animated: false);
-    final queue = _queueRoute;
-    _queueRoute = null;
-    if (queue != null) _removeRoute(queue);
-  }
-
-  static void _removeRoute(Route<void> route) {
-    final nav = route.navigator;
-    if (nav == null || !route.isActive) return;
-    nav.removeRoute(route);
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, open) {
-      final wanted = open ? 1 : 0;
+    _topInset = MediaQuery.paddingOf(context).top;
+    ref.listen(nowPlayingPanelProvider, (_, state) {
+      final wanted = state.queue
+          ? 2
+          : state.open
+          ? 1
+          : 0;
       if (wanted != _stage) {
         goTo(wanted, animate: !ref.read(nowPlayingPanelProvider).instant);
       }
@@ -438,7 +450,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
 
     final isUp = _up.value;
     final isSettled = _settled.value;
-    final covered = _stage == 1 && isSettled;
+    final covered = _stage > 0 && isSettled;
     final miniFlight = ref.read(miniPlayerFlightProvider);
 
     return PopScope(
@@ -498,23 +510,40 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                             onDismiss: () => goTo(_stage - 1),
                             child: FocusScope(
                               node: _panelFocusScope,
-                              child: RepaintBoundary(
-                                key: _pageKey,
-                                child: KPullScope(
-                                  onStart: startDrag,
-                                  child: PrimaryScrollController(
-                                    controller: _pageScroll!,
-                                    child: MobileNowPlaying(
-                                      scrollController: _pageScroll,
-                                      settled: _settled,
-                                      panelProgress: _animation,
-                                      flight: _pageFlight!,
-                                      onClose: () => goTo(0),
-                                      onQueue: _openQueue,
-                                      onOpenLyrics: _openLyrics,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  PanelCoveredLayer(
+                                    up: _showQueue,
+                                    covered: _stage == 2 && isSettled,
+                                    child: RepaintBoundary(
+                                      key: _pageKey,
+                                      child: KPullScope(
+                                        pullAtEnd: true,
+                                        onStart: startDrag,
+                                        child: PrimaryScrollController(
+                                          controller: _pageScroll!,
+                                          child: MobileNowPlaying(
+                                            scrollController: _pageScroll,
+                                            settled: _settled,
+                                            panelProgress: _animation,
+                                            flight: _pageFlight!,
+                                            onClose: () => goTo(0),
+                                            onQueue: _openQueue,
+                                            onOpenLyrics: _openLyrics,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
+                                  if (_showQueue)
+                                    QueueStage(
+                                      value: _animation,
+                                      flight: _pageFlight!,
+                                      onStart: startDrag,
+                                      onClose: () => goTo(1),
+                                    ),
+                                ],
                               ),
                             ),
                           ),
@@ -526,15 +555,20 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                   Positioned.fill(
                     child: ExcludeSemantics(
                       child: IgnorePointer(
-                        child: KSharedFlight(
-                          progress: _animation,
-                          layers: flightLayers(
-                            miniFlight,
-                            _pageFlight!,
-                            ancestor: () =>
-                                _stackKey.currentContext?.findRenderObject(),
-                            toAncestor: () =>
-                                _pageKey.currentContext?.findRenderObject(),
+                        child: AnimatedBuilder(
+                          animation: _animation,
+                          builder: (_, child) =>
+                              value > 1 ? const SizedBox.shrink() : child!,
+                          child: KSharedFlight(
+                            progress: _animation,
+                            layers: flightLayers(
+                              miniFlight,
+                              _pageFlight!,
+                              ancestor: () =>
+                                  _stackKey.currentContext?.findRenderObject(),
+                              toAncestor: () =>
+                                  _pageKey.currentContext?.findRenderObject(),
+                            ),
                           ),
                         ),
                       ),

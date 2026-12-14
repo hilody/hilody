@@ -41,6 +41,13 @@ void main() {
       expect(geometry.veilAlphaAt(1), 0);
 
       expect(geometry.dpPerStep(0), card.top);
+      expect(geometry.dpPerStep(1), 785);
+      expect(geometry.sheetTopAt(1.5), 480.5);
+      expect(geometry.sheetTopAt(2), 88);
+      for (final v in [1.5, 2.0]) {
+        expect(geometry.rectAt(v), Offset.zero & window);
+        expect(geometry.veilAlphaAt(v), 0);
+      }
     });
 
     test(
@@ -82,6 +89,13 @@ void main() {
         expect(geometry.rectAt(0), card);
         expect(geometry.rectAt(1), Offset.zero & window);
         expect(geometry.dpPerStep(0), card.top);
+        expect(geometry.dpPerStep(1), window.height - 88);
+        expect(geometry.sheetTopAt(1.5), (window.height + 88) / 2);
+        expect(geometry.sheetTopAt(2), 88);
+        for (final v in [1.5, 2.0]) {
+          expect(geometry.rectAt(v), Offset.zero & window);
+          expect(geometry.veilAlphaAt(v), 0);
+        }
       }
     });
   });

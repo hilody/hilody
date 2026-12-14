@@ -63,7 +63,7 @@ Future<UiHost> _pumpToastHost(WidgetTester tester) async {
 
 HeroMode _coveredHeroMode(WidgetTester tester) => tester.widget<HeroMode>(
   find.descendant(
-    of: find.byType(PanelCoveredLayer),
+    of: find.byType(PanelCoveredLayer).first,
     matching: find.byType(HeroMode),
   ),
 );

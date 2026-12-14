@@ -1,0 +1,164 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../playback/state/now_playing_panel.dart';
+import '../../../../playback/state/playing_cover_colors.dart';
+import '../../../../playback/ui/flight_source.dart';
+import '../queue_host.dart';
+import '../queue_panel.dart';
+import 'shared_flight.dart';
+
+/// The queue owns the strip and keeps its list mounted throughout a pull.
+class QueueStage extends ConsumerWidget {
+  const QueueStage({
+    super.key,
+    required this.value,
+    required this.flight,
+    required this.onStart,
+    required this.onClose,
+  });
+  final Animation<double> value;
+  final FlightSource flight;
+  final KPullDrag Function() onStart;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cover = ref.watch(playingCoverColorsProvider);
+    final progress = value.drive(_QueueProgress());
+    Widget handle(Widget child) => KPullArea(onStart: onStart, child: child);
+    return KFlightStage(
+      builder: (context, strip, size) {
+        final travel = (size.height - strip.height).clamp(0.0, size.height);
+        return Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: strip.height,
+                child: handle(
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onClose,
+                    child: FadeTransition(
+                      opacity: progress,
+                      child: CoverTintBackground(
+                        palette: cover.palette,
+                        loading: cover.isPending,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: travel,
+                child: AnimatedBuilder(
+                  animation: value,
+                  builder: (_, child) => Transform.translate(
+                    offset: Offset(
+                      0,
+                      travel * (2 - value.value).clamp(0.0, 1.0),
+                    ),
+                    child: child,
+                  ),
+                  child: KPullScope(
+                    onStart: onStart,
+                    pullAtEnd: true,
+                    child: _Sheet(
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      handle: handle,
+                      onClose: onClose,
+                    ),
+                  ),
+                ),
+              ),
+              AnimatedBuilder(
+                animation: value,
+                builder: (_, child) =>
+                    value.value <= 1 ? const SizedBox.shrink() : child!,
+                child: KSharedFlight(
+                  progress: progress,
+                  layers: queueFlightLayers(flight, strip, onTapPiece: onClose),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Sheet extends StatelessWidget {
+  const _Sheet({
+    required this.color,
+    required this.handle,
+    required this.onClose,
+  });
+
+  final Color color;
+  final Widget Function(Widget child) handle;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: KRadius.xl.topLeft),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          handle(
+            SizedBox(
+              height: KSpace.x6,
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.4),
+                    borderRadius: KRadius.full,
+                  ),
+                  child: const SizedBox(width: KSpace.x8, height: 4),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: QueuePanel(
+              host: QueueHost.sheet,
+              onClose: onClose,
+              onEmptied: onClose,
+              beforeNavigate: () {
+                onClose();
+                final container = ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                );
+                if (container.read(nowPlayingPanelProvider).open) {
+                  container.read(nowPlayingPanelProvider.notifier).close();
+                }
+              },
+              headWrapper: handle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QueueProgress extends Animatable<double> {
+  @override
+  double transform(double t) => (t - 1).clamp(0.0, 1.0);
+}

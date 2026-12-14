@@ -1,3 +1,4 @@
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
@@ -38,10 +39,10 @@ void main() {
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(QueueSheetPage), findsOneWidget);
+    expect(find.byType(QueueStage), findsOneWidget);
 
     await _back(tester);
-    expect(find.byType(QueueSheetPage), findsNothing);
+    expect(find.byType(QueueStage), findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
     await _back(tester);

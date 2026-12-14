@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import '../media/k_queue_strip.dart';
 import '../../tokens/k_panel_feel.dart';
 
 /// Pure geometry for the mobile player panel between its collapsed and open bounds.
@@ -7,11 +8,17 @@ class KPanelGeometry {
   const KPanelGeometry({
     required this.window,
     this.collapsed,
+    this.topInset = 0,
     required this.radiusOpen,
     required this.radiusCollapsed,
   });
 
   final Size window;
+  final double topInset;
+  double get stripHeight =>
+      KQueueStripGeometry(width: window.width, topInset: topInset).height;
+  double sheetTopAt(double value) =>
+      window.height - dpPerStep(1) * (value - 1).clamp(0.0, 1.0);
   final Rect? collapsed;
   final double radiusOpen;
   final double radiusCollapsed;
@@ -33,11 +40,7 @@ class KPanelGeometry {
   /// Panel bounds at [value] in 0..1. Top and bottom follow [value] linearly;
   /// side margins stay unchanged until [KPanelFeel.cardEdgeCollapseStart].
   Rect rectAt(double value) {
-    final t = value.clamp(0.0, 2.0);
-    if (t > 1) {
-      final sheetTop = window.height * 0.18;
-      return Rect.fromLTRB(0, lerpDouble(0, sheetTop, t - 1)!, window.width, window.height);
-    }
+    final t = value.clamp(0.0, 1.0);
     final edge = _edgeProgress(value);
     final closed = _closedRect;
     final open = _openRect;
@@ -65,7 +68,7 @@ class KPanelGeometry {
   /// Distance in logical pixels that the panel's top edge travels across the
   /// step starting at [lowerStage].
   double dpPerStep(int lowerStage) {
-    if (lowerStage == 1) return window.height * 0.82;
+    if (lowerStage == 1) return window.height - stripHeight;
     return collapsed?.top ?? window.height;
   }
 }

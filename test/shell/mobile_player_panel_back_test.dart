@@ -9,7 +9,7 @@ import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../support/async_settle.dart';
@@ -136,7 +136,7 @@ void main() {
   );
 
   testWidgets(
-    'queue route open above: Back twice in 100 ms leaves originals shown once',
+    'queue stage open above: Back twice in 100 ms leaves originals shown once',
     (tester) async {
       final host = await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
@@ -149,10 +149,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await settleIo(tester);
-      expect(find.byType(QueueSheetPage), findsOneWidget);
+      expect(find.byType(QueueStage), findsOneWidget);
 
-      // First Back pops the queue route; 100 ms later second Back closes the
-      // panel and removes the animating queue route immediately.
+      // First Back pops the queue stage; 100 ms later second Back closes the
+      // panel and removes the animating queue stage immediately.
       await tester.binding.handlePopRoute();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.binding.handlePopRoute();
@@ -160,7 +160,7 @@ void main() {
       await settlePanel(tester);
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byType(QueueSheetPage), findsNothing);
+      expect(find.byType(QueueStage), findsNothing);
       expect(find.byType(MobileNowPlaying), findsNothing);
       expect(panelState(tester).stage, 0);
       expect(
@@ -172,7 +172,7 @@ void main() {
   );
 
   testWidgets(
-    'Back order: queue selection panel -> queue route -> repeat menu -> panel -> page below stays',
+    'Back order: queue selection panel -> queue stage -> repeat menu -> panel -> page below stays',
     (tester) async {
       final host = await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
@@ -200,7 +200,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await settleIo(tester);
-      expect(find.byType(QueueSheetPage), findsOneWidget);
+      expect(find.byType(QueueStage), findsOneWidget);
 
       final selection = host.container.read(librarySelectionProvider.notifier);
       selection.toggle(host.h.tracks[1]);
@@ -220,16 +220,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(host.container.read(librarySelectionProvider).expanded, isFalse);
-      expect(find.byType(QueueSheetPage), findsOneWidget);
-      expect(panelState(tester).stage, 1);
+      expect(find.byType(QueueStage), findsOneWidget);
+      expect(panelState(tester).stage, 2);
 
-      // 2. Back closes the queue route.
+      // 2. Back closes the queue stage.
       await tester.binding.handlePopRoute();
       await tester.pump();
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.byType(QueueSheetPage), findsNothing);
+      expect(find.byType(QueueStage), findsNothing);
       expect(panelState(tester).stage, 1);
 
       // 3. Back closes the player panel; the page below stays.
