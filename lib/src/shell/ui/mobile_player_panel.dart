@@ -503,7 +503,11 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                           namesRoute: covered,
                           explicitChildNodes: true,
                           label: covered
-                              ? AppLocalizations.of(context).playbackNowPlaying
+                              ? (_stage == 2
+                                    ? AppLocalizations.of(context)
+                                          .playbackNavQueue
+                                    : AppLocalizations.of(context)
+                                          .playbackNowPlaying)
                               : null,
                           onDismiss: covered ? () => goTo(_stage - 1) : null,
                           child: KModalEscScope(

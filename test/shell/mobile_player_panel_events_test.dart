@@ -15,6 +15,61 @@ import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
 
 void main() {
+  for (final event in [
+    'Back',
+    'cancel',
+    'resize',
+    'empty',
+    'next',
+    'route',
+    'theme',
+  ]) {
+    testWidgets('queue pull interrupted by $event', (tester) async {
+      final brightness = ValueNotifier(Brightness.light);
+      addTearDown(brightness.dispose);
+      final host = await pumpPlayerPanel(tester, brightness: brightness);
+      await openNowPlaying(tester);
+      await tester.ensureVisible(byQueueTile());
+      await tester.pump();
+      await tester.tap(byQueueTile());
+      await settlePanel(tester);
+      await settleIo(tester);
+      final panel = panelState(tester);
+      final finger = await tester.startGesture(const Offset(3, 35));
+      await finger.moveBy(const Offset(0, 60));
+      await tester.pump();
+      expect(panel.value, inExclusiveRange(1, 2));
+      switch (event) {
+        case 'Back':
+          await tester.binding.handlePopRoute();
+        case 'cancel':
+          await finger.cancel();
+        case 'resize':
+          tester.view.physicalSize = const Size(450, 800);
+        case 'empty':
+          await host.run(tester, host.h.c.clearQueue);
+        case 'next':
+          await host.run(tester, host.h.c.next);
+        case 'route':
+          host.router!.go('/settings');
+        case 'theme':
+          brightness.value = Brightness.dark;
+      }
+      await tester.pump();
+      await settleIo(tester);
+      if (event != 'cancel') {
+        await finger.moveBy(const Offset(0, 130));
+        await finger.up();
+      }
+      await settlePanel(tester);
+      expect(panel.value, switch (event) {
+        'Back' || 'next' || 'theme' => 1,
+        'empty' || 'route' => 0,
+        _ => 2,
+      });
+    });
+  }
+
   testWidgets(
     'one opening mounts MobileNowPlaying once and never builds QueuePanel; one closing unmounts it once',
     (tester) async {

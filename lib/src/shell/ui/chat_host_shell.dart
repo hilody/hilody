@@ -8,9 +8,8 @@ import 'package:go_router/go_router.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/ui/chat_host.dart';
 import '../../ai/ui/chat_return.dart';
-import '../../playback/state/mini_player_flight.dart';
 import '../../playback/state/now_playing_panel.dart';
-import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
+import '../../screens/now_playing/ui/mobile/chat_queue_sheet.dart';
 import '../state/right_panel.dart';
 
 /// Whether the phone's chat page is the top route.
@@ -91,7 +90,7 @@ class ChatHostShell implements ChatHost {
     }
     final context = _router().routerDelegate.navigatorKey.currentContext;
     if (context == null) return;
-    showQueueSheet(context, from: _ref.read(miniPlayerFlightProvider));
+    unawaited(showChatQueueSheet(context));
   }
 
   @override
