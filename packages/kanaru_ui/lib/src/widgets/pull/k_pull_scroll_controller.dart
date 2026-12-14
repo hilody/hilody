@@ -11,7 +11,7 @@ import 'k_pull_scope.dart';
 /// A [ScrollController] whose position hands downward drags at the top edge
 /// over to the nearest [KPullScope] in the same gesture.
 class KPullScrollController extends ScrollController {
-  KPullScrollController({super.debugLabel}) : super(keepScrollOffset: false);
+  KPullScrollController({super.debugLabel, super.initialScrollOffset}) : super(keepScrollOffset: false);
 
   @override
   ScrollPosition createScrollPosition(
@@ -22,6 +22,7 @@ class KPullScrollController extends ScrollController {
     physics: physics,
     context: context,
     oldPosition: oldPosition,
+    initialPixels: initialScrollOffset,
     debugLabel: debugLabel,
   );
 }
@@ -52,6 +53,7 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
       pixels <= minScrollExtent + math.max(precisionErrorTolerance, 1e-7);
 
   bool get fits => maxScrollExtent <= minScrollExtent;
+  bool get atEnd => pixels >= maxScrollExtent - math.max(precisionErrorTolerance, 1e-7);
 
   @override
   Drag drag(DragStartDetails details, VoidCallback dragCancelCallback) {

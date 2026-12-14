@@ -33,7 +33,11 @@ class KPanelGeometry {
   /// Panel bounds at [value] in 0..1. Top and bottom follow [value] linearly;
   /// side margins stay unchanged until [KPanelFeel.cardEdgeCollapseStart].
   Rect rectAt(double value) {
-    final t = value.clamp(0.0, 1.0);
+    final t = value.clamp(0.0, 2.0);
+    if (t > 1) {
+      final sheetTop = window.height * 0.18;
+      return Rect.fromLTRB(0, lerpDouble(0, sheetTop, t - 1)!, window.width, window.height);
+    }
     final edge = _edgeProgress(value);
     final closed = _closedRect;
     final open = _openRect;
@@ -61,7 +65,7 @@ class KPanelGeometry {
   /// Distance in logical pixels that the panel's top edge travels across the
   /// step starting at [lowerStage].
   double dpPerStep(int lowerStage) {
-    assert(lowerStage == 0, 'Only step 0..1 is defined');
+    if (lowerStage == 1) return window.height * 0.82;
     return collapsed?.top ?? window.height;
   }
 }

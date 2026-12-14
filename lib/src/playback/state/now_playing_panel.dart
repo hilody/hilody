@@ -7,6 +7,7 @@ class NowPlayingPanelState {
   const NowPlayingPanelState({
     this.open = false,
     this.covered = false,
+    this.queue = false,
     this.instant = false,
   });
 
@@ -16,15 +17,17 @@ class NowPlayingPanelState {
   /// The panel fully covers the left region, so the region goes offstage.
   /// Only the overlay sets it, once it is fully open.
   final bool covered;
+  final bool queue;
 
   /// The last open / close asked to skip its animation (a restore, not a
   /// user gesture).
   final bool instant;
 
-  NowPlayingPanelState copyWith({bool? open, bool? covered, bool? instant}) =>
+  NowPlayingPanelState copyWith({bool? open, bool? covered, bool? queue, bool? instant}) =>
       NowPlayingPanelState(
         open: open ?? this.open,
         covered: covered ?? this.covered,
+        queue: queue ?? this.queue,
         instant: instant ?? false,
       );
 
@@ -33,6 +36,7 @@ class NowPlayingPanelState {
       other is NowPlayingPanelState &&
       other.open == open &&
       other.covered == covered &&
+      other.queue == queue &&
       other.instant == instant;
 
   @override
@@ -47,9 +51,11 @@ class NowPlayingPanel extends Notifier<NowPlayingPanelState> {
   /// [animate] false jumps straight to fully open (restoring a state).
   void open({bool animate = true}) =>
       state = state.copyWith(open: true, instant: !animate);
+  void openQueue() => state = state.copyWith(open: true, queue: true);
 
   /// Closes the panel; it no longer covers anything.
-  void close() => state = state.copyWith(open: false, covered: false);
+  void close() => state = state.copyWith(open: false, covered: false, queue: false);
+  void closeQueue() => state = state.copyWith(queue: false);
 
   void setCovered(bool covered) {
     if (state.covered == covered) return;
