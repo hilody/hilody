@@ -121,188 +121,176 @@ void main() {
   });
 
   test(
-    'rejected append during load keeps current playing and reports ended at eof',
+    'local speeds match plain paths and escaped file URIs on either side',
     () async {
-      mpv.dropAppends = true;
-      await engine.load(
-        _media(1, 'a.flac'),
-        next: _media(2, 'b.flac', handoff: 2),
-        play: true,
-      );
-      await pumpEventQueue();
-
-      expect(events, [
-        isA<EngineLoaded>()
-            .having((e) => e.token.entryId, 'entryId', 1)
-            .having((e) => e.duration, 'duration', const Duration(seconds: 180)),
-      ]);
-      expect(mpv.ids, [10]);
-      expect(mpv.props['pause'], 'no');
-
-      // When the current file reaches EOF, the engine emits EngineEnded
-      // instead of waiting for a gapless advance that never registered.
-      mpv.eofReached = true;
-      await engine.poll();
-      await pumpEventQueue();
-
-      expect(events.last, isA<EngineEnded>());
-      expect((events.last as EngineEnded).token.entryId, 1);
-      expect(
-        mpv.commands.where((c) => c.first == 'playlist-next'),
-        isEmpty,
-      );
+      final a = _media(1, 'bài một.flac');
+      final b = _media(2, 'b 2.flac', handoff: 2);
+      for (final encoded in [false, true]) {
+        await engine.load(
+          EngineMedia(a.token, encoded ? a.uri : a.path, speed: 0.75),
+          next: EngineMedia(b.token, encoded ? b.uri : b.path, speed: 1.25),
+          play: true,
+        );
+        for (final (file, speed) in [(a, '0.75'), (b, '1.25')]) {
+          for (final path in [file.path, file.uri, file.uri.substring(7)]) {
+            mpv.props.remove('file-local-options/speed');
+            mpv.props['path'] = path;
+            await engine.runLoadHookForTest();
+            expect(mpv.props['file-local-options/speed'], speed, reason: path);
+          }
+        }
+      }
+      await engine.stop();
+      mpv.props.remove('file-local-options/speed');
+      await engine.runLoadHookForTest();
+      expect(mpv.props['file-local-options/speed'], isNull);
     },
   );
 
-  test(
-    'failed append on setNext removes stale and unverified entries after playingPos',
-    () async {
-      await engine.load(
-        _media(1, 'a.flac'),
-        next: _media(2, 'b.flac', handoff: 2),
-        play: true,
-      );
-      expect(mpv.ids, [10, 11]);
+  test('rejected append during load keeps current playing and reports ended at eof', () async {
+    mpv.dropAppends = true;
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    await pumpEventQueue();
 
-      // Replace next with c.flac, whose append lands (id 12) but cannot be
-      // verified: both the unverified entry (index 2) and the previous next
-      // (index 1) must be removed so mpv cannot advance untracked.
-      mpv.unreadableAppendId = true;
-      await engine.setNext(_media(3, 'c.flac', handoff: 3));
-      await pumpEventQueue();
+    expect(events, [
+      isA<EngineLoaded>()
+          .having((e) => e.token.entryId, 'entryId', 1)
+          .having((e) => e.duration, 'duration', const Duration(seconds: 180)),
+    ]);
+    expect(mpv.ids, [10]);
+    expect(mpv.props['pause'], 'no');
 
-      expect(mpv.ids, [10]);
-      expect(events.whereType<EngineFailed>(), isEmpty);
+    // When the current file reaches EOF, the engine emits EngineEnded
+    // instead of waiting for a gapless advance that never registered.
+    mpv.eofReached = true;
+    await engine.poll();
+    await pumpEventQueue();
 
-      // Reaching EOF now reports EngineEnded rather than advancing to a stale next.
-      mpv.eofReached = true;
-      await engine.poll();
-      await pumpEventQueue();
+    expect(events.last, isA<EngineEnded>());
+    expect((events.last as EngineEnded).token.entryId, 1);
+    expect(mpv.commands.where((c) => c.first == 'playlist-next'), isEmpty);
+  });
 
-      expect(events.whereType<EngineEnded>(), hasLength(1));
-      expect(
-        mpv.commands.where((c) => c.first == 'playlist-next'),
-        isEmpty,
-      );
-    },
-  );
+  test('failed append on setNext removes stale and unverified entries after playingPos', () async {
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    expect(mpv.ids, [10, 11]);
 
-  test(
-    'idle during append in load clears playlist, drops next, and fails unopened current',
-    () async {
-      mpv.durationSeconds = null;
-      mpv.goIdleOnAppend = true;
+    // Replace next with c.flac, whose append lands (id 12) but cannot be
+    // verified: both the unverified entry (index 2) and the previous next
+    // (index 1) must be removed so mpv cannot advance untracked.
+    mpv.unreadableAppendId = true;
+    await engine.setNext(_media(3, 'c.flac', handoff: 3));
+    await pumpEventQueue();
 
-      await engine.load(
-        _media(1, 'a.flac'),
-        next: _media(2, 'b.flac', handoff: 2),
-        play: true,
-      );
-      await pumpEventQueue();
+    expect(mpv.ids, [10]);
+    expect(events.whereType<EngineFailed>(), isEmpty);
 
-      expect(
-        mpv.commands,
-        contains(equals(['playlist-clear'])),
-      );
-      expect(mpv.ids, isEmpty);
-      expect(events, [
-        isA<EngineFailed>().having((e) => e.token.entryId, 'entryId', 1),
-      ]);
-    },
-  );
+    // Reaching EOF now reports EngineEnded rather than advancing to a stale next.
+    mpv.eofReached = true;
+    await engine.poll();
+    await pumpEventQueue();
 
-  test(
-    'idle during setNext after current loaded clears playlist and does not fail next',
-    () async {
-      await engine.load(_media(1, 'a.flac'), play: true);
-      await pumpEventQueue();
-      expect(events.single, isA<EngineLoaded>());
+    expect(events.whereType<EngineEnded>(), hasLength(1));
+    expect(mpv.commands.where((c) => c.first == 'playlist-next'), isEmpty);
+  });
 
-      mpv.goIdleOnAppend = true;
-      await engine.setNext(_media(2, 'b.flac', handoff: 2));
-      await pumpEventQueue();
+  test('idle during append in load clears playlist, drops next, and fails unopened current', () async {
+    mpv.durationSeconds = null;
+    mpv.goIdleOnAppend = true;
 
-      expect(
-        mpv.commands,
-        contains(equals(['playlist-clear'])),
-      );
-      expect(mpv.ids, isEmpty);
-      expect(events.whereType<EngineFailed>(), isEmpty);
-    },
-  );
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    await pumpEventQueue();
 
-  test(
-    'replacing next appends the new entry before removing the old one and advances cleanly',
-    () async {
-      await engine.load(
-        _media(1, 'a.flac'),
-        next: _media(2, 'b.flac', handoff: 2),
-        play: true,
-      );
-      expect(mpv.ids, [10, 11]);
+    expect(mpv.commands, contains(equals(['playlist-clear'])));
+    expect(mpv.ids, isEmpty);
+    expect(events, [
+      isA<EngineFailed>().having((e) => e.token.entryId, 'entryId', 1),
+    ]);
+  });
 
-      await engine.setNext(_media(3, 'c.flac', handoff: 3));
-      expect(mpv.ids, [10, 12]);
+  test('idle during setNext after current loaded clears playlist and does not fail next', () async {
+    await engine.load(_media(1, 'a.flac'), play: true);
+    await pumpEventQueue();
+    expect(events.single, isA<EngineLoaded>());
 
-      // Simulate mpv gaplessly advancing to entry 12 at index 1.
-      mpv.playingPos = 1;
-      mpv.durationSeconds = 210.0;
-      await engine.poll();
-      await pumpEventQueue();
+    mpv.goIdleOnAppend = true;
+    await engine.setNext(_media(2, 'b.flac', handoff: 2));
+    await pumpEventQueue();
 
-      expect(mpv.ids, [12], reason: 'finished entry at index 0 is trimmed');
-      expect(
-        events.whereType<EngineAdvanced>().single.token.entryId,
-        3,
-      );
-      expect(
-        events.whereType<EngineLoaded>().last.duration,
-        const Duration(seconds: 210),
-      );
-    },
-  );
+    expect(mpv.commands, contains(equals(['playlist-clear'])));
+    expect(mpv.ids, isEmpty);
+    expect(events.whereType<EngineFailed>(), isEmpty);
+  });
 
-  test(
-    'advancing to next during append in setNext promotes it cleanly and registers the new next',
-    () async {
-      await engine.load(
-        _media(1, 'a.flac'),
-        next: _media(2, 'b.flac', handoff: 2),
-        play: true,
-      );
-      expect(mpv.ids, [10, 11]);
+  test('replacing next appends the new entry before removing the old one and advances cleanly', () async {
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    expect(mpv.ids, [10, 11]);
 
-      // While appending c.flac, mpv moves from a.flac (pos 0) to b.flac (pos 1).
-      mpv.advanceOnAppend = true;
-      await engine.setNext(_media(3, 'c.flac', handoff: 3));
-      await pumpEventQueue();
+    await engine.setNext(_media(3, 'c.flac', handoff: 3));
+    expect(mpv.ids, [10, 12]);
 
-      // b.flac must be promoted to current, emitting EngineAdvanced.
-      expect(
-        events.whereType<EngineAdvanced>().single.token.entryId,
-        2,
-      );
-      // c.flac was appended (id 12) and not removed as stale.
-      expect(mpv.ids, [10, 11, 12]);
-      expect(
-        mpv.commands.where((c) => c.first == 'playlist-remove'),
-        isEmpty,
-      );
+    // Simulate mpv gaplessly advancing to entry 12 at index 1.
+    mpv.playingPos = 1;
+    mpv.durationSeconds = 210.0;
+    await engine.poll();
+    await pumpEventQueue();
 
-      // Next poll trims finished a.flac (pos 0).
-      await engine.poll();
-      await pumpEventQueue();
-      expect(mpv.ids, [11, 12]);
+    expect(mpv.ids, [12], reason: 'finished entry at index 0 is trimmed');
+    expect(events.whereType<EngineAdvanced>().single.token.entryId, 3);
+    expect(
+      events.whereType<EngineLoaded>().last.duration,
+      const Duration(seconds: 210),
+    );
+  });
 
-      // Later, b.flac finishes and mpv advances to c.flac (id 12).
-      mpv.playingPos = 1;
-      await engine.poll();
-      await pumpEventQueue();
+  test('advancing to next during append in setNext promotes it cleanly and registers the new next', () async {
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    expect(mpv.ids, [10, 11]);
 
-      expect(
-        events.whereType<EngineAdvanced>().map((e) => e.token.entryId),
-        [2, 3],
-      );
-    },
-  );
+    // While appending c.flac, mpv moves from a.flac (pos 0) to b.flac (pos 1).
+    mpv.advanceOnAppend = true;
+    await engine.setNext(_media(3, 'c.flac', handoff: 3));
+    await pumpEventQueue();
+
+    // b.flac must be promoted to current, emitting EngineAdvanced.
+    expect(events.whereType<EngineAdvanced>().single.token.entryId, 2);
+    // c.flac was appended (id 12) and not removed as stale.
+    expect(mpv.ids, [10, 11, 12]);
+    expect(mpv.commands.where((c) => c.first == 'playlist-remove'), isEmpty);
+
+    // Next poll trims finished a.flac (pos 0).
+    await engine.poll();
+    await pumpEventQueue();
+    expect(mpv.ids, [11, 12]);
+
+    // Later, b.flac finishes and mpv advances to c.flac (id 12).
+    mpv.playingPos = 1;
+    await engine.poll();
+    await pumpEventQueue();
+
+    expect(events.whereType<EngineAdvanced>().map((e) => e.token.entryId), [
+      2,
+      3,
+    ]);
+  });
 }

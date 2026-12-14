@@ -538,7 +538,7 @@ Indexes: `queue_entries_track` on `(track_id)`, `queue_entries_order` on `(sort_
 
 ### song_speeds: Coded with song speed
 
-Owner: playback. File: `tables/song_speed_tables.dart`. Sync: device-local for now. The playback speed the user chose for one song; no row = the global speed applies. Nothing writes or reads this table yet: the store exists (`playback/domain/song_speed_store.dart`, `playback/data/db_song_speed_store.dart`) but no provider, player or screen uses it.
+Owner: playback. File: `tables/song_speed_tables.dart`. Sync: device-local for now. A row holds the playback speed the user chose for one song. Songs without a row use the general `playback.speed` setting. The player loads all rows through `DbSongSpeedStore` during session restore. It updates its in-memory map immediately and serializes database writes, keeping only the latest pending change per track. Switching off the song speed deletes its row. `flushPlayback` waits for the writes to finish.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|

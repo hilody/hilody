@@ -20,7 +20,7 @@ class _FailingController extends Fake implements PlayerController {
   int calls = 0;
 
   @override
-  Future<void> setSpeed(double speed) async {
+  Future<void> setSpeed(double speed, {int? forEntry}) async {
     calls++;
     throw StateError('engine gone');
   }
@@ -36,7 +36,7 @@ class _LateSettingController extends Fake implements PlayerController {
   final gate = Completer<void>();
 
   @override
-  Future<void> setSpeed(double speed) async {
+  Future<void> setSpeed(double speed, {int? forEntry}) async {
     await gate.future;
     Timer(
       const Duration(milliseconds: 5),

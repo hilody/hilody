@@ -5,6 +5,8 @@ import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/data/db_song_speed_store.dart';
+import 'package:kanaru/src/playback/domain/song_speed_store.dart';
 import 'package:kanaru/src/playback/data/db_track_title_lookup.dart';
 import 'package:kanaru/src/playback/domain/track_title_lookup.dart';
 import 'package:kanaru/src/playback/data/playable_resolver.dart';
@@ -93,6 +95,8 @@ class Harness {
 
   static Future<Harness> create({
     int tracks = 6,
+    SongSpeedStore? songSpeeds,
+    AudioEngine? playbackEngine,
     Duration focusTimeout = const Duration(seconds: 2),
     PlayableResolver Function(PlayableResolver real)? wrapResolver,
 
@@ -161,6 +165,8 @@ class Harness {
       MemorySettingsStore(),
       ids,
     );
+    h._songSpeeds = songSpeeds ?? DbSongSpeedStore(db);
+    h._playbackEngine = playbackEngine;
     h._wrapResolver = wrapResolver;
     h._wrapTitles = wrapTitles;
     h._focusTimeout = focusTimeout;
@@ -181,6 +187,9 @@ class Harness {
   StartGuard? _startGuard;
   bool _systemVolume = false;
 
+  late final SongSpeedStore _songSpeeds;
+  AudioEngine? _playbackEngine;
+
   void _makeController() {
     final real = _remote == null
         ? LocalPlayableResolver(db)
@@ -189,9 +198,10 @@ class Harness {
       repo: QueueRepository(db),
       resolver: _wrapResolver == null ? real : _wrapResolver!(real),
       settings: settings,
+      songSpeeds: _songSpeeds,
       engineFactory: () {
         engineCreations++;
-        return engine;
+        return _playbackEngine ?? engine;
       },
       focus: focus,
       titles: _wrapTitles == null

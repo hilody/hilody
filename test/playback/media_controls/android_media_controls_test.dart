@@ -322,6 +322,18 @@ void main() {
       expect(stillHandler.playbackState.value.speed, 1.5);
     });
 
+    test('a new item publishes its own speed at the new position', () async {
+      await still.update(
+        _item,
+        state(position: const Duration(seconds: 31), speed: 1.5),
+      );
+      const next = MediaControlsItem(id: '6', title: 'Next song');
+      await still.update(next, state(speed: 0.75));
+      expect(stillHandler.mediaItem.value!.id, next.id);
+      expect(stillHandler.playbackState.value.speed, 0.75);
+      expect(stillHandler.playbackState.value.updatePosition, Duration.zero);
+    });
+
     test('a speed change publishes at the position it came with', () async {
       await still.update(_item, state(position: const Duration(seconds: 30)));
       await still.update(

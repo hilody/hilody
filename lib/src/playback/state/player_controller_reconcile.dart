@@ -113,15 +113,7 @@ extension _Reconcile on PlayerController {
     unawaited(engine.setVolume(_outVolume));
     // Right after the volume: the engine runs its calls in order, so this
     // lands before the first load.
-    unawaited(
-      engine
-          .setSpeed(_speed)
-          .then<void>(
-            (_) {},
-            onError: (Object e) =>
-                _log.warning('speed failed: ${e.runtimeType}'),
-          ),
-    );
+    unawaited(_sendSpeed());
     return engine;
   }
 
@@ -262,11 +254,13 @@ extension _Reconcile on PlayerController {
             handoff: _handoff,
           ),
           nextEntry.media,
+          _speedOf(nextEntry.item.trackId),
         );
       }
       _loaded = token;
       _stopLoadOf = null;
       _handedNext = nextMedia?.token;
+      _handedTrack = handNext ? nextEntry.item.trackId : null;
       _handedDurationMs = handNext ? _lengthOf(nextEntry.media) : null;
       _handedSkip = handNext ? nextEntry.skip : null;
       _loadedOk = false;
@@ -276,7 +270,7 @@ extension _Reconcile on PlayerController {
       _position = _startAt;
       _furthest = _startAt;
       _enginePlaying = play;
-      final currentMedia = _mediaOf(token, playable);
+      final currentMedia = _mediaOf(token, playable, _activeSpeed);
       _pruneRemote();
       _startStallWatch();
       // A load that starts paused fades nothing in; a playing one starts at
@@ -319,8 +313,10 @@ extension _Reconcile on PlayerController {
                 handoff: _handoff,
               ),
               handed.media,
+              _speedOf(handed.item.trackId),
             );
       _handedNext = media?.token;
+      _handedTrack = handed?.item.trackId;
       _handedDurationMs = handed == null ? null : _lengthOf(handed.media);
       _handedSkip = handed?.skip;
       _pruneRemote();
@@ -400,7 +396,7 @@ extension _Reconcile on PlayerController {
       }
       if (p is LocalFile || p is RemoteStream) {
         return _NextPick(
-          item.entryId,
+          item,
           p!,
           first == null
               ? null
@@ -425,8 +421,9 @@ extension _Reconcile on PlayerController {
 
 /// The entry handed over as next, and what was passed over to reach it.
 class _NextPick {
-  const _NextPick(this.entryId, this.media, this.skip);
-  final int entryId;
+  const _NextPick(this.item, this.media, this.skip);
+  final QueueItem item;
+  int get entryId => item.entryId;
 
   /// A [LocalFile] or a [RemoteStream].
   final Playable media;

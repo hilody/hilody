@@ -26,6 +26,7 @@ class SilentAudioEngine implements AudioEngine {
   bool _disposed = false;
   Timer? _timer;
   double _speed = 1;
+  double _nextSpeed = 1;
 
   void _setPlaying(bool v) {
     _isPlaying = v;
@@ -56,6 +57,7 @@ class SilentAudioEngine implements AudioEngine {
       return;
     }
     _current = next;
+    _speed = _nextSpeed;
     _next = null;
     _pos = Duration.zero;
     _events
@@ -72,6 +74,8 @@ class SilentAudioEngine implements AudioEngine {
   }) async {
     if (_disposed) return;
     _current = current;
+    _speed = current.speed ?? 1;
+    _nextSpeed = next?.speed ?? 1;
     _next = next;
     _pos = start;
     _events.add(EngineLoaded(current.token, _durationOf(current)));
@@ -80,7 +84,9 @@ class SilentAudioEngine implements AudioEngine {
 
   @override
   Future<void> setNext(EngineMedia? next) async {
-    if (!_disposed) _next = next;
+    if (_disposed) return;
+    _next = next;
+    _nextSpeed = next?.speed ?? 1;
   }
 
   /// The options last given; nothing plays, so nothing is applied.
@@ -121,8 +127,10 @@ class SilentAudioEngine implements AudioEngine {
   Future<void> setVolume(double volume0to100) async {}
 
   @override
-  Future<void> setSpeed(double speed) async {
-    if (!_disposed) _speed = speed;
+  Future<void> setSpeed(double speed, {double? next}) async {
+    if (_disposed) return;
+    _speed = speed;
+    if (next != null) _nextSpeed = next;
   }
 
   @override

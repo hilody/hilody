@@ -88,6 +88,7 @@ Future<HookOutcome> runRemoteLoadHook({
   required MpvProperties mpv,
   required HandedOutSlots slots,
   required void Function(EngineToken token, String code) onCode,
+  void Function(String path, EngineToken? token)? onAccepted,
   Map<String, int> remoteCache = const {},
   bool quiet = false,
 }) async {
@@ -97,7 +98,10 @@ Future<HookOutcome> runRemoteLoadHook({
   } on Object {
     // an unreadable path is refused below
   }
-  if (_isLocalPath(path)) return HookOutcome.local;
+  if (_isLocalPath(path)) {
+    onAccepted?.call(path, null);
+    return HookOutcome.local;
+  }
 
   final slot = slots.take(path);
   if (slot == null) {
@@ -134,6 +138,7 @@ Future<HookOutcome> runRemoteLoadHook({
         _log.warning('mp3 seek TOC option did not stick; seeks read forward');
       }
       await _applyRemoteCache(mpv, remoteCache, quiet);
+      onAccepted?.call(path, slot.token);
       return HookOutcome.pinned;
     }
     onCode(slot.token, codeOptionsNotApplied);

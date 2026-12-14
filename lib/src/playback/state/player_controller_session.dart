@@ -11,6 +11,7 @@ extension _Session on PlayerController {
     _volume = readSetting(_settings, volumeSetting);
     _ownVolume = readSetting(_settings, ownVolumeSetting);
     _speed = readSetting(_settings, speedSetting);
+    await _restoreSpeeds();
     _volumeBeforeMute = _volume == 0
         ? readSetting(_settings, volumeBeforeMuteSetting)
         : null;
@@ -68,7 +69,7 @@ extension _Session on PlayerController {
           context: _context,
           position: _position,
           length: kept.length,
-          speed: _speed,
+          speed: _activeSpeed,
           playing: _loadedOk && _intent == PlayIntent.playing && _enginePlaying,
         ),
       );
@@ -90,7 +91,7 @@ extension _Session on PlayerController {
         context: _context,
         position: _position,
         length: length,
-        speed: _speed,
+        speed: _activeSpeed,
         playing: _intent == PlayIntent.playing && _enginePlaying,
       ),
     );

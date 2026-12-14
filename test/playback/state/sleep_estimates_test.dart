@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/queue_logic.dart';
+import 'package:kanaru/src/playback/domain/playback_settings.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/sleep_estimates.dart';
 import 'package:logging/logging.dart';
 
@@ -86,6 +88,8 @@ void main() {
   group('before the player exists', () {
     test('every figure is null and nothing is read', () async {
       final late = await make(playerCreated: false);
+      await late.h.settings.write(speedSetting.key, 1.25);
+      expect(await watch(late, activeSpeedProvider), 1.25);
       expect(await watch(late, currentTrackLeftProvider), isNull);
       expect(await watch(late, currentTrackPlayedProvider), isNull);
       expect(await watch(late, queueLeftProvider), isNull);
@@ -356,6 +360,20 @@ void main() {
         time: const Duration(seconds: 75 + 540),
       ));
       expect(s.container.read(albumRunProvider).requireValue!.tracks, 2);
+      // Only the 150 s of this song change. The rest stays at 2×.
+      await s.h.c.setSongSpeed(s.h.tracks[1], on: true);
+      await s.h.c.setSpeed(0.5);
+      await settle(s);
+      expect(s.container.read(activeSpeedProvider), 0.5);
+      expect(s.container.read(currentTrackLeftProvider), 300);
+      expect(
+        s.container.read(albumLeftProvider),
+        const Duration(seconds: 300 + 90),
+      );
+      expect(s.container.read(queueLeftProvider), (
+        tracks: 5,
+        time: const Duration(seconds: 300 + 540),
+      ));
     });
 
     test('1× is exactly as before', () async {

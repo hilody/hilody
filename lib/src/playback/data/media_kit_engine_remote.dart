@@ -5,15 +5,27 @@ part of 'media_kit_engine.dart';
 /// `on_load` hook entry. State lives in the engine class.
 extension _RemoteLoads on MediaKitEngine {
   /// Runs the hook once, for tests that drive it with a scripted console.
-  Future<HookOutcome> _runHook() => runRemoteLoadHook(
-    mpv: _mpv,
-    slots: _slots,
-    remoteCache: remoteCache,
-    onCode: (token, code) => _codes[token] = code,
-    // After dispose the player may be gone: the refusal still goes out, its
-    // warnings are noise.
-    quiet: _disposed,
-  );
+  Future<HookOutcome> _runHook() async {
+    String? local;
+    EngineToken? remote;
+    final outcome = await runRemoteLoadHook(
+      onAccepted: (path, token) {
+        if (token == null) local = path;
+        remote = token;
+      },
+      mpv: _mpv,
+      slots: _slots,
+      remoteCache: remoteCache,
+      onCode: (token, code) => _codes[token] = code,
+      // After dispose the player may be gone: the refusal still goes out, its
+      // warnings are noise.
+      quiet: _disposed,
+    );
+    if (!_disposed && outcome != HookOutcome.refused) {
+      await _speeds.apply(_mpv, local, remote);
+    }
+    return outcome;
+  }
 
   /// Registered on media_kit's `on_load`: it is awaited inside the player's
   /// event handler, so it only reads and writes properties.

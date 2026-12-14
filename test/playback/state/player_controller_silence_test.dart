@@ -189,6 +189,8 @@ void main() {
       'seek': () => h.c.seek(const Duration(seconds: 30)),
       'setVolume': () => h.c.setVolume(60),
       'setSpeed': () => h.c.setSpeed(1.5),
+      'setSongSpeed': () =>
+          h.c.setSongSpeed(h.c.queueState.currentItem!.trackId, on: true),
       'setRepeat': () => h.c.setRepeat(RepeatMode.all),
       'move': () => h.c.move(h.c.queueState.items.last.entryId, 3),
     };

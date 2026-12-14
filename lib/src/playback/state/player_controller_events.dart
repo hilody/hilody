@@ -136,6 +136,14 @@ extension _Events on PlayerController {
     _pruneRemote();
     _startStallWatch();
     _saveNow();
+    // mpv may have missed the file pin or received a speed key for the
+    // preceding entry after it advanced. Always repair the playing speed.
+    // Send the following speed too. If reconcile skips an unplayable
+    // candidate, setNext carries the speed of its replacement.
+    final following = nextIndex(_queue, auto: true, loops: _repeatTimes);
+    await _sendSpeed(
+      following: following == null ? null : _queue.items[following].trackId,
+    );
     if (natural) {
       // The sleep bookkeeping comes first: the title lookup below reads the
       // database and must not be able to lose the stop.

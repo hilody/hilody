@@ -13,11 +13,13 @@ import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 import '../../platform/state/settings_providers.dart';
 import '../../platform/state/system_audio_provider.dart';
+import '../data/db_song_speed_store.dart';
 import '../data/start_guard.dart';
 import '../domain/now_playing.dart';
 import '../domain/playback_commands.dart';
 import '../domain/playback_focus.dart';
 import '../domain/playback_loading.dart';
+import '../domain/playback_views.dart';
 import '../domain/silence_resume_limits.dart';
 import 'audio_engine_provider.dart';
 import 'listen_recorder_provider.dart';
@@ -52,6 +54,7 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
     repo: ref.read(queueRepositoryProvider),
     resolver: ref.read(playableResolverProvider),
     settings: store,
+    songSpeeds: DbSongSpeedStore(ref.read(appDatabaseProvider)),
     engineFactory: () {
       final engine = makeEngine();
       replayGain.attach(engine);
@@ -209,6 +212,23 @@ final playbackCommandsProvider = Provider<PlaybackCommands>(
 final nowPlayingProvider = StreamProvider<NowPlaying>(
   (ref) => ref.watch(playerControllerProvider).nowPlaying,
 );
+
+/// The speed, ownership and volume published together by the player.
+final transportViewProvider = StreamProvider<TransportView>(
+  (ref) => ref.watch(playerControllerProvider).transport,
+);
+
+/// Speed heard now. Reading a speed before the shell attaches the player
+/// must not create it in a widget build.
+final activeSpeedProvider = Provider<double>((ref) {
+  if (ref.watch(playerCreatedProvider)) {
+    final active = ref.watch(
+      transportViewProvider.select((t) => t.value?.speed),
+    );
+    if (active != null) return active;
+  }
+  return ref.watch(speedProvider);
+});
 
 /// Whether the player waits for sound, and whether to show it (0.5 s of
 /// silence passed). Changes rarely; ticks live in the position provider.

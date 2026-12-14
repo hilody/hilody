@@ -32,10 +32,12 @@ class EngineToken {
 /// A file (or remote stream) to play and the token its events carry.
 class EngineMedia {
   /// A local file at [path].
-  const EngineMedia(this.token, this.path) : remote = false;
+  const EngineMedia(this.token, this.path, {this.speed}) : remote = false;
 
   /// A stream the app handed out: [url] is the canonical URL.
-  const EngineMedia.remote(this.token, String url) : path = url, remote = true;
+  const EngineMedia.remote(this.token, String url, {this.speed})
+    : path = url,
+      remote = true;
 
   final EngineToken token;
 
@@ -43,8 +45,13 @@ class EngineMedia {
   final String path;
   final bool remote;
 
+  /// Initial speed. If omitted, an adopted open keeps its latest speed and
+  /// a fresh file starts at 1×. The controller supplies it for every file.
+  final double? speed;
+
   /// What mpv is given.
-  String get uri => remote ? path : Uri.file(path).toString();
+  String get uri =>
+      remote || path.startsWith('file://') ? path : Uri.file(path).toString();
 }
 
 sealed class EngineEvent {
@@ -122,9 +129,10 @@ abstract interface class AudioEngine {
   /// [volume0to100] in 0..100.
   Future<void> setVolume(double volume0to100);
 
-  /// [speed] as a multiple of normal (0.5..2), pitch kept. Stays set across
-  /// loads, a stop and a next.
-  Future<void> setSpeed(double speed);
+  /// [speed] as a multiple of normal (0.5..2), pitch kept. Updates the
+  /// current file and, when given, [next] immediately, even during an open.
+  /// Each new file otherwise starts at its own [EngineMedia.speed].
+  Future<void> setSpeed(double speed, {double? next});
 
   Stream<EngineEvent> get events;
   Stream<Duration> get position;

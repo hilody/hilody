@@ -1,4 +1,4 @@
-/// The playback speed: one global value from [min] to [max] on a grid of
+/// The playback speed: a value from [min] to [max] on a grid of
 /// [step], counted in whole steps so a held key never drifts (1.1 stays 1.1).
 abstract final class PlaybackSpeed {
   static const double min = 0.5;
@@ -23,7 +23,7 @@ abstract final class PlaybackSpeed {
   /// Whole steps of [value] (0.05 each), clamped to the range; not finite
   /// gives the steps of [normal].
   static int stepsOf(double value) => value.isFinite
-      ? (value * stepsPerUnit).round().clamp(minSteps, maxSteps)
+      ? (value.clamp(min, max) * stepsPerUnit).round()
       : stepsPerUnit;
 
   /// The speed [steps] whole steps from zero. Divides, so 22 gives 1.1.

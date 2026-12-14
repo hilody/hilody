@@ -96,6 +96,8 @@ class TransportView {
     this.intent = PlayIntent.paused,
     this.volume = 100,
     this.speed = 1,
+    this.generalSpeed = 1,
+    this.ownSpeed = false,
     this.silenceHeld = false,
   });
 
@@ -104,8 +106,14 @@ class TransportView {
   /// 0-100.
   final int volume;
 
-  /// Playback speed, 0.5..2.
+  /// Speed heard for the current entry, 0.5..2.
   final double speed;
+
+  /// The setting used by songs without a speed of their own.
+  final double generalSpeed;
+
+  /// The current song keeps its speed, even if it equals [generalSpeed].
+  final bool ownSpeed;
 
   /// Paused because the volume reached 0, and it plays again when the sound
   /// comes back.
@@ -117,8 +125,11 @@ class TransportView {
       other.silenceHeld == silenceHeld &&
       other.intent == intent &&
       other.volume == volume &&
+      other.generalSpeed == generalSpeed &&
+      other.ownSpeed == ownSpeed &&
       other.speed == speed;
 
   @override
-  int get hashCode => Object.hash(intent, volume, speed, silenceHeld);
+  int get hashCode =>
+      Object.hash(intent, volume, speed, generalSpeed, ownSpeed, silenceHeld);
 }

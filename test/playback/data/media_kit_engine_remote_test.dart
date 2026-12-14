@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:logging/logging.dart';
 
+import '../support/controller_harness.dart';
 import '../support/manual_open_clock.dart';
 
 /// A small scripted mpv: loadfile / append / stop / remove, properties set
@@ -214,6 +215,108 @@ void main() {
   });
 
   tearDown(() => engine.dispose());
+
+  const fileSpeed = 'file-local-options/speed';
+
+  test(
+    'H1: a speed change while the remote current waits survives its hook',
+    () async {
+      await engine.load(_remote(1, _a), play: true);
+      await passGrace();
+      await engine.setSpeed(1.5);
+      expect(mpv.loads, isEmpty);
+      port.answer(_a);
+      await _settle();
+      mpv.props['path'] = _a;
+      expect(await engine.runLoadHookForTest(), HookOutcome.pinned);
+      await _settle();
+      expect(mpv.props[fileSpeed], '1.5');
+      expect(mpv.props['speed'], '1.5');
+    },
+  );
+
+  test('H1: a waiting remote next takes the latest next speed', () async {
+    await engine.load(_local(1, 'a.flac'), play: true);
+    await engine.setNext(_remote(2, _b));
+    await engine.setSpeed(0.75, next: 1.5);
+    port.answer(_b);
+    await _settle();
+    mpv.props['path'] = _b;
+    expect(await engine.runLoadHookForTest(), HookOutcome.pinned);
+    expect(mpv.props[fileSpeed], '1.5');
+    expect(mpv.props['speed'], '0.75');
+  });
+
+  test(
+    'H1: the local hook sees the call even before its command runs',
+    () async {
+      await engine.load(_local(1, 'bài một.flac'), play: true);
+      mpv.props['path'] = '/music/bài một.flac';
+      // A command already inside the chain waits while the hook runs.
+      final gate = mpv.gate = Completer<void>();
+      final blocked = engine.setVolume(20);
+      await _settle();
+      mpv.gate = null;
+      final sent = engine.setSpeed(1.5);
+      try {
+        expect(await engine.runLoadHookForTest(), HookOutcome.local);
+        expect(mpv.props[fileSpeed], '1.5');
+        expect(mpv.props['speed'], isNull);
+      } finally {
+        gate.complete();
+        await blocked;
+        await sent;
+      }
+      expect(mpv.props['speed'], '1.5');
+    },
+  );
+
+  test('promotion repairs a failed speed pin in the mpv console', () async {
+    final h = await Harness.create(playbackEngine: engine);
+    addTearDown(h.close);
+    await h.play(start: 1);
+    await h.settle();
+    await h.c.setSongSpeed(h.tracks[1], on: true);
+    await h.c.setSpeed(1.75);
+    await h.c.previous();
+    await h.settle();
+    mpv.props['speed'] = '1.0';
+    mpv.props['path'] = mpv.loads.last[1];
+    mpv.failSetOnce.add(fileSpeed);
+    expect(await engine.runLoadHookForTest(), HookOutcome.local);
+    expect(mpv.failSetOnce, isEmpty);
+    expect(mpv.props['speed'], '1.0');
+    mpv.playingPos = 1;
+    await engine.poll();
+    await h.settle();
+    expect(h.c.queueState.current, 1);
+    expect(mpv.props['speed'], '1.75');
+    expect(events.whereType<EngineFailed>(), isEmpty);
+  });
+
+  test('a failed speed write never refuses a pinned remote', () async {
+    await engine.load(_remote(1, _a), play: true);
+    await passGrace();
+    port.answer(_a);
+    await _settle();
+    mpv.props['path'] = _a;
+    mpv.failSetOnce.add(fileSpeed);
+    expect(await engine.runLoadHookForTest(), HookOutcome.pinned);
+    expect(mpv.failSetOnce, isEmpty);
+    expect(mpv.props['stream-open-filename'], isNull);
+    expect(events.whereType<EngineFailed>(), isEmpty);
+  });
+
+  test('a refused remote never gets a file speed', () async {
+    await engine.load(_remote(1, _a), play: true);
+    await passGrace();
+    port.answer(_a);
+    await _settle();
+    mpv.props['path'] = _a;
+    mpv.breakPins = true;
+    expect(await engine.runLoadHookForTest(), HookOutcome.refused);
+    expect(mpv.props[fileSpeed], isNull);
+  });
 
   test(
     'commands never queue behind a waiting open; then the raw loadfile',
@@ -527,12 +630,16 @@ void main() {
       play: true,
     );
     await _settle();
+    await engine.setSpeed(1, next: 1.75);
     // mpv has not got it yet; the controller loads the entry itself.
     await engine.load(_remote(2, _b, handoff: 3), play: true);
     expect(port.calls, hasLength(1), reason: 'one port call for the URL');
     port.answer(_b);
     await _settle();
     expect(mpv.loads.where((c) => c[1] == _b).single[2], 'replace');
+    mpv.props['path'] = _b;
+    expect(await engine.runLoadHookForTest(), HookOutcome.pinned);
+    expect(mpv.props[fileSpeed], '1.75');
   });
 
   test('startup sets the pinned global options', () async {

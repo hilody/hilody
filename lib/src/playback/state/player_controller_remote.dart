@@ -74,7 +74,7 @@ extension _Remote on PlayerController {
   }
 
   /// What the engine is given for [p] (a local file or a remote stream).
-  EngineMedia _mediaOf(EngineToken token, Playable p) {
+  EngineMedia _mediaOf(EngineToken token, Playable p, double speed) {
     if (p is RemoteStream) {
       _remoteUri[token] = (
         uri: p.uri,
@@ -82,9 +82,9 @@ extension _Remote on PlayerController {
         sourceName: p.sourceName,
         durationMs: p.durationMs,
       );
-      return EngineMedia.remote(token, p.uri.toString());
+      return EngineMedia.remote(token, p.uri.toString(), speed: speed);
     }
-    return EngineMedia(token, (p as LocalFile).path);
+    return EngineMedia(token, (p as LocalFile).path, speed: speed);
   }
 
   /// Forgets remote tokens the engine no longer has.

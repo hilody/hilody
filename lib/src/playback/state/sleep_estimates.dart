@@ -35,7 +35,7 @@ Duration _atSpeed(Duration music, double speed) =>
 final currentTrackLeftProvider = Provider.autoDispose<int?>((ref) {
   final played = ref.watch(currentTrackPlayedProvider);
   if (played == null) return null;
-  final speed = ref.watch(speedProvider);
+  final speed = ref.watch(activeSpeedProvider);
   final left = played.total - played.played;
   return left < 0 ? 0 : (left / speed).round();
 });
