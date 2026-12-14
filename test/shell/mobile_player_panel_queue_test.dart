@@ -1,3 +1,10 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:kanaru/src/playback/ui/mini_player.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/cover_swiper.dart';
+
+import '../playback/support/controller_harness.dart' show ctx;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
@@ -17,6 +24,126 @@ Future<void> openQueue(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    "catching the opening page before the end cannot open the queue",
+    (tester) async {
+      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await tester.tap(find.byType(MiniPlayer));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(panelState(tester).value, lessThan(1));
+      await tester.dragFrom(const Offset(190, 600), const Offset(0, -220));
+      await settlePanel(tester);
+      expect(panelState(tester).value, 1);
+    },
+  );
+  for (final flick in [true, false]) {
+    testWidgets(
+      'opening with flick=$flick never mounts the queue and closing unmounts it once',
+      (tester) async {
+        await pumpPlayerPanel(tester);
+        final card = find.byType(MiniPlayer);
+        if (flick) {
+          await tester.fling(card, const Offset(0, -130), 1000);
+        } else {
+          await tester.tap(card);
+        }
+        final queue = find.byType(QueuePanel, skipOffstage: false);
+        for (var i = 0; i < 45; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(queue, findsNothing);
+        }
+        expect(panelState(tester).value, 1);
+        await openQueue(tester);
+        final element = tester.element(queue);
+        await tester.binding.handlePopRoute();
+        for (var i = 0; i < 45; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (element.mounted) {
+            expect(tester.element(queue), same(element));
+          } else {
+            expect(queue, findsNothing);
+          }
+        }
+        expect(element.mounted, isFalse);
+      },
+    );
+  }
+  for (final size in [const Size(393, 873), const Size(360, 640)]) {
+    testWidgets(
+      'header scrolls before a fresh upward swipe opens the queue at $size',
+      (tester) async {
+        await pumpPlayerPanel(tester, size: size);
+        tester.view.padding = FakeViewPadding(top: 24, bottom: 24);
+        addTearDown(tester.view.resetPadding);
+        await tester.pump();
+        await openNowPlaying(tester);
+        final header = find.byType(NowPlayingHeader);
+        final page = Scrollable.of(tester.element(header)).position;
+        expect(page.maxScrollExtent, greaterThan(0));
+        await tester.drag(header, Offset(0, -page.maxScrollExtent - 160));
+        await settlePanel(tester);
+        expect(panelState(tester).value, 1);
+        expect(page.pixels, page.maxScrollExtent);
+        final offset = page.pixels;
+        await tester.dragFrom(const Offset(180, 360), const Offset(0, -170));
+        await settlePanel(tester);
+        expect(panelState(tester).value, 2);
+        await tester.binding.handlePopRoute();
+        await settlePanel(tester);
+        expect(page.pixels, offset);
+      },
+    );
+  }
+  testWidgets('after Hide the page fits and one swipe opens the queue', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    await tester.tap(find.text('Hide'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+          .position
+          .maxScrollExtent,
+      0,
+    );
+    await tester.drag(find.byType(CoverSwiper), const Offset(0, -160));
+    await settlePanel(tester);
+    expect(panelState(tester).value, 2);
+  });
+  for (final count in [1, 5, 200]) {
+    testWidgets('pull the first row of $count songs to return to the page', (
+      tester,
+    ) async {
+      final host = await pumpPlayerPanel(tester);
+      await host.run(
+        tester,
+        () => host.h.c.playTracks(
+          List.generate(count, (i) => host.h.tracks[i % host.h.tracks.length]),
+          context: ctx,
+        ),
+      );
+      await openNowPlaying(tester);
+      await openQueue(tester);
+      final row = find.byType(QueueRow).first;
+      final position = Scrollable.of(tester.element(row)).position;
+      if (count == 200) {
+        await tester.drag(row, const Offset(0, -200));
+        await settlePanel(tester);
+        expect(position.pixels, greaterThan(0));
+        expect(panelState(tester).value, 2);
+      }
+      await tester.dragFrom(
+        const Offset(190, 270),
+        Offset(0, position.pixels + 160),
+      );
+      await settlePanel(tester);
+      expect(panelState(tester).value, 1);
+    });
+  }
+
   testWidgets(
     'Queue tile opens the list and Back descends one step at a time',
     (tester) async {
