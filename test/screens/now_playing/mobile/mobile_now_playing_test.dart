@@ -1802,6 +1802,18 @@ void main() {
     }
   });
 
+  Future<void> closeInfo(WidgetTester tester) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(KOverlayPageScope),
+        matching: byIconButton('Close'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Drift closes the released info query on a zero-duration timer.
+    await tester.pump(Duration.zero);
+  }
+
   group('the format line', () {
     // What the song info page reads besides the database.
     List<Override> infoOverrides() => [
@@ -1842,19 +1854,22 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    testWidgets('opens the song info straight; Back returns to Now Playing', (
+    testWidgets('opens the song info straight; ⌄ returns to Now Playing', (
       tester,
     ) async {
       final host = await openWithFormat(tester);
       await tapAt(tester, host, tester.getCenter(format()));
       await settleInfo(tester);
       expect(find.byType(SongInfoView), findsOneWidget);
-      expect(find.byType(MobileNowPlaying), findsOneWidget);
-      // Straight: ← and ⋮ in its header.
+      expect(
+        find.byType(MobileNowPlaying, skipOffstage: false),
+        findsOneWidget,
+      );
+      // Straight: ⌄ and ⋮ in its header.
       expect(
         find.descendant(
           of: find.byType(KOverlayPageScope),
-          matching: byIconButton('Back'),
+          matching: byIconButton('Close'),
         ),
         findsOneWidget,
       );
@@ -1865,13 +1880,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(
-        find.descendant(
-          of: find.byType(KOverlayPageScope),
-          matching: byIconButton('Back'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await closeInfo(tester);
       expect(find.byType(SongInfoView), findsNothing);
       expect(find.byType(MobileNowPlaying), findsOneWidget);
     });
@@ -1886,13 +1895,7 @@ void main() {
       });
       await settleInfo(tester);
       expect(find.byType(KOverlayPageScope), findsOneWidget);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(KOverlayPageScope),
-          matching: byIconButton('Back'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await closeInfo(tester);
       expect(find.byType(KOverlayPageScope), findsNothing);
     });
 
@@ -1948,19 +1951,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    Future<void> closeInfo(WidgetTester tester) async {
-      await tester.tap(
-        find.descendant(
-          of: find.byType(KOverlayPageScope),
-          matching: byIconButton('Back'),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
     testWidgets(
       'tapping title, artist, album or an empty line opens one song info '
-      'from the top; Back returns to Now Playing',
+      'from the top; ⌄ returns to Now Playing',
       (tester) async {
         final host = await _open(tester, overrides: infoOverrides());
         await host.run(

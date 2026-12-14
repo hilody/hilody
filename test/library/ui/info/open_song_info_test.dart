@@ -77,7 +77,8 @@ void main() {
     await _pump(tester);
     await _menuThenInfo(tester);
     expect(_info, findsOneWidget);
-    expect(_sheet, findsOneWidget);
+    expect(find.byType(BottomSheet, skipOffstage: false), findsOneWidget);
+    expect(_sheet, findsNothing);
     // The menu is below: no ⋮ in the info header.
     expect(_infoMore(), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -90,11 +91,11 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('menu > info: ← returns to the menu', (tester) async {
+  testWidgets('menu > info: ⌄ returns to the menu', (tester) async {
     await _pump(tester);
     await _menuThenInfo(tester);
     await tester.tap(
-      find.descendant(of: _info, matching: byIconButton('Back')),
+      find.descendant(of: _info, matching: byIconButton('Close')),
     );
     await pumpMenu(tester);
     expect(_info, findsNothing);
@@ -109,11 +110,17 @@ void main() {
     (tester) async {
       final h = await _pump(tester);
       await _menuThenInfo(tester);
+      final info = ModalRoute.of<SongInfoResult>(tester.element(_info))!;
       await tester.tap(link('Yan').first);
       await pumpMenu(tester);
       expect(_info, findsNothing);
       expect(_sheet, findsNothing);
-      expect(h.location, LibraryLocations.artist(ArtistKey(groupKey('Yan'))));
+      final artist = LibraryLocations.artist(ArtistKey(groupKey('Yan')));
+      expect(
+        await info.popped,
+        isA<SongInfoOpen>().having((r) => r.location, 'location', artist),
+      );
+      expect(h.location, artist);
       h.router.pop();
       await tester.pumpAndSettle();
       expect(h.location, '/library/songs');
@@ -147,7 +154,7 @@ void main() {
     },
   );
 
-  testWidgets('opened straight: ← goes back to the page; a link pushes', (
+  testWidgets('opened straight: a link pushes and Back returns to the page', (
     tester,
   ) async {
     final h = await _pump(tester);
@@ -230,6 +237,7 @@ void main() {
     'the ⋮ of a straight info opens the menu with the page rows; › only closes it',
     (tester) async {
       await _pump(tester);
+      final info = _firstTile(tester).info;
       const extra = MenuItemSpec(
         MenuItemId.playlistRemove,
         icon: KIcons.playlistRemove,
@@ -239,7 +247,7 @@ void main() {
       unawaited(
         openSongInfo(
           _tile(tester),
-          _firstTile(tester).info,
+          info,
           playlistGroup: const [extra],
           favoriteRow: false,
         ),
@@ -252,8 +260,9 @@ void main() {
       expect(find.text('Add to favorites'), findsNothing);
       expect(find.text('Remove from favorites'), findsNothing);
       // › of that menu closes it; the info stays.
-      final title = _firstTile(tester).info.title;
-      await tester.tap(find.descendant(of: _sheet, matching: find.text(title)));
+      await tester.tap(
+        find.descendant(of: _sheet, matching: find.text(info.title)),
+      );
       await pumpMenu(tester);
       expect(_sheet, findsNothing);
       expect(_info, findsOneWidget);
@@ -312,13 +321,10 @@ void main() {
     await tester.tap(find.widgetWithText(KChip, 'Not a favorite'));
     await pumpMenu(tester);
     expect(find.widgetWithText(KChip, 'Favorite'), findsOneWidget);
-    expect(
-      find.text('Remove from favorites', skipOffstage: false),
-      findsOneWidget,
-    );
-    expect(find.text('Add to favorites', skipOffstage: false), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await pumpMenu(tester);
+    expect(find.text('Remove from favorites'), findsOneWidget);
+    expect(find.text('Add to favorites'), findsNothing);
     await tester.tapAt(const Offset(195, 20));
     await pumpMenu(tester);
     await unmountApp(tester);

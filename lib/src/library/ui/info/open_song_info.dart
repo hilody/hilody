@@ -14,7 +14,7 @@ import 'song_info_actions.dart';
 import 'song_info_hero.dart';
 import 'song_info_view.dart';
 
-/// What the info route hands back when it closes: nothing (Back, Esc, ✕) or
+/// What the info route hands back when it closes: nothing (pull, Back, Esc, ⌄, ✕) or
 /// a library page to open (a link, "go to folder").
 sealed class SongInfoResult {
   const SongInfoResult();
@@ -106,7 +106,6 @@ Future<void> showSongInfo(
     title: l10n.libraryMenuSongInfo,
     viaKeyboard: viaKeyboard,
     closeTooltip: l10n.libraryInfoClose,
-    backTooltip: l10n.libraryMenuBack,
     onRoute: (route) => infoRoute = _openRoute = route,
     builder: (_) =>
         SongInfoView(info: info, onOpen: openLocation, group: group),

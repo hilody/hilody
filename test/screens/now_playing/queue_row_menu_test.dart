@@ -255,7 +255,7 @@ void main() {
   });
 
   testWidgets(
-    '› opens Song info over the menu; Back returns to the same menu',
+    '› opens Song info over the queue menu and ⌄ returns to that menu',
     (tester) async {
       await _pump(tester, host: QueueHost.sheet);
       await tester.tap(_more(1));
@@ -272,7 +272,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(KOverlayPageScope),
-          matching: byIconButton('Back'),
+          matching: byIconButton('Close'),
         ),
       );
       await tester.pump();

@@ -1,3 +1,6 @@
+import 'dart:ui' show SemanticsAction;
+
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -53,7 +56,6 @@ Future<void> _open(
   ],
   maxWidth: maxWidth,
   closeTooltip: 'Close',
-  backTooltip: 'Back',
 );
 
 Widget _opener({double maxWidth = 620}) => Builder(
@@ -125,18 +127,18 @@ void main() {
     });
   }
 
-  testWidgets('360 wide: a full-screen page with a back arrow, no barrier', (
+  testWidgets('360 wide: a full-screen page with a down chevron, no barrier', (
     tester,
   ) async {
     useWindow(tester, const Size(360, 800));
     await tester.pumpWidget(host(_opener()));
     await _show(tester);
     expect(find.text('kind page'), findsOneWidget);
-    expect(byIconButton('Back'), findsOneWidget);
-    expect(byIconButton('Close'), findsNothing);
+    expect(byIconButton('Close'), findsOneWidget);
+    expect(byIconButton('Back'), findsNothing);
     expect(_barrier(), findsNothing);
     expect(byIconButton('Eye 1'), findsOneWidget);
-    expect(tester.getRect(find.byIcon(KIcons.back)).left, 24);
+    expect(tester.getRect(find.byIcon(KIcons.collapse)).left, 24);
     expect(tester.getSize(find.text('Layer 1')).height, lessThan(56));
   });
 
@@ -243,6 +245,167 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
+  for (final width in [800.0, 1440.0]) {
+    group('box at $width', () {
+      testWidgets('fades in and out in place and takes taps mid-fade', (
+        tester,
+      ) async {
+        useWindow(tester, Size(width, 900));
+        await tester.pumpWidget(host(_opener()));
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        final title = find.text('Layer 1');
+        final at = tester.getTopLeft(title);
+        final fade = find
+            .ancestor(
+              of: find.byType(KOverlayPageScope),
+              matching: find.byType(FadeTransition),
+            )
+            .first;
+        void checkFade(double progress) {
+          expect(tester.getTopLeft(title), at);
+          expect(
+            tester.widget<FadeTransition>(fade).opacity.value,
+            closeTo(KMotion.dialogCurve.transform(progress), 1e-6),
+          );
+        }
+
+        checkFade(0);
+        await tester.pump(KMotion.dialogIn ~/ 2);
+        checkFade(.5);
+        await tester.tap(find.text('count 0'));
+        await tester.pump(KMotion.dialogIn ~/ 2);
+        checkFade(1);
+        expect(find.text('count 1'), findsOneWidget);
+
+        await tester.tap(byIconButton('Close'));
+        await tester.pump();
+        await tester.pump(KMotion.dialogIn ~/ 2);
+        checkFade(.5);
+        await tester.pump(KMotion.dialogIn ~/ 2);
+        checkFade(0);
+        await tester.pumpAndSettle();
+        expect(title, findsNothing);
+      });
+
+      testWidgets('only the named route offers dismiss, never the barrier', (
+        tester,
+      ) async {
+        useWindow(tester, Size(width, 900));
+        await tester.pumpWidget(host(_opener()));
+        await _show(tester);
+        final dismiss = find.semantics
+            .byAction(SemanticsAction.dismiss)
+            .evaluate()
+            .single;
+        final data = dismiss.getSemanticsData();
+        expect(data.label, 'Layer 1');
+        expect(data.flagsCollection.namesRoute, isTrue);
+        expect(
+          tester
+              .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+              .map((b) => b.dismissible),
+          everyElement(isFalse),
+        );
+      });
+
+      for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+        testWidgets(
+          '$kind dragging header or list leaves the box still and open',
+          (tester) async {
+            useWindow(tester, Size(width, 900));
+            await tester.pumpWidget(host(_opener()));
+            await _show(tester);
+            final title = find.text('Layer 1');
+            final at = tester.getTopLeft(title);
+            for (final target in [title, find.byType(ListView)]) {
+              final drag = await tester.startGesture(
+                tester.getCenter(target),
+                kind: kind,
+              );
+              await drag.moveBy(const Offset(0, 30));
+              await drag.moveBy(const Offset(0, KPanelFeel.commitDistance + 1));
+              await tester.pump();
+              expect(tester.getTopLeft(title), at);
+              await drag.up();
+              await tester.pumpAndSettle();
+              expect(tester.getTopLeft(title), at);
+              expect(_barrier(), findsOneWidget);
+            }
+          },
+        );
+      }
+    });
+  }
+
+  for (final widths in [
+    [599.0, 600.0, 599.0],
+    [1200.0, 599.0, 1200.0],
+  ]) {
+    for (final pulling in [false, true]) {
+      testWidgets(
+        'scroll pixels survive $widths, pulling: $pulling',
+        (tester) async {
+          useWindow(tester, Size(widths.first, 900));
+          await tester.pumpWidget(
+            host(
+              Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showKOverlayPage<void>(
+                    context,
+                    title: 'Layer',
+                    builder: (_) =>
+                        ListView(children: const [SizedBox(height: 3000)]),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          );
+          await _show(tester);
+          ScrollPosition position() =>
+              tester.state<ScrollableState>(find.byType(Scrollable)).position;
+          position().jumpTo(213);
+          await tester.pump();
+          expect(position().pixels, 213);
+          for (final width in widths.skip(1)) {
+            TestGesture? finger;
+            // Each round trip crosses from page to box exactly once.
+            if (pulling && width >= KBreakpoints.compactSheet) {
+              finger = await tester.startGesture(
+                tester.getCenter(find.text('Layer')),
+              );
+              await finger.moveBy(
+                const Offset(0, KPanelFeel.commitDistance + 1),
+              );
+              await tester.pump();
+              expect(
+                tester.getTopLeft(find.byType(KOverlayPageScope)).dy,
+                greaterThan(0),
+              );
+            }
+            tester.view.physicalSize = Size(width, 900);
+            await tester.pump();
+            final scope = find.byType(KOverlayPageScope);
+            expect(
+              tester.widget<KOverlayPageScope>(scope).isPage,
+              width < KBreakpoints.compactSheet,
+            );
+            expect(tester.getTopLeft(scope).dy, 0);
+            expect(position().pixels, 213);
+            await finger?.up();
+            await tester.pumpAndSettle();
+            expect(position().pixels, 213);
+          }
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.linux,
+          TargetPlatform.android,
+        }),
+      );
+    }
+  }
+
   group('three stacked layers', () {
     Future<void> openAll(WidgetTester tester) async {
       await tester.pumpWidget(host(_opener()));
@@ -254,58 +417,82 @@ void main() {
       expect(find.text('Layer 3'), findsWidgets);
     }
 
-    for (final (name, close) in <(String, Future<void> Function(WidgetTester))>[
-      (
-        'Esc',
-        (t) async {
-          await t.sendKeyEvent(LogicalKeyboardKey.escape);
-        },
-      ),
-      (
-        'system Back',
-        (t) async {
-          await t.binding.handlePopRoute();
-        },
-      ),
-    ]) {
-      testWidgets('$name closes one layer at a time (box)', (tester) async {
-        useWindow(tester, const Size(1440, 900));
-        await openAll(tester);
-        expect(_barrier(), findsNWidgets(3));
-        await close(tester);
-        await tester.pumpAndSettle();
-        expect(find.text('Layer 3'), findsNothing);
-        expect(find.text('Layer 2'), findsWidgets);
-        expect(_barrier(), findsNWidgets(2));
-        await close(tester);
-        await tester.pumpAndSettle();
-        expect(find.text('Layer 2'), findsNothing);
-        expect(find.text('Layer 1'), findsWidgets);
-        await close(tester);
-        await tester.pumpAndSettle();
-        expect(find.text('Layer 1'), findsNothing);
-      });
+    void expectLayers(WidgetTester tester, int count) {
+      // Offstage routes stay mounted but are skipped by these finders.
+      for (final title in [
+        'open',
+        for (var i = 1; i <= count; i++) 'Layer $i',
+      ]) {
+        final layer = find.text(title);
+        expect(layer, findsOneWidget);
+        expect(TickerMode.valuesOf(tester.element(layer)).enabled, isTrue);
+      }
     }
 
-    testWidgets('the close button and the barrier close the top layer only', (
-      tester,
-    ) async {
-      useWindow(tester, const Size(1440, 900));
-      await openAll(tester);
-      await tester.tap(byIconButton('Close').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Layer 3'), findsNothing);
-      expect(find.text('Layer 2'), findsWidgets);
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-      expect(find.text('Layer 2'), findsNothing);
-      expect(find.text('Layer 1'), findsWidgets);
-    });
+    for (final width in [800.0, 1440.0]) {
+      for (final (name, close)
+          in <(String, Future<void> Function(WidgetTester))>[
+            (
+              'Esc',
+              (t) async {
+                await t.sendKeyEvent(LogicalKeyboardKey.escape);
+              },
+            ),
+            (
+              'system Back',
+              (t) async {
+                await t.binding.handlePopRoute();
+              },
+            ),
+          ]) {
+        testWidgets('$name closes one layer at a time (box $width)', (
+          tester,
+        ) async {
+          useWindow(tester, Size(width, 900));
+          await openAll(tester);
+          expectLayers(tester, 3);
+          expect(_barrier(), findsNWidgets(3));
+          await close(tester);
+          await tester.pumpAndSettle();
+          expect(find.text('Layer 3'), findsNothing);
+          expect(find.text('Layer 2'), findsWidgets);
+          expect(_barrier(), findsNWidgets(2));
+          expectLayers(tester, 2);
+          await close(tester);
+          await tester.pumpAndSettle();
+          expect(find.text('Layer 2'), findsNothing);
+          expect(find.text('Layer 1'), findsWidgets);
+          expectLayers(tester, 1);
+          await close(tester);
+          await tester.pumpAndSettle();
+          expect(find.text('Layer 1'), findsNothing);
+        });
+      }
 
-    testWidgets('the back arrow closes the top page only', (tester) async {
+      testWidgets(
+        'the close button and the barrier close the top layer only ($width)',
+        (tester) async {
+          useWindow(tester, Size(width, 900));
+          await openAll(tester);
+          expectLayers(tester, 3);
+          await tester.tap(byIconButton('Close').last);
+          await tester.pumpAndSettle();
+          expect(find.text('Layer 3'), findsNothing);
+          expect(find.text('Layer 2'), findsWidgets);
+          expectLayers(tester, 2);
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
+          expect(find.text('Layer 2'), findsNothing);
+          expect(find.text('Layer 1'), findsWidgets);
+          expectLayers(tester, 1);
+        },
+      );
+    }
+
+    testWidgets('the down chevron closes the top page only', (tester) async {
       useWindow(tester, const Size(400, 800));
       await openAll(tester);
-      await tester.tap(byIconButton('Back').last);
+      await tester.tap(byIconButton('Close').last);
       await tester.pumpAndSettle();
       expect(find.text('Layer 3'), findsNothing);
       expect(find.text('Layer 2'), findsWidgets);
@@ -335,7 +522,6 @@ void main() {
               title: 'T',
               builder: (_) => const SizedBox(),
               viaKeyboard: true,
-              backTooltip: 'Back',
             ).then((_) => back++),
             child: const Text('open'),
           ),
@@ -346,7 +532,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(back, 1, reason: 'Enter pressed the focused back button');
+    expect(back, 1, reason: 'Enter pressed the focused close button');
   });
 
   testWidgets('viaKeyboard focuses the first action in a box', (tester) async {

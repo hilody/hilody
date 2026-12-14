@@ -6,6 +6,8 @@ import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
 import '../k_modal_surface.dart';
+import '../pull/k_pull_area.dart';
+import '../pull/k_pull_page_route.dart';
 
 /// The header row: focus-transparent, so `viaKeyboard` can find its first
 /// button through [node].
@@ -43,7 +45,7 @@ Widget _title(ThemeData theme, String text, {String? subtitle}) => Semantics(
   ),
 );
 
-/// Full-screen page: `surface`, a 56 bar `[←] title · actions`, then [body].
+/// Full-screen page: `surface`, a 56 bar `[⌄] title · actions`, then [body].
 class KOverlayPageFrame extends StatelessWidget {
   const KOverlayPageFrame({
     super.key,
@@ -51,7 +53,7 @@ class KOverlayPageFrame extends StatelessWidget {
     required this.title,
     this.subtitle,
     required this.actions,
-    required this.backTooltip,
+    required this.closeTooltip,
     required this.onClose,
     required this.body,
   });
@@ -62,7 +64,7 @@ class KOverlayPageFrame extends StatelessWidget {
   /// A quiet line under the title in the bar.
   final String? subtitle;
   final List<Widget> actions;
-  final String backTooltip;
+  final String closeTooltip;
   final VoidCallback onClose;
   final Widget body;
 
@@ -76,20 +78,23 @@ class KOverlayPageFrame extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 56,
-              child: _headerRow(headerNode, [
-                const SizedBox(width: KLayout.mobileHeaderEdge),
-                KIconButton(
-                  tooltip: backTooltip,
-                  icon: KIcons.back,
-                  onPressed: onClose,
-                ),
-                const SizedBox(width: KSpace.x2),
-                Expanded(child: _title(theme, title, subtitle: subtitle)),
-                ...actions,
-                const SizedBox(width: KLayout.mobileHeaderEdge),
-              ]),
+            KPullArea(
+              onStart: () => KPullPageRoute.startPullOf(context),
+              child: SizedBox(
+                height: 56,
+                child: _headerRow(headerNode, [
+                  const SizedBox(width: KLayout.mobileHeaderEdge),
+                  KIconButton(
+                    tooltip: closeTooltip,
+                    icon: KIcons.collapse,
+                    onPressed: onClose,
+                  ),
+                  const SizedBox(width: KSpace.x2),
+                  Expanded(child: _title(theme, title, subtitle: subtitle)),
+                  ...actions,
+                  const SizedBox(width: KLayout.mobileHeaderEdge),
+                ]),
+              ),
             ),
             Expanded(child: body),
           ],
