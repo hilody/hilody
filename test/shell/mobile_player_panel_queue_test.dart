@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/cover_swiper.dart';
@@ -105,21 +108,49 @@ void main() {
     tester,
   ) async {
     await pumpPlayerPanel(tester);
-    await tester.longPress(find.byType(MiniPlayer));
     final panel = panelState(tester);
+    expect(panel.value, 0);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
     expect(panel.stage, 2);
-    var crossed = false;
+    await finger.up();
+    var previous = 0.0;
+    var sawMiniTravel = false;
+    var sawQueueTravel = false;
     for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 16));
-      if (panel.value > 1) {
-        crossed = true;
+      final value = panel.value;
+      expect(value, greaterThanOrEqualTo(previous));
+      previous = value;
+      if (panel.settled.value) break;
+      if (value > 0 && value < 1) sawMiniTravel = true;
+      if (value > 1 && value < 2) sawQueueTravel = true;
+      if (value <= 1) {
+        final fade = find.ancestor(
+          of: find.byType(NowPlayingButtonRow),
+          matching: find.byType(KPanelFade),
+        );
+        expect(
+          KPanelFade.opacityOfRenderObject(tester.renderObject(fade)),
+          lessThan(1),
+        );
       }
-      if (panel.settled.value) {
-        expect(panel.value, 2);
-        break;
+      // The shared pieces head straight to the strip, never via the large page cover.
+      final cover = tester.widget<StripCover>(find.byType(StripCover));
+      expect(
+        cover.rect.width,
+        lessThanOrEqualTo(KQueueStripGeometry.coverSize),
+        reason: 'panel value $value',
+      );
+      for (final type in [StripText, StripPlay, StripNext]) {
+        expect(find.byType(type), findsOneWidget);
       }
     }
-    expect(crossed, isTrue);
+    expect(sawMiniTravel && sawQueueTravel, isTrue);
+    expect(panel.settled.value, isTrue);
+    expect(panel.value, 2);
     await tester.binding.handlePopRoute();
     await settlePanel(tester);
     expect(panel.value, 1);

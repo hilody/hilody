@@ -19,7 +19,9 @@ class QueueStage extends ConsumerWidget {
     required this.onClose,
   });
   final Animation<double> value;
-  final FlightSource flight;
+
+  /// Null while the shell flies the mini player straight to the strip.
+  final FlightSource? flight;
   final KPullDrag Function() onStart;
   final VoidCallback onClose;
 
@@ -86,15 +88,20 @@ class QueueStage extends ConsumerWidget {
                   ),
                 ),
               ),
-              AnimatedBuilder(
-                animation: value,
-                builder: (_, child) =>
-                    value.value <= 1 ? const SizedBox.shrink() : child!,
-                child: KSharedFlight(
-                  progress: progress,
-                  layers: queueFlightLayers(flight, strip, onTapPiece: onClose),
+              if (flight case final source?)
+                AnimatedBuilder(
+                  animation: value,
+                  builder: (_, child) =>
+                      value.value <= 1 ? const SizedBox.shrink() : child!,
+                  child: KSharedFlight(
+                    progress: progress,
+                    layers: queueFlightLayers(
+                      source,
+                      strip,
+                      onTapPiece: onClose,
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         );

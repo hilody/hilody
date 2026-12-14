@@ -599,7 +599,7 @@ void main() {
     await _frames(tester, 3);
   });
 
-  testWidgets('Next goes through the page colour on the way to the strip', (
+  testWidgets('holding the card keeps Next quiet all the way to the strip', (
     tester,
   ) async {
     await pumpPlayerPanel(tester);
@@ -613,13 +613,7 @@ void main() {
     await tester.pump();
     final colours = await nextColours(tester, 40);
     expect(colours, isNotEmpty);
-    expect(colours.last, scheme.onSurfaceVariant);
-    final span = apart(scheme.onSurface, scheme.onSurfaceVariant);
-    expect(apart(colours.first, scheme.onSurfaceVariant), lessThan(span * .4));
-    expect(colours.any((c) => apart(c, scheme.onSurface) < span * .4), isTrue);
-    for (var i = 1; i < colours.length; i++) {
-      expect(apart(colours[i], colours[i - 1]), lessThan(span * .5));
-    }
+    expect(colours, everyElement(scheme.onSurfaceVariant));
     await _frames(tester, 6);
   });
 

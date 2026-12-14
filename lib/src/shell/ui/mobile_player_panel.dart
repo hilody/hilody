@@ -85,6 +85,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   FlightSource? _pageFlight;
   LyricsScreenRoute? _lyricsRoute;
   bool _showQueue = false;
+  bool _queueFromMini = false;
   double _topInset = 0;
   GoRouter? _router;
   String? _lastShellLocation;
@@ -245,6 +246,14 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       }
     }
 
+    // A hold already settles from 0 to 2. Keep the same four pieces in
+    // flight across 1 instead of exchanging them at the full page size.
+    final queueFromMini =
+        _stage == 2 && !nowSettled && (_queueFromMini || value == 0);
+    if (queueFromMini != _queueFromMini) {
+      changed = true;
+      _queueFromMini = queueFromMini;
+    }
     final showQueue =
         value > 1 || (_stage == 2 && (_settling || _pull.dragging));
     if (showQueue != _showQueue) {
@@ -406,6 +415,33 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     );
   }
 
+  Widget _movingFlight() {
+    if (_queueFromMini) {
+      return KSharedFlight(
+        progress: _animation.drive(
+          Animatable<double>.fromCallback((v) => v / 2),
+        ),
+        layers: queueFlightLayers(
+          miniFlight,
+          KQueueStripGeometry(width: _lastSize.width, topInset: _topInset),
+        ),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (_, child) => value > 1 ? const SizedBox.shrink() : child!,
+      child: KSharedFlight(
+        progress: _animation,
+        layers: flightLayers(
+          miniFlight,
+          _pageFlight!,
+          ancestor: () => _stackKey.currentContext?.findRenderObject(),
+          toAncestor: () => _pageKey.currentContext?.findRenderObject(),
+        ),
+      ),
+    );
+  }
+
   void _openLyrics() {
     if (_lyricsRoute?.isActive ?? false) return;
     _lyricsRoute = showLyricsScreen(context);
@@ -546,7 +582,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                                   if (_showQueue)
                                     QueueStage(
                                       value: _animation,
-                                      flight: _pageFlight!,
+                                      flight: _queueFromMini
+                                          ? null
+                                          : _pageFlight!,
                                       onStart: startDrag,
                                       onClose: () => goTo(1),
                                     ),
@@ -561,24 +599,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                 if (isUp && !isSettled && _pageFlight != null)
                   Positioned.fill(
                     child: ExcludeSemantics(
-                      child: IgnorePointer(
-                        child: AnimatedBuilder(
-                          animation: _animation,
-                          builder: (_, child) =>
-                              value > 1 ? const SizedBox.shrink() : child!,
-                          child: KSharedFlight(
-                            progress: _animation,
-                            layers: flightLayers(
-                              miniFlight,
-                              _pageFlight!,
-                              ancestor: () =>
-                                  _stackKey.currentContext?.findRenderObject(),
-                              toAncestor: () =>
-                                  _pageKey.currentContext?.findRenderObject(),
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: IgnorePointer(child: _movingFlight()),
                     ),
                   ),
                 if (isUp && !isSettled)
