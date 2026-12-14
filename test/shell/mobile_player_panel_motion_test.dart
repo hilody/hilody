@@ -193,6 +193,11 @@ void main() {
     expect(panel.value, 0);
     expect(snapshotting(), isFalse);
     expect(row, findsOneWidget);
+
+    await tester.longPress(find.byType(MiniPlayer));
+    await settlePanel(tester);
+    expect(panel.value, 2);
+    expect(snapshotting(), isFalse);
   });
 
   testWidgets('page-behind scales 1.0 at v=0 to 0.95 at v=1', (tester) async {
