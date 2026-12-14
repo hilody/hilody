@@ -314,6 +314,11 @@ void main() {
       find.descendant(of: _sheet(), matching: find.text('Add to favorites')),
     );
     await pumpMenu(tester);
+    // The heart toggles in place. Close the sheet before reopening it.
+    expect(_sheet(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pumpMenu(tester);
+    expect(_sheet(), findsNothing);
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     expect(
