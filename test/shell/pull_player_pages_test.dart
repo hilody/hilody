@@ -171,12 +171,14 @@ void main() {
             ChipKind.nowPlaying,
           );
           host.container.read(chatHostProvider).openQueue();
+          await _frames(t);
         } else {
           await t.ensureVisible(byQueueTile());
           await t.pump();
           await t.tap(byQueueTile());
+          await settlePanel(t);
+          await settleIo(t);
         }
-        await _frames(t);
         await t.tap(
           find
               .descendant(
