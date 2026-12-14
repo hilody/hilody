@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tokens/k_layout.dart';
 import '../../tokens/k_space.dart';
 import 'k_switch.dart';
 import 'setup_row_frame.dart';
@@ -20,6 +21,8 @@ class KSwitchRow extends StatelessWidget {
     this.onTap,
     this.tapSemanticsLabel,
     this.horizontalPadding = KSpace.x4,
+    this.dense = false,
+    this.inline = false,
   });
 
   final Widget title;
@@ -47,13 +50,24 @@ class KSwitchRow extends StatelessWidget {
   /// Horizontal padding forwarded to [SetupRowFrame].
   final double horizontalPadding;
 
+  /// A row of a dropdown panel: 40 dp tall, `bodyMedium` text and a switch
+  /// drawn at 80% of its size. The whole row stays tappable.
+  final bool dense;
+
+  /// A row below other controls in a sheet: 48 dp tall with the same text
+  /// as a panel and a full-size switch. [dense] takes precedence.
+  final bool inline;
+
   @override
   Widget build(BuildContext context) {
     final locked = onChanged == null;
     final changed = onChanged;
     final tap = onTap;
     final tapLabel = tap == null ? null : tapSemanticsLabel;
-    return Semantics(
+    final singleAction = (dense || inline) && tap == null;
+    final toggle = KSwitch(value: value, onChanged: changed);
+    final control = singleAction ? ExcludeFocus(child: toggle) : toggle;
+    final row = Semantics(
       container: true,
       hint: locked ? lockedLabel : null,
       label: tapLabel,
@@ -63,13 +77,37 @@ class KSwitchRow extends StatelessWidget {
         subtitle: subtitle,
         leading: leading,
         horizontalPadding: horizontalPadding,
+        minimumHeight: dense
+            ? KLayout.dropdownRowHeight
+            : inline
+            ? KLayout.minTarget
+            : null,
+        contentPadding: dense || inline
+            ? EdgeInsets.fromLTRB(
+                horizontalPadding,
+                dense ? KSpace.x1 : KSpace.x2,
+                horizontalPadding,
+                0,
+              )
+            : null,
+        titleStyle: dense || inline
+            ? Theme.of(context).textTheme.bodyMedium
+            : null,
         onTap: tap ?? (changed == null ? null : () => changed(!value)),
         trailing: Semantics(
           container: tap != null,
           label: switchLabel,
-          child: KSwitch(value: value, onChanged: changed),
+          child: dense
+              ? Transform.scale(
+                  scale: 0.8,
+                  alignment: AlignmentDirectional.centerEnd,
+                  transformHitTests: false,
+                  child: control,
+                )
+              : control,
         ),
       ),
     );
+    return singleAction ? MergeSemantics(child: row) : row;
   }
 }

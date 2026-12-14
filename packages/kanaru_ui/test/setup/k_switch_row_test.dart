@@ -114,6 +114,35 @@ void main() {
     expect(seen, [true]);
   });
 
+  for (final on in [false, true]) {
+    testWidgets('dense row keeps a 40 dp target and reports toggled $on', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final handle = tester.ensureSemantics();
+      final seen = <bool>[];
+      await tester.pumpWidget(
+        host(
+          KSwitchRow(
+            title: const Text('Song'),
+            subtitle: on ? const Text('Other songs') : null,
+            dense: true,
+            value: on,
+            onChanged: seen.add,
+          ),
+        ),
+      );
+      final row = find.byType(KSwitchRow);
+      expect(tester.getSize(row).height, 40);
+      expect(byToggledState('Song', on: on), findsOneWidget);
+      if (on) expect(byToggledState('Other songs'), findsOneWidget);
+      await tester.tapAt(tester.getTopLeft(row) + const Offset(1, 1));
+      await tester.tap(find.byType(KSwitch));
+      expect(seen, [!on, !on]);
+      handle.dispose();
+    });
+  }
+
   group('onTap semantics', () {
     Widget row({required ValueChanged<bool>? onChanged}) => KSwitchRow(
       title: const Text('Prompt'),

@@ -28,6 +28,8 @@ class SetupRowFrame extends StatefulWidget {
     this.comingSoon = false,
     this.soonLabel,
     this.horizontalPadding = KSpace.x4,
+    this.minimumHeight,
+    this.contentPadding,
   }) : assert(
          !comingSoon || soonLabel != null,
          'a coming-soon row needs its label',
@@ -74,6 +76,10 @@ class SetupRowFrame extends StatefulWidget {
   /// rows inside a [SetupCard]. Pass `0` when the surrounding frame already
   /// supplies the horizontal margin (such as a customise sheet).
   final double horizontalPadding;
+
+  /// Override the setup card spacing for rows embedded in other controls.
+  final double? minimumHeight;
+  final EdgeInsets? contentPadding;
 
   /// Minimum row height for the current form factor.
   static double minHeight(BuildContext context) =>
@@ -148,12 +154,16 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
         ? RowGestureShield(child: w.trailing!)
         : w.trailing;
     final content = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: SetupRowFrame.minHeight(context)),
+      constraints: BoxConstraints(
+        minHeight: w.minimumHeight ?? SetupRowFrame.minHeight(context),
+      ),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: w.horizontalPadding,
-          vertical: KSpace.x2,
-        ),
+        padding:
+            w.contentPadding ??
+            EdgeInsets.symmetric(
+              horizontal: w.horizontalPadding,
+              vertical: KSpace.x2,
+            ),
         child: Row(
           children: [
             if (w.leading != null) ...[
