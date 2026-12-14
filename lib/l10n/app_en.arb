@@ -2871,6 +2871,20 @@
     }
   },
   "settingsPlaybackFadeSecond": "1 second",
+  "settingsPlaybackPauseAtSilence": "Pause when volume reaches 0",
+  "settingsPlaybackPauseAtSilenceDesc": "Also when muted.",
+  "settingsPlaybackResumeAfterSilence": "Resume when volume increases",
+  "settingsPlaybackResumeAfterSilenceNever": "Never",
+  "settingsPlaybackResumeAfterSilenceAlways": "Always",
+  "settingsPlaybackResumeAfterSilenceMinutes": "{n, plural, =1{1 minute} other{{n} minutes}}",
+  "@settingsPlaybackResumeAfterSilenceMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlaybackResumeAfterSilenceHour": "1 hour",
   "settingsPlaybackCrossfade": "Crossfade",
   "settingsPlaybackCrossfadeDesc": "Crossfade: the old track fades out while the new one fades in.",
   "settingsPlaybackOutputDevice": "Output device",

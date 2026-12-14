@@ -7,6 +7,7 @@ import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/domain/remote_track_info.dart';
 import 'package:kanaru/src/online/data/cache/cover_names.dart';
 import 'package:kanaru/src/online/data/cache/disk_lru.dart';
+import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_properties.dart';
 import 'package:kanaru/src/platform/domain/media_controls.dart';
 import 'package:kanaru/src/playback/data/queue_repository.dart';
 import 'package:kanaru/src/playback/data/track_info_rows.dart';
@@ -248,6 +249,31 @@ void main() {
   });
 
   group('updates', () {
+    test(
+      'silence publishes Paused once at the current position and keeps focus',
+      () async {
+        await make();
+        await h.play();
+        await settleAll();
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+        await settleAll();
+        const at = Duration(seconds: 42);
+        h.engine.tickPosition(at);
+        await settleAll();
+        controls.updates.clear();
+        await h.c.pauseForSilence(hold: true);
+        await settleAll();
+        await h.c.dropSilenceHold();
+        await settleAll();
+        final (item, state) = controls.updates.single;
+        expect(state.playing, isFalse);
+        expect(state.stopped, isFalse);
+        expect(state.position, at);
+        expect(mprisPlaybackStatus(item, state), 'Paused');
+        expect(h.focus.deactivations, 0);
+      },
+    );
+
     test('one update per burst of changes, none for a repeat', () async {
       await make();
       await h.play(start: 1);

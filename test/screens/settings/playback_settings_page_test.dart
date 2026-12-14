@@ -271,6 +271,62 @@ void main() {
     });
   });
 
+  group('Pause at zero', () {
+    const title = 'Pause when volume reaches 0';
+    const resume = 'Resume when volume increases';
+    for (final size in [tall, const Size(1400, 1800)]) {
+      testWidgets('defaults, order and dependent row at ${size.width}', (
+        tester,
+      ) async {
+        final h = await open(tester, size: size);
+        double top(String text) => tester.getTopLeft(find.text(text)).dy;
+        expect(top('Fade out when pausing'), lessThan(top(title)));
+        expect(top(title), lessThan(top(resume)));
+        expect(top(resume), lessThan(top('Previous button')));
+        expect(find.text('Also when muted.'), findsOneWidget);
+        expect(find.text('5 minutes'), findsOneWidget);
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(h.store.read('playback.pause_at_silence'), false);
+        expect(find.text(resume), findsNothing);
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(h.store.read('playback.pause_at_silence'), true);
+        expect(find.text(resume), findsOneWidget);
+      });
+
+      testWidgets('resume slider saves each stop at ${size.width}', (
+        tester,
+      ) async {
+        final h = await open(tester, size: size);
+        await tester.tap(find.text(resume));
+        await tester.pumpAndSettle();
+        expect(find.byType(Slider), findsOneWidget);
+        expect(bySliderValue('5 minutes'), findsOneWidget);
+        for (final (minutes, label) in [
+          (0, 'Never'),
+          (1, '1 minute'),
+          (2, '2 minutes'),
+          (5, '5 minutes'),
+          (10, '10 minutes'),
+          (15, '15 minutes'),
+          (30, '30 minutes'),
+          (60, '1 hour'),
+          (-1, 'Always'),
+        ]) {
+          await tester.sendKeyEvent(
+            minutes == 0
+                ? LogicalKeyboardKey.home
+                : LogicalKeyboardKey.arrowRight,
+          );
+          await tester.pumpAndSettle();
+          expect(bySliderValue(label), findsOneWidget, reason: label);
+          expect(h.store.read('playback.resume_after_silence_min'), minutes);
+        }
+      });
+    }
+  });
+
   group('Previous button', () {
     testWidgets('default value, then the picker writes the key', (
       tester,

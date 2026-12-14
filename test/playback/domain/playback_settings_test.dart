@@ -7,6 +7,7 @@ import 'package:kanaru/src/playback/domain/fade_lengths.dart';
 import 'package:kanaru/src/playback/domain/playback_settings.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/domain/replay_gain.dart';
+import 'package:kanaru/src/playback/domain/silence_resume_limits.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 
 import '../../support/memory_settings_store.dart';
@@ -178,6 +179,64 @@ void main() {
         () => replayGainPreventClippingSetting.decode(1),
         throwsFormatException,
       );
+    });
+  });
+
+  group('silence settings', () {
+    test('keys and defaults', () {
+      expect(pauseAtSilenceSetting.key, 'playback.pause_at_silence');
+      expect(pauseAtSilenceSetting.defaultValue, true);
+      expect(
+        resumeAfterSilenceMinSetting.key,
+        'playback.resume_after_silence_min',
+      );
+      expect(resumeAfterSilenceMinSetting.defaultValue, 5);
+      final store = MemorySettingsStore();
+      expect(readSetting(store, pauseAtSilenceSetting), true);
+      expect(readSetting(store, resumeAfterSilenceMinSetting), 5);
+    });
+
+    test('stops round-trip and snap', () {
+      expect(silenceResumeStops, [0, 1, 2, 5, 10, 15, 30, 60, -1]);
+      for (final m in silenceResumeStops) {
+        expect(roundTrip(resumeAfterSilenceMinSetting, m), m);
+      }
+      expect(resumeAfterSilenceMinSetting.decode(7), 5);
+      expect(resumeAfterSilenceMinSetting.decode(8), 10);
+      expect(resumeAfterSilenceMinSetting.decode(3), 2);
+      expect(resumeAfterSilenceMinSetting.decode(500), 60);
+      expect(resumeAfterSilenceMinSetting.decode(-7), -1);
+      expect(resumeAfterSilenceMinSetting.decode(10.0), 10);
+    });
+
+    test('limit as a duration', () {
+      expect(silenceResumeLimit(0), Duration.zero);
+      expect(silenceResumeLimit(15), const Duration(minutes: 15));
+      expect(silenceResumeLimit(-1), isNull);
+    });
+
+    test('garbage is refused, reads as default', () {
+      expect(() => pauseAtSilenceSetting.decode('on'), throwsFormatException);
+      expect(
+        () => resumeAfterSilenceMinSetting.decode('5'),
+        throwsFormatException,
+      );
+      final store = MemorySettingsStore();
+      store.write('playback.pause_at_silence', 1);
+      store.write('playback.resume_after_silence_min', 'x');
+      expect(readSetting(store, pauseAtSilenceSetting), true);
+      expect(readSetting(store, resumeAfterSilenceMinSetting), 5);
+    });
+
+    test('providers read the defaults', () {
+      final c = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        ],
+      );
+      addTearDown(c.dispose);
+      expect(c.read(pauseAtSilenceProvider), true);
+      expect(c.read(resumeAfterSilenceMinProvider), 5);
     });
   });
 }

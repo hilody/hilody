@@ -46,6 +46,7 @@ part 'player_controller_session.dart';
 part 'player_controller_stall.dart';
 part 'player_controller_sleep.dart';
 part 'player_controller_sleep_fade.dart';
+part 'player_controller_silence.dart';
 
 final _log = Logger('PlayerController');
 
@@ -178,6 +179,11 @@ class PlayerController implements PlaybackCommands {
   // Desired state.
   QueueState _queue = const QueueState();
   PlayIntent _intent = PlayIntent.paused;
+
+  /// Set while a pause made because the volume reached 0 waits for the sound
+  /// to come back: the entry it paused and the clock then. Cleared by every
+  /// other way the intent or the entry changes (see [_publish]).
+  ({int entryId, int atMs})? _silenceHold;
   PlayContext? _context;
   Duration _position = Duration.zero;
 
@@ -449,6 +455,30 @@ class PlayerController implements PlaybackCommands {
     reconcile: true,
   );
 
+  /// Pauses at once for a volume that reached 0, with no fade-out. With
+  /// [hold] the pause waits for the sound to come back ([resumeFromSilence]).
+  /// Nothing unless playing. Does nothing after [dispose].
+  Future<void> pauseForSilence({required bool hold}) => _disposed
+      ? Future.value()
+      : _cmd(() => _pauseForSilenceBody(hold: hold), keepsSleepFade: true);
+
+  /// Plays again after a [pauseForSilence] with a hold: only the same entry,
+  /// paused, within [limit] (null = no limit) of the pause. Over the limit the
+  /// hold is dropped. Does nothing after [dispose].
+  Future<void> resumeFromSilence(Duration? limit) => _disposed
+      ? Future.value()
+      : _cmd(() => _resumeFromSilenceBody(limit), keepsSleepFade: true);
+
+  /// Forgets the hold; the song stays paused. A sleep fade goes on. Does
+  /// nothing after [dispose].
+  Future<void> dropSilenceHold() => _disposed
+      ? Future.value()
+      : _cmd(
+          () async => _silenceHold = null,
+          reconcile: false,
+          keepsSleepFade: true,
+        );
+
   /// Milliseconds on the controller's clock, for the sleep timer.
   int get nowMs => _clock();
 
@@ -568,6 +598,7 @@ class PlayerController implements PlaybackCommands {
 
   void _publish() {
     _updateLoading();
+    _checkSilenceHold();
     // Playback stopped or ran out: a count has nothing left to loop.
     if (_stoppedOrEnded) _dropRepeatTimes();
     final cur = _queue.currentItem;
@@ -599,7 +630,12 @@ class PlayerController implements PlaybackCommands {
     );
     _pos.add(_positionView());
     _transport.add(
-      TransportView(intent: _intent, volume: _volume, speed: _speed),
+      TransportView(
+        intent: _intent,
+        volume: _volume,
+        speed: _speed,
+        silenceHeld: _silenceHold != null,
+      ),
     );
     _saver.observe(
       entryId: cur?.entryId,
@@ -788,6 +824,7 @@ class PlayerController implements PlaybackCommands {
     _cutsInRow = null;
     _stopLoadOf = null;
     _liftUserBlocks();
+    _silenceHold = null;
     _intent = PlayIntent.playing;
     // Only a user's Play fades in; the jump above (a queue that ran out)
     // already started another entry.
@@ -801,6 +838,7 @@ class PlayerController implements PlaybackCommands {
       _cmd(() => _pauseBody(immediate: immediate));
 
   Future<void> _pauseBody({bool immediate = false}) async {
+    _silenceHold = null;
     if (_intent == PlayIntent.playing) {
       _noteLoadToStop();
       _intent = PlayIntent.paused;
@@ -887,6 +925,7 @@ class PlayerController implements PlaybackCommands {
   /// Makes the entry at play-order [index] current (a user action).
   void _jump(int index, {bool user = true}) {
     _dropRepeatTimes();
+    _silenceHold = null;
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     // Another entry never fades in.
     _disarmPlayFade();

@@ -437,6 +437,10 @@ class SleepTimer extends Notifier<SleepTimerState> {
   /// A sleep ended: an Android interruption that paused playback must not
   /// resume it.
   void _cancelPendingResume() {
+    // A pause at silence waiting for the sound must not play after a sleep
+    // ended either; a no-op while the song plays.
+    final c = _controller;
+    if (c != null) _send(c.dropSilenceHold());
     try {
       ref.read(mediaSessionBridgeProvider).cancelPendingResume();
     } on Object catch (e, st) {

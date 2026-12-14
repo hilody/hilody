@@ -2858,6 +2858,20 @@
     }
   },
   "settingsPlaybackFadeSecond": "1 giây",
+  "settingsPlaybackPauseAtSilence": "Tạm dừng khi âm lượng về 0",
+  "settingsPlaybackPauseAtSilenceDesc": "Cả khi tắt tiếng.",
+  "settingsPlaybackResumeAfterSilence": "Tự phát tiếp khi tăng âm lượng",
+  "settingsPlaybackResumeAfterSilenceNever": "Không",
+  "settingsPlaybackResumeAfterSilenceAlways": "Luôn",
+  "settingsPlaybackResumeAfterSilenceMinutes": "{n, plural, other{{n} phút}}",
+  "@settingsPlaybackResumeAfterSilenceMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlaybackResumeAfterSilenceHour": "1 giờ",
   "settingsPlaybackCrossfade": "Chuyển bài mờ dần",
   "settingsPlaybackCrossfadeDesc": "Crossfade: bài cũ nhỏ dần trong khi bài mới to dần.",
   "settingsPlaybackOutputDevice": "Thiết bị đầu ra",

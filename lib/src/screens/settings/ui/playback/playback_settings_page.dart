@@ -12,6 +12,7 @@ import '../settings_scaffold.dart';
 import '../soon_row.dart';
 import 'listen_rule_sheet.dart';
 import 'playback_audio_section.dart';
+import 'silence_rows.dart';
 
 /// Playback: `?section=sound` scrolls to the sound block and pulses it once.
 /// The fades, the previous button, the ReplayGain rows and the
@@ -154,6 +155,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
                 save: ref.read(fadeOutMsProvider.notifier).set,
               ),
             ),
+            const SilenceRows(),
             SetupValueRow(
               anchorKey: _previousKey,
               icon: KIcons.previousButton,

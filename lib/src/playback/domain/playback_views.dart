@@ -96,6 +96,7 @@ class TransportView {
     this.intent = PlayIntent.paused,
     this.volume = 100,
     this.speed = 1,
+    this.silenceHeld = false,
   });
 
   final PlayIntent intent;
@@ -106,13 +107,18 @@ class TransportView {
   /// Playback speed, 0.5..2.
   final double speed;
 
+  /// Paused because the volume reached 0, and it plays again when the sound
+  /// comes back.
+  final bool silenceHeld;
+
   @override
   bool operator ==(Object other) =>
       other is TransportView &&
+      other.silenceHeld == silenceHeld &&
       other.intent == intent &&
       other.volume == volume &&
       other.speed == speed;
 
   @override
-  int get hashCode => Object.hash(intent, volume, speed);
+  int get hashCode => Object.hash(intent, volume, speed, silenceHeld);
 }

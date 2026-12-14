@@ -36,7 +36,11 @@ Future<void> _initAndroid() async {
       androidNotificationIcon: 'drawable/ic_stat_kanaru',
       androidNotificationChannelId: 'io.github.hilody.hilody.playback',
       androidNotificationChannelName: 'Hilody',
-      androidStopForegroundOnPause: true,
+      // Paused, the service stays in the foreground (as Namida does): Android
+      // 12+ refuses to start it again from the background, so a resume while
+      // hidden (volume raised after a pause at 0, end of a call) would play
+      // without it (spike V0, 14/12).
+      androidStopForegroundOnPause: false,
     ),
   );
   final session = await AudioSession.instance;

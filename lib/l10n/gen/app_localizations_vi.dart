@@ -3926,6 +3926,35 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsPlaybackFadeSecond => '1 giây';
 
   @override
+  String get settingsPlaybackPauseAtSilence => 'Tạm dừng khi âm lượng về 0';
+
+  @override
+  String get settingsPlaybackPauseAtSilenceDesc => 'Cả khi tắt tiếng.';
+
+  @override
+  String get settingsPlaybackResumeAfterSilence =>
+      'Tự phát tiếp khi tăng âm lượng';
+
+  @override
+  String get settingsPlaybackResumeAfterSilenceNever => 'Không';
+
+  @override
+  String get settingsPlaybackResumeAfterSilenceAlways => 'Luôn';
+
+  @override
+  String settingsPlaybackResumeAfterSilenceMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n phút',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsPlaybackResumeAfterSilenceHour => '1 giờ';
+
+  @override
   String get settingsPlaybackCrossfade => 'Chuyển bài mờ dần';
 
   @override

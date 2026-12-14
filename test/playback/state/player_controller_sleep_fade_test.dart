@@ -293,6 +293,7 @@ void main() {
       'undo': (t) => h.c.undo(t),
       'move': (_) => h.c.move(h.c.queueState.items.first.entryId, 3),
       'sleepPause': (_) => h.c.sleepPause(),
+      'pauseForSilence': (_) => h.c.pauseForSilence(hold: true),
     };
 
     /// Commands that leave a running fade alone: the sleep timer's own, and
@@ -303,6 +304,10 @@ void main() {
       'fadeOutForSleep': () => h.c.fadeOutForSleep(ten),
       'setSpeed': () => h.c.setSpeed(1.5),
       'changeSpeedBy': () => h.c.changeSpeedBy(2),
+      // Nothing to do while playing without a hold: the fade is not needlessly
+      // ended.
+      'resumeFromSilence': () => h.c.resumeFromSilence(null),
+      'dropSilenceHold': () => h.c.dropSilenceHold(),
     };
 
     /// `endSleepFade` ends the fade itself; the rest are not commands.

@@ -4290,6 +4290,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPlaybackFadeSecond => '1 second';
 
   @override
+  String get settingsPlaybackPauseAtSilence => 'Pause when volume reaches 0';
+
+  @override
+  String get settingsPlaybackPauseAtSilenceDesc => 'Also when muted.';
+
+  @override
+  String get settingsPlaybackResumeAfterSilence =>
+      'Resume when volume increases';
+
+  @override
+  String get settingsPlaybackResumeAfterSilenceNever => 'Never';
+
+  @override
+  String get settingsPlaybackResumeAfterSilenceAlways => 'Always';
+
+  @override
+  String settingsPlaybackResumeAfterSilenceMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsPlaybackResumeAfterSilenceHour => '1 hour';
+
+  @override
   String get settingsPlaybackCrossfade => 'Crossfade';
 
   @override
