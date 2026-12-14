@@ -6,9 +6,15 @@ import 'k_pull_controller.dart';
 /// [KPullDrag] factory above them, and tracks the first active pointer's y
 /// position so a list hand-over can compensate for swallowed drag slop.
 class KPullScope extends StatefulWidget {
-  const KPullScope({super.key, required this.onStart, required this.child});
+  const KPullScope({
+    super.key,
+    required this.onStart,
+    this.pullAtEnd = false,
+    required this.child,
+  });
 
   final KPullDrag Function() onStart;
+  final bool pullAtEnd;
   final Widget child;
 
   /// Nearest enclosing [KPullScopeState], without registering a dependency.
@@ -24,6 +30,7 @@ class KPullScopeState extends State<KPullScope> {
   double? _downY;
   double? _fingerY;
 
+  bool get pullAtEnd => widget.pullAtEnd;
   KPullDrag start() => widget.onStart();
 
   /// Global y of the first active pointer when it went down, or null when no

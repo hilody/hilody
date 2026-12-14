@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:kanaru_ui/widgets/pull/pull_widgets.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 
 /// A scroll controller whose first layout keeps the starting offset inside
 /// the content: a short queue that "starts at row 40" simply starts at the
@@ -20,7 +20,7 @@ class QueueScrollController extends KPullScrollController {
   );
 }
 
-class _QueueScrollPosition extends ScrollPositionWithSingleContext {
+class _QueueScrollPosition extends KPullScrollPosition {
   _QueueScrollPosition({
     required super.physics,
     required super.context,

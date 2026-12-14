@@ -55,6 +55,7 @@ void main() {
     required ScrollController controller,
     required double contentHeight,
     bool withScope = true,
+    bool end = false,
     KPullDrag Function()? onStart,
   }) {
     final scrollView = CustomScrollView(
@@ -80,6 +81,7 @@ void main() {
         height: 600,
         child: withScope
             ? KPullScope(
+                pullAtEnd: end,
                 onStart: onStart ?? () => KPullDrag.dead,
                 child: configured,
               )
@@ -88,6 +90,87 @@ void main() {
     );
   }
 
+  for (final scenario in [
+    'reverse',
+    'fits',
+    'approach',
+    'overflow',
+    'replace',
+    'bounce',
+  ]) {
+    testWidgets('end pull: $scenario', (tester) async {
+      final c = KPullScrollController();
+      addTearDown(c.dispose);
+      final drag = _FakeDrag(
+        acceptUpdate: scenario == 'overflow' ? (_) => 0 : null,
+      );
+      var starts = 0;
+      await tester.pumpWidget(
+        buildList(
+          controller: c,
+          contentHeight: scenario == 'fits' ? 100 : 2000,
+          end: true,
+          onStart: () {
+            starts++;
+            return drag;
+          },
+        ),
+      );
+      final end = c.position.maxScrollExtent;
+      c.jumpTo(end - (scenario == 'approach' || scenario == 'bounce' ? 30 : 0));
+      Future<TestGesture> move(double dy) async {
+        final g = await tester.startGesture(const Offset(190, 300));
+        await g.moveBy(Offset(0, dy.sign * 25));
+        await g.moveBy(Offset(0, dy - dy.sign * 25));
+        await tester.pump();
+        return g;
+      }
+
+      var g = await move(scenario == 'fits' ? 50 : -150);
+      if (scenario == 'bounce') {
+        expect(starts, 0);
+        await g.up();
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          expect(c.offset, greaterThan(end));
+        }
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await tester.pumpAndSettle();
+        }
+        g = await move(-150);
+        expect(drag.total, 150);
+      } else if (scenario == 'fits') {
+        expect(drag.total, -50);
+        await g.moveBy(const Offset(0, -120));
+        expect(drag.total, 70);
+      } else if (scenario == 'approach') {
+        expect(starts, 0);
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(c.offset, end);
+        return;
+      } else if (scenario == 'overflow') {
+        expect(starts, 1);
+        expect(
+          c.offset,
+          defaultTargetPlatform == TargetPlatform.iOS
+              ? greaterThan(end)
+              : equals(end),
+        );
+      } else if (scenario == 'replace') {
+        expect(drag.total, 150);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        expect(drag.cancelCalls, 1);
+      } else {
+        expect(drag.total, 150);
+        await g.moveBy(const Offset(0, 190));
+        expect(drag.total, 0);
+        expect(c.offset, end - 40);
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+    }, variant: _platforms);
+  }
   testWidgets('(a) at top, finger down 150 delivers 150 dp including slop', (
     tester,
   ) async {
