@@ -108,6 +108,13 @@ void main() {
       .widgetList<KFocusRing>(find.byType(KFocusRing))
       .any((r) => r.visible);
 
+  testWidgets('song speed follows the chips and toggles in place', (
+    tester,
+  ) async {
+    final host = await pump(tester);
+    await checkSongSpeedRow(tester, host, height: 40);
+  });
+
   for (final scale in [1.0, 2.0]) {
     group('at ${scale * 100} % text', () {
       testWidgets('sits under its button and scrolls in a short window', (
@@ -165,8 +172,10 @@ void main() {
     expect(top('Volume'), lessThan(top('Speed')));
     expect(top('Speed'), lessThan(top('ReplayGain · Off')));
     expect(find.text('Output'), findsNothing);
-    expect(find.textContaining('this song'), findsNothing);
-    expect(find.byType(KSwitch), findsNothing);
+    expect(find.text('Only for this song'), findsOneWidget);
+    expect(find.byType(KSwitch), findsOneWidget);
+    expect(top('Speed'), lessThan(top('Only for this song')));
+    expect(top('Only for this song'), lessThan(top('ReplayGain · Off')));
   });
 
   testWidgets('an Android output shows its row', (tester) async {

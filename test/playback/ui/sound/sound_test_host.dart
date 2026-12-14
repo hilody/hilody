@@ -10,6 +10,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_system_audio.dart';
+import '../../../support/kanaru_ui_finders.dart';
 import '../../support/ui_host.dart';
 
 /// UiHost supplies the controller directly, bypassing the production
@@ -150,3 +151,32 @@ Widget _withLocale(Locale? locale, Widget child) => locale == null
           child: child,
         ),
       );
+
+/// Exercise the same switch inside the actual sheet and panel.
+Future<void> checkSongSpeedRow(
+  WidgetTester tester,
+  UiHost host, {
+  required double height,
+}) async {
+  const label = 'Only for this song';
+  final row = find.byType(KSwitchRow);
+  expect(byToggledState(label, on: false), findsOneWidget);
+  expect(find.textContaining('Other songs'), findsNothing);
+  expect(
+    tester.getTopLeft(row).dy,
+    greaterThanOrEqualTo(tester.getBottomLeft(find.byType(KChip).last).dy),
+  );
+  expect(tester.getSize(row).height, height);
+  await host.tap(tester, find.text(label));
+  expect(byToggledState(label), findsOneWidget);
+  expect(byToggledState('Other songs: 1.00×'), findsOneWidget);
+  expect(tester.getSize(row).height, height);
+  await host.run(tester, host.h.c.next);
+  expect(byToggledState(label, on: false), findsOneWidget);
+  expect(find.textContaining('Other songs'), findsNothing);
+  await host.run(tester, host.h.c.previous);
+  expect(byToggledState('Other songs: 1.00×'), findsOneWidget);
+  await host.tap(tester, find.text(label));
+  expect(byToggledState(label, on: false), findsOneWidget);
+  expect(find.textContaining('Other songs'), findsNothing);
+}

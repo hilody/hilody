@@ -51,6 +51,13 @@ Future<UiHost> _pumpSheet(
 }
 
 void main() {
+  testWidgets('song speed follows the chips and toggles in place', (
+    tester,
+  ) async {
+    final host = await _pumpSheet(tester);
+    await checkSongSpeedRow(tester, host, height: 48);
+  });
+
   testWidgets('a bottom sheet at any width, with the title and no extras', (
     tester,
   ) async {

@@ -1006,6 +1006,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackVolumeOwn => 'Âm lượng của Hilody';
 
   @override
+  String get playbackSongSpeed => 'Chỉ cho bài này';
+
+  @override
+  String playbackOtherSongsSpeed(String speed) {
+    return 'Các bài khác: $speed';
+  }
+
+  @override
   String get playbackSoundSpeed => 'Tốc độ';
 
   @override

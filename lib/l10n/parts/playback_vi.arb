@@ -437,6 +437,15 @@
   },
   "playbackVolumeMuted": "Âm lượng tắt tiếng",
   "playbackVolumeOwn": "Âm lượng của Hilody",
+  "playbackSongSpeed": "Chỉ cho bài này",
+  "playbackOtherSongsSpeed": "Các bài khác: {speed}",
+  "@playbackOtherSongsSpeed": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
   "playbackSoundSpeed": "Tốc độ",
   "playbackSpeedSlider": "Tốc độ phát",
   "playbackSpeedSlower": "Chậm hơn 0,05",
