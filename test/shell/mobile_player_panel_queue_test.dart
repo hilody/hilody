@@ -25,6 +25,59 @@ Future<void> openQueue(WidgetTester tester) async {
 }
 
 void main() {
+  for (final entry in ['rest', 'hold', 'tile', 'swipe']) {
+    testWidgets(
+      'hard header fling and recatch stop at Now Playing from $entry',
+      (tester) async {
+        await pumpPlayerPanel(tester);
+        final panel = panelState(tester);
+        if (entry == 'hold') {
+          await tester.longPress(find.byType(MiniPlayer));
+        } else {
+          await openNowPlaying(tester);
+          if (entry == 'rest') {
+            await openQueue(tester);
+          } else if (entry == 'tile') {
+            await tester.ensureVisible(byQueueTile());
+            await tester.pump();
+            await tester.tap(byQueueTile());
+          } else {
+            await tester.drag(find.byType(CoverSwiper), const Offset(0, -180));
+          }
+        }
+        await tester.pump();
+        if (entry != 'rest') {
+          for (var i = 0; i < 25 && panel.value < 1.94; i++) {
+            await tester.pump(const Duration(milliseconds: 8));
+          }
+          expect(panel.settled.value, isFalse);
+        }
+        expect(panel.stage, 2);
+        Future<void> fling(Offset header) async {
+          final finger = await tester.startGesture(header);
+          for (var i = 1; i <= 10; i++) {
+            await finger.moveBy(
+              const Offset(0, 67),
+              timeStamp: Duration(milliseconds: i * 15),
+            );
+            await tester.pump(const Duration(milliseconds: 15));
+          }
+          await finger.up(timeStamp: const Duration(milliseconds: 150));
+          expect(panel.stage, 1);
+        }
+
+        await fling(tester.getCenter(find.text('Queue').last));
+        // Catch the closing sheet before Now Playing is exposed. A second
+        // downward fling must not carry this transition past its destination.
+        await tester.pump();
+        expect(panel.value, inExclusiveRange(1, 2));
+        await fling(const Offset(190, 160));
+        await settlePanel(tester);
+        expect(panel.value, 1);
+      },
+    );
+  }
+
   testWidgets(
     'a full pull from the strip keeps the queue mounted until release',
     (tester) async {

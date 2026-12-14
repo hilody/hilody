@@ -331,6 +331,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     final drag = _pull.dragStart(
       origin: _stage,
       limit: 2,
+      // A closing queue already targets Now Playing. Catching it must still
+      // stop there before a fresh gesture can collapse the page.
+      min: _stage == 1 && value > 1 ? 1 : null,
       max: _stage == 1 && value <= 1 && !atEnd ? 1 : null,
       onRelease: (target, v) => goTo(target, dpPerSecond: v),
       onCancel: _cancelDrag,
