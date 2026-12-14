@@ -326,9 +326,10 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   }
 
   /// Starts a vertical drag from the stored stage. Returns [KPullDrag.dead]
-  /// if another drag is already active or no track is current.
+  /// during the direct mini-to-queue flight, while another drag is active,
+  /// or if no track is current.
   KPullDrag startDrag() {
-    if (!mounted || !ref.read(hasCurrentTrackProvider)) {
+    if (!mounted || _queueFromMini || !ref.read(hasCurrentTrackProvider)) {
       return KPullDrag.dead;
     }
     final scroll = _pageScroll;

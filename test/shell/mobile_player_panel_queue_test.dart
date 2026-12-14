@@ -27,6 +27,16 @@ Future<void> openQueue(WidgetTester tester) async {
   expect(find.byType(QueuePanel), findsOneWidget);
 }
 
+Future<void> startHoldFlight(WidgetTester tester) async {
+  await pumpPlayerPanel(tester);
+  final panel = panelState(tester);
+  await tester.longPress(find.byType(MiniPlayer));
+  for (var i = 0; i < 20 && panel.value < 1.2; i++) {
+    await tester.pump(const Duration(milliseconds: 8));
+  }
+  expect(panel.value, inExclusiveRange(1, 1.6));
+}
+
 void main() {
   for (final entry in ['rest', 'hold', 'tile', 'swipe']) {
     testWidgets(
@@ -36,6 +46,7 @@ void main() {
         final panel = panelState(tester);
         if (entry == 'hold') {
           await tester.longPress(find.byType(MiniPlayer));
+          await settlePanel(tester);
         } else {
           await openNowPlaying(tester);
           if (entry == 'rest') {
@@ -49,7 +60,7 @@ void main() {
           }
         }
         await tester.pump();
-        if (entry != 'rest') {
+        if (entry == 'tile' || entry == 'swipe') {
           for (var i = 0; i < 25 && panel.value < 1.94; i++) {
             await tester.pump(const Duration(milliseconds: 8));
           }
@@ -155,6 +166,45 @@ void main() {
     await settlePanel(tester);
     expect(panel.value, 1);
   });
+
+  testWidgets('Back interrupts the hold flight and opens Now Playing', (
+    tester,
+  ) async {
+    await startHoldFlight(tester);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    expect(panelState(tester).value, 1);
+  });
+
+  testWidgets('a drag cannot catch the hold flight until the queue settles', (
+    tester,
+  ) async {
+    await startHoldFlight(tester);
+    final panel = panelState(tester);
+
+    final finger = await tester.startGesture(const Offset(190, 160));
+    for (var i = 0; i < 3; i++) {
+      final before = panel.value;
+      await finger.moveBy(const Offset(0, 60));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(panel.value, greaterThan(before));
+      expect(panel.stage, 2);
+      final cover = tester.widget<StripCover>(find.byType(StripCover));
+      expect(
+        cover.rect.width,
+        lessThanOrEqualTo(KQueueStripGeometry.coverSize),
+      );
+    }
+    await finger.up();
+    await settlePanel(tester);
+    expect(panel.settled.value, isTrue);
+    expect(panel.value, 2);
+
+    await tester.drag(find.text('Queue').last, const Offset(0, 180));
+    await settlePanel(tester);
+    expect(panel.value, 1);
+  });
+
   testWidgets(
     "catching the opening page before the end cannot open the queue",
     (tester) async {
