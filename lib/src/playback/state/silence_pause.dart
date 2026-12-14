@@ -9,7 +9,7 @@ import '../domain/silence_rule.dart';
 import 'player_controller.dart';
 
 /// Android may only resume in the foreground until background starts are safe.
-const backgroundResumeFor = Duration.zero;
+const backgroundResumeFor = Duration(hours: 1); // SPIKE V0: always try
 
 final _log = Logger('SilencePause');
 
@@ -93,6 +93,12 @@ class SilencePause {
     if (_system != null || audio == null || !audio.available) return;
     _last = null;
     _system = audio.watch().listen((state) {
+      _log.warning(
+        'V0 state t=${DateTime.now().millisecondsSinceEpoch} idx=${state.index} '
+        'min=${state.min} max=${state.max} muted=${state.muted} '
+        'fixed=${state.fixed} out=${state.output.kind.name} '
+        'named=${state.output.name != null}',
+      );
       _settling?.cancel();
       _settling = timer(settle, () => _read(state));
     }, onError: (Object e) => _log.warning('Volume stream: ${e.runtimeType}'));
@@ -119,6 +125,10 @@ class SilencePause {
       next: next,
       playback: _waiting ? SilencePlayback.held : SilencePlayback.playing,
     );
+    _log.warning(
+      'V0 read t=${DateTime.now().millisecondsSinceEpoch} action=${action.name} '
+      'waiting=$_waiting silent=${next.silent} out=${system?.output.kind.name}',
+    );
     switch (action) {
       case SilenceAction.pauseAndHold:
       case SilenceAction.pauseOnly:
@@ -128,6 +138,7 @@ class SilencePause {
       case SilenceAction.resume:
         if (!_waiting) return;
         _sent = false;
+        _log.warning('V0 resume mayResume=${mayResume()} hidden=$_hidden');
         if (mayResume()) {
           unawaited(controller.resumeFromSilence(limit()));
         } else {
@@ -172,6 +183,7 @@ class SilencePause {
 
   void appShown(bool shown) {
     if (_disposed) return;
+    _log.warning('V0 shown=$shown t=${DateTime.now().millisecondsSinceEpoch}');
     if (shown && _hidden && _waiting) {
       _returned = true;
       // Only a reading that arrives with the return counts as "raised while

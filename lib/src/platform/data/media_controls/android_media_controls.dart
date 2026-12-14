@@ -30,7 +30,11 @@ class AndroidMediaControls implements MediaControls {
   }) {
     _subs.add(_session.interruptions.listen(_onInterruption));
     _subs.add(
-      _session.becomingNoisy.listen((_) => _post(const Pause(immediate: true))),
+      _session.becomingNoisy.listen((_) {
+        Logger('SilencePause')
+            .warning('V0 noisy t=${DateTime.now().millisecondsSinceEpoch}');
+        _post(const Pause(immediate: true));
+      }),
     );
   }
 
