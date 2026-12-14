@@ -145,8 +145,10 @@ void main() {
       );
       c.jumpTo(c.position.maxScrollExtent);
       final finger = await tester.startGesture(const Offset(190, 300));
-      await finger.moveBy(const Offset(0, -25));
-      await finger.moveBy(const Offset(0, -75));
+      for (var i = 0; i < 7; i++) {
+        await finger.moveBy(const Offset(0, -15));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       final distance = c.offset - c.position.maxScrollExtent;
       await finger.up();
       await tester.pumpAndSettle();
