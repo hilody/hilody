@@ -165,6 +165,13 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   void activate() {
     super.activate();
     _active = true;
+    // deactivate dropped a pending queue settle; start it again so the
+    // panel never stays unsettled with nothing moving.
+    if (_settling && !_pull.dragging && !_animation.isAnimating) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _settling && !_animation.isAnimating) goTo(_stage);
+      });
+    }
   }
 
   @override

@@ -158,10 +158,12 @@ void main() {
       final previous = debugOnRebuildDirtyWidget;
       var pages = 0;
       var rows = 0;
+      var stages = 0;
       try {
         debugOnRebuildDirtyWidget = (element, builtOnce) {
           if (element.widget is MobileNowPlaying) pages++;
           if (element.widget is QueueRow) rows++;
+          if (element.widget is QueueStage) stages++;
           previous?.call(element, builtOnce);
         };
         final finger = await tester.startGesture(const Offset(3, 3));
@@ -172,7 +174,7 @@ void main() {
         await settlePanel(tester);
         expect(panel.settled.value, isTrue);
         expect(panel.value, stage);
-        expect([pages, rows], [0, 0]);
+        expect([pages, rows, stages], [0, 0, 0]);
       } finally {
         debugOnRebuildDirtyWidget = previous;
       }
