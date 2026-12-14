@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../playback/state/player_controller.dart';
+import '../../playback/state/volume_controls.dart';
 import 'desktop_history_input.dart';
 
 /// Seek step of the arrow keys.
@@ -19,10 +20,15 @@ int _lastArrowSeekMs = 0;
 /// Returns true when [event] was one of them and was acted on.
 ///
 /// Left alone (false): a text field has focus, other modifiers are held,
-/// nothing is queued. Space, Ctrl+S and Ctrl+R act once per press, not per
-/// auto-repeat; the arrows repeat at most once per [desktopSeekRepeatInterval].
+/// or nothing is queued. M toggles mute and brackets step speed even with
+/// an empty queue. Only brackets and seek arrows repeat. The seek arrows
+/// repeat at most once per [desktopSeekRepeatInterval].
 /// The caller decides whether a modal, menu or sheet owns the focus.
-bool handleDesktopPlaybackKey(KeyEvent event, PlayerController player) {
+bool handleDesktopPlaybackKey(
+  KeyEvent event,
+  PlayerController player,
+  VolumeControls volume,
+) {
   if (event is KeyUpEvent) return false;
   final key = event.logicalKey;
   final keyboard = HardwareKeyboard.instance;
@@ -39,8 +45,15 @@ bool handleDesktopPlaybackKey(KeyEvent event, PlayerController player) {
   final isArrow =
       key == LogicalKeyboardKey.arrowLeft ||
       key == LogicalKeyboardKey.arrowRight;
+  final speed =
+      key == LogicalKeyboardKey.bracketLeft ||
+      key == LogicalKeyboardKey.bracketRight;
   final wanted =
-      (plain && (key == LogicalKeyboardKey.space || isArrow)) ||
+      (plain &&
+          (key == LogicalKeyboardKey.space ||
+              isArrow ||
+              speed ||
+              key == LogicalKeyboardKey.keyM)) ||
       (ctrlOnly &&
           (key == LogicalKeyboardKey.keyS || key == LogicalKeyboardKey.keyR));
   if (!wanted) return false;
@@ -49,6 +62,16 @@ bool handleDesktopPlaybackKey(KeyEvent event, PlayerController player) {
     return false;
   }
   if (DesktopHistoryInput.textFieldFocused()) return false;
+  if (key == LogicalKeyboardKey.keyM) {
+    if (event is KeyDownEvent) unawaited(volume.toggleMute());
+    return true;
+  }
+  if (speed) {
+    unawaited(
+      player.changeSpeedBy(key == LogicalKeyboardKey.bracketLeft ? -1 : 1),
+    );
+    return true;
+  }
   if (player.queueState.items.isEmpty) return false;
   if (isArrow) {
     if (event is KeyRepeatEvent) {

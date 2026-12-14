@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../support/async_settle.dart';
+import '../playback/ui/sound/sound_test_host.dart' show watchDesktopSilence;
 import '../support/icon_button_finders.dart';
 import '../playback/support/ui_host.dart';
 import '../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
@@ -44,6 +45,18 @@ void main() {
     expect(byAnyIconButton('Queue'), findsOneWidget);
     expect(find.byTooltip('Open Now Playing'), findsWidgets);
   });
+
+  testWidgets(
+    'changing speed leaves the player bar with just its volume control',
+    (tester) async {
+      final host = await _pump(tester, 1280);
+      await host.run(tester, () => host.h.c.setSpeed(1.25));
+      expect(host.container.read(speedProvider), 1.25);
+      expect(find.byIcon(KIcons.speed), findsNothing);
+      expect(find.text('1.25×'), findsNothing);
+      expect(find.byType(VolumeControl), findsOneWidget);
+    },
+  );
 
   testWidgets('Previous and Next keep the quiet colour in the player bar', (
     tester,
@@ -282,10 +295,12 @@ void main() {
       tester,
     ) async {
       final host = await _pump(tester, 1280);
+      await watchDesktopSilence(tester, host);
       await host.run(tester, () => host.h.c.setVolume(40));
       expect(host.container.read(volumeSettingProvider), 40);
       await host.tap(tester, byIconButton('Mute'));
       expect(host.container.read(volumeSettingProvider), 0);
+      expect(host.h.c.intent, PlayIntent.paused);
       await host.tap(tester, byIconButton('Unmute'));
       expect(host.container.read(volumeSettingProvider), 40);
     });

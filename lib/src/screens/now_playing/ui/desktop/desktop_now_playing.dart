@@ -10,6 +10,7 @@ import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../../lyrics/ui/translation/translate_entry.dart';
 import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/state/now_playing_panel.dart';
+import '../../../../playback/ui/sound/sound_button.dart';
 import '../../state/desktop_view.dart';
 import 'desktop_now_playing_body.dart';
 import 'now_playing_chrome.dart';
@@ -19,8 +20,9 @@ import 'now_playing_chrome.dart';
 /// of it, and its own focus scope: Esc closes it here, before the history
 /// input could take Esc as "go back".
 ///
-/// Keys: Esc closes; `V` goes to the next view (split, lyrics only, cover
-/// only), `L` opens the lyrics modal and `T` turns translation on or off
+/// Up/Down step the volume after focused controls have had their turn.
+/// Esc closes. `V` goes to the next view (split, lyrics only, cover only),
+/// `L` opens the lyrics modal and `T` turns translation on or off
 /// (no modifier, no text field focused, no menu open, no pointer held on a
 /// seek bar); any key shows the hidden header. `L` and `T` work in every view:
 /// the modal and the setting do not depend on the lyrics being on screen.
@@ -65,14 +67,20 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     _chrome.poke();
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final volume =
+        key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown;
+    if (event is! KeyDownEvent && !(volume && event is KeyRepeatEvent)) {
+      return KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.escape) {
       if (_textFieldFocused) return KeyEventResult.ignored;
       if (KEscClaim.take(event)) _close();
       return KeyEventResult.handled;
     }
-    if (key != LogicalKeyboardKey.keyV &&
+    if (!volume &&
+        key != LogicalKeyboardKey.keyV &&
         key != LogicalKeyboardKey.keyL &&
         key != LogicalKeyboardKey.keyT) {
       return KeyEventResult.ignored;
@@ -85,6 +93,15 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
         _chrome.hasFloating ||
         _textFieldFocused) {
       return KeyEventResult.ignored;
+    }
+    if (volume) {
+      if (!ref.read(nowPlayingPanelProvider).open) {
+        return KeyEventResult.ignored;
+      }
+      ref
+          .read(volumeKeyStepsProvider.notifier)
+          .step(key == LogicalKeyboardKey.arrowUp ? 1 : -1);
+      return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.keyL) {
       final id = ref.read(playingLyricsProvider).trackId;

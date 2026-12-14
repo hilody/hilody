@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -221,7 +220,7 @@ void main() {
         final slider = find.byType(KSlider).first;
         expect(
           tester.getSemantics(slider),
-          containsSemantics(isSlider: true, isFocused: true),
+          isSemantics(isSlider: true, isFocused: true),
         );
         expect(anyRing(tester), isTrue);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -270,7 +269,7 @@ void main() {
     await pump(tester);
     expect(
       tester.getSemantics(find.byType(SoundBody)),
-      containsSemantics(label: 'Sound', scopesRoute: true, namesRoute: true),
+      isSemantics(label: 'Sound', scopesRoute: true, namesRoute: true),
     );
     handle.dispose();
   });

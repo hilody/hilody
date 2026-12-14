@@ -23,6 +23,7 @@ Future<void> showSoundPanel(
   BuildContext context, {
   required Rect anchor,
   FocusNode? returnFocus,
+  FocusNode? fallbackFocus,
   required bool viaKeyboard,
   Widget output = const SoundOutputSection(),
 }) async {
@@ -48,7 +49,8 @@ Future<void> showSoundPanel(
   if (left) return;
   // After the route's own focus handling has run.
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    final node = returnFocus;
+    // The speed pill may have disappeared while the panel was open.
+    final node = returnFocus?.parent == null ? fallbackFocus : returnFocus;
     if (node != null &&
         node.context != null &&
         node.parent != null &&

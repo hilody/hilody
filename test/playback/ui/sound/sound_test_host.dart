@@ -2,12 +2,34 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/ui/sound/sound_density.dart';
+import 'package:kanaru/src/playback/domain/silence_resume_limits.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
+import 'package:kanaru/src/playback/state/silence_pause.dart';
 import 'package:kanaru/src/platform/domain/system_audio.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_system_audio.dart';
 import '../../support/ui_host.dart';
+
+/// UiHost supplies the controller directly, bypassing the production
+/// provider that normally attaches this listener. Use the same pause and
+/// resume settings for tests of the desktop app level.
+/// Subscribe in the controller's real zone so its command chain sees each
+/// transport event before the test checks the resulting intent.
+Future<void> watchDesktopSilence(WidgetTester tester, UiHost host) =>
+    host.run(tester, () async {
+      final pause = SilencePause(
+        controller: host.h.c,
+        systemAudio: null,
+        enabled: () => host.container.read(pauseAtSilenceProvider),
+        limit: () => silenceResumeLimit(
+          host.container.read(resumeAfterSilenceMinProvider),
+        ),
+        ownCounts: () => true,
+      );
+      addTearDown(pause.dispose);
+    });
 
 /// A phone that also counts what the sound sheet asks of the system.
 class RecordingSystemAudio extends FakeSystemAudio {
