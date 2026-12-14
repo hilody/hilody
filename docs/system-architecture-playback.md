@@ -1461,15 +1461,18 @@ The shell keeps routes for lyrics and chat. Each Back action descends one step a
   There is no card with the play count; that is in the song info. Except for Hide, every block has a height fixed per text scale, so nothing moves between
   songs, lyrics lines or lyrics states. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
   It owns a `FlightSource` (cover, text, play, next pieces) for the queue flights.
-- **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): an opaque full-screen
-  `ModalRoute` on the root navigator that slides up (`KMotion.pageIn`, none under reduced motion) over the Now Playing panel, on the cover tint.
+- **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): a full-screen
+  `KPullPageRoute` on the root navigator at every width. It springs up over Now Playing on the cover tint
+  (`KPanelFeel.openClose`, instant under reduced motion). The page is opaque at rest. A pull reveals the dimmed panel underneath.
   Header 56 (`[⌄]`, cover 40, title / artist, the lyrics source button, the live `TranslateButton` (opens "Dịch lời"; see
   `system-architecture-lyrics-translation.md` § Entry points), `[♥]`), `LyricsBody(surface: screen)`, footer (waveform seek slot, time row, gap 8, then
-  Shuffle 20 · Previous 24 · Play 56 (icon 32) · Next 24 · Repeat 20 in a `KTransportRow`, the compact `NowPlayingControls`). Closing: ⌄, Back, a pull down on the header or footer, or a pull down past the top of the
-  lyrics (overscroll only; scrolling the lyrics never closes it); past 100 dp the screen closes, less springs back (`KSpring.gentle`).
-  **One close path**: `closeLyricsScreen(route, {animated})` (route still active and not already closing; pops when it is the top route and
-  animated, else `removeRoute`, so it never pops another route). It is used by the screen's own ways out, by its "no track" listener, and by
-  `MobilePlayerPanel._closeOwnedRoutes` closes it (not animated) before the panel collapses or leaves stage 1. The panel keeps the route it opened (`_openLyrics`) and passes `onOpenLyrics` to `MobileNowPlaying`.
+  Shuffle 20 · Previous 24 · Play 56 (icon 32) · Next 24 · Repeat 20 in a `KTransportRow`, the compact `NowPlayingControls`).
+  Close with ⌄, Back, Esc or a downward pull on the header, footer or past the top of the lyrics.
+  A fling of at least 500 dp/s takes priority in either direction (down closes, up returns). Otherwise a pull of at least
+  100 dp closes the page. Shorter pulls and cancellations spring back.
+  The route pops itself on a committed pull. `closeLyricsScreen(route, {animated})` handles explicit dismissal and loss of the
+  current track. It skips inactive or closing routes, pops the top route when animated and otherwise removes that specific route.
+  `MobilePlayerPanel` keeps the route it opened and removes it without animation before collapsing or leaving stage 1.
 - The cover box is `kanaru_ui` `NowPlayingCoverBox` (`min(420, width - 64)`, radius 20); the page gives it the full
   width and pads the other rows.
 - `CoverSwiper` is a plain widget (entry id, has previous/next, callbacks): left = next, right = previous; 25 % of the
