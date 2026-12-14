@@ -235,9 +235,9 @@ final Setting<bool> ownVolumeSetting = Setting<bool>(
   encode: (v) => v,
 );
 
-/// Settings key `playback.speed`, default 1: the one speed of every song. A
-/// stored number is snapped to the grid and range of [PlaybackSpeed]; a
-/// non-finite one reads as 1.
+/// General speed for songs without their own speed. Defaults to 1. Stored
+/// numbers snap to the grid and range of [PlaybackSpeed]. A non-finite
+/// number reads as 1.
 final Setting<double> speedSetting = Setting<double>(
   'playback.speed',
   PlaybackSpeed.normal,

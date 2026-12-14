@@ -203,6 +203,7 @@ class FakeAudioEngine implements AudioEngine {
   /// Every `setSpeed` call, in order. Kept apart from [commands] so the
   /// lists that prove the engine calls of a plain play stay as they were.
   final List<double> speeds = [];
+  final List<double?> followingSpeeds = [];
   double? heardSpeed;
   double? nextSpeed;
 
@@ -218,6 +219,7 @@ class FakeAudioEngine implements AudioEngine {
   @override
   Future<void> setSpeed(double speed, {double? next}) async {
     speeds.add(speed);
+    followingSpeeds.add(next);
     heardSpeed = speed;
     if (next != null) nextSpeed = next;
     await speedGate;

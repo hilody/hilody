@@ -388,12 +388,21 @@ void main() {
       expect(rows.single.ms, 720000);
     });
 
-    for (final speed in [0.5, 1.0, 2.0]) {
+    for (final (speed, own) in [
+      (0.5, false),
+      (1.0, false),
+      (2.0, false),
+      (2.0, true),
+    ]) {
       test('the listen kept after a stopped load counts song time at '
-          '$speed×', () async {
+          '$speed× (own: $own)', () async {
         await make(remote: 1);
-        await h.c.setSpeed(speed);
+        if (!own) await h.c.setSpeed(speed);
         await playingAt(Duration.zero);
+        if (own) {
+          await h.c.setSongSpeed(h.tracks.first, on: true);
+          await h.c.setSpeed(speed);
+        }
         // A tick every 4 s of clock, beyond the seek slack at 2×.
         Future<void> hear(int from, int to) async {
           for (var at = from + 4 * speed; at <= to; at += 4 * speed) {
@@ -413,6 +422,7 @@ void main() {
         await pump();
         h.engine.emit(EngineLoaded(h.loadedToken, _s200));
         await pump();
+        expect(h.engine.loads.last.speed, speed);
         await hear(40, 120);
         final rows = await listens();
         expect(rows, hasLength(1));

@@ -324,6 +324,20 @@ void main() {
     }
 
     // The ramp may last at most (song left / speed) - 1000 ms of clock time.
+    test('an own 2x speed leaves no fade with 2040 ms of song left', () async {
+      await make(outMs: 1000);
+      await open();
+      await h.c.setSongSpeed(h.tracks.first, on: true);
+      await h.c.setSpeed(2);
+      h.engine.tickPosition(_length - const Duration(milliseconds: 2040));
+      await h.settle();
+      h.engine.commands.clear();
+      await h.c.pause();
+      await h.settle();
+      expect(stored(), 1);
+      expect(h.engine.commands, ['pause']);
+    });
+
     test('1x: 1400 ms of song leave 400 ms', () async {
       await nearEnd(1, const Duration(milliseconds: 1400));
       await ramp(200);
@@ -414,6 +428,23 @@ void main() {
         expect(rows.single, inInclusiveRange(100000, 116000));
       });
     }
+
+    test(
+      'an own speed counts song time independently of the setting',
+      () async {
+        await make();
+        await open();
+        await h.c.setSongSpeed(h.tracks.first, on: true);
+        await h.c.setSpeed(2);
+        expect(stored(), 1);
+        h.engine.tickPosition(Duration.zero);
+        await hear(2, from: 0, to: 108);
+        await h.c.stop();
+        await h.settle();
+        await h.c.flushListens();
+        expect((await listened()).single, inInclusiveRange(100000, 116000));
+      },
+    );
 
     test('a change in the middle adds and loses nothing', () async {
       await make();

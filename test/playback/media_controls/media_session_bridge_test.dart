@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_object.dart';
+import 'package:kanaru/src/playback/data/db_song_speed_store.dart';
 import 'package:kanaru/src/media/domain/cover_files.dart';
 import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/domain/remote_track_info.dart';
@@ -170,6 +173,76 @@ void main() {
       expect(controls.updates.last.$2.speed, 1.5);
       expect(h.engine.speeds.last, 1.5);
     });
+
+    test(
+      'MPRIS Rate writes only the own speed and advances with the item',
+      () async {
+        await make();
+        await h.play();
+        await settleAll();
+        await h.c.setSongSpeed(h.tracks.first, on: true);
+        final obj = MprisObject(
+          snapshot: () => (
+            item: controls.updates.last.$1,
+            state: controls.updates.last.$2,
+            position: controls.positions.last,
+          ),
+          post: controls.commandCtrl.add,
+          isActive: () => true,
+        );
+        final general = h.settings.read(speedSetting.key);
+        await obj.setProperty(
+          mprisPlayerInterface,
+          'Rate',
+          const DBusDouble(1.5),
+        );
+        await settleAll();
+        await h.c.flushPlayback();
+        expect(h.settings.read(speedSetting.key), general);
+        expect(await DbSongSpeedStore(h.db).loadAll(), {h.tracks.first: 1.5});
+        expect(controls.updates.last.$2.speed, 1.5);
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+        await settleAll();
+        h.engine.tickPosition(const Duration(seconds: 48));
+        await settleAll();
+        final next = h.engine.nexts.last!.token;
+        controls.updates.clear();
+        h.engine.emit(EngineAdvanced(next));
+        await settleAll();
+        expect(controls.updates, isNotEmpty);
+        for (final (item, state) in controls.updates) {
+          expect(item!.id, '${next.entryId}');
+          expect(state.speed, 1);
+          expect(state.position, Duration.zero);
+        }
+      },
+    );
+
+    test(
+      'a slow metadata lookup cannot publish the old item at a new speed',
+      () async {
+        await make();
+        await h.play();
+        await h.c.setSongSpeed(h.tracks.first, on: true);
+        await h.c.setSpeed(1.5);
+        await settleAll();
+        controls.updates.clear();
+        infoGate = Completer<void>();
+        await h.c.next();
+        await h.settle();
+        final pending = bridge.flush();
+        await h.c.next();
+        await h.settle();
+        infoGate!.complete();
+        await pending;
+        await settleAll();
+        expect(controls.updates, isNotEmpty);
+        for (final (item, state) in controls.updates) {
+          expect(item!.id, '${h.c.queueState.currentItem!.entryId}');
+          expect(state.speed, 1);
+        }
+      },
+    );
 
     test('a speed that did not change publishes nothing', () async {
       await make();

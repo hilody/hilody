@@ -303,6 +303,8 @@ void main() {
       'sleepPolicyChanged': () => h.c.sleepPolicyChanged(),
       'fadeOutForSleep': () => h.c.fadeOutForSleep(ten),
       'setSpeed': () => h.c.setSpeed(1.5),
+      'setSongSpeed': () =>
+          h.c.setSongSpeed(h.c.queueState.currentItem!.trackId, on: true),
       'changeSpeedBy': () => h.c.changeSpeedBy(2),
       // Nothing to do while playing without a hold: the fade is not needlessly
       // ended.

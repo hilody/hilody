@@ -89,7 +89,6 @@ void main() {
       tick: const Duration(milliseconds: 100),
       durationOf: (_) => const Duration(milliseconds: 200),
     );
-    addTearDown(e.dispose);
     final ticks = <Duration>[];
     e.position.listen(ticks.add);
     await e.load(media(1, speed: 2), play: true);
@@ -97,6 +96,7 @@ void main() {
     await e.setSpeed(2, next: 0.5);
     await tester.pump(const Duration(milliseconds: 200));
     expect(ticks, [const Duration(milliseconds: 50)]);
+    await e.dispose();
   });
 
   test('seek and stop', () async {

@@ -28,6 +28,7 @@ import '../domain/playback_speed.dart';
 import '../domain/playback_loading.dart';
 import '../domain/playback_views.dart';
 import '../domain/sleep_stop_policy.dart';
+import '../domain/song_speed_store.dart';
 import '../domain/queue_logic.dart' hide remove, move, undo, enqueue;
 import '../domain/queue_logic.dart' as q show remove, move, undo, enqueue;
 import '../../foundation/async/serial_chain.dart';
@@ -43,6 +44,7 @@ part 'player_controller_play_fade.dart';
 part 'player_controller_reconcile.dart';
 part 'player_controller_remote.dart';
 part 'player_controller_session.dart';
+part 'player_controller_speed.dart';
 part 'player_controller_stall.dart';
 part 'player_controller_sleep.dart';
 part 'player_controller_sleep_fade.dart';
@@ -76,6 +78,7 @@ class PlayerController implements PlaybackCommands {
     this._focusTimeout = const Duration(seconds: 2),
     this._remote = const NoRemotePlayback(),
     this._durations = const NoRemoteDurationStore(),
+    this._songSpeeds = const NoSongSpeedStore(),
 
     /// Asked before a play replaces the queue; null = every play goes through.
     this._startGuard,
@@ -107,6 +110,7 @@ class PlayerController implements PlaybackCommands {
        _homeZone = Zone.current,
        _saver = PositionSaver(_settings) {
     _chain = SerialChain(onDrain: _reconcileIfDirty);
+    _subs.add(_settings.changes.listen(_onSpeedSetting));
     // The saved session comes back as the first task: commands made while it
     // runs apply to the restored state.
     unawaited(
@@ -370,9 +374,13 @@ class PlayerController implements PlaybackCommands {
   /// The user's own-volume setting; only counts where [_systemVolume].
   bool _ownVolume = false;
 
-  /// The one playback speed, 0.5..2, snapped. Sent to the engine as soon as
-  /// it exists, so the first sound is already at this speed.
+  /// General speed and the exceptions restored alongside the queue.
   double _speed = PlaybackSpeed.normal;
+  final SongSpeedStore _songSpeeds;
+  final _ownSpeeds = <TrackId, double>{};
+  final _pendingSpeeds = <TrackId, double?>{};
+  Future<void>? _writingSpeeds;
+  TrackId? _handedTrack;
 
   /// What is loaded, with the latest value for a late listener.
   Stream<NowPlaying> get nowPlaying => _now.stream;
@@ -551,11 +559,11 @@ class PlayerController implements PlaybackCommands {
   /// Completes when the queued commands and the reconcile after them are done.
   Future<void> settled() => _chain.whenIdle();
 
-  /// Writes the session (position, current entry, context) and the open
-  /// listen, for the exit and background flushes. It reads the saver's last
-  /// snapshot and the recorder's own queue, never the command chain, so a
-  /// command stuck on the engine cannot hold it up. Does not flush the
-  /// settings store itself.
+  /// Writes the session (position, current entry, context), pending song
+  /// speeds and the open listen for the exit and background flushes. Uses
+  /// the saver's last snapshot and each writer's own queue, so a command
+  /// stuck on the engine cannot hold it up. Does not flush the settings
+  /// store itself.
   Future<void> flushPlayback({bool listens = true}) async {
     final saved = _saver.snapshot();
     if (saved != null) {
@@ -585,6 +593,7 @@ class PlayerController implements PlaybackCommands {
       }
     }
     if (listens) await _listens.flush();
+    await _writingSpeeds;
   }
 
   /// Writes the open listen and waits for the recorder's own queue.
@@ -633,7 +642,9 @@ class PlayerController implements PlaybackCommands {
       TransportView(
         intent: _intent,
         volume: _volume,
-        speed: _speed,
+        speed: _activeSpeed,
+        generalSpeed: _speed,
+        ownSpeed: _ownSpeeds.containsKey(cur?.trackId),
         silenceHeld: _silenceHold != null,
       ),
     );
@@ -1034,10 +1045,11 @@ class PlayerController implements PlaybackCommands {
     await _sendVolume();
   }, reconcile: false);
 
-  /// Sets the speed (0.5..2, snapped to 0.05; not finite = 1). Runs in the
-  /// command chain without a reconcile, and leaves a sleep fade alone.
-  Future<void> setSpeed(double speed) => _cmd(
-    () => _applySpeed(PlaybackSpeed.snap(speed)),
+  /// Sets the active speed (0.5..2, snapped to 0.05, non-finite becomes 1).
+  /// When [forEntry] is given it must still be current when the command runs.
+  /// Leaves a running sleep fade alone.
+  Future<void> setSpeed(double speed, {int? forEntry}) => _cmd(
+    () => _applySpeed(PlaybackSpeed.snap(speed), forEntry: forEntry),
     reconcile: false,
     keepsSleepFade: true,
   );
@@ -1045,21 +1057,18 @@ class PlayerController implements PlaybackCommands {
   /// Moves the speed by [steps] of 0.05. The step is counted from the speed
   /// the command finds when it runs, so quick key repeats lose none.
   Future<void> changeSpeedBy(int steps) => _cmd(
-    () => _applySpeed(PlaybackSpeed.stepped(_speed, steps)),
+    () => _applySpeed(PlaybackSpeed.stepped(_activeSpeed, steps)),
     reconcile: false,
     keepsSleepFade: true,
   );
 
-  Future<void> _applySpeed(double speed) async {
-    _speed = speed;
-    _writeSetting(speedSetting, speed);
-    try {
-      await _engine?.setSpeed(speed);
-    } on Object catch (e, st) {
-      // The wanted speed stays; the engine gets it again on the next change.
-      _log.warning('speed failed: ${e.runtimeType}', null, st);
-    }
-  }
+  /// Keeps the speed currently heard for [track], or returns it to the
+  /// general speed. A late switch for a different song has no effect.
+  Future<void> setSongSpeed(TrackId track, {required bool on}) => _cmd(
+    () => _toggleSongSpeed(track, on),
+    reconcile: false,
+    keepsSleepFade: true,
+  );
 
   /// Sets the base repeat mode. Also ends a counted repeat, even when the mode
   /// is the one already set.

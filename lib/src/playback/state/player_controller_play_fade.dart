@@ -154,10 +154,10 @@ extension _PlayFadeOps on PlayerController {
         .round();
     final total = _duration;
     if (total != null && total > Duration.zero) {
-      // The song's time left runs out [_speed] times faster than the clock;
+      // The song's time left runs out [_activeSpeed] times faster than the clock;
       // the lead is clock time.
       final leftMs =
-          ((total - _position).inMilliseconds / _speed).floor() -
+          ((total - _position).inMilliseconds / _activeSpeed).floor() -
           _mpvAdvanceLead.inMilliseconds;
       if (leftMs < lengthMs) lengthMs = leftMs;
     }

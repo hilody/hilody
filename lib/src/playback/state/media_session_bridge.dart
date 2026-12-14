@@ -209,8 +209,15 @@ class MediaSessionBridge implements PlaybackFocus {
   Future<void> _publish() async {
     final controller = _controller;
     if (controller == null) return;
+    final entry = _now.entryId;
     final item = await _currentItem();
     if (_disposed) return;
+    // A slow metadata read can span an advance. Never pair the previous
+    // item with the new entry's speed or position.
+    if (_now.entryId != entry) {
+      _again = true;
+      return;
+    }
     final state = _currentState(controller, item);
     if (!_controlsStarted &&
         ((startOnRestore && item != null) || _everPlayed)) {
@@ -313,11 +320,8 @@ class MediaSessionBridge implements PlaybackFocus {
       } on Object catch (e) {
         _log.warning('track facts for the media controls: $e');
       }
-      // The entry changed while the lookup ran: the next flush redoes it.
-      if (_now.entryId != entry) {
-        _again = true;
-        return _lastItem;
-      }
+      // _publish retries with the new entry.
+      if (_now.entryId != entry) return null;
       _baseItem = _buildItem(entry, info);
       final remote = info?.remote;
       final key = info?.coverKey;

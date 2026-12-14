@@ -5,6 +5,7 @@ import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/domain/now_playing.dart';
+import 'package:kanaru/src/playback/data/db_song_speed_store.dart';
 import 'package:kanaru/src/playback/domain/replaced_queue.dart';
 import 'package:kanaru/src/playback/state/listen_recorder_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
@@ -77,6 +78,21 @@ void main() {
       expect(c.read(isCurrentTrackProvider(tracks[1])), isTrue);
       expect(c.read(hasCurrentTrackProvider), isTrue);
       expect(c.read(isPlayingProvider), isTrue);
+    },
+  );
+
+  test(
+    'the player provider restores and writes the song speed table',
+    () async {
+      final speeds = DbSongSpeedStore(db);
+      await speeds.set(tracks.first, 1.25);
+      final player = c.read(playerControllerProvider);
+      await player.playTracks(tracks, context: ctx);
+      await player.settled();
+      expect((await player.transport.first).speed, 1.25);
+      await player.setSpeed(0.75);
+      await player.flushPlayback();
+      expect(await speeds.loadAll(), {tracks.first: 0.75});
     },
   );
 

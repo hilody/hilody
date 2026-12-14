@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:logging/logging.dart';
 
+import '../support/controller_harness.dart';
 import '../support/manual_open_clock.dart';
 
 /// A small scripted mpv: loadfile / append / stop / remove, properties set
@@ -269,6 +270,29 @@ void main() {
       expect(mpv.props['speed'], '1.5');
     },
   );
+
+  test('promotion repairs a failed speed pin in the mpv console', () async {
+    final h = await Harness.create(playbackEngine: engine);
+    addTearDown(h.close);
+    await h.play(start: 1);
+    await h.settle();
+    await h.c.setSongSpeed(h.tracks[1], on: true);
+    await h.c.setSpeed(1.75);
+    await h.c.previous();
+    await h.settle();
+    mpv.props['speed'] = '1.0';
+    mpv.props['path'] = mpv.loads.last[1];
+    mpv.failSetOnce.add(fileSpeed);
+    expect(await engine.runLoadHookForTest(), HookOutcome.local);
+    expect(mpv.failSetOnce, isEmpty);
+    expect(mpv.props['speed'], '1.0');
+    mpv.playingPos = 1;
+    await engine.poll();
+    await h.settle();
+    expect(h.c.queueState.current, 1);
+    expect(mpv.props['speed'], '1.75');
+    expect(events.whereType<EngineFailed>(), isEmpty);
+  });
 
   test('a failed speed write never refuses a pinned remote', () async {
     await engine.load(_remote(1, _a), play: true);

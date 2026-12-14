@@ -29,6 +29,8 @@ final replayGainPreventClippingProvider = settingNotifierProvider(
   replayGainPreventClippingSetting,
 );
 
+/// General speed for songs without their own. Use activeSpeedProvider for
+/// the current song.
 final speedProvider = settingNotifierProvider(speedSetting);
 final fadeInMsProvider = settingNotifierProvider(fadeInMsSetting);
 final fadeOutMsProvider = settingNotifierProvider(fadeOutMsSetting);
