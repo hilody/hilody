@@ -14,9 +14,11 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/screens/home/ui/see_all/home_memories_page.dart';
+import 'package:kanaru/src/screens/home/ui/see_all/home_song_list_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../library/ui/support/ticker_cover.dart';
 import '../../../library/home/state/fake_home_store.dart';
 import '../../../support/blocked_source_support.dart';
 import '../../../support/fake_playback_commands.dart';
@@ -33,6 +35,7 @@ class _Host {
 Future<_Host> _pump(
   WidgetTester tester,
   FakeHomeStore store, {
+  Widget Function(Widget)? wrap,
   double width = 400,
   double height = 800,
 }) async {
@@ -63,7 +66,9 @@ Future<_Host> _pump(
               ...GlobalMaterialLocalizations.delegates,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const HomeMemoriesPage(),
+            home:
+                wrap?.call(const HomeMemoriesPage()) ??
+                const HomeMemoriesPage(),
           );
         },
       ),
@@ -92,6 +97,26 @@ void main() {
 
   setUp(() => store = FakeHomeStore());
   tearDown(() => store.close());
+
+  testWidgets('covering HomeSongListPage skips row builds', (t) async {
+    final cover = TickerCover();
+    store.memories = FakeHomeStore.ids(1, 7);
+    final h = await _pump(t, store, wrap: cover.wrap);
+
+    final ids = h.container.read(activeTrackListProvider);
+    expect(ids, isNotEmpty);
+    await expectNoRowBuilds(
+      t,
+      row: SongTile,
+      host: HomeSongListPage,
+      change: () => cover.value = false,
+    );
+    expect(h.container.read(activeTrackListProvider), isNull);
+    cover.value = true;
+    await t.pump();
+    expect(h.container.read(activeTrackListProvider), same(ids));
+    await _end(t, h);
+  });
 
   testWidgets('1 row: the count says 1 song and the row plays', (tester) async {
     store.memories = FakeHomeStore.ids(7, 1);

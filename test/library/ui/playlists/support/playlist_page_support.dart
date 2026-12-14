@@ -44,6 +44,7 @@ Future<PlaylistUiHarness> pumpPlaylistPage(
   double height = 800,
   double textScale = 1,
   double? pageWidth,
+  Widget Function(Widget)? wrap,
   FakePlaybackCommands? playback,
   List<Override> overrides = const [],
 }) async {
@@ -52,7 +53,8 @@ Future<PlaylistUiHarness> pumpPlaylistPage(
     width: width,
     textScale: textScale,
     pageBuilder: (_, uid) {
-      final page = Scaffold(body: PlaylistPage(uid: uid));
+      final body = PlaylistPage(uid: uid);
+      final page = Scaffold(body: wrap?.call(body) ?? body);
       return pageWidth == null
           ? page
           : Align(

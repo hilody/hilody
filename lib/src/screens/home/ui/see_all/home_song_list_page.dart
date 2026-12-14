@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/home/home_see_all_list.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../../library/ui/browse/page_ticker_listener.dart';
 import '../../../../library/ui/browse/play_actions.dart';
 import '../../../../library/ui/browse/play_shuffle_buttons.dart';
 import '../../../../library/ui/detail/detail_header.dart';
@@ -49,8 +50,13 @@ class HomeSongListPage extends ConsumerStatefulWidget {
   ConsumerState<HomeSongListPage> createState() => _HomeSongListPageState();
 }
 
-class _HomeSongListPageState extends ConsumerState<HomeSongListPage> {
+class _HomeSongListPageState extends ConsumerState<HomeSongListPage>
+    with PageTickerListener<HomeSongListPage> {
   late final SelectAllClaim _claim;
+  late List<TrackId> _ids;
+
+  @override
+  void syncPageActivity() => _claim.sync(pageOnTop, _ids, () => mounted);
 
   @override
   void initState() {
@@ -68,12 +74,8 @@ class _HomeSongListPageState extends ConsumerState<HomeSongListPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(widget.provider);
     final list = ref.read(widget.provider.notifier);
-    _claim.sync(
-      (ModalRoute.isCurrentOf(context) ?? true) &&
-          TickerMode.valuesOf(context).enabled,
-      state.ready ? state.keys : const [],
-      () => mounted,
-    );
+    _ids = state.ready ? state.keys : const [];
+    syncPageActivity();
     final playContext = PlayContext(
       PlayContextKind.home,
       ref: widget.shelfId,
