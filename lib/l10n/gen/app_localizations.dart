@@ -5860,6 +5860,48 @@ abstract class AppLocalizations {
   /// **'1 second'**
   String get settingsPlaybackFadeSecond;
 
+  /// No description provided for @settingsPlaybackPauseAtSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause when volume reaches 0'**
+  String get settingsPlaybackPauseAtSilence;
+
+  /// No description provided for @settingsPlaybackPauseAtSilenceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Also when muted.'**
+  String get settingsPlaybackPauseAtSilenceDesc;
+
+  /// No description provided for @settingsPlaybackResumeAfterSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume when volume increases'**
+  String get settingsPlaybackResumeAfterSilence;
+
+  /// No description provided for @settingsPlaybackResumeAfterSilenceNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get settingsPlaybackResumeAfterSilenceNever;
+
+  /// No description provided for @settingsPlaybackResumeAfterSilenceAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get settingsPlaybackResumeAfterSilenceAlways;
+
+  /// No description provided for @settingsPlaybackResumeAfterSilenceMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 minute} other{{n} minutes}}'**
+  String settingsPlaybackResumeAfterSilenceMinutes(int n);
+
+  /// No description provided for @settingsPlaybackResumeAfterSilenceHour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour'**
+  String get settingsPlaybackResumeAfterSilenceHour;
+
   /// No description provided for @settingsPlaybackCrossfade.
   ///
   /// In en, this message translates to:
