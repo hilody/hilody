@@ -4,6 +4,39 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 void main() {
   const d = KPanelFeel.commitDistance, v = KPanelFeel.commitFling;
+  testWidgets('route simulations scale velocity and stop on first arrival', (
+    t,
+  ) async {
+    final animation = AnimationController(vsync: t);
+    addTearDown(animation.dispose);
+    const height = 800.0;
+    final controller = KPullController(
+      animation: animation,
+      dpPerStep: (index) {
+        expect(index, 0);
+        return height;
+      },
+    );
+    for (final target in [0.0, 1.0]) {
+      animation.value = target;
+      final arrived = controller.simulationTo(target, dpPerSecond: v);
+      expect(arrived.isDone(0), isTrue);
+      expect(arrived.x(0), target);
+
+      animation.value = .5;
+      final speed = target == 0 ? -v : v;
+      final motion = controller.simulationTo(target, dpPerSecond: speed);
+      expect(motion.dx(0), closeTo(speed / height, 1e-6));
+      expect(motion.isDone(0), isFalse);
+      for (var ms = 0; ms <= 500; ms++) {
+        final seconds = ms / 1000;
+        final value = motion.x(seconds);
+        expect(value, inInclusiveRange(0, 1));
+        if (motion.isDone(seconds)) expect(value, target);
+      }
+      expect(motion.isDone(.5), isTrue);
+    }
+  });
   test('a flick beats distance and both respect the range', () {
     for (final sign in [-1, 1]) {
       int snap(double x, double speed, {int origin = 1}) =>

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/physics.dart';
 
@@ -65,6 +67,21 @@ class KPullController {
     animation.stop();
   }
 
+  /// The same bounded spring as [settle], for transitions driven by a route.
+  Simulation simulationTo(double target, {double dpPerSecond = 0}) =>
+      _simulationTo(target, dpPerSecond, KPanelFeel.openClose);
+
+  _Arrival _simulationTo(
+    double target,
+    double dpPerSecond,
+    SpringDescription spring,
+  ) {
+    final start = value;
+    final index = start < target ? start.floor() : start.ceil() - 1;
+    final scale = _step(math.max(0, index));
+    return _Arrival(spring, start, target, dpPerSecond / scale, scale);
+  }
+
   Future<double?> settle(
     int target, {
     double dpPerSecond = 0,
@@ -77,13 +94,10 @@ class KPullController {
       animation.value = target.toDouble();
       return 0;
     }
-    final scale = _step(start < target ? start.floor() : start.ceil() - 1);
-    final simulation = _Arrival(
-      spring ?? KPanelFeel.openClose,
-      start,
+    final simulation = _simulationTo(
       target.toDouble(),
-      dpPerSecond / scale,
-      scale,
+      dpPerSecond,
+      spring ?? KPanelFeel.openClose,
     );
     try {
       await animation.animateWith(simulation).orCancel;

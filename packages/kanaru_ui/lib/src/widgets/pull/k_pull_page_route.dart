@@ -1,0 +1,314 @@
+import 'dart:math' as math;
+import 'dart:ui' show FlutterView;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/widgets.dart';
+
+import '../../tokens/k_motion.dart';
+import '../../tokens/k_panel_feel.dart';
+import 'k_pull_area.dart';
+import 'k_pull_controller.dart';
+
+/// A page that slides up and can be pulled down from areas chosen by its content.
+/// At [boxFromWidth] and above it instead fades and leaves the route below visible.
+class KPullPageRoute<T> extends PopupRoute<T> {
+  KPullPageRoute({
+    this._builder,
+    this.boxFromWidth,
+    this._barrierLabel,
+    super.settings,
+  });
+
+  final double? boxFromWidth;
+  final WidgetBuilder? _builder;
+  final String? _barrierLabel;
+
+  /// Override instead of supplying a builder when the content needs this route.
+  @protected
+  Widget buildContent(BuildContext context) => _builder!(context);
+
+  /// Starts a pull only on a current page with another route under it.
+  static KPullDrag startPullOf(BuildContext context) {
+    final route = ModalRoute.of(context);
+    return route is KPullPageRoute ? route._startPull() : KPullDrag.dead;
+  }
+
+  /// The nearest modal route's drag state, or null outside a pull-down route.
+  static ValueListenable<bool>? pullingOf(BuildContext context) {
+    final route = ModalRoute.of(context);
+    return route is KPullPageRoute ? route.pulling : null;
+  }
+
+  ValueListenable<bool> get pulling => _pulling;
+  final _pulling = ValueNotifier(false);
+  final _moving = ValueNotifier(false);
+  late final KPullController _pull;
+  late final FlutterView _view;
+  late final _metrics = _MetricsObserver(_didChangeMetrics);
+  late Size _lastSize;
+  int? _pointer;
+  KPullDrag? _drag;
+  bool _popped = false;
+  double _popDpPerSecond = 0;
+
+  Size get _windowSize => _view.physicalSize / _view.devicePixelRatio;
+  bool get _isPage => boxFromWidth == null || _windowSize.width < boxFromWidth!;
+  bool get _reducedMotion =>
+      MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false;
+
+  @override
+  bool get opaque => _isPage && !_pull.dragging;
+  @override
+  bool get barrierDismissible => false;
+  @override
+  Color? get barrierColor => null;
+  @override
+  String? get barrierLabel => _barrierLabel;
+  @override
+  Duration get transitionDuration =>
+      _reducedMotion ? Duration.zero : KMotion.dialogIn;
+  @override
+  bool canTransitionTo(TransitionRoute<dynamic> nextRoute) => false;
+  @override
+  bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
+
+  @override
+  AnimationController createAnimationController() {
+    // The overlay asks for opacity during install, before buildPage.
+    _view = View.of(navigator!.context);
+    _lastSize = _windowSize;
+    final animation = super.createAnimationController();
+    _pull = KPullController(
+      animation: animation,
+      dpPerStep: (_) => math.max(1.0, _windowSize.height),
+    );
+    return animation;
+  }
+
+  @override
+  Simulation? createSimulation({required bool forward}) =>
+      !_isPage || _reducedMotion
+      ? null
+      : _pull.simulationTo(
+          forward ? 1 : 0,
+          dpPerSecond: forward ? 0 : _popDpPerSecond,
+        );
+
+  @override
+  void install() {
+    super.install();
+    WidgetsBinding.instance.addObserver(_metrics);
+    animation!.addStatusListener(_statusChanged);
+  }
+
+  void _statusChanged(AnimationStatus status) => _syncOpaque();
+
+  // A finger at the top can reverse direction again. Keep the layer below
+  // awake until release, even when the animation has already completed.
+  void _syncOpaque() {
+    final complete = animation!.isCompleted;
+    overlayEntries.first.opaque = complete && opaque;
+    _moving.value = _isPage && (_pull.dragging || !complete);
+  }
+
+  KPullDrag _startPull() {
+    if (!_isPage || _popped || !isCurrent || isFirst || _pull.dragging) {
+      return KPullDrag.dead;
+    }
+    // A metrics change can cancel the pull before MediaQuery updates.
+    final animateCancel = !_reducedMotion;
+    // A caught opening page still snaps relative to the open end.
+    final drag = _pull.dragStart(
+      origin: 1,
+      limit: 1,
+      min: 0,
+      max: 1,
+      onRelease: _release,
+      onCancel: () => _springBack(animate: animateCancel),
+    );
+    _drag = drag;
+    _pulling.value = true;
+    _syncOpaque();
+    return drag;
+  }
+
+  void _release(int target, double speed) {
+    _pulling.value = false;
+    if (target == 0 && isCurrent && !_popped) {
+      _popDpPerSecond = speed;
+      try {
+        navigator!.pop();
+      } finally {
+        _popDpPerSecond = 0;
+      }
+      // A page delegate or local history entry may have refused the pop.
+      _springBack();
+    } else {
+      _springBack(speed: speed);
+    }
+  }
+
+  void _springBack({double speed = 0, bool? animate}) {
+    _pulling.value = false;
+    if (_popped || !isActive) return;
+    _pull.settle(1, dpPerSecond: speed, animate: animate ?? !_reducedMotion);
+    _syncOpaque();
+  }
+
+  void _interrupt() {
+    _pull.interrupt();
+    _pulling.value = false;
+    _moving.value = false;
+  }
+
+  void _syncDurations() {
+    controller!
+      ..duration = transitionDuration
+      ..reverseDuration = reverseTransitionDuration;
+  }
+
+  @override
+  TickerFuture didPush() {
+    _syncDurations();
+    return super.didPush();
+  }
+
+  @override
+  bool didPop(T? result) {
+    // LocalHistoryRoute consumes this pop without starting a transition.
+    if (willHandlePopInternally) return super.didPop(result);
+    _popped = true;
+    _interrupt();
+    _syncDurations();
+    return super.didPop(result);
+  }
+
+  @override
+  void didComplete(T? result) {
+    // removeRoute skips didPop and has no reverse transition.
+    if (!_popped && controller != null) {
+      _popped = true;
+      _interrupt();
+      controller!.value = 0;
+    }
+    super.didComplete(result);
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    if (nextRoute != null) _drag?.cancel();
+  }
+
+  void _didChangeMetrics() {
+    final previous = _lastSize;
+    _lastSize = _windowSize;
+    if (previous == _lastSize) return;
+    final threshold = boxFromWidth;
+    if (threshold == null || (previous.width < threshold) == _isPage) {
+      _drag?.cancel();
+      return;
+    }
+    // Reveal the background before the first frame that can paint a box.
+    overlayEntries.first.opaque = false;
+    _interrupt();
+    controller!.value = !_popped && isActive ? 1 : 0;
+    changedInternalState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (isActive && !_popped) _syncOpaque();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(_metrics);
+    animation!.removeStatusListener(_statusChanged);
+    _pull.dispose();
+    _pulling.dispose();
+    _moving.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return Listener(
+      onPointerDown: (event) => _pointer ??= event.pointer,
+      onPointerUp: (event) {
+        if (_pointer == event.pointer) _pointer = null;
+      },
+      onPointerCancel: (event) {
+        if (_pointer != event.pointer) return;
+        _pointer = null;
+        _drag?.cancel();
+      },
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _moving,
+        child: buildContent(context),
+        builder: (_, moving, content) => Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(ignoring: moving, child: content),
+            if (moving)
+              Positioned.fill(
+                child: KPullArea(
+                  onStart: _startPull,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final page = _isPage;
+    final value = animation.value;
+    final dy = page ? (1 - value) * _windowSize.height : 0.0;
+    final radius = math.min(dy, KPanelFeel.pageCornerMax);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (page && value < 1)
+          ColoredBox(
+            color: const Color(0xFF000000)
+                .withValues(alpha: KPanelFeel.pageDimMax * value),
+          )
+        else
+          const SizedBox.shrink(),
+        FadeTransition(
+          opacity: page
+              ? kAlwaysCompleteAnimation
+              : animation.drive(CurveTween(curve: KMotion.dialogCurve)),
+          child: Transform.translate(
+            offset: Offset(0, dy),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+              clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
+              child: child,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// TransitionRoute and WidgetsBindingObserver have incompatible back gestures.
+class _MetricsObserver with WidgetsBindingObserver {
+  _MetricsObserver(this.onChange);
+  final VoidCallback onChange;
+
+  @override
+  void didChangeMetrics() => onChange();
+}

@@ -33,6 +33,12 @@ abstract final class KPanelFeel {
   /// A settle has arrived within this many dp of its target.
   static const double arriveTolerance = 1;
 
+  /// Maximum black dim behind a moving page. Starting value to tune on the phone.
+  static const double pageDimMax = 0.25;
+
+  /// Matches KRadius.xl on the app's sheets.
+  static const double pageCornerMax = 28;
+
   /// Panel value where the Now Playing seek bar begins fading in (0.75..1). Starting value to tune on the phone.
   static const double seekFadeInStart = 0.75;
 
