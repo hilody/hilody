@@ -123,14 +123,6 @@ abstract final class KMotion {
   /// Curve of [waveformGrow] (easeInOutQuart, as the mockup).
   static const Curve waveformGrowCurve = Curves.easeInOutQuart;
 
-  /// The AI chat page sliding up on mobile (and back down).
-  static const Duration chatPageSlide = Duration(milliseconds: 420);
-
-  /// Curve of [chatPageSlide]: the "gentle" feel of [KSpring.gentle] (a
-  /// critically damped spring, no overshoot) as a fixed-duration curve, since
-  /// a route transition needs a duration.
-  static const Curve chatPageSlideCurve = Curves.easeOutCubic;
-
   /// Curve of a slide between sibling tabs or pages (04a: ease): the tab
   /// underline and the pager's page animation share it.
   static const Curve slide = Curves.ease;
