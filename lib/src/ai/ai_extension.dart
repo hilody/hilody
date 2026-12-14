@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../extension/kanaru_extension.dart';
 import '../extension/state/extension_registry.dart';
@@ -25,42 +24,11 @@ class AiExtension implements KanaruExtension {
       ..addRoute(
         GoRoute(
           path: chatPath,
-          pageBuilder: (context, state) {
-            // Reduced motion: the page appears at once.
-            final instant =
-                MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-            return CustomTransitionPage<void>(
-              key: state.pageKey,
-              child: const ChatPageMobile(),
-              transitionDuration: instant
-                  ? Duration.zero
-                  : KMotion.chatPageSlide,
-              reverseTransitionDuration: instant
-                  ? Duration.zero
-                  : KMotion.chatPageSlide,
-              transitionsBuilder: chatPageTransition,
-            );
-          },
+          pageBuilder: (context, state) => KPullPage<void>(
+            key: state.pageKey,
+            child: const ChatPageMobile(),
+          ),
         ),
       );
   }
-}
-
-/// Slides the chat page up from the bottom edge and back down.
-Widget chatPageTransition(
-  BuildContext context,
-  Animation<double> animation,
-  Animation<double> secondaryAnimation,
-  Widget child,
-) {
-  return SlideTransition(
-    position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
-      CurvedAnimation(
-        parent: animation,
-        curve: KMotion.chatPageSlideCurve,
-        reverseCurve: KMotion.chatPageSlideCurve.flipped,
-      ),
-    ),
-    child: child,
-  );
 }

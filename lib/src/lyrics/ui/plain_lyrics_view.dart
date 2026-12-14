@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +89,10 @@ class PlainLyricsView extends ConsumerWidget {
               behavior: ScrollConfiguration.of(context)
                   .copyWith(scrollbars: false),
               child: ListView.builder(
+                // Hand the first move to the page even in a single-update drag.
+                dragStartBehavior: KPullScope.maybeOf(context) != null
+                    ? DragStartBehavior.down
+                    : DragStartBehavior.start,
                 padding: EdgeInsets.fromLTRB(
                   sidePadding,
                   0,

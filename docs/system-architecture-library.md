@@ -1332,9 +1332,9 @@ what the menu showed.
 - `open_song_info.dart`: `openSongInfo(context, info, {origin, playlistGroup,
   favoriteRow})` (a swipe right on a `SongTile`, with the tile's own menu
   parameters) and `showSongInfo(..., menuBelow, viaKeyboard)` (the menu's `›`).
-  Both push one `showKOverlayPage` route on the root navigator (full-screen page
-  under 600 dp, 620 box from there up, live on resize) and are guarded: while
-  the last opened route is active a second call opens nothing. Straight-open
+  Both use `showKOverlayPage` on the root navigator. Below 600 dp, close the full-screen page with ⌄ or pull down
+  on the header or past the top of the list. From 600 dp it fades in as a centred box up to 620 dp wide.
+  The same route switches layout on resize. While it is active a second call opens nothing. Straight-open
   headers have a ⋮ that opens the song menu over the info with the same
   parameters; with the menu below there is no ⋮ and closing returns to the
   menu. A link closes the route with `SongInfoResult.open(location)`; the
@@ -2126,7 +2126,7 @@ badge and veil alphas of `KCoverNumberBadge` / `KPlayingOverlay`.
 | `KMenuPage` extras | `groupTitles` (a heading above each group; an empty group loses its heading) and `onHeaderTap` / `headerHint` (the header becomes a button with a `›` that runs the callback and keeps the menu open; Alt+Enter on the menu runs it with `viaKeyboard` true) |
 | `KMenuRow.on` | Live toggle row: `on` (a `ValueListenable<bool>`) picks `onTitle` / `onIcon`; pressing runs `onTap` and keeps the menu open (the song menu's heart row) |
 | `KTextLink` | The one link look of the app: `onSurface` text with a 1 px underline (hover 2 px, pressed 50 %), keyboard focus ring, touch area at least 48 dp (40 on desktop) without growing the row; `KTextLinkOverflow.wrap` for info values, `ellipsis` for hero lines |
-| `showKOverlayPage`, `KOverlayPageScope` | One route on the root navigator that is a full-screen page under 600 dp and a centred box (620, at most 85 % of the height) from there up, switching live on resize; Back, Esc, ← / ✕ and the barrier close one layer. `KOverlayPageScope` tells its content which it is |
+| `showKOverlayPage`, `KOverlayPageScope` | One `KPullPageRoute` switches on resize between a full-screen page below 600 dp (⌄ or pull down) and a centred box from 600 dp (✕ or tap outside, up to 620 dp wide and 85 % of the height). Back and Esc close one layer in either layout. `KOverlayPageScope` tells content which layout is active. |
 | `KInfoGroup`, `KInfoRow` | A titled card of label + value rows (label column 112 / 148, stacked at 200 % text); the row decides copy (selectable and a hover button on desktop, long press elsewhere), the "soon", unknown and missing looks; links go in `valueWidget` |
 | `KInfoToggleButton` | Icon button that is an on / off switch with an optional count badge (the info page's eye) |
 | `KSelectionPanel` | Frame of the multi-select panel: `header`, optional expanded `body` clamped to 460 dp (`bodyHeight`), no state. Mobile: as wide as its parent, radius 20, elevation 3 (also in the queue sheet). `docked: true` (the mobile shell's dock): radius 24 on the shared `KFloatingBlock` look, no elevation. Desktop: 440 wide, centred, radius 22, shadow. The frame is only as high as its content, so a full-width slot does not take taps beside it |

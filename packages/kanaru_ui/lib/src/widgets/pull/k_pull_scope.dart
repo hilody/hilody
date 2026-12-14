@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
 import 'k_pull_controller.dart';
@@ -10,11 +11,13 @@ class KPullScope extends StatefulWidget {
     super.key,
     required this.onStart,
     this.pullAtEnd = false,
+    this.pulling,
     required this.child,
   });
 
   final KPullDrag Function() onStart;
   final bool pullAtEnd;
+  final ValueListenable<bool>? pulling;
   final Widget child;
 
   /// Nearest enclosing [KPullScopeState], without registering a dependency.
@@ -31,6 +34,7 @@ class KPullScopeState extends State<KPullScope> {
   double? _fingerY;
 
   bool get pullAtEnd => widget.pullAtEnd;
+  ValueListenable<bool>? get pulling => widget.pulling;
   KPullDrag start() => widget.onStart();
 
   /// Global y of the first active pointer when it went down, or null when no

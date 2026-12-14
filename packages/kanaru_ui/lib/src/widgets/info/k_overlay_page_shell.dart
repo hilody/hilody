@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_layout.dart';
+import '../pull/pull_widgets.dart';
 import 'k_overlay_page_frames.dart';
 import 'k_overlay_page_scope.dart';
 
@@ -18,7 +20,6 @@ class KOverlayPageShell extends StatefulWidget {
     required this.boxHeader,
     required this.maxWidth,
     required this.closeTooltip,
-    required this.backTooltip,
     required this.viaKeyboard,
   });
 
@@ -29,7 +30,6 @@ class KOverlayPageShell extends StatefulWidget {
   final WidgetBuilder? boxHeader;
   final double maxWidth;
   final String closeTooltip;
-  final String backTooltip;
   final bool viaKeyboard;
 
   @override
@@ -39,6 +39,8 @@ class KOverlayPageShell extends StatefulWidget {
 class _KOverlayPageShellState extends State<KOverlayPageShell> {
   /// Keeps the body's state when the shell switches between page and box.
   final GlobalKey _bodyKey = GlobalKey(debugLabel: 'KOverlayPage body');
+
+  final _scroll = KPullScrollController();
 
   // One node per kind: only one header is built at a time, but both exist in
   // the frame where the window crosses the breakpoint.
@@ -64,12 +66,38 @@ class _KOverlayPageShellState extends State<KOverlayPageShell> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     _pageHeader.dispose();
     _boxHeader.dispose();
     super.dispose();
   }
 
   void _close() => Navigator.of(context).maybePop();
+
+  Widget _page(BuildContext context, Widget body) {
+    KPullDrag onStart() => KPullPageRoute.startPullOf(context);
+    return KPullScope(
+      onStart: onStart,
+      pulling: KPullPageRoute.pullingOf(context),
+      child: KPullArea(
+        onStart: onStart,
+        devices: const {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.stylus,
+          PointerDeviceKind.invertedStylus,
+        },
+        child: KOverlayPageFrame(
+          headerNode: _pageHeader,
+          title: widget.title,
+          subtitle: widget.subtitle,
+          actions: widget.actions,
+          closeTooltip: widget.closeTooltip,
+          onClose: _close,
+          body: body,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,44 +116,44 @@ class _KOverlayPageShellState extends State<KOverlayPageShell> {
           namesRoute: true,
           explicitChildNodes: true,
           label: widget.title,
-          // One messenger and a see-through Scaffold for the whole route,
-          // for both kinds: snack bars draw above the page or the box.
-          child: ScaffoldMessenger(
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              body: FocusTraversalGroup(
-                child: LayoutBuilder(
-                  builder: (context, c) {
-                    final page = c.maxWidth < KBreakpoints.compactSheet;
-                    return KOverlayPageScope(
-                      kind: page ? KOverlayKind.page : KOverlayKind.box,
-                      child: page
-                          ? KOverlayPageFrame(
-                              headerNode: _pageHeader,
-                              title: widget.title,
-                              subtitle: widget.subtitle,
-                              actions: widget.actions,
-                              backTooltip: widget.backTooltip,
-                              onClose: _close,
-                              body: body,
-                            )
-                          : KOverlayBoxFrame(
-                              headerNode: _boxHeader,
-                              title: widget.title,
-                              subtitle: widget.subtitle,
-                              header: widget.boxHeader?.call(context),
-                              actions: widget.actions,
-                              closeTooltip: widget.closeTooltip,
-                              onClose: _close,
-                              maxWidth: widget.maxWidth,
-                              // 85 % of the window; under 760 high, all but 48.
-                              maxHeight: c.maxHeight < 760
-                                  ? c.maxHeight - 48
-                                  : c.maxHeight * 0.85,
-                              body: body,
-                            ),
-                    );
-                  },
+          onDismiss: _close,
+          // Keep the primary controller above the Scaffold for iOS status
+          // bar taps, and keep it across changes between page and box.
+          child: PrimaryScrollController(
+            controller: _scroll,
+            automaticallyInheritForPlatforms: const {
+              TargetPlatform.android,
+              TargetPlatform.iOS,
+            },
+            child: ScaffoldMessenger(
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: FocusTraversalGroup(
+                  child: LayoutBuilder(
+                    builder: (context, c) {
+                      final page = c.maxWidth < KBreakpoints.compactSheet;
+                      return KOverlayPageScope(
+                        kind: page ? KOverlayKind.page : KOverlayKind.box,
+                        child: page
+                            ? _page(context, body)
+                            : KOverlayBoxFrame(
+                                headerNode: _boxHeader,
+                                title: widget.title,
+                                subtitle: widget.subtitle,
+                                header: widget.boxHeader?.call(context),
+                                actions: widget.actions,
+                                closeTooltip: widget.closeTooltip,
+                                onClose: _close,
+                                maxWidth: widget.maxWidth,
+                                // 85 % of the window; under 760 high, all but 48.
+                                maxHeight: c.maxHeight < 760
+                                    ? c.maxHeight - 48
+                                    : c.maxHeight * 0.85,
+                                body: body,
+                              ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

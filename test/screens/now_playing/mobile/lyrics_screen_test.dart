@@ -1,8 +1,16 @@
+import 'dart:async';
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
+import 'package:kanaru/src/lyrics/ui/lyrics_line.dart';
+import 'package:kanaru/src/lyrics/ui/synced_lyrics_scroll.dart';
+import 'package:kanaru/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
@@ -31,6 +39,7 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_controls.da
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen_route.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 
@@ -43,6 +52,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../lyrics/ui/lyrics_ui_host.dart' show plainLyrics, syncedLyrics;
+import '../../../lyrics/ui/translation/translation_ui_host.dart';
 import '../../../playback/support/ui_host.dart';
 import '../../../support/icon_button_finders.dart';
 
@@ -83,22 +93,29 @@ final _songLyrics = NotifierProvider<_SongLyrics, TrackLyrics>(_SongLyrics.new);
 Future<UiHost> _openScreen(
   WidgetTester tester, {
   TrackLyrics lyrics = const LyricsNone(),
-  int line = 5,
+  int Function()? line,
+  bool followQueue = false,
+  bool translate = false,
+  Size size = const Size(390, 844),
   List<Override> extra = const [],
 }) async {
   final overrides = <Override>[
-    playingLyricsProvider.overrideWith(
-      (ref) => PlayingLyrics(
-        entryId: 1,
-        trackId: const TrackId(1),
-        lyrics: ref.watch(_songLyrics),
+    if (!followQueue)
+      playingLyricsProvider.overrideWith(
+        (ref) => PlayingLyrics(
+          entryId: 1,
+          trackId: const TrackId(1),
+          lyrics: ref.watch(_songLyrics),
+        ),
       ),
-    ),
-    playingLyricsLineProvider.overrideWithValue(line),
+    playingLyricsLineProvider.overrideWith((ref) => line?.call() ?? 5),
     trackLyricsProvider.overrideWith((ref, id) => ref.watch(_songLyrics)),
     // The modal of the translate button reads the translation of the song;
     // its engine is the app root's, not this host's.
-    trackTranslationProvider.overrideWith2((id) => _IdleTranslation(id)),
+    if (translate)
+      ...translationOverrides()
+    else
+      trackTranslationProvider.overrideWith2((id) => _IdleTranslation(id)),
     ...extra,
   ];
   final host = await pumpPlayerPanel(
@@ -106,7 +123,7 @@ Future<UiHost> _openScreen(
     shellBody: const Text('home'),
     overrides: overrides,
     rootRoutes: _routes,
-    size: const Size(390, 844),
+    size: size,
   );
   await openNowPlaying(tester);
   await tapLyrics(tester);
@@ -164,6 +181,8 @@ Future<void> _back(WidgetTester tester) async {
 }
 
 void main() {
+  group('pull-down page', _pullTests);
+
   testWidgets('header, lyrics and footer are there', (tester) async {
     await _openScreen(tester, lyrics: LyricsShown(syncedLyrics(40)));
     expect(find.byType(LyricsScreen), findsOneWidget);
@@ -711,4 +730,315 @@ void main() {
     await _loadDuration(tester, host);
     await checkPlayStrip(tester, host, within: find.byType(LyricsScreen));
   });
+}
+
+// Localize just the page. The player harness uses English Material delegates.
+class _VietnameseLyricsRoute extends LyricsScreenRoute {
+  @override
+  Widget buildContent(BuildContext context) => Localizations.override(
+    context: context,
+    locale: const Locale('vi'),
+    delegates: GlobalMaterialLocalizations.delegates,
+    child: super.buildContent(context),
+  );
+}
+
+final _screen = find.byType(LyricsScreen);
+final _lyricsList = find.descendant(
+  of: _screen,
+  matching: find.byType(Scrollable),
+);
+
+ScrollPosition _position(WidgetTester tester) =>
+    tester.state<ScrollableState>(_lyricsList).position;
+
+double _shift(WidgetTester tester) => tester.getTopLeft(_screen).dy;
+
+Future<TestGesture> _pullList(WidgetTester tester, double distance) async {
+  final gesture = await tester.startGesture(tester.getCenter(_lyricsList));
+  await gesture.moveBy(Offset(0, distance));
+  await tester.pump();
+  return gesture;
+}
+
+void _expectAnchor(WidgetTester tester, int index) {
+  final area = tester.getRect(find.byType(SyncedLyricsView));
+  final line = tester.getRect(
+    find.byWidgetPredicate((w) => w is LyricsLine && w.index == index),
+  );
+  expect(
+    line.top + lyricsAnchor * line.height,
+    closeTo(area.top + lyricsAnchor * area.height, 1),
+  );
+}
+
+void _pullTests() {
+  const short = KPanelFeel.commitDistance / 2;
+  const phone = Size(390, 844);
+
+  testWidgets(
+    'one drag scrolls 200 then pulls the page past the threshold',
+    (tester) async {
+      await _openScreen(tester, lyrics: LyricsShown(plainLyrics(80)));
+      final position = _position(tester);
+      position.jumpTo(200);
+      await tester.pump();
+      expect(position.pixels, 200);
+      const pull = KPanelFeel.commitDistance + 1;
+      final gesture = await _pullList(tester, 200 + pull);
+      expect(position.pixels, 0);
+      expect(_shift(tester), closeTo(pull, .01));
+      await gesture.up();
+      await _pumpFor(tester);
+      expect(_screen, findsNothing);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets('at 800 wide the empty body still pulls a full page', (
+    tester,
+  ) async {
+    const tablet = Size(800, 1000);
+    await _openScreen(tester, size: tablet);
+    expect(tester.getSize(_screen), tablet);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(LyricsBody)),
+    );
+    await gesture.moveBy(const Offset(0, short));
+    await tester.pump();
+    expect(_shift(tester), closeTo(short, .01));
+    await gesture.moveBy(const Offset(0, KPanelFeel.commitDistance));
+    await gesture.up();
+    await _pumpFor(tester);
+    expect(_screen, findsNothing);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+  });
+
+  testWidgets('Now Playing paints behind the tint halfway down', (
+    tester,
+  ) async {
+    await _openScreen(tester);
+    final boundary = find
+        .descendant(
+          of: find.byType(MobileNowPlaying, skipOffstage: false),
+          matching: find.byType(RepaintBoundary, skipOffstage: false),
+          skipOffstage: false,
+        )
+        .first;
+    bool painted() =>
+        tester.renderObject(boundary).debugLayer?.attached == true;
+    expect(painted(), isFalse);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('T0').first),
+    );
+    await gesture.moveBy(Offset(0, phone.height / 2));
+    await tester.pump();
+    final tint = find.descendant(
+      of: _screen,
+      matching: find.byType(CoverTintBackground),
+    );
+    expect(tester.getTopLeft(tint).dy, closeTo(phone.height / 2, .01));
+    expect(painted(), isTrue);
+    await gesture.cancel();
+    await _pumpFor(tester);
+    expect(painted(), isFalse);
+  });
+
+  testWidgets('the named lyrics route dismisses to Now Playing', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(
+      tester,
+      overrides: [playingLyricsProvider.overrideWithValue(PlayingLyrics.none)],
+    );
+    await openNowPlaying(tester);
+    final context = tester.element(find.byType(MobileNowPlaying));
+    unawaited(
+      Navigator.of(context, rootNavigator: true).push(_VietnameseLyricsRoute()),
+    );
+    await _pumpFor(tester);
+    final dismiss = find.semantics.byAction(SemanticsAction.dismiss);
+    final data = dismiss.evaluate().single.getSemanticsData();
+    expect(data.flagsCollection.namesRoute, isTrue);
+    expect(data.flagsCollection.scopesRoute, isTrue);
+    expect(data.label, 'Lời bài hát');
+    tester.semantics.performAction(dismiss, SemanticsAction.dismiss);
+    await _pumpFor(tester);
+    expect(_screen, findsNothing);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+  });
+
+  for (final translate in [false, true]) {
+    testWidgets(
+      translate
+          ? 'an arriving translation makes the pending reveal instant'
+          : 'line changes wait for release then glide to the latest line',
+      (tester) async {
+        var line = 0;
+        final host = await _openScreen(
+          tester,
+          lyrics: LyricsShown(syncedLyrics(40)),
+          line: () => line,
+          translate: translate,
+        );
+        if (translate) {
+          await turnTranslationOn(host.container);
+          await _pumpFor(tester);
+        }
+        final position = _position(tester);
+        // Align the leading padding with the top without simulating a
+        // user scroll, which would pause line following before the pull.
+        position.correctBy(-position.pixels);
+        final gesture = await _pullList(tester, short);
+        expect(_shift(tester), closeTo(short, .01));
+        for (final next in [2, 4]) {
+          line = next;
+          host.container.invalidate(playingLyricsLineProvider);
+          await _pumpFor(tester);
+          expect(_shift(tester), closeTo(short, .01));
+          expect(position.pixels, 0);
+          if (translate && next == 2) {
+            host.container
+                .read(viewBox.notifier)
+                .set(readyView({'Line 0': 'Dòng 0', 'Line 4': 'Dòng 4'}));
+            await _pumpFor(tester);
+            expect(find.text('Dòng 0'), findsWidgets);
+            expect(_shift(tester), closeTo(short, .01));
+            expect(position.pixels, 0);
+          }
+        }
+        await gesture.up();
+        await tester.pump();
+        if (translate) {
+          _expectAnchor(tester, line);
+        } else {
+          await tester.pump(KMotion.lyricStep ~/ 2);
+          expect(position.pixels, greaterThan(0));
+          expect(position.isScrollingNotifier.value, isTrue);
+        }
+        await _pumpFor(tester);
+        expect(_shift(tester), 0);
+        _expectAnchor(tester, line);
+      },
+    );
+  }
+
+  testWidgets('auto-return waits for release on the synced list', (
+    tester,
+  ) async {
+    final host = await _openScreen(
+      tester,
+      lyrics: LyricsShown(syncedLyrics(40)),
+    );
+    await host.container
+        .read(lyricsAutoReturnProvider.notifier)
+        .set(LyricsAutoReturn.s3);
+    await tester.pump();
+    final position = _position(tester);
+    final gesture = await _pullList(tester, position.pixels + short);
+    expect(find.byTooltip('Back to current line'), findsOneWidget);
+    expect(_shift(tester), closeTo(short, .01));
+    await tester.pump(const Duration(seconds: 3));
+    await _pumpFor(tester);
+    expect(find.byTooltip('Back to current line'), findsNothing);
+    expect(_shift(tester), closeTo(short, .01));
+    expect(position.pixels, 0);
+    await gesture.up();
+    await _pumpFor(tester);
+    _expectAnchor(tester, 5);
+  });
+
+  testWidgets(
+    'iOS bouncing past a full pull and returning short never pauses lyrics',
+    (tester) async {
+      await _openScreen(
+        tester,
+        lyrics: LyricsShown(syncedLyrics(40)),
+        line: () => 0,
+      );
+      final position = _position(tester);
+      position.correctBy(-position.pixels);
+      final gesture = await _pullList(tester, phone.height + short);
+      expect(_shift(tester), closeTo(phone.height, .01));
+      expect(position.pixels, lessThan(0));
+      await gesture.moveBy(Offset(0, short - phone.height));
+      await tester.pump();
+      expect(_shift(tester), closeTo(short, .01));
+      expect(find.byTooltip('Back to current line'), findsNothing);
+      await gesture.up();
+      await _pumpFor(tester);
+      expect(_shift(tester), 0);
+      expect(position.pixels, closeTo(0, .01));
+      expect(find.byTooltip('Back to current line'), findsNothing);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  );
+
+  for (final newSong in [true, false]) {
+    testWidgets(
+      '${newSong ? "a song change" : "arriving synced lyrics"} cancels the list pull',
+      (tester) async {
+        final host = await _openScreen(
+          tester,
+          lyrics: LyricsShown(plainLyrics(80)),
+          followQueue: true,
+        );
+        final gesture = await _pullList(tester, short);
+        expect(_shift(tester), closeTo(short, .01));
+        if (newSong) {
+          await host.run(tester, host.h.c.next);
+        } else {
+          host.container
+              .read(_songLyrics.notifier)
+              .set(LyricsShown(syncedLyrics(40)));
+        }
+        await _pumpFor(tester);
+        expect(find.text(newSong ? 'T1' : 'Line 5'), findsWidgets);
+        expect(_shift(tester), 0);
+        await gesture.moveBy(const Offset(0, KPanelFeel.commitDistance + 1));
+        await tester.pump();
+        expect(_shift(tester), 0);
+        await gesture.up();
+        await _pumpFor(tester);
+        expect(_shift(tester), 0);
+      },
+    );
+  }
+
+  for (final modal in [false, true]) {
+    testWidgets(
+      'last song removed ${modal ? "under the lyrics source modal" : "during a pull"}',
+      (tester) async {
+        final host = await _openScreen(
+          tester,
+          lyrics: LyricsShown(plainLyrics(80)),
+          followQueue: true,
+        );
+        TestGesture? gesture;
+        if (modal) {
+          await tester.tap(find.byType(LyricsSourceButton));
+          await tester.pumpAndSettle();
+          expect(find.byType(LyricsForTrackBody), findsOneWidget);
+        } else {
+          gesture = await _pullList(tester, short);
+          expect(_shift(tester), closeTo(short, .01));
+        }
+        final ids = {for (final i in host.h.c.queueState.items) i.entryId};
+        await host.run(tester, () async => host.h.c.remove(ids));
+        await settleIo(tester);
+        await _pumpFor(tester);
+        await gesture?.up();
+        await tester.pump();
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(_screen, findsNothing);
+        expect(find.byType(MobileNowPlaying), findsNothing);
+        expect(find.text('home'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

@@ -29,9 +29,7 @@ const _topLevelExceptions = <String, String>{
   '/welcome':
       'First-run gate page (plain builder): nothing sits below it, its own '
       'Scaffold paints the theme surface.',
-  '/chat':
-      'Own slide (CustomTransitionPage); Scaffold with the opaque surface '
-      'colour.',
+  '/chat': 'Pulled page (KPullPage) with an opaque Scaffold surface.',
 };
 
 /// Walks [routes] and returns a line per route that breaks the rule. [tabs]

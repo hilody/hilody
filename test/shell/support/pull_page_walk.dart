@@ -1,0 +1,38 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+import '../../support/async_settle.dart';
+
+/// Check the exposed route before release and its input and animation state
+/// after the page has finished leaving.
+Future<void> pullPageAway(
+  WidgetTester t,
+  Finder page,
+  Finder header,
+  Finder behind,
+) async {
+  expect(page, findsOneWidget);
+  expect(behind, findsNothing);
+  final finger = await t.startGesture(t.getCenter(header));
+  await finger.moveBy(const Offset(0, KPanelFeel.commitDistance + 40));
+  await t.pump();
+  expect(t.getTopLeft(page).dy, greaterThan(0));
+  expect(behind, findsOneWidget);
+  final exposed = t.element(behind);
+  await finger.up();
+  await t.pump();
+  await t.pump(const Duration(seconds: 1));
+  await settleIo(t);
+  expect(page, findsNothing);
+  expect(t.element(behind), same(exposed));
+  expect(TickerMode.valuesOf(exposed).enabled, isTrue);
+  expect(FocusScope.of(exposed).hasFocus, isTrue);
+}
+
+Future<void> pullInfoAway(WidgetTester t, Finder behind) => pullPageAway(
+  t,
+  find.byType(KOverlayPageScope),
+  find.text('Song info').first,
+  behind,
+);

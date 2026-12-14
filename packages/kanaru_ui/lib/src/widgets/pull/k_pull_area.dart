@@ -51,6 +51,8 @@ class _KPullAreaState extends State<KPullArea> {
   Widget build(BuildContext context) {
     final supported = widget.devices ?? _defaultDevices;
     return RawGestureDetector(
+      // Pulls move the page. Leave semantic scrolling to its scrollables.
+      excludeFromSemantics: true,
       behavior: HitTestBehavior.opaque,
       gestures: {
         VerticalDragGestureRecognizer:

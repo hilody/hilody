@@ -168,6 +168,8 @@ void main() {
     expect(find.byType(MobileNowPlaying), findsNothing);
     expect(_location(host), _albumLocation);
     expect(find.text('album page'), findsOneWidget);
+    // Drift closes the released song info query on a zero-duration timer.
+    await tester.pump(Duration.zero);
   });
 
   testWidgets(

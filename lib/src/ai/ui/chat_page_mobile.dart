@@ -10,8 +10,8 @@ import 'chat_menu.dart';
 import 'chat_surface.dart';
 import 'history_page.dart';
 
-/// The chat as a full-screen page on the phone: header (close, name, ⋮) over
-/// the chat. Back steps out of rename mode, then the history, then closes.
+/// Pull either header down to close the phone chat, except while renaming.
+/// Back steps out of rename mode, then the history, then closes.
 class ChatPageMobile extends ConsumerWidget {
   const ChatPageMobile({super.key});
 
@@ -19,6 +19,8 @@ class ChatPageMobile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final titleStyle = Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontWeight: FontWeight.w700);
     final canPop = ref.watch(
       chatViewProvider.select((s) => !s.renaming && !s.historyOpen),
     );
@@ -35,37 +37,34 @@ class ChatPageMobile extends ConsumerWidget {
         body: SafeArea(
           child: Column(
             children: [
-              if (historyOpen)
-                ChatHistoryHeader(
-                  fullScreenPage: true,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                )
-              else
-                SizedBox(
-                  height: KLayout.minTarget + KSpace.x2,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KLayout.mobileHeaderEdge,
-                    ),
-                    child: Row(
-                      children: [
-                        KIconButton(
-                          icon: KIcons.collapse,
-                          tooltip: l10n.aiChatCloseMobile,
-                          onPressed: ref.read(chatHostProvider).close,
-                        ),
-                        Expanded(
-                          child: ChatHeaderTitle(
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+              KPullArea(
+                onStart: () => ref.read(chatViewProvider).renaming
+                    ? KPullDrag.dead
+                    : KPullPageRoute.startPullOf(context),
+                child: historyOpen
+                    ? ChatHistoryHeader(fullScreenPage: true, style: titleStyle)
+                    : SizedBox(
+                        height: KLayout.minTarget + KSpace.x2,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KLayout.mobileHeaderEdge,
+                          ),
+                          child: Row(
+                            children: [
+                              KIconButton(
+                                icon: KIcons.collapse,
+                                tooltip: l10n.aiChatCloseMobile,
+                                onPressed: ref.read(chatHostProvider).close,
+                              ),
+                              Expanded(
+                                child: ChatHeaderTitle(style: titleStyle),
+                              ),
+                              const ChatMenu(menuWhileRenaming: false),
+                            ],
                           ),
                         ),
-                        const ChatMenu(menuWhileRenaming: false),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
+              ),
               const Expanded(child: ChatSurface()),
             ],
           ),

@@ -8,6 +8,7 @@ import 'package:kanaru/src/library/domain/info/song_details.dart';
 import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
 import 'package:kanaru/src/library/state/favorites_providers.dart';
 import 'package:kanaru/src/library/state/info/song_details_providers.dart';
+import 'package:kanaru/src/library/ui/menus/menu_header.dart';
 import 'package:kanaru/src/library/ui/menus/menu_page_presenter.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
@@ -16,9 +17,11 @@ import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/ui/menus/online_menu_present.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
+import '../../../shell/support/pull_page_walk.dart';
 import '../../../support/memory_settings_store.dart';
 import '../online_ui_support.dart' show sourceId;
 import 'menu_support.dart';
@@ -122,6 +125,22 @@ Future<void> _pumpInfo(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'pulling Song info releases the online menu header for another tap',
+    (tester) async {
+      final writer = _Writer();
+      await _openMenu(tester, writer, loaded: [_row]);
+      final chevron = find.byIcon(KIcons.chevronRight).first;
+      await tester.tap(chevron);
+      await _pumpInfo(tester);
+      await pullInfoAway(tester, find.byType(MenuHeaderView));
+      await tester.tap(chevron);
+      await _pumpInfo(tester);
+      expect(_info, findsOneWidget);
+      expect(writer.writes, 2);
+    },
+  );
+
   testWidgets('opening the menu writes nothing', (tester) async {
     final writer = _Writer();
     await _openMenu(tester, writer, loaded: [_row]);

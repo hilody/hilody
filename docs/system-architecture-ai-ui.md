@@ -15,7 +15,7 @@ The chat is one widget, `ChatSurface` (below its header), shown in two places:
 | Shell | Place | Header |
 |---|---|---|
 | Desktop (>= 1200 dp) | the shell's shared right panel (`RightPanelKind.chat`, 420 dp), swaps sideways with the queue | `RightPanelHeader`: `ChatHeaderTitle`, `ChatMenu`, ✕ "Đóng khung (Ctrl+J)" |
-| Phone | page `/chat` on the root navigator (`ChatPageMobile`), slides up with `KMotion.chatPageSlide` (instant under reduced motion) | [⌄ close], `ChatHeaderTitle`, `ChatMenu` |
+| Phone | `/chat` on the root navigator (`KPullPage` with `ChatPageMobile`). Pull down on the conversation or History header to close, except while renaming. Reduced motion makes opening and closing instant. | [⌄ close], `ChatHeaderTitle`, `ChatMenu` |
 
 `AiExtension` (`ai/ai_extension.dart`, registered in `builtInExtensions`) adds
 the `/chat` route and the flush hook. The old gate (`PanelSurface('chat')`,
