@@ -36,6 +36,34 @@ double _scaleOf(WidgetTester tester, Key key) {
 }
 
 void main() {
+  testWidgets('the page cover shadow hides with its flight source', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 64));
+    final shadow = find.descendant(
+      of: find.byType(NowPlayingCoverBox),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).boxShadow?.isNotEmpty == true,
+      ),
+    );
+    expect(panelState(tester).value, inExclusiveRange(0, 1));
+    expect(shadow, findsOneWidget);
+    final hidden = find.ancestor(
+      of: shadow,
+      matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0),
+    );
+    expect(hidden, findsOneWidget);
+    await settlePanel(tester);
+    expect(shadow, findsOneWidget);
+    expect(hidden, findsNothing);
+  });
+
   testWidgets(
     'staggered fades: seek bar 0 at v=0.7 & 1 at v=1; heart 0 at v=0.85; mini progress line ≈ 1-v',
     (tester) async {

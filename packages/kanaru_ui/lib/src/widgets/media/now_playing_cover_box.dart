@@ -12,6 +12,7 @@ class NowPlayingCoverBox extends StatelessWidget {
   const NowPlayingCoverBox({
     super.key,
     required this.builder,
+    this.wrapCover,
     this.heightBudget,
     this.minSideGiveUp = 0,
   });
@@ -63,6 +64,9 @@ class NowPlayingCoverBox extends StatelessWidget {
   /// page hands to another fixed block that its old rule did not count.
   final double minSideGiveUp;
 
+  /// Wraps the square including its shadow, before centering it in the page.
+  final Widget Function(Widget cover)? wrapCover;
+
   /// Builds the cover itself at [side] dp (the box adds clipping and shadow).
   final Widget Function(BuildContext context, double side) builder;
 
@@ -76,27 +80,26 @@ class NowPlayingCoverBox extends StatelessWidget {
           giveUp: minSideGiveUp,
         );
         final scheme = Theme.of(context).colorScheme;
-        return Center(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: KRadius.lg,
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.shadow.withValues(alpha: 0.35),
-                  blurRadius: KSpace.x6,
-                  offset: const Offset(0, KSpace.x2),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: KRadius.lg,
-              child: SizedBox.square(
-                dimension: side,
-                child: builder(context, side),
+        final cover = DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: KRadius.lg,
+            boxShadow: [
+              BoxShadow(
+                color: scheme.shadow.withValues(alpha: 0.35),
+                blurRadius: KSpace.x6,
+                offset: const Offset(0, KSpace.x2),
               ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: KRadius.lg,
+            child: SizedBox.square(
+              dimension: side,
+              child: builder(context, side),
             ),
           ),
         );
+        return Center(child: wrapCover?.call(cover) ?? cover);
       },
     );
   }
