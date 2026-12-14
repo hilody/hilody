@@ -31,6 +31,11 @@ void main() {
       expect(PlaybackSpeed.fromSteps(22), 1.1);
     });
 
+    test('clamps even the largest finite values before scaling', () {
+      expect(PlaybackSpeed.stepsOf(double.maxFinite), PlaybackSpeed.maxSteps);
+      expect(PlaybackSpeed.stepsOf(-double.maxFinite), PlaybackSpeed.minSteps);
+    });
+
     test('stepped is whole steps, kept in range', () {
       expect(PlaybackSpeed.stepped(1, 1), 1.05);
       expect(PlaybackSpeed.stepped(1.95, 5), 2);

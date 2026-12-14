@@ -21,6 +21,7 @@ import 'remote_load_hook.dart';
 import 'remote_open_coordinator.dart';
 
 part 'media_kit_engine_remote.dart';
+part 'media_kit_engine_speed.dart';
 
 final _log = Logger('MediaKitEngine');
 
@@ -97,6 +98,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   final _logFilter = MpvLogFilter();
   final RemoteOpenCoordinator _open;
   final _slots = HandedOutSlots();
+  final _speeds = _FileSpeeds();
 
   /// Longest wait for each part of the teardown.
   final Duration disposeBound;
@@ -305,6 +307,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
           '${DateTime.now().microsecondsSinceEpoch}',
         );
         _slots.promoteTo(token);
+        _speeds.promote(token);
         return e;
       case EngineFailed(:final token, :final message):
         final code = _codes.remove(token);
@@ -326,6 +329,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     // A new load starts from "unknown": the controller forgets the sound too,
     // so the first value after it must not be filtered as a repeat.
     _lastSounding = null;
+    _speeds.load(current, next, _open.next);
     if (current.remote) {
       return _loadRemote(current, next: next, play: play, start: start);
     }
@@ -375,6 +379,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   @override
   Future<void> setNext(EngineMedia? next) {
+    _speeds.replaceNext(next, _open.next);
     // A replaced or cleared next is given up at the call, not when the chain
     // gets to it (the same URL keeps its resolve). This also covers a next
     // kept by a waiting current open, which would otherwise be appended later.
@@ -552,6 +557,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   void _abandonRemote() {
     _loadGen++;
     _open.abandonAll();
+    _speeds.clear();
     _slots.clear();
     _codes.clear();
   }
@@ -621,14 +627,17 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   });
 
   @override
-  Future<void> setSpeed(double speed) => _run(() async {
+  Future<void> setSpeed(double speed, {double? next}) {
     final v = PlaybackSpeed.snap(speed);
-    if (_player case final p?) {
-      await p.setRate(v);
-    } else {
-      await set('speed', '$v');
-    }
-  });
+    _speeds.update(v, next);
+    return _run(() async {
+      if (_player case final p?) {
+        await p.setRate(v);
+      } else {
+        await set('speed', '$v');
+      }
+    });
+  }
 
   @override
   Stream<EngineEvent> get events => _events.stream;

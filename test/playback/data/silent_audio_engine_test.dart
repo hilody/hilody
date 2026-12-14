@@ -7,9 +7,10 @@ import 'package:kanaru/src/playback/data/silent_audio_engine.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
 
-EngineMedia media(int entry, {int handoff = 1}) => EngineMedia(
+EngineMedia media(int entry, {int handoff = 1, double? speed}) => EngineMedia(
   EngineToken(entryId: entry, generation: 1, handoff: handoff),
   '/music/$entry.mp3',
+  speed: speed,
 );
 
 void main() {
@@ -65,8 +66,7 @@ void main() {
     final e = SilentAudioEngine(tick: const Duration(milliseconds: 100));
     final ticks = <Duration>[];
     e.position.listen(ticks.add);
-    await e.setSpeed(2);
-    await e.load(media(1), play: true);
+    await e.load(media(1, speed: 2), play: true);
     await tester.pump(const Duration(milliseconds: 300));
     expect(ticks, [
       const Duration(milliseconds: 200),
@@ -82,6 +82,21 @@ void main() {
     ]);
     await e.dispose();
     await e.setSpeed(1); // no-op after dispose
+  });
+
+  testWidgets('a new next takes its latest speed at the join', (tester) async {
+    final e = SilentAudioEngine(
+      tick: const Duration(milliseconds: 100),
+      durationOf: (_) => const Duration(milliseconds: 200),
+    );
+    addTearDown(e.dispose);
+    final ticks = <Duration>[];
+    e.position.listen(ticks.add);
+    await e.load(media(1, speed: 2), play: true);
+    await e.setNext(media(2, speed: 1.5));
+    await e.setSpeed(2, next: 0.5);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ticks, [const Duration(milliseconds: 50)]);
   });
 
   test('seek and stop', () async {

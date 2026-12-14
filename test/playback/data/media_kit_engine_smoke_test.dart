@@ -63,9 +63,10 @@ void main() {
     if (_enabled) dir.deleteSync(recursive: true);
   });
 
-  EngineMedia m(int id, String f) => EngineMedia(
+  EngineMedia m(int id, String f, {double? speed}) => EngineMedia(
     EngineToken(entryId: id, generation: 1, handoff: id),
     '${dir.path}/$f',
+    speed: speed,
   );
 
   Future<MediaKitEngine> newEngine() async {
@@ -121,38 +122,93 @@ void main() {
     expect(await engine.get('replaygain-clip'), 'no');
   }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
 
-  test('speed and audio-pitch-correction read back and survive a load, a '
-      'next and a stop', () async {
-    final engine = await newEngine();
-    addTearDown(engine.dispose);
-    Future<double> speed() async => double.parse(await engine.get('speed'));
-    await engine.setSpeed(1.25);
-    await engine.load(m(1, 'a.wav'), next: m(2, 'b.wav'), play: true);
-    await engine.events
-        .firstWhere((e) => e is EngineLoaded)
-        .timeout(const Duration(seconds: 5));
-    expect(await speed(), 1.25);
-    expect(await engine.get('audio-pitch-correction'), 'yes');
-    // A load of another file.
-    await engine.load(m(3, 'b.wav'), play: true);
-    await engine.position
-        .firstWhere((p) => p > Duration.zero)
-        .timeout(const Duration(seconds: 5));
-    expect(await speed(), 1.25);
-    // A change while playing, then the gapless advance.
-    await engine.setSpeed(2);
-    expect(await speed(), 2.0);
-    await engine.load(m(1, 'a.wav'), next: m(2, 'b.wav'), play: true);
-    await engine.seek(const Duration(milliseconds: 2400));
-    await engine.events
-        .firstWhere((e) => e is EngineAdvanced)
-        .timeout(const Duration(seconds: 5));
-    expect(await speed(), 2.0);
-    await engine.stop();
-    expect(await speed(), 2.0);
-    await engine.setSpeed(0.5);
-    expect(await speed(), 0.5);
-  }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
+  test(
+    'local speed and pitch correction on load, seek, next and stop',
+    () async {
+      final engine = await newEngine();
+      addTearDown(engine.dispose);
+      Future<double> speed() async => double.parse(await engine.get('speed'));
+      await engine.setSpeed(1.25);
+      await engine.load(
+        m(1, 'a.wav', speed: 1.25),
+        next: m(2, 'b.wav'),
+        play: true,
+      );
+      await engine.events
+          .firstWhere((e) => e is EngineLoaded)
+          .timeout(const Duration(seconds: 5));
+      expect(await speed(), 1.25);
+      expect(await engine.get('audio-pitch-correction'), 'yes');
+      // A load of another file.
+      await engine.load(m(3, 'b.wav', speed: 1.25), play: true);
+      await engine.position
+          .firstWhere((p) => p > Duration.zero)
+          .timeout(const Duration(seconds: 5));
+      expect(await speed(), 1.25);
+      // A change while playing, then the gapless advance.
+      await engine.setSpeed(2);
+      expect(await speed(), 2.0);
+      await engine.load(
+        m(1, 'a.wav', speed: 2),
+        next: m(2, 'b.wav', speed: 0.75),
+        play: true,
+      );
+      await engine.position
+          .firstWhere((p) => p > Duration.zero)
+          .timeout(const Duration(seconds: 5));
+      expect(await speed(), 2);
+      await engine.seek(const Duration(milliseconds: 2400));
+      expect(await speed(), 2);
+      await engine.events
+          .firstWhere((e) => e is EngineAdvanced)
+          .timeout(const Duration(seconds: 5));
+      expect(await speed(), 0.75);
+      await engine.stop();
+      // An idle player can still report the previous file's rate. Check the
+      // next file itself, which has no explicit speed.
+      final loaded = engine.events.firstWhere(
+        (e) => e is EngineLoaded && e.token.entryId == 4,
+      );
+      await engine.load(m(4, 'a.wav'), play: true);
+      await loaded.timeout(const Duration(seconds: 5));
+      expect(await speed(), 1);
+      await engine.stop();
+      await engine.setSpeed(0.5);
+      expect(await speed(), 0.5);
+    },
+    skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv',
+  );
+
+  test(
+    'local speed across a gapless join has the expected PCM length',
+    () async {
+      final engine = await newEngine();
+      addTearDown(engine.dispose);
+      final pcm = File('${dir.path}/joined.pcm');
+      await engine.set('ao', 'pcm');
+      await engine.set('ao-pcm-file', pcm.path);
+      await engine.set('ao-pcm-waveheader', 'no');
+      await engine.set('audio-format', 's16');
+      await engine.set('audio-samplerate', '48000');
+      await engine.set('audio-channels', 'stereo');
+      final ended = engine.events.firstWhere((e) => e is EngineEnded);
+      await engine.load(
+        m(1, 'a.wav', speed: 1),
+        next: m(2, 'b.wav', speed: 2),
+        play: false,
+      );
+      await engine.play();
+      final end =
+          await ended.timeout(const Duration(seconds: 10)) as EngineEnded;
+      expect(end.token.entryId, 2);
+      await engine.dispose();
+      // Two channels of signed 16-bit samples at 48 kHz.
+      final seconds = pcm.lengthSync() / (48000 * 4);
+      debugPrint('Joined PCM length: $seconds s');
+      expect(seconds, closeTo(3 + 3 / 2, 0.05));
+    },
+    skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv',
+  );
 
   test('a reload while playing does not fail', () async {
     final engine = await newEngine();
@@ -268,10 +324,12 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       EngineToken(entryId: id, generation: 1, handoff: id),
       '${tempDir().path}/$f',
     );
-    EngineMedia remote(int id, String url) => EngineMedia.remote(
-      EngineToken(entryId: id, generation: 1, handoff: id),
-      url,
-    );
+    EngineMedia remote(int id, String url, {double? speed}) =>
+        EngineMedia.remote(
+          EngineToken(entryId: id, generation: 1, handoff: id),
+          url,
+          speed: speed,
+        );
 
     Future<_Rig> newRig(
       SmokeRemotePort port, {
@@ -664,12 +722,12 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       port.allow(url);
       final rig = await newRig(port);
       await rig.engine.setSpeed(1.5);
-      await rig.engine.load(remote(1, url), play: true);
+      await rig.engine.load(remote(1, url, speed: 1.5), play: true);
       await rig.rec.waitFor<EngineLoaded>((e) => e.token.entryId == 1);
       expect(double.parse(await rig.engine.get('speed')), 1.5);
       expect(await rig.engine.get('audio-pitch-correction'), 'yes');
       // A second remote open replaces the first: still the same speed.
-      await rig.engine.load(remote(2, url), play: true);
+      await rig.engine.load(remote(2, url, speed: 1.5), play: true);
       await rig.rec.waitFor<EngineLoaded>((e) => e.token.entryId == 2);
       expect(double.parse(await rig.engine.get('speed')), 1.5);
       expect(rig.rec.of<EngineFailed>(), isEmpty);

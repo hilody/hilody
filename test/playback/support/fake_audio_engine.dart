@@ -87,6 +87,8 @@ class FakeAudioEngine implements AudioEngine {
   }) async {
     commands.add('load');
     speedAtLoad.add(speeds.isEmpty ? null : speeds.last);
+    heardSpeed = current.speed ?? 1;
+    nextSpeed = next?.speed;
     loads.add(current);
     nexts.add(next);
     if (current.remote) remoteLoads++;
@@ -137,6 +139,7 @@ class FakeAudioEngine implements AudioEngine {
   @override
   Future<void> setNext(EngineMedia? next) async {
     commands.add('setNext');
+    nextSpeed = next?.speed;
     nexts.add(next);
     onSetNext?.call();
     if (next?.remote ?? false) remoteNexts++;
@@ -200,6 +203,8 @@ class FakeAudioEngine implements AudioEngine {
   /// Every `setSpeed` call, in order. Kept apart from [commands] so the
   /// lists that prove the engine calls of a plain play stay as they were.
   final List<double> speeds = [];
+  double? heardSpeed;
+  double? nextSpeed;
 
   /// The speed the engine had when each `load` came (null = none sent yet).
   final List<double?> speedAtLoad = [];
@@ -211,8 +216,10 @@ class FakeAudioEngine implements AudioEngine {
   int speedFailures = 0;
 
   @override
-  Future<void> setSpeed(double speed) async {
+  Future<void> setSpeed(double speed, {double? next}) async {
     speeds.add(speed);
+    heardSpeed = speed;
+    if (next != null) nextSpeed = next;
     await speedGate;
     if (speedFailures > 0) {
       speedFailures--;
