@@ -5,39 +5,105 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/playback_providers.dart';
-import '../../state/playback_settings_providers.dart';
+import '../../state/player_ready.dart';
 import 'sound_speed_section.dart';
 
 final _log = Logger('sound_speed');
 
-/// Connects [SoundSpeedSection] to the global speed. It keeps the speed the
+/// Connects [SoundSpeedSection] to the active speed. It keeps the speed the
 /// user asked for while a command is under way (a busy command chain must not
 /// make the thumb jump back, and a key held down must not lose a step): every
 /// change is sent as an absolute speed in order, and the last wanted one is
-/// what the section shows meanwhile. When no command is left the setting is
+/// what the section shows meanwhile. When no command is left the active speed is
 /// the truth again, whatever it says (a failed or overridden command never
 /// leaves the number stuck).
-class SoundSpeedBinding extends ConsumerStatefulWidget {
+class SoundSpeedBinding extends ConsumerWidget {
   const SoundSpeedBinding({super.key, this.lockedReason});
 
   final String? lockedReason;
 
   @override
-  ConsumerState<SoundSpeedBinding> createState() => _SoundSpeedBindingState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final created = ref.watch(playerCreatedProvider);
+    final song = created
+        ? ref.watch(
+            nowPlayingProvider.select(
+              (n) => (n.value?.entryId, n.value?.trackId),
+            ),
+          )
+        : null;
+    final entry = song?.$1;
+    final track = song?.$2;
+    final speeds = track == null || lockedReason != null
+        ? null
+        : ref.watch(
+            transportViewProvider.select((t) {
+              final view = t.value;
+              return view == null
+                  ? null
+                  : (own: view.ownSpeed, general: view.generalSpeed);
+            }),
+          );
+    return _EntrySpeed(
+      key: ValueKey(entry),
+      entry: entry,
+      lockedReason: lockedReason,
+      songSpeed: track == null || speeds == null
+          ? null
+          : (
+              own: speeds.own,
+              general: speeds.general,
+              onChanged: (on) => unawaited(
+                ref.read(playerControllerProvider).setSongSpeed(track, on: on),
+              ),
+            ),
+    );
+  }
 }
 
-class _SoundSpeedBindingState extends ConsumerState<SoundSpeedBinding> {
+/// An entry change discards the draft, pending commands' previews and focus
+/// together, including when the same track occurs twice in the queue.
+class _EntrySpeed extends ConsumerStatefulWidget {
+  const _EntrySpeed({
+    required super.key,
+    required this.entry,
+    required this.lockedReason,
+    required this.songSpeed,
+  });
+
+  final int? entry;
+  final String? lockedReason;
+  final SongSpeedControl? songSpeed;
+
+  @override
+  ConsumerState<_EntrySpeed> createState() => _EntrySpeedState();
+}
+
+class _EntrySpeedState extends ConsumerState<_EntrySpeed> {
   /// Taken now so a press that ends while the sheet closes can still send.
-  late final ProviderContainer _container = ProviderScope.containerOf(context);
+  late final ProviderContainer _container;
+
+  @override
+  void initState() {
+    super.initState();
+    _container = ProviderScope.containerOf(context, listen: false);
+  }
 
   double? _wanted;
   int _inFlight = 0;
 
   Future<void> _send(double speed) async {
+    // KHoldRepeat ends an active hold during disposal as well as on release.
+    if (_container.read(playerCreatedProvider) &&
+        _container.read(nowPlayingProvider).value?.entryId != widget.entry) {
+      return;
+    }
     setState(() => _wanted = speed);
     _inFlight++;
     try {
-      await _container.read(playerControllerProvider).setSpeed(speed);
+      await _container
+          .read(playerControllerProvider)
+          .setSpeed(speed, forEntry: widget.entry);
     } on Object catch (e, st) {
       _log.warning('speed command failed: ${e.runtimeType}', null, st);
     } finally {
@@ -46,7 +112,7 @@ class _SoundSpeedBindingState extends ConsumerState<SoundSpeedBinding> {
     }
   }
 
-  /// The setting is written inside the command, so it has arrived by the time
+  /// The speed is published by the command, so it has arrived by the time
   /// the command is done; one more frame lets the page see it before the
   /// wanted value goes (no flash of the old number).
   void _dropWantedWhenIdle() {
@@ -63,9 +129,10 @@ class _SoundSpeedBindingState extends ConsumerState<SoundSpeedBinding> {
   @override
   Widget build(BuildContext context) {
     return SoundSpeedSection(
-      value: _wanted ?? ref.watch(speedProvider),
+      value: _wanted ?? ref.watch(activeSpeedProvider),
       onChanged: (v) => unawaited(_send(v)),
       lockedReason: widget.lockedReason,
+      songSpeed: widget.songSpeed,
     );
   }
 }

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/playback_speed.dart';
-import '../../state/playback_settings_providers.dart';
+import '../../state/playback_providers.dart';
 import 'sound_format.dart';
 
 /// A second anchor for the header's sound panel while speed differs from 1×.
@@ -16,7 +16,7 @@ class SpeedPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final speed = ref.watch(speedProvider);
+    final speed = ref.watch(activeSpeedProvider);
     if (speed == PlaybackSpeed.normal) return const SizedBox.shrink();
     final label = formatSpeed(context, speed);
     return KIconButton.yieldSpace(

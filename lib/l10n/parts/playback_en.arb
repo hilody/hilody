@@ -437,6 +437,15 @@
   },
   "playbackVolumeMuted": "Volume muted",
   "playbackVolumeOwn": "Hilody volume",
+  "playbackSongSpeed": "Only for this song",
+  "playbackOtherSongsSpeed": "Other songs: {speed}",
+  "@playbackOtherSongsSpeed": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
   "playbackSoundSpeed": "Speed",
   "playbackSpeedSlider": "Playback speed",
   "playbackSpeedSlower": "Slower by 0.05",

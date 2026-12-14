@@ -1093,6 +1093,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackVolumeOwn => 'Hilody volume';
 
   @override
+  String get playbackSongSpeed => 'Only for this song';
+
+  @override
+  String playbackOtherSongsSpeed(String speed) {
+    return 'Other songs: $speed';
+  }
+
+  @override
   String get playbackSoundSpeed => 'Speed';
 
   @override

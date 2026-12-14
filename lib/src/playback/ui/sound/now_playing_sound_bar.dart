@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/playback_speed.dart';
-import '../../state/playback_settings_providers.dart';
+import '../../state/playback_providers.dart';
 import '../../state/volume_controls.dart';
 import '../volume_icon.dart';
 import 'sound_format.dart';
@@ -88,7 +88,7 @@ class _NowPlayingSoundBarState extends ConsumerState<NowPlayingSoundBar> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(volumeViewProvider);
-    final speed = ref.watch(speedProvider);
+    final speed = ref.watch(activeSpeedProvider);
     final controls = ref.read(volumeControlsProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
     final fast = (speed - PlaybackSpeed.normal).abs() > 0.001;

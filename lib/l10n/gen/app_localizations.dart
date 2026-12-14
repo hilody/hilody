@@ -1620,6 +1620,18 @@ abstract class AppLocalizations {
   /// **'Hilody volume'**
   String get playbackVolumeOwn;
 
+  /// No description provided for @playbackSongSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for this song'**
+  String get playbackSongSpeed;
+
+  /// No description provided for @playbackOtherSongsSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Other songs: {speed}'**
+  String playbackOtherSongsSpeed(String speed);
+
   /// No description provided for @playbackSoundSpeed.
   ///
   /// In en, this message translates to:

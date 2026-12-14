@@ -9,6 +9,13 @@ import 'sound_heading.dart';
 import 'sound_speed_field.dart';
 import 'sound_speed_steps.dart';
 
+/// Present only for a current song with editable speed.
+typedef SongSpeedControl = ({
+  bool own,
+  double general,
+  ValueChanged<bool> onChanged,
+});
+
 /// Playback speed: the value (tap to type), − and + around a slider, the two
 /// ends, and quick-pick chips.
 ///
@@ -25,11 +32,13 @@ class SoundSpeedSection extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.lockedReason,
+    this.songSpeed,
   });
 
   final double value;
   final ValueChanged<double> onChanged;
   final String? lockedReason;
+  final SongSpeedControl? songSpeed;
 
   @override
   State<SoundSpeedSection> createState() => _SoundSpeedSectionState();
@@ -268,6 +277,25 @@ class _SoundSpeedSectionState extends State<SoundSpeedSection> {
               ],
             ),
           ),
+          if (widget.songSpeed case final song? when !_locked)
+            KSwitchRow(
+              inline: true,
+              dense: density.dense,
+              horizontalPadding: density.gutter,
+              title: Text(l10n.playbackSongSpeed),
+              subtitle: song.own
+                  ? Text(
+                      l10n.playbackOtherSongsSpeed(
+                        formatSpeed(context, song.general),
+                      ),
+                    )
+                  : null,
+              value: song.own,
+              onChanged: (on) {
+                _settleTyping();
+                song.onChanged(on);
+              },
+            ),
           if (widget.lockedReason != null)
             Padding(
               padding: EdgeInsets.fromLTRB(
