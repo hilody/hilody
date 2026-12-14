@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -30,7 +31,12 @@ const int _approachLines = 3;
 /// [paused] on; the line comes back through [backToLine] (the back button) or,
 /// when [autoReturnDelay] is set, by itself after that long without input.
 mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
-  final scroll = ScrollController();
+  late final ScrollController scroll;
+  late final ValueListenable<bool>? _pulling;
+
+  // Null when no reveal is pending. An instant reanchor takes precedence
+  // over any number of line changes during the same pull.
+  bool? _pendingAnimation;
   final listController = ListController();
 
   /// The current line, -1 before the first.
@@ -69,8 +75,29 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
 
   int get _target => lineIndex < 0 ? 0 : lineIndex;
 
+  @override
+  void initState() {
+    super.initState();
+    final scope = KPullScope.maybeOf(context);
+    scroll = scope == null ? ScrollController() : KPullScrollController();
+    _pulling = scope?.pulling;
+    _pulling?.addListener(_onPullChanged);
+  }
+
+  void _onPullChanged() {
+    final animate = _pendingAnimation;
+    if (_pulling!.value || animate == null) return;
+    _pendingAnimation = null;
+    // The scroll position still has to finish ending its drag. Starting
+    // a glide synchronously here would let goBallistic cancel it.
+    scheduleMicrotask(() {
+      if (mounted && !paused) _reveal(animate: animate);
+    });
+  }
+
   /// Cancels the timer and the controllers; call from `dispose`.
   void disposeScroll() {
+    _pulling?.removeListener(_onPullChanged);
     _autoReturn?.cancel();
     locateSide.dispose();
     listController.dispose();
@@ -86,6 +113,10 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   void reveal({required bool animate}) => _reveal(animate: animate);
 
   void _reveal({required bool animate, bool approached = false}) {
+    if (_pulling?.value == true) {
+      _pendingAnimation = animate && (_pendingAnimation ?? true);
+      return;
+    }
     if (!scroll.hasClients || lineCount == 0 || !listController.isAttached) {
       return;
     }
@@ -202,6 +233,15 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
 
   /// Scroll listener: a scroll the view did not start itself is the user's.
   bool onScrollUpdate(ScrollUpdateNotification notification) {
+    final metrics = notification.metrics;
+    // On iOS a pull beyond the bottom of the page overscrolls the list.
+    // The bounce back to its top continues after the finger has lifted.
+    if (_pulling != null && metrics.pixels <= metrics.minScrollExtent) {
+      final bouncingBack =
+          notification.dragDetails == null &&
+          (notification.scrollDelta ?? 0) > 0;
+      if (_pulling.value || bouncingBack) return false;
+    }
     final byUser = notification.dragDetails != null || !scrollingItself;
     if (notification.depth == 0 && byUser) takeOver();
     if (notification.depth == 0 && paused) updateDirection();

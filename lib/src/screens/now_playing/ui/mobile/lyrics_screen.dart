@@ -1,23 +1,20 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/lyrics_body.dart';
 import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/playing_cover_colors.dart';
-import '../../../../playback/ui/spring_to_rest.dart';
 import '../now_playing_seek_controls.dart';
 import 'lyrics_screen_header.dart';
 import 'lyrics_screen_route.dart';
 import 'now_playing_controls.dart';
-
-/// Pull of the screen, in dp, past which letting go closes it.
-const double lyricsScreenCloseDistance = 100;
 
 /// The mobile lyrics screen: header, the lyrics, and a footer with the seek
 /// bar and the transport buttons, on the cover's tint. It closes with ⌄,
@@ -33,16 +30,12 @@ class LyricsScreen extends ConsumerStatefulWidget {
   ConsumerState<LyricsScreen> createState() => _LyricsScreenState();
 }
 
-class _LyricsScreenState extends ConsumerState<LyricsScreen>
-    with SingleTickerProviderStateMixin {
-  // Unbounded: the spring that brings an unfinished pull back may overshoot.
-  late final AnimationController _pull = AnimationController.unbounded(
-    vsync: this,
-  );
+class _LyricsScreenState extends ConsumerState<LyricsScreen> {
+  final _scroll = KPullScrollController();
 
   @override
   void dispose() {
-    _pull.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -53,44 +46,6 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen>
     if (id == null) return;
     unawaited(showLyricsForTrack(context, id, followsPlaying: true));
   }
-
-  void _pullBy(double dy) {
-    _pull.value = (_pull.value + dy).clamp(0, double.infinity);
-  }
-
-  void _pullEnd() {
-    if (_pull.value > lyricsScreenCloseDistance) {
-      _close();
-    } else {
-      animateSpringTo(context, _pull, 0, KSpring.gentle);
-    }
-  }
-
-  /// A drag past the top of the lyrics (not a scroll) pulls the screen.
-  bool _onBodyScroll(ScrollNotification n) {
-    if (n.depth != 0) return false;
-    if (n is OverscrollNotification &&
-        n.overscroll < 0 &&
-        n.dragDetails != null) {
-      _pullBy(-n.overscroll);
-    } else if (n is ScrollUpdateNotification &&
-        n.dragDetails != null &&
-        _pull.value > 0) {
-      // Dragging back up gives the pull back before the text scrolls.
-      _pullBy(-(n.scrollDelta ?? 0));
-    } else if (n is ScrollEndNotification && _pull.value > 0) {
-      _pullEnd();
-    }
-    return false;
-  }
-
-  Widget _handle(Widget child) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    dragStartBehavior: DragStartBehavior.down,
-    onVerticalDragUpdate: (d) => _pullBy(d.delta.dy),
-    onVerticalDragEnd: (_) => _pullEnd(),
-    child: child,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -104,30 +59,52 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen>
       },
     );
     final cover = ref.watch(playingCoverColorsProvider);
-    return CoverTintBackground(
-      palette: cover.palette,
-      loading: cover.isPending,
-      child: AnimatedBuilder(
-        animation: _pull,
-        builder: (context, child) =>
-            Transform.translate(offset: Offset(0, _pull.value), child: child),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: SafeArea(
-            child: Column(
-              children: [
-                _handle(LyricsScreenHeader(onClose: _close)),
-                Expanded(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: _onBodyScroll,
-                    child: LyricsBody(
-                      surface: KLyricsSurface.screen,
-                      onOpenChoice: _openChoice,
-                    ),
+    KPullDrag onStart() => KPullPageRoute.startPullOf(context);
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: AppLocalizations.of(context).playbackLyricsCard,
+      onDismiss: _close,
+      child: KPullScope(
+        onStart: onStart,
+        pulling: KPullPageRoute.pullingOf(context),
+        child: PrimaryScrollController(
+          controller: _scroll,
+          automaticallyInheritForPlatforms: const {
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          },
+          child: KPullArea(
+            onStart: onStart,
+            devices: const {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.stylus,
+              PointerDeviceKind.invertedStylus,
+            },
+            child: CoverTintBackground(
+              palette: cover.palette,
+              loading: cover.isPending,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: SafeArea(
+                  child: Column(
+                    children: [
+                      KPullArea(
+                        onStart: onStart,
+                        child: LyricsScreenHeader(onClose: _close),
+                      ),
+                      Expanded(
+                        child: LyricsBody(
+                          surface: KLyricsSurface.screen,
+                          onOpenChoice: _openChoice,
+                        ),
+                      ),
+                      KPullArea(onStart: onStart, child: const _Footer()),
+                    ],
                   ),
                 ),
-                _handle(const _Footer()),
-              ],
+              ),
             ),
           ),
         ),

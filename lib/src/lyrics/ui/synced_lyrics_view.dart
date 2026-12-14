@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
@@ -268,6 +269,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                         stops: [0, _edgeFade, 1 - _edgeFade, 1],
                       ).createShader(rect),
                       child: SuperListView.builder(
+                        // Hand the first move to the page even in a single-update drag.
+                        dragStartBehavior: scroll is KPullScrollController
+                            ? DragStartBehavior.down
+                            : DragStartBehavior.start,
                         controller: scroll,
                         listController: listController,
                         extentEstimation: _estimateExtent,

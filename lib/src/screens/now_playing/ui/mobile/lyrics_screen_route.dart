@@ -9,9 +9,7 @@ import 'lyrics_screen.dart';
 /// navigator, so it also covers the page's own chrome) and returns its route,
 /// which the caller keeps to close it later with [closeLyricsScreen].
 LyricsScreenRoute showLyricsScreen(BuildContext context) {
-  final route = LyricsScreenRoute(
-    reduceMotion: MediaQuery.disableAnimationsOf(context),
-  );
+  final route = LyricsScreenRoute();
   unawaited(Navigator.of(context, rootNavigator: true).push(route));
   return route;
 }
@@ -31,14 +29,8 @@ void closeLyricsScreen(LyricsScreenRoute route, {bool animated = true}) {
   }
 }
 
-/// A full-screen opaque route that slides up over Now Playing.
-class LyricsScreenRoute extends ModalRoute<void> {
-  LyricsScreenRoute({required this.reduceMotion});
-
-  /// The platform asked for no animation: the screen appears and leaves at
-  /// once.
-  final bool reduceMotion;
-
+/// A full-screen page over Now Playing, including at tablet widths.
+class LyricsScreenRoute extends KPullPageRoute<void> {
   bool _closing = false;
 
   /// True once the route started to pop (it may still be sliding out).
@@ -51,51 +43,8 @@ class LyricsScreenRoute extends ModalRoute<void> {
   }
 
   @override
-  Duration get transitionDuration =>
-      reduceMotion ? Duration.zero : KMotion.pageIn;
-
-  @override
-  Duration get reverseTransitionDuration =>
-      reduceMotion ? Duration.zero : KMotion.pageOut;
-
-  @override
-  bool get opaque => true;
-
-  @override
-  bool get barrierDismissible => false;
-
-  @override
-  Color? get barrierColor => null;
-
-  @override
-  String? get barrierLabel => null;
-
-  @override
-  bool get maintainState => true;
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) => KModalEscScope(
-    // Not dismissible by a tap outside, so the route's own dismiss action is
-    // off: Esc closes it through [closeLyricsScreen], keeping Now Playing open.
+  Widget buildContent(BuildContext context) => KModalEscScope(
     onDismiss: () => closeLyricsScreen(this),
     child: LyricsScreen(route: this),
-  );
-
-  @override
-  Widget buildTransitions(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) => SlideTransition(
-    position: Tween<Offset>(
-      begin: const Offset(0, 1),
-      end: Offset.zero,
-    ).chain(CurveTween(curve: KMotion.emphasized)).animate(animation),
-    child: child,
   );
 }
