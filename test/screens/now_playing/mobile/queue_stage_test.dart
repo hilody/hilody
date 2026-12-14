@@ -296,6 +296,7 @@ void main() {
     await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
+    await tester.pump(); // The spring takes its first tick after mounting.
     await tester.pump(const Duration(milliseconds: 200));
     final mid = tester.getRect(find.byType(StripCover));
     expect(mid.width, lessThan(big.width));

@@ -89,6 +89,10 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   FlightSource? _queueFlight;
   LyricsScreenRoute? _lyricsRoute;
   bool _showQueue = false;
+  bool _queueMounted = false;
+  bool _queueBuilt = false;
+  bool _pageBuilt = false;
+  int _settleToken = 0;
   bool _queueFromMini = false;
   double _topInset = 0;
   GoRouter? _router;
@@ -165,6 +169,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
 
   @override
   void deactivate() {
+    _settleToken++;
     _active = false;
     super.deactivate();
   }
@@ -202,6 +207,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     var changed = false;
 
     if (nowUp != _up.value) {
+      _pageBuilt = false;
       _page = null;
       _queue = null;
       _queueFlight = null;
@@ -271,6 +277,15 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     if (showQueue != _showQueue) {
       changed = true;
       _showQueue = showQueue;
+    }
+    final mountQueue =
+        value > 1 ||
+        (showQueue && _pageBuilt) ||
+        (_queueMounted && !nowSettled);
+    if (mountQueue != _queueMounted) {
+      _queueMounted = mountQueue;
+      _queueBuilt = false;
+      changed = true;
     }
     _setFlightHidden(nowUp && (!nowSettled || showQueue));
 
@@ -361,6 +376,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       onCancel: _cancelDrag,
     );
     if (drag.alive) {
+      _settleToken++;
       _settling = false;
       _syncState();
     }
@@ -379,6 +395,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   /// stage 1, and settles (or jumps when animations or tickers are off).
   void goTo(int targetStage, {double dpPerSecond = 0, bool animate = true}) {
     if (!mounted || !_active) return;
+    final token = ++_settleToken;
     var target = targetStage.clamp(0, 2);
     if (target > 0 && !ref.read(hasCurrentTrackProvider)) target = 0;
     _pull.interrupt();
@@ -393,20 +410,51 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       notifier.close();
     }
 
-    final canAnimate =
-        animate &&
-        !MediaQuery.disableAnimationsOf(context) &&
-        TickerMode.valuesOf(context).enabled;
-
-    if (!canAnimate) {
-      _settling = false;
-      _animation.value = target.toDouble();
-      _syncState();
+    if (!animate || !_canAnimate) {
+      _snap(target);
       return;
     }
 
     _settling = true;
     _syncState();
+    if (target == 2 && value <= 1 && !_queueBuilt) {
+      unawaited(_openAfterBuild(token, dpPerSecond));
+      return;
+    }
+    _settle(target, dpPerSecond);
+  }
+
+  bool get _canAnimate =>
+      !MediaQuery.disableAnimationsOf(context) &&
+      TickerMode.valuesOf(context).enabled;
+
+  void _snap(int target) {
+    _settling = false;
+    _animation.value = target.toDouble();
+    _syncState();
+  }
+
+  Future<void> _openAfterBuild(int token, double dpPerSecond) async {
+    // A hold needs a page frame before the sheet frame. Back or a new
+    // gesture can take over during either frame, even at the same value.
+    bool current() =>
+        mounted && _active && token == _settleToken && !_pull.dragging;
+
+    if (!_queueMounted) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!current()) return;
+      _syncState();
+    }
+    await WidgetsBinding.instance.endOfFrame;
+    if (!current()) return;
+    if (!_canAnimate) {
+      _snap(2);
+      return;
+    }
+    _settle(2, dpPerSecond);
+  }
+
+  void _settle(int target, double dpPerSecond) {
     unawaited(
       _pull
           .settle(
@@ -559,6 +607,16 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
           }
           _lastSize = size;
 
+          if (isUp && (!_pageBuilt || (_queueMounted && !_queueBuilt))) {
+            final page = _pageFlight;
+            final queue = _queueMounted;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || page != _pageFlight) return;
+              _pageBuilt = true;
+              if (queue && _queueMounted) _queueBuilt = true;
+            });
+          }
+
           return Listener(
             behavior: HitTestBehavior.translucent,
             onPointerCancel: (_) {
@@ -611,7 +669,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                                     covered: _stage == 2 && isSettled,
                                     child: _page ??= _buildPage(),
                                   ),
-                                  if (_showQueue) _queueStage(),
+                                  if (_queueMounted) _queueStage(),
                                 ],
                               ),
                             ),
