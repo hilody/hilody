@@ -1392,10 +1392,11 @@ to the list as hooks (`QueueRowMenu`, `QueueRowFavorite`, `QueueRowSelection`). 
 
 ## Now Playing mobile
 
-Now Playing is not a route. `MobileShell` hosts it as a panel: `MobilePlayerPanel` (`shell/ui/mobile_player_panel.dart`, covered and surface layers in `mobile_player_panel_layers.dart`) with one value, 0 = mini player, 1 = Now Playing. The queue is still a sheet (opened from Now Playing, or by a long press on the mini player); it becomes a panel stage in a later PR.
+On mobile, one value in `MobilePlayerPanel` moves between the mini player (0), Now Playing (1) and the queue (2).
+The shell keeps routes for lyrics and chat. Each Back action descends one step after the top route or expanded selection panel has closed.
 
-- **State**: `nowPlayingPanelProvider` (`playback/state/now_playing_panel.dart`, shared with the desktop overlay) holds `open`. `open({animate})` opens (`animate: false` for a restore), `close()` collapses. Stage moves go through `MobilePlayerPanelState.goTo(stage, {animate})`, the single exit for every release, tap, Back, ⌄ and Esc: it writes the stage before the settle starts, and when it leaves stage 1 it closes the routes the panel opened (lyrics screen, queue sheet).
-- **Drag**: a neutral layer in `kanaru_ui` (`widgets/pull/`) that knows nothing about the panel. `KPullController` runs the drag and the settle (`KPullDrag` per gesture). `KPullScope` is the ancestor that feeds drags and tracks the first pointer's y. `KPullArea` is the vertical drag area (`DragStartBehavior.down`). `KPullScrollController` / `KPullScrollPosition` hand the list over at the top edge: each move decides whether the list scrolls or the panel moves. The finger slop the list swallowed is carried over, so the panel moves 1:1 from where the page was touched. A drag that began while the page was scrolled releases by distance only; a hard fling there stops at the top and does not close.
+- **State**. The desktop overlay reads `nowPlayingPanelProvider.open`. Mobile also reads `queue`, which survives a round trip through the desktop layout. `goTo` interrupts any live drag and writes the destination before settling. Closing clears both flags and dismisses lyrics.
+- **Drag**: a neutral layer in `kanaru_ui` (`widgets/pull/`) that knows nothing about the panel. `KPullController` runs the drag and the settle (`KPullDrag` per gesture). `KPullScope` is the ancestor that feeds drags and tracks the first pointer's y. `KPullArea` is the vertical drag area (`DragStartBehavior.down`). `KPullScrollController` / `KPullScrollPosition` hand the list over at the top edge: each move decides whether the list scrolls or the panel moves. The finger slop the list swallowed is carried over, so the panel moves 1:1 from where the page was touched. A downward pull that began while the page was scrolled releases by distance only; a hard fling there stops at the top and does not close.
 - **Release**: commits past `KPanelFeel.commitDistance` (100 dp) in either direction, or at any distance on a fling over `KPanelFeel.commitFling` (500 dp/s); otherwise it springs back. A new touch takes over a running movement from where it is. Reduced motion: the panel still follows the finger, release and tap jump, no dip, pieces fade.
 - **Feel numbers**: `kanaru_ui/lib/src/tokens/k_panel_feel.dart` (`KPanelFeel`). Tests read these values, never copies. Starting values, tuned on the phone:
 
@@ -1419,7 +1420,7 @@ Now Playing is not a route. `MobileShell` hosts it as a panel: `MobilePlayerPane
   `controlsHorizontalProgress(t)` is t² (`KPanelFeel`): Play and Next move sideways late, so they clear the growing cover first.
 - **Flying pieces**: cover, title and artist, Play and Next (`FlightSource`, `playback/ui/flight_source.dart`). The cover decodes at one constant size during a flight and swaps gaplessly (`KCover` keeps `gaplessPlayback`). The seek bar and the other Now-Playing-only parts do not fly: they fade in the staggered windows above. The page behind scales (`panelPageBehindScaleKey`) and the bottom bar slides down (`panelBottomBarSlideKey`).
 - **Covered layer**: `PanelCoveredLayer` keeps the same widgets in the tree in every state, so pages keep their state. `HeroMode` is off while the panel is up. Once settled open it is `Offstage` (no paint, tickers, focus or semantics).
-- **Back**: `MobileShell` asks the panel first (`handleBack`: one stage down, also during a drag or a settle). Routes pushed above the shell (lyrics screen, queue sheet) get Back before the panel, as they sit on top.
+- **Back**: `MobileShell` asks the panel first (`handleBack`: one stage down, also during a drag or a settle). Routes pushed above the shell (lyrics screen, chat) get Back before the panel, as they sit on top.
 - **Links**: a location change to a shell page closes the panel first (a router safety net, `_onRouteChange` → `goTo(0)` after the frame). Going back from chat to Now Playing reopens it without animation (`ai/ui/chat_return.dart`, `open(animate: false)`).
 - **Route removed**: `/now-playing` and `NowPlayingPage` no longer exist. `now_playing_registration.dart` registers only the playback seams. `nowPlayingPath` (`screens/now_playing/now_playing_path.dart`) stays as a constant: the chat's page location while the panel is open (`AppShell._syncChatPageLocation`).
 - `MobileNowPlaying` (`ui/mobile/`), from top to bottom:
@@ -1488,30 +1489,15 @@ Now Playing is not a route. `MobileShell` hosts it as a panel: `MobilePlayerPane
   Now Playing left the tree). The side pane's off-state button opens it without a pin (it has no chrome handle).
 - The header line under the position is the current track's album (empty when it has none). It opens nothing.
 
-## Queue sheet and flights (mobile)
+## Queue stage and flights (mobile)
 
-`showQueueSheet(context, from: FlightSource)` (`screens/now_playing/ui/mobile/queue_sheet.dart`) pushes a `PopupRoute`
-on the root navigator, so Back pops the sheet before Now Playing, and Now Playing before the shell. The route covers the
-screen: the cover tint, a strip at the top (cover 72, title and artist, play/pause 56, next 48), and the sheet below it
-(radius 28, grip, `QueuePanel(host: sheet)`), fixed height from under the strip to the bottom. Opened by the Queue button
-of Now Playing and by a long press on the mini player (any screen; Now Playing is not opened). While the selection is not
-empty the sheet shows its own `LibrarySelectionBar` above the footer (the shell's sits under the sheet); Back collapses an
-expanded panel first (`SelectionBackScope`, its route is the current one), the next Back closes the sheet, selection kept. The Queue nav item is a dimmed "Coming soon" on both shells (saved queues).
+The Queue tile opens stage 2. Holding the mini player or using its Queue accessibility action goes through stage 1 in a single settle. Closing always returns to Now Playing.
 
-- **Flight** (`KSharedFlight`, `kanaru_ui`): four layers (cover, text, play, next) go from the source's rects to the strip
-  rects as the progress goes 0 to 1. Progress = route animation (420 ms) x (1 - pull); a pull on the grip or head is
-  `pulled / 240`. A layer with no readable source rect, or any layer under reduced motion, fades in instead. Layers live in
-  one `Stack` with a `RepaintBoundary` each. The strip geometry and the page measurement are `kanaru_ui`
-  (`KQueueStripGeometry`, `KFlightStage`), because `screens/` has no width APIs.
-- **Source** (`playback/ui/flight_source.dart`): `FlightSource` has a key per piece and a `hidden` flag. The surface wraps
-  its pieces in `FlightPieceHost`, which draws them invisible (still laid out, so the rect stays readable) while the
-  route exists. Under reduced motion the sheet fades in place instead of sliding. Now Playing makes its own source; the mini player's is `miniPlayerFlightProvider`. A source may set `look` (`FlightLook`: resolved title and artist styles, cover radius) so the flight starts at that surface's text size, line height and corners; null means the Now Playing text. Now Playing sets only its 12 dp cover radius.
-- **Close**: chevron, a tap on the strip (cover, title or empty), Back, or a pull on the head of more than 100 dp (99 dp
-  springs back with `KSpring.gentle`). The flight runs in reverse with the route; a pull in progress carries on from where
-  the finger left it. Scrolling the list never moves the sheet (only the grip and head are drag handles).
-- **Last entry removed**: `onEmptied` closes the sheet; Now Playing leaves by itself (no track) and the mini player
-  disappears. Undo does not reopen anything.
-- **Not measured yet**: frame times of the flight in profile mode on Linux and on the phone (only the widget tests ran).
+- A swipe up opens the queue only if it started at the end of the page. A fitting page accepts both directions. A downward drag that reaches the top of the queue list continues into the panel in the same gesture. Reordering and horizontal swipes keep their own gestures.
+- `QueueStage` mounts when the value exceeds 1 or the panel settles toward 2. The page stays laid out underneath, retaining its offset. At rest the covered page has no paint, tickers, focus, semantics or heroes.
+- The cover tint fades into the strip alone. The list travels from the bottom edge to just below `KQueueStripGeometry.height`. The panel owns the two `FlightSource` objects. `KSharedFlight` draws the cover, title, Play and Next at progress `clamp(value − 1, 0, 1)`. At rest those pieces are live controls. Tapping the cover, title or strip ground closes the queue.
+- Removing the last entry collapses the panel. Undo restores the mini player. The queue has its own scaffold for notices above the footer.
+- Chat opens a full-height `showKSheet` with `QueuePanel` and no strip. Back returns to the conversation. A library link first closes the sheet, the panel and chat so the shell can open its destination.
 
 ## Now Playing desktop
 

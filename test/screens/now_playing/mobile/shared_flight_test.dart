@@ -11,19 +11,16 @@ import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/mini_player_body.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/shared_flight.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
+import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/test_app_paths.dart';
-
-class _Value extends ValueNotifier<double> {
-  _Value(super.value);
-}
 
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -31,48 +28,48 @@ final _png = base64Decode(
 
 void main() {
   group('flight progress', () {
-    test('is the route value while nothing is pulled', () {
-      final route = _Value(0.4);
-      final drag = _Value(0);
-      final p = QueueFlightProgress(route: route, drag: drag);
-      addTearDown(p.dispose);
-      expect(p.value, 0.4);
-      route.value = 1;
-      expect(p.value, 1);
+    test('starts after the page and ends at the strip', () {
+      final progress = QueueProgress();
+      expect(progress.transform(0), 0);
+      expect(progress.transform(1.4), closeTo(.4, 1e-9));
+      expect(progress.transform(2), 1);
     });
-
-    test('follows the drag: progress = drag offset', () {
-      final route = _Value(1);
-      final drag = _Value(0);
-      final p = QueueFlightProgress(route: route, drag: drag);
-      addTearDown(p.dispose);
-      drag.value = QueueFlightProgress.dragRange / 2;
-      expect(p.value, closeTo(0.5, 1e-9));
-      drag.value = QueueFlightProgress.dragRange * 3;
-      expect(p.value, 0);
+    test('a half pull returns the flight halfway', () {
+      final progress = QueueProgress();
+      expect(progress.transform(1.5), .5);
+      expect(progress.transform(1), 0);
     });
-
-    test('closing carries on from where the finger left it', () {
-      final route = _Value(1);
-      final drag = _Value(100);
-      final p = QueueFlightProgress(route: route, drag: drag);
-      addTearDown(p.dispose);
-      final atRelease = p.value;
-      route.value = 0.99;
-      expect(p.value, lessThan(atRelease));
-      route.value = 0;
-      expect(p.value, 0);
+    testWidgets('closing continues from the release point', (tester) async {
+      await pumpPlayerPanel(tester);
+      await openNowPlaying(tester);
+      await tester.ensureVisible(byQueueTile());
+      await tester.pump();
+      await tester.tap(byQueueTile());
+      await settlePanel(tester);
+      final finger = await tester.startGesture(const Offset(4, 36));
+      await finger.moveBy(const Offset(0, 150));
+      await tester.pump();
+      final progress = tester
+          .widget<KSharedFlight>(find.byType(KSharedFlight))
+          .progress;
+      final release = progress.value;
+      expect(release, inExclusiveRange(0, 1));
+      await finger.up();
+      expect(progress.value, release);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(progress.value, lessThan(release));
+      await settlePanel(tester);
+      expect(progress.value, 0);
     });
-
-    test('notifies when either side moves', () {
-      final route = _Value(0);
-      final drag = _Value(0);
-      final p = QueueFlightProgress(route: route, drag: drag);
-      addTearDown(p.dispose);
+    testWidgets('both directions notify listeners', (tester) async {
+      final value = AnimationController.unbounded(vsync: tester);
+      addTearDown(value.dispose);
+      final progress = value.drive(QueueProgress());
       var calls = 0;
-      p.addListener(() => calls++);
-      route.value = 0.5;
-      drag.value = 10;
+      progress.addListener(() => calls++);
+      value.value = 1.5;
+      value.value = 1.2;
       expect(calls, 2);
     });
   });
@@ -197,24 +194,12 @@ void main() {
     testWidgets(
       'card-mode page scrolled to its end clips the cover at the viewport top in frame 1 and shows the whole cover on the strip',
       (tester) async {
-        final source = FlightSource();
-        addTearDown(source.dispose);
-        await pumpWithPlayer(
-          tester,
-          Builder(
-            builder: (context) => MobileNowPlaying(
-              onClose: () {},
-              onQueue: () => showQueueSheet(context, from: source),
-              flight: source,
-            ),
-          ),
-          size: const Size(360, 640),
-          textScale: 2.0,
-        );
-        await tester.pump();
-
+        await pumpPlayerPanel(tester, size: const Size(360, 640), textScale: 2);
+        await openNowPlaying(tester);
+        final page = find.byType(MobileNowPlaying);
+        final source = tester.widget<MobileNowPlaying>(page).flight;
         final scrollable = tester.state<ScrollableState>(
-          find.byType(Scrollable).first,
+          find.descendant(of: page, matching: find.byType(Scrollable)).first,
         );
         scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
         await tester.pump();
@@ -229,7 +214,7 @@ void main() {
         await tester.tap(byQueueTile());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 16));
-        expect(find.byType(QueueSheetPage), findsOneWidget);
+        expect(find.byType(QueueStage), findsOneWidget);
 
         // Settle to the strip: the whole cover is now visible on the strip.
         for (var i = 0; i < 8; i++) {

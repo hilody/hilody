@@ -7,7 +7,6 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
-import '../../playback/state/mini_player_flight.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/flight_source.dart';
@@ -81,7 +80,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   FocusNode? _previousFocus;
   Size _lastSize = Size.zero;
 
-  late final FlightSource _miniFlight = ref.read(miniPlayerFlightProvider);
+  final FlightSource miniFlight = FlightSource();
   KPullScrollController? _pageScroll;
   FlightSource? _pageFlight;
   LyricsScreenRoute? _lyricsRoute;
@@ -171,6 +170,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _animation.removeListener(_onTick);
     _setFlightHidden(false);
     _pull.dispose();
+    miniFlight.dispose();
     _animation.dispose();
     _pageScroll?.dispose();
     _pageFlight?.dispose();
@@ -261,10 +261,10 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     if (hide == _hidingFlight) return;
     _hidingFlight = hide;
     if (hide) {
-      _miniFlight.hide();
+      miniFlight.hide();
       _pageFlight?.hide();
     } else {
-      _miniFlight.show();
+      miniFlight.show();
       _pageFlight?.show();
     }
   }
@@ -451,7 +451,6 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     final isUp = _up.value;
     final isSettled = _settled.value;
     final covered = _stage > 0 && isSettled;
-    final miniFlight = ref.read(miniPlayerFlightProvider);
 
     return PopScope(
       canPop: !isUp,

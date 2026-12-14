@@ -26,11 +26,17 @@ class QueueStage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cover = ref.watch(playingCoverColorsProvider);
-    final progress = value.drive(_QueueProgress());
+    final progress = value.drive(QueueProgress());
     Widget handle(Widget child) => KPullArea(onStart: onStart, child: child);
     return KFlightStage(
       builder: (context, strip, size) {
-        final travel = (size.height - strip.height).clamp(0.0, size.height);
+        final geometry = KPanelGeometry(
+          window: size,
+          topInset: strip.topInset,
+          radiusOpen: 0,
+          radiusCollapsed: 0,
+        );
+        final travel = geometry.dpPerStep(1).clamp(0.0, size.height);
         return Material(
           type: MaterialType.transparency,
           child: Stack(
@@ -66,7 +72,7 @@ class QueueStage extends ConsumerWidget {
                   builder: (_, child) => Transform.translate(
                     offset: Offset(
                       0,
-                      travel * (2 - value.value).clamp(0.0, 1.0),
+                      geometry.sheetTopAt(value.value) - strip.height,
                     ),
                     child: child,
                   ),
@@ -111,6 +117,10 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final panel = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(nowPlayingPanelProvider.notifier);
     return Material(
       color: color,
       shape: RoundedRectangleBorder(
@@ -138,17 +148,8 @@ class _Sheet extends StatelessWidget {
             child: QueuePanel(
               host: QueueHost.sheet,
               onClose: onClose,
-              onEmptied: onClose,
-              beforeNavigate: () {
-                onClose();
-                final container = ProviderScope.containerOf(
-                  context,
-                  listen: false,
-                );
-                if (container.read(nowPlayingPanelProvider).open) {
-                  container.read(nowPlayingPanelProvider.notifier).close();
-                }
-              },
+              onEmptied: panel.close,
+              beforeNavigate: panel.close,
               headWrapper: handle,
             ),
           ),
@@ -158,7 +159,8 @@ class _Sheet extends StatelessWidget {
   }
 }
 
-class _QueueProgress extends Animatable<double> {
+/// Maps panel travel to the strip flight, including a direct opening from the card.
+class QueueProgress extends Animatable<double> {
   @override
   double transform(double t) => (t - 1).clamp(0.0, 1.0);
 }

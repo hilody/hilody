@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/ui/selection/selection_bar.dart';
 import 'package:kanaru/src/library/ui/selection/selection_panel.dart';
-import 'package:kanaru/src/playback/state/mini_player_flight.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
@@ -138,7 +137,7 @@ void main() {
   testWidgets(
     'queue stage open above: Back twice in 100 ms leaves originals shown once',
     (tester) async {
-      final host = await pumpPlayerPanel(tester);
+      await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
 
       await tester.ensureVisible(byQueueTile());
@@ -164,7 +163,7 @@ void main() {
       expect(find.byType(MobileNowPlaying), findsNothing);
       expect(panelState(tester).stage, 0);
       expect(
-        host.container.read(miniPlayerFlightProvider).hidden.value,
+        tester.widget<MiniPlayer>(find.byType(MiniPlayer)).flight!.hidden.value,
         isFalse,
       );
       expect(find.byType(NowPlayingHeader), findsNothing);

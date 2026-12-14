@@ -13,7 +13,6 @@ import '../../extension/state/extension_providers.dart';
 import '../../extension/state/registry_entries.dart';
 import '../../library/state/browse/selection_providers.dart';
 import '../../library/ui/selection/selection_bar.dart';
-import '../../playback/state/mini_player_flight.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
@@ -221,7 +220,6 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     });
     final l10n = AppLocalizations.of(context);
     final hasTrack = ref.watch(hasCurrentTrackProvider);
-    final flight = ref.watch(miniPlayerFlightProvider);
     // Extension actions for the header (Pro's own, next to the built-in AI
     // button).
     final aiActions = [
@@ -421,7 +419,11 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                           miniPlayer: showMini
                               ? Builder(
                                   builder: (panelCtx) => MiniPlayer(
-                                    flight: flight,
+                                    flight: panelCtx
+                                        .findAncestorStateOfType<
+                                          MobilePlayerPanelState
+                                        >()!
+                                        .miniFlight,
                                     onOpen:
                                         onOpenNowPlaying ??
                                         () => _panelKey.currentState?.goTo(1),

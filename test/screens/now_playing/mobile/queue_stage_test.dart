@@ -12,7 +12,6 @@ import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_sheet.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,8 +68,7 @@ Future<UiHost> _openFromNowPlaying(
   return host;
 }
 
-Finder get _sheet =>
-    find.byWidgetPredicate((w) => w is QueueStage || w is QueueSheetPage);
+Finder get _sheet => find.byType(QueueStage);
 
 void main() {
   testWidgets('the tint takes the playing cover palette', (tester) async {
@@ -392,7 +390,7 @@ void main() {
 
   testWidgets('a 99 dp pull on the head returns to open', (tester) async {
     await _openFromNowPlaying(tester);
-    await pullHead(tester, 99);
+    await pullHead(tester, KPanelFeel.commitDistance - 1);
     expect(_sheet, findsOneWidget);
     expect(tester.getRect(find.byType(StripCover)).width, closeTo(72, 0.01));
     await _frames(tester, 3);
@@ -400,16 +398,15 @@ void main() {
 
   testWidgets('a 101 dp pull on the head closes the sheet', (tester) async {
     await _openFromNowPlaying(tester);
-    await pullHead(tester, 101);
+    await pullHead(tester, KPanelFeel.commitDistance + 1);
     expect(_sheet, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     await _frames(tester, 3);
   });
 
   testWidgets('the sheet keeps its height with a single entry', (tester) async {
-    final host = await pumpWithPlayer(
+    final host = await pumpPlayerPanel(
       tester,
-      const Text('home'),
       size: const Size(390, 844),
       play: false,
     );
@@ -417,8 +414,10 @@ void main() {
       tester,
       () => host.h.c.playTracks([host.h.tracks.first], context: ctx),
     );
-    final context = tester.element(find.text('home'));
-    showQueueSheet(context, from: FlightSource());
+    await openNowPlaying(tester);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
+    await tester.tap(byQueueTile());
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -473,29 +472,43 @@ void main() {
       host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
       '/shell',
     );
+    expect(find.byType(MiniPlayer), findsNothing);
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text("Undo"));
+      await host.h.settle();
+      await _frames(tester);
+    });
+    await settleIo(tester);
+    await _frames(tester);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    expect(panelState(tester).value, 0);
     await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('a source that is not on screen makes the pieces fade in', (
     tester,
   ) async {
-    final host = await pumpWithPlayer(
-      tester,
-      const Text('home'),
-      size: const Size(390, 844),
-    );
-    // A source whose keys are mounted nowhere.
     final orphan = FlightSource();
     addTearDown(orphan.dispose);
-    final context = tester.element(find.text('home'));
-    showQueueSheet(context, from: orphan);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    final value = AnimationController.unbounded(vsync: tester, value: 1.4);
+    addTearDown(value.dispose);
+    final host = await pumpWithPlayer(
+      tester,
+      QueueStage(
+        value: value,
+        flight: orphan,
+        onStart: () => KPullDrag.dead,
+        onClose: () {},
+      ),
+      size: const Size(390, 844),
+    );
     final opacities = find.descendant(
       of: find.byType(KSharedFlight),
       matching: find.byType(Opacity),
     );
     expect(tester.widget<Opacity>(opacities.first).opacity, lessThan(1));
+    value.value = 2;
     await _frames(tester);
     expect(tester.widget<Opacity>(opacities.first).opacity, 1);
     expect(host, isNotNull);
