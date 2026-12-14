@@ -1,4 +1,3 @@
-import 'package:flutter/animation.dart' show Cubic;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
