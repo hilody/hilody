@@ -8,16 +8,16 @@ import '../../domain/browse/list_sections.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
-import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/track_window.dart';
 import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/page_ticker_listener.dart';
 import '../collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 import '../menus/menu_origin.dart';
 import '../selection/selection_inset.dart';
-import '../selection/selection_shortcuts.dart';
+import '../selection/select_all_claim.dart';
 import 'song_fast_scroll_feed.dart';
 import 'song_grid_card.dart';
 import 'song_row_placeholder.dart';
@@ -205,17 +205,18 @@ class SongSlivers extends ConsumerStatefulWidget {
   ConsumerState<SongSlivers> createState() => _SongSliversState();
 }
 
-class _SongSliversState extends ConsumerState<SongSlivers> {
+class _SongSliversState extends ConsumerState<SongSlivers>
+    with PageTickerListener<SongSlivers> {
   late final TrackWindow _window = TrackWindow(
     load: (ids) => ref.read(trackRowLoaderProvider)(ids),
     onChanged: () {
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _rowRevision++);
     },
   );
-  late final ActiveTrackList _active;
-
-  /// Ctrl+A while this list is the one on screen.
-  late final SelectAllShortcut _selectAll;
+  // A loaded page, failed read or metadata refresh can change rows even
+  // when the id list stays the same.
+  int _rowRevision = 0;
+  late final SelectAllClaim _claim;
 
   /// The id list last handed to the window.
   List<TrackId>? _fed;
@@ -223,50 +224,22 @@ class _SongSliversState extends ConsumerState<SongSlivers> {
   /// Scope the window's ids belong to.
   SongScope? _scope;
 
-  /// The id list last registered as the select-all target.
-  List<TrackId>? _registered;
-
   @override
   void initState() {
     super.initState();
-    _active = ref.read(activeTrackListProvider.notifier);
+    _claim = SelectAllClaim(context, ref);
     widget.onWindow?.call(_window);
-    _selectAll = SelectAllShortcut(
-      context,
-      ProviderScope.containerOf(context, listen: false),
-    );
   }
 
   @override
   void dispose() {
-    final registered = _registered;
-    _selectAll.detach();
+    _claim.dispose();
     _window.dispose();
-    if (registered != null) {
-      // Not while the tree is being torn down: listeners rebuild widgets.
-      Future.microtask(() => _active.clear(registered));
-    }
     super.dispose();
   }
 
-  void _syncActive(bool current) {
-    if (current) {
-      _selectAll.attach();
-    } else {
-      _selectAll.detach();
-    }
-    final ids = _window.ids;
-    if (current && !identical(_registered, ids)) {
-      _registered = ids;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && identical(_registered, ids)) _active.set(ids);
-      });
-    } else if (!current && _registered != null) {
-      final old = _registered!;
-      _registered = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _active.clear(old));
-    }
-  }
+  @override
+  void syncPageActivity() => _claim.sync(pageOnTop, _window.ids, () => mounted);
 
   @override
   Widget build(BuildContext context) {
@@ -287,10 +260,7 @@ class _SongSliversState extends ConsumerState<SongSlivers> {
     ref.listen(songRowsRevisionProvider, (_, next) {
       if (next.hasValue) _window.invalidate();
     });
-    _syncActive(
-      (ModalRoute.isCurrentOf(context) ?? true) &&
-          TickerMode.valuesOf(context).enabled,
-    );
+    syncPageActivity();
 
     final ids = _window.ids;
     if (widget.grid) return _grid(context, ids);
@@ -303,7 +273,17 @@ class _SongSliversState extends ConsumerState<SongSlivers> {
       sliver: SliverFixedExtentList(
         itemExtent: extent,
         delegate: _WindowDelegate(
-          count: ids.length,
+          inputs: (
+            ids: ids,
+            revision: _rowRevision,
+            extent: extent,
+            origin: origin,
+            playContext: widget.playContext,
+            showNumber: widget.showNumber,
+            numberMax: widget.numberMax,
+            showAlbum: widget.showAlbum,
+            focus: target != null,
+          ),
           onLayout: _window.viewport,
           builder: (context, i) {
             final info = _window.rowAt(i);
@@ -400,12 +380,32 @@ extension on _SongSliversState {
 /// is what the window reads pages for.
 class _WindowDelegate extends SliverChildBuilderDelegate {
   _WindowDelegate({
-    required int count,
+    required this.inputs,
     required this.onLayout,
     required NullableIndexedWidgetBuilder builder,
-  }) : super(builder, childCount: count, addAutomaticKeepAlives: false);
+  }) : super(
+         builder,
+         childCount: inputs.ids.length,
+         addAutomaticKeepAlives: false,
+       );
 
+  final ({
+    List<TrackId> ids,
+    int revision,
+    double extent,
+    MenuOrigin origin,
+    PlayContext playContext,
+    bool showNumber,
+    int? numberMax,
+    bool showAlbum,
+    bool focus,
+  })
+  inputs;
   final void Function(int first, int last) onLayout;
+
+  @override
+  bool shouldRebuild(covariant _WindowDelegate oldDelegate) =>
+      inputs != oldDelegate.inputs;
 
   @override
   void didFinishLayout(int firstIndex, int lastIndex) =>

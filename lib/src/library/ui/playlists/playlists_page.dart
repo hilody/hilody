@@ -10,6 +10,7 @@ import '../../domain/playlists/playlist_sort.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/page_ticker_listener.dart';
 import '../browse/list_filter.dart';
 import '../browse/page_layer_scope.dart';
 import '../browse/list_sort_dialog.dart';
@@ -37,7 +38,8 @@ class PlaylistsPage extends ConsumerStatefulWidget {
   ConsumerState<PlaylistsPage> createState() => _PlaylistsPageState();
 }
 
-class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
+class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
+    with PageTickerListener<PlaylistsPage> {
   static const BrowseList _list = BrowseList.playlists;
 
   final ListFilter _filterState = ListFilter();
@@ -96,8 +98,13 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
   void _reverseSort() => reversePlaylistsSort(ref);
 
   @override
+  void syncPageActivity() {
+    if (!_shown && tickersEnabled) setState(() => _shown = true);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    _shown = _shown || TickerMode.valuesOf(context).enabled;
+    _shown = _shown || tickersEnabled;
     if (!_shown) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;

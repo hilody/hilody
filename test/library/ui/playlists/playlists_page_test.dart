@@ -10,6 +10,7 @@ import 'package:kanaru/src/library/ui/playlists/list/playlist_tile.dart';
 import 'package:kanaru/src/library/ui/playlists/playlists_page.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/ticker_cover.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import 'support/playlists_page_support.dart';
@@ -20,6 +21,18 @@ SortOrder _sortOf(ProviderContainer c) =>
     c.read(libraryListViewsProvider).of(BrowseList.playlists).sort;
 
 void main() {
+  pageTest('covering PlaylistsPage skips row builds', (t) async {
+    final cover = TickerCover();
+    final h = await pumpPlaylistsPage(t, wrap: cover.wrap);
+    await seedPlaylists(t, h, _names);
+    await expectNoRowBuilds(
+      t,
+      row: PlaylistCard,
+      host: PlaylistsPage,
+      change: () => cover.value = false,
+    );
+  });
+
   group('layout and sort', () {
     pageTest('grid by default; the switch persists to a new container', (
       t,

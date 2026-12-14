@@ -1,3 +1,6 @@
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
@@ -38,6 +41,146 @@ Future<void> startHoldFlight(WidgetTester tester) async {
 }
 
 void main() {
+  const frame = Duration(milliseconds: 16);
+
+  testWidgets('holding builds the page then the queue before motion', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final panel = panelState(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await tester.pump(kLongPressTimeout);
+    expect(find.byType(MobileNowPlaying, skipOffstage: false), findsOneWidget);
+    expect(find.byType(QueueStage, skipOffstage: false), findsNothing);
+    expect(panel.value, 0);
+    await tester.pump(frame);
+    expect(find.byType(QueueStage), findsOneWidget);
+    expect(panel.value, 0);
+    for (var i = 0; i < 3 && panel.value == 0; i++) {
+      await tester.pump(frame);
+    }
+    expect(panel.value, greaterThan(0));
+    await finger.up();
+    await settlePanel(tester);
+  });
+
+  Future<void> tapTile(WidgetTester tester) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    await tester.ensureVisible(byQueueTile());
+    await tester.pump();
+    await tester.tap(byQueueTile());
+  }
+
+  testWidgets('the tile starts the queue spring after the mount frame', (
+    tester,
+  ) async {
+    await tapTile(tester);
+    final panel = panelState(tester);
+    await tester.pump();
+    expect(find.byType(QueueStage), findsOneWidget);
+    expect(panel.value, 1);
+    await tester.pump(frame);
+    expect(panel.value, 1);
+    await tester.pump(frame);
+    expect(panel.value, greaterThan(1));
+    await settlePanel(tester);
+  });
+
+  for (final back in [true, false]) {
+    testWidgets(
+      '${back ? "Back" : "A drag"} cancels the pending queue spring',
+      (tester) async {
+        await tapTile(tester);
+        final panel = panelState(tester);
+        expect(panel.stage, 2);
+        if (back) {
+          expect(panel.handleBack(), isTrue);
+        } else {
+          final drag = panel.startDrag();
+          expect(drag.alive, isTrue);
+          drag.end(-1000);
+        }
+        await tester.pump();
+        for (var i = 0; i < 2; i++) {
+          await tester.pump(const Duration(seconds: 1));
+          expect(panel.value, 1);
+          expect(panel.stage, 1);
+          expect(panel.settled.value, isTrue);
+        }
+      },
+    );
+  }
+
+  testWidgets('reduced motion mounts the queue on the hold frame', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester, reduceMotion: true);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await tester.pump(kLongPressTimeout);
+    expect(panelState(tester).value, 2);
+    expect(panelState(tester).settled.value, isTrue);
+    expect(find.byType(QueueStage), findsOneWidget);
+    await finger.up();
+  });
+
+  testWidgets('restoring the open queue mounts it on the first frame', (
+    tester,
+  ) async {
+    final host = await pumpPlayerPanel(tester);
+    host.router!.go('/');
+    await tester.pumpAndSettle();
+    expect(find.byType(MiniPlayer, skipOffstage: false), findsNothing);
+    host.container.read(nowPlayingPanelProvider.notifier).openQueue();
+    host.router!.go('/shell');
+    await tester.pump();
+    expect(panelState(tester).value, 2);
+    expect(panelState(tester).settled.value, isTrue);
+    expect(find.byType(QueueStage, skipOffstage: false), findsOneWidget);
+    await settleIo(tester);
+  });
+
+  for (final stage in [1, 2]) {
+    testWidgets('a short pull at stage $stage skips page and row rebuilds', (
+      tester,
+    ) async {
+      await pumpPlayerPanel(tester);
+      await openNowPlaying(tester);
+      if (stage == 2) {
+        await openQueue(tester);
+        expect(find.byType(QueueRow), findsWidgets);
+      }
+      final panel = panelState(tester);
+      final previous = debugOnRebuildDirtyWidget;
+      var pages = 0;
+      var rows = 0;
+      var stages = 0;
+      try {
+        debugOnRebuildDirtyWidget = (element, builtOnce) {
+          if (element.widget is MobileNowPlaying) pages++;
+          if (element.widget is QueueRow) rows++;
+          if (element.widget is QueueStage) stages++;
+          previous?.call(element, builtOnce);
+        };
+        final finger = await tester.startGesture(const Offset(3, 3));
+        await finger.moveBy(const Offset(0, 20));
+        await tester.pump();
+        expect(panel.settled.value, isFalse);
+        await finger.up();
+        await settlePanel(tester);
+        expect(panel.settled.value, isTrue);
+        expect(panel.value, stage);
+        expect([pages, rows, stages], [0, 0, 0]);
+      } finally {
+        debugOnRebuildDirtyWidget = previous;
+      }
+    });
+  }
+
   for (final entry in ['rest', 'hold', 'tile', 'swipe']) {
     testWidgets(
       'hard header fling and recatch stop at Now Playing from $entry',

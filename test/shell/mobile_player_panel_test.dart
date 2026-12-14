@@ -1,3 +1,4 @@
+import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
@@ -13,6 +14,72 @@ import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
 
 void main() {
+  void expectLibraryOffstage() {
+    expect(find.text('Library row 0'), findsNothing);
+    expect(find.text('Library row 0', skipOffstage: false), findsOneWidget);
+  }
+
+  testWidgets('the library stays offstage while the queue opens', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    final panel = panelState(tester)..goTo(2);
+    for (var i = 0; i < 30 && panel.value <= 1.2; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    expect(panel.value, inExclusiveRange(1.2, 1.8));
+    expectLibraryOffstage();
+    await settlePanel(tester);
+  });
+
+  testWidgets('dragging Now Playing reveals the library below one', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    final panel = panelState(tester);
+    final drag = panel.startDrag();
+    await tester.pump();
+    expect(panel.settled.value, isFalse);
+    expectLibraryOffstage();
+    drag.update(-240);
+    await tester.pump();
+    expect(panel.value, inExclusiveRange(0, .8));
+    expect(find.text('Library row 0'), findsOneWidget);
+    drag.end(0);
+    await settlePanel(tester);
+  });
+
+  testWidgets('collapsing the queue keeps the library offstage above one', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final panel = panelState(tester)..goTo(2, animate: false);
+    await tester.pump();
+    panel.goTo(0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(panel.value, inExclusiveRange(1, 2));
+    expectLibraryOffstage();
+    await settlePanel(tester);
+  });
+
+  testWidgets('the hold flight continues above one with the library offstage', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    final panel = panelState(tester);
+    await tester.longPress(find.byType(MiniPlayer));
+    for (var i = 0; i < 20 && panel.value < 1.2; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    expect(panel.value, inExclusiveRange(1, 1.6));
+    expect(find.byType(StripCover), findsOneWidget);
+    expectLibraryOffstage();
+    await settlePanel(tester);
+  });
+
   testWidgets('tap opens to 1 and chevron closes to 0', (tester) async {
     await pumpPlayerPanel(tester);
     expect(panelState(tester).stage, 0);

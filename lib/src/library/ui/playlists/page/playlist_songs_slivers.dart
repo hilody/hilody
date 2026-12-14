@@ -12,6 +12,7 @@ import '../../browse/fast_scroll_wiring.dart';
 import '../../browse/library_fast_scroll.dart';
 import '../../browse/library_labels.dart';
 import '../../browse/library_list_scaffold.dart';
+import '../../browse/page_ticker_listener.dart';
 import '../../browse/list_sort_dialog.dart';
 import '../../selection/selection_inset.dart';
 import '../menu/playlist_menu_rows.dart';
@@ -78,7 +79,8 @@ class PlaylistSongsHost extends ConsumerStatefulWidget {
   ConsumerState<PlaylistSongsHost> createState() => _PlaylistSongsHostState();
 }
 
-class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
+class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
+    with PageTickerListener<PlaylistSongsHost> {
   ListFilter get _filter => widget.filter;
   final ListSortGuard _sortGuard = ListSortGuard();
   final ShownEntriesMemo _memo = ShownEntriesMemo();
@@ -151,17 +153,10 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final detail = widget.detail;
+  void syncPageActivity() {
     final editing = widget.edit.editing;
-    final empty = detail.entries.isEmpty;
-    _filter.closeWhenEmpty(empty: empty, alive: () => mounted);
-    // This page is the one on screen: no page or modal above it and its
-    // branch not hidden behind another tab.
-    final onTop =
-        (ModalRoute.isCurrentOf(context) ?? true) &&
-        TickerMode.valuesOf(context).enabled;
+    final empty = widget.detail.entries.isEmpty;
+    final onTop = pageOnTop;
     if (editing && (empty || !onTop) && !widget.edit.dragging) {
       // Nothing left to edit, or the page is covered (a drag in progress
       // ends first).
@@ -169,12 +164,22 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
         if (mounted) widget.edit.exit();
       });
     }
+    _claim.sync(onTop && !editing, _shown.playable, () => mounted);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final detail = widget.detail;
+    final editing = widget.edit.editing;
+    final empty = detail.entries.isEmpty;
+    _filter.closeWhenEmpty(empty: empty, alive: () => mounted);
     final stored = ref.watch(playlistTrackSortProvider(_uid));
     final sort = editing ? editModeSort : stored;
     final filter = empty || editing ? '' : _filter.text;
     final shown = _shown =
         _editHost.freeze.frozen ?? _memo.of(detail, sort, filter);
-    _claim.sync(onTop && !editing, shown.playable, () => mounted);
+    syncPageActivity();
     final gutter = libraryBarGutter(context);
     final unavailable = detail.unavailableCount;
     final totals = playlistTotals(detail);

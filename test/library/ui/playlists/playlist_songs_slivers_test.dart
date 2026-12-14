@@ -10,9 +10,11 @@ import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/state/favorites_providers.dart';
 import 'package:kanaru/src/library/state/playlists/playlist_prefs_providers.dart';
 import 'package:kanaru/src/library/ui/browse/library_labels.dart';
+import 'package:kanaru/src/library/ui/playlists/page/playlist_songs_slivers.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/ticker_cover.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import 'support/playlist_page_support.dart';
@@ -44,6 +46,41 @@ SortOrder _sortOf(PlaylistUiHarness h, String uid) =>
     h.container.read(playlistTrackSortProvider(uid));
 
 void main() {
+  pageTest('covering PlaylistSongsHost skips row builds', (t) async {
+    final cover = TickerCover();
+    final h = await pumpPlaylistPage(t, uid: 'x', wrap: cover.wrap);
+    final uid = await seedTracks(t, h, _titles);
+    await _go(t, h, uid);
+
+    final ids = h.container.read(activeTrackListProvider);
+    expect(ids, isNotEmpty);
+    await expectNoRowBuilds(
+      t,
+      row: SongTile,
+      host: PlaylistSongsHost,
+      change: () => cover.value = false,
+    );
+    expect(h.container.read(activeTrackListProvider), isNull);
+    cover.value = true;
+    await t.pump();
+    expect(h.container.read(activeTrackListProvider), same(ids));
+  });
+
+  pageTest('covering an editing playlist exits after that frame', (t) async {
+    final cover = TickerCover();
+    final h = await pumpPlaylistPage(t, uid: 'x', wrap: cover.wrap);
+    await _go(t, h, await seedTracks(t, h, _titles));
+    final edit = t
+        .widget<PlaylistSongsHost>(find.byType(PlaylistSongsHost))
+        .edit;
+    edit.enter();
+    await t.pumpAndSettle();
+    expect(edit.editing, isTrue);
+    cover.value = false;
+    await t.pump();
+    expect(edit.editing, isFalse);
+  });
+
   group('sort', () {
     pageTest('the dropdown picks a criterion and the page remembers it per '
         'playlist', (t) async {

@@ -1,3 +1,4 @@
+import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -71,6 +72,20 @@ Future<UiHost> _openFromNowPlaying(
 Finder get _sheet => find.byType(QueueStage);
 
 void main() {
+  testWidgets(
+    'changing flight at the end of a hold keeps the same queue panel',
+    (tester) async {
+      await pumpPlayerPanel(tester);
+      await tester.longPress(find.byType(MiniPlayer));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.widget<QueueStage>(_sheet).flight, isNull);
+      final panel = tester.widget<QueuePanel>(find.byType(QueuePanel));
+      await settlePanel(tester);
+      expect(tester.widget<QueueStage>(_sheet).flight, isNotNull);
+      expect(tester.widget<QueuePanel>(find.byType(QueuePanel)), same(panel));
+    },
+  );
+
   testWidgets('the tint takes the playing cover palette', (tester) async {
     await _openFromNowPlaying(
       tester,
@@ -281,6 +296,7 @@ void main() {
     await tester.pump();
     await tester.tap(byQueueTile());
     await tester.pump();
+    await tester.pump(); // The spring takes its first tick after mounting.
     await tester.pump(const Duration(milliseconds: 200));
     final mid = tester.getRect(find.byType(StripCover));
     expect(mid.width, lessThan(big.width));

@@ -18,6 +18,7 @@ import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
 import 'package:kanaru/src/library/state/favorites_providers.dart';
 import 'package:kanaru/src/library/ui/browse/play_shuffle_buttons.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
+import 'package:kanaru/src/library/ui/songs/song_list.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
@@ -30,6 +31,7 @@ import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
 import '../../database/support/test_db.dart' show addSource;
 import 'support/library_harness.dart';
+import 'support/ticker_cover.dart';
 import 'support/ui_harness.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/row_fill_finders.dart';
@@ -57,6 +59,58 @@ Finder _placeholders() => find.byWidgetPredicate(
 );
 
 void main() {
+  Future<LibraryHarness> pumpSongs(WidgetTester t, TickerCover cover) async {
+    final h = await pumpLibrary(
+      t,
+      initial: '/library/songs',
+      header: cover.wrap,
+    );
+    await _addSongs(h, ['One', 'Two']);
+    await h.settle(t);
+    await t.pumpAndSettle();
+    return h;
+  }
+
+  testWidgets('covering SongSlivers skips row builds', (t) async {
+    final cover = TickerCover();
+    await pumpSongs(t, cover);
+    await expectNoRowBuilds(
+      t,
+      row: SongTile,
+      host: SongSlivers,
+      change: () => cover.value = false,
+    );
+    await unmountApp(t);
+  });
+
+  testWidgets('covering SongSlivers releases select all until revealed', (
+    t,
+  ) async {
+    final cover = TickerCover();
+    final h = await pumpSongs(t, cover);
+    final ids = h.container.read(activeTrackListProvider);
+    expect(ids, hasLength(2));
+    cover.value = false;
+    await t.pump();
+    expect(h.container.read(activeTrackListProvider), isNull);
+    cover.value = true;
+    await t.pump();
+    expect(h.container.read(activeTrackListProvider), same(ids));
+    await unmountApp(t);
+  });
+
+  testWidgets('rebuilding SongSlivers with unchanged inputs keeps rows', (
+    t,
+  ) async {
+    await pumpSongs(t, TickerCover());
+    await expectNoRowBuilds(
+      t,
+      row: SongTile,
+      change: t.element(find.byType(SongSlivers)).markNeedsBuild,
+    );
+    await unmountApp(t);
+  });
+
   swipeTests();
   testWidgets('lists the songs by title with their count and plays a tap', (
     tester,

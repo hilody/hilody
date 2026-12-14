@@ -10,7 +10,7 @@ import '../queue_panel.dart';
 import 'shared_flight.dart';
 
 /// The queue owns the strip and keeps its list mounted throughout a pull.
-class QueueStage extends ConsumerWidget {
+class QueueStage extends ConsumerStatefulWidget {
   const QueueStage({
     super.key,
     required this.value,
@@ -26,10 +26,24 @@ class QueueStage extends ConsumerWidget {
   final VoidCallback onClose;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<QueueStage> createState() => _QueueStageState();
+}
+
+class _QueueStageState extends ConsumerState<QueueStage> {
+  KPullDrag _start() => widget.onStart();
+  void _close() => widget.onClose();
+  Widget _handle(Widget child) => KPullArea(onStart: _start, child: child);
+
+  late final Widget _sheet = KPullScope(
+    onStart: _start,
+    child: _Sheet(handle: _handle, onClose: _close),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final value = widget.value;
     final cover = ref.watch(playingCoverColorsProvider);
     final progress = value.drive(QueueProgress());
-    Widget handle(Widget child) => KPullArea(onStart: onStart, child: child);
     return KFlightStage(
       builder: (context, strip, size) {
         final geometry = KPanelGeometry(
@@ -49,10 +63,10 @@ class QueueStage extends ConsumerWidget {
                 left: 0,
                 right: 0,
                 height: strip.height,
-                child: handle(
+                child: _handle(
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: onClose,
+                    onTap: _close,
                     child: FadeTransition(
                       opacity: progress,
                       child: CoverTintBackground(
@@ -78,17 +92,10 @@ class QueueStage extends ConsumerWidget {
                     ),
                     child: child,
                   ),
-                  child: KPullScope(
-                    onStart: onStart,
-                    child: _Sheet(
-                      color: Theme.of(context).colorScheme.surfaceContainerLow,
-                      handle: handle,
-                      onClose: onClose,
-                    ),
-                  ),
+                  child: _sheet,
                 ),
               ),
-              if (flight case final source?)
+              if (widget.flight case final source?)
                 AnimatedBuilder(
                   animation: value,
                   builder: (_, child) =>
@@ -98,7 +105,7 @@ class QueueStage extends ConsumerWidget {
                     layers: queueFlightLayers(
                       source,
                       strip,
-                      onTapPiece: onClose,
+                      onTapPiece: _close,
                     ),
                   ),
                 ),
@@ -111,13 +118,8 @@ class QueueStage extends ConsumerWidget {
 }
 
 class _Sheet extends StatelessWidget {
-  const _Sheet({
-    required this.color,
-    required this.handle,
-    required this.onClose,
-  });
+  const _Sheet({required this.handle, required this.onClose});
 
-  final Color color;
   final Widget Function(Widget child) handle;
   final VoidCallback onClose;
 
@@ -128,7 +130,7 @@ class _Sheet extends StatelessWidget {
       listen: false,
     ).read(nowPlayingPanelProvider.notifier);
     return Material(
-      color: color,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: KRadius.xl.topLeft),
       ),
