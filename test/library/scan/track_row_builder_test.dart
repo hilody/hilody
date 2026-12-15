@@ -158,41 +158,124 @@ void main() {
     expect(_v(b.row.albumArtistSearch), 'a');
   });
 
-  test('album owners: split album-artist tag, key of the raw text', () {
-    final b = _build(
-      _ok(
-        const TagFields(
-          title: 'T',
-          album: 'X',
-          artists: ['Q'],
-          albumArtists: ['Calvin Harris; Dua Lipa'],
+  test(
+    'album owners: split album-artist tag joined with U+001F in album key',
+    () {
+      final b = _build(
+        _ok(
+          const TagFields(
+            title: 'T',
+            album: 'X',
+            artists: ['Q'],
+            albumArtists: ['Calvin Harris; Dua Lipa'],
+          ),
         ),
-      ),
+      );
+      expect(b.ownerKeys, ['calvin harris', 'dua lipa']);
+      expect(
+        _v(b.row.albumArtistKey),
+        'calvin harris${albumKeySeparator}dua lipa',
+      );
+      expect(
+        _v(b.row.albumBaseArtistKey),
+        'calvin harris${albumKeySeparator}dua lipa',
+      );
+      expect(_v(b.row.albumBaseTitleKey), 'x');
+    },
+  );
+
+  test(
+    'a separator rule edit updates both owners and the composite album key',
+    () {
+      const f = TagFields(title: 'T', album: 'X', albumArtists: ['A & B']);
+      final plain = _build(_ok(f));
+      final split = _build(
+        _ok(f),
+        readRules: LibraryReadRules(
+          separators: [...defaultArtistSeparators, '&'],
+        ),
+      );
+      expect(plain.ownerKeys, ['a & b']);
+      expect(split.ownerKeys, ['a', 'b']);
+      expect(_v(plain.row.albumArtistKey), 'a & b');
+      expect(_v(split.row.albumArtistKey), 'a${albumKeySeparator}b');
+      expect(_v(split.row.albumBaseArtistKey), 'a${albumKeySeparator}b');
+      expect(_v(split.row.albumTitleKey), _v(plain.row.albumTitleKey));
+    },
+  );
+
+  test('A;B and A; B produce the same composite album artist key', () {
+    final compact = _build(
+      _ok(const TagFields(title: 'T', album: 'X', albumArtists: ['A;B'])),
     );
-    expect(b.ownerKeys, ['calvin harris', 'dua lipa']);
+    final spaced = _build(
+      _ok(const TagFields(title: 'T', album: 'X', albumArtists: ['A; B'])),
+    );
+    final multi = _build(
+      _ok(const TagFields(title: 'T', album: 'X', albumArtists: ['A', 'B'])),
+    );
+    expect(_v(compact.row.albumBaseArtistKey), 'a${albumKeySeparator}b');
     expect(
-      _v(b.row.albumArtistKey),
-      albumKeyFor(
-        album: 'X',
-        albumArtist: 'Calvin Harris; Dua Lipa',
-        artists: ['Q'],
-      )!.artistKey,
+      _v(spaced.row.albumBaseArtistKey),
+      _v(compact.row.albumBaseArtistKey),
+    );
+    expect(
+      _v(multi.row.albumBaseArtistKey),
+      _v(compact.row.albumBaseArtistKey),
     );
   });
 
-  test('a separator rule edit changes owners, never the album key', () {
-    const f = TagFields(title: 'T', album: 'X', albumArtists: ['A & B']);
-    final plain = _build(_ok(f));
-    final split = _build(
-      _ok(f),
-      readRules: LibraryReadRules(
-        separators: [...defaultArtistSeparators, '&'],
+  test('VA album-artist tag produces VA key and no owner rows (D8)', () {
+    for (final vaName in [
+      'Various Artists',
+      'various',
+      'VA',
+      'Nhiều nghệ sĩ',
+      'Nhiều ca sĩ',
+    ]) {
+      final b = _build(
+        _ok(
+          TagFields(
+            title: 'T',
+            album: 'Comp',
+            artists: const ['Singer'],
+            albumArtists: [vaName],
+          ),
+        ),
+      );
+      expect(_v(b.row.albumBaseArtistKey), vaArtistKey(), reason: vaName);
+      expect(_v(b.row.albumArtistKey), vaArtistKey(), reason: vaName);
+      expect(b.ownerKeys, isEmpty, reason: vaName);
+    }
+  });
+
+  test('compilation flag: VA only when album-artist tag is absent (R2)', () {
+    final noTag = _build(
+      _ok(
+        const TagFields(
+          title: 'T',
+          album: 'Hits',
+          artists: ['Queen'],
+          compilation: true,
+        ),
       ),
     );
-    expect(plain.ownerKeys, ['a & b']);
-    expect(split.ownerKeys, ['a', 'b']);
-    expect(_v(split.row.albumArtistKey), _v(plain.row.albumArtistKey));
-    expect(_v(split.row.albumTitleKey), _v(plain.row.albumTitleKey));
+    expect(_v(noTag.row.albumBaseArtistKey), vaArtistKey());
+    expect(noTag.ownerKeys, isEmpty);
+
+    final withTag = _build(
+      _ok(
+        const TagFields(
+          title: 'T',
+          album: 'Hits',
+          artists: ['Queen'],
+          albumArtists: ['Queen'],
+          compilation: true,
+        ),
+      ),
+    );
+    expect(_v(withTag.row.albumBaseArtistKey), 'queen');
+    expect(withTag.ownerKeys, ['queen']);
   });
 
   test(

@@ -6,7 +6,27 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 /// Bump when any function below changes; the scanner rewrites keys of rows
 /// with `tracks.keys_version` < this.
-const int libraryKeysVersion = 2;
+const int libraryKeysVersion = 3;
+
+/// Segment separator inside composite [AlbumKey] parts (`U+001F`). Joined
+/// *after* [groupKey], because [groupKey] replaces control characters with
+/// spaces.
+const String albumKeySeparator = '\u001F';
+
+/// Prefix of a Various Artists `album_artist_key`: empty leading segment so an
+/// artist literally named "VA" (`'va'`) never collides with VA
+/// (`'\u001Fva\u001F<scope>'`).
+const String vaAlbumArtistPrefix = '${albumKeySeparator}va$albumKeySeparator';
+
+const Set<String> _variousArtistsNames = {
+  'various artists',
+  'various',
+  'va',
+  'nhiều nghệ sĩ',
+  'nhiều ca sĩ',
+};
+
+final RegExp _yearDigits = RegExp(r'^\d+$');
 
 final RegExp _whitespace = RegExp(r'\s+');
 final RegExp _controls = RegExp(r'[\x00-\x1F\x7F]');
@@ -303,19 +323,156 @@ String? decodeKey(String id) {
 
 bool _canonical(String part) => groupKey(part) == part;
 
-/// Album key for grouping, both parts through [groupKey]. Null when the album
-/// is empty: such tracks store NULL in `album_title_key`/`album_artist_key`.
+/// Whether [name] is a Various Artists placeholder (compared via [groupKey]).
+bool isVariousArtistsName(String name) =>
+    _variousArtistsNames.contains(groupKey(name));
+
+/// Whether [artistKey] is a Various Artists key (`\u001Fva\u001F<scope>`).
+bool isVaArtistKey(String artistKey) =>
+    artistKey.startsWith(vaAlbumArtistPrefix);
+
+/// Builds a Various Artists `album_artist_key` with optional [scope]
+/// (`'<sourceId>/<shortHash>'`, or `''` when unscoped).
+String vaArtistKey([String scope = '']) => '$vaAlbumArtistPrefix$scope';
+
+/// Builds the folder scope for a VA album (`'<sourceId>/<shortHash>'`), or
+/// `''` when [dir] is empty (no parent folder).
+String vaAlbumScope(int sourceId, String dir) =>
+    dir.isEmpty ? '' : '$sourceId/${stableHashHex([dir], 8)}';
+
+/// Joins non-empty canonical owner keys with [albumKeySeparator], preserving
+/// order and deduplicating.
+String joinAlbumArtistKeys(Iterable<String> keys) {
+  final seen = <String>{};
+  final out = <String>[];
+  for (final k in keys) {
+    if (k.isNotEmpty && seen.add(k)) out.add(k);
+  }
+  return out.join(albumKeySeparator);
+}
+
+/// Builds a final `album_title_key` from [baseTitleKey] (already through
+/// [groupKey]) with optional year and MusicBrainz album id suffixes.
+String albumTitleKeyWith({
+  required String baseTitleKey,
+  bool byYear = false,
+  int? year,
+  String? mbAlbumId,
+}) {
+  final buf = StringBuffer(baseTitleKey);
+  if (byYear) {
+    buf.write(albumKeySeparator);
+    buf.write('y');
+    if (year != null) buf.write(year);
+  }
+  if (mbAlbumId != null) {
+    final m = groupKey(mbAlbumId);
+    if (m.isNotEmpty) {
+      buf.write(albumKeySeparator);
+      buf.write('m');
+      buf.write(m);
+    }
+  }
+  return buf.toString();
+}
+
+bool _validArtistKey(String artist) {
+  if (artist.isEmpty) return true;
+  if (artist.startsWith(albumKeySeparator)) {
+    final parts = artist.split(albumKeySeparator);
+    if (parts.length != 3) return false;
+    if (parts[0].isNotEmpty || parts[1] != 'va') return false;
+    final scope = parts[2];
+    return scope.isEmpty || _canonical(scope);
+  }
+  for (final seg in artist.split(albumKeySeparator)) {
+    if (seg.isEmpty || !_canonical(seg)) return false;
+  }
+  return true;
+}
+
+bool _validTitleKey(String title) {
+  if (title.isEmpty) return true;
+  final parts = title.split(albumKeySeparator);
+  if (parts[0].isEmpty || !_canonical(parts[0])) return false;
+  var i = 1;
+  if (i < parts.length && parts[i].startsWith('y')) {
+    final yearPart = parts[i].substring(1);
+    if (yearPart.isNotEmpty && !_yearDigits.hasMatch(yearPart)) return false;
+    i++;
+  }
+  if (i < parts.length && parts[i].startsWith('m')) {
+    final mbidPart = parts[i].substring(1);
+    if (mbidPart.isEmpty || !_canonical(mbidPart)) return false;
+    i++;
+  }
+  return i == parts.length;
+}
+
+/// Album key for grouping, with every segment through [groupKey] and composite
+/// segments joined with [albumKeySeparator]. Null when the album is empty:
+/// such tracks store NULL in `album_title_key`/`album_artist_key`.
+///
+/// Order for the artist part (when [byAlbumArtist] is true):
+/// 1. Explicit [albumArtists] (or [albumArtist]), unless it is a single Various
+///    Artists placeholder → owners joined by [albumKeySeparator] in tag order.
+///    [compilation] never overrides an explicit album-artist tag.
+/// 2. A single VA placeholder in [albumArtists]/[albumArtist], or no
+///    album-artist tag with `compilation == true` → VA key with [vaScope].
+/// 3. No album-artist tag → first non-empty artist in [artists], else `''`.
 AlbumKey? albumKeyFor({
   String? album,
   String? albumArtist,
+  List<String>? albumArtists,
   required List<String> artists,
+  bool? compilation,
+  String vaScope = '',
+  bool byAlbumArtist = true,
+  bool byYear = false,
+  int? year,
+  String? mbAlbumId,
 }) {
-  final title = groupKey(album ?? '');
-  if (title.isEmpty) return null;
-  return AlbumKey(
-    groupKey(albumArtistKeyFor(albumArtist: albumArtist, artists: artists)),
-    title,
+  final baseTitle = groupKey(album ?? '');
+  if (baseTitle.isEmpty) return null;
+
+  final String artistKey;
+  if (!byAlbumArtist) {
+    artistKey = '';
+  } else {
+    final rawOwners = albumArtists != null
+        ? [
+            for (final a in albumArtists)
+              if (groupKey(a).isNotEmpty) groupKey(a),
+          ]
+        : [
+            if (albumArtist != null && groupKey(albumArtist).isNotEmpty)
+              groupKey(albumArtist),
+          ];
+    if (rawOwners.isNotEmpty) {
+      if (rawOwners.length == 1 &&
+          _variousArtistsNames.contains(rawOwners[0])) {
+        artistKey = vaArtistKey(vaScope);
+      } else {
+        artistKey = joinAlbumArtistKeys(rawOwners);
+      }
+    } else if (compilation == true) {
+      artistKey = vaArtistKey(vaScope);
+    } else {
+      final first = artists.firstWhere(
+        (a) => groupKey(a).isNotEmpty,
+        orElse: () => '',
+      );
+      artistKey = groupKey(first);
+    }
+  }
+
+  final titleKey = albumTitleKeyWith(
+    baseTitleKey: baseTitle,
+    byYear: byYear,
+    year: year,
+    mbAlbumId: mbAlbumId,
   );
+  return AlbumKey(artistKey, titleKey);
 }
 
 class AlbumKey {
@@ -328,6 +485,9 @@ class AlbumKey {
   final String artistKey;
   final String titleKey;
 
+  /// Whether this album is a Various Artists album (`\u001Fva\u001F<scope>`).
+  bool get isVa => isVaArtistKey(artistKey);
+
   /// Route-safe id: base64url(utf8('$artistKey\u0000$titleKey')), no padding.
   String encode() => encodeKey('$artistKey\u0000$titleKey');
 
@@ -337,7 +497,9 @@ class AlbumKey {
     final i = raw.indexOf('\u0000');
     if (i < 0) return null;
     final artist = raw.substring(0, i), title = raw.substring(i + 1);
-    if (title.contains('\u0000') || !_canonical(artist) || !_canonical(title)) {
+    if (title.contains('\u0000') ||
+        !_validArtistKey(artist) ||
+        !_validTitleKey(title)) {
       return null;
     }
     return AlbumKey(artist, title);

@@ -1,9 +1,13 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/data/scan/title_language.dart';
 import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
+import 'package:kanaru/src/library/domain/scan/album_grouping.dart';
 import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/library/domain/scan/tag_read.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/online/data/tracks/card_library_names.dart';
+import 'package:kanaru/src/online/data/tracks/card_track_row.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 
 import 'tracks_test_support.dart';
@@ -79,5 +83,37 @@ void main() {
     final out = await detector.detect(List.generate(1001, (i) => '$i'));
     expect(calls, [500, 500, 1]);
     expect(out, [...List.filled(500, 'eng'), ...List.filled(500, null), 'vie']);
+  });
+  test('cardTrackRow writes base keys and applies AlbumGrouping switches', () {
+    final card = track(
+      'g',
+      artist: 'Billie Eilish',
+      album: const CardRef(name: 'Record'),
+    );
+    final merged = cardTrackRow(
+      card,
+      sourceId: 1,
+      sourceUid: 'plugin:x',
+      coverUrl: null,
+      webUrl: const Value.absent(),
+      now: 1,
+      grouping: const AlbumGrouping(byAlbumArtist: false, byYear: true),
+    );
+    expect(merged.albumBaseArtistKey.value, 'billie eilish');
+    expect(merged.albumBaseTitleKey.value, 'record');
+    expect(merged.albumArtistKey.value, '');
+    expect(
+      merged.albumTitleKey.value,
+      albumTitleKeyWith(baseTitleKey: 'record', byYear: true),
+    );
+
+    final noAlbum = cardAlbumColumns(
+      null,
+      null,
+      grouping: const AlbumGrouping(byAlbumArtist: false, byYear: true),
+    );
+    expect(noAlbum.album.present, isFalse);
+    expect(noAlbum.albumTitleKey.present, isFalse);
+    expect(noAlbum.albumBaseTitleKey.present, isFalse);
   });
 }

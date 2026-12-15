@@ -115,6 +115,7 @@ void main() {
     ]..sort();
     expect(onTracks, [
       'tracks_added_at',
+      'tracks_album_base_title',
       'tracks_album_key',
       'tracks_cover_version',
       'tracks_excluded',

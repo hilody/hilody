@@ -12,6 +12,7 @@ import '../../../library/data/membership/membership_writes.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
 import '../../../library/data/scan/title_language.dart';
 import '../../../library/domain/membership/library_membership.dart';
+import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
 import '../../../library/domain/scan/title_language.dart';
 import '../../../media/domain/track_id.dart';
@@ -81,6 +82,7 @@ class OnlineTrackWriter {
     int Function()? now,
     this._detector = const RustTitleLanguageDetector(),
     this._readRules,
+    this._albumGrouping,
   }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   final AppDatabase _db;
@@ -90,6 +92,7 @@ class OnlineTrackWriter {
   final int Function() _now;
   final TitleLanguageDetector _detector;
   final LibraryReadRules Function()? _readRules;
+  final AlbumGrouping Function()? _albumGrouping;
 
   /// Only touch existing members of this live install. A sparse card
   /// preserves the saved artist credits and all unrelated snapshot fields.
@@ -108,6 +111,7 @@ class OnlineTrackWriter {
     }
     if (albums.isEmpty) return;
     final rules = _readRules?.call().artistSplit;
+    final grouping = _albumGrouping?.call() ?? AlbumGrouping.defaults;
     var changed = false;
     var wroteRefs = false;
     await _db.transaction(() async {
@@ -151,7 +155,11 @@ class OnlineTrackWriter {
           rules: rules,
         );
         state.apply(card);
-        updates[id] = cardAlbumColumns(state.album, credits.albumKey);
+        updates[id] = cardAlbumColumns(
+          state.album,
+          credits.albumKey,
+          grouping: grouping,
+        );
         names.add((
           trackId: id,
           fresh: false,
@@ -276,6 +284,7 @@ class OnlineTrackWriter {
       ..._storageStrings((await _storage.read(installId)).json),
     ];
     final rules = _readRules?.call() ?? LibraryReadRules.defaults;
+    final grouping = _albumGrouping?.call() ?? AlbumGrouping.defaults;
     final languages = await _languages(cards, rules);
     final stamp = now ?? _now();
     var wroteRefs = false;
@@ -320,6 +329,7 @@ class OnlineTrackWriter {
               card,
               libraryNames: names[card.id],
               storedAlbum: states[card.id]!.album,
+              grouping: grouping,
               detectedLanguage: languages[i],
               sourceId: source.sourceId,
               sourceUid: source.sourceUid,
@@ -364,20 +374,21 @@ class OnlineTrackWriter {
   /// Each inserted name binds four values. The owner list never exceeds
   /// the artist list, and each child table is written separately.
   Future<void> _writeNames(List<TrackNamesEntry> entries) async {
+    const tables = [TrackNameTable.artists, TrackNameTable.albumArtists];
     const limit = snapshotBatchMaxVariables ~/ 4;
     var count = 0;
     final batch = <TrackNamesEntry>[];
     for (final entry in entries) {
       final credits = entry.names.lists[TrackNameTable.artists]!.length;
       if (count + credits > limit || batch.length == 500) {
-        await writeTrackNamesBatch(_db, batch);
+        await writeTrackNamesBatch(_db, batch, tables: tables);
         batch.clear();
         count = 0;
       }
       batch.add(entry);
       count += credits;
     }
-    await writeTrackNamesBatch(_db, batch);
+    await writeTrackNamesBatch(_db, batch, tables: tables);
   }
 
   /// Stored references and ordered credits, keyed by existing locator.

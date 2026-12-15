@@ -312,6 +312,7 @@ abstract class $ProLikeDatabase extends i0.GeneratedDatabase {
     i2.tracksStatus,
     i2.tracksAddedAt,
     i2.tracksAlbumKey,
+    i2.tracksAlbumBaseTitle,
     i2.tracksLanguage,
     i2.tracksCoverVersion,
     i2.tracksNameKey,

@@ -16,6 +16,7 @@ class StoredTrackRow {
     this.lrcRevision,
     this.hasDetails = false,
     this.durationMs,
+    this.albumBaseTitleKey,
   });
 
   final int id;
@@ -36,6 +37,10 @@ class StoredTrackRow {
 
   /// Stored length in milliseconds; null or 0 when unknown.
   final int? durationMs;
+
+  /// Stored `album_base_title_key`, so the tag pass can notify album passes
+  /// when a track's album changes or the track goes missing.
+  final String? albumBaseTitleKey;
 
   bool get isPresent => status == 'present';
 }

@@ -40,6 +40,8 @@ const trackSnapshotColumns = {
   'language_detected',
   'album_artist_key',
   'album_title_key',
+  'album_base_artist_key',
+  'album_base_title_key',
   'cover_key',
   'cover_url',
   'web_url',

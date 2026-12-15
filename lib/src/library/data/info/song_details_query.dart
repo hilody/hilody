@@ -106,11 +106,15 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
         ? null
         : AlbumKey(artistKey, titleKey),
     albumArtist: albumArtist,
-    albumArtistKey: ownerKey == null || (albumArtist?.trim().isEmpty ?? true)
+    albumArtistKey:
+        (artistKey != null && isVaArtistKey(artistKey)) ||
+            ownerKey == null ||
+            (albumArtist?.trim().isEmpty ?? true)
         ? null
         : ArtistKey(ownerKey),
-    albumArtistDisplay:
-        r.readNullable<String>('album_display_artist') ?? albumArtist,
+    albumArtistDisplay: (artistKey != null && isVaArtistKey(artistKey))
+        ? null
+        : r.readNullable<String>('album_display_artist') ?? albumArtist,
     genre: r.readNullable<String>('genre'),
     genreKey: r.readNullable<String>('first_genre_key'),
     composer: r.readNullable<String>('composer'),

@@ -4,6 +4,7 @@ class AlbumSummary {
     required this.key,
     required this.title,
     required this.artist,
+    this.isVa = false,
     required this.year,
     required this.trackCount,
     required this.durationMs,
@@ -15,6 +16,9 @@ class AlbumSummary {
   final String key;
   final String title;
   final String? artist;
+
+  /// Whether this is a Various Artists album (`AlbumKey.isVa`).
+  final bool isVa;
   final int? year;
   final int trackCount;
   final int durationMs;
@@ -31,6 +35,7 @@ class AlbumSummary {
       other.key == key &&
       other.title == title &&
       other.artist == artist &&
+      other.isVa == isVa &&
       other.year == year &&
       other.trackCount == trackCount &&
       other.durationMs == durationMs &&
@@ -43,6 +48,7 @@ class AlbumSummary {
     key,
     title,
     artist,
+    isVa,
     year,
     trackCount,
     durationMs,

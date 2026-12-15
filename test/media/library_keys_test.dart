@@ -129,6 +129,130 @@ void main() {
         songKey(title: 't', artists: ['X']),
       );
     });
+    test('composite keys round-trip: multi-owner, VA, byYear, mbid, off', () {
+      final cases = [
+        albumKeyFor(album: 'Collab', albumArtists: ['A', 'B'], artists: ['X'])!,
+        albumKeyFor(
+          album: 'Comp',
+          albumArtist: 'Various Artists',
+          artists: ['X'],
+        )!,
+        albumKeyFor(
+          album: 'Comp',
+          albumArtist: 'Nhiều nghệ sĩ',
+          artists: ['X'],
+          vaScope: vaAlbumScope(1, 'Music/Comp'),
+        )!,
+        albumKeyFor(
+          album: 'Album',
+          albumArtist: 'Artist',
+          artists: ['X'],
+          byYear: true,
+          year: 2024,
+        )!,
+        albumKeyFor(
+          album: 'Album',
+          albumArtist: 'Artist',
+          artists: ['X'],
+          byYear: true,
+        )!,
+        albumKeyFor(
+          album: 'Album',
+          albumArtist: 'Artist',
+          artists: ['X'],
+          mbAlbumId: 'mb-1234',
+        )!,
+        albumKeyFor(
+          album: 'Album',
+          albumArtist: 'Artist',
+          artists: ['X'],
+          byYear: true,
+          year: 1999,
+          mbAlbumId: 'mb-9999',
+        )!,
+        albumKeyFor(
+          album: 'Album',
+          albumArtist: 'Artist',
+          artists: ['X'],
+          byAlbumArtist: false,
+        )!,
+      ];
+      for (final k in cases) {
+        expect(AlbumKey.decode(k.encode()), k, reason: k.toString());
+      }
+      expect(cases[0].artistKey, 'a${albumKeySeparator}b');
+      expect(cases[0].isVa, isFalse);
+      expect(cases[1].isVa, isTrue);
+      expect(cases[1].artistKey, '${albumKeySeparator}va$albumKeySeparator');
+      expect(cases[2].isVa, isTrue);
+      expect(cases[3].titleKey, 'album${albumKeySeparator}y2024');
+      expect(cases[4].titleKey, 'album${albumKeySeparator}y');
+      expect(cases[5].titleKey, 'album${albumKeySeparator}mmb-1234');
+      expect(
+        cases[6].titleKey,
+        'album${albumKeySeparator}y1999${albumKeySeparator}mmb-9999',
+      );
+      expect(cases[7].artistKey, '');
+      expect(cases[7].isVa, isFalse);
+    });
+    test('artist literally named VA does not collide with VA key', () {
+      final literal = albumKeyFor(album: 'Self', artists: ['VA'])!;
+      final va = albumKeyFor(
+        album: 'Self',
+        albumArtist: 'VA',
+        artists: ['Someone'],
+      )!;
+      expect(literal.artistKey, 'va');
+      expect(literal.isVa, isFalse);
+      expect(va.isVa, isTrue);
+      expect(literal, isNot(va));
+      expect(AlbumKey.decode(literal.encode()), literal);
+      expect(AlbumKey.decode(va.encode()), va);
+    });
+    test('compilation flag: album artist tag wins over compilation (R2)', () {
+      final noTag = albumKeyFor(
+        album: 'Hits',
+        artists: ['Queen'],
+        compilation: true,
+      )!;
+      expect(noTag.isVa, isTrue);
+
+      final withTag = albumKeyFor(
+        album: 'Hits',
+        albumArtist: 'Queen',
+        artists: ['Queen'],
+        compilation: true,
+      )!;
+      expect(withTag.isVa, isFalse);
+      expect(withTag.artistKey, 'queen');
+    });
+    test('A;B equals A; B when passed as split albumArtists', () {
+      final a = albumKeyFor(album: 'X', albumArtists: ['A', 'B'], artists: []);
+      final b = albumKeyFor(
+        album: 'X',
+        albumArtists: [' A ', ' B '],
+        artists: [],
+      );
+      expect(a, b);
+      expect(a!.artistKey, 'a${albumKeySeparator}b');
+    });
+    test('malformed composite AlbumKey segments are rejected by decode', () {
+      for (final bad in [
+        'a$albumKeySeparator\u0000t', // trailing empty artist segment
+        'a$albumKeySeparator${albumKeySeparator}b\u0000t', // middle empty
+        '${albumKeySeparator}foo$albumKeySeparator\u0000t', // non-va leading empty
+        '${albumKeySeparator}va\u0000t', // missing scope separator
+        '${albumKeySeparator}va${albumKeySeparator}1/a${albumKeySeparator}x\u0000t',
+        'a\u0000${albumKeySeparator}y2020', // empty base title with suffix
+        'a\u0000t${albumKeySeparator}yabc', // non-digit year
+        'a\u0000t${albumKeySeparator}m', // empty mbid
+        'a\u0000t${albumKeySeparator}m123${albumKeySeparator}y2020', // wrong order
+        'a\u0000t${albumKeySeparator}x123', // unknown suffix
+        'a\u0000t${albumKeySeparator}y2020${albumKeySeparator}y2021', // dup y
+      ]) {
+        expect(AlbumKey.decode(encodeKey(bad)), isNull, reason: bad);
+      }
+    });
   });
 
   group('fixed vectors', () {

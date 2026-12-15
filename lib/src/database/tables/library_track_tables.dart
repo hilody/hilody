@@ -30,6 +30,7 @@ abstract final class TrackStatus {
   name: 'tracks_album_key',
   columns: {#albumArtistKey, #albumTitleKey},
 )
+@TableIndex(name: 'tracks_album_base_title', columns: {#albumBaseTitleKey})
 @TableIndex(name: 'tracks_language', columns: {#language})
 @TableIndex.sql(
   'CREATE INDEX tracks_cover_version ON tracks (cover_scan_version) '
@@ -212,22 +213,9 @@ class Tracks extends Table {
   IntColumn get addedAt => integer()();
   IntColumn get updatedAt => integer()();
 
-  @override
-  List<Set<Column>> get uniqueKeys => [
-    {sourceId, locator},
-  ];
-
-  @override
-  List<String> get customConstraints => [
-    // The GC never collects a `missing` row without `missing_since`.
-    'CONSTRAINT tracks_missing_since CHECK '
-        "(status <> 'missing' OR missing_since IS NOT NULL)",
-  ];
-
-  // Columns added after this point go at the end: SQLite tracks only the
-  // first 63 columns one by one, and the partial indexes (`tracks_visible`,
-  // `tracks_online_library`) stay covering only while `lib`, `status` and
-  // `in_library` sit below that line.
+  // Extended release & album-identity columns. Appended at the end so `lib`
+  // and `status` stay within SQLite's first 63 columns (required for partial
+  // covering indexes `tracks_visible` and `tracks_online_library`).
 
   /// Compilation flag from file tags (`TCMP`, `cpil`, `COMPILATION`); NULL
   /// when absent or unrecognized.
@@ -239,6 +227,24 @@ class Tracks extends Table {
 
   /// MusicBrainz release (album) identifier; NULL when untagged.
   TextColumn get mbAlbumId => text().nullable()();
+
+  /// Base album keys written by the row builder, independent of library
+  /// grouping rules and other tracks. `albumResolvePass` derives
+  /// `album_artist_key` and `album_title_key` from these.
+  TextColumn get albumBaseArtistKey => text().nullable()();
+  TextColumn get albumBaseTitleKey => text().nullable()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {sourceId, locator},
+  ];
+
+  @override
+  List<String> get customConstraints => [
+    // The GC never collects a `missing` row without `missing_since`.
+    'CONSTRAINT tracks_missing_since CHECK '
+        "(status <> 'missing' OR missing_since IS NOT NULL)",
+  ];
 }
 
 /// Rarely read per-track data, split off the hot `tracks` rows. Owned
