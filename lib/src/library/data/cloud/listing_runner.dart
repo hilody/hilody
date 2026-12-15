@@ -215,22 +215,32 @@ class ListingRunner {
     check();
     await db.transaction(() async {
       final now = DateTime.now().millisecondsSinceEpoch;
+      final ready = <RemoteEntry>[];
       for (final entry in deferred) {
         final path = entry.locator;
         final signal = signals[path];
         final old = oldMoves.unique(signal);
         if (old == null ||
             seen.contains(old.locator) ||
-            !complete.contains(old.key) ||
             newMoves.unique(signal) != path) {
+          ready.add(entry);
           continue;
         }
+        // A delta cannot prove the original disappeared. Revisit both
+        // folders fully before inserting a row that could steal its path.
+        if (!complete.contains(old.key)) {
+          checkpoints.remove(old.key);
+          checkpoints.removeWhere((key, _) => inListing(key, path));
+          continue;
+        }
+        ready.add(entry);
         if (await relocateTrack(db, id, old.id, path, path, now) is Relocated) {
           previous[path] = old;
           seen.add(old.locator);
         }
       }
-      await _write(source, deferred, previous, check);
+      await _write(source, ready, previous, check);
+      written += ready.length;
       await markTracksMissing(db, [
         for (final old in previous.values)
           if (old.status == 'present' &&
@@ -246,7 +256,6 @@ class ListingRunner {
       }
       await save(finished: true);
     });
-    written += deferred.length;
     progress?.call(listed, written);
     return written;
   }
@@ -280,7 +289,7 @@ class ListingRunner {
         // Restore visibility without erasing tags from the same revision.
         if (old.status != 'present') {
           await db.customUpdate(
-            "UPDATE tracks SET status='present',missing_since=NULL,lib=(dup_hidden=0),updated_at=? WHERE id=?",
+            "UPDATE tracks SET status='present',missing_since=NULL,lib=(excluded_at IS NULL AND dup_hidden=0),updated_at=? WHERE id=?",
             variables: [Variable(now), Variable(old.id)],
             updates: {db.tracks},
           );

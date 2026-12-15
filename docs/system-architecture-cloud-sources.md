@@ -2,12 +2,12 @@
 
 ## Accounts
 
-Use one stable `CloudServices` record per application scope when reading
-`cloudAccountRepositoryProvider` and `cloudSyncProvider`. The composition
-root supplies the authenticated provider factory, tag decoder, cover cache
+Override `cloudServicesProvider` at the application root. The repository
+and sync providers share a controller with one queue per account uid.
+The override supplies the authenticated provider factory, tag decoder, cover cache
 writer and current metering signal. The factory owns HTTP client lifetime and
 shares the playback host limiter. Reading the sync provider starts scheduling.
-`cloudAccountsProvider` watches live accounts in newest-first order.
+`cloudAccountsProvider` watches live accounts in newest-first order and omits credentials.
 
 `CloudAccountRepository` connects before adding an account. It resolves the
 normalized address and username in the same transaction that writes the source
@@ -18,6 +18,8 @@ while the source is unavailable. A re-add prefill contains no password.
 
 Use `cloudAddressOf` to connect to an existing account. The synced root holds
 its address and the mount reserves a place for a future device override.
+Store the adapter’s `ConnectionResult.auth` unchanged and pass it back as
+`storedAuth` for existing accounts. New logins supply a password instead.
 Only `cloud_credentials.dart` handles the top-level `auth` field. Use
 `cloudOptions` for non-secret configuration. Never log source rows, raw
 configuration, provider arguments or prefills. Invalid credentials require
@@ -68,7 +70,9 @@ missing after losing the in-memory seen set. Unknown cursor versions restart
 a full scan. The engine rejects out-of-scope entries and stops at configured
 entry or node limits. Only a clean `completeScope` authorizes missing marks.
 Move candidates and their checkpoints wait for one-to-one reconciliation by
-file id or size and etag. Relocation preserves track identity and sidecars.
+file id or size and etag. When a delta cannot establish removal, the runner
+drops both folder checkpoints. The next traversal reconciles the move,
+preserving track identity and sidecars.
 
 Tag workers read bounded prefixes at scan priority. The controller allows
 four workers, or two on metered connections. Each tag write checks current
@@ -78,7 +82,10 @@ Cover writes check the revision too. Call `CloudCoverRedo.evicted` when a
 cached key disappears. Duplicate hiding and orphan collection run after a
 completed pass.
 
-Call `reportAuthFailed` on a 401 from any account operation. The controller
+File read and cover errors leave the affected file pending. The next pass
+starts after the last failed id and wraps to retry earlier files.
+Call `reportAuthFailed` on authentication failures during connect or listing.
+The controller
 cancels the account token, invalidates queued scans and blocks retries until
 `clearAuthFailed`. Rate limiting and busy responses (429 and 503) honor the
 retry delay with a one-minute fallback. Pausing enrichment preserves pending

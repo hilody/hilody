@@ -170,6 +170,67 @@ void main() {
       );
     },
   );
+  test(
+    'incremental move defers both checkpoints and preserves saved identity',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      final original = (await tracks()).single;
+      await f.db.customStatement('UPDATE tracks SET in_library=1');
+      final cursor = ScanCursor(
+        caps: caps,
+        folders: {
+          for (final key in ['a', 'b'])
+            key: FolderCursor(gen: 1, fullAt: DateTime.now().toUtc()),
+        },
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        jsonEncode(cursor.toJson()),
+      ]);
+      f.files['a'] = [];
+      f.files['b'] = [
+        const RemoteEntry(locator: 'b/new.mp3', name: 'new', fileId: '1'),
+      ];
+      final incremental = ListingRunner(
+        f.db,
+        FakeScanProvider(files: f.files, changes: f.files, probes: f.probes),
+      );
+      expect(await incremental.run(uid, CancelToken()), 0);
+      expect((await tracks()).single.locator, song.locator);
+      expect(
+        readCursor(
+          (await f.repo.accounts.live(uid)).mount.scanCursor,
+          LibraryFolders(['a', 'b']),
+        )!.folders,
+        isEmpty,
+      );
+      await incremental.run(uid, CancelToken());
+      final moved = (await tracks()).single;
+      expect(moved.id, original.id);
+      expect(moved.locator, 'b/new.mp3');
+      expect(moved.inLibrary, 1);
+      expect(moved.lib, 1);
+    },
+  );
+  test(
+    'restoring an excluded file writes correct membership immediately',
+    () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      await runner.run(uid, CancelToken());
+      await f.db.customStatement(
+        "UPDATE tracks SET excluded_at=1,missing_since=1,status='missing'",
+      );
+      await f.db.customStatement(
+        "CREATE TRIGGER guard_restore BEFORE UPDATE OF status ON tracks WHEN NEW.status='present' AND NEW.lib<>0 BEGIN SELECT RAISE(ABORT,'excluded file'); END",
+      );
+      await runner.run(uid, CancelToken());
+      expect((await tracks()).single.status, 'present');
+      expect((await tracks()).single.lib, 0);
+    },
+  );
   test('one-to-one move across folders preserves saved identity', () async {
     await f.repo.addLibraryFolder(uid, 'a');
     await f.repo.addLibraryFolder(uid, 'b');
