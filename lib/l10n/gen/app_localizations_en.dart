@@ -2585,6 +2585,99 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get libraryVariousArtists => 'Various Artists';
+
+  @override
+  String get librarySinglesAndEps => 'Singles & EPs';
+
+  @override
+  String librarySinglesOf(String name) {
+    return 'Singles & EPs · $name';
+  }
+
+  @override
+  String librarySingleEpCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString singles & EPs',
+      one: '1 single or EP',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryReleaseSingle => 'Single';
+
+  @override
+  String get libraryReleaseEp => 'EP';
+
+  @override
+  String get libraryArtistRoleTooltip => 'Choose artist role';
+
+  @override
+  String libraryArtistRoleLabel(String role) {
+    return 'Role: $role';
+  }
+
+  @override
+  String get libraryRoleArtist => 'Artists';
+
+  @override
+  String get libraryRoleAlbumArtist => 'Album artists';
+
+  @override
+  String get libraryRoleComposer => 'Composers';
+
+  @override
+  String libraryAlbumArtistCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString album artists',
+      one: '1 album artist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryComposerCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString composers',
+      one: '1 composer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnitAlbumArtists => 'album artists';
+
+  @override
+  String get libraryUnitComposers => 'composers';
+
+  @override
+  String get libraryMenuGoComposer => 'Go to composer';
+
+  @override
+  String libraryInfoGoComposer(String name) {
+    return 'Open composer page $name';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override

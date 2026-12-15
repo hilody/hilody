@@ -9,6 +9,7 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../domain/library_tabs.dart';
 import '../../state/browse/collection_providers.dart';
+import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/section_providers.dart';
 import '../browse/fast_scroll_wiring.dart';
 import '../browse/library_fast_scroll.dart';
@@ -18,7 +19,8 @@ import 'artist_tile.dart';
 import '../selection/selection_inset.dart';
 import 'collection_parts.dart';
 
-/// The Artists list: a grid of round photos or rows, sorted and filtered.
+/// The Artists list: a grid of round photos or rows, sorted and filtered,
+/// switchable across Artists, Album artists, and Composers.
 class ArtistsPage extends StatelessWidget {
   const ArtistsPage({super.key});
 
@@ -44,25 +46,102 @@ class ArtistsPage extends StatelessWidget {
 CollectionViewKey _key(LibraryListInput input) =>
     (sort: input.sort, filter: input.filter);
 
-class _ArtistsLeading extends ConsumerWidget {
+String _roleLabel(AppLocalizations l10n, ArtistRole role) => switch (role) {
+  ArtistRole.artist => l10n.libraryRoleArtist,
+  ArtistRole.albumArtist => l10n.libraryRoleAlbumArtist,
+  ArtistRole.composer => l10n.libraryRoleComposer,
+};
+
+IconData _roleIcon(ArtistRole role) => switch (role) {
+  ArtistRole.artist => KIcons.artists,
+  ArtistRole.albumArtist => KIcons.albumArtist,
+  ArtistRole.composer => KIcons.artists,
+};
+
+class _ArtistsLeading extends ConsumerStatefulWidget {
   const _ArtistsLeading({required this.input});
 
   final LibraryListInput input;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ArtistsLeading> createState() => _ArtistsLeadingState();
+}
+
+class _ArtistsLeadingState extends ConsumerState<_ArtistsLeading> {
+  final GlobalKey _chipKey = GlobalKey();
+
+  Future<void> _openRoleMenu(BuildContext context, ArtistRole current) async {
     final l10n = AppLocalizations.of(context);
-    final shown = ref.watch(artistListProvider(_key(input))).value?.length;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final pick = await showKSortPopover<ArtistRole>(
+      context,
+      anchor: _chipKey,
+      criteria: [
+        for (final r in const [
+          ArtistRole.artist,
+          ArtistRole.albumArtist,
+          ArtistRole.composer,
+        ])
+          KSortCriterion(
+            value: r,
+            label: _roleLabel(l10n, r),
+            icon: _roleIcon(r),
+          ),
+      ],
+      selected: current,
+    );
+    if (pick case KSortPicked<ArtistRole>(:final value)) {
+      await container.read(artistTabRoleProvider.notifier).set(value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final role = ref.watch(artistTabRoleProvider);
+    final shown = ref
+        .watch(artistListProvider(_key(widget.input)))
+        .value
+        ?.length;
     final total = ref.watch(artistSummariesProvider).value?.length;
-    return CollectionBarLeading(
-      text: collectionCountText(
-        shown: shown,
-        total: total,
-        filtering: input.filter.isNotEmpty,
-        plain: l10n.libraryArtistCount,
-        unit: l10n.libraryUnitArtists,
-        l10n: l10n,
+    final (plain, unit) = switch (role) {
+      ArtistRole.artist => (l10n.libraryArtistCount, l10n.libraryUnitArtists),
+      ArtistRole.albumArtist => (
+        l10n.libraryAlbumArtistCount,
+        l10n.libraryUnitAlbumArtists,
       ),
+      ArtistRole.composer => (
+        l10n.libraryComposerCount,
+        l10n.libraryUnitComposers,
+      ),
+    };
+    final label = _roleLabel(l10n, role);
+    return Row(
+      children: [
+        ListSortChip(
+          chipKey: _chipKey,
+          label: label,
+          semanticLabel: l10n.libraryArtistRoleLabel(label),
+          tooltip: l10n.libraryArtistRoleTooltip,
+          maxWidth: 160,
+          minHeight: KListSortFilterBar.chipHeight,
+          trailingIcon: KIcons.collapse,
+          onTap: () => _openRoleMenu(context, role),
+        ),
+        const KGap(KSpace.x1),
+        Flexible(
+          child: CollectionBarLeading(
+            text: collectionCountText(
+              shown: shown,
+              total: total,
+              filtering: widget.input.filter.isNotEmpty,
+              plain: plain,
+              unit: unit,
+              l10n: l10n,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -76,6 +155,7 @@ class _ArtistsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gutter = libraryGutter(context);
     final scaler = MediaQuery.textScalerOf(context);
+    final role = ref.watch(artistTabRoleProvider);
     final sections = ref.watch(artistSectionsProvider(_key(input)));
     return collectionBody(
       context,
@@ -83,7 +163,7 @@ class _ArtistsBody extends ConsumerWidget {
       (artists) {
         final grid = input.view == CollectionView.grid;
         return LibraryFastScroll(
-          key: ValueKey(input.view),
+          key: ValueKey((input.view, role)),
           targetCount: 1,
           sections: [sections],
           sort: input.sort.primary.criterion,
@@ -105,14 +185,16 @@ class _ArtistsBody extends ConsumerWidget {
                   desktopMinTileWidth: 160,
                   footerExtent: KGridCard.footerExtent(scaler),
                   padding: EdgeInsets.symmetric(horizontal: gutter),
-                  itemBuilder: (context, i) => ArtistCard(artist: artists[i]),
+                  itemBuilder: (context, i) =>
+                      ArtistCard(artist: artists[i], role: role),
                 )
               else
                 fastScrollRowsSliver(
                   context,
                   target: targets.single,
                   count: artists.length,
-                  builder: (context, i) => ArtistTile(artist: artists[i]),
+                  builder: (context, i) =>
+                      ArtistTile(artist: artists[i], role: role),
                 ),
               const SelectionInsetSliver(),
             ],

@@ -1757,6 +1757,68 @@
       }
     }
   },
+  "libraryVariousArtists": "Various Artists",
+  "librarySinglesAndEps": "Singles & EPs",
+  "librarySinglesOf": "Singles & EPs · {name}",
+  "@librarySinglesOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySingleEpCount": "{count, plural, =1{1 single or EP} other{{count} singles & EPs}}",
+  "@librarySingleEpCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryReleaseSingle": "Single",
+  "libraryReleaseEp": "EP",
+  "libraryArtistRoleTooltip": "Choose artist role",
+  "libraryArtistRoleLabel": "Role: {role}",
+  "@libraryArtistRoleLabel": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRoleArtist": "Artists",
+  "libraryRoleAlbumArtist": "Album artists",
+  "libraryRoleComposer": "Composers",
+  "libraryAlbumArtistCount": "{count, plural, =1{1 album artist} other{{count} album artists}}",
+  "@libraryAlbumArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryComposerCount": "{count, plural, =1{1 composer} other{{count} composers}}",
+  "@libraryComposerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnitAlbumArtists": "album artists",
+  "libraryUnitComposers": "composers",
+  "libraryMenuGoComposer": "Go to composer",
+  "libraryInfoGoComposer": "Open composer page {name}",
+  "@libraryInfoGoComposer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",

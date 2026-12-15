@@ -218,6 +218,7 @@ class AlbumShelf extends StatelessWidget {
     required this.onSeeAll,
     this.icon = KIcons.album,
     this.origin = const MenuOrigin.list(),
+    this.showReleaseType = false,
   });
 
   final String title;
@@ -229,6 +230,9 @@ class AlbumShelf extends StatelessWidget {
   /// The page the shelf is on, so a card's menu never links back to it.
   final MenuOrigin origin;
 
+  /// Show `Single · year` / `EP · year` on cards instead of `artist · year`.
+  final bool showReleaseType;
+
   @override
   Widget build(BuildContext context) => _Shelf(
     title: title,
@@ -237,7 +241,11 @@ class AlbumShelf extends StatelessWidget {
     count: albums.length,
     onSeeAll: onSeeAll,
     filled: true,
-    card: (i) => AlbumCard(album: albums[i], origin: origin),
+    card: (i) => AlbumCard(
+      album: albums[i],
+      origin: origin,
+      showReleaseType: showReleaseType,
+    ),
   );
 }
 

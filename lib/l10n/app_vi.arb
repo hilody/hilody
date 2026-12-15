@@ -1757,6 +1757,68 @@
       }
     }
   },
+  "libraryVariousArtists": "Nhiều nghệ sĩ",
+  "librarySinglesAndEps": "Đĩa đơn & EP",
+  "librarySinglesOf": "Đĩa đơn & EP · {name}",
+  "@librarySinglesOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySingleEpCount": "{count, plural, other{{count} đĩa đơn & EP}}",
+  "@librarySingleEpCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryReleaseSingle": "Đĩa đơn",
+  "libraryReleaseEp": "EP",
+  "libraryArtistRoleTooltip": "Chọn vai trò nghệ sĩ",
+  "libraryArtistRoleLabel": "Vai trò: {role}",
+  "@libraryArtistRoleLabel": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRoleArtist": "Nghệ sĩ",
+  "libraryRoleAlbumArtist": "Nghệ sĩ album",
+  "libraryRoleComposer": "Nhà soạn nhạc",
+  "libraryAlbumArtistCount": "{count, plural, other{{count} nghệ sĩ album}}",
+  "@libraryAlbumArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryComposerCount": "{count, plural, other{{count} nhà soạn nhạc}}",
+  "@libraryComposerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnitAlbumArtists": "nghệ sĩ album",
+  "libraryUnitComposers": "nhà soạn nhạc",
+  "libraryMenuGoComposer": "Đi tới nhà soạn nhạc",
+  "libraryInfoGoComposer": "Mở trang nhà soạn nhạc {name}",
+  "@libraryInfoGoComposer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",

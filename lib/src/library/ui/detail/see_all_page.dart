@@ -21,6 +21,9 @@ abstract final class SeeAllLocations {
   static String artistAlbums(ArtistKey key) =>
       '${LibraryLocations.artist(key)}/albums';
 
+  static String artistSingles(ArtistKey key) =>
+      '${LibraryLocations.artist(key)}/singles';
+
   static String artistAppears(ArtistKey key) =>
       '${LibraryLocations.artist(key)}/appears';
 
@@ -33,18 +36,19 @@ abstract final class SeeAllLocations {
       : LibraryLocations.language(target.code);
 }
 
-/// Grid of every album an artist owns, or appears on.
+/// Which shelf of an artist page [ArtistAlbumsPage] shows.
+enum ArtistAlbumsSection { albums, singles, appears }
+
+/// Grid of every album, single/EP, or appears-on release of an artist.
 class ArtistAlbumsPage extends ConsumerWidget {
   const ArtistAlbumsPage({
     super.key,
     required this.artistId,
-    required this.appears,
+    required this.section,
   });
 
   final String artistId;
-
-  /// Albums of other artists the artist appears on, not its own.
-  final bool appears;
+  final ArtistAlbumsSection section;
 
   static final String _fallback = LibraryLocations.list(LibraryTab.artists);
 
@@ -62,18 +66,32 @@ class ArtistAlbumsPage extends ConsumerWidget {
           ? DetailNotFound(fallback: _fallback)
           : DetailPending(fallback: _fallback, failed: albums.hasError);
     }
-    final heading = appears
-        ? l10n.libraryAppearsInOf(title)
-        : l10n.libraryAlbumsOf(title);
-    final shown = appears ? data.appears : data.own;
+    final (heading, shown, caption) = switch (section) {
+      ArtistAlbumsSection.albums => (
+        l10n.libraryAlbumsOf(title),
+        data.own,
+        l10n.libraryAlbumCount(data.own.length),
+      ),
+      ArtistAlbumsSection.singles => (
+        l10n.librarySinglesOf(title),
+        data.singles,
+        l10n.librarySingleEpCount(data.singles.length),
+      ),
+      ArtistAlbumsSection.appears => (
+        l10n.libraryAppearsInOf(title),
+        data.appears,
+        l10n.libraryAlbumCount(data.appears.length),
+      ),
+    };
     return DetailFrame(
       title: heading,
       fallback: LibraryLocations.artist(key),
       child: _AlbumGrid(
         title: heading,
-        caption: l10n.libraryAlbumCount(shown.length),
+        caption: caption,
         albums: shown,
         origin: MenuOrigin.artist(key),
+        showReleaseType: section == ArtistAlbumsSection.singles,
       ),
     );
   }
@@ -160,12 +178,14 @@ class _AlbumGrid extends StatelessWidget {
     required this.caption,
     required this.albums,
     this.origin = const MenuOrigin.list(),
+    this.showReleaseType = false,
   });
 
   final String title;
   final String caption;
   final List<AlbumSummary> albums;
   final MenuOrigin origin;
+  final bool showReleaseType;
 
   @override
   Widget build(BuildContext context) => CustomScrollView(
@@ -174,6 +194,7 @@ class _AlbumGrid extends StatelessWidget {
       AlbumGrid(
         albums: albums,
         origin: origin,
+        showReleaseType: showReleaseType,
         padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
       ),
       const SelectionInsetSliver(),

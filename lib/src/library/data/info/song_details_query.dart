@@ -52,6 +52,7 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
           db.trackArtists,
           db.trackGenres,
           db.trackAlbumArtists,
+          db.trackComposers,
           db.playStats,
         },
       )
@@ -66,18 +67,72 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
               readsFrom: {db.trackArtists},
             )
             .get();
-        return _build(row, [
-          for (final r in artistRows)
-            ArtistRef(
-              ArtistKey(r.read<String>('artist_key')),
-              r.read<String>('artist_name'),
-            ),
-        ]);
+        final albumArtistRows = await db
+            .customSelect(
+              'SELECT artist_key, artist_name FROM track_album_artists '
+              'WHERE track_id = ? ORDER BY position',
+              variables: vars,
+              readsFrom: {db.trackAlbumArtists},
+            )
+            .get();
+        final genreRows = await db
+            .customSelect(
+              'SELECT genre_key, genre_name FROM track_genres '
+              'WHERE track_id = ? ORDER BY position',
+              variables: vars,
+              readsFrom: {db.trackGenres},
+            )
+            .get();
+        final composerRows = await db
+            .customSelect(
+              'SELECT composer_key, composer_name FROM track_composers '
+              'WHERE track_id = ? ORDER BY position',
+              variables: vars,
+              readsFrom: {db.trackComposers},
+            )
+            .get();
+        return _build(
+          row,
+          artists: [
+            for (final r in artistRows)
+              ArtistRef(
+                ArtistKey(r.read<String>('artist_key')),
+                r.read<String>('artist_name'),
+              ),
+          ],
+          albumArtists: [
+            for (final r in albumArtistRows)
+              ArtistRef(
+                ArtistKey(r.read<String>('artist_key')),
+                r.read<String>('artist_name'),
+              ),
+          ],
+          genres: [
+            for (final r in genreRows)
+              GenreRef(
+                r.read<String>('genre_key'),
+                r.read<String>('genre_name'),
+              ),
+          ],
+          composers: [
+            for (final r in composerRows)
+              ArtistRef(
+                ArtistKey(r.read<String>('composer_key')),
+                r.read<String>('composer_name'),
+              ),
+          ],
+        );
       })
       .distinct();
 }
 
-SongDetails _build(QueryRow r, List<ArtistRef> artists) {
+SongDetails _build(
+  QueryRow r, {
+  required List<ArtistRef> artists,
+  required List<ArtistRef> albumArtists,
+  required List<GenreRef> genres,
+  required List<ArtistRef> composers,
+}) {
   final sourceKind = r.read<String>('source_kind');
   final dav = sourceKind == 'webdav', subsonic = sourceKind == 'subsonic';
   final locator = r.read<String>('locator');
@@ -88,6 +143,7 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
   final sourceName = r.read<String>('source_name');
   final extra = decodeExtraTags(r.readNullable<String>('extra_tags'));
   final artistKey = r.readNullable<String>('album_artist_key');
+  final isVa = artistKey != null && isVaArtistKey(artistKey);
   final ownerKey = r.readNullable<String>('owner_key');
   final titleKey = r.readNullable<String>('album_title_key');
   final albumArtist = r.readNullable<String>('album_artist');
@@ -107,17 +163,21 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
         : AlbumKey(artistKey, titleKey),
     albumArtist: albumArtist,
     albumArtistKey:
-        (artistKey != null && isVaArtistKey(artistKey)) ||
-            ownerKey == null ||
-            (albumArtist?.trim().isEmpty ?? true)
+        isVa || ownerKey == null || (albumArtist?.trim().isEmpty ?? true)
         ? null
         : ArtistKey(ownerKey),
-    albumArtistDisplay: (artistKey != null && isVaArtistKey(artistKey))
+    albumArtistDisplay: isVa
         ? null
         : r.readNullable<String>('album_display_artist') ?? albumArtist,
+    albumArtists: isVa || (albumArtist?.trim().isEmpty ?? true)
+        ? const []
+        : albumArtists,
+    isVa: isVa,
     genre: r.readNullable<String>('genre'),
     genreKey: r.readNullable<String>('first_genre_key'),
+    genres: genres,
     composer: r.readNullable<String>('composer'),
+    composers: composers,
     year: r.readNullable<int>('year'),
     releaseDate: extra.releaseDate == null
         ? null

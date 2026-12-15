@@ -14,6 +14,7 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/section_keys.dart';
 import '../../domain/browse/sort_arrange.dart';
 import '../../domain/browse/sort_order.dart';
+import 'list_prefs_providers.dart';
 import 'song_list_providers.dart';
 
 /// Sort and text filter applied to one collection.
@@ -34,15 +35,17 @@ final albumSummariesProvider = StreamProvider.autoDispose<List<AlbumSummary>>((
   );
 });
 
-/// Artists, name order (names folded once per distinct name, not per reload).
+/// Artists (or album artists / composers per [artistTabRoleProvider]), name
+/// order (names folded once per distinct name, not per reload).
 final artistSummariesProvider = StreamProvider.autoDispose<List<ArtistSummary>>(
   (ref) {
     final db = ref.watch(appDatabaseProvider);
+    final role = ref.watch(artistTabRoleProvider);
     return throttledQuery(
       db,
-      {db.tracks, db.trackArtists, db.trackAlbumArtists},
+      {db.tracks, db.trackArtists, db.trackAlbumArtists, db.trackComposers},
       () async {
-        final all = await artistSummaries(db);
+        final all = await artistSummaries(db, role: role);
         return all..sort(
           (a, b) => _byName(sortKeyOf(a.name), sortKeyOf(b.name), a.key, b.key),
         );

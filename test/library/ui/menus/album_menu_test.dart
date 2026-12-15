@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/browse/browse_items.dart';
+import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:kanaru/src/library/ui/menus/album_menu.dart';
 import 'package:kanaru/src/library/ui/menus/menu_model.dart';
 import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 
 import 'menu_fixtures.dart';
@@ -13,12 +16,28 @@ MenuSpec _menu({
   List<int> folders = const [3],
   int tracks = 3,
   bool canReveal = true,
+  List<ArtistRef> owners = const [],
+  bool isVa = false,
 }) {
-  final album = albumSummary('Blue', 'Miles', tracks: 3);
+  final base = albumSummary('Blue', 'Miles', tracks: 3);
+  final album = isVa
+      ? AlbumSummary(
+          key: base.key,
+          title: base.title,
+          artist: null,
+          isVa: true,
+          year: base.year,
+          trackCount: base.trackCount,
+          durationMs: base.durationMs,
+          coverKey: base.coverKey,
+          addedAt: base.addedAt,
+        )
+      : base;
   return buildAlbumMenu(
     AlbumMenuData(
       album: album,
       key: albumKeyOf('Blue', 'Miles'),
+      owners: owners,
       ids: trackIds(tracks),
       folders: [for (final n in folders) folderRef('Dir$n', songs: n)],
     ),
@@ -132,5 +151,52 @@ void main() {
       rowOf(_menu(canReveal: false), MenuItemId.goFolder).trailing,
       isNull,
     );
+  });
+
+  test(
+    'VA album shows "Various Artists" in header and disabled artist row',
+    () {
+      final spec = _menu(isVa: true);
+      expect(spec.header.subtitle, startsWith('Various Artists · 2000'));
+      final row = rowOf(spec, MenuItemId.goArtist);
+      expect(row.enabled, isFalse);
+      expect(row.subtitle, 'Various Artists');
+    },
+  );
+
+  test('owners: 1 direct link, 2-3 open chips, 4+ sub-page', () {
+    final one = rowOf(
+      _menu(owners: [ArtistRef(ArtistKey('miles'), 'Miles')]),
+      MenuItemId.goArtist,
+    );
+    expect(one.subtitle, 'Miles');
+    expect(
+      (one.action! as GoAction).location,
+      LibraryLocations.artist(ArtistKey('miles')),
+    );
+
+    final two = rowOf(
+      _menu(
+        owners: [
+          ArtistRef(ArtistKey('a'), 'Alice'),
+          ArtistRef(ArtistKey('b'), 'Bob'),
+        ],
+      ),
+      MenuItemId.goArtist,
+    );
+    expect(two.chipsOpen, isTrue);
+    expect(two.chips.map((c) => c.label), ['Alice', 'Bob']);
+
+    final four = _menu(
+      owners: [
+        ArtistRef(ArtistKey('a'), 'A'),
+        ArtistRef(ArtistKey('b'), 'B'),
+        ArtistRef(ArtistKey('c'), 'C'),
+        ArtistRef(ArtistKey('d'), 'D'),
+      ],
+    );
+    expect(rowOf(four, MenuItemId.goArtist).page, 'artists');
+    expect(four.pages['artists']?.title, 'Artists · Blue');
+    expect(four.pages['artists']?.groups.single.length, 4);
   });
 }

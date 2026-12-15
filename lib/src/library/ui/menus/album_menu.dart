@@ -22,7 +22,7 @@ class AlbumMenuData {
   const AlbumMenuData({
     required this.album,
     required this.key,
-    this.ownerKey,
+    this.owners = const [],
     required this.ids,
     required this.folders,
   });
@@ -30,8 +30,9 @@ class AlbumMenuData {
   final AlbumSummary album;
   final AlbumKey key;
 
-  /// First owner of the album (the artist "Go to artist" opens); null = none.
-  final String? ownerKey;
+  /// Distinct owners of the album in tag position order; empty for Various
+  /// Artists albums or albums without an owner row.
+  final List<ArtistRef> owners;
 
   /// The album's tracks in track order.
   final List<TrackId> ids;
@@ -46,28 +47,36 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   final own = origin is OwnOrigin;
   final pages = <String, MenuPageSpec>{};
 
-  // The artist row links to the first owner of the album (no target when it
-  // has none). It stays on that artist's page too (old app: "always show all
-  // artists"). Several owners: multi-link UI later.
-  final artistName = album.artist;
-  final artistKey = data.ownerKey ?? '';
-  final MenuItemSpec artistRow = artistKey.isEmpty
-      ? MenuItemSpec(
-          MenuItemId.goArtist,
-          icon: KIcons.artists,
-          title: l10n.libraryMenuGoArtist,
-          subtitle: l10n.libraryMenuNoArtist,
-          enabled: false,
-        )
-      : MenuItemSpec(
-          MenuItemId.goArtist,
-          icon: KIcons.artists,
-          title: l10n.libraryMenuGoArtist,
-          subtitle: artistName == null || artistName.isEmpty
-              ? artistKey
-              : artistName,
-          action: MenuAction.go(LibraryLocations.artist(ArtistKey(artistKey))),
-        );
+  final MenuItemSpec artistRow;
+  if (album.isVa) {
+    artistRow = MenuItemSpec(
+      MenuItemId.goArtist,
+      icon: KIcons.artists,
+      title: l10n.libraryMenuGoArtist,
+      subtitle: l10n.libraryVariousArtists,
+      enabled: false,
+    );
+  } else {
+    final artistLink = linkRow(
+      id: MenuItemId.goArtist,
+      icon: KIcons.artists,
+      manyIcon: KIcons.artistsMany,
+      title: l10n.libraryMenuGoArtist,
+      targets: [
+        for (final o in data.owners)
+          LinkTarget(o.name, LibraryLocations.artist(o.key)),
+      ],
+      manyText: l10n.libraryArtistCount(data.owners.length),
+      noneText: l10n.libraryMenuNoArtist,
+      pageKey: 'artists',
+      pageTitle: l10n.libraryArtistsOf(album.title),
+      targetIcon: KIcons.artists,
+    );
+    if (artistLink.page != null) pages['artists'] = artistLink.page!;
+    artistRow = artistLink.item;
+  }
+
+  final artistName = album.isVa ? l10n.libraryVariousArtists : album.artist;
 
   final folderLink = folderLinks(
     env,

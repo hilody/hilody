@@ -20,6 +20,7 @@ export 'k_folder_picker_source.dart'
         kFolderPickerLabelName;
 export 'k_grid_card.dart';
 export 'k_grid_heading.dart';
+export 'k_list_sort_chip.dart';
 export 'k_list_sort_filter_bar.dart';
 export 'k_media_card.dart';
 export 'k_media_card_skeleton_list.dart';
@@ -35,7 +36,7 @@ export 'k_sub_tab_bar.dart';
 export 'k_detail_description.dart';
 export 'k_detail_hero.dart';
 export 'k_detail_layout.dart';
-export 'k_detail_line.dart' show KDetailLine;
+export 'k_detail_line.dart' show KDetailLine, KDetailLineLink;
 export 'k_detail_source_line.dart';
 export 'k_layered_menu.dart';
 export 'k_scroll_ink_surface.dart';

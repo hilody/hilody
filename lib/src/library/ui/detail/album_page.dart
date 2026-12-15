@@ -7,6 +7,7 @@ import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/play_context.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/list_sort.dart';
+import '../../domain/browse/menu_targets.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/library_tabs.dart';
 import '../../state/browse/detail_providers.dart';
@@ -80,7 +81,8 @@ class AlbumPage extends ConsumerWidget {
             title: album.title,
             line2: _artistLine(
               context,
-              ref.watch(albumOwnerKeyProvider(key)).value,
+              l10n,
+              ref.watch(albumOwnersProvider(key)).value,
               album,
             ),
             line3: [
@@ -106,28 +108,45 @@ class AlbumPage extends ConsumerWidget {
     );
   }
 
-  /// Second line: the album artist (a link to the first owner when the album
-  /// has one)
-  /// and the year; null when the album has neither.
+  /// Second line: Various Artists (plain text, no link), else the album's
+  /// owners as links (each opening its artist page), else plain display artist,
+  /// followed by the year; null when the album has neither.
   KDetailLine? _artistLine(
     BuildContext context,
-    String? ownerKey,
+    AppLocalizations l10n,
+    List<ArtistRef>? owners,
     AlbumSummary album,
   ) {
-    final name = album.artist;
-    final year = album.year;
-    if (name == null || name.isEmpty) {
-      return year == null ? null : KDetailLine(text: '$year');
+    final year = album.year?.toString();
+    if (album.isVa) {
+      return KDetailLine(text: l10n.libraryVariousArtists, trailing: year);
     }
-    return KDetailLine(
-      text: name,
-      onTap: ownerKey == null || ownerKey.isEmpty
-          ? null
-          : () => openLibraryPage(
-              context,
-              LibraryLocations.artist(ArtistKey(ownerKey)),
+    if (owners != null && owners.isNotEmpty) {
+      if (owners.length == 1) {
+        final only = owners.single;
+        return KDetailLine(
+          text: only.name,
+          onTap: () =>
+              openLibraryPage(context, LibraryLocations.artist(only.key)),
+          trailing: year,
+        );
+      }
+      return KDetailLine.links(
+        links: [
+          for (final o in owners)
+            KDetailLineLink(
+              text: o.name,
+              onTap: () =>
+                  openLibraryPage(context, LibraryLocations.artist(o.key)),
             ),
-      trailing: year?.toString(),
-    );
+        ],
+        trailing: year,
+      );
+    }
+    final name = album.artist;
+    if (name == null || name.isEmpty) {
+      return year == null ? null : KDetailLine(text: year);
+    }
+    return KDetailLine(text: name, trailing: year);
   }
 }

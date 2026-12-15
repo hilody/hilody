@@ -4,6 +4,7 @@ import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/data/browse/detail_queries.dart';
 import 'package:kanaru/src/library/domain/browse/browse_items.dart';
 import 'package:kanaru/src/library/domain/browse/detail_data.dart';
+import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
 import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
@@ -129,8 +130,8 @@ void main() {
       expect(r.appears.single.isVa, isTrue);
       expect(r.appears.single.artist, isNull);
       expect(
-        await albumOwnerKey(db, AlbumKey.decode(r.appears.single.key)!),
-        isNull,
+        await albumOwners(db, AlbumKey.decode(r.appears.single.key)!),
+        isEmpty,
       );
     },
   );
@@ -154,7 +155,10 @@ void main() {
       // No page for the joined fake artist.
       final fake = await artistAlbums(db, ArtistKey('ann; bob'));
       expect(fake.own, isEmpty);
-      expect(await albumOwnerKey(db, AlbumKey('ann; bob', 'duet')), 'ann');
+      expect(await albumOwners(db, AlbumKey('ann; bob', 'duet')), [
+        ArtistRef(ArtistKey('ann'), 'Ann'),
+        ArtistRef(ArtistKey('bob'), 'Bob'),
+      ]);
       expect(await albumArtistName(db, ArtistKey('bob')), 'Bob');
       final counts = {
         for (final a in await artistSummaries(db, role: ArtistRole.albumArtist))
@@ -248,5 +252,53 @@ void main() {
       isFalse,
     );
     expect(shelves([album('a')]) == shelves([album('a'), album('b')]), isFalse);
+  });
+
+  test('artistAlbums splits own albums, singles/EPs, and appears-on by release_type', () async {
+    final lpId = await add('1.flac', artists: ['Mia'], album: 'LP', year: 2020);
+    final singleId = await add(
+      '2.flac',
+      artists: ['Mia'],
+      album: 'Hit',
+      year: 2022,
+    );
+    final epId = await add(
+      '3.flac',
+      artists: ['Mia'],
+      album: 'Mini',
+      year: 2021,
+    );
+    final compId = await add(
+      '4.flac',
+      artists: ['Mia'],
+      album: 'Greatest',
+      year: 2023,
+    );
+    await add(
+      '5.flac',
+      artists: ['Mia'],
+      album: 'VA Comp',
+      albumArtist: 'Various Artists',
+      year: 2024,
+    );
+    await db.customStatement(
+      "UPDATE tracks SET release_type = 'album' WHERE id = $lpId",
+    );
+    await db.customStatement(
+      "UPDATE tracks SET release_type = 'single' WHERE id = $singleId",
+    );
+    await db.customStatement(
+      "UPDATE tracks SET release_type = 'ep' WHERE id = $epId",
+    );
+    await db.customStatement(
+      "UPDATE tracks SET release_type = 'compilation' WHERE id = $compId",
+    );
+    final r = await artistAlbums(db, ArtistKey('mia'));
+    expect(r.own.map((a) => a.title), ['Greatest', 'LP']);
+    expect(r.singles.map((a) => (a.title, a.releaseType)), [
+      ('Hit', 'single'),
+      ('Mini', 'ep'),
+    ]);
+    expect(r.appears.map((a) => (a.title, a.isVa)), [('VA Comp', true)]);
   });
 }

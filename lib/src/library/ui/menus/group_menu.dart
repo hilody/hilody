@@ -59,7 +59,10 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
           LibraryLocations.album(key),
           cover: MenuCover(a.key, a.coverKey),
           subtitle: [
-            if (a.artist != null && a.artist!.isNotEmpty) a.artist!,
+            if (a.isVa)
+              l10n.libraryVariousArtists
+            else if (a.artist != null && a.artist!.isNotEmpty)
+              a.artist!,
             if (a.year != null) '${a.year}',
           ].join(' · '),
         ),

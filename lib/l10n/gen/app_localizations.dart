@@ -3588,6 +3588,108 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String libraryItemCount(int count);
 
+  /// No description provided for @libraryVariousArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Various Artists'**
+  String get libraryVariousArtists;
+
+  /// No description provided for @librarySinglesAndEps.
+  ///
+  /// In en, this message translates to:
+  /// **'Singles & EPs'**
+  String get librarySinglesAndEps;
+
+  /// No description provided for @librarySinglesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Singles & EPs · {name}'**
+  String librarySinglesOf(String name);
+
+  /// No description provided for @librarySingleEpCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 single or EP} other{{count} singles & EPs}}'**
+  String librarySingleEpCount(int count);
+
+  /// No description provided for @libraryReleaseSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Single'**
+  String get libraryReleaseSingle;
+
+  /// No description provided for @libraryReleaseEp.
+  ///
+  /// In en, this message translates to:
+  /// **'EP'**
+  String get libraryReleaseEp;
+
+  /// No description provided for @libraryArtistRoleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose artist role'**
+  String get libraryArtistRoleTooltip;
+
+  /// No description provided for @libraryArtistRoleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Role: {role}'**
+  String libraryArtistRoleLabel(String role);
+
+  /// No description provided for @libraryRoleArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get libraryRoleArtist;
+
+  /// No description provided for @libraryRoleAlbumArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artists'**
+  String get libraryRoleAlbumArtist;
+
+  /// No description provided for @libraryRoleComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Composers'**
+  String get libraryRoleComposer;
+
+  /// No description provided for @libraryAlbumArtistCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 album artist} other{{count} album artists}}'**
+  String libraryAlbumArtistCount(int count);
+
+  /// No description provided for @libraryComposerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 composer} other{{count} composers}}'**
+  String libraryComposerCount(int count);
+
+  /// No description provided for @libraryUnitAlbumArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'album artists'**
+  String get libraryUnitAlbumArtists;
+
+  /// No description provided for @libraryUnitComposers.
+  ///
+  /// In en, this message translates to:
+  /// **'composers'**
+  String get libraryUnitComposers;
+
+  /// No description provided for @libraryMenuGoComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to composer'**
+  String get libraryMenuGoComposer;
+
+  /// No description provided for @libraryInfoGoComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open composer page {name}'**
+  String libraryInfoGoComposer(String name);
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:

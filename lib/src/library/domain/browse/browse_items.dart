@@ -11,6 +11,7 @@ class AlbumSummary {
     required this.coverKey,
     required this.addedAt,
     this.maxTrackNo,
+    this.releaseType,
   });
 
   final String key;
@@ -29,6 +30,10 @@ class AlbumSummary {
   /// one): the width of the number column on its page.
   final int? maxTrackNo;
 
+  /// Canonical release type (`album`, `single`, `ep`, ...), populated only by
+  /// artist-page queries (null in general album lists).
+  final String? releaseType;
+
   @override
   bool operator ==(Object other) =>
       other is AlbumSummary &&
@@ -41,7 +46,8 @@ class AlbumSummary {
       other.durationMs == durationMs &&
       other.coverKey == coverKey &&
       other.addedAt == addedAt &&
-      other.maxTrackNo == maxTrackNo;
+      other.maxTrackNo == maxTrackNo &&
+      other.releaseType == releaseType;
 
   @override
   int get hashCode => Object.hash(
@@ -55,6 +61,7 @@ class AlbumSummary {
     coverKey,
     addedAt,
     maxTrackNo,
+    releaseType,
   );
 }
 

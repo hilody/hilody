@@ -2393,6 +2393,96 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get libraryVariousArtists => 'Nhiều nghệ sĩ';
+
+  @override
+  String get librarySinglesAndEps => 'Đĩa đơn & EP';
+
+  @override
+  String librarySinglesOf(String name) {
+    return 'Đĩa đơn & EP · $name';
+  }
+
+  @override
+  String librarySingleEpCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString đĩa đơn & EP',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryReleaseSingle => 'Đĩa đơn';
+
+  @override
+  String get libraryReleaseEp => 'EP';
+
+  @override
+  String get libraryArtistRoleTooltip => 'Chọn vai trò nghệ sĩ';
+
+  @override
+  String libraryArtistRoleLabel(String role) {
+    return 'Vai trò: $role';
+  }
+
+  @override
+  String get libraryRoleArtist => 'Nghệ sĩ';
+
+  @override
+  String get libraryRoleAlbumArtist => 'Nghệ sĩ album';
+
+  @override
+  String get libraryRoleComposer => 'Nhà soạn nhạc';
+
+  @override
+  String libraryAlbumArtistCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString nghệ sĩ album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryComposerCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString nhà soạn nhạc',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnitAlbumArtists => 'nghệ sĩ album';
+
+  @override
+  String get libraryUnitComposers => 'nhà soạn nhạc';
+
+  @override
+  String get libraryMenuGoComposer => 'Đi tới nhà soạn nhạc';
+
+  @override
+  String libraryInfoGoComposer(String name) {
+    return 'Mở trang nhà soạn nhạc $name';
+  }
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override

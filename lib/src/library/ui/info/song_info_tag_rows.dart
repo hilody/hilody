@@ -72,23 +72,59 @@ List<InfoRowSpec> tagRows(
             l10n.libraryInfoGoAlbum(album),
           ),
       ]),
-    linksRow(InfoRowId.albumArtist, l10n.libraryInfoAlbumArtist, [
-      if (albumArtist != null && d.albumArtistKey != null)
-        InfoLink(
-          albumArtist,
-          LibraryLocations.artist(d.albumArtistKey!),
-          l10n.libraryInfoGoArtist(albumArtist),
-        ),
-    ]),
-    linksRow(InfoRowId.genre, l10n.libraryInfoGenre, [
-      if (genre != null && d.genreKey != null)
-        InfoLink(
-          genre,
-          LibraryLocations.genre(d.genreKey!),
-          l10n.libraryInfoGoGenre(genre),
-        ),
-    ]),
-    textRow(InfoRowId.composer, l10n.libraryInfoComposer, d.composer),
+    if (d.isVa)
+      textRow(
+        InfoRowId.albumArtist,
+        l10n.libraryInfoAlbumArtist,
+        l10n.libraryVariousArtists,
+      )
+    else if (d.albumArtists.isNotEmpty)
+      linksRow(InfoRowId.albumArtist, l10n.libraryInfoAlbumArtist, [
+        for (final a in d.albumArtists)
+          InfoLink(
+            a.name,
+            LibraryLocations.artist(a.key),
+            l10n.libraryInfoGoArtist(a.name),
+          ),
+      ])
+    else
+      linksRow(InfoRowId.albumArtist, l10n.libraryInfoAlbumArtist, [
+        if (albumArtist != null && d.albumArtistKey != null)
+          InfoLink(
+            albumArtist,
+            LibraryLocations.artist(d.albumArtistKey!),
+            l10n.libraryInfoGoArtist(albumArtist),
+          ),
+      ]),
+    if (d.genres.isNotEmpty)
+      linksRow(InfoRowId.genre, l10n.libraryInfoGenre, [
+        for (final g in d.genres)
+          InfoLink(
+            g.name,
+            LibraryLocations.genre(g.key),
+            l10n.libraryInfoGoGenre(g.name),
+          ),
+      ])
+    else
+      linksRow(InfoRowId.genre, l10n.libraryInfoGenre, [
+        if (genre != null && d.genreKey != null)
+          InfoLink(
+            genre,
+            LibraryLocations.genre(d.genreKey!),
+            l10n.libraryInfoGoGenre(genre),
+          ),
+      ]),
+    if (d.composers.isNotEmpty)
+      linksRow(InfoRowId.composer, l10n.libraryInfoComposer, [
+        for (final c in d.composers)
+          InfoLink(
+            c.name,
+            LibraryLocations.composer(c.key),
+            l10n.libraryInfoGoComposer(c.name),
+          ),
+      ])
+    else
+      textRow(InfoRowId.composer, l10n.libraryInfoComposer, d.composer),
     released,
     textRow(
       InfoRowId.trackNo,

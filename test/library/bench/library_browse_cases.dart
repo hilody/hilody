@@ -112,12 +112,12 @@ List<BenchCase> browseCases(AppDatabase db, CasePicks p) {
       () async => (await artistAlbums(db, p.bigArtist)).appears.length,
     ),
     BenchCase(
-      'albumOwnerKey.big',
-      () async => await albumOwnerKey(db, p.bigAlbum) == null ? 0 : 1,
+      'albumOwners.big',
+      () async => (await albumOwners(db, p.bigAlbum)).length,
     ),
     BenchCase(
-      'albumOwnerKey.small',
-      () async => await albumOwnerKey(db, p.smallAlbum) == null ? 0 : 1,
+      'albumOwners.small',
+      () async => (await albumOwners(db, p.smallAlbum)).length,
     ),
     BenchCase(
       'albumArtistName.big',

@@ -42,26 +42,32 @@ void main() {
     );
   });
 
-  test('the album page links to the first owner, not the joined key', () async {
-    final sub = container.listen(albumOwnerKeyProvider(album), (_, _) {});
-    addTearDown(sub.close);
-    final owner = await container.read(albumOwnerKeyProvider(album).future);
-    expect(owner, 'ann');
-  });
+  test(
+    'the album page lists all owners in tag order, not the joined key',
+    () async {
+      final sub = container.listen(albumOwnersProvider(album), (_, _) {});
+      addTearDown(sub.close);
+      final owners = await container.read(albumOwnersProvider(album).future);
+      expect(owners.map((o) => (o.key.key, o.name)), [
+        ('ann', 'Ann'),
+        ('bob', 'Bob'),
+      ]);
+    },
+  );
 
-  test('the album menu "Go to artist" opens the first owner', () async {
+  test('the album menu "Go to artist" shows chips for every owner', () async {
     final spec = await albumMenuSpec(
       container,
       env(),
       album,
       const MenuOrigin.list(),
     );
-    final action = rowOf(spec, MenuItemId.goArtist).action;
-    expect(action, isA<GoAction>());
-    expect(
-      (action! as GoAction).location,
+    final row = rowOf(spec, MenuItemId.goArtist);
+    expect(row.chips.map((c) => c.label), ['Ann', 'Bob']);
+    expect(row.chips.map((c) => (c.action as GoAction).location), [
       LibraryLocations.artist(ArtistKey('ann')),
-    );
+      LibraryLocations.artist(ArtistKey('bob')),
+    ]);
   });
 
   test(

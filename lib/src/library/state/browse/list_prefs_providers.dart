@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
+import '../../domain/browse/browse_items.dart' show ArtistRole;
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../domain/browse/sort_order.dart';
@@ -44,6 +45,22 @@ final Setting<bool> compactFoldersSetting = Setting(
 );
 
 final compactFoldersProvider = settingNotifierProvider(compactFoldersSetting);
+
+/// Settings key `library.artist_tab_role`: which name table the Artists tab
+/// lists (artists, album artists, or composers).
+final Setting<ArtistRole> artistTabRoleSetting = Setting(
+  'library.artist_tab_role',
+  ArtistRole.artist,
+  decode: (json) => switch (json) {
+    'artist' => ArtistRole.artist,
+    'albumArtist' => ArtistRole.albumArtist,
+    'composer' => ArtistRole.composer,
+    _ => throw FormatException('unknown artist role: $json'),
+  },
+  encode: (v) => v.name,
+);
+
+final artistTabRoleProvider = settingNotifierProvider(artistTabRoleSetting);
 
 /// One detail page: the kind of its song list and the item it shows (the
 /// encoded album / artist key, or the genre / language id).
