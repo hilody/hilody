@@ -142,6 +142,9 @@ const _emitters = [
 /// path from there.
 class _FilePicker implements DocumentPicker {
   @override
+  DocumentExport? get exportDocument => null;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async => null;
 
   @override

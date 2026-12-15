@@ -12,6 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DocumentChannel") {
+      DocumentChannel.register(with: registrar)
+    }
     LinkChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
     NetworkCostChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
   }

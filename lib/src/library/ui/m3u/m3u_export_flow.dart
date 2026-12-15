@@ -35,13 +35,13 @@ class _ExportSource {
   final String fallback;
   final Future<Result<M3uExportResult, M3uExportError>> Function(
     M3uExportService service,
-    SaveTarget target,
+    DocumentDestination target,
   )
   write;
 }
 
 /// Exports playlist [playlistUid] to an M3U file the user picks the place of.
-/// [relative] writes paths relative to the file's folder (needs a known
+/// [relative] writes paths relative to the file's folder or iOS Documents (needs a known
 /// folder; refused with a toast otherwise). Every outcome is a toast. A
 /// second start while one runs does nothing.
 Future<void> runM3uExport(
@@ -133,7 +133,7 @@ Future<void> _export(
   Future<_ExportSource?> Function(ProviderContainer, AppLocalizations) load,
 ) async {
   final picker = container.read(documentPickerProvider);
-  SaveTarget? target;
+  DocumentDestination? target;
   _ExportSource? source;
   try {
     source = await load(container, l10n);
@@ -141,10 +141,13 @@ Future<void> _export(
       _toast(messenger, l10n.playlistM3uExportFailed);
       return;
     }
-    target = await picker.createDocument(
-      suggestedName: suggestedM3uFileName(source.name, source.fallback),
-      filter: m3uDocumentFilter(label: l10n.playlistM3uFileTypes),
-    );
+    final name = suggestedM3uFileName(source.name, source.fallback);
+    target = picker.exportDocument != null
+        ? ExportCopy(name)
+        : await picker.createDocument(
+            suggestedName: name,
+            filter: m3uDocumentFilter(label: l10n.playlistM3uFileTypes),
+          );
   } on _NothingToExport {
     _toast(messenger, l10n.historyNothingToExport);
     return;
@@ -160,7 +163,7 @@ Future<void> _export(
   }
   if (target == null) return;
 
-  if (target.exists) {
+  if (target is SaveTarget && target.exists) {
     if (!root.mounted) return;
     final replace = await confirmAction(
       root,
@@ -178,6 +181,10 @@ Future<void> _export(
       target,
     );
   } on Object catch (e, st) {
+    if (e is DocumentPickerException &&
+        e.failure == DocumentPickerFailure.busy) {
+      return;
+    }
     _log.severe('M3U export failed', e, st);
     // The service already gave the target up.
     _toast(messenger, l10n.playlistM3uExportFailed);
@@ -188,10 +195,15 @@ Future<void> _export(
       _toast(
         messenger,
         value.skipped > 0
-            ? l10n.m3uExportedSkipped(value.written, target.name, value.skipped)
-            : l10n.playlistM3uExported(value.written, target.name),
+            ? l10n.m3uExportedSkipped(
+                value.written,
+                value.fileName,
+                value.skipped,
+              )
+            : l10n.playlistM3uExported(value.written, value.fileName),
       );
     case Err(:final error):
+      if (error == M3uExportError.cancelled) return;
       _toast(
         messenger,
         error == M3uExportError.folderUnknown

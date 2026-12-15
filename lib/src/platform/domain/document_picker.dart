@@ -36,16 +36,30 @@ class PickedDocument {
   /// Display name with extension.
   final String name;
 
-  /// Absolute filesystem path when known (Linux: always; Android: only for
+  /// Absolute filesystem path when known (Linux: always; iOS: resolved file URL; Android: only for
   /// providers whose ids map to a path, else null).
   final String? localPath;
 
-  /// Linux: the path. Android: the content URI. Opaque for callers.
+  /// Linux: the path. Android: the content URI. iOS: a scoped URL key. Opaque for callers.
   final String handle;
 }
 
+/// Saves a complete file and returns its final name, or null on cancellation.
+/// Dialog failures throw [DocumentPickerException].
+typedef DocumentExport = Future<String?> Function(String name, Uint8List bytes);
+
+sealed class DocumentDestination {
+  const DocumentDestination();
+}
+
+/// The system will choose the destination after the file has been written.
+final class ExportCopy extends DocumentDestination {
+  const ExportCopy(this.suggestedName);
+  final String suggestedName;
+}
+
 /// A place the user chose to create a document at.
-class SaveTarget {
+final class SaveTarget extends DocumentDestination {
   const SaveTarget({
     required this.name,
     required this.handle,
@@ -105,6 +119,9 @@ class DocumentPickerException implements Exception {
 
 /// Opens and creates single user documents through the system dialogs.
 abstract interface class DocumentPicker {
+  /// On iOS use this instead of [createDocument] followed by [write].
+  DocumentExport? get exportDocument;
+
   /// Shows the open dialog; null when cancelled. Throws
   /// [DocumentPickerException] when the dialog fails (never on Linux: busy).
   ///

@@ -74,6 +74,9 @@ class _QueuePicker implements DocumentPicker {
   String? next;
 
   @override
+  DocumentExport? get exportDocument => null;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async {
     final path = next;
     if (path == null) return null;

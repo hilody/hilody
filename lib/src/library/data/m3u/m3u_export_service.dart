@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
@@ -17,19 +16,25 @@ final _log = Logger('library.m3u');
 
 /// Writes a playlist to [target] as an extended M3U file.
 class M3uExportService {
-  M3uExportService(this._db, this._picker, this._canonicalize);
+  M3uExportService(
+    this._db,
+    this._picker,
+    this._canonicalize, {
+    this.iosDocuments,
+  });
+
+  final Future<String> Function()? iosDocuments;
 
   final AppDatabase _db;
   final DocumentPicker _picker;
   final Future<String> Function(String) _canonicalize;
 
-  /// [relative] writes paths relative to the target's folder (needs
-  /// `target.localPath`). Rows with no file of their own (remote, CUE) and
-  /// lines the writer cannot express are counted in `skipped`. On any failure, typed or thrown,
-  /// the created [target] is given up.
+  /// [relative] uses Documents on iOS and the target folder elsewhere.
+  /// Rows with no file of their own (remote, CUE) and lines the writer
+  /// cannot express count as skipped. Failures discard any created target.
   Future<Result<M3uExportResult, M3uExportError>> exportPlaylist(
     String playlistUid,
-    SaveTarget target, {
+    DocumentDestination target, {
     required bool relative,
   }) =>
       _guarded(target, () => loadM3uExportEntries(_db, playlistUid), relative);
@@ -40,7 +45,7 @@ class M3uExportService {
   /// [exportPlaylist].
   Future<Result<M3uExportResult, M3uExportError>> exportTracks(
     List<TrackId> trackIds,
-    SaveTarget target, {
+    DocumentDestination target, {
     required bool relative,
   }) => _guarded(
     target,
@@ -50,7 +55,7 @@ class M3uExportService {
   );
 
   Future<Result<M3uExportResult, M3uExportError>> _guarded(
-    SaveTarget target,
+    DocumentDestination target,
     Future<List<M3uExportEntry>?> Function() load,
     bool relative,
   ) async {
@@ -65,16 +70,19 @@ class M3uExportService {
 
   Future<Result<M3uExportResult, M3uExportError>> _export(
     Future<List<M3uExportEntry>?> Function() load,
-    SaveTarget target,
+    DocumentDestination target,
     bool relative,
   ) async {
     final entries = await load();
     if (entries == null) return _fail(target, M3uExportError.playlistGone);
     String? dir;
     if (relative) {
-      final local = target.localPath;
-      if (local == null) return _fail(target, M3uExportError.folderUnknown);
-      dir = await _canonicalize(p.posix.dirname(local));
+      if (target is ExportCopy) {
+        dir = await iosDocuments?.call();
+      } else if (target case SaveTarget(localPath: final local?)) {
+        dir = await _canonicalize(p.posix.dirname(local));
+      }
+      if (dir == null) return _fail(target, M3uExportError.folderUnknown);
     }
     final items = <M3uWriteItem>[];
     final noFile = <int>{}, writtenIds = <int>{}, badIds = <int>{};
@@ -98,13 +106,23 @@ class M3uExportService {
       (writeM3u([item]).skipped == 0 ? writtenIds : badIds).add(e.trackId);
     }
     final written = writeM3u(items);
-    final wrote = await _picker.write(
-      target,
-      Uint8List.fromList(utf8.encode(written.text)),
-    );
-    if (wrote is Err) return _fail(target, M3uExportError.writeFailed);
+    final bytes = utf8.encode(written.text);
+    final String fileName;
+    switch (target) {
+      case ExportCopy(:final suggestedName):
+        final export = _picker.exportDocument;
+        if (export == null) return const Err(M3uExportError.writeFailed);
+        final saved = await export(suggestedName, bytes);
+        if (saved == null) return const Err(M3uExportError.cancelled);
+        fileName = saved;
+      case SaveTarget(:final name):
+        final wrote = await _picker.write(target, bytes);
+        if (wrote is Err) return _fail(target, M3uExportError.writeFailed);
+        fileName = name;
+    }
     return Ok(
       M3uExportResult(
+        fileName: fileName,
         written: writtenIds.length,
         skipped: noFile.length + badIds.length,
       ),
@@ -112,14 +130,15 @@ class M3uExportService {
   }
 
   Future<Result<M3uExportResult, M3uExportError>> _fail(
-    SaveTarget target,
+    DocumentDestination target,
     M3uExportError error,
   ) async {
     await _discardQuietly(target);
     return Err(error);
   }
 
-  Future<void> _discardQuietly(SaveTarget target) async {
+  Future<void> _discardQuietly(DocumentDestination target) async {
+    if (target is! SaveTarget) return;
     try {
       await _picker.discard(target);
     } on Object catch (e, st) {

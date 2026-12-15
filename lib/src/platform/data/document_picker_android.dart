@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../../foundation/result.dart';
 import '../domain/document_picker.dart';
+import 'document_channel.dart';
 import 'media_store/media_store_channel_client.dart';
 
 const _externalStorageAuthority = 'com.android.externalstorage.documents';
@@ -52,14 +53,27 @@ class AndroidDocumentPicker implements DocumentPicker {
   }) : _channel = channel ?? const MethodChannel(channelName),
        _primaryRoot = primaryRoot ?? MediaStoreChannelClient().primaryRoot;
 
-  static const channelName = 'kanaru/documents';
+  static const channelName = DocumentChannel.name;
 
   final MethodChannel _channel;
+  late final _documents = DocumentChannel(_channel);
+
+  @override
+  Future<Result<Uint8List, DocumentError>> read(
+    PickedDocument doc, {
+    required int maxBytes,
+  }) => _documents.read(doc, maxBytes: maxBytes);
+
   final Future<String> Function() _primaryRoot;
 
   @override
+  DocumentExport? get exportDocument => null;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async {
-    final map = await _pick('open', {'mimeTypes': _mimeTypesFor(filter)});
+    final map = await _documents.pick('open', {
+      'mimeTypes': _mimeTypesFor(filter),
+    });
     if (map == null) return null;
     final uri = map['uri'] as String;
     final name = (map['name'] as String?) ?? uri;
@@ -97,7 +111,7 @@ class AndroidDocumentPicker implements DocumentPicker {
     required String suggestedName,
     DocumentFilter? filter,
   }) async {
-    final map = await _pick('create', {'name': suggestedName});
+    final map = await _documents.pick('create', {'name': suggestedName});
     if (map == null) return null;
     final uri = map['uri'] as String;
     return SaveTarget(
@@ -105,30 +119,6 @@ class AndroidDocumentPicker implements DocumentPicker {
       handle: uri,
       localPath: await _pathOf(map),
     );
-  }
-
-  @override
-  Future<Result<Uint8List, DocumentError>> read(
-    PickedDocument doc, {
-    required int maxBytes,
-  }) async {
-    try {
-      final bytes = await _channel.invokeMethod<Uint8List>('read', {
-        'uri': doc.handle,
-        'max': maxBytes,
-      });
-      if (bytes == null) return const Err(DocumentError.unreadable);
-      if (bytes.length > maxBytes) return const Err(DocumentError.tooLarge);
-      return Ok(bytes);
-    } on PlatformException catch (e) {
-      return Err(switch (e.code) {
-        'too_large' => DocumentError.tooLarge,
-        'not_found' => DocumentError.notAFile,
-        _ => DocumentError.unreadable,
-      });
-    } on MissingPluginException {
-      return const Err(DocumentError.unsupported);
-    }
   }
 
   @override
@@ -157,31 +147,6 @@ class AndroidDocumentPicker implements DocumentPicker {
       // Best effort: an empty leftover document is harmless.
     } on MissingPluginException {
       // No native side.
-    }
-  }
-
-  /// One dialog call. Null = cancelled (also when the activity went away).
-  /// A second dialog while one is open throws [DocumentPickerException];
-  /// the call never times out on this side (the user may take minutes). The
-  /// native side answers null when the owning activity is gone for good or
-  /// its result does not come back after a re-creation, so a later call works.
-  Future<Map<Object?, Object?>?> _pick(
-    String method,
-    Map<String, Object?> args,
-  ) async {
-    try {
-      return await _channel.invokeMapMethod<Object?, Object?>(method, args);
-    } on PlatformException catch (e) {
-      throw DocumentPickerException(switch (e.code) {
-        'busy' => DocumentPickerFailure.busy,
-        'unavailable' => DocumentPickerFailure.unavailable,
-        _ => DocumentPickerFailure.failed,
-      }, e.message);
-    } on MissingPluginException catch (e) {
-      throw DocumentPickerException(
-        DocumentPickerFailure.unavailable,
-        e.message,
-      );
     }
   }
 

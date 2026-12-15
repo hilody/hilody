@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
 import 'package:kanaru/src/library/state/m3u/m3u_providers.dart';
 import 'package:kanaru/src/library/ui/m3u/m3u_export_flow.dart';
@@ -60,6 +62,46 @@ Future<void> _run(
 }
 
 void main() {
+  flowTest(
+    'export copy uses Documents and the final name, then imports outside',
+    (t) async {
+      final h = await M3uFlowHarness.pump(t);
+      final uid = await _playlist(t, h, songs: ['Album/a.mp3']);
+      late String text;
+      h.picker.exportDocument = (name, bytes) async {
+        expect(name, 'Road.m3u8');
+        text = utf8.decode(bytes);
+        return 'Road 2.m3u8';
+      };
+      await _run(t, h, uid, relative: true);
+      expect(text.split('\n'), contains('Album/a.mp3'));
+      expect(h.env.picker.writes, isEmpty);
+      expect(
+        find.text(h.l10n(t).playlistM3uExported(1, 'Road 2.m3u8')),
+        findsOneWidget,
+      );
+      final imported = await t.runAsync(
+        () => h.env
+            .service(ios: true)
+            .importDocument(h.env.list(text), fallbackName: 'Imported'),
+      );
+      expect(
+        (imported as Ok<M3uImportResult, M3uImportError>).value.notInLibrary,
+        0,
+      );
+    },
+  );
+
+  flowTest('export copy cancelled silently and releases busy', (t) async {
+    final h = await M3uFlowHarness.pump(t);
+    final uid = await _playlist(t, h);
+    h.picker.exportDocument = (_, _) async => null;
+    await _run(t, h, uid);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(h.container.read(m3uExportBusyProvider), isFalse);
+    expect(h.env.picker.discarded, isEmpty);
+  });
+
   flowTest('absolute paths: file written, toast names the returned name', (
     t,
   ) async {

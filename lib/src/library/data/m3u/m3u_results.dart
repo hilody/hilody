@@ -130,12 +130,17 @@ class M3uImportResult {
       !truncated;
 }
 
-enum M3uExportError { playlistGone, folderUnknown, writeFailed }
+enum M3uExportError { playlistGone, folderUnknown, writeFailed, cancelled }
 
 /// [written] and [skipped] count distinct songs (repeats once).
 class M3uExportResult {
-  const M3uExportResult({required this.written, required this.skipped});
+  const M3uExportResult({
+    required this.fileName,
+    required this.written,
+    required this.skipped,
+  });
 
+  final String fileName;
   final int written;
   final int skipped;
 }

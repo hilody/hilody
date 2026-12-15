@@ -4,6 +4,8 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../foundation/path/posix_path.dart';
+
 final _log = Logger('platform.ios_documents');
 
 /// Name of the note written by [ensureDocumentsVisible].
@@ -56,4 +58,11 @@ Future<void> ensureDocumentsVisible(
   } on Object catch (e, st) {
     _log.warning('could not write the note into Documents', e, st);
   }
+}
+
+/// Rebase a path from an earlier container onto the current Documents.
+String relocateIosDocument(String path, String documents) {
+  if (isPathInside(path, documents)) return path;
+  final old = iosDocumentsOf(path);
+  return old == null ? path : '$documents${path.substring(old.length)}';
 }

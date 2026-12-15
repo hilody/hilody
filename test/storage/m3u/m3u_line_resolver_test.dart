@@ -49,6 +49,25 @@ void main() {
     statTimeout: timeout,
   );
 
+  test('relocation only replaces absent files with existing ones', () async {
+    touch('original.mp3');
+    touch('new.mp3');
+    final lines = await resolveM3uLines(
+      [e('$root/original.mp3'), e('/old.mp3'), e('$root/missing.mp3')],
+      baseDir: null,
+      liveRoots: [root],
+      canonicalize: realCanon,
+      relocate: (path) =>
+          path.endsWith('missing.mp3') ? '$root/absent.mp3' : '$root/new.mp3',
+    );
+    expect(lines.map((l) => l.path), [
+      '$root/original.mp3',
+      '$root/new.mp3',
+      null,
+    ]);
+    expect(lines.last.candidatePath, '$root/missing.mp3');
+  });
+
   test('absolute and relative lines resolve; dot segments collapse', () async {
     touch('a/x.mp3');
     final r = await run(['$root/a/x.mp3', 'a/x.mp3', './a/./x.mp3']);
