@@ -124,7 +124,7 @@ final class WebDavClient {
     );
     try {
       onGzip?.call(r.headers['content-encoding'] == 'gzip');
-      yield* parsePropfind(r.body, root);
+      yield* parsePropfind(r.body, root, requested: key);
     } finally {
       r.close();
     }

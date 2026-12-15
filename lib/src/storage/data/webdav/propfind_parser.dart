@@ -20,17 +20,29 @@ final class DavItem {
   String get key => entry.locator;
 }
 
-String? _relative(Uri root, String href) {
+String? _relative(Uri root, String href, String requested) {
+  final prefix = requested.split('/').takeWhile((s) => s == '..').length;
+  if (prefix > root.pathSegments.length) throw invalidDav;
   final uri = root
-      .replace(pathSegments: [...root.pathSegments, ""])
+      .replace(
+        pathSegments: [
+          ...root.pathSegments,
+          if (requested.isNotEmpty) ...requested.split('/'),
+          '',
+        ],
+      )
       .resolve(href);
   if (uri.userInfo.isNotEmpty ||
       uri.hasQuery ||
       uri.hasFragment ||
+      uri.scheme != root.scheme ||
+      !uri.hasAuthority ||
       uri.origin != root.origin) {
     return null;
   }
-  final base = root.pathSegments;
+  final base = root.pathSegments
+      .take(root.pathSegments.length - prefix)
+      .toList();
   final parts = uri.pathSegments.toList();
   if (parts.lastOrNull == '') parts.removeLast();
   if (parts.length < base.length) return null;
@@ -43,7 +55,7 @@ String? _relative(Uri root, String href) {
   )) {
     return null;
   }
-  return parts.skip(base.length).join('/');
+  return [...List.filled(prefix, '..'), ...parts.skip(base.length)].join('/');
 }
 
 DavItem _item(String key, Map<String, String> props, bool slash) {
@@ -76,7 +88,11 @@ DavItem _item(String key, Map<String, String> props, bool slash) {
 
 /// Keep only the current response. A failed property group must never
 /// overwrite values from a successful group in the same multistatus.
-Stream<DavItem> parsePropfind(Stream<List<int>> body, Uri root) async* {
+Stream<DavItem> parsePropfind(
+  Stream<List<int>> body,
+  Uri root, {
+  String requested = '',
+}) async* {
   var bytes = 0;
   final chunks = body.map((chunk) {
     bytes += chunk.length;
@@ -127,7 +143,7 @@ Stream<DavItem> parsePropfind(Stream<List<int>> body, Uri root) async* {
           continue;
         }
         final name = stack.removeLast().split(':').last;
-        final raw = value.toString().trim();
+        final raw = value.toString().trim().replaceAll('&quot;', '"');
         final text = raw.contains('&')
             ? XmlDocument.parse('<t>$raw</t>').rootElement.innerText
             : raw;
@@ -135,7 +151,7 @@ Stream<DavItem> parsePropfind(Stream<List<int>> body, Uri root) async* {
           closed = true;
         } else if (stack.length == 1 && name == 'response') {
           if (href == null || href.isEmpty || props.isEmpty) throw invalidDav;
-          final key = _relative(root, href);
+          final key = _relative(root, href, requested);
           if (key == null) {
             _log.fine('href_outside_root');
           } else {
@@ -145,7 +161,12 @@ Stream<DavItem> parsePropfind(Stream<List<int>> body, Uri root) async* {
           href = text;
         } else if (stack.length == 2 && name == 'status') {
           final code = int.tryParse(text.split(' ').elementAtOrNull(1) ?? '');
-          if (code != 200) throw SourceError.fromStatus(code ?? 500);
+          if (code != 200) {
+            if (href == null || _relative(root, href, requested) != requested) {
+              throw invalidDav;
+            }
+            throw SourceError.fromStatus(code ?? 500);
+          }
         } else if (stack.length == 2 && name == 'propstat') {
           if (status == '200') props.addAll(group);
         } else if (stack.length == 3 && name == 'status') {

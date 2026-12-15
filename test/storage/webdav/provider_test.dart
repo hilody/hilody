@@ -307,4 +307,46 @@ void main() {
     expect(batches.single.completeScope!.keys, {'gone'});
     expect(batches.single.cursor!.folders.keys, ['ok']);
   });
+
+  test('only an explicitly rebased root permits a parent path', () async {
+    final provider = WebDavProvider(
+      await serve((req) async {
+        expect(req.uri.path, '/other');
+        req.response.statusCode = 207;
+        req.response.write(
+          multi(
+            item('other/').replaceAll('/dav/', '/') +
+                item('other/K/').replaceAll('/dav/', '/') +
+                item('x/'),
+          ),
+        );
+        await req.response.close();
+      }),
+    );
+    final result = unwrap(
+      await provider.browseFolders('../other', cancel: cancel),
+    );
+    expect(result.folders.single.id, '../other/K');
+  });
+  test(
+    'a different resource returning 404 cannot remove the requested root',
+    () async {
+      final provider = WebDavProvider(
+        await serve((req) async {
+          req.response.statusCode = 207;
+          req.response.write(
+            multi(
+              '<response><href>/dav/another</href><status>HTTP/1.1 404 Not Found</status></response>',
+            ),
+          );
+          await req.response.close();
+        }),
+      );
+      final result = await provider.probe('saved', cancel: cancel);
+      expect(
+        ((result as Err).error as SourceError).kind,
+        SourceErrorKind.protocol,
+      );
+    },
+  );
 }
