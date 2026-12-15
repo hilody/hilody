@@ -3,6 +3,10 @@ import Flutter
 import UIKit
 import UniformTypeIdentifiers
 
+private func log(_ message: String) {
+  NSLog("[DocumentChannel] %@", message)
+}
+
 private func failure(_ code: String) -> FlutterError {
   FlutterError(code: code, message: nil, details: nil)
 }
@@ -41,6 +45,7 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
 
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
+    log("call \(call.method) busy=\(reply != nil)")
     switch call.method {
     case "read":
       guard let key = args["uri"] as? String, let limit = args["max"] as? Int,
@@ -90,26 +95,34 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   private func present(_ controller: UIDocumentPickerViewController) {
     guard let host = registrar.viewController, host.viewIfLoaded?.window != nil,
       host.presentedViewController == nil, !host.isBeingDismissed
-    else { return finish(failure("unavailable")) }
+    else {
+      log("present refused: host=\(registrar.viewController != nil)")
+      return finish(failure("unavailable"))
+    }
     picker = controller
     controller.delegate = self
     controller.presentationController?.delegate = self
-    host.present(controller, animated: true)
+    host.present(controller, animated: true) {
+      log("presented")
+    }
   }
 
   /// Some iOS versions leave the picker on screen after a choice, and a late
   /// callback for an abandoned picker must not leave it stuck either.
   private func close(_ controller: UIDocumentPickerViewController) {
+    log("close current=\(controller === picker) presented=\(controller.presentingViewController != nil)")
     if controller.presentingViewController != nil && !controller.isBeingDismissed {
       controller.dismiss(animated: true)
     }
   }
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    log("swiped away")
     if presentationController.presentedViewController === picker { finish(nil) }
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    log("cancelled")
     close(controller)
     if controller === picker { finish(nil) }
   }
@@ -117,6 +130,7 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   func documentPicker(
     _ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]
   ) {
+    log("picked \(urls.count)")
     close(controller)
     guard controller === picker else { return }
     guard let url = urls.first else { return finish(nil) }
@@ -152,6 +166,8 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   }
 
   private func finish(_ value: Any?) {
+    let outcome = (value as? FlutterError)?.code ?? (value == nil ? "nil" : "ok")
+    log("finish \(outcome) reply=\(reply != nil)")
     let result = reply
     reply = nil
     resolvingKey = nil
