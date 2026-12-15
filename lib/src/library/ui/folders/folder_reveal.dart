@@ -11,7 +11,7 @@ FolderLocation? placeLocation(FolderPlace place) => switch (place) {
     key: node.key,
   ),
   FlatOpenPlace(:final root, :final node) => FolderLocation(
-    sourceUid: root.folder.sourceUid,
+    sourceUid: root.source.sourceUid,
     key: node.key,
     flat: true,
   ),
@@ -41,7 +41,14 @@ int? levelRevealIndex(
 int? rootsRevealIndex(List<FolderRoot> roots, FolderLocation? left) {
   final uid = left?.sourceUid;
   if (uid == null) return null;
-  final i = roots.indexWhere((r) => r.folder.sourceUid == uid);
+  final root = rootForKey(
+    roots.where((r) => r.source.sourceUid == uid),
+    left!.key,
+  );
+  if (root == null) {
+    return null;
+  }
+  final i = roots.indexOf(root);
   return i < 0 ? null : i;
 }
 
@@ -49,7 +56,7 @@ int? rootsRevealIndex(List<FolderRoot> roots, FolderLocation? left) {
 int? flatRevealIndex(List<FlatFolder> folders, FolderLocation? left) {
   if (left == null || !left.flat) return null;
   final i = folders.indexWhere(
-    (f) => f.root.folder.sourceUid == left.sourceUid && f.node.key == left.key,
+    (f) => f.root.source.sourceUid == left.sourceUid && f.node.key == left.key,
   );
   return i < 0 ? null : i;
 }

@@ -204,7 +204,11 @@ class _LoadedState extends ConsumerState<_Loaded> {
       copyPath: () {
         if (path != null) runner.run(MenuAction.copy(path));
       },
-      goFolder: () => onOpen(folderLocation(details.folder)),
+      goFolder: () {
+        if (details.folder case final folder?) {
+          onOpen(folderLocation(folder));
+        }
+      },
       reveal: () {
         if (path != null) runner.run(MenuAction.reveal(path));
       },

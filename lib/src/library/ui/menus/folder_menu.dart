@@ -1,7 +1,7 @@
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../media/domain/track_id.dart';
-import '../../domain/music_folder.dart';
+import '../../domain/browse/folder_tree.dart';
 import '../folders/folder_locations.dart';
 import '../folders/folder_play.dart';
 import '../browse/library_labels.dart';
@@ -25,7 +25,7 @@ class FolderMenuData {
     this.flat = false,
   });
 
-  final MusicFolder folder;
+  final FolderRootSource folder;
   final String key;
   final String name;
 
@@ -49,13 +49,17 @@ class FolderMenuData {
 
   /// Absolute path of the folder.
   String get path {
+    final folder = this.folder.local;
+    if (folder == null) {
+      return key.isEmpty ? this.folder.accountName : key;
+    }
     final root = folder.root.endsWith('/')
         ? folder.root.substring(0, folder.root.length - 1)
         : folder.root;
     return key.isEmpty ? root : '$root/$key';
   }
 
-  bool get isRoot => key.isEmpty;
+  bool get isRoot => key == folder.folderKey;
 
   /// Key of the folder "Exclude" takes (never `''`: that is the root).
   String get _excluded => excludeKey ?? key;
@@ -83,7 +87,7 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
       ),
     ],
     [
-      if (!data.isRoot)
+      if (!data.isRoot && data.folder.local != null)
         MenuItemSpec(
           MenuItemId.exclude,
           icon: KIcons.folderOff,
@@ -92,7 +96,7 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
               : l10n.libraryMenuExcludeNamed(data._excluded.split('/').last),
           subtitle: l10n.libraryMenuExcludeNote,
           action: MenuAction.exclude(
-            data.folder,
+            data.folder.local!,
             data._excluded,
             displayPath: '${data.folder.name}/${data._excluded}',
           ),
@@ -113,9 +117,9 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     groups: withAdvanced(
       [
         [
-          if (own)
+          if (own && data.folder.local != null)
             revealRow(env, data.path)
-          else
+          else if (!own)
             MenuItemSpec(
               MenuItemId.goFolder,
               icon: KIcons.folders,
@@ -128,7 +132,7 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
                   flat: data.flat,
                 ).path,
               ),
-              trailing: env.canReveal
+              trailing: data.folder.local != null && env.canReveal
                   ? MenuTrailingSpec(
                       icon: KIcons.openInNew,
                       tooltip: l10n.libraryMenuReveal,

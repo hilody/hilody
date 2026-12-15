@@ -120,7 +120,7 @@ class SongDetails {
   final RemoteTrackInfo? remote;
 
   /// For navigation only: `songCount` is not counted and stays 0.
-  final FolderRef folder;
+  final FolderRef? folder;
   final String? sourceName;
   final String? sourceRoot;
   final int? sizeBytes;

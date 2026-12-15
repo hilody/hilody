@@ -145,7 +145,7 @@ void main() {
     expect(d.path, '/home/u/Music/Rock/Band/a.flac');
     expect(d.sourceRoot, '/home/u/Music');
     expect(d.sourceName, 'Nhạc');
-    expect((d.folder.folderKey, d.folder.name), ('Rock/Band', 'Band'));
+    expect((d.folder!.folderKey, d.folder!.name), ('Rock/Band', 'Band'));
     expect((d.sizeBytes, d.mtimeMs, d.addedAt), (123, 777, 1000));
     expect(d.scanError, 'bad frame');
     expect(d.rating, 4);
@@ -155,7 +155,7 @@ void main() {
   test('a track in the music folder root names the source as folder', () async {
     final id = await addTrack(db, source, locator: 'a.mp3');
     final d = (await read(id))!;
-    expect((d.folder.folderKey, d.folder.name), ('', 'Nhạc'));
+    expect((d.folder!.folderKey, d.folder!.name), ('', 'Nhạc'));
   });
 
   test('a missing track is read with its missingSince', () async {

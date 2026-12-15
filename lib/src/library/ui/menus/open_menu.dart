@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_info.dart';
-import '../../domain/music_folder.dart';
+import '../../domain/browse/folder_tree.dart';
 import '../info/open_song_info.dart' show showSongInfo;
 import 'menu_loaders.dart';
 import 'menu_model.dart';
@@ -149,7 +149,7 @@ Future<void> openLanguageMenu(
 /// chain row excludes its first folder); null = [key].
 Future<void> openFolderMenu(
   BuildContext context, {
-  required MusicFolder folder,
+  required FolderRootSource folder,
   required String key,
   required String name,
   required int subfolders,

@@ -17,7 +17,7 @@ PlayContext levelPlayContext(LevelPlace place) =>
 
 /// Play context of a folder opened from the flat list.
 PlayContext flatPlayContext(FlatOpenPlace place) => folderPlayContext(
-  place.root.folder.sourceUid,
+  place.root.source.sourceUid,
   place.node.key,
   place.node.key.isEmpty ? place.root.node.name : place.node.name,
 );

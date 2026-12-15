@@ -38,27 +38,31 @@ List<KBreadcrumbSegment> folderSegments(
         seg(node.key.isEmpty ? root.node.name : node.name, null),
       ];
     case LevelPlace(:final root, :final node, :final multiRoot):
-      final uid = root.folder.sourceUid;
+      final uid = root.source.sourceUid;
       FolderLocation at(String key) => FolderLocation(sourceUid: uid, key: key);
-      final parts = node.key.isEmpty ? <String>[] : node.key.split('/');
+      final parts = node.key == root.node.key
+          ? <String>[]
+          : root.relativeKey(node.key).split('/');
       final segments = <KBreadcrumbSegment>[];
       final atRoot = parts.isEmpty;
-      final location = folderLocationLabel(l10n, root.folder, mobile: mobile);
+      final location = root.folder == null
+          ? root.source.accountName
+          : folderLocationLabel(l10n, root.folder!, mobile: mobile);
       if (multiRoot) {
         segments.add(seg(l10n.libraryFoldersAll, FolderLocation.top));
         final label = root.ambiguous
             ? (mobile ? '$location · ${root.node.name}' : location)
             : root.node.name;
-        segments.add(seg(label, atRoot ? null : at('')));
+        segments.add(seg(label, atRoot ? null : at(root.node.key)));
       } else if (mobile) {
         segments
-          ..add(seg(location, atRoot ? null : at('')))
-          ..add(seg(root.node.name, atRoot ? null : at('')));
+          ..add(seg(location, atRoot ? null : at(root.node.key)))
+          ..add(seg(root.node.name, atRoot ? null : at(root.node.key)));
       } else {
-        segments.add(seg(location, atRoot ? null : at('')));
+        segments.add(seg(location, atRoot ? null : at(root.node.key)));
       }
       for (var i = 0; i < parts.length; i++) {
-        final key = parts.sublist(0, i + 1).join('/');
+        final key = root.fullKey(parts.sublist(0, i + 1).join('/'));
         final name = root.nodeAt(key)?.name ?? parts[i];
         segments.add(seg(name, i == parts.length - 1 ? null : at(key)));
       }

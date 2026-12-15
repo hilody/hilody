@@ -20,7 +20,7 @@ MenuSpec _menu({
   List<String> artists = const ['Miles'],
   List<String> albumArtists = const [],
   String? album = 'Blue',
-  String folder = 'Blue',
+  String? folder = 'Blue',
   bool favorite = false,
   bool selected = false,
   bool canReveal = true,
@@ -46,6 +46,11 @@ MenuSpec _menu({
 );
 
 void main() {
+  test('a pathless song keeps its album link and omits the folder action', () {
+    final menu = _menu(folder: null);
+    expect(hasRow(menu, MenuItemId.goFolder), isFalse);
+    expect(hasRow(menu, MenuItemId.goAlbum), isTrue);
+  });
   test('a song menu has no cover button', () {
     expect(_menu().header.action, isNull);
   });

@@ -79,6 +79,7 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
 
 SongDetails _build(QueryRow r, List<ArtistRef> artists) {
   final locator = r.read<String>('locator');
+  final path = r.read<String>('rel_path');
   final root = r.readNullable<String>('mount_root');
   final base = trimMountRoot(root);
   final dir = r.read<String>('dir');
@@ -127,20 +128,24 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
     durationMs: r.readNullable<int>('duration_ms'),
     codec: r.readNullable<String>('codec'),
     // A remote locator is the plugin's id, not a file name.
-    format: remote ? null : formatFromLocator(locator),
+    format: remote || path.isEmpty ? null : formatFromLocator(path),
     bitrate: r.readNullable<int>('bitrate'),
     sampleRate: r.readNullable<int>('sample_rate'),
     bitDepth: r.readNullable<int>('bit_depth'),
     channels: r.readNullable<int>('channels'),
-    path: trackFilePath(root, locator),
+    path: path.isEmpty ? null : trackFilePath(root, path),
     // The page only links to the folder; it never shows a song count.
-    folder: FolderRef(
-      sourceId: r.read<int>('source_id'),
-      sourceUid: r.read<String>('source_uid'),
-      folderKey: dir,
-      name: dir.isEmpty ? sourceName : dir.substring(dir.lastIndexOf('/') + 1),
-      songCount: 0,
-    ),
+    folder: path.isEmpty
+        ? null
+        : FolderRef(
+            sourceId: r.read<int>('source_id'),
+            sourceUid: r.read<String>('source_uid'),
+            folderKey: dir,
+            name: dir.isEmpty
+                ? sourceName
+                : dir.substring(dir.lastIndexOf('/') + 1),
+            songCount: 0,
+          ),
     // Only a plugin source gives an origin; its links are the stored ones,
     // judged by whoever shows them.
     remote:

@@ -2,7 +2,7 @@ import '../music_folder.dart';
 import 'natural_compare.dart';
 import '../../../foundation/path/posix_path.dart';
 
-/// A music file seen by the folder tree: its source, `/`-separated locator
+/// A music file seen by the folder tree: its source, `/`-separated display path
 /// relative to the source root, and cover key. A record, so a large list can
 /// be sent to another isolate.
 typedef FolderRow = ({int sourceId, String locator, String? coverKey});
@@ -42,22 +42,103 @@ class FolderNode {
   String? _coverKey;
 }
 
+sealed class FolderRootSource {
+  const FolderRootSource();
+  int get sourceId;
+  String get sourceUid;
+  String get folderKey;
+  String get displayPath;
+  String get name;
+  MusicFolder? get local;
+  String get accountName;
+}
+
+final class LocalFolderRoot extends FolderRootSource {
+  const LocalFolderRoot(this.local);
+  @override
+  final MusicFolder local;
+  @override
+  int get sourceId => local.sourceId;
+  @override
+  String get sourceUid => local.sourceUid;
+  @override
+  String get folderKey => '';
+  @override
+  String get displayPath => '';
+  @override
+  String get name => local.name;
+  @override
+  String get accountName => local.name;
+}
+
+final class CloudFolderRoot extends FolderRootSource {
+  const CloudFolderRoot({
+    required this.sourceId,
+    required this.sourceUid,
+    required this.kind,
+    required this.accountName,
+    required this.folderKey,
+    required this.displayPath,
+  });
+  @override
+  final int sourceId;
+  @override
+  final String sourceUid;
+  final String kind;
+  @override
+  final String accountName;
+  @override
+  final String folderKey;
+  @override
+  final String displayPath;
+  String get folderName => folderKey.isEmpty || displayPath.isEmpty
+      ? accountName
+      : displayPath.split('/').last;
+  @override
+  String get name => folderName;
+  @override
+  MusicFolder? get local => null;
+}
+
+FolderRoot? rootForKey(Iterable<FolderRoot> roots, String key) {
+  FolderRoot? best;
+  for (final root in roots) {
+    final prefix = root.source.folderKey;
+    if ((prefix.isEmpty || key == prefix || key.startsWith('$prefix/')) &&
+        (best == null || prefix.length > best.source.folderKey.length)) {
+      best = root;
+    }
+  }
+  return best;
+}
+
 /// One music folder with its tree. [ambiguous]: another root has the same
 /// name, so the UI shows where each one is.
 class FolderRoot {
   FolderRoot({
-    required this.folder,
+    required this.source,
     required this.node,
     required this.ambiguous,
   });
 
-  final MusicFolder folder;
+  final FolderRootSource source;
+  MusicFolder? get folder => source.local;
+  String relativeKey(String key) => key == node.key
+      ? ''
+      : node.key.isEmpty
+      ? key
+      : key.substring(node.key.length + 1);
+  String fullKey(String relative) => node.key.isEmpty
+      ? relative
+      : relative.isEmpty
+      ? node.key
+      : '${node.key}/$relative';
   final FolderNode node;
   final bool ambiguous;
 
   Map<String, FolderNode>? _byKey;
 
-  /// The folder at [key] (`''` = the root), or null when it is not in the
+  /// The folder at [key] (full source key), or null when it is not in the
   /// tree (emptied or excluded since).
   FolderNode? nodeAt(String key) {
     final index = _byKey ??= _index(node);
@@ -78,10 +159,10 @@ Map<String, FolderNode> _index(FolderNode root) {
 
 /// `nodeAt` on a list of roots; null when [sourceId] has no root.
 FolderNode? nodeAt(List<FolderRoot> roots, int sourceId, String key) {
-  for (final r in roots) {
-    if (r.folder.sourceId == sourceId) return r.nodeAt(key);
-  }
-  return null;
+  return rootForKey(
+    roots.where((root) => root.source.sourceId == sourceId),
+    key,
+  )?.nodeAt(key);
 }
 
 /// Builds the tree of every root in [roots] from the present files [rows]
@@ -90,8 +171,18 @@ List<FolderRoot> buildFolderTrees(
   List<MusicFolder> roots,
   List<FolderRow> rows,
 ) {
+  return buildSourceTrees(roots.map(LocalFolderRoot.new).toList(), rows);
+}
+
+List<FolderRoot> buildSourceTrees(
+  List<FolderRootSource> roots,
+  List<FolderRow> rows,
+) {
   final bySource = <int, List<FolderRow>>{};
   for (final r in rows) {
+    if (r.locator.isEmpty) {
+      continue;
+    }
     bySource.putIfAbsent(r.sourceId, () => []).add(r);
   }
   final nameCount = <String, int>{};
@@ -101,8 +192,8 @@ List<FolderRoot> buildFolderTrees(
   return [
     for (final f in roots)
       FolderRoot(
-        folder: f,
-        node: _buildTree(f.name, bySource[f.sourceId] ?? const []),
+        source: f,
+        node: _buildTree(f, bySource[f.sourceId] ?? const []),
         ambiguous: nameCount[f.name]! > 1,
       ),
   ];
@@ -117,10 +208,16 @@ class _Dir {
   final children = <_Dir>[];
 }
 
-FolderNode _buildTree(String rootName, List<FolderRow> rows) {
-  final dirs = <String, _Dir>{'': _Dir('')};
+FolderNode _buildTree(FolderRootSource source, List<FolderRow> rows) {
+  final root = source.folderKey;
+  final dirs = <String, _Dir>{root: _Dir(root)};
+  final prefix = source.displayPath.isEmpty ? '' : '${source.displayPath}/';
   for (final r in rows) {
-    final key = folderKeyOf(r.locator);
+    if (!r.locator.startsWith(prefix)) {
+      continue;
+    }
+    final relative = r.locator.substring(prefix.length);
+    final key = folderKeyOf(root.isEmpty ? relative : '$root/$relative');
     var d = dirs[key];
     if (d == null) {
       d = dirs[key] = _Dir(key);
@@ -142,7 +239,7 @@ FolderNode _buildTree(String rootName, List<FolderRow> rows) {
     final cover = r.coverKey;
     if (cover != null) d.covers[cover] = (d.covers[cover] ?? 0) + 1;
   }
-  return _finish(dirs['']!, rootName);
+  return _finish(dirs[root]!, source.name);
 }
 
 /// Turns [dir] and everything below it into nodes; deep counts and covers

@@ -213,7 +213,7 @@ class _FoldersBody extends ConsumerWidget {
         );
         final rows = level?.rows ?? const <FolderRowItem>[];
         final scope = SongScope.folder(
-          place.root.folder.sourceId,
+          place.root.source.sourceId,
           place.node.key,
           direct: true,
         );
@@ -258,13 +258,15 @@ class _FoldersBody extends ConsumerWidget {
         );
       case FlatOpenPlace(:final root, :final node):
         final scope = SongScope.folder(
-          root.folder.sourceId,
+          root.source.sourceId,
           node.key,
           direct: true,
         );
-        final path = folderLocationLabel(l10n, root.folder, mobile: false);
+        final path = root.folder == null
+            ? root.source.accountName
+            : folderLocationLabel(l10n, root.folder!, mobile: false);
         return SongList(
-          key: ValueKey('flat ${root.folder.sourceUid}:${node.key}'),
+          key: ValueKey('flat ${root.source.sourceUid}:${node.key}'),
           scope: scope,
           sort: folderSongSort,
           filter: input.filter,

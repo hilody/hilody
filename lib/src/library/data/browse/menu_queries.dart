@@ -22,7 +22,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
         't.album, t.album_artist, t.album_display_artist, t.album_artist_key, t.album_title_key, '
         '(SELECT aa.artist_key FROM track_album_artists aa '
         'WHERE aa.track_id = t.id ORDER BY aa.position LIMIT 1) AS owner_key, '
-        't.locator, m.root AS mount_root, '
+        't.rel_path, m.root AS mount_root, '
         '$trackDirSql AS dir FROM tracks t JOIN sources s ON s.id = t.source_id '
         'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
         'WHERE t.id = ? AND ${playableTrackWhere('t')} AND t.dup_hidden = 0',
@@ -69,7 +69,8 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   final titleKey = row.readNullable<String>('album_title_key');
   final dir = row.read<String>('dir');
   final sourceId = row.read<int>('source_id');
-  final siblings = await _directCount(db, sourceId, dir);
+  final path = row.read<String>('rel_path');
+  final siblings = path.isEmpty ? 0 : await _directCount(db, sourceId, dir);
   return TrackLinks(
     albumKey: titleKey == null || aKey == null
         ? null
@@ -77,17 +78,20 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
     albumTitle: row.readNullable<String>('album'),
     artists: artists,
     albumArtists: albumArtists,
-    folder: FolderRef(
-      sourceId: sourceId,
-      sourceUid: row.read<String>('source_uid'),
-      folderKey: dir,
-      name: dir.isEmpty ? row.read<String>('source_name') : _lastSegment(dir),
-      songCount: siblings,
-    ),
-    filePath: trackFilePath(
-      row.readNullable<String>('mount_root'),
-      row.read<String>('locator'),
-    ),
+    folder: path.isEmpty
+        ? null
+        : FolderRef(
+            sourceId: sourceId,
+            sourceUid: row.read<String>('source_uid'),
+            folderKey: dir,
+            name: dir.isEmpty
+                ? row.read<String>('source_name')
+                : _lastSegment(dir),
+            songCount: siblings,
+          ),
+    filePath: path.isEmpty
+        ? null
+        : trackFilePath(row.readNullable<String>('mount_root'), path),
     sourceName: row.read<String>('source_name'),
   );
 }
@@ -107,12 +111,13 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
 
 /// The exact statement [foldersOf] runs; public for the plan test.
 ({String sql, List<Variable> vars}) foldersOfQuery(SongScope scope) {
-  // Only local files have a folder. The status term keeps `tracks_status` for
+  // Only path-based files have a folder. The status term keeps `tracks_status` for
   // the whole library; every narrower scope (an album, a language, a
   // child-table key) hides it with `+` so its own key drives the query. The
   // folder scope already carries the term.
   final where = scopedVisibleWhere(scope);
   if (scope is! FolderSongs) {
+    where.add("t.rel_path <> ''");
     where.add(presentFileWhere('t', useIndex: scope is AllSongs));
   }
   return (

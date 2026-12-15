@@ -4,13 +4,13 @@ library;
 
 final _cueSuffix = RegExp(r'#\d+$');
 
-/// Folder key of `t.locator`: everything before the last `/`, `''` when
-/// there is none. `rtrim` with the locator's own non-slash characters strips
+/// Folder key of `t.rel_path`: everything before the last `/`, `''` when
+/// there is none. `rtrim` with the path's own non-slash characters strips
 /// the file name.
 const trackDirSql =
-    "CASE WHEN instr(t.locator, '/') = 0 THEN '' ELSE "
-    "substr(rtrim(t.locator, replace(t.locator, '/', '')), 1, "
-    "length(rtrim(t.locator, replace(t.locator, '/', ''))) - 1) END";
+    "CASE WHEN instr(t.rel_path, '/') = 0 THEN '' ELSE "
+    "substr(rtrim(t.rel_path, replace(t.rel_path, '/', '')), 1, "
+    "length(rtrim(t.rel_path, replace(t.rel_path, '/', ''))) - 1) END";
 
 /// Absolute path of the file of [locator] under the mount [root] (a CUE
 /// `#n` suffix dropped); null when the source has no mounted local root.
