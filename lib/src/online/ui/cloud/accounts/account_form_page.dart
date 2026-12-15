@@ -115,7 +115,13 @@ class _FormState extends ConsumerState<_AccountForm> {
     customName = a != null;
     name.text = a?.name ?? parseServer(address.text)?.host ?? '';
     if (a != null) {
-      unawaited(ref.read(cloudAccountRepositoryProvider).events.touch(a.uid));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(
+            ref.read(cloudAccountRepositoryProvider).events.touch(a.uid),
+          );
+        }
+      });
     }
   }
 

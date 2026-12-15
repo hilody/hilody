@@ -9,6 +9,7 @@ import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:kanaru/src/online/ui/cloud/accounts/account_form_states.dart';
 import 'package:kanaru/src/online/ui/cloud/cloud_routes.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru/src/storage/data/net/host_limiter.dart';
 import 'package:kanaru/src/storage/domain/cloud/connection_result.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,7 @@ void main() {
     double scale = 1,
     double width = 420,
     int count = 0,
+    bool realServices = false,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -64,13 +66,22 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(f.db),
-        cloudAccountRepositoryProvider.overrideWithValue(f.repo),
+        if (realServices)
+          cloudServicesOverride(
+            limiter: HostLimiter(),
+            metered: () => false,
+            decode: (_, _) => throw UnsupportedError('No tags'),
+            saveCover: (_) => throw UnsupportedError('No covers'),
+          )
+        else
+          cloudAccountRepositoryProvider.overrideWithValue(f.repo),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        cloudStatusProvider.overrideWith(
-          (ref, uid) => Stream.value(
-            CloudSyncStatus(phase, done: 4, pending: 5, listed: 8),
+        if (!realServices)
+          cloudStatusProvider.overrideWith(
+            (ref, uid) => Stream.value(
+              CloudSyncStatus(phase, done: 4, pending: 5, listed: 8),
+            ),
           ),
-        ),
         cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(count)),
       ],
     );
@@ -99,7 +110,13 @@ void main() {
     router.push(
       '/online/cloud/$kind/accounts${target == null ? '' : '/${Uri.encodeComponent(target)}'}',
     );
-    await t.pumpAndSettle();
+    if (phase == SyncPhase.listing) {
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+    } else {
+      await t.pumpAndSettle();
+    }
   }
 
   Finder field(int i) => find.byType(EditableText).at(i);
@@ -288,6 +305,26 @@ void main() {
       'https://host/dav/FLAC',
     );
   });
+  testWidgets(
+    'restoring an invalid Subsonic credential reports login failure to sync',
+    (t) async {
+      final uid = await f.add('subsonic');
+      await start(t, target: uid, realServices: true);
+      final container = ProviderScope.containerOf(
+        t.element(field(0)),
+        listen: false,
+      );
+      final sync = container.read(cloudSyncProvider);
+      sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+      await t.pumpAndSettle();
+      await tap(t, 'Thử lại');
+      expect(sync.status(uid).phase, SyncPhase.needsLogin);
+      expect(find.text('Cần đăng nhập lại'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      container.invalidate(cloudSyncProvider);
+      await t.pump();
+    },
+  );
   testWidgets('delete confirms retained songs and re-add omits password', (
     t,
   ) async {
@@ -299,7 +336,15 @@ void main() {
       find.textContaining('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ'),
       findsOneWidget,
     );
-    await tap(t, 'Xoá tài khoản');
+    await t.tap(
+      find.descendant(
+        of: find.byType(KDestructiveButton),
+        matching: find.text('Xoá tài khoản'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect((await f.repo.accounts.find(uid))!.source.deletedAt, isNotNull);
+    expect(router.state.uri.path, '/online');
     await openCloudAccountReAdd(t.element(find.text('home')), uid);
     await t.pumpAndSettle();
     expect(value(t, 0), 'https://host/dav');

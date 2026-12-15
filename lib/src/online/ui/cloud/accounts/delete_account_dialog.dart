@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -34,7 +36,27 @@ Future<void> deleteAccount(
   final nav = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final route = ModalRoute.of(context);
-  await ref.read(cloudAccountRepositoryProvider).remove(account.uid);
+  // The account disappears on commit. Preference pruning may still be
+  // running when that update removes the form from the widget tree.
+  final committed = Completer<void>();
+  final subscription = ProviderScope.containerOf(context, listen: false).listen(
+    cloudAccountsProvider,
+    (_, state) {
+      if (state.hasValue &&
+          !state.requireValue.any((a) => a.uid == account.uid) &&
+          !committed.isCompleted) {
+        committed.complete();
+      }
+    },
+  );
+  try {
+    await Future.any([
+      ref.read(cloudAccountRepositoryProvider).remove(account.uid),
+      committed.future,
+    ]);
+  } finally {
+    subscription.close();
+  }
   if (!nav.mounted || route?.isCurrent != true) return;
   showAppSnackBarOn(
     messenger,
