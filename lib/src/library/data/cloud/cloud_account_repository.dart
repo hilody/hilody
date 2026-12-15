@@ -1,0 +1,316 @@
+import 'package:drift/drift.dart';
+
+import '../../../database/database.dart';
+import '../../../database/remote_library_folders.dart';
+import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/result.dart';
+import '../../../storage/domain/cloud/remote_scan_provider.dart';
+import '../../../storage/domain/cloud/source_error.dart';
+import '../../../storage/domain/cloud/storage_provider.dart';
+import '../../../storage/domain/net/source_address.dart';
+import 'cloud_accounts_query.dart';
+import 'cloud_address.dart';
+import 'cloud_credentials.dart';
+
+typedef CloudFactory = StorageProvider Function(
+  String kind,
+  SourceAddress address,
+  String username,
+  String password,
+);
+
+abstract interface class AccountEvents {
+  Future<void> select(String kind, String uid);
+  Future<void> touch(String uid);
+  Future<void> prune(Set<String> live);
+}
+
+abstract interface class AccountSync {
+  Future<T> exclusive<T>(String uid, Future<T> Function() change);
+  void clearAuthFailed(String uid);
+  void requestFull(String uid, {Set<String>? keys});
+}
+
+class AccountPrefill {
+  const AccountPrefill(this.kind, this.address, this.username, [this.password]);
+  final String kind, address, username;
+  final String? password;
+}
+
+sealed class AccountResult {}
+
+class Added extends AccountResult {
+  Added(this.uid);
+  final String uid;
+}
+
+class AlreadyAdded extends AccountResult {
+  AlreadyAdded(this.uid);
+  final String uid;
+}
+
+class Edited extends AccountResult {}
+
+class DuplicateOf extends AccountResult {
+  DuplicateOf(this.uid);
+  final String uid;
+}
+
+class DifferentRoot extends AccountResult {
+  DifferentRoot(this.prefill);
+  final AccountPrefill prefill;
+}
+
+class NeedsFolderDecision extends AccountResult {
+  NeedsFolderDecision(this.outsideKeys);
+  final Set<String> outsideKeys;
+}
+
+class CloudAccountRepository {
+  CloudAccountRepository(this.db, this.factory, this.sync, this.events)
+    : accounts = CloudAccountsQuery(db);
+  final AppDatabase db;
+  final CloudFactory factory;
+  final AccountSync sync;
+  final AccountEvents events;
+  final CloudAccountsQuery accounts;
+  int get _now => DateTime.now().millisecondsSinceEpoch;
+
+  Future<StorageProvider> _connect(
+    String kind,
+    SourceAddress address,
+    String user,
+    String password,
+  ) async {
+    if (kind != SourceKind.webdav && kind != SourceKind.subsonic) {
+      throw ArgumentError('Unsupported account');
+    }
+    final provider = factory(kind, address, user, password);
+    if (await provider.connect(cancel: CancelToken()) case Err(:final error)) {
+      throw error;
+    }
+    return provider;
+  }
+
+  Future<AccountResult> add(
+    String kind,
+    String address,
+    String username,
+    String password,
+    String displayName,
+  ) async {
+    final url = normalizeCloudAddress(address);
+    await _connect(kind, url, username, password);
+    final root = url.toString();
+    final result = await db.transaction<AccountResult>(() async {
+      final identity = await remoteSourceIdentity(db, kind, username, root);
+      final now = _now;
+      final id = identity.sourceId;
+      if (id != null) {
+        final old = (await accounts.find(identity.uid))!.source;
+        if (old.deletedAt == null) return AlreadyAdded(old.uid);
+        await reviveSource(
+          db,
+          id,
+          now,
+          name: displayName,
+          account: username,
+          configJson: cloudConfig(old.configJson, password),
+          credentialRef: null,
+        );
+      } else {
+        final inserted = await db
+            .into(db.sources)
+            .insert(
+              SourcesCompanion.insert(
+                uid: identity.uid,
+                kind: kind,
+                name: displayName,
+                account: Value(username),
+                root: Value(root),
+                configJson: Value(cloudConfig('{}', password)),
+                addedAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.sourceMounts)
+            .insert(
+              SourceMountsCompanion.insert(
+                sourceId: Value(inserted),
+                enabled: const Value(true),
+                addedAt: now,
+              ),
+            );
+      }
+      return Added(identity.uid);
+    });
+    if (result case Added(:final uid)) {
+      sync.clearAuthFailed(uid);
+      await events.select(kind, uid);
+      if (kind == SourceKind.webdav) await _scanFolders(uid);
+    }
+    return result;
+  }
+
+  Future<void> _scanFolders(String uid) async {
+    final row = await accounts.live(uid);
+    if ((await liveRemoteLibraryFolders(db, row.source.id)).isNotEmpty) {
+      sync.requestFull(uid);
+    }
+  }
+
+  Future<AccountPrefill?> reAddPrefill(String uid) async {
+    final row = await accounts.find(uid);
+    if (row == null || row.source.deletedAt == null) return null;
+    return AccountPrefill(
+      row.source.kind,
+      cloudAddressOf(row.source, row.mount).toString(),
+      row.source.account!,
+    );
+  }
+
+  Future<void> remove(String uid) async {
+    await sync.exclusive(
+      uid,
+      () => db.transaction(() async {
+        final src = (await accounts.live(uid)).source;
+        await removeSource(db, src.id, _now);
+        await (db.update(db.sources)..where((s) => s.id.equals(src.id))).write(
+          SourcesCompanion(
+            configJson: Value(cloudConfig(src.configJson, null)),
+          ),
+        );
+      }),
+    );
+    await events.prune(
+      (await accounts.watch().first).map((a) => a.source.uid).toSet(),
+    );
+  }
+
+  Future<bool> _found(RemoteScanProvider provider, List<String> samples) async {
+    for (final locator in samples) {
+      switch (await provider.probe(locator, cancel: CancelToken())) {
+        case Ok():
+          return true;
+        case Err(:final error):
+          if (error.kind != SourceErrorKind.notFound) throw error;
+      }
+    }
+    return false;
+  }
+
+  Future<AccountResult> edit(
+    String uid, {
+    String? address,
+    String? username,
+    String? password,
+    String? displayName,
+    Set<String>? dropFolderKeys,
+  }) async {
+    final row = await accounts.live(uid);
+    final src = row.source;
+    final old = cloudAddressOf(src, row.mount).toString();
+    final url = normalizeCloudAddress(address ?? old);
+    final root = url.toString();
+    final user = username ?? src.account!;
+    final keep = password == null || password.isEmpty;
+    if (old == root && user == src.account && keep) {
+      if (displayName != null) {
+        await (db.update(db.sources)..where((s) => s.id.equals(src.id))).write(
+          SourcesCompanion(name: Value(displayName), updatedAt: Value(_now)),
+        );
+      }
+      await events.touch(uid);
+      return Edited();
+    }
+    final secret = keep ? cloudPassword(src.configJson) : password;
+    final provider = await _connect(src.kind, url, user, secret);
+    Future<DuplicateOf?> duplicate() async {
+      final match = await remoteSourceIdentity(db, src.kind, user, root);
+      if (match.sourceId != null &&
+          match.uid != uid &&
+          (await accounts.find(match.uid))?.source.deletedAt == null) {
+        return DuplicateOf(match.uid);
+      }
+      return null;
+    }
+
+    if (await duplicate() case final DuplicateOf match) return match;
+    var rebase = false;
+    if (src.kind == SourceKind.webdav && root != old) {
+      final keys = (await liveRemoteLibraryFolders(
+        db,
+        src.id,
+      )).map((f) => f.folderKey).toList();
+      final tracks = await db
+          .customSelect(
+            "SELECT locator FROM tracks WHERE source_id=? AND locator NOT GLOB '../*' ORDER BY status='present' DESC,id LIMIT 5",
+            variables: [Variable(src.id)],
+          )
+          .map((r) => r.read<String>('locator'))
+          .get();
+      final samples = tracks.isEmpty ? keys.take(5).toList() : tracks;
+      if (samples.isNotEmpty &&
+          !await _found(provider as RemoteScanProvider, samples)) {
+        final Set<String> outside;
+        try {
+          outside = outsideKeys(old, root, keys);
+        } on ArgumentError {
+          return DifferentRoot(AccountPrefill(src.kind, root, user, secret));
+        }
+        if (!(dropFolderKeys ?? const <String>{}).containsAll(outside)) {
+          return NeedsFolderDecision(outside);
+        }
+        rebase = true;
+      }
+    }
+    final result = await sync.exclusive(
+      uid,
+      () => db.transaction<AccountResult>(() async {
+        if (await duplicate() case final DuplicateOf match) return match;
+        if ((await accounts.live(uid)).source != src) {
+          throw StateError('Account changed during edit');
+        }
+        final now = _now;
+        if (rebase) {
+          await rebaseSourcePaths(
+            db,
+            src.id,
+            old,
+            root,
+            dropFolderKeys ?? {},
+            now,
+          );
+        }
+        await (db.update(db.sources)..where((s) => s.id.equals(src.id))).write(
+          SourcesCompanion(
+            root: Value(root),
+            account: Value(user),
+            name: Value(displayName ?? src.name),
+            configJson: Value(cloudConfig(src.configJson, secret)),
+            updatedAt: Value(now),
+          ),
+        );
+        await (db.delete(
+          db.remoteScanNodes,
+        )..where((n) => n.sourceId.equals(src.id))).go();
+        await (db.update(
+          db.sourceMounts,
+        )..where((m) => m.sourceId.equals(src.id))).write(
+          const SourceMountsCompanion(
+            scanCursor: Value(null),
+            lastScanAt: Value(null),
+          ),
+        );
+        return Edited();
+      }),
+    );
+    if (result is Edited) {
+      sync.clearAuthFailed(uid);
+      await events.touch(uid);
+      if (src.kind == SourceKind.webdav) await _scanFolders(uid);
+    }
+    return result;
+  }
+}

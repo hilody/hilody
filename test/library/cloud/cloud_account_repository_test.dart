@@ -1,0 +1,174 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/remote_library_folders.dart';
+import 'package:kanaru/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:kanaru/src/library/data/cloud/cloud_credentials.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
+import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+
+import 'fixture.dart';
+
+void main() {
+  late Fixture f;
+  setUp(() {
+    f = Fixture();
+    addTearDown(f.db.close);
+  });
+  test('Subsonic lifecycle only connects and keeps identity', () async {
+    final uid = await f.add('subsonic');
+    expect(f.selected, uid);
+    expect(
+      (await f.repo.add(
+        'subsonic',
+        'https://HOST:443/dav',
+        'u',
+        'new',
+        'second',
+      ) as AlreadyAdded).uid,
+      uid,
+    );
+    expect(await f.repo.reAddPrefill(uid), isNull);
+    await f.repo.edit(uid, displayName: 'New');
+    expect(f.connects, 2);
+    expect((await f.repo.accounts.live(uid)).source.name, 'New');
+    await f.repo.edit(
+      uid,
+      address: 'https://other/dav',
+      username: 'other',
+      password: '',
+    );
+    expect(f.secrets.last, 'secret');
+    expect(f.touched, uid);
+    await f.repo.remove(uid);
+    expect(f.remaining, isEmpty);
+    final deleted = (await f.repo.accounts.find(uid))!;
+    expect(deleted.source.configJson, '{}');
+    expect(deleted.mount.enabled, isFalse);
+    final prefill = (await f.repo.reAddPrefill(uid))!;
+    expect(prefill.username, 'other');
+    expect(prefill.password, isNull);
+    expect(prefill.address, startsWith('https://other/'));
+    expect(
+      (await f.repo.add(
+        prefill.kind,
+        prefill.address,
+        prefill.username,
+        'fresh',
+        'Again',
+      ) as Added).uid,
+      uid,
+    );
+    final revived = await f.repo.accounts.live(uid);
+    expect(revived.mount.enabled, isTrue);
+    expect(cloudPassword(revived.source.configJson), 'fresh');
+    expect(f.connects, 4);
+    expect(f.scans, 0);
+    expect(f.checks, 0);
+  });
+  test('empty account can move but cannot overwrite another account', () async {
+    final uid = await f.add();
+    final other = await f.add('webdav', 'https://other/dav');
+    expect(
+      (await f.repo.edit(uid, address: 'https://other/dav') as DuplicateOf).uid,
+      other,
+    );
+    expect(f.stops, 0);
+    expect(await f.repo.edit(uid, address: 'https://new/dav'), isA<Edited>());
+    expect(
+      (await f.repo.accounts.live(uid)).source.root,
+      startsWith('https://new/'),
+    );
+    expect(f.checks, 0);
+    expect(f.scans, 0);
+  });
+  test(
+    'unrelated root returns private prefill until one probe succeeds',
+    () async {
+      final uid = await f.add();
+      final before = await f.repo.accounts.live(uid);
+      for (var i = 0; i < 5; i++) {
+        await addRemoteLibraryFolder(
+          f.db,
+          before.source.id,
+          'music$i',
+          'music$i',
+          1,
+        );
+      }
+      final result = await f.repo.edit(
+        uid,
+        address: 'https://other/new',
+        password: '',
+      ) as DifferentRoot;
+      expect(result.prefill.password, 'secret');
+      expect(result.prefill.toString(), isNot(contains('secret')));
+      expect(await f.repo.accounts.live(uid), before);
+      expect(f.stops, 0);
+      expect(f.scans, 0);
+      f.probes['music4'] = const ScanProbe(caps: caps);
+      expect(
+        await f.repo.edit(uid, address: 'https://other/new'),
+        isA<Edited>(),
+      );
+      expect(f.checks, 10);
+      expect(f.scans, 1);
+      expect(
+        (await f.repo.accounts.live(uid)).source.root,
+        startsWith('https://other/'),
+      );
+      expect(
+        (await liveRemoteLibraryFolders(
+          f.db,
+          before.source.id,
+        )).map((r) => r.updatedAt),
+        everyElement(1),
+      );
+    },
+  );
+  test(
+    'narrowing requires confirmation and widening restores prefix',
+    () async {
+      final uid = await f.add();
+      final id = (await f.repo.accounts.live(uid)).source.id;
+      for (final key in ['a/b', 'c']) {
+        await addRemoteLibraryFolder(f.db, id, key, key, 1);
+      }
+      const next = 'https://host/dav/a';
+      expect(
+        (await f.repo.edit(
+          uid,
+          address: next,
+        ) as NeedsFolderDecision).outsideKeys,
+        {'c'},
+      );
+      expect(f.stops, 0);
+      await f.repo.edit(uid, address: next, dropFolderKeys: {'c'});
+      expect((await liveRemoteLibraryFolders(f.db, id)).single.folderKey, 'b');
+      await f.repo.edit(uid, address: 'https://host/dav');
+      expect(
+        (await liveRemoteLibraryFolders(f.db, id)).single.folderKey,
+        'a/b',
+      );
+      await f.repo.remove(uid);
+      final scans = f.scans;
+      expect(await f.add(), uid);
+      expect(f.scans, scans + 1);
+    },
+  );
+  test('credential decoding fails closed and options omit credentials', () {
+    expect(cloudOptions(cloudConfig('{"path_style":"a"}', 'secret')), {
+      'path_style': 'a',
+    });
+    for (final json in ['{', '{}', '{"auth":{"password":4}}']) {
+      expect(
+        () => cloudPassword(json),
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.authFailed,
+          ),
+        ),
+      );
+    }
+  });
+}
