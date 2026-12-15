@@ -79,6 +79,36 @@ BuiltTrack buildTrackRow({
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
 }) {
+  return buildSnapshotRow(
+    sourceId: folder.sourceId,
+    sourceUid: folder.sourceUid,
+    locator: file.locator,
+    relPath: file.locator,
+    mtimeMs: file.mtimeMs,
+    sizeBytes: file.sizeBytes,
+    revision: revisionOf(file.mtimeMs, file.sizeBytes),
+    read: read,
+    now: now,
+    lrc: lrc,
+    stored: stored,
+    readRules: readRules,
+  );
+}
+
+BuiltTrack buildSnapshotRow({
+  required int sourceId,
+  required String sourceUid,
+  required String locator,
+  required String relPath,
+  required int? mtimeMs,
+  required int? sizeBytes,
+  required String? revision,
+  required TagRead read,
+  required int now,
+  LrcMatch? lrc,
+  StoredTrackRow? stored,
+  LibraryReadRules? readRules,
+}) {
   final rules = readRules ?? LibraryReadRules.defaults;
   final splitRules = rules.artistSplit;
   final error = read.error;
@@ -87,7 +117,6 @@ BuiltTrack buildTrackRow({
   }
   final f = error == null ? read.fields : null;
   final transientNew = error != null && error.transient;
-  final locator = file.locator;
 
   final title = _blank(f?.title) ?? fileStemOf(locator);
   final rawArtists = [
@@ -136,17 +165,17 @@ BuiltTrack buildTrackRow({
   final tagOnly = rules.languageSource == LanguageSource.tagOnly;
   final language = tagOnly ? tagLanguage : tagLanguage ?? detectedLanguage;
   final languageFromTag = tagLanguage != null;
-  final revision = revisionOf(file.mtimeMs, file.sizeBytes);
+
   final resetCovers = stored == null || stored.revision != revision;
 
   final row = TracksCompanion(
-    uid: Value(trackUid(folder.sourceUid, locator)),
-    sourceId: Value(folder.sourceId),
+    uid: Value(trackUid(sourceUid, locator)),
+    sourceId: Value(sourceId),
     locator: Value(locator),
-    relPath: Value(locator),
+    relPath: Value(relPath),
     revision: Value(transientNew ? null : revision),
-    mtimeMs: Value(transientNew ? null : file.mtimeMs),
-    sizeBytes: Value(transientNew ? null : file.sizeBytes),
+    mtimeMs: Value(transientNew ? null : mtimeMs),
+    sizeBytes: Value(transientNew ? null : sizeBytes),
     songKey: Value(songKey(title: title, artists: names)),
     // Same-song key of duplicate hiding; rewritten on every read.
     nameKey: Value(groupKey(fileStemOf(locator))),

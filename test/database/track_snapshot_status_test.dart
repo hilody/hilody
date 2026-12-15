@@ -1,0 +1,103 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/database/track_snapshot_batch.dart';
+import 'package:kanaru/src/library/data/scan/scan_writer.dart';
+import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
+import 'package:kanaru/src/library/domain/scan/tag_read.dart';
+
+import 'support/test_db.dart';
+
+void main() {
+  late AppDatabase db;
+  late int source;
+  late BuiltTrack built;
+  setUp(() async {
+    db = openTestDb();
+    source = await addSource(db, kind: SourceKind.webdav);
+    built = buildSnapshotRow(
+      sourceId: source,
+      sourceUid: 'dav',
+      locator: 'file',
+      relPath: 'Music/file',
+      mtimeMs: null,
+      sizeBytes: 4,
+      revision: 'rev',
+      read: const TagRead(
+        path: '',
+        fields: TagFields(title: 'Song', comment: 'detail'),
+      ),
+      now: 1,
+    );
+  });
+  tearDown(() => db.close());
+  for (final batch in [false, true]) {
+    test('cloud status transitions with batch=$batch', () async {
+      Future<String> write(SnapshotStatusPolicy policy) async {
+        if (batch) {
+          await upsertTrackSnapshots(db, db.tracks, [
+            built.row,
+          ], statusPolicy: policy);
+        } else {
+          await upsertTrackSnapshot(
+            db,
+            db.tracks,
+            built.row,
+            statusPolicy: policy,
+          );
+        }
+        return (await db.select(db.tracks).getSingle()).status;
+      }
+
+      const ref = SnapshotStatusPolicy.remoteRef;
+      const scan = SnapshotStatusPolicy.scanInScope;
+      expect(await write(ref), 'remote');
+      expect(await write(ref), 'remote');
+      expect(
+        await write(SnapshotStatusPolicy.promoteHidden('present')),
+        'remote',
+      );
+      expect(await write(scan), 'present');
+      expect(await write(ref), 'present');
+      for (final status in ['hidden', 'missing']) {
+        for (final target in ['remote', 'present']) {
+          await db.customStatement(
+            "UPDATE tracks SET status = ?,missing_since=5",
+            [status],
+          );
+          expect(await write(ref), status);
+          expect((await db.select(db.tracks).getSingle()).missingSince, 5);
+          expect(
+            await write(SnapshotStatusPolicy.promoteHidden(target)),
+            target,
+          );
+          expect((await db.select(db.tracks).getSingle()).missingSince, isNull);
+        }
+      }
+      await db.customStatement("UPDATE tracks SET status='hidden'");
+      expect(await write(scan), 'present');
+    });
+  }
+  test('cloud checkpoint failure rolls back scan and details', () async {
+    await expectLater(
+      writeBatch(
+        db,
+        source,
+        [SnapshotWrite(built)],
+        statusPolicy: SnapshotStatusPolicy.remoteRef,
+        afterWrite: () async {
+          final track = await db.select(db.tracks).getSingle();
+          expect(track.status, 'remote');
+          expect(track.relPath, 'Music/file');
+          expect(track.revision, 'rev');
+          expect(
+            (await db.select(db.trackDetails).getSingle()).comment,
+            'detail',
+          );
+          throw StateError('checkpoint');
+        },
+      ),
+      throwsStateError,
+    );
+    expect(await db.select(db.tracks).get(), isEmpty);
+  });
+}

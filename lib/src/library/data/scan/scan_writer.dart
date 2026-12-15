@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
+import '../../../database/track_snapshot_batch.dart';
 import 'track_row_builder.dart';
 
 /// Most rows in one write transaction.
@@ -42,8 +43,9 @@ final _log = Logger('library.scan.writer');
 Future<bool> isSourceLive(AppDatabase db, int sourceId) async {
   final rows = await db
       .customSelect(
-        'SELECT 1 FROM sources s JOIN source_mounts m ON m.source_id = s.id '
-        'WHERE s.id = ? AND s.deleted_at IS NULL AND m.enabled = 1',
+        'SELECT 1 FROM sources s LEFT JOIN source_mounts m ON m.source_id = s.id '
+        'WHERE s.id = ? AND s.deleted_at IS NULL AND (m.enabled = 1 '
+        "OR (m.source_id IS NULL AND s.kind IN ('webdav','subsonic')))",
         variables: [Variable.withInt(sourceId)],
         readsFrom: {db.sources, db.sourceMounts},
       )
@@ -77,8 +79,10 @@ Future<void> _writeDetails(AppDatabase db, int trackId, DetailsPatch patch) =>
 Future<WriteOutcome> writeBatch(
   AppDatabase db,
   int sourceId,
-  List<WriteItem> items,
-) {
+  List<WriteItem> items, {
+  SnapshotStatusPolicy statusPolicy = SnapshotStatusPolicy.derived,
+  Future<void> Function()? afterWrite,
+}) {
   if (items.length > writeBatchRows) {
     throw ArgumentError.value(items.length, 'items', 'over $writeBatchRows');
   }
@@ -91,10 +95,23 @@ Future<WriteOutcome> writeBatch(
     // Ids are never reused, so a row above the batch's highest id is new and
     // has no child rows to delete.
     final maxBefore = await _maxTrackId(db);
+    final rows = items
+        .whereType<SnapshotWrite>()
+        .map((item) => item.built.row)
+        .toList();
+    if (rows.any((row) => row.sourceId.value != sourceId)) {
+      throw ArgumentError('Snapshot source mismatch');
+    }
+    final written = await upsertTrackSnapshots(
+      db,
+      db.tracks,
+      rows,
+      statusPolicy: statusPolicy,
+    );
     for (final item in items) {
       switch (item) {
         case SnapshotWrite(:final built):
-          final id = await upsertTrackSnapshot(db, db.tracks, built.row);
+          final id = written[ids.length];
           // A locator listed twice in one batch upserts the same id again:
           // its rows exist by then.
           final fresh = id > maxBefore && !ids.contains(id);
@@ -112,6 +129,7 @@ Future<WriteOutcome> writeBatch(
         for (final t in TrackNameTable.values) TableUpdate(t.table),
       });
     }
+    await afterWrite?.call();
     return WriteOutcome(snapshotIds: ids);
   });
 }
