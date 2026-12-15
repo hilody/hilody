@@ -1,13 +1,11 @@
 import 'dart:typed_data';
 
 import '../../../foundation/result.dart';
-import '../../../plugins/data/net/plugin_http_stream.dart';
 import 'install_view.dart';
 import 'media_sniff.dart';
 import 'playthrough.dart';
 import 'proxy_limits.dart';
 import 'proxy_refusal.dart';
-import 'remote_failure_map.dart';
 import 'upstream_chunk.dart';
 
 /// Reads the first window of [open] and decides the format. On success [p]
@@ -34,16 +32,10 @@ Future<OpenOutcome> sniffPlaythrough(
     );
     // Our own cancel closes the handle: that is no network failure.
     if (p.token.isCancelled || p.closing) return const OpenFailed(null);
-    final PluginStreamRead value;
+    final UpstreamRead value;
     switch (read) {
       case Err(:final error):
-        return OpenFailed(
-          failureOfHttp(
-            error,
-            installId: view.installId,
-            sourceName: view.name,
-          ),
-        );
+        return OpenFailed(error);
       case Ok(value: final v):
         value = v;
     }

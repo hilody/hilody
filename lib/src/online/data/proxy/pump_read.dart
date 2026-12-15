@@ -36,11 +36,7 @@ extension PumpRead on PumpSource {
       if (gone()) return (got: got, end: const AttemptOver());
       switch (read) {
         case Err(:final error):
-          final failure = failureOfHttp(
-            error,
-            installId: _p.installId,
-            sourceName: _hub.installs.nameOf(_p.installId) ?? '',
-          );
+          final failure = error;
           return (
             got: got,
             end: failure == null

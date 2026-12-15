@@ -134,16 +134,18 @@ Future<OpenOutcome> _openOnce(
     return out;
   }
   final origin = UpstreamTarget(stream.answer.url, stream.answer.headers);
-  final chunk = await openChunk(
+  final opener = PluginUpstreamOpener(
+    origin,
+    view.site,
+    http,
+    limits,
+    clock.now,
+  );
+  final chunk = await opener.open(
+    origin,
     0,
     limits.chunkBytes - 1,
-    start: origin,
-    origin: origin,
-    site: view.site,
-    client: http,
-    limits: limits,
     cancel: p.token,
-    now: clock.now,
     deadline: left(),
   );
   final ChunkOpen open;

@@ -6,7 +6,6 @@ import 'package:logging/logging.dart';
 
 import '../../../foundation/result.dart';
 import '../../../playback/domain/remote_playback.dart';
-import '../../../plugins/data/net/plugin_http_stream.dart';
 import '../../../foundation/async/cancel_token.dart';
 import 'answer_validity.dart';
 import 'attempt.dart';
@@ -15,7 +14,6 @@ import 'playthroughs.dart';
 import 'proxy_refusal.dart';
 import 'pump_budget.dart';
 import 'pump_recover.dart';
-import 'remote_failure_map.dart';
 import 'silence_deadline.dart';
 import 'stream_refresh.dart';
 import 'upstream_chunk.dart';
@@ -58,7 +56,7 @@ class PumpSource {
 
   final token = CancelToken();
   final RequestBudget _budget;
-  PluginHttpStreamHandle? _handle;
+  UpstreamBody? _handle;
 
   /// The answer generation of the open handle's request.
   int _gen = 0;
@@ -103,18 +101,20 @@ class PumpSource {
     }
     final gen = _p.answerGen;
     final origin = UpstreamTarget(answer.url, answer.headers);
-    final result = await openChunk(
+    final opener = PluginUpstreamOpener(
+      origin,
+      view.site,
+      _hub.http,
+      _hub.limits,
+      _hub.clock.now,
+    );
+    final result = await opener.open(
+      _p.target ?? origin,
       from,
       to,
-      start: _p.target ?? origin,
-      origin: origin,
-      site: view.site,
-      client: _hub.http,
-      limits: _hub.limits,
       cancel: token,
       deadline: deadline.cap(_hub.limits.chunkHeadDeadline),
       takeRequest: _budget.take,
-      now: _hub.clock.now,
     );
     if (gone()) {
       if (result case Ok(value: final ChunkOpen o)) unawaited(o.handle.close());
