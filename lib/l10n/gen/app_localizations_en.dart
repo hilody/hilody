@@ -12194,4 +12194,418 @@ class AppLocalizationsEn extends AppLocalizations {
   String onlineFromLinkLine(String source, String link) {
     return '$source · $link';
   }
+
+  @override
+  String get cloudTitle => 'Cloud';
+
+  @override
+  String get cloudConnect => 'Connect to a server';
+
+  @override
+  String get cloudChoose => 'Choose your server type.';
+
+  @override
+  String cloudAccounts(Object n) {
+    return 'Accounts · $n';
+  }
+
+  @override
+  String cloudEmpty(Object kind) {
+    return 'No $kind accounts yet.';
+  }
+
+  @override
+  String get cloudAdd => 'Add account';
+
+  @override
+  String get cloudEdit => 'Edit account';
+
+  @override
+  String get cloudOnline => 'Connected';
+
+  @override
+  String get cloudOffline => 'Can’t connect';
+
+  @override
+  String get cloudLogin => 'Sign in again';
+
+  @override
+  String get cloudLoginHint =>
+      'The server rejected the saved password. Enter your new password below and select Check and save.';
+
+  @override
+  String get cloudRejected =>
+      'The server rejected the saved password. Enter a new password.';
+
+  @override
+  String get cloudReconnect =>
+      'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.';
+
+  @override
+  String cloudSongs(Object n) {
+    return '$n songs';
+  }
+
+  @override
+  String cloudSynced(Object time) {
+    return 'Synced $time';
+  }
+
+  @override
+  String cloudMinutes(Object n) {
+    return '$n minutes ago';
+  }
+
+  @override
+  String cloudHours(Object n) {
+    return '$n hours ago';
+  }
+
+  @override
+  String cloudDays(Object n) {
+    return '$n days ago';
+  }
+
+  @override
+  String get cloudNow => 'just now';
+
+  @override
+  String get cloudListing => 'Listing files';
+
+  @override
+  String get cloudReading => 'Reading tags';
+
+  @override
+  String get cloudPaused => 'Tag reading paused';
+
+  @override
+  String get cloudStop => 'Pause';
+
+  @override
+  String get cloudResume => 'Resume';
+
+  @override
+  String cloudWait(Object songs) {
+    return 'Waiting for Wi-Fi to read tags ($songs)';
+  }
+
+  @override
+  String get cloudBusy => 'Server busy, try again later';
+
+  @override
+  String get cloudNoFolders => 'No folders in the library yet';
+
+  @override
+  String get cloudSubIntro =>
+      'Use the address and account you use to open Navidrome or another Subsonic server in your browser. Hilody only reads data on the server.';
+
+  @override
+  String get cloudDavIntro =>
+      'Use your WebDAV address and server account. Hilody only reads data on the server.';
+
+  @override
+  String get cloudAddress => 'Server address';
+
+  @override
+  String get cloudSubHelp => 'http://192.168.1.10:4533 or https://…';
+
+  @override
+  String get cloudDavHelp => 'Nextcloud: https://…/remote.php/dav/files/<name>';
+
+  @override
+  String get cloudHttp =>
+      'Unencrypted connection. Use HTTPS outside your home network.';
+
+  @override
+  String get cloudUser => 'Username';
+
+  @override
+  String get cloudPassword => 'Password';
+
+  @override
+  String get cloudShow => 'Show password';
+
+  @override
+  String get cloudHide => 'Hide password';
+
+  @override
+  String get cloudKeep => 'Leave blank to keep your saved password.';
+
+  @override
+  String get cloudAppPassword =>
+      'Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.';
+
+  @override
+  String get cloudName => 'Display name';
+
+  @override
+  String get cloudAuto =>
+      'Filled in from the address. You can change it later.';
+
+  @override
+  String get cloudCheckAdd => 'Check and add';
+
+  @override
+  String get cloudCheckSave => 'Check and save';
+
+  @override
+  String get cloudChecking => 'Checking…';
+
+  @override
+  String get cloudInvalid =>
+      'Invalid address. Example: http://192.168.1.10:4533';
+
+  @override
+  String get cloudBadPassword => 'Incorrect username or password';
+
+  @override
+  String cloudFailed(Object host) {
+    return 'Can’t connect to $host';
+  }
+
+  @override
+  String get cloudCheckNetwork =>
+      'Check that the server is running and on the same network as this device (same Wi-Fi or Tailscale enabled).';
+
+  @override
+  String get cloudNotSub => 'This isn’t a Subsonic server';
+
+  @override
+  String get cloudNotDav => 'This isn’t a WebDAV folder';
+
+  @override
+  String get cloudSubDetail =>
+      'The server didn’t respond using Subsonic. Navidrome usually uses port 4533. Nextcloud Music uses …/index.php/apps/music/subsonic.';
+
+  @override
+  String get cloudDavDetail =>
+      'For Nextcloud use …/remote.php/dav/files/<username>. For Synology enable WebDAV Server in DSM.';
+
+  @override
+  String get cloudDigest => 'Server requires Digest authentication';
+
+  @override
+  String get cloudDigestDetail =>
+      'Hilody doesn’t support Digest yet. Enable Basic authentication over HTTPS on the server and try again.';
+
+  @override
+  String get cloudDifferent =>
+      'This path points to a different folder without this account’s music.';
+
+  @override
+  String get cloudAsNew => 'Add as a new account';
+
+  @override
+  String cloudAdded(Object name) {
+    return 'Added “$name”';
+  }
+
+  @override
+  String cloudAddedDav(Object name) {
+    return 'Added “$name” · choose a folder for your library';
+  }
+
+  @override
+  String cloudSaved(Object name) {
+    return 'Saved “$name”';
+  }
+
+  @override
+  String cloudDuplicate(Object name) {
+    return 'Account already added: $name';
+  }
+
+  @override
+  String cloudDrop(Object n) {
+    return 'Remove $n folders from the library?';
+  }
+
+  @override
+  String cloudDropDetail(Object folders, Object path) {
+    return 'The new address ($path) doesn’t include “$folders”. Songs leave the library. History keeps song titles. Liked songs and songs in playlists stay in the library.';
+  }
+
+  @override
+  String cloudRebase(Object name) {
+    return 'Folders under the new address keep their paths relative to the new root. Files on $name are untouched.';
+  }
+
+  @override
+  String get cloudDropSave => 'Remove and save';
+
+  @override
+  String get cloudRescan => 'Full rescan';
+
+  @override
+  String get cloudRescanDetail =>
+      'Use this when Hilody misses music copied directly to the server drive.';
+
+  @override
+  String get cloudCell => 'Rescan using mobile data?';
+
+  @override
+  String cloudCellDetail(Object n, Object name) {
+    return 'Hilody will list all library folders on $name (about $n files). No music will be downloaded.';
+  }
+
+  @override
+  String get cloudWifi => 'Wait for Wi-Fi';
+
+  @override
+  String get cloudScanNow => 'Scan now';
+
+  @override
+  String get cloudDelete => 'Delete account';
+
+  @override
+  String cloudDeleteTitle(Object name) {
+    return 'Delete account “$name”?';
+  }
+
+  @override
+  String cloudLeaving(Object n) {
+    return '$n songs leave the library';
+  }
+
+  @override
+  String cloudSubLeaving(Object n) {
+    return '$n songs added to the library will be removed';
+  }
+
+  @override
+  String get cloudRetained =>
+      'Liked songs and songs in playlists stay dimmed until you add this account again. History keeps song titles.';
+
+  @override
+  String get cloudNone =>
+      'There are no songs from this account in the library.';
+
+  @override
+  String get cloudSafe => 'Data on the server won’t be deleted.';
+
+  @override
+  String cloudDeleted(Object name) {
+    return 'Deleted “$name”';
+  }
+
+  @override
+  String get cloudPick => 'Choose a music folder';
+
+  @override
+  String cloudCaption(Object name) {
+    return 'Hilody scans this folder and all its subfolders on $name into your library.';
+  }
+
+  @override
+  String get cloudSkip => 'Skip';
+
+  @override
+  String get cloudUse => 'Use this folder';
+
+  @override
+  String get cloudLoading => 'Loading…';
+
+  @override
+  String get cloudLoadError => 'Couldn’t load this folder.';
+
+  @override
+  String get cloudLoadDetail =>
+      'The server didn’t respond. Check your connection and try again.';
+
+  @override
+  String get cloudNoChildren =>
+      'No subfolders. You can still use this folder if it contains music.';
+
+  @override
+  String get cloudIncluded => 'Already in library';
+
+  @override
+  String cloudVia(Object name) {
+    return 'Already in library (via $name)';
+  }
+
+  @override
+  String get cloudAll => 'Already in library (whole account)';
+
+  @override
+  String cloudFolderAdded(Object name) {
+    return 'Added “$name” to library · listing files';
+  }
+
+  @override
+  String get cloudSkipped =>
+      'No folders added to the library · browse them on the WebDAV page';
+
+  @override
+  String get cloudHint =>
+      'Applies to all WebDAV accounts. Add and edit accounts under Online › Cloud.';
+
+  @override
+  String get cloudMobile => 'Use mobile data';
+
+  @override
+  String get cloudMobileHint =>
+      'When off, tag reading and automatic rescans wait for Wi-Fi.';
+
+  @override
+  String get cloudInterval => 'Periodic full rescan';
+
+  @override
+  String get cloudIntervalHint =>
+      'Hilody checks every WebDAV account for deleted or moved songs. Between full scans it only checks for changes.';
+
+  @override
+  String get cloudIntervalWifi =>
+      'Scans wait for Wi-Fi unless Use mobile data is on.';
+
+  @override
+  String get cloudLaunch => 'Every app launch';
+
+  @override
+  String get cloudQuarter => '15 minutes';
+
+  @override
+  String get cloudHour => '1 hour';
+
+  @override
+  String get cloudSix => '6 hours';
+
+  @override
+  String get cloudDay => '1 day';
+
+  @override
+  String get cloudWeek => '7 days';
+
+  @override
+  String get cloudDefault => 'Default';
+
+  @override
+  String cloudRemoved(Object name) {
+    return 'Account deleted · $name';
+  }
+
+  @override
+  String cloudRemovedTap(Object name) {
+    return '$name was deleted';
+  }
+
+  @override
+  String get cloudReAdd => 'Add again';
+
+  @override
+  String get cloudSignIn => 'Sign in';
+
+  @override
+  String get cloudNetwork => 'Network required';
+
+  @override
+  String cloudGone(Object name) {
+    return 'No longer on $name';
+  }
+
+  @override
+  String get cloudTags => 'Tags not read yet';
+
+  @override
+  String get cloudTrackId => 'Song ID';
 }

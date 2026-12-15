@@ -11359,4 +11359,416 @@ class AppLocalizationsVi extends AppLocalizations {
   String onlineFromLinkLine(String source, String link) {
     return '$source · $link';
   }
+
+  @override
+  String get cloudTitle => 'Đám mây';
+
+  @override
+  String get cloudConnect => 'Kết nối server';
+
+  @override
+  String get cloudChoose => 'Chọn loại server của bạn.';
+
+  @override
+  String cloudAccounts(Object n) {
+    return '$n tài khoản';
+  }
+
+  @override
+  String cloudEmpty(Object kind) {
+    return 'Chưa có tài khoản $kind.';
+  }
+
+  @override
+  String get cloudAdd => 'Thêm tài khoản';
+
+  @override
+  String get cloudEdit => 'Chỉnh sửa tài khoản';
+
+  @override
+  String get cloudOnline => 'Kết nối được';
+
+  @override
+  String get cloudOffline => 'Không kết nối được';
+
+  @override
+  String get cloudLogin => 'Cần đăng nhập lại';
+
+  @override
+  String get cloudLoginHint =>
+      'Server từ chối mật khẩu đã lưu (có thể bạn vừa đổi mật khẩu). Nhập mật khẩu mới ở dưới rồi bấm Kiểm tra và lưu.';
+
+  @override
+  String get cloudRejected =>
+      'Server từ chối mật khẩu đã lưu. Nhập mật khẩu mới.';
+
+  @override
+  String get cloudReconnect =>
+      'Kiểm tra server đang chạy và máy này cùng mạng với nó. Bài đã thêm vào Thư viện chưa phát được tới khi kết nối lại.';
+
+  @override
+  String cloudSongs(Object n) {
+    return '$n bài';
+  }
+
+  @override
+  String cloudSynced(Object time) {
+    return 'Đã đồng bộ $time';
+  }
+
+  @override
+  String cloudMinutes(Object n) {
+    return '$n phút trước';
+  }
+
+  @override
+  String cloudHours(Object n) {
+    return '$n giờ trước';
+  }
+
+  @override
+  String cloudDays(Object n) {
+    return '$n ngày trước';
+  }
+
+  @override
+  String get cloudNow => 'vừa xong';
+
+  @override
+  String get cloudListing => 'Đang liệt kê';
+
+  @override
+  String get cloudReading => 'Đang đọc tag';
+
+  @override
+  String get cloudPaused => 'Đã dừng đọc tag';
+
+  @override
+  String get cloudStop => 'Dừng';
+
+  @override
+  String get cloudResume => 'Tiếp tục';
+
+  @override
+  String cloudWait(Object songs) {
+    return 'Chờ Wi-Fi để đọc tag ($songs)';
+  }
+
+  @override
+  String get cloudBusy => 'Server bận, thử lại sau';
+
+  @override
+  String get cloudNoFolders => 'Chưa có thư mục nào trong Thư viện';
+
+  @override
+  String get cloudSubIntro =>
+      'Địa chỉ và tài khoản bạn dùng để mở Navidrome (hoặc server Subsonic khác) trên trình duyệt. Hilody chỉ đọc, không sửa gì trên server.';
+
+  @override
+  String get cloudDavIntro =>
+      'Địa chỉ WebDAV và tài khoản của server. Hilody chỉ đọc, không sửa gì trên server.';
+
+  @override
+  String get cloudAddress => 'Địa chỉ server';
+
+  @override
+  String get cloudSubHelp => 'http://192.168.1.10:4533 hoặc https://…';
+
+  @override
+  String get cloudDavHelp => 'Nextcloud: https://…/remote.php/dav/files/<tên>';
+
+  @override
+  String get cloudHttp =>
+      'Kết nối không mã hoá: ngoài mạng nhà nên dùng https.';
+
+  @override
+  String get cloudUser => 'Tên đăng nhập';
+
+  @override
+  String get cloudPassword => 'Mật khẩu';
+
+  @override
+  String get cloudShow => 'Hiện mật khẩu';
+
+  @override
+  String get cloudHide => 'Ẩn mật khẩu';
+
+  @override
+  String get cloudKeep => 'Để trống để giữ mật khẩu đã lưu.';
+
+  @override
+  String get cloudAppPassword =>
+      'Nên dùng mật khẩu ứng dụng (thu hồi được). Nextcloud: Cài đặt › Bảo mật › Tạo mật khẩu ứng dụng.';
+
+  @override
+  String get cloudName => 'Tên hiển thị';
+
+  @override
+  String get cloudAuto => 'Tự điền theo địa chỉ. Đổi được sau.';
+
+  @override
+  String get cloudCheckAdd => 'Kiểm tra và thêm';
+
+  @override
+  String get cloudCheckSave => 'Kiểm tra và lưu';
+
+  @override
+  String get cloudChecking => 'Đang kiểm tra…';
+
+  @override
+  String get cloudInvalid =>
+      'Địa chỉ chưa đúng. Ví dụ: http://192.168.1.10:4533';
+
+  @override
+  String get cloudBadPassword => 'Sai tên đăng nhập hoặc mật khẩu';
+
+  @override
+  String cloudFailed(Object host) {
+    return 'Không kết nối được $host';
+  }
+
+  @override
+  String get cloudCheckNetwork =>
+      'Kiểm tra server đang chạy và máy này cùng mạng với nó (cùng Wi-Fi, hoặc Tailscale đang bật).';
+
+  @override
+  String get cloudNotSub => 'Đây không phải server Subsonic';
+
+  @override
+  String get cloudNotDav => 'Đây không phải thư mục WebDAV';
+
+  @override
+  String get cloudSubDetail =>
+      'Địa chỉ có trả lời nhưng không theo chuẩn Subsonic. Navidrome thường ở cổng 4533; app Music của Nextcloud ở …/index.php/apps/music/subsonic.';
+
+  @override
+  String get cloudDavDetail =>
+      'Nextcloud: dùng địa chỉ …/remote.php/dav/files/<tên đăng nhập>. Synology: bật WebDAV Server trong DSM.';
+
+  @override
+  String get cloudDigest => 'Server chỉ nhận đăng nhập Digest';
+
+  @override
+  String get cloudDigestDetail =>
+      'Hilody chưa hỗ trợ Digest. Bật đăng nhập Basic trên server (qua HTTPS) rồi thử lại.';
+
+  @override
+  String get cloudDifferent =>
+      'Đường này là thư mục khác, không chứa nhạc của tài khoản này.';
+
+  @override
+  String get cloudAsNew => 'Thêm thành tài khoản mới';
+
+  @override
+  String cloudAdded(Object name) {
+    return 'Đã thêm “$name”';
+  }
+
+  @override
+  String cloudAddedDav(Object name) {
+    return 'Đã thêm “$name” · chọn thư mục đưa vào Thư viện';
+  }
+
+  @override
+  String cloudSaved(Object name) {
+    return 'Đã lưu “$name”';
+  }
+
+  @override
+  String cloudDuplicate(Object name) {
+    return 'Tài khoản này đã có: $name';
+  }
+
+  @override
+  String cloudDrop(Object n) {
+    return 'Bỏ $n thư mục khỏi Thư viện?';
+  }
+
+  @override
+  String cloudDropDetail(Object folders, Object path) {
+    return 'Địa chỉ mới ($path) không chứa “$folders”. Bài trong thư mục này rời thư viện. Lịch sử giữ tên bài. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện.';
+  }
+
+  @override
+  String cloudRebase(Object name) {
+    return 'Thư mục nằm trong địa chỉ mới được giữ, đường dẫn tính lại theo gốc mới. Tệp trên $name không bị xoá.';
+  }
+
+  @override
+  String get cloudDropSave => 'Bỏ và lưu';
+
+  @override
+  String get cloudRescan => 'Quét lại toàn bộ';
+
+  @override
+  String get cloudRescanDetail =>
+      'Dùng khi nhạc được chép thẳng vào ổ của server mà Hilody không thấy.';
+
+  @override
+  String get cloudCell => 'Quét lại toàn bộ bằng dữ liệu di động?';
+
+  @override
+  String cloudCellDetail(Object n, Object name) {
+    return 'Hilody liệt kê lại mọi thư mục trong Thư viện trên $name (khoảng $n tệp). Không tải nhạc, chỉ đọc danh sách tệp.';
+  }
+
+  @override
+  String get cloudWifi => 'Chờ Wi-Fi';
+
+  @override
+  String get cloudScanNow => 'Quét ngay';
+
+  @override
+  String get cloudDelete => 'Xoá tài khoản';
+
+  @override
+  String cloudDeleteTitle(Object name) {
+    return 'Xoá tài khoản “$name”?';
+  }
+
+  @override
+  String cloudLeaving(Object n) {
+    return '$n bài rời thư viện';
+  }
+
+  @override
+  String cloudSubLeaving(Object n) {
+    return '$n bài đã thêm vào Thư viện sẽ rời thư viện';
+  }
+
+  @override
+  String get cloudRetained =>
+      'Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ cho tới khi bạn thêm lại tài khoản này. Lịch sử giữ tên bài.';
+
+  @override
+  String get cloudNone => 'Chưa có bài nào của tài khoản này trong Thư viện.';
+
+  @override
+  String get cloudSafe => 'Dữ liệu trên server không bị xoá.';
+
+  @override
+  String cloudDeleted(Object name) {
+    return 'Đã xoá “$name”';
+  }
+
+  @override
+  String get cloudPick => 'Chọn thư mục nhạc';
+
+  @override
+  String cloudCaption(Object name) {
+    return 'Hilody quét thư mục này và mọi thư mục con trên $name vào Thư viện.';
+  }
+
+  @override
+  String get cloudSkip => 'Bỏ qua';
+
+  @override
+  String get cloudUse => 'Dùng thư mục này';
+
+  @override
+  String get cloudLoading => 'Đang tải…';
+
+  @override
+  String get cloudLoadError => 'Không tải được thư mục này.';
+
+  @override
+  String get cloudLoadDetail =>
+      'Server không trả lời. Kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get cloudNoChildren =>
+      'Không có thư mục con. Vẫn dùng được thư mục này nếu nó có nhạc.';
+
+  @override
+  String get cloudIncluded => 'Đã trong Thư viện';
+
+  @override
+  String cloudVia(Object name) {
+    return 'Đã trong Thư viện (từ $name)';
+  }
+
+  @override
+  String get cloudAll => 'Đã trong Thư viện (cả tài khoản)';
+
+  @override
+  String cloudFolderAdded(Object name) {
+    return 'Đã thêm “$name” vào Thư viện · đang liệt kê tệp';
+  }
+
+  @override
+  String get cloudSkipped =>
+      'Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang WebDAV';
+
+  @override
+  String get cloudHint =>
+      'Áp dụng cho mọi tài khoản WebDAV. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.';
+
+  @override
+  String get cloudMobile => 'Dùng dữ liệu di động';
+
+  @override
+  String get cloudMobileHint =>
+      'Khi tắt, đọc tag và quét lại toàn bộ tự động chờ Wi-Fi.';
+
+  @override
+  String get cloudInterval => 'Quét lại toàn bộ định kỳ';
+
+  @override
+  String get cloudIntervalHint =>
+      'Hilody đọc lại cả danh sách bài của mỗi tài khoản WebDAV để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.';
+
+  @override
+  String get cloudIntervalWifi =>
+      'Trên dữ liệu di động chờ Wi-Fi, trừ khi bật Dùng dữ liệu di động.';
+
+  @override
+  String get cloudLaunch => 'Mỗi lần mở app';
+
+  @override
+  String get cloudQuarter => '15 phút';
+
+  @override
+  String get cloudHour => '1 giờ';
+
+  @override
+  String get cloudSix => '6 giờ';
+
+  @override
+  String get cloudDay => '1 ngày';
+
+  @override
+  String get cloudWeek => '7 ngày';
+
+  @override
+  String get cloudDefault => 'Mặc định';
+
+  @override
+  String cloudRemoved(Object name) {
+    return 'Đã xoá tài khoản · $name';
+  }
+
+  @override
+  String cloudRemovedTap(Object name) {
+    return '$name đã bị xoá';
+  }
+
+  @override
+  String get cloudReAdd => 'Thêm lại';
+
+  @override
+  String get cloudSignIn => 'Đăng nhập';
+
+  @override
+  String get cloudNetwork => 'Cần mạng';
+
+  @override
+  String cloudGone(Object name) {
+    return 'Không còn trên $name';
+  }
+
+  @override
+  String get cloudTags => 'Chưa đọc tag';
+
+  @override
+  String get cloudTrackId => 'Mã bài';
 }
