@@ -93,10 +93,16 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
     else { return finish(failure("unavailable")) }
     picker = controller
     controller.delegate = self
-    host.present(controller, animated: true)
     controller.presentationController?.delegate = self
-    // presentingViewController is not set yet right after an animated
-    // present, so it cannot tell a failed presentation apart.
+    host.present(controller, animated: true)
+  }
+
+  /// Some iOS versions leave the picker on screen after a choice, and a late
+  /// callback for an abandoned picker must not leave it stuck either.
+  private func close(_ controller: UIDocumentPickerViewController) {
+    if controller.presentingViewController != nil && !controller.isBeingDismissed {
+      controller.dismiss(animated: true)
+    }
   }
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
@@ -104,12 +110,14 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    close(controller)
     if controller === picker { finish(nil) }
   }
 
   func documentPicker(
     _ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]
   ) {
+    close(controller)
     guard controller === picker else { return }
     guard let url = urls.first else { return finish(nil) }
     if temporaryDirectory != nil {
