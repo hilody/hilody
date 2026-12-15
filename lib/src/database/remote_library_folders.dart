@@ -66,7 +66,11 @@ Future<List<RemoteLibraryFolder>> liveRemoteLibraryFolders(
       .get();
 }
 
-Future<void> _clearNodes(DatabaseConnectionUser db, int id, String key) async {
+Future<void> clearRemoteScanNodes(
+  DatabaseConnectionUser db,
+  int id,
+  String key,
+) async {
   final range = folderLocatorRange(key);
   await db.customStatement(
     'DELETE FROM remote_scan_nodes WHERE source_id=? ${range == null ? '' : 'AND (node_key=? OR (node_key>=? AND node_key<?))'}',
@@ -162,7 +166,7 @@ Future<AddFolderResult> addRemoteLibraryFolder(
     [now, now, ...scope.args],
   );
   db.notifyUpdates({const TableUpdate('tracks')});
-  await _clearNodes(db, sourceId, folderKey);
+  await clearRemoteScanNodes(db, sourceId, folderKey);
   return FolderAdded((
     folderId: added.id,
     absorbedChildKeys: List.unmodifiable(children),
@@ -221,7 +225,7 @@ Future<void> removeRemoteLibraryFolder(
   }
   await _tombstone(db, sourceId, folderKey, now);
   await retireCloudTracks(db, sourceId, folderKey, now);
-  await _clearNodes(db, sourceId, folderKey);
+  await clearRemoteScanNodes(db, sourceId, folderKey);
 });
 
 /// Returns false for a stale receipt. Undo restores absorbed folders but
@@ -254,7 +258,7 @@ Future<bool> revertAdd(
     now,
     except: receipt.absorbedChildKeys,
   );
-  await _clearNodes(db, sourceId, key);
+  await clearRemoteScanNodes(db, sourceId, key);
   return true;
 });
 
@@ -403,7 +407,7 @@ Future<void> rebaseSourcePaths(
     'UPDATE track_details SET lrc_locator=$lyrics WHERE lrc_locator IS NOT NULL AND track_id IN (SELECT id FROM tracks WHERE source_id=?)',
     [...lyricsArgs, sourceId],
   );
-  await _clearNodes(db, sourceId, '');
+  await clearRemoteScanNodes(db, sourceId, '');
   db.notifyUpdates({
     const TableUpdate('tracks'),
     const TableUpdate('track_details'),

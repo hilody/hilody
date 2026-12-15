@@ -46,6 +46,44 @@ class Pages extends FakeScanProvider {
   }
 }
 
+class EtagListing extends FakeScanProvider {
+  EtagListing()
+    : super(
+        files: {},
+        probes: {
+          for (final key in ['a', 'b']) key: const ScanProbe(caps: caps),
+        },
+      );
+  bool first = true;
+  @override
+  Stream<ScanBatch> listAll(
+    LibraryFolders scope, {
+    ScanCursor? resume,
+    required ScanStateReader state,
+    required CancelToken cancel,
+  }) async* {
+    const old = ScanNode(key: 'a/sub', gen: 1, etag: 'old');
+    const next = ScanNode(key: 'b', gen: 1, etag: 'next');
+    if ((await state.readNode(old.key))?.etag != old.etag) {
+      yield ScanBatch(
+        entries: const [],
+        nodes: const [old],
+        completeScope: first ? null : LibraryFolders(['a']),
+      );
+    }
+    first = false;
+    if ((await state.readNode(next.key))?.etag != next.etag) {
+      yield ScanBatch(
+        entries: const [
+          RemoteEntry(locator: 'b/new.mp3', name: 'new', fileId: '1'),
+        ],
+        nodes: const [next],
+        completeScope: LibraryFolders(['b']),
+      );
+    }
+  }
+}
+
 void main() {
   late Fixture f;
   late String uid;
@@ -168,6 +206,26 @@ void main() {
         {for (final t in await tracks()) t.locator: t.status},
         {song.locator: 'missing', b.locator: 'present'},
       );
+    },
+  );
+  test(
+    'held moves invalidate saved and incoming etags on both sides',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['a'] = [
+        const RemoteEntry(locator: 'a/sub/song.mp3', name: 'song', fileId: '1'),
+      ];
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      final original = (await tracks()).single;
+      final listing = ListingRunner(f.db, EtagListing());
+      expect(await listing.run(uid, CancelToken(), full: true), 0);
+      await listing.run(uid, CancelToken());
+      final moved = (await tracks()).single;
+      expect(moved.id, original.id);
+      expect(moved.locator, 'b/new.mp3');
     },
   );
   test(

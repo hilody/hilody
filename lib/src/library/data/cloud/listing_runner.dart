@@ -216,6 +216,7 @@ class ListingRunner {
     await db.transaction(() async {
       final now = DateTime.now().millisecondsSinceEpoch;
       final ready = <RemoteEntry>[];
+      final dropped = <String>{};
       for (final entry in deferred) {
         final path = entry.locator;
         final signal = signals[path];
@@ -229,8 +230,8 @@ class ListingRunner {
         // A delta cannot prove the original disappeared. Revisit both
         // folders fully before inserting a row that could steal its path.
         if (!complete.contains(old.key)) {
-          checkpoints.remove(old.key);
-          checkpoints.removeWhere((key, _) => inListing(key, path));
+          dropped.add(old.key);
+          dropped.addAll(active.where((key) => inListing(key, path)));
           continue;
         }
         ready.add(entry);
@@ -248,6 +249,15 @@ class ListingRunner {
               !seen.contains(old.locator))
             old.id,
       ], now);
+      // A previous page may already have persisted a matching directory
+      // etag. Invalidate both persisted and buffered nodes before relisting.
+      for (final key in dropped) {
+        checkpoints.remove(key);
+        heldNodes.removeWhere(
+          (node) => node.key == key || inListing(key, node.key),
+        );
+        await clearRemoteScanNodes(db, id, key);
+      }
       await state.save(heldNodes);
       if (all) {
         checkpoints.removeWhere(
