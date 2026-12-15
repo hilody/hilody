@@ -74,6 +74,9 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int?> missingSince,
   required int addedAt,
   required int updatedAt,
+  i0.Value<bool?> compilation,
+  i0.Value<String?> releaseType,
+  i0.Value<String?> mbAlbumId,
 });
 typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int> id,
@@ -140,6 +143,9 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int?> missingSince,
   i0.Value<int> addedAt,
   i0.Value<int> updatedAt,
+  i0.Value<bool?> compilation,
+  i0.Value<String?> releaseType,
+  i0.Value<String?> mbAlbumId,
 });
 
 final class $$TracksTableReferences
@@ -609,6 +615,21 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get compilation => $composableBuilder(
+    column: $table.compilation,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get releaseType => $composableBuilder(
+    column: $table.releaseType,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get mbAlbumId => $composableBuilder(
+    column: $table.mbAlbumId,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -1097,6 +1118,21 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<bool> get compilation => $composableBuilder(
+    column: $table.compilation,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get releaseType => $composableBuilder(
+    column: $table.releaseType,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get mbAlbumId => $composableBuilder(
+    column: $table.mbAlbumId,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i4.$$SourcesTableOrderingComposer get sourceId {
     final i4.$$SourcesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -1371,6 +1407,19 @@ class $$TracksTableAnnotationComposer
   i0.GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
+  i0.GeneratedColumn<bool> get compilation => $composableBuilder(
+    column: $table.compilation,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get releaseType => $composableBuilder(
+    column: $table.releaseType,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get mbAlbumId =>
+      $composableBuilder(column: $table.mbAlbumId, builder: (column) => column);
+
   i4.$$SourcesTableAnnotationComposer get sourceId {
     final i4.$$SourcesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -1635,6 +1684,9 @@ class $$TracksTableTableManager
                 i0.Value<int?> missingSince = const i0.Value.absent(),
                 i0.Value<int> addedAt = const i0.Value.absent(),
                 i0.Value<int> updatedAt = const i0.Value.absent(),
+                i0.Value<bool?> compilation = const i0.Value.absent(),
+                i0.Value<String?> releaseType = const i0.Value.absent(),
+                i0.Value<String?> mbAlbumId = const i0.Value.absent(),
               }) => i1.TracksCompanion(
                 id: id,
                 uid: uid,
@@ -1700,6 +1752,9 @@ class $$TracksTableTableManager
                 missingSince: missingSince,
                 addedAt: addedAt,
                 updatedAt: updatedAt,
+                compilation: compilation,
+                releaseType: releaseType,
+                mbAlbumId: mbAlbumId,
               ),
           createCompanionCallback:
               ({
@@ -1767,6 +1822,9 @@ class $$TracksTableTableManager
                 i0.Value<int?> missingSince = const i0.Value.absent(),
                 required int addedAt,
                 required int updatedAt,
+                i0.Value<bool?> compilation = const i0.Value.absent(),
+                i0.Value<String?> releaseType = const i0.Value.absent(),
+                i0.Value<String?> mbAlbumId = const i0.Value.absent(),
               }) => i1.TracksCompanion.insert(
                 id: id,
                 uid: uid,
@@ -1832,6 +1890,9 @@ class $$TracksTableTableManager
                 missingSince: missingSince,
                 addedAt: addedAt,
                 updatedAt: updatedAt,
+                compilation: compilation,
+                releaseType: releaseType,
+                mbAlbumId: mbAlbumId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4368,6 +4429,43 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     type: i0.DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const i0.VerificationMeta _compilationMeta = const i0.VerificationMeta(
+    'compilation',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> compilation = i0.GeneratedColumn<bool>(
+    'compilation',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("compilation" IN (0, 1))',
+    ),
+  );
+  static const i0.VerificationMeta _releaseTypeMeta = const i0.VerificationMeta(
+    'releaseType',
+  );
+  @override
+  late final i0.GeneratedColumn<String> releaseType =
+      i0.GeneratedColumn<String>(
+        'release_type',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _mbAlbumIdMeta = const i0.VerificationMeta(
+    'mbAlbumId',
+  );
+  @override
+  late final i0.GeneratedColumn<String> mbAlbumId = i0.GeneratedColumn<String>(
+    'mb_album_id',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     id,
@@ -4434,6 +4532,9 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     missingSince,
     addedAt,
     updatedAt,
+    compilation,
+    releaseType,
+    mbAlbumId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4899,6 +5000,30 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('compilation')) {
+      context.handle(
+        _compilationMeta,
+        compilation.isAcceptableOrUnknown(
+          data['compilation']!,
+          _compilationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('release_type')) {
+      context.handle(
+        _releaseTypeMeta,
+        releaseType.isAcceptableOrUnknown(
+          data['release_type']!,
+          _releaseTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('mb_album_id')) {
+      context.handle(
+        _mbAlbumIdMeta,
+        mbAlbumId.isAcceptableOrUnknown(data['mb_album_id']!, _mbAlbumIdMeta),
+      );
+    }
     return context;
   }
 
@@ -5168,6 +5293,18 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      compilation: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}compilation'],
+      ),
+      releaseType: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}release_type'],
+      ),
+      mbAlbumId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}mb_album_id'],
+      ),
     );
   }
 
@@ -5296,6 +5433,17 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   final int? missingSince;
   final int addedAt;
   final int updatedAt;
+
+  /// Compilation flag from file tags (`TCMP`, `cpil`, `COMPILATION`); NULL
+  /// when absent or unrecognized.
+  final bool? compilation;
+
+  /// Normalized release type (`album`, `single`, `ep`, `compilation`, `live`,
+  /// `soundtrack`, `remix`, `broadcast`, `other`); NULL when untagged.
+  final String? releaseType;
+
+  /// MusicBrainz release (album) identifier; NULL when untagged.
+  final String? mbAlbumId;
   const Track({
     required this.id,
     required this.uid,
@@ -5361,6 +5509,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     this.missingSince,
     required this.addedAt,
     required this.updatedAt,
+    this.compilation,
+    this.releaseType,
+    this.mbAlbumId,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -5517,6 +5668,15 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     }
     map['added_at'] = i0.Variable<int>(addedAt);
     map['updated_at'] = i0.Variable<int>(updatedAt);
+    if (!nullToAbsent || compilation != null) {
+      map['compilation'] = i0.Variable<bool>(compilation);
+    }
+    if (!nullToAbsent || releaseType != null) {
+      map['release_type'] = i0.Variable<String>(releaseType);
+    }
+    if (!nullToAbsent || mbAlbumId != null) {
+      map['mb_album_id'] = i0.Variable<String>(mbAlbumId);
+    }
     return map;
   }
 
@@ -5674,6 +5834,15 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           : i0.Value(missingSince),
       addedAt: i0.Value(addedAt),
       updatedAt: i0.Value(updatedAt),
+      compilation: compilation == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(compilation),
+      releaseType: releaseType == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(releaseType),
+      mbAlbumId: mbAlbumId == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(mbAlbumId),
     );
   }
 
@@ -5753,6 +5922,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       missingSince: serializer.fromJson<int?>(json['missingSince']),
       addedAt: serializer.fromJson<int>(json['addedAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      compilation: serializer.fromJson<bool?>(json['compilation']),
+      releaseType: serializer.fromJson<String?>(json['releaseType']),
+      mbAlbumId: serializer.fromJson<String?>(json['mbAlbumId']),
     );
   }
   @override
@@ -5823,6 +5995,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'missingSince': serializer.toJson<int?>(missingSince),
       'addedAt': serializer.toJson<int>(addedAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'compilation': serializer.toJson<bool?>(compilation),
+      'releaseType': serializer.toJson<String?>(releaseType),
+      'mbAlbumId': serializer.toJson<String?>(mbAlbumId),
     };
   }
 
@@ -5891,6 +6066,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     i0.Value<int?> missingSince = const i0.Value.absent(),
     int? addedAt,
     int? updatedAt,
+    i0.Value<bool?> compilation = const i0.Value.absent(),
+    i0.Value<String?> releaseType = const i0.Value.absent(),
+    i0.Value<String?> mbAlbumId = const i0.Value.absent(),
   }) => i1.Track(
     id: id ?? this.id,
     uid: uid ?? this.uid,
@@ -5970,6 +6148,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     missingSince: missingSince.present ? missingSince.value : this.missingSince,
     addedAt: addedAt ?? this.addedAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    compilation: compilation.present ? compilation.value : this.compilation,
+    releaseType: releaseType.present ? releaseType.value : this.releaseType,
+    mbAlbumId: mbAlbumId.present ? mbAlbumId.value : this.mbAlbumId,
   );
   Track copyWithCompanion(i1.TracksCompanion data) {
     return Track(
@@ -6087,6 +6268,13 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           : this.missingSince,
       addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      compilation: data.compilation.present
+          ? data.compilation.value
+          : this.compilation,
+      releaseType: data.releaseType.present
+          ? data.releaseType.value
+          : this.releaseType,
+      mbAlbumId: data.mbAlbumId.present ? data.mbAlbumId.value : this.mbAlbumId,
     );
   }
 
@@ -6156,7 +6344,10 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('status: $status, ')
           ..write('missingSince: $missingSince, ')
           ..write('addedAt: $addedAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('compilation: $compilation, ')
+          ..write('releaseType: $releaseType, ')
+          ..write('mbAlbumId: $mbAlbumId')
           ..write(')'))
         .toString();
   }
@@ -6227,6 +6418,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     missingSince,
     addedAt,
     updatedAt,
+    compilation,
+    releaseType,
+    mbAlbumId,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -6295,7 +6489,10 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.status == this.status &&
           other.missingSince == this.missingSince &&
           other.addedAt == this.addedAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.compilation == this.compilation &&
+          other.releaseType == this.releaseType &&
+          other.mbAlbumId == this.mbAlbumId);
 }
 
 class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
@@ -6363,6 +6560,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<int?> missingSince;
   final i0.Value<int> addedAt;
   final i0.Value<int> updatedAt;
+  final i0.Value<bool?> compilation;
+  final i0.Value<String?> releaseType;
+  final i0.Value<String?> mbAlbumId;
   const TracksCompanion({
     this.id = const i0.Value.absent(),
     this.uid = const i0.Value.absent(),
@@ -6428,6 +6628,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.missingSince = const i0.Value.absent(),
     this.addedAt = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
+    this.compilation = const i0.Value.absent(),
+    this.releaseType = const i0.Value.absent(),
+    this.mbAlbumId = const i0.Value.absent(),
   });
   TracksCompanion.insert({
     this.id = const i0.Value.absent(),
@@ -6494,6 +6697,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.missingSince = const i0.Value.absent(),
     required int addedAt,
     required int updatedAt,
+    this.compilation = const i0.Value.absent(),
+    this.releaseType = const i0.Value.absent(),
+    this.mbAlbumId = const i0.Value.absent(),
   }) : uid = i0.Value(uid),
        sourceId = i0.Value(sourceId),
        locator = i0.Value(locator),
@@ -6566,6 +6772,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<int>? missingSince,
     i0.Expression<int>? addedAt,
     i0.Expression<int>? updatedAt,
+    i0.Expression<bool>? compilation,
+    i0.Expression<String>? releaseType,
+    i0.Expression<String>? mbAlbumId,
   }) {
     return i0.RawValuesInsertable({
       if (id != null) 'id': id,
@@ -6634,6 +6843,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (missingSince != null) 'missing_since': missingSince,
       if (addedAt != null) 'added_at': addedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (compilation != null) 'compilation': compilation,
+      if (releaseType != null) 'release_type': releaseType,
+      if (mbAlbumId != null) 'mb_album_id': mbAlbumId,
     });
   }
 
@@ -6702,6 +6914,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<int?>? missingSince,
     i0.Value<int>? addedAt,
     i0.Value<int>? updatedAt,
+    i0.Value<bool?>? compilation,
+    i0.Value<String?>? releaseType,
+    i0.Value<String?>? mbAlbumId,
   }) {
     return i1.TracksCompanion(
       id: id ?? this.id,
@@ -6769,6 +6984,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       missingSince: missingSince ?? this.missingSince,
       addedAt: addedAt ?? this.addedAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      compilation: compilation ?? this.compilation,
+      releaseType: releaseType ?? this.releaseType,
+      mbAlbumId: mbAlbumId ?? this.mbAlbumId,
     );
   }
 
@@ -6971,6 +7189,15 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     if (updatedAt.present) {
       map['updated_at'] = i0.Variable<int>(updatedAt.value);
     }
+    if (compilation.present) {
+      map['compilation'] = i0.Variable<bool>(compilation.value);
+    }
+    if (releaseType.present) {
+      map['release_type'] = i0.Variable<String>(releaseType.value);
+    }
+    if (mbAlbumId.present) {
+      map['mb_album_id'] = i0.Variable<String>(mbAlbumId.value);
+    }
     return map;
   }
 
@@ -7040,7 +7267,10 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('status: $status, ')
           ..write('missingSince: $missingSince, ')
           ..write('addedAt: $addedAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('compilation: $compilation, ')
+          ..write('releaseType: $releaseType, ')
+          ..write('mbAlbumId: $mbAlbumId')
           ..write(')'))
         .toString();
   }

@@ -921,6 +921,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
   CoverColorsDto dco_decode_box_autoadd_cover_colors_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_cover_colors_dto(raw);
@@ -1239,6 +1245,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_bool(raw);
+  }
+
+  @protected
   CoverColorsDto? dco_decode_opt_box_autoadd_cover_colors_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_cover_colors_dto(raw);
@@ -1547,8 +1559,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TagFieldsDto dco_decode_tag_fields_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 25)
-      throw Exception('unexpected arr length: expect 25 but see ${arr.length}');
+    if (arr.length != 28)
+      throw Exception('unexpected arr length: expect 28 but see ${arr.length}');
     return TagFieldsDto(
       title: dco_decode_opt_String(arr[0]),
       artists: dco_decode_list_String(arr[1]),
@@ -1575,6 +1587,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       bitDepth: dco_decode_opt_box_autoadd_i_32(arr[22]),
       channels: dco_decode_opt_box_autoadd_i_32(arr[23]),
       codec: dco_decode_opt_String(arr[24]),
+      compilation: dco_decode_opt_box_autoadd_bool(arr[25]),
+      releaseTypes: dco_decode_list_String(arr[26]),
+      mbAlbumId: dco_decode_opt_String(arr[27]),
     );
   }
 
@@ -1702,6 +1717,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bool(deserializer));
   }
 
   @protected
@@ -2092,6 +2113,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bool(deserializer));
     } else {
       return null;
     }
@@ -2538,6 +2570,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_bitDepth = sse_decode_opt_box_autoadd_i_32(deserializer);
     var var_channels = sse_decode_opt_box_autoadd_i_32(deserializer);
     var var_codec = sse_decode_opt_String(deserializer);
+    var var_compilation = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_releaseTypes = sse_decode_list_String(deserializer);
+    var var_mbAlbumId = sse_decode_opt_String(deserializer);
     return TagFieldsDto(
       title: var_title,
       artists: var_artists,
@@ -2564,6 +2599,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       bitDepth: var_bitDepth,
       channels: var_channels,
       codec: var_codec,
+      compilation: var_compilation,
+      releaseTypes: var_releaseTypes,
+      mbAlbumId: var_mbAlbumId,
     );
   }
 
@@ -2733,6 +2771,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self, serializer);
   }
 
   @protected
@@ -3119,6 +3163,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bool(self, serializer);
     }
   }
 
@@ -3513,6 +3567,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_i_32(self.bitDepth, serializer);
     sse_encode_opt_box_autoadd_i_32(self.channels, serializer);
     sse_encode_opt_String(self.codec, serializer);
+    sse_encode_opt_box_autoadd_bool(self.compilation, serializer);
+    sse_encode_list_String(self.releaseTypes, serializer);
+    sse_encode_opt_String(self.mbAlbumId, serializer);
   }
 
   @protected

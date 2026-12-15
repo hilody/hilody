@@ -11,16 +11,34 @@ import '../../domain/scan/read_rules.dart';
 final Setting<List<String>> artistSeparatorsSetting = Setting(
   'library.artist_separators',
   defaultArtistSeparators,
-  decode: decodeSplitEntries,
+  decode: decodeSeparatorEntries,
   encode: (v) => v,
 );
 
 /// `library.artist_keep_whole`: names that hold a separator and stay one
-/// artist. Decoded like [artistSeparatorsSetting].
+/// artist. Decoded with [decodeKeepWholeEntries].
 final Setting<List<String>> artistKeepWholeSetting = Setting(
   'library.artist_keep_whole',
   defaultArtistKeepWhole,
-  decode: decodeSplitEntries,
+  decode: decodeKeepWholeEntries,
+  encode: (v) => v,
+);
+
+/// `library.genre_separators`: what separates the names of a genre tag.
+/// A damaged list means the default list as a whole; an empty list is valid.
+final Setting<List<String>> genreSeparatorsSetting = Setting(
+  'library.genre_separators',
+  defaultGenreSeparators,
+  decode: decodeSeparatorEntries,
+  encode: (v) => v,
+);
+
+/// `library.genre_keep_whole`: genre names that hold a separator and stay one
+/// genre. Decoded with [decodeKeepWholeEntries].
+final Setting<List<String>> genreKeepWholeSetting = Setting(
+  'library.genre_keep_whole',
+  defaultGenreKeepWhole,
+  decode: decodeKeepWholeEntries,
   encode: (v) => v,
 );
 
@@ -65,6 +83,8 @@ final artistSeparatorsProvider = settingNotifierProvider(
   artistSeparatorsSetting,
 );
 final artistKeepWholeProvider = settingNotifierProvider(artistKeepWholeSetting);
+final genreSeparatorsProvider = settingNotifierProvider(genreSeparatorsSetting);
+final genreKeepWholeProvider = settingNotifierProvider(genreKeepWholeSetting);
 final languageSourceProvider = settingNotifierProvider(languageSourceSetting);
 
 /// The read rules as the settings hold them now. A pass reads it once when
@@ -73,6 +93,8 @@ final currentReadRulesProvider = Provider<LibraryReadRules>(
   (ref) => LibraryReadRules(
     separators: ref.watch(artistSeparatorsProvider),
     keepWhole: ref.watch(artistKeepWholeProvider),
+    genreSeparators: ref.watch(genreSeparatorsProvider),
+    genreKeepWhole: ref.watch(genreKeepWholeProvider),
     languageSource: ref.watch(languageSourceProvider),
   ),
 );

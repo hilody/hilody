@@ -45,7 +45,7 @@ pub fn apply_tag(out: &mut TrackTags, tag: &Tag) {
     out.title = capped(tag.title().as_deref(), MAX_TEXT_BYTES);
     out.artists = artists(tag);
     out.album = capped(tag.album().as_deref(), MAX_TEXT_BYTES);
-    out.album_artists = values(tag, ItemKey::AlbumArtist);
+    out.album_artists = album_artists(tag);
     out.genres = values(tag, ItemKey::Genre);
     out.composers = values(tag, ItemKey::Composer);
     out.year = year(tag);
@@ -63,6 +63,25 @@ pub fn apply_tag(out: &mut TrackTags, tag: &Tag) {
     out.language_tag = capped(tag.get_string(ItemKey::Language), MAX_TEXT_BYTES);
     out.comment = capped(comment(tag), MAX_COMMENT_BYTES);
     out.description = capped(description(tag), MAX_COMMENT_BYTES);
+    out.compilation = compilation(tag);
+    out.release_types = values(tag, ItemKey::MusicBrainzReleaseType);
+    out.mb_album_id = capped(
+        tag.get_string(ItemKey::MusicBrainzReleaseId),
+        MAX_TEXT_BYTES,
+    );
+}
+
+/// Parses the compilation flag (`"1"`/`"true"` → `Some(true)`,
+/// `"0"`/`"false"` → `Some(false)`, anything else → `None`).
+fn compilation(tag: &Tag) -> Option<bool> {
+    let raw = tag.get_string(ItemKey::FlagCompilation)?.trim();
+    if raw == "1" || raw.eq_ignore_ascii_case("true") {
+        Some(true)
+    } else if raw == "0" || raw.eq_ignore_ascii_case("false") {
+        Some(false)
+    } else {
+        None
+    }
 }
 
 /// Descriptor of the ID3 `COMM` frame that carries the long description.
@@ -214,6 +233,17 @@ fn artists(tag: &Tag) -> Vec<String> {
         all.extend(capped(tag.artist().as_deref(), MAX_TEXT_BYTES));
     }
     all
+}
+
+/// Album artists: the explicit multi-value `AlbumArtists` key first, then
+/// every `AlbumArtist` value.
+fn album_artists(tag: &Tag) -> Vec<String> {
+    let all = values(tag, ItemKey::AlbumArtists);
+    if all.is_empty() {
+        values(tag, ItemKey::AlbumArtist)
+    } else {
+        all
+    }
 }
 
 /// `value` trimmed and cut to `max_bytes` at a character boundary; `None`
@@ -521,5 +551,64 @@ mod tests {
         assert_eq!(out.sample_rate, None);
         assert_eq!(out.bit_depth, None);
         assert_eq!(out.channels, None);
+    }
+
+    #[test]
+    fn compilation_flag_parses_one_zero_bool_and_ignores_junk() {
+        for (raw, want) in [
+            ("1", Some(true)),
+            (" 1 ", Some(true)),
+            ("true", Some(true)),
+            ("TRUE", Some(true)),
+            ("0", Some(false)),
+            (" 0 ", Some(false)),
+            ("false", Some(false)),
+            ("FALSE", Some(false)),
+            ("", None),
+            ("2", None),
+            ("yes", None),
+            ("junk", None),
+        ] {
+            let mut tag = Tag::new(TagType::VorbisComments);
+            push(&mut tag, ItemKey::FlagCompilation, raw);
+            assert_eq!(mapped(&tag).compilation, want, "raw={raw:?}");
+        }
+        assert_eq!(mapped(&Tag::new(TagType::Id3v2)).compilation, None);
+    }
+
+    #[test]
+    fn release_types_and_mb_album_id_are_read() {
+        let mut tag = Tag::new(TagType::VorbisComments);
+        push(&mut tag, ItemKey::MusicBrainzReleaseType, "album");
+        push(&mut tag, ItemKey::MusicBrainzReleaseType, " compilation ");
+        push(&mut tag, ItemKey::MusicBrainzReleaseType, "");
+        push(
+            &mut tag,
+            ItemKey::MusicBrainzReleaseId,
+            " 12345678-1234-1234-1234-1234567890ab ",
+        );
+        let out = mapped(&tag);
+        assert_eq!(out.release_types, ["album", "compilation"]);
+        assert_eq!(
+            out.mb_album_id.as_deref(),
+            Some("12345678-1234-1234-1234-1234567890ab")
+        );
+
+        let mut blank = Tag::new(TagType::Id3v2);
+        push(&mut blank, ItemKey::MusicBrainzReleaseId, "   ");
+        assert_eq!(mapped(&blank).mb_album_id, None);
+    }
+
+    #[test]
+    fn album_artists_prefers_multi_value_key_over_single() {
+        let mut tag = Tag::new(TagType::VorbisComments);
+        push(&mut tag, ItemKey::AlbumArtist, "Single");
+        push(&mut tag, ItemKey::AlbumArtists, "First");
+        push(&mut tag, ItemKey::AlbumArtists, "Second");
+        assert_eq!(mapped(&tag).album_artists, ["First", "Second"]);
+
+        let mut fallback = Tag::new(TagType::VorbisComments);
+        push(&mut fallback, ItemKey::AlbumArtist, "Solo");
+        assert_eq!(mapped(&fallback).album_artists, ["Solo"]);
     }
 }

@@ -25,16 +25,32 @@ List<String> _splitOne(String value, ArtistSplitRules rules) {
   ];
 }
 
+List<String> _splitFromList(String value) {
+  final text = value
+      .replaceAll(_controls, ' ')
+      .replaceAllMapped(_bracketed, (m) => '\u0000${m[1]}');
+  return [
+    for (final piece in text.split(_nul))
+      if (piece.trim() case final name when name.isNotEmpty) name,
+  ];
+}
+
 /// The artist names in the raw artist [values] of a tag, in order, trimmed,
 /// without empty parts and without repeats (compared by [groupKey]; the
-/// first spelling is kept). Kept-whole names of [rules] are never cut by any
-/// of its separators.
+/// first spelling is kept).
+///
+/// When [values] has two or more entries, the tag already holds a list: [rules]
+/// are not applied and each entry is only cleaned (control characters removed,
+/// trimmed, fixed bracketed `(feat. X)` extracted). A single-value tag is split
+/// with [rules], keeping its kept-whole names intact.
 List<String> splitArtists(List<String> values, {ArtistSplitRules? rules}) {
+  final trustList = values.length >= 2;
   final active = rules ?? ArtistSplitRules.defaults;
   final names = <String>[];
   final seen = <String>{};
   for (final value in values) {
-    for (final name in _splitOne(value, active)) {
+    final parts = trustList ? _splitFromList(value) : _splitOne(value, active);
+    for (final name in parts) {
       if (seen.add(groupKey(name))) names.add(name);
     }
   }

@@ -53,6 +53,9 @@ class RustTagReader implements TagReader {
               bitDepth: f.bitDepth,
               channels: f.channels,
               codec: f.codec,
+              compilation: f.compilation,
+              releaseTypes: f.releaseTypes,
+              mbAlbumId: f.mbAlbumId,
             ),
     );
   }

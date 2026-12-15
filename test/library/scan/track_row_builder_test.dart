@@ -485,7 +485,7 @@ void main() {
 
   test('composers are split by the artist rules, display keeps raw values', () {
     final b = _build(
-      _ok(const TagFields(title: 'T', composers: ['A; B', 'C', 'a'])),
+      _ok(const TagFields(title: 'T', composers: ['A; B; C; a'])),
     );
     expect(_v(b.row.composer), 'A; B; C; a');
     expect(_v(b.row.composerSearch), searchForm('A B C'));
@@ -494,17 +494,69 @@ void main() {
     expect(list.map((c) => c.key), ['a', 'b', 'c']);
   });
 
-  test('genres split on ; only and the display text is the split names', () {
+  test(
+    'multi-value artists, album artists, composers, genres trust the list',
+    () {
+      final b = _build(
+        _ok(
+          const TagFields(
+            title: 'T',
+            album: 'X',
+            artists: ['AC/DC', 'B (feat. C)'],
+            albumArtists: ['AC/DC', 'Queen'],
+            composers: ['A/B', 'C'],
+            genres: ['Rock/Roll', 'Pop'],
+          ),
+        ),
+        readRules: LibraryReadRules(
+          separators: const ['/'],
+          keepWhole: const [],
+          genreSeparators: const ['/'],
+          genreKeepWhole: const [],
+        ),
+      );
+      expect(b.artistList.map((a) => a.name), ['AC/DC', 'B', 'C']);
+      expect(b.ownerKeys, ['ac/dc', 'queen']);
+      expect(b.names.lists[TrackNameTable.composers]!.map((c) => c.name), [
+        'A/B',
+        'C',
+      ]);
+      expect(b.names.lists[TrackNameTable.genres]!.map((g) => g.name), [
+        'Rock/Roll',
+        'Pop',
+      ]);
+    },
+  );
+
+  test('genres split by genre rules and keep default genres whole', () {
     final b = _build(
       _ok(
-        const TagFields(title: 'T', genres: ['Rock; Pop', 'pop', 'R&B/Soul']),
+        const TagFields(
+          title: 'T',
+          genres: ['Rock; Pop / R&B/Soul, Folk, World, & Country, pop'],
+        ),
       ),
     );
-    expect(_v(b.row.genre), 'Rock; Pop; R&B/Soul');
+    expect(_v(b.row.genre), 'Rock; Pop; R&B/Soul; Folk, World, & Country');
     expect(b.names.lists[TrackNameTable.genres]!.map((g) => g.name), [
       'Rock',
       'Pop',
       'R&B/Soul',
+      'Folk, World, & Country',
+    ]);
+  });
+
+  test('custom genre rules from LibraryReadRules split genres', () {
+    final b = _build(
+      _ok(const TagFields(title: 'T', genres: ['A|B; C'])),
+      readRules: LibraryReadRules(
+        genreSeparators: const ['|'],
+        genreKeepWhole: const [],
+      ),
+    );
+    expect(b.names.lists[TrackNameTable.genres]!.map((g) => g.name), [
+      'A',
+      'B; C',
     ]);
   });
 
@@ -553,5 +605,42 @@ void main() {
     expect(b.names.lists[TrackNameTable.genres], isEmpty);
     expect(_v(b.row.composer), isNull);
     expect(_v(b.row.composerSearch), isNull);
+  });
+
+  group('release tags', () {
+    test('writes compilation, normalized release_type, and mb_album_id', () {
+      final b = _build(
+        _ok(
+          const TagFields(
+            title: 'T',
+            compilation: true,
+            releaseTypes: ['album/compilation'],
+            mbAlbumId: ' 12345678-1234-1234-1234-1234567890ab ',
+          ),
+        ),
+      );
+      expect(_v(b.row.compilation), isTrue);
+      expect(_v(b.row.releaseType), 'compilation');
+      expect(_v(b.row.mbAlbumId), '12345678-1234-1234-1234-1234567890ab');
+    });
+
+    test('empty or blank release tags write explicit NULL', () {
+      final b = _build(
+        _ok(
+          const TagFields(
+            title: 'T',
+            compilation: false,
+            releaseTypes: [''],
+            mbAlbumId: '   ',
+          ),
+        ),
+      );
+      expect(b.row.compilation.present, isTrue);
+      expect(_v(b.row.compilation), isFalse);
+      expect(b.row.releaseType.present, isTrue);
+      expect(_v(b.row.releaseType), isNull);
+      expect(b.row.mbAlbumId.present, isTrue);
+      expect(_v(b.row.mbAlbumId), isNull);
+    });
   });
 }

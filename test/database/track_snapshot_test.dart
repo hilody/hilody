@@ -317,6 +317,35 @@ void main() {
     expect((await read(id)).artist, isNull);
   });
 
+  test(
+    'release tag columns are written and rewritten by snapshot upsert',
+    () async {
+      final id = await upsert(
+        _row(local, 'a.flac').copyWith(
+          compilation: const Value(true),
+          releaseType: const Value('compilation'),
+          mbAlbumId: const Value('11111111-2222-3333-4444-555555555555'),
+        ),
+      );
+      final first = await read(id);
+      expect(first.compilation, isTrue);
+      expect(first.releaseType, 'compilation');
+      expect(first.mbAlbumId, '11111111-2222-3333-4444-555555555555');
+
+      await upsert(
+        _row(local, 'a.flac', at: 2000).copyWith(
+          compilation: const Value(false),
+          releaseType: const Value('single'),
+          mbAlbumId: const Value(null),
+        ),
+      );
+      final second = await read(id);
+      expect(second.compilation, isFalse);
+      expect(second.releaseType, 'single');
+      expect(second.mbAlbumId, isNull);
+    },
+  );
+
   test('locators differing only by normalization form coexist', () async {
     final nfc = await upsert(_row(local, 'café.flac'));
     final nfd = await upsert(_row(local, 'café.flac'));

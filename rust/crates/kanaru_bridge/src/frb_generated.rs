@@ -1176,6 +1176,17 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<bool>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::covers::CoverColorsDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1666,6 +1677,9 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
         let mut var_bitDepth = <Option<i32>>::sse_decode(deserializer);
         let mut var_channels = <Option<i32>>::sse_decode(deserializer);
         let mut var_codec = <Option<String>>::sse_decode(deserializer);
+        let mut var_compilation = <Option<bool>>::sse_decode(deserializer);
+        let mut var_releaseTypes = <Vec<String>>::sse_decode(deserializer);
+        let mut var_mbAlbumId = <Option<String>>::sse_decode(deserializer);
         return crate::api::tags::TagFieldsDto {
             title: var_title,
             artists: var_artists,
@@ -1692,6 +1706,9 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
             bit_depth: var_bitDepth,
             channels: var_channels,
             codec: var_codec,
+            compilation: var_compilation,
+            release_types: var_releaseTypes,
+            mb_album_id: var_mbAlbumId,
         };
     }
 }
@@ -2535,6 +2552,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::tags::TagFieldsDto {
             self.bit_depth.into_into_dart().into_dart(),
             self.channels.into_into_dart().into_dart(),
             self.codec.into_into_dart().into_dart(),
+            self.compilation.into_into_dart().into_dart(),
+            self.release_types.into_into_dart().into_dart(),
+            self.mb_album_id.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2908,6 +2928,16 @@ impl SseEncode for Option<String> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <bool>::sse_encode(value, serializer);
         }
     }
 }
@@ -3311,6 +3341,9 @@ impl SseEncode for crate::api::tags::TagFieldsDto {
         <Option<i32>>::sse_encode(self.bit_depth, serializer);
         <Option<i32>>::sse_encode(self.channels, serializer);
         <Option<String>>::sse_encode(self.codec, serializer);
+        <Option<bool>>::sse_encode(self.compilation, serializer);
+        <Vec<String>>::sse_encode(self.release_types, serializer);
+        <Option<String>>::sse_encode(self.mb_album_id, serializer);
     }
 }
 

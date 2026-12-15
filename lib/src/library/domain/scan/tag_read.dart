@@ -29,6 +29,9 @@ class TagFields {
     this.bitDepth,
     this.channels,
     this.codec,
+    this.compilation,
+    this.releaseTypes = const [],
+    this.mbAlbumId,
   });
 
   final String? title;
@@ -64,6 +67,9 @@ class TagFields {
   final int? bitDepth;
   final int? channels;
   final String? codec;
+  final bool? compilation;
+  final List<String> releaseTypes;
+  final String? mbAlbumId;
 }
 
 /// The result of reading one file: [fields] or [error].
