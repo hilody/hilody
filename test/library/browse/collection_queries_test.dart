@@ -5,6 +5,7 @@ import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
 import 'package:kanaru/src/library/domain/browse/browse_items.dart';
 import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/library_fixture.dart';
@@ -54,6 +55,84 @@ void main() {
     addedAt: addedAt,
     status: status,
   );
+
+  group('online covers', () {
+    late int plugin;
+    setUp(() async {
+      plugin = await addSource(db, kind: 'plugin', root: 'install');
+      await db.customStatement(
+        "UPDATE sources SET account = 'listener' WHERE id = ?",
+        [plugin],
+      );
+    });
+
+    Future<void> online(
+      String locator,
+      String url, {
+      int year = 2020,
+      String album = 'After Hours',
+      bool visible = true,
+    }) async {
+      final id = await addLibraryTrack(
+        db,
+        source: plugin,
+        locator: locator,
+        album: album,
+        artists: ['The Weeknd'],
+        year: year,
+      );
+      await db.customStatement(
+        "UPDATE tracks SET status = 'remote', in_library = ?, cover_url = ? WHERE id = ?",
+        [visible ? 1 : 0, url, id],
+      );
+    }
+
+    test('album minimum URL keeps its track identity and artist uses newest visible own cover', () async {
+      await online('first', 'https://art/ab');
+      await online('second', 'https://art/a');
+      await online('new', 'https://art/z', album: 'Dawn FM', year: 2022);
+      await online('hidden', 'https://art/0', year: 2024, visible: false);
+      final album = (await albumSummaries(db))
+          .firstWhere((a) => a.title == 'After Hours');
+      expect(album.coverKey, isNull);
+      expect(album.coverUrl, 'https://art/a');
+      expect(
+        album.remoteCover,
+        const RemoteCoverRef(
+          installId: 'install',
+          account: 'listener',
+          kind: RemoteCoverKind.track,
+          itemId: 'second',
+          url: 'https://art/a',
+        ),
+      );
+      expect(await albumSummariesFor(db, [album.key]), [album]);
+      final artist = (await artistSummaries(db)).single;
+      expect(artist.coverUrl, 'https://art/z');
+      expect(artist.remoteCover?.itemId, 'new');
+      expect(await artistSummariesFor(db, [artist.key]), [artist]);
+    });
+
+    test(
+      'mixed album and artist keep a local key even for an older track',
+      () async {
+        await online('first', 'https://art/a');
+        await add(
+          'local',
+          artists: ['The Weeknd'],
+          album: 'After Hours',
+          cover: 'local-key',
+          year: 2019,
+        );
+        final album = (await albumSummaries(db)).single;
+        final artist = (await artistSummaries(db)).single;
+        expect(album.coverKey, 'local-key');
+        expect(album.remoteCover, isNull);
+        expect(artist.coverKey, 'local-key');
+        expect(artist.remoteCover, isNull);
+      },
+    );
+  });
 
   group('albums', () {
     test('maxTrackNo is the largest track number of the album', () async {

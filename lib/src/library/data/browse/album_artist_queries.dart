@@ -2,8 +2,10 @@ import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/remote_covers.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/song_scope.dart';
+import '../playlists/playlist_reads.dart' show remoteCoverOrigins;
 import '../playlists/playlist_sql.dart' show jsonEach, jsonList;
 import 'scope_sql.dart';
 import 'section_rank_sql.dart';
@@ -48,10 +50,36 @@ Future<List<AlbumSummary>> albumSummaries(
         },
       )
       .get();
-  return [for (final r in rows) _albumFromRow(r)];
+  return _withCovers(db, rows, _albumFromRow);
 }
 
-AlbumSummary _albumFromRow(QueryRow r) {
+/// SQLite returns a local key (TEXT) or a representative remote track id
+/// (INTEGER). Resolve only the latter, in batches, using the playlist cache
+/// identity including the account that owns the track.
+Future<List<T>> _withCovers<T>(
+  AppDatabase db,
+  List<QueryRow> rows,
+  T Function(QueryRow, String?, RemoteCoverRef?) build,
+) async {
+  final origins = await remoteCoverOrigins(db, [
+    for (final row in rows)
+      if (row.data['cover'] case final int id) id,
+  ]);
+  return [
+    for (final row in rows)
+      switch (row.data['cover']) {
+        final String key => build(row, key, null),
+        final int id when origins[id] != null => build(
+          row,
+          null,
+          remoteCoverOfTrack(origins[id]!),
+        ),
+        _ => build(row, null, null),
+      },
+  ];
+}
+
+AlbumSummary _albumFromRow(QueryRow r, String? cover, RemoteCoverRef? remote) {
   final key = AlbumKey(
     r.read<String>('artist_key'),
     r.read<String>('title_key'),
@@ -64,7 +92,8 @@ AlbumSummary _albumFromRow(QueryRow r) {
     year: r.readNullable<int>('year'),
     trackCount: r.read<int>('tracks'),
     durationMs: r.read<int>('duration'),
-    coverKey: r.readNullable<String>('cover'),
+    coverKey: cover,
+    remoteCover: remote,
     addedAt: r.read<int>('added'),
     maxTrackNo: r.readNullable<int>('max_track_no'),
   );
@@ -87,7 +116,7 @@ Future<List<AlbumSummary>> albumSummariesFor(
         readsFrom: {db.tracks, db.trackArtists},
       )
       .get();
-  return [for (final r in rows) _albumFromRow(r)];
+  return _withCovers(db, rows, _albumFromRow);
 }
 
 /// `[artistKey, titleKey]` pairs of the keys that decode.
@@ -166,7 +195,12 @@ List<List<String>> _albumPairs(List<String> keys) => [
         "AND ${visibleTrackWhere('t2')}))) END AS artist, "
         'MAX(t.year) AS year, COUNT(*) AS tracks, '
         'SUM(coalesce(t.duration_ms, 0)) AS duration, '
-        'MIN(t.cover_key) AS cover, MAX(t.added_at) AS added, '
+        // Hex preserves binary URL order. '/' sorts before every hex digit,
+        // so a URL sorts before its extensions. Keep its id in the same MIN.
+        "coalesce(MIN(t.cover_key), CAST(substr(MIN(CASE WHEN t.status = 'remote' "
+        "AND t.cover_url IS NOT NULL THEN hex(t.cover_url) || '/' || "
+        "printf('%020d', t.id) END), -20) AS INTEGER)) AS cover, "
+        'MAX(t.added_at) AS added, '
         'MAX(t.track_no) AS max_track_no '
         'FROM $from WHERE ${where.sql} '
         'GROUP BY t.album_artist_key, t.album_title_key '
@@ -203,17 +237,19 @@ Future<List<ArtistSummary>> artistSummaries(
         },
       )
       .get();
-  return [for (final r in rows) _artistFromRow(r)];
+  return _withCovers(db, rows, _artistFromRow);
 }
 
-ArtistSummary _artistFromRow(QueryRow r) => ArtistSummary(
-  key: ArtistKey(r.read<String>('key')).encode(),
-  name: r.read<String>('name'),
-  trackCount: r.read<int>('tracks'),
-  albumCount: r.read<int>('albums'),
-  durationMs: r.read<int>('duration'),
-  coverKey: r.readNullable<String>('cover'),
-);
+ArtistSummary _artistFromRow(QueryRow r, String? key, RemoteCoverRef? remote) =>
+    ArtistSummary(
+      key: ArtistKey(r.read<String>('key')).encode(),
+      name: r.read<String>('name'),
+      trackCount: r.read<int>('tracks'),
+      albumCount: r.read<int>('albums'),
+      durationMs: r.read<int>('duration'),
+      coverKey: key,
+      remoteCover: remote,
+    );
 
 /// The artists of [keys] (encoded `ArtistKey`s), in no particular order, with
 /// the numbers of [artistSummaries]. A key that is not a visible artist, or
@@ -235,7 +271,7 @@ Future<List<ArtistSummary>> artistSummariesFor(
         readsFrom: {db.tracks, db.trackAlbumArtists, db.trackArtists},
       )
       .get();
-  return [for (final r in rows) _artistFromRow(r)];
+  return _withCovers(db, rows, _artistFromRow);
 }
 
 /// The SQL and variables of [artistSummaries] (same arguments). Public so a
@@ -292,14 +328,20 @@ Future<List<ArtistSummary>> artistSummariesFor(
 /// The photo of the artist whose key is [keyCol]: the cover of the newest own
 /// album that has one. The Artists page, the artist page and the Home cards
 /// use this one rule.
-String _artistCoverSql(String keyCol) =>
-    '(SELECT c.cover_key FROM track_album_artists ca '
-    'CROSS JOIN tracks c ON c.id = ca.track_id '
-    'WHERE ca.artist_key = $keyCol '
-    'AND c.album_title_key IS NOT NULL AND c.cover_key IS NOT NULL '
-    "AND ${visibleTrackWhere('c')} "
-    'ORDER BY (c.year IS NULL), c.year DESC, c.album_title_key, c.id '
-    'LIMIT 1)';
+String _artistCoverSql(String keyCol, {bool localOnly = false}) {
+  final cover = localOnly ? 'c.cover_key' : 'coalesce(c.cover_key, c.id)';
+  final candidate = localOnly
+      ? 'c.cover_key IS NOT NULL'
+      : "(c.cover_key IS NOT NULL OR (c.status = 'remote' AND c.cover_url IS NOT NULL))";
+  final priority = localOnly ? '' : '(c.cover_key IS NULL), ';
+  return '(SELECT $cover FROM track_album_artists ca '
+      'CROSS JOIN tracks c ON c.id = ca.track_id '
+      'WHERE ca.artist_key = $keyCol '
+      'AND c.album_title_key IS NOT NULL AND $candidate '
+      "AND ${visibleTrackWhere('c')} "
+      'ORDER BY $priority(c.year IS NULL), c.year DESC, c.album_title_key, c.id '
+      'LIMIT 1)';
+}
 
 /// What an artist card shows, for the artists of [keys] (encoded
 /// `ArtistKey`s), in no particular order: key, name, song count and photo,
@@ -345,7 +387,7 @@ Future<List<ArtistSummary>> artistCardsFor(
 ({String sql, List<Variable> vars}) artistCardsQuery(List<String> keys) => (
   sql:
       'SELECT ta.artist_key AS key, MIN(ta.artist_name) AS name, '
-      'COUNT(*) AS tracks, ${_artistCoverSql('ta.artist_key')} AS cover '
+      'COUNT(*) AS tracks, ${_artistCoverSql('ta.artist_key', localOnly: true)} AS cover '
       'FROM track_artists ta CROSS JOIN tracks t ON t.id = ta.track_id '
       "WHERE ta.artist_key IN $jsonEach AND ${visibleTrackWhere('t')} "
       'GROUP BY ta.artist_key',

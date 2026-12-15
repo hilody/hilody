@@ -1,3 +1,5 @@
+import '../../../media/domain/remote_covers.dart';
+
 /// One album of the Albums list. [key] is the encoded `AlbumKey`.
 class AlbumSummary {
   const AlbumSummary({
@@ -9,6 +11,7 @@ class AlbumSummary {
     required this.trackCount,
     required this.durationMs,
     required this.coverKey,
+    this.remoteCover,
     required this.addedAt,
     this.maxTrackNo,
     this.releaseType,
@@ -24,6 +27,8 @@ class AlbumSummary {
   final int trackCount;
   final int durationMs;
   final String? coverKey;
+  final RemoteCoverRef? remoteCover;
+  String? get coverUrl => remoteCover?.url;
   final int addedAt;
 
   /// The largest track number of the album's tracks (null when none has
@@ -44,6 +49,7 @@ class AlbumSummary {
       other.year == year &&
       other.trackCount == trackCount &&
       other.durationMs == durationMs &&
+      other.remoteCover == remoteCover &&
       other.coverKey == coverKey &&
       other.addedAt == addedAt &&
       other.maxTrackNo == maxTrackNo &&
@@ -59,6 +65,7 @@ class AlbumSummary {
     trackCount,
     durationMs,
     coverKey,
+    remoteCover,
     addedAt,
     maxTrackNo,
     releaseType,
@@ -77,6 +84,7 @@ class ArtistSummary {
     required this.albumCount,
     required this.durationMs,
     required this.coverKey,
+    this.remoteCover,
   });
 
   final String key;
@@ -85,6 +93,8 @@ class ArtistSummary {
   final int albumCount;
   final int durationMs;
   final String? coverKey;
+  final RemoteCoverRef? remoteCover;
+  String? get coverUrl => remoteCover?.url;
 
   @override
   bool operator ==(Object other) =>
@@ -94,11 +104,19 @@ class ArtistSummary {
       other.trackCount == trackCount &&
       other.albumCount == albumCount &&
       other.durationMs == durationMs &&
+      other.remoteCover == remoteCover &&
       other.coverKey == coverKey;
 
   @override
-  int get hashCode =>
-      Object.hash(key, name, trackCount, albumCount, durationMs, coverKey);
+  int get hashCode => Object.hash(
+    key,
+    name,
+    trackCount,
+    albumCount,
+    durationMs,
+    coverKey,
+    remoteCover,
+  );
 }
 
 /// One genre of the Genres list.
