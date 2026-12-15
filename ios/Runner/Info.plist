@@ -30,6 +30,8 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Hilody cho phép bạn chọn ảnh từ thư viện để làm ảnh bìa nghệ sĩ hoặc album.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hilody kết nối tới server nhạc trong mạng nhà bạn.</string>
 	<key>UIApplicationSceneManifest</key>

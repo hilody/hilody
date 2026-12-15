@@ -5,16 +5,18 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 
 import '../domain/image_file_picker.dart';
 
-/// [ImageFilePicker] for Android: the system Photo Picker (no permission).
-/// The plugin copies the chosen image into the app cache, so the result is
-/// `temporary`. No size or quality arguments: the original bytes are kept.
-class AndroidImageFilePicker implements ImageFilePicker {
-  AndroidImageFilePicker({ImagePickerPlatform? platform})
-    : _platform = platform ?? ImagePickerPlatform.instance {
+/// [ImageFilePicker] for the Android and iOS system photo pickers.
+/// The plugin copies the chosen image to a temporary file that the caller
+/// deletes after use.
+class GalleryImageFilePicker implements ImageFilePicker {
+  GalleryImageFilePicker({ImagePickerPlatform? platform, bool? isIOS})
+    : _isIOS = isIOS ?? Platform.isIOS,
+      _platform = platform ?? ImagePickerPlatform.instance {
     final impl = _platform;
     if (impl is ImagePickerAndroid) impl.useAndroidPhotoPicker = true;
   }
 
+  final bool _isIOS;
   final ImagePickerPlatform _platform;
 
   static final _uuid = RegExp(
@@ -36,7 +38,15 @@ class AndroidImageFilePicker implements ImageFilePicker {
   Future<PickedImage?> pick({String? label}) async {
     final picked = await _platform.getImageFromSource(
       source: ImageSource.gallery,
-      options: const ImagePickerOptions(requestFullMetadata: false),
+      // Bound large iPhone photos before they reach the 40 MP cover limit.
+      options: _isIOS
+          ? const ImagePickerOptions(
+              maxWidth: 4096,
+              maxHeight: 4096,
+              imageQuality: 95,
+              requestFullMetadata: false,
+            )
+          : const ImagePickerOptions(requestFullMetadata: false),
     );
     if (picked == null) return null;
     final name = picked.name;
