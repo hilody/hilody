@@ -93,7 +93,7 @@ void main() {
     test(
       'MP4 skips mdat using ${wide ? 64 : 32} bit length and refuses oversized moov',
       () {
-        final data = Uint8List(700000)
+        final data = Uint8List(5000000)
           ..setAll(0, [
             ...number(wide ? 1 : 300000),
             ...'mdat'.codeUnits,
@@ -107,7 +107,7 @@ void main() {
           chunks.last.bytes.sublist(chunks.last.bytes.length - 4),
           'Song'.codeUnits,
         );
-        data.setAll(300000, number(300000));
+        data.setAll(300000, number(4194305));
         expect(() => plan('a.m4a', data), throwsA(isA<TagBudgetExceeded>()));
       },
     );

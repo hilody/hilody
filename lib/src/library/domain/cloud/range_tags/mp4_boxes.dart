@@ -15,7 +15,10 @@ void mp4Boxes(TagBudget b) {
     }
     if (length < 8 || length > b.size - p) throw const FormatException();
     if (kind == 'moov') {
-      b.ensure(p, length);
+      const moovLimit = 4 * 1024 * 1024;
+      if (length > moovLimit) throw const TagBudgetExceeded();
+      // Include the initial head and optional box-header read outside moov.
+      b.ensure(p, length, limit: moovLimit + 2 * TagBudget.head);
       return;
     }
     p += length;

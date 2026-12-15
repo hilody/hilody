@@ -51,7 +51,12 @@ void main() {
           final header = req.headers.value('range')!;
           ranges.add(header);
           final ends = header.substring(6).split('-').map(int.parse).toList();
-          if (key.endsWith('ignored.wav')) {
+          final status = int.tryParse(
+            key.split('/').last.split('.').first.replaceFirst('status', ''),
+          );
+          if (key.contains('status') && status != null) {
+            res.statusCode = status;
+          } else if (key.endsWith('ignored.wav')) {
             res.statusCode = 200;
           } else {
             res.statusCode = 206;
@@ -167,6 +172,73 @@ void main() {
       cleaned();
     }
   });
+  test('a large m4a cover leaves the following title readable', () async {
+    bytes = Uint8List(1048576)
+      ..setAll(0, [
+        0,
+        16,
+        0,
+        0,
+        ...'moov'.codeUnits,
+        0,
+        15,
+        255,
+        220,
+        ...'covr'.codeUnits,
+      ])
+      ..setAll(1048572, 'Song'.codeUnits);
+    final reader = RangeTagReader<String>(provider, cache, 'uid', (
+      paths,
+    ) async {
+      final data = await File(paths.single).readAsBytes();
+      return {paths.single: String.fromCharCodes(data.sublist(1048572))};
+    });
+    final result = await reader.read([track('a.m4a')], cancel: cancel);
+    expect(result.tags['A/a.m4a'], 'Song');
+    expect(ranges, ['bytes=0-32767', 'bytes=32768-1048575']);
+  });
+  test(
+    'file errors spare peers and later batches while auth stops the pass',
+    () async {
+      final reader = RangeTagReader<int>(
+        provider,
+        cache,
+        'uid',
+        (paths) async => {for (final p in paths) p: 1},
+      );
+      final failed = [
+        'status404.wav',
+        'status403.wav',
+        'status500.wav',
+        'status503.wav',
+        'wrong.wav',
+      ];
+      final result = await reader.read([
+        track('first.wav'),
+        for (final k in failed) track(k),
+        for (var i = 0; i < 12; i++) track('$i.wav'),
+      ], cancel: cancel);
+      expect(result.tags.length, 13);
+      expect(result.tags.keys, containsAll(['A/first.wav', 'A/11.wav']));
+      expect(result.failures, {
+        for (final k in failed) 'A/$k': RangeTagFailure.source,
+      });
+      await expectLater(
+        reader.read([
+          track('first.wav'),
+          track('status401.wav'),
+        ], cancel: cancel),
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.authFailed,
+          ),
+        ),
+      );
+      cleaned();
+    },
+  );
   test('rejects traversal basenames', () async {
     final mirror = await RangeMirror.create(cache, 'uid');
     try {

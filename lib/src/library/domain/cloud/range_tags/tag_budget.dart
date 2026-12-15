@@ -17,7 +17,12 @@ final class TagBudget {
   static const head = 32768, maximum = 256 * 1024;
   TagRange? picture;
 
-  void ensure(int offset, int length, {int readAhead = 0}) {
+  void ensure(
+    int offset,
+    int length, {
+    int readAhead = 0,
+    int limit = maximum,
+  }) {
     if (offset < 0 || length < 0 || offset + length > size) {
       throw const FormatException();
     }
@@ -28,8 +33,7 @@ final class TagBudget {
       }
     }
     if (offset >= end) return;
-    final available =
-        maximum - chunks.fold<int>(0, (n, c) => n + c.bytes.length);
+    final available = limit - chunks.fold<int>(0, (n, c) => n + c.bytes.length);
     if (chunks.length >= 3 || available < end - offset) {
       throw const TagBudgetExceeded();
     }

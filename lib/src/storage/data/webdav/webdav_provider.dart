@@ -6,6 +6,7 @@ import '../../../foundation/result.dart';
 import '../../domain/cloud/cloud_folder.dart';
 import '../../domain/cloud/connection_result.dart';
 import '../../domain/cloud/remote_scan_provider.dart';
+import '../../domain/cloud/remote_entry.dart';
 import '../../domain/cloud/scan_batch.dart';
 import '../../domain/cloud/scan_capabilities.dart';
 import '../../domain/cloud/scan_cursor.dart';
@@ -39,6 +40,9 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
   SidecarSink? sidecar;
   ScanCapabilities? _caps;
 
+  Future<ScanCapabilities> capabilities(CancelToken cancel) async =>
+      _caps ??= await measureDav(client, cancel);
+
   @override
   Future<Result<ConnectionResult, SourceError>> connect({
     required CancelToken cancel,
@@ -70,7 +74,11 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
     if (items.length != 1 || items.first.key != folderKey) throw invalidDav;
     final item = items.single;
     return ScanProbe(
-      caps: _caps ?? davCapabilities(item),
+      caps: _caps ??= await measureDav(
+        client,
+        cancel,
+        knownRoot: folderKey.isEmpty ? item : null,
+      ),
       rootEtag: item.entry.etag,
     );
   });
@@ -131,9 +139,25 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
   Future<Result<String?, SourceError>> fetchLyrics(
     String locator, {
     required CancelToken cancel,
-  }) => _result(
-    () async => utf8.decode(await client.bytes(locator, 1024 * 1024, cancel)),
-  );
+  }) => _result(() async {
+    final bytes = await client.bytes(locator, 1024 * 1024, cancel);
+    if (bytes.length >= 2) {
+      final data = ByteData.sublistView(bytes);
+      final bom = data.getUint16(0);
+      if (bom == 0xfffe || bom == 0xfeff) {
+        final order = bom == 0xfffe ? Endian.little : Endian.big;
+        return String.fromCharCodes([
+          for (var i = 2; i + 1 < bytes.length; i += 2)
+            data.getUint16(i, order),
+        ]);
+      }
+    }
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      return latin1.decode(bytes);
+    }
+  });
 
   @override
   Stream<ScanBatch> listAll(
@@ -158,16 +182,21 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
     required bool full,
   }) async* {
     if (scope.keys.isEmpty) return;
-    final caps = previous?.caps ?? _caps ?? await measureDav(client, cancel);
+    final caps = _caps ?? previous?.caps ?? await measureDav(client, cancel);
     _caps = caps;
     final tree = caps.changeSignal == ChangeSignal.treeEtag;
+    void collect(RemoteEntry entry) {
+      if (state is DavProbedState) state.recordSidecar(entry);
+      sidecar?.call(entry);
+    }
+
     final folders = {
       for (final key in scope.keys) key: ?previous?.folders[key],
     };
     for (final root in scope.keys) {
       final old = folders[root];
       final changes = tree && !full && old != null;
-      if (changes) {
+      if (changes && state is! DavProbedState) {
         final check = await probe(root, cancel: cancel);
         if (check case Err(:final error)) {
           if (error.kind != SourceErrorKind.notFound) throw error;
@@ -186,21 +215,42 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
       final gen = full && old != null
           ? old.gen
           : (old?.gen ?? (await state.readNode(root))?.gen ?? 0) + 1;
-      final stream = !tree && caps.listingMode == ListingMode.propfindInfinity
-          ? davInfinity(client, root, gen, caps, cancel, sidecar)
-          : davBreadthFirst(
+      Stream<ScanBatch> walk() async* {
+        var fallback = false;
+        if (!tree && caps.listingMode == ListingMode.propfindInfinity) {
+          try {
+            await for (final page in davInfinity(
               client,
               root,
               gen,
               caps,
               cancel,
-              state,
-              sidecar,
-              changes: changes,
-              resume: full && old != null,
-            );
+              collect,
+            )) {
+              yield page;
+            }
+            return;
+          } on DavLimit {
+            logDavLimit();
+            fallback = true;
+          }
+        }
+        yield* davBreadthFirst(
+          client,
+          root,
+          gen,
+          caps,
+          cancel,
+          state,
+          collect,
+          changes: changes,
+          resume: full && old != null,
+          loggedLimit: fallback,
+        );
+      }
+
       String? etag;
-      await for (final batch in stream) {
+      await for (final batch in walk()) {
         for (final node in batch.nodes) {
           if (node.key == root) etag = node.etag;
         }

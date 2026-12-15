@@ -35,14 +35,14 @@ ScanCapabilities davCapabilities(
 
 Future<ScanCapabilities> measureDav(
   WebDavClient client,
-  CancelToken cancel,
-) async {
+  CancelToken cancel, {
+  DavItem? knownRoot,
+}) async {
   var gzip = false, infinity = true, fileEtag = false;
   void record(bool compressed) => gzip = gzip || compressed;
-  final roots = await client
-      .propfind('', '0', cancel, onGzip: record)
-      .take(2)
-      .toList();
+  final roots = knownRoot != null
+      ? [knownRoot]
+      : await client.propfind('', '0', cancel, onGzip: record).take(2).toList();
   if (roots.length != 1 || roots.single.key != '' || !roots.single.folder) {
     throw invalidDav;
   }
@@ -67,8 +67,11 @@ Future<ScanCapabilities> measureDav(
       inspect(item);
       if (sample != null) break;
     }
+  } on DavLimit {
+    logDavLimit();
+    infinity = false;
   } on SourceError catch (e) {
-    if (![403, 412, 501].contains(e.statusCode)) {
+    if (e.statusCode == null || e.statusCode == 401) {
       rethrow;
     }
     infinity = false;
@@ -95,9 +98,13 @@ Future<ScanCapabilities> measureDav(
   }
   var range = false;
   if (sample != null) {
-    final r = await client.get(sample!, cancel, range: 'bytes=0-0');
-    range = r.status == 206;
-    r.close();
+    try {
+      final r = await client.get(sample!, cancel, range: 'bytes=0-0');
+      range = r.status == 206;
+      r.close();
+    } on SourceError catch (e) {
+      if (e.statusCode == null || e.statusCode == 401) rethrow;
+    }
   }
   return davCapabilities(
     root,

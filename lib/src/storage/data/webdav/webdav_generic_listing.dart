@@ -54,7 +54,9 @@ Stream<ScanBatch> davInfinity(
         (n) => n + 1,
         ifAbsent: () => 1,
       );
-      if (count >= maxDavChildren || path.split('/').length > 32) return;
+      if (count >= maxDavChildren || path.split('/').length > 32) {
+        throw const DavLimit();
+      }
       if (!scanKey(path)) continue;
     }
     if (item.folder) {

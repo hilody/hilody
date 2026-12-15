@@ -52,6 +52,9 @@ void main() {
       '/a/%C3%A9',
       '/a/e%CC%81',
       '/a/a&amp;b',
+      '/a/Tom&amp;amp;Jerry',
+      'http://other/a/x',
+      'http://localhost:8080/a/x',
       '/ab/out',
       'https://other/a/x',
       '/a/%2F',
@@ -62,6 +65,6 @@ void main() {
       Stream.value(utf8.encode(xml)),
       root.resolve('/a'),
     ).toList();
-    expect(items.map((i) => i.key), ['é', 'e\u0301', 'a&b']);
+    expect(items.map((i) => i.key), ['é', 'e\u0301', 'a&b', 'Tom&amp;Jerry']);
   });
 }

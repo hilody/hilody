@@ -6,9 +6,15 @@ import '../../domain/cloud/scan_batch.dart';
 import '../../domain/cloud/scan_capabilities.dart';
 import '../../domain/cloud/scan_scope.dart';
 import '../../domain/cloud/scan_state_reader.dart';
+import 'propfind_parser.dart';
 import 'webdav_client.dart';
 import 'webdav_depth1.dart';
 import 'webdav_generic_listing.dart';
+
+/// The runner already checked all supplied roots before opening this stream.
+abstract interface class DavProbedState implements DavBranchState {
+  void recordSidecar(RemoteEntry entry);
+}
 
 /// Optional engine hooks. Returning true certifies that all existing tracks
 /// under this branch are present and have been marked seen for this generation.
@@ -29,6 +35,7 @@ Stream<ScanBatch> davBreadthFirst(
   SidecarSink? sidecar, {
   required bool changes,
   required bool resume,
+  bool loggedLimit = false,
 }) async* {
   final pending = Queue.of([(root, 0)]);
   final visited = <String>{};
@@ -39,6 +46,8 @@ Stream<ScanBatch> davBreadthFirst(
       final (key, level) = pending.removeFirst();
       if (!visited.add(key)) continue;
       if (level > 32) {
+        if (!loggedLimit) logDavLimit();
+        loggedLimit = true;
         complete = false;
         continue;
       }
@@ -63,7 +72,10 @@ Stream<ScanBatch> davBreadthFirst(
       group.map((p) => webDavDepth1(client, p.key, caps, cancel)),
     );
     for (final (i, page) in pages.indexed) {
-      if (!page.complete) return;
+      if (!page.complete) {
+        if (!loggedLimit) logDavLimit();
+        return;
+      }
       final entries = <RemoteEntry>[];
       for (final item in page.children) {
         if (!scanKey(item.entry.name)) continue;

@@ -3,10 +3,15 @@ import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'package:xml/xml_events.dart';
-import 'package:xml/xml.dart';
 
 import '../../domain/cloud/remote_entry.dart';
 import '../../domain/cloud/source_error.dart';
+
+final class DavLimit implements Exception {
+  const DavLimit();
+}
+
+void logDavLimit() => _log.warning('listing_limit');
 
 const invalidDav = SourceError(SourceErrorKind.protocol);
 final _log = Logger('WebDav');
@@ -86,17 +91,38 @@ DavItem _item(String key, Map<String, String> props, bool slash) {
   );
 }
 
+// xml decodes each text event separately. Keep split entities together.
+Stream<String> _xmlChunks(Stream<String> input) async* {
+  var carry = '';
+  await for (final chunk in input) {
+    final text = carry + chunk;
+    final start = text.lastIndexOf('&');
+    if (start >= 0 &&
+        text.length - start <= 16 &&
+        !text.contains(';', start) &&
+        !text.contains('<', start)) {
+      carry = text.substring(start);
+      if (start > 0) yield text.substring(0, start);
+    } else {
+      carry = '';
+      yield text;
+    }
+  }
+  if (carry.isNotEmpty) yield carry;
+}
+
 /// Keep only the current response. A failed property group must never
 /// overwrite values from a successful group in the same multistatus.
 Stream<DavItem> parsePropfind(
   Stream<List<int>> body,
   Uri root, {
   String requested = '',
+  bool infinity = false,
 }) async* {
   var bytes = 0;
   final chunks = body.map((chunk) {
     bytes += chunk.length;
-    if (bytes > 32 * 1024 * 1024) throw invalidDav;
+    if (!infinity && bytes > 32 * 1024 * 1024) throw const DavLimit();
     return chunk;
   });
   final stack = <String>[];
@@ -106,24 +132,22 @@ Stream<DavItem> parsePropfind(
   String? status;
   var value = StringBuffer();
   try {
-    await for (final events in chunks.transform(utf8.decoder).toXmlEvents()) {
+    await for (final events in _xmlChunks(
+      chunks.transform(utf8.decoder),
+    ).toXmlEvents()) {
       for (final e in events) {
         if (e is XmlDoctypeEvent) throw invalidDav;
         if (e is XmlTextEvent || e is XmlCDATAEvent) {
-          final text = e is XmlTextEvent
-              ? e.value
-              : (e as XmlCDATAEvent).value
-                    .replaceAll('&', '&amp;')
-                    .replaceAll('<', '&lt;');
+          final text = e is XmlTextEvent ? e.value : (e as XmlCDATAEvent).value;
           if (stack.isEmpty && text.trim().isNotEmpty) throw invalidDav;
+          if (value.length + text.length > 65536) throw const DavLimit();
           value.write(text);
           continue;
         }
         if (e is XmlStartElementEvent) {
           final name = e.name.split(':').last;
-          if (closed ||
-              stack.length >= 64 ||
-              (stack.isEmpty && name != 'multistatus')) {
+          if (stack.length >= 64) throw const DavLimit();
+          if (closed || (stack.isEmpty && name != 'multistatus')) {
             throw invalidDav;
           }
           stack.add(e.name);
@@ -143,10 +167,7 @@ Stream<DavItem> parsePropfind(
           continue;
         }
         final name = stack.removeLast().split(':').last;
-        final raw = value.toString().trim().replaceAll('&quot;', '"');
-        final text = raw.contains('&')
-            ? XmlDocument.parse('<t>$raw</t>').rootElement.innerText
-            : raw;
+        final text = value.toString().trim();
         if (stack.isEmpty) {
           closed = true;
         } else if (stack.length == 1 && name == 'response') {
@@ -180,6 +201,8 @@ Stream<DavItem> parsePropfind(
       }
     }
     if (!closed || stack.isNotEmpty) throw invalidDav;
+  } on DavLimit {
+    rethrow;
   } on SourceError {
     rethrow;
   } on Exception {

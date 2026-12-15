@@ -13,11 +13,20 @@ import '../../../domain/cloud/range_tags/tag_budget.dart';
 import 'folder_cover_pass.dart';
 import 'range_mirror.dart';
 
+bool fileScoped(SourceError error) =>
+    error.kind == SourceErrorKind.notFound ||
+    error.kind == SourceErrorKind.protocol ||
+    error.statusCode == 403 ||
+    (error.statusCode != null &&
+        error.statusCode! >= 500 &&
+        error.statusCode! < 600);
+
 enum RangeTagFailure implements Exception {
   budget,
   malformed,
   unknownSize,
   noRange,
+  source,
 }
 
 typedef RangeTags<T> = ({
@@ -114,6 +123,7 @@ final class RangeTagReader<T> {
   Future<RangeTags<T>> read(
     List<RemoteEntry> entries, {
     required CancelToken cancel,
+    bool isolateSingleFailure = false,
   }) async {
     final tags = <String, T>{}, failures = <String, RangeTagFailure>{};
     void check() {
@@ -132,6 +142,13 @@ final class RangeTagReader<T> {
             try {
               final result = await _prepare(entry, mirror, cancel);
               return (entry: entry, file: result.file, picture: result.picture);
+            } on SourceError catch (e) {
+              // Keep the strict single-file API for direct range validation.
+              if (!fileScoped(e) ||
+                  (entries.length == 1 && !isolateSingleFailure)) {
+                rethrow;
+              }
+              failures[entry.locator] = RangeTagFailure.source;
             } on TagBudgetExceeded {
               failures[entry.locator] = RangeTagFailure.budget;
             } on FormatException {
@@ -156,14 +173,19 @@ final class RangeTagReader<T> {
           } else {
             failures[key] = RangeTagFailure.malformed;
           }
-          await covers?.visit(
-            source,
-            item.entry,
-            item.file,
-            item.picture,
-            (r) => _read(item.entry, r, cancel),
-            cancel,
-          );
+          try {
+            await covers?.visit(
+              source,
+              item.entry,
+              item.file,
+              item.picture,
+              (r) => _read(item.entry, r, cancel),
+              cancel,
+            );
+          } on SourceError catch (e) {
+            if (!fileScoped(e)) rethrow;
+            failures[key] = RangeTagFailure.source;
+          }
           check();
         }
       } finally {

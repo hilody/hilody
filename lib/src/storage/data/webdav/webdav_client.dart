@@ -124,7 +124,18 @@ final class WebDavClient {
     );
     try {
       onGzip?.call(r.headers['content-encoding'] == 'gzip');
-      yield* parsePropfind(r.body, root, requested: key);
+      await for (final item in parsePropfind(
+        r.body,
+        root,
+        requested: key,
+        infinity: depth == 'infinity',
+      )) {
+        yield item;
+      }
+    } on DavLimit {
+      if (depth == 'infinity') rethrow;
+      logDavLimit();
+      throw invalidDav;
     } finally {
       r.close();
     }

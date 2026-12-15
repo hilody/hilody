@@ -14,6 +14,8 @@ import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
 import 'package:kanaru/src/storage/domain/net/source_address.dart';
 import 'package:kanaru/src/storage/state/webdav_provider_factory.dart';
 
+import 'package:logging/logging.dart';
+
 import 'server.dart';
 
 T unwrap<T>(Result<T, SourceError> result) => switch (result) {
@@ -51,6 +53,146 @@ ScanCursor cursor({bool tree = true, String key = '', String etag = 'old'}) =>
 void main() {
   final cancel = CancelToken();
   final scope = LibraryFolders(['']);
+  test('rclone infinity streams 55k allprop files across albums', () async {
+    final provider = WebDavProvider(
+      await serve((req) async {
+        expect(req.headers.value('depth'), 'infinity');
+        final res = req.response..statusCode = 207;
+        res.write('<multistatus>${item("")}');
+        final extra =
+            '<displayname>${"track" * 40}</displayname><getcontenttype>audio/mpeg</getcontenttype><supportedlock>${"<lockentry><lockscope><exclusive/></lockscope><locktype><write/></locktype></lockentry>" * 3}</supportedlock>';
+        for (var i = 0; i < 55000; i++) {
+          res.write(item('album${i ~/ 100}/$i.mp3', extra: extra));
+          if (i % 500 == 0) await res.flush();
+        }
+        res.write('</multistatus>');
+        await res.close();
+      }, idle: const Duration(seconds: 30)),
+    );
+    var files = 0, completed = 0;
+    await for (final page in provider.listChanges(
+      scope,
+      cursor(tree: false),
+      state: State(),
+      cancel: cancel,
+    )) {
+      files += page.entries.length;
+      if (page.completeScope != null) completed++;
+    }
+    expect(files, 55000);
+    expect(completed, 1);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test(
+    'oversized infinity value logs once and retries with depth one',
+    () async {
+      final logs = <String>[];
+      final sub = Logger('WebDav').onRecord.listen((e) => logs.add(e.message));
+      addTearDown(sub.cancel);
+      final depths = <String>[];
+      final p = WebDavProvider(
+        await serve((req) async {
+          final depth = req.headers.value('depth')!;
+          depths.add(depth);
+          req.response.statusCode = 207;
+          req.response.write(
+            multi(
+              item('') +
+                  item(
+                    'ok.mp3',
+                    extra: depth == '1' ? '' : '<x>${"a" * 65537}</x>',
+                  ),
+            ),
+          );
+          await req.response.close();
+        }),
+      );
+      final pages = await p
+          .listChanges(
+            scope,
+            cursor(tree: false),
+            state: State(),
+            cancel: cancel,
+          )
+          .toList();
+      expect(depths, ['infinity', '1']);
+      expect(pages.last.completeScope!.keys, {''});
+      expect(pages.first.entries.single.locator, 'ok.mp3');
+      expect(logs, ['listing_limit']);
+    },
+  );
+
+  test('optional infinity and empty range errors allow connecting', () async {
+    final p = WebDavProvider(
+      await serve((req) async {
+        final depth = req.headers.value('depth');
+        req.response.statusCode = depth == 'infinity'
+            ? 507
+            : depth == null
+            ? 416
+            : 207;
+        if (depth == '0' || depth == '1') {
+          req.response.write(
+            multi(
+              item('') +
+                  (depth == '1'
+                      ? item(
+                          'empty.mp3',
+                          extra: '<getcontentlength>0</getcontentlength>',
+                        )
+                      : ''),
+            ),
+          );
+        }
+        await req.response.close();
+      }),
+    );
+    unwrap(await p.connect(cancel: cancel));
+    final caps = unwrap(await p.probe('', cancel: cancel)).caps;
+    expect(caps.listingMode, ListingMode.propfindDepth1);
+    expect(caps.rangeReads, false);
+  });
+
+  test('lyrics decode Latin-1 and both UTF-16 byte orders', () async {
+    for (final bytes in [
+      [233],
+      [255, 254, 233, 0],
+      [254, 255, 0, 233],
+    ]) {
+      final p = WebDavProvider(
+        await serve((req) async {
+          req.response.add(bytes);
+          await req.response.close();
+        }),
+      );
+      expect(unwrap(await p.fetchLyrics('x.lrc', cancel: cancel)), 'é');
+    }
+  });
+
+  test('authentication errors and WebDav logs omit secrets', () async {
+    final logs = <String>[];
+    final sub = Logger('WebDav').onRecord
+        .listen((e) => logs.add('${e.message} ${e.error}'));
+    addTearDown(sub.cancel);
+    final p = WebDavProvider(
+      await serve((req) async {
+        req.response.statusCode = 401;
+        req.response.write(req.headers.value('authorization'));
+        await req.response.close();
+      }),
+    );
+    final result = await p.connect(cancel: cancel);
+    final error = (result as Err).error as SourceError;
+    expect(error.kind, SourceErrorKind.authFailed);
+    expect(
+      [...logs, error.toString()].join(),
+      isNot(
+        contains(
+          RegExp('pass|Basic|${base64.encode(utf8.encode("demo:pass"))}'),
+        ),
+      ),
+    );
+  });
   test('factory accepts exactly one valid credential source', () {
     final http = SourceHttpClient();
     addTearDown(http.close);
@@ -240,9 +382,13 @@ void main() {
   });
   for (final n in [10000, 20000, -1]) {
     test('infinity $n only completes after a clean bounded document', () async {
+      var attempts = 0;
       final provider = WebDavProvider(
         await serve((req) async {
-          expect(req.headers.value('depth'), 'infinity');
+          expect(
+            req.headers.value('depth'),
+            n == 20000 && attempts++ > 0 ? '1' : 'infinity',
+          );
           req.response.statusCode = 207;
           req.response.write('<multistatus>${item("")}');
           for (var i = 0; i < (n < 0 ? 300 : n); i++) {
@@ -272,6 +418,7 @@ void main() {
       } else {
         await future;
       }
+      if (n == 20000) expect(attempts, 2);
       expect(complete, n == 10000 ? 1 : 0);
       expect(count, greaterThan(0));
     });
