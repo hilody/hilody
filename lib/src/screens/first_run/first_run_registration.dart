@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -22,7 +22,7 @@ void registerFirstRun(ExtensionRegistry registry) {
         if (extra is CloudAccountFormPage || extra is CloudFolderPickerPage) {
           return KDetailPage(key: state.pageKey, child: extra as Widget);
         }
-        return NoTransitionPage(
+        return MaterialPage<void>(
           key: state.pageKey,
           child: const FirstRunPage(),
         );

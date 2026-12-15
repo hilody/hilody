@@ -9,6 +9,9 @@ import '../../media/domain/track_info.dart';
 import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 
+import '../state/cloud_account_resolver.dart';
+export '../state/cloud_account_resolver.dart';
+
 /// What a row knows about the source of one online song: whether it can play
 /// now and the plugin's name (null when no plugin row of that id exists).
 /// A record, so `select` rebuilds a row only when its own answer changes.
@@ -115,17 +118,6 @@ String? _nameOf(TrackSource source) {
 String blockedLine(TrackBlock block, String? prefix) =>
     prefix == null || prefix.isEmpty ? block.line : '$prefix · ${block.line}';
 
-typedef CloudAccountOpener = void Function(
-  BuildContext context,
-  String kind,
-  String uid,
-);
-typedef CloudReAdd = void Function(BuildContext context, String uid);
-final openCloudAccountProvider = Provider<CloudAccountOpener?>((_) => null);
-final openCloudAccountReAddProvider = Provider<CloudReAdd?>((_) => null);
-final cloudAccountStatesProvider = Provider.autoDispose
-    .family<CloudAccountState?, TrackInfo>((_, _) => null);
-
 TrackBlock? watchTrackBlock(
   WidgetRef ref,
   AppLocalizations l,
@@ -133,7 +125,7 @@ TrackBlock? watchTrackBlock(
   TrackSource? source,
 ) {
   final cloud = info.remote == null
-      ? ref.watch(cloudAccountStatesProvider(info))
+      ? ref.watch(cloudAccountResolverProvider)?.call(ref, info)
       : null;
   return trackBlockOf(
     l,

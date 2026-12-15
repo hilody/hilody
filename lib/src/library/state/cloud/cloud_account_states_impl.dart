@@ -7,7 +7,7 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_info.dart';
-import '../../../playback/ui/track_block.dart' show cloudAccountStatesProvider;
+import '../../../playback/state/cloud_account_resolver.dart';
 import '../../../storage/data/net/host_limiter.dart';
 import '../../../storage/data/net/source_http_client.dart';
 import '../../../storage/data/subsonic/subsonic_client.dart';
@@ -225,7 +225,7 @@ final _names = StreamProvider.autoDispose((ref) {
 /// available on TrackInfo. No per-song database query is needed when scrolling.
 Override cloudAccountStatesOverride(
   CloudTrackIdentity? Function(TrackInfo) identify,
-) => cloudAccountStatesProvider.overrideWith((ref, track) {
+) => cloudAccountResolverProvider.overrideWithValue((ref, track) {
   final identity = identify(track);
   if (identity == null) return null;
   final uid = identity.uid;

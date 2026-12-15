@@ -11,7 +11,8 @@ import 'cloud_kinds.dart';
 
 List<RouteBase> cloudRoutes() {
   CloudKind kind(GoRouterState s) =>
-      CloudKind.values.byName(s.pathParameters['kind']!);
+      CloudKind.values.asNameMap()[s.pathParameters['kind']] ??
+      CloudKind.subsonic;
   GoRoute route(String suffix, Widget Function(GoRouterState) build) => GoRoute(
     path: 'cloud/:kind/accounts$suffix',
     redirect: (_, s) =>

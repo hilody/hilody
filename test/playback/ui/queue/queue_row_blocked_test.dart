@@ -63,7 +63,7 @@ void main() {
       overrides: [
         ...blockedSourceOverrides(),
         if (reAdd != null) ...[
-          cloudAccountStatesProvider.overrideWith(
+          cloudAccountResolverProvider.overrideWithValue(
             (_, _) => (
               uid: 'old',
               kind: 'webdav',
