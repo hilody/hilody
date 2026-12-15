@@ -10,6 +10,7 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
 import '../../../storage/domain/cloud/remote_scan_provider.dart';
+import '../../../storage/domain/cloud/scan_batch.dart';
 import '../../../storage/domain/cloud/scan_capabilities.dart';
 import '../../../storage/domain/cloud/scan_cursor.dart';
 import '../../../storage/domain/cloud/scan_scope.dart';
@@ -69,8 +70,25 @@ class ListingRunner {
     final cursor = readCursor(account.mount.scanCursor, live);
     final state = ScanStateReaderImpl(db, id);
     final held = <String, int>{};
+    final absent = <String>{};
+    final confirmed = <String>{};
+    // All roots can be absent before we have ever measured capabilities.
+    // Persist that observation without inventing a scan checkpoint.
+    Map<String, dynamic> raw = const {};
+    if (account.mount.scanCursor case final value?) {
+      try {
+        if (jsonDecode(value) case final Map<String, dynamic> data) raw = data;
+      } on FormatException {
+        // readCursor also treats malformed data as a fresh traversal.
+      }
+    }
+    if ((cursor != null || raw['absenceOnly'] == true) &&
+        raw['absent'] is List) {
+      absent.addAll(
+        (raw['absent'] as List).whereType<String>().where(live.keys.contains),
+      );
+    }
     if (cursor != null) {
-      final raw = jsonDecode(account.mount.scanCursor!) as Map<String, dynamic>;
       if (raw['held'] case final Map<String, dynamic> moves) {
         for (final entry in moves.entries) {
           if (entry.value case final int id) held[entry.key] = id;
@@ -96,15 +114,19 @@ class ListingRunner {
 
     Future<void> save({required bool finished}) async {
       check();
-      final value = ScanCursor(caps: caps!, folders: checkpoints);
+      final measured = caps;
       await (db.update(
         db.sourceMounts,
       )..where((m) => m.sourceId.equals(id))).write(
         SourceMountsCompanion(
           scanCursor: Value(
             jsonEncode({
-              ...value.toJson(),
+              if (measured != null)
+                ...ScanCursor(caps: measured, folders: checkpoints).toJson()
+              else
+                'absenceOnly': true,
               if (held.isNotEmpty) 'held': held,
+              if (absent.isNotEmpty) 'absent': absent.toList(),
               if (!finished) 'partial': requested.toList(),
             }),
           ),
@@ -115,15 +137,22 @@ class ListingRunner {
       );
     }
 
+    var touchedAbsence = false;
     final active = <String>{};
     for (final key in requested) {
       check();
       final result = await provider.probe(key, cancel: cancel);
       switch (result) {
         case Err(:final error):
-          if (error.kind == SourceErrorKind.notFound) continue;
+          if (error.kind == SourceErrorKind.notFound) {
+            touchedAbsence = true;
+            if (!absent.add(key)) confirmed.add(key);
+            checkpoints.remove(key);
+            continue;
+          }
           throw error;
         case Ok(:final value):
+          if (absent.remove(key)) touchedAbsence = true;
           caps = value.caps;
           final before = cursor?.folders[key];
           if (!full &&
@@ -134,9 +163,10 @@ class ListingRunner {
           active.add(key);
       }
     }
-    if (active.isEmpty) return 0;
-    final moveKey = caps!.moveKey;
-    for (final key in active) {
+    caps ??= cursor?.caps;
+    if (active.isEmpty && !touchedAbsence) return 0;
+    final moveKey = caps?.moveKey ?? MoveKey.none;
+    for (final key in {...active, ...confirmed}) {
       final scope = libraryFolderTracks(id, key);
       final rows = await db
           .customSelect(
@@ -153,6 +183,7 @@ class ListingRunner {
           key: key,
         );
         previous[old.locator] = old;
+        if (old.status != 'present') state.revisitParents(old.locator);
         if (old.status == 'present' || old.status == 'missing') {
           oldMoves.add(moveSignal(moveKey, old.revision), old);
         }
@@ -164,7 +195,9 @@ class ListingRunner {
     // A forced traversal invalidates its old skip signal, even if the
     // server never sends a replacement checkpoint.
     if (all) checkpoints.removeWhere((key, _) => active.contains(key));
-    final stream = all
+    final stream = active.isEmpty
+        ? const Stream<ScanBatch>.empty()
+        : all
         ? provider.listAll(scope, state: state, cancel: cancel)
         : provider.listChanges(scope, cursor, state: state, cancel: cancel);
     await for (final page in stream) {
@@ -228,6 +261,13 @@ class ListingRunner {
     await db.transaction(() async {
       final now = DateTime.now().millisecondsSinceEpoch;
       final ready = <RemoteEntry>[];
+      // A second 404 is conclusive only after the other roots finish.
+      if (complete.containsAll(active)) {
+        complete.addAll(confirmed);
+        for (final key in confirmed) {
+          await clearRemoteScanNodes(db, id, key);
+        }
+      }
       final previousHolds = Map.of(held);
       held.removeWhere((path, _) => active.any((key) => inListing(key, path)));
       final dropped = <String>{};
@@ -235,8 +275,10 @@ class ListingRunner {
         final path = entry.locator;
         final signal = signals[path];
         final old = oldMoves.unique(signal);
+        // A retained branch still contains its tracks. They cannot be moved.
         if (old == null ||
             seen.contains(old.locator) ||
+            state.isRetained(old.locator) ||
             newMoves.unique(signal) != path) {
           ready.add(entry);
           continue;
@@ -270,7 +312,8 @@ class ListingRunner {
         for (final old in previous.values)
           if (old.status == 'present' &&
               complete.contains(old.key) &&
-              !seen.contains(old.locator))
+              !seen.contains(old.locator) &&
+              !state.isRetained(old.locator))
             old.id,
       ], now);
       // A previous page may already have persisted a matching directory
@@ -286,6 +329,15 @@ class ListingRunner {
       if (all) {
         checkpoints.removeWhere(
           (key, _) => active.contains(key) && !complete.contains(key),
+        );
+      }
+      if (complete.isNotEmpty) {
+        await state.sidecars.persist(
+          db,
+          id,
+          seen
+              .where((path) => complete.any((key) => inListing(key, path)))
+              .toSet(),
         );
       }
       await save(finished: true);

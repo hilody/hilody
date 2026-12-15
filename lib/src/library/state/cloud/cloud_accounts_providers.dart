@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../platform/state/platform_providers.dart';
+import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
@@ -42,11 +44,13 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       password: password,
       storedAuth: storedAuth,
     ),
-    (provider) => EnrichRunner(
-      db,
-      rangeTagReader(provider, services().decode),
-      covers: CloudCoverRedo(db, provider, services().saveCover),
-    ),
+    (provider) => provider is WebDavProvider
+        ? EnrichRunner.webDav(db, provider, ref.read(appPathsProvider).cacheDir)
+        : EnrichRunner(
+            db,
+            rangeTagReader(provider, services().decode),
+            covers: CloudCoverRedo(db, provider, services().saveCover),
+          ),
     network: () => CloudNetwork(
       metered: services().metered(),
       useMeteredData: ref.read(cloudUseMeteredDataProvider),

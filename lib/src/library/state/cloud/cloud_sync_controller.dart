@@ -208,7 +208,9 @@ class CloudSyncController implements AccountSync {
   Future<({int count, int pending})> _counts(int id) async {
     final row = await db
         .customSelect(
-          "SELECT count(*) AS n,count(*) FILTER (WHERE tags_version<? OR cover_scan_version<?) AS pending FROM tracks WHERE source_id=? AND status='present'",
+          "SELECT count(*) FILTER (WHERE status='present') AS n, "
+          "count(*) FILTER (WHERE tags_version<? OR (status='present' AND cover_scan_version<?)) AS pending "
+          "FROM tracks WHERE source_id=? AND (status='present' OR (status='remote' AND in_library=1))",
           variables: [
             Variable(cloudTagsVersion),
             Variable(cloudCoverVersion),
@@ -247,7 +249,7 @@ class CloudSyncController implements AccountSync {
           (await liveRemoteLibraryFolders(db, src.id)).map((r) => r.folderKey),
         );
         if (stopped()) return;
-        if (roots.keys.isEmpty) {
+        if (roots.keys.isEmpty && (await _counts(src.id)).pending == 0) {
           _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
           return;
         }
@@ -268,7 +270,7 @@ class CloudSyncController implements AccountSync {
           src.account!,
           storedAuth: cloudAuth(src.configJson),
         );
-        if (!enrichOnly) {
+        if (!enrichOnly && roots.keys.isNotEmpty) {
           _set(uid, const CloudSyncStatus(SyncPhase.checking));
           final due = needsFullScan(
             readCursor(account.mount.scanCursor, roots),

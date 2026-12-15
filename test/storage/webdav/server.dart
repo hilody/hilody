@@ -9,13 +9,14 @@ import 'package:kanaru/src/storage/domain/net/source_address.dart';
 
 Future<WebDavClient> serve(
   Future<void> Function(HttpRequest) handle, {
+  int scanSlots = 1,
   Duration idle = const Duration(seconds: 2),
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final address =
       (SourceAddress.parse('http://127.0.0.1:${server.port}/dav') as Ok).value
           as SourceAddress;
-  final http = SourceHttpClient(limiter: HostLimiter(scanSlots: 1));
+  final http = SourceHttpClient(limiter: HostLimiter(scanSlots: scanSlots));
   addTearDown(() async {
     http.close();
     await server.close(force: true);
