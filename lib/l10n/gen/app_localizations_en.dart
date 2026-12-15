@@ -5053,6 +5053,156 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSplitShowLess => 'Show less';
 
   @override
+  String get settingsSplitMenuTooltip => 'More options';
+
+  @override
+  String get settingsSplitMenuExport => 'Export to file';
+
+  @override
+  String get settingsSplitMenuExportDesc => 'Save list to a .json file';
+
+  @override
+  String get settingsSplitMenuImport => 'Import from file';
+
+  @override
+  String get settingsSplitMenuImportDesc =>
+      'Pick a .json file (Replace or Merge)';
+
+  @override
+  String get settingsSplitMenuRestoreDeleted => 'Restore deleted defaults';
+
+  @override
+  String get settingsSplitMenuRestoreDeletedDesc =>
+      'Re-add removed default entries, keeping yours';
+
+  @override
+  String get settingsSplitMenuClearAll => 'Clear all';
+
+  @override
+  String get settingsSplitMenuClearAllDesc =>
+      'Remove all separators and Keep whole entries';
+
+  @override
+  String get settingsSplitJsonFileTypes => 'JSON files';
+
+  @override
+  String settingsSplitExported(String fileName) {
+    return 'Exported $fileName';
+  }
+
+  @override
+  String get settingsSplitExportFailed => 'Could not export split rules';
+
+  @override
+  String get settingsSplitImportArtistTitle => 'Import artist split rules';
+
+  @override
+  String get settingsSplitImportGenreTitle => 'Import genre split rules';
+
+  @override
+  String settingsSplitImportFile(String fileName) {
+    return 'File: $fileName';
+  }
+
+  @override
+  String get settingsSplitImportMerge => 'Merge';
+
+  @override
+  String get settingsSplitImportMergeDesc =>
+      'Add new entries to the current list without removing existing ones';
+
+  @override
+  String get settingsSplitImportReplace => 'Replace all';
+
+  @override
+  String get settingsSplitImportReplaceDesc =>
+      'Clear the current list and replace it with the imported file';
+
+  @override
+  String settingsSplitImportPreviewMerge(int added, int existing, int dropped) {
+    return '+$added new · $existing existing · $dropped skipped';
+  }
+
+  @override
+  String settingsSplitImportPreviewReplace(int total, int dropped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Replace with $total entries',
+      one: 'Replace with 1 entry',
+    );
+    return '$_temp0 · $dropped skipped';
+  }
+
+  @override
+  String get settingsSplitImportLimitsNote =>
+      'Empty, too-long, or over-limit (64 / 1,000) entries are skipped.';
+
+  @override
+  String settingsSplitImportSingleCharWarning(String chars) {
+    return 'Warning: single-character separator ($chars) may split inside ordinary words.';
+  }
+
+  @override
+  String get settingsSplitImportApply => 'Apply';
+
+  @override
+  String get settingsSplitImported =>
+      'Imported split rules · library updating in the background';
+
+  @override
+  String get settingsSplitImportTooLarge => 'File is too large (maximum 1 MB)';
+
+  @override
+  String get settingsSplitImportInvalid =>
+      'Not a valid Hilody split-rules file';
+
+  @override
+  String get settingsSplitImportEmptySection =>
+      'File has no rules for this page';
+
+  @override
+  String get settingsSplitImportFailed => 'Could not read the selected file';
+
+  @override
+  String settingsSplitRestoredDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Restored $count deleted defaults',
+      one: 'Restored 1 deleted default',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSplitNoDeletedDefaults =>
+      'No default entries were deleted';
+
+  @override
+  String get settingsSplitClearArtistTitle => 'Clear all artist split rules?';
+
+  @override
+  String get settingsSplitClearArtistBody =>
+      'All separators and Keep whole entries will be removed. Without separators, artist names stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.';
+
+  @override
+  String get settingsSplitClearGenreTitle => 'Clear all genre split rules?';
+
+  @override
+  String get settingsSplitClearGenreBody =>
+      'All separators and Keep whole entries will be removed. Without separators, genres stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.';
+
+  @override
+  String get settingsSplitClearConfirm => 'Clear all';
+
+  @override
+  String get settingsSplitCleared => 'Cleared all split rules';
+
+  @override
+  String get settingsSplitUndo => 'Undo';
+
+  @override
   String get settingsAlbumGroupingValueArtist => 'Album artist';
 
   @override

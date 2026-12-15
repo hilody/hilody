@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -6,12 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/scan/artist_split.dart';
 import '../../../../library/domain/scan/read_rules.dart';
-import '../../../../library/state/scan_providers.dart';
+import '../../../../library/domain/scan/split_rules_file.dart';
+import '../../../../library/state/scan/split_rules_editor.dart';
 import '../../../../platform/state/settings_providers.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'artist_split_example.dart';
-import 'read_rules_rescan.dart';
+import 'split_rules_menu.dart';
 
 /// Keep-whole lists above this size collapse to avoid frame drops on phones.
 const int keepWholeCollapseAt = 50;
@@ -23,6 +26,7 @@ String _displaySeparator(String entry) =>
 /// Configuration for [SplitRulesPage], shared by Split artists and Split genres.
 class SplitRulesPageConfig {
   const SplitRulesPageConfig({
+    required this.scope,
     required this.title,
     required this.intro,
     required this.example,
@@ -42,9 +46,9 @@ class SplitRulesPageConfig {
     required this.defaultSeparators,
     required this.defaultKeepWhole,
     required this.compiledRules,
-    this.actions = const [],
   });
 
+  final SplitRulesScope scope;
   final String title;
   final String intro;
   final String example;
@@ -66,7 +70,6 @@ class SplitRulesPageConfig {
   final List<String> defaultSeparators;
   final List<String> defaultKeepWhole;
   final ArtistSplitRules compiledRules;
-  final List<Widget> actions;
 }
 
 /// Shared Settings › Library › Split artists / Split genres page.
@@ -90,7 +93,16 @@ class SplitRulesPage extends ConsumerWidget {
     ),
   };
 
-  /// Adds [raw] to [provider]; returns an error string when refused.
+  SplitRulesPatch _patch({List<String>? separators, List<String>? keepWhole}) =>
+      config.scope == SplitRulesScope.artist
+      ? SplitRulesPatch(
+          artistSeparators: separators,
+          artistKeepWhole: keepWhole,
+        )
+      : SplitRulesPatch(genreSeparators: separators, genreKeepWhole: keepWhole);
+
+  /// Adds [raw] to the separator or keep-whole list; returns an error string
+  /// when refused.
   String? _add(
     WidgetRef ref,
     AppLocalizations l10n,
@@ -106,8 +118,14 @@ class SplitRulesPage extends ConsumerWidget {
     } on SplitEntryException catch (e) {
       return _problem(l10n, e.problem, isSeparator: isSeparator);
     }
-    ref.read(provider.notifier).set([...current, entry]);
-    rescanForReadRules(ref.read(libraryScanCommandsProvider));
+    final next = [...current, entry];
+    unawaited(
+      ref
+          .read(splitRulesEditorProvider)
+          .apply(
+            isSeparator ? _patch(separators: next) : _patch(keepWhole: next),
+          ),
+    );
     final warnGroup = isSeparator && config.groupWarningEntries.contains(entry);
     showAppSnackBar(
       ref.context,
@@ -122,14 +140,21 @@ class SplitRulesPage extends ConsumerWidget {
     WidgetRef ref,
     AppLocalizations l10n,
     NotifierProvider<SettingNotifier<List<String>>, List<String>> provider,
-    String entry,
-  ) {
+    String entry, {
+    required bool isSeparator,
+  }) {
     final current = ref.read(provider);
-    ref.read(provider.notifier).set([
+    final next = [
       for (final e in current)
         if (e != entry) e,
-    ]);
-    rescanForReadRules(ref.read(libraryScanCommandsProvider));
+    ];
+    unawaited(
+      ref
+          .read(splitRulesEditorProvider)
+          .apply(
+            isSeparator ? _patch(separators: next) : _patch(keepWhole: next),
+          ),
+    );
     showAppSnackBar(ref.context, l10n.settingsArtistSplitRemoved(entry));
   }
 
@@ -139,9 +164,7 @@ class SplitRulesPage extends ConsumerWidget {
     AppLocalizations l10n,
   ) async {
     // Capture handles before opening the dialog.
-    final separators = ref.read(config.separatorsProvider.notifier);
-    final keep = ref.read(config.keepWholeProvider.notifier);
-    final scan = ref.read(libraryScanCommandsProvider);
+    final editor = ref.read(splitRulesEditorProvider);
     final messenger = ScaffoldMessenger.of(context);
     final ok = await confirmAction(
       context,
@@ -150,9 +173,12 @@ class SplitRulesPage extends ConsumerWidget {
       confirmLabel: l10n.settingsArtistSplitResetConfirm,
     );
     if (!ok) return;
-    await separators.set(config.defaultSeparators);
-    await keep.set(config.defaultKeepWhole);
-    rescanForReadRules(scan);
+    await editor.apply(
+      _patch(
+        separators: config.defaultSeparators,
+        keepWhole: config.defaultKeepWhole,
+      ),
+    );
     showAppSnackBarOn(messenger, l10n.settingsArtistSplitRestored);
   }
 
@@ -168,7 +194,21 @@ class SplitRulesPage extends ConsumerWidget {
     return SettingsScaffold(
       title: config.title,
       parentPath: SettingsPaths.library,
-      actions: config.actions,
+      actions: [
+        Builder(
+          builder: (buttonContext) => KIconButton(
+            icon: KIcons.moreVert,
+            tooltip: l10n.settingsSplitMenuTooltip,
+            onPressed: () => unawaited(
+              showSplitRulesMenu(
+                buttonContext,
+                scope: config.scope,
+                viaKeyboard: false,
+              ),
+            ),
+          ),
+        ),
+      ],
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
@@ -209,8 +249,13 @@ class SplitRulesPage extends ConsumerWidget {
                   isSeparator: true,
                   raw: raw,
                 ),
-                onRemove: (v) =>
-                    _remove(ref, l10n, config.separatorsProvider, v),
+                onRemove: (v) => _remove(
+                  ref,
+                  l10n,
+                  config.separatorsProvider,
+                  v,
+                  isSeparator: true,
+                ),
               ),
             ),
           ],
@@ -241,8 +286,13 @@ class SplitRulesPage extends ConsumerWidget {
                   isSeparator: false,
                   raw: raw,
                 ),
-                onRemove: (v) =>
-                    _remove(ref, l10n, config.keepWholeProvider, v),
+                onRemove: (v) => _remove(
+                  ref,
+                  l10n,
+                  config.keepWholeProvider,
+                  v,
+                  isSeparator: false,
+                ),
               ),
             ),
           ],

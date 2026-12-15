@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/scan/read_rules.dart';
+import '../../../../library/domain/scan/split_rules_file.dart';
 import '../../../../library/state/scan/read_rules_settings.dart';
 import 'artist_split_example.dart';
 import 'split_rules_page.dart';
@@ -18,6 +19,7 @@ class ArtistSplitPage extends ConsumerWidget {
     final rules = ref.watch(currentReadRulesProvider);
     return SplitRulesPage(
       config: SplitRulesPageConfig(
+        scope: SplitRulesScope.artist,
         title: l10n.settingsLibraryArtistSplit,
         intro: l10n.settingsArtistSplitIntro,
         example: artistSplitExample,

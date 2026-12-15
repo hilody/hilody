@@ -3366,6 +3366,95 @@
     }
   },
   "settingsSplitShowLess": "Show less",
+  "settingsSplitMenuTooltip": "More options",
+  "settingsSplitMenuExport": "Export to file",
+  "settingsSplitMenuExportDesc": "Save list to a .json file",
+  "settingsSplitMenuImport": "Import from file",
+  "settingsSplitMenuImportDesc": "Pick a .json file (Replace or Merge)",
+  "settingsSplitMenuRestoreDeleted": "Restore deleted defaults",
+  "settingsSplitMenuRestoreDeletedDesc": "Re-add removed default entries, keeping yours",
+  "settingsSplitMenuClearAll": "Clear all",
+  "settingsSplitMenuClearAllDesc": "Remove all separators and Keep whole entries",
+  "settingsSplitJsonFileTypes": "JSON files",
+  "settingsSplitExported": "Exported {fileName}",
+  "@settingsSplitExported": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitExportFailed": "Could not export split rules",
+  "settingsSplitImportArtistTitle": "Import artist split rules",
+  "settingsSplitImportGenreTitle": "Import genre split rules",
+  "settingsSplitImportFile": "File: {fileName}",
+  "@settingsSplitImportFile": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitImportMerge": "Merge",
+  "settingsSplitImportMergeDesc": "Add new entries to the current list without removing existing ones",
+  "settingsSplitImportReplace": "Replace all",
+  "settingsSplitImportReplaceDesc": "Clear the current list and replace it with the imported file",
+  "settingsSplitImportPreviewMerge": "+{added} new · {existing} existing · {dropped} skipped",
+  "@settingsSplitImportPreviewMerge": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "existing": {
+        "type": "int"
+      },
+      "dropped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitImportPreviewReplace": "{total, plural, =1{Replace with 1 entry} other{Replace with {total} entries}} · {dropped} skipped",
+  "@settingsSplitImportPreviewReplace": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "dropped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitImportLimitsNote": "Empty, too-long, or over-limit (64 / 1,000) entries are skipped.",
+  "settingsSplitImportSingleCharWarning": "Warning: single-character separator ({chars}) may split inside ordinary words.",
+  "@settingsSplitImportSingleCharWarning": {
+    "placeholders": {
+      "chars": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitImportApply": "Apply",
+  "settingsSplitImported": "Imported split rules · library updating in the background",
+  "settingsSplitImportTooLarge": "File is too large (maximum 1 MB)",
+  "settingsSplitImportInvalid": "Not a valid Hilody split-rules file",
+  "settingsSplitImportEmptySection": "File has no rules for this page",
+  "settingsSplitImportFailed": "Could not read the selected file",
+  "settingsSplitRestoredDeleted": "{count, plural, =1{Restored 1 deleted default} other{Restored {count} deleted defaults}}",
+  "@settingsSplitRestoredDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitNoDeletedDefaults": "No default entries were deleted",
+  "settingsSplitClearArtistTitle": "Clear all artist split rules?",
+  "settingsSplitClearArtistBody": "All separators and Keep whole entries will be removed. Without separators, artist names stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.",
+  "settingsSplitClearGenreTitle": "Clear all genre split rules?",
+  "settingsSplitClearGenreBody": "All separators and Keep whole entries will be removed. Without separators, genres stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.",
+  "settingsSplitClearConfirm": "Clear all",
+  "settingsSplitCleared": "Cleared all split rules",
+  "settingsSplitUndo": "Undo",
   "settingsAlbumGroupingValueArtist": "Album artist",
   "settingsAlbumGroupingValueYear": "Year",
   "settingsAlbumGroupingValueArtistYear": "Album artist · Year",

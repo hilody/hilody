@@ -4,9 +4,9 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/scan/read_rules.dart';
+import '../../../../library/state/scan/read_rules_rescan.dart';
 import '../../../../library/state/scan/read_rules_settings.dart';
 import '../../../../library/state/scan_providers.dart';
-import 'read_rules_rescan.dart';
 
 /// "Language source" row: where a song's language comes from. A change
 /// re-reads the library in the background.

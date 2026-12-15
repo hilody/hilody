@@ -2,14 +2,13 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
-import '../../../../library/domain/scan_status.dart';
+import '../../domain/scan_status.dart';
 
-final _log = Logger('settings.library');
+final _log = Logger('library.scan');
 
 /// Asks for a scan after a read rule changed, without waiting for it (a pass
 /// already running queues it). A plain scan is enough: the pipeline reads in
-/// full every folder whose applied read rules differ. Takes the commands, not
-/// a `WidgetRef`: read them before any await, the page may be gone by then.
+/// full every folder whose applied read rules differ.
 void rescanForReadRules(LibraryScanCommands commands) {
   unawaited(
     commands.rescan().catchError((Object e, StackTrace st) {

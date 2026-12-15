@@ -4618,6 +4618,144 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSplitShowLess => 'Thu gọn';
 
   @override
+  String get settingsSplitMenuTooltip => 'Tùy chọn khác';
+
+  @override
+  String get settingsSplitMenuExport => 'Xuất ra file';
+
+  @override
+  String get settingsSplitMenuExportDesc => 'Lưu danh sách ra tệp .json';
+
+  @override
+  String get settingsSplitMenuImport => 'Nhập từ file';
+
+  @override
+  String get settingsSplitMenuImportDesc =>
+      'Chọn tệp .json (Thay thế hoặc Gộp)';
+
+  @override
+  String get settingsSplitMenuRestoreDeleted => 'Khôi phục mặc định đã xoá';
+
+  @override
+  String get settingsSplitMenuRestoreDeletedDesc =>
+      'Thêm lại mục mặc định bị xoá, giữ mục của bạn';
+
+  @override
+  String get settingsSplitMenuClearAll => 'Xoá hết';
+
+  @override
+  String get settingsSplitMenuClearAllDesc =>
+      'Xoá toàn bộ dấu tách và Không tách';
+
+  @override
+  String get settingsSplitJsonFileTypes => 'Tệp JSON';
+
+  @override
+  String settingsSplitExported(String fileName) {
+    return 'Đã xuất $fileName';
+  }
+
+  @override
+  String get settingsSplitExportFailed => 'Không xuất được luật tách';
+
+  @override
+  String get settingsSplitImportArtistTitle => 'Nhập luật tách nghệ sĩ';
+
+  @override
+  String get settingsSplitImportGenreTitle => 'Nhập luật tách thể loại';
+
+  @override
+  String settingsSplitImportFile(String fileName) {
+    return 'Tệp: $fileName';
+  }
+
+  @override
+  String get settingsSplitImportMerge => 'Gộp';
+
+  @override
+  String get settingsSplitImportMergeDesc =>
+      'Thêm mục mới vào danh sách hiện tại, không xoá mục đang có';
+
+  @override
+  String get settingsSplitImportReplace => 'Thay thế toàn bộ';
+
+  @override
+  String get settingsSplitImportReplaceDesc =>
+      'Xoá danh sách hiện tại rồi thay bằng tệp nhập';
+
+  @override
+  String settingsSplitImportPreviewMerge(int added, int existing, int dropped) {
+    return '+$added mới · $existing đã có · $dropped bị bỏ';
+  }
+
+  @override
+  String settingsSplitImportPreviewReplace(int total, int dropped) {
+    return 'Thay bằng $total mục · $dropped bị bỏ';
+  }
+
+  @override
+  String get settingsSplitImportLimitsNote =>
+      'Mục rỗng, quá dài hoặc vượt giới hạn (64 / 1.000) được bỏ qua.';
+
+  @override
+  String settingsSplitImportSingleCharWarning(String chars) {
+    return 'Cảnh báo: dấu tách một ký tự ($chars) có thể tách giữa từ.';
+  }
+
+  @override
+  String get settingsSplitImportApply => 'Áp dụng';
+
+  @override
+  String get settingsSplitImported =>
+      'Đã nhập luật tách · thư viện cập nhật ở nền';
+
+  @override
+  String get settingsSplitImportTooLarge => 'Tệp quá lớn (tối đa 1 MB)';
+
+  @override
+  String get settingsSplitImportInvalid =>
+      'Không phải tệp luật tách hợp lệ của Hilody';
+
+  @override
+  String get settingsSplitImportEmptySection =>
+      'Tệp không có luật nào cho trang này';
+
+  @override
+  String get settingsSplitImportFailed => 'Không đọc được tệp đã chọn';
+
+  @override
+  String settingsSplitRestoredDeleted(int count) {
+    return 'Đã khôi phục $count mục mặc định bị xoá';
+  }
+
+  @override
+  String get settingsSplitNoDeletedDefaults =>
+      'Không có mục mặc định nào bị xoá';
+
+  @override
+  String get settingsSplitClearArtistTitle => 'Xoá hết luật tách nghệ sĩ?';
+
+  @override
+  String get settingsSplitClearArtistBody =>
+      'Toàn bộ dấu tách và danh sách Không tách sẽ bị xoá. Khi không có dấu tách, tên nghệ sĩ sẽ giữ nguyên như trong tag.\n\nCó thể bấm Hoàn tác ngay sau đó; thư viện chỉ quét lại sau khi thanh thông báo đóng.';
+
+  @override
+  String get settingsSplitClearGenreTitle => 'Xoá hết luật tách thể loại?';
+
+  @override
+  String get settingsSplitClearGenreBody =>
+      'Toàn bộ dấu tách và danh sách Không tách sẽ bị xoá. Khi không có dấu tách, thể loại sẽ giữ nguyên như trong tag.\n\nCó thể bấm Hoàn tác ngay sau đó; thư viện chỉ quét lại sau khi thanh thông báo đóng.';
+
+  @override
+  String get settingsSplitClearConfirm => 'Xoá hết';
+
+  @override
+  String get settingsSplitCleared => 'Đã xoá hết luật tách';
+
+  @override
+  String get settingsSplitUndo => 'Hoàn tác';
+
+  @override
   String get settingsAlbumGroupingValueArtist => 'Nghệ sĩ album';
 
   @override

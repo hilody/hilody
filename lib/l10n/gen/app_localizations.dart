@@ -6826,6 +6826,234 @@ abstract class AppLocalizations {
   /// **'Show less'**
   String get settingsSplitShowLess;
 
+  /// No description provided for @settingsSplitMenuTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get settingsSplitMenuTooltip;
+
+  /// No description provided for @settingsSplitMenuExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to file'**
+  String get settingsSplitMenuExport;
+
+  /// No description provided for @settingsSplitMenuExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Save list to a .json file'**
+  String get settingsSplitMenuExportDesc;
+
+  /// No description provided for @settingsSplitMenuImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from file'**
+  String get settingsSplitMenuImport;
+
+  /// No description provided for @settingsSplitMenuImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a .json file (Replace or Merge)'**
+  String get settingsSplitMenuImportDesc;
+
+  /// No description provided for @settingsSplitMenuRestoreDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore deleted defaults'**
+  String get settingsSplitMenuRestoreDeleted;
+
+  /// No description provided for @settingsSplitMenuRestoreDeletedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-add removed default entries, keeping yours'**
+  String get settingsSplitMenuRestoreDeletedDesc;
+
+  /// No description provided for @settingsSplitMenuClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get settingsSplitMenuClearAll;
+
+  /// No description provided for @settingsSplitMenuClearAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all separators and Keep whole entries'**
+  String get settingsSplitMenuClearAllDesc;
+
+  /// No description provided for @settingsSplitJsonFileTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON files'**
+  String get settingsSplitJsonFileTypes;
+
+  /// No description provided for @settingsSplitExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {fileName}'**
+  String settingsSplitExported(String fileName);
+
+  /// No description provided for @settingsSplitExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export split rules'**
+  String get settingsSplitExportFailed;
+
+  /// No description provided for @settingsSplitImportArtistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import artist split rules'**
+  String get settingsSplitImportArtistTitle;
+
+  /// No description provided for @settingsSplitImportGenreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import genre split rules'**
+  String get settingsSplitImportGenreTitle;
+
+  /// No description provided for @settingsSplitImportFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File: {fileName}'**
+  String settingsSplitImportFile(String fileName);
+
+  /// No description provided for @settingsSplitImportMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get settingsSplitImportMerge;
+
+  /// No description provided for @settingsSplitImportMergeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new entries to the current list without removing existing ones'**
+  String get settingsSplitImportMergeDesc;
+
+  /// No description provided for @settingsSplitImportReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace all'**
+  String get settingsSplitImportReplace;
+
+  /// No description provided for @settingsSplitImportReplaceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the current list and replace it with the imported file'**
+  String get settingsSplitImportReplaceDesc;
+
+  /// No description provided for @settingsSplitImportPreviewMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'+{added} new · {existing} existing · {dropped} skipped'**
+  String settingsSplitImportPreviewMerge(int added, int existing, int dropped);
+
+  /// No description provided for @settingsSplitImportPreviewReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{Replace with 1 entry} other{Replace with {total} entries}} · {dropped} skipped'**
+  String settingsSplitImportPreviewReplace(int total, int dropped);
+
+  /// No description provided for @settingsSplitImportLimitsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty, too-long, or over-limit (64 / 1,000) entries are skipped.'**
+  String get settingsSplitImportLimitsNote;
+
+  /// No description provided for @settingsSplitImportSingleCharWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: single-character separator ({chars}) may split inside ordinary words.'**
+  String settingsSplitImportSingleCharWarning(String chars);
+
+  /// No description provided for @settingsSplitImportApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get settingsSplitImportApply;
+
+  /// No description provided for @settingsSplitImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported split rules · library updating in the background'**
+  String get settingsSplitImported;
+
+  /// No description provided for @settingsSplitImportTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File is too large (maximum 1 MB)'**
+  String get settingsSplitImportTooLarge;
+
+  /// No description provided for @settingsSplitImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a valid Hilody split-rules file'**
+  String get settingsSplitImportInvalid;
+
+  /// No description provided for @settingsSplitImportEmptySection.
+  ///
+  /// In en, this message translates to:
+  /// **'File has no rules for this page'**
+  String get settingsSplitImportEmptySection;
+
+  /// No description provided for @settingsSplitImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the selected file'**
+  String get settingsSplitImportFailed;
+
+  /// No description provided for @settingsSplitRestoredDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Restored 1 deleted default} other{Restored {count} deleted defaults}}'**
+  String settingsSplitRestoredDeleted(int count);
+
+  /// No description provided for @settingsSplitNoDeletedDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'No default entries were deleted'**
+  String get settingsSplitNoDeletedDefaults;
+
+  /// No description provided for @settingsSplitClearArtistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all artist split rules?'**
+  String get settingsSplitClearArtistTitle;
+
+  /// No description provided for @settingsSplitClearArtistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All separators and Keep whole entries will be removed. Without separators, artist names stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.'**
+  String get settingsSplitClearArtistBody;
+
+  /// No description provided for @settingsSplitClearGenreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all genre split rules?'**
+  String get settingsSplitClearGenreTitle;
+
+  /// No description provided for @settingsSplitClearGenreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All separators and Keep whole entries will be removed. Without separators, genres stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.'**
+  String get settingsSplitClearGenreBody;
+
+  /// No description provided for @settingsSplitClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get settingsSplitClearConfirm;
+
+  /// No description provided for @settingsSplitCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared all split rules'**
+  String get settingsSplitCleared;
+
+  /// No description provided for @settingsSplitUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get settingsSplitUndo;
+
   /// No description provided for @settingsAlbumGroupingValueArtist.
   ///
   /// In en, this message translates to:
