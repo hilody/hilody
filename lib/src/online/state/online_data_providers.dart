@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/state/database_providers.dart';
+import '../../library/data/scan/title_language.dart';
+import '../../library/state/scan/read_rules_settings.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_services_provider.dart';
@@ -30,6 +32,8 @@ final onlineTrackWriterProvider = Provider<OnlineTrackWriter>(
     ref.watch(pluginRowsProvider),
     ref.watch(pluginConfigStoreProvider),
     ref.watch(pluginStorageStoreProvider),
+    detector: const RustTitleLanguageDetector(),
+    readRules: () => ref.read(currentReadRulesProvider),
   ),
 );
 

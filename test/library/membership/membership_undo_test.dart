@@ -1,0 +1,113 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/library/data/favorites_repository.dart';
+import 'package:kanaru/src/library/data/membership/membership_repository.dart';
+import 'package:kanaru/src/library/domain/membership/library_membership.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+
+import '../../database/support/test_db.dart';
+
+void main() {
+  late AppDatabase db;
+  late MembershipRepository repo;
+  late FavoritesRepository favorites;
+  late TrackId id;
+  var now = 2000;
+  setUp(() async {
+    now = 2000;
+    db = openTestDb();
+    repo = MembershipRepository(db);
+    favorites = FavoritesRepository(db, now: () => now);
+    id = TrackId(
+      await addTrack(
+        db,
+        await addSource(db),
+        locator: 'song',
+        status: TrackStatus.remote,
+      ),
+    );
+    await repo.addRemote([id], 1500);
+  });
+  tearDown(() => db.close());
+  Future<Track> read() => db.select(db.tracks).getSingle();
+  Future<List<String>> live() async =>
+      (await db
+              .customSelect(
+                'SELECT uid FROM playlist_entries WHERE deleted_at IS NULL ORDER BY sort_key, uid',
+              )
+              .get())
+          .map((row) => row.read<String>('uid'))
+          .toList();
+
+  test('remove and undo restore favorite, duplicate entries, order and original date', () async {
+    await favorites.setFavorite([id], true);
+    for (final uid in ['first', 'second', 'deleted', 'queue', 'mood']) {
+      final p = await addPlaylist(
+        db,
+        uid: uid,
+        kind: ['queue', 'mood'].contains(uid) ? uid : null,
+      );
+      await addEntry(db, p, id.value, sortKey: 'a0', uid: uid);
+      if (uid == 'first') {
+        await addEntry(db, p, id.value, sortKey: 'a2', uid: 'repeat');
+      }
+      if (uid == 'deleted') {
+        await db.customStatement(
+          'UPDATE playlists SET deleted_at = 1 WHERE id = ?',
+          [p],
+        );
+      }
+    }
+    final before = await live();
+    final receipt = await repo.removeRemote([id], 3000);
+    expect(receipt.oldAddedAt, {id: 1500});
+    expect(
+      receipt.playlists.map((p) => p.playlistUid),
+      unorderedEquals(['favorites', 'first', 'second']),
+    );
+    expect(receipt, RemoteRemoval({id: 1500}, receipt.playlists));
+    expect(() => receipt.oldAddedAt.clear(), throwsUnsupportedError);
+    expect(() => receipt.playlists.clear(), throwsUnsupportedError);
+    expect(await live(), ['deleted', 'mood', 'queue']);
+    expect(await favorites.watchIds().first, isEmpty);
+    expect((await read()).inLibrary, 0);
+    expect((await repo.removeRemote([id], 3500)).oldAddedAt, isEmpty);
+    await repo.undoRemoteRemoval(receipt, 4000);
+    expect(await live(), before);
+    expect(await favorites.watchIds().first, {id});
+    expect((await read()).addedAt, 1500);
+    expect((await read()).inLibrary, 1);
+  });
+
+  test('a new favorite wins over an older undo', () async {
+    await favorites.setFavorite([id], true);
+    final receipt = await repo.removeRemote([id], 3000);
+    now = 4000;
+    await favorites.setFavorite([id], true);
+    await repo.undoRemoteRemoval(receipt, 5000);
+    expect((await read()).addedAt, 4000);
+    expect(await live(), hasLength(1));
+    expect(await favorites.watchIds().first, {id});
+  });
+
+  test('removal restarts GC grace even without a playlist reference', () async {
+    const lateTime = remoteGraceMs * 10;
+    final receipt = await repo.removeRemote([id], lateTime);
+    expect((await read()).updatedAt, lateTime);
+    expect(await collectOrphanTracks(db, now: lateTime + 1), 0);
+    await repo.undoRemoteRemoval(receipt, lateTime + 2);
+    expect((await read()).lib, 1);
+    expect((await read()).addedAt, 1500);
+  });
+
+  test('uncommitted tombstones pin an invisible row until committed', () async {
+    await favorites.setFavorite([id], true);
+    final receipt = await repo.removeRemote([id], 3000);
+    expect((await read()).lib, 0);
+    expect((await db.select(db.playlistEntries).getSingle()).deletedAt, 3000);
+    expect(await collectOrphanTracks(db, now: remoteGraceMs + 4000), 0);
+    await repo.commitRemoteRemoval(receipt);
+    expect(await db.select(db.playlistEntries).get(), isEmpty);
+    expect(await collectOrphanTracks(db, now: remoteGraceMs + 4000), 1);
+  });
+}

@@ -1,0 +1,95 @@
+import 'package:collection/collection.dart';
+
+import '../../../media/domain/track_id.dart';
+import '../browse/song_scope.dart';
+import '../playlists/playlist_models.dart';
+
+/// Counts distinct requested ids. Missing ids count as [notRemote].
+typedef RemoteAdd = ({int added, int already, int notRemote});
+typedef SongKinds = ({int local, int remote});
+typedef AffectedPlaylist = ({String uid, String name});
+typedef ExcludedSong = ({
+  TrackId id,
+  String title,
+  String? artist,
+  String? album,
+  int excludedAt,
+});
+
+class MembershipImpact {
+  const MembershipImpact({
+    required this.localIds,
+    required this.remoteIds,
+    required this.remoteInLibrary,
+    required this.favoriteRemote,
+    required this.playlistsByTrack,
+  });
+
+  final Set<TrackId> localIds;
+  final Set<TrackId> remoteIds;
+  final Set<TrackId> remoteInLibrary;
+  final Set<TrackId> favoriteRemote;
+  final Map<TrackId, List<AffectedPlaylist>> playlistsByTrack;
+  int get tracksInPlaylists => playlistsByTrack.length;
+}
+
+class RemoteRemoval {
+  RemoteRemoval(
+    Map<TrackId, int> oldAddedAt,
+    Iterable<PlaylistRemoval> playlists,
+  ) : oldAddedAt = Map.unmodifiable(oldAddedAt),
+      playlists = List.unmodifiable(playlists);
+
+  final Map<TrackId, int> oldAddedAt;
+  final List<PlaylistRemoval> playlists;
+
+  static const _dates = MapEquality<TrackId, int>();
+
+  @override
+  bool operator ==(Object other) =>
+      other is RemoteRemoval &&
+      _dates.equals(oldAddedAt, other.oldAddedAt) &&
+      const ListEquality<PlaylistRemoval>().equals(playlists, other.playlists);
+
+  @override
+  int get hashCode =>
+      Object.hash(_dates.hash(oldAddedAt), Object.hashAll(playlists));
+}
+
+class Exclusion {
+  Exclusion(Iterable<TrackId> ids, this.excludedAt)
+    : ids = Set.unmodifiable(ids);
+
+  final Set<TrackId> ids;
+  final int excludedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Exclusion &&
+      excludedAt == other.excludedAt &&
+      const SetEquality<TrackId>().equals(ids, other.ids);
+
+  @override
+  int get hashCode => Object.hash(excludedAt, Object.hashAllUnordered(ids));
+}
+
+typedef MembershipRemoval = ({Exclusion local, RemoteRemoval remote});
+
+abstract interface class LibraryMembership {
+  Future<RemoteAdd> addRemote(Iterable<TrackId> ids, int now);
+  Future<RemoteRemoval> removeRemote(Iterable<TrackId> ids, int now);
+  Future<void> undoRemoteRemoval(RemoteRemoval receipt, int now);
+  Future<void> commitRemoteRemoval(RemoteRemoval receipt);
+  Future<Exclusion> exclude(Iterable<TrackId> ids, int now);
+  Future<void> undoExclusion(Exclusion receipt);
+  Future<int> restore(Iterable<TrackId> ids);
+  Future<int> restoreAll();
+  Future<MembershipRemoval> excludeOrRemove(Iterable<TrackId> ids, int now);
+  Future<void> undoExcludeOrRemove(MembershipRemoval receipt, int now);
+
+  Future<MembershipImpact> impactOf(Iterable<TrackId> ids);
+  Future<Set<TrackId>> inLibraryOf(Iterable<TrackId> ids);
+  Future<SongKinds> kindsOf(SongScope scope);
+  Stream<List<ExcludedSong>> watchExcluded();
+  Stream<int> watchExcludedCount();
+}

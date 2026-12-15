@@ -1,6 +1,12 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
+import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
+import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
+import 'package:kanaru/src/library/data/membership/membership_repository.dart';
+import 'package:kanaru/src/library/data/scan/title_language.dart';
+import 'package:kanaru/src/library/domain/scan/read_rules.dart';
+import 'package:kanaru/src/library/domain/scan/title_language.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
@@ -28,7 +34,21 @@ class _RacingConfig extends PluginConfigStore {
   }
 }
 
+class _Detector implements TitleLanguageDetector {
+  final calls = <List<String>>[];
+  bool fail = false;
+
+  @override
+  Future<List<String?>> detect(List<String> titles) async {
+    calls.add(titles);
+    if (fail) throw StateError('unavailable');
+    return [for (final title in titles) title == 'Bellyache' ? 'eng' : null];
+  }
+}
+
 void main() {
+  late _Detector detector;
+  late LibraryReadRules rules;
   late AppDatabase db;
   late PluginRows rows;
   late OnlineTrackWriter writer;
@@ -37,6 +57,8 @@ void main() {
 
   setUp(() async {
     clock = 1000;
+    detector = _Detector();
+    rules = LibraryReadRules.defaults;
     db = openTestDb();
     rows = PluginRows(db, clock: () => clock);
     writer = OnlineTrackWriter(
@@ -44,6 +66,8 @@ void main() {
       rows,
       configOf(db, rows),
       storageOf(db),
+      detector: detector,
+      readRules: () => rules,
       now: () => clock,
     );
   });
@@ -58,36 +82,244 @@ void main() {
               .getSingle())
           .data;
 
-  group('upsertCards', () {
-    test('writes aligned remote rows with no format or artist rows', () async {
+  test(
+    'all three tabs see names and language only during membership',
+    () async {
       await installStreaming(rows);
-      final ids = await writer.upsertCards(id, [
-        track('a1', title: 'Blinding Lights', artist: 'The Weeknd'),
-        track('b2', title: 'Shape of You'),
-        track(
-          'c3',
-          title: 'Levitating',
-          duration: const Duration(seconds: 203),
-        ),
-      ]);
-      expect(ids, hasLength(3));
-      expect({for (final t in ids) t.value}, hasLength(3));
-      final first = await trackRow(ids[0].value);
-      final second = await trackRow(ids[1].value);
-      final third = await trackRow(ids[2].value);
-      expect(first['locator'], 'a1');
-      expect(second['locator'], 'b2');
-      expect(third['locator'], 'c3');
-      for (final r in [first, second, third]) {
-        expect(r['status'], 'remote');
-        expect(r['rel_path'], r['locator']);
-        expect(r['codec'], isNull);
-        expect(r['title_search'], isNotEmpty);
+      final card = track(
+        'a',
+        title: 'Bellyache',
+        artist: 'Billie Eilish',
+        album: const CardRef(name: 'dont smile at me'),
+      );
+      final ids = await writer.upsertCards(id, [card]);
+      Future<void> hidden() async {
+        expect(await albumSummaries(db), isEmpty);
+        expect(await artistSummaries(db), isEmpty);
+        expect(await languageSummaries(db), isEmpty);
       }
-      expect(first['artist'], 'The Weeknd');
-      expect(third['duration_ms'], 203000);
-      expect(await db.select(db.trackArtists).get(), isEmpty);
-    });
+
+      await hidden();
+      final row = await trackRow(ids.single.value);
+      expect(row['language'], 'eng');
+      expect(row['language_detected'], 1);
+      expect(
+        (await db.select(db.trackAlbumArtists).getSingle()).artistName,
+        'Billie Eilish',
+      );
+      clock = 2000;
+      expect(await writer.addToLibrary(id, [card, card]), (
+        added: 1,
+        already: 0,
+        notRemote: 0,
+      ));
+      expect((await albumSummaries(db)).single.title, 'dont smile at me');
+      expect((await albumSummaries(db)).single.addedAt, 2000);
+      expect((await artistSummaries(db)).single.name, 'Billie Eilish');
+      expect((await languageSummaries(db)).single.code, 'eng');
+      await MembershipRepository(db).removeRemote(ids, 3000);
+      await hidden();
+    },
+  );
+
+  test('refresh replaces structured names, keeps sparse credits and recomputes owners', () async {
+    await installStreaming(rows);
+    await writer.upsertCards(id, [
+      track(
+        'a',
+        artist: 'Old',
+        album: const CardRef(name: 'Record'),
+      ),
+    ]);
+    final cards = [
+      track(
+        'a',
+        artist: 'Display',
+        artists: const [
+          CardRef(name: 'One; Two'),
+          CardRef(name: 'Three'),
+        ],
+      ),
+    ];
+    await writer.upsertCards(id, cards);
+    await writer.upsertCards(id, [track('a')]);
+    final credits = await db.select(db.trackArtists).get();
+    expect(
+      credits.map((a) => (a.artistName, a.position)),
+      unorderedEquals([('One; Two', 0), ('Three', 1)]),
+    );
+    expect(
+      (await db.select(db.trackAlbumArtists).getSingle()).artistName,
+      'One; Two',
+    );
+    rules = LibraryReadRules(separators: ['~']);
+    await writer.upsertCards(id, [track('a', artist: 'New ~ Guest')]);
+    expect(
+      (await db.select(db.trackArtists).get()).map((a) => a.artistName),
+      unorderedEquals(['New', 'Guest']),
+    );
+    expect((await db.select(db.tracks).getSingle()).albumArtistKey, 'new');
+  });
+
+  test(
+    'failed detection preserves language until a successful unsure result',
+    () async {
+      await installStreaming(rows);
+      await writer.upsertCards(id, [track('a', title: 'Bellyache')]);
+      detector.fail = true;
+      final cards = [track('a', title: 'Unknown')];
+      await writer.upsertCards(id, cards);
+      final saved = await db.select(db.tracks).getSingle();
+      expect(saved.title, 'Unknown');
+      expect(saved.language, 'eng');
+      expect(saved.languageDetected, 1);
+      detector.fail = false;
+      await writer.upsertCards(id, cards);
+      final unsure = await db.select(db.tracks).getSingle();
+      expect(unsure.language, isNull);
+      expect(unsure.languageDetected, 0);
+    },
+  );
+
+  test('failed native chunks preserve only their own languages', () async {
+    await installStreaming(rows);
+    final cards = [
+      for (var i = 0; i < 501; i++) track('song$i', title: 'Bellyache'),
+    ];
+    await writer.addToLibrary(id, cards);
+    final native = OnlineTrackWriter(
+      db,
+      rows,
+      configOf(db, rows),
+      storageOf(db),
+      detector: RustTitleLanguageDetector(
+        batch: ({required titles}) async {
+          if (titles.length == 500) throw StateError('unavailable');
+          return List<String?>.filled(titles.length, null);
+        },
+      ),
+    );
+    await native.addToLibrary(id, cards);
+    final tracks = await db.select(db.tracks).get();
+    expect(
+      tracks.where((t) => t.language == 'eng' && t.languageDetected == 1),
+      hasLength(500),
+    );
+    expect(tracks.singleWhere((t) => t.language == null).locator, 'song500');
+  });
+
+  test('a card with 300 artists keeps the first 50 credits', () async {
+    await installStreaming(rows);
+    await writer.upsertCards(id, [
+      track(
+        'many',
+        artists: [for (var i = 0; i < 300; i++) CardRef(name: 'Artist $i')],
+      ),
+    ]);
+    final credits = await db.select(db.trackArtists).get();
+    expect(
+      {for (final c in credits) c.position: c.artistName},
+      {for (var i = 0; i < 50; i++) i: 'Artist $i'},
+    );
+  });
+
+  test(
+    'tag-only skips detection and detector failure still saves the song',
+    () async {
+      await installStreaming(rows);
+      final cards = [track('a', title: 'Bellyache')];
+      await writer.upsertCards(id, cards);
+      rules = LibraryReadRules(languageSource: LanguageSource.tagOnly);
+      await writer.upsertCards(id, cards);
+      expect(detector.calls, [
+        ['Bellyache'],
+      ]);
+      final row = await db.select(db.tracks).getSingle();
+      expect(row.language, isNull);
+      expect(row.languageDetected, 0);
+      rules = LibraryReadRules.defaults;
+      detector.fail = true;
+      expect((await writer.addToLibrary(id, cards)).added, 1);
+      expect(detector.calls, hasLength(2));
+      expect((await db.select(db.tracks).getSingle()).language, isNull);
+    },
+  );
+
+  test(
+    'library add accepts 1000 cards and preserves dates on repeated saves',
+    () async {
+      await installStreaming(rows);
+      final cards = [
+        for (var i = 0; i < 1000; i++) track('song$i', artist: 'A; B'),
+      ];
+      expect((await writer.addToLibrary(id, cards)).added, 1000);
+      expect(await db.select(db.trackArtists).get(), hasLength(2000));
+      clock = 2500;
+      expect(await writer.addToLibrary(id, [cards.last]), (
+        added: 0,
+        already: 1,
+        notRemote: 0,
+      ));
+      final last = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('song999'))).getSingle();
+      expect(last.addedAt, 1000);
+      expect(last.updatedAt, 2500);
+    },
+  );
+
+  test('library add enforces the playlist cap and rolls snapshots back if adding fails', () async {
+    await installStreaming(rows);
+    await expectLater(
+      writer.addToLibrary(id, List.filled(1001, track('a'))),
+      throwsArgumentError,
+    );
+    await db.customStatement(
+      "CREATE TRIGGER refuse_add BEFORE UPDATE OF in_library ON tracks BEGIN SELECT RAISE(ABORT, 'refuse'); END",
+    );
+    await expectLater(
+      writer.addToLibrary(id, [track('a', artist: 'New')]),
+      throwsConstraint('refuse'),
+    );
+    expect(await db.select(db.tracks).get(), isEmpty);
+    expect(await db.select(db.trackArtists).get(), isEmpty);
+  });
+
+  group('upsertCards', () {
+    test(
+      'writes aligned remote rows with no format and only supplied credits',
+      () async {
+        await installStreaming(rows);
+        final ids = await writer.upsertCards(id, [
+          track('a1', title: 'Blinding Lights', artist: 'The Weeknd'),
+          track('b2', title: 'Shape of You'),
+          track(
+            'c3',
+            title: 'Levitating',
+            duration: const Duration(seconds: 203),
+          ),
+        ]);
+        expect(ids, hasLength(3));
+        expect({for (final t in ids) t.value}, hasLength(3));
+        final first = await trackRow(ids[0].value);
+        final second = await trackRow(ids[1].value);
+        final third = await trackRow(ids[2].value);
+        expect(first['locator'], 'a1');
+        expect(second['locator'], 'b2');
+        expect(third['locator'], 'c3');
+        for (final r in [first, second, third]) {
+          expect(r['status'], 'remote');
+          expect(r['rel_path'], r['locator']);
+          expect(r['codec'], isNull);
+          expect(r['title_search'], isNotEmpty);
+        }
+        expect(first['artist'], 'The Weeknd');
+        expect(third['duration_ms'], 203000);
+        final credit = await db.select(db.trackArtists).getSingle();
+        expect(credit.trackId, ids.first.value);
+        expect(credit.artistName, 'The Weeknd');
+      },
+    );
 
     test(
       'a second write updates the title, keeps added_at and artist',
@@ -145,6 +377,55 @@ void main() {
       expect(r['album_title_key'], 'divide');
       expect(r['album_artist_key'], 'ed sheeran');
     });
+
+    test(
+      'a library track keeps the latest album across sparse cards',
+      () async {
+        await installStreaming(rows);
+        final sparse = track('a1', artist: 'Ed Sheeran');
+        await writer.addToLibrary(id, [sparse]);
+        final initial = await db.select(db.tracks).getSingle();
+        expect(initial.album, isNull);
+        expect(initial.albumSearch, isNull);
+        expect(initial.albumTitleKey, isNull);
+        expect(initial.albumArtistKey, isNull);
+        expect(await albumSummaries(db), isEmpty);
+
+        Future<void> expectAlbum(
+          String title,
+          String search,
+          String key,
+        ) async {
+          final row = await trackRow(initial.id);
+          expect(row['in_library'], 1);
+          expect(row['album'], title);
+          expect(row['album_search'], search);
+          expect(row['album_title_key'], key);
+          expect(row['album_artist_key'], 'ed sheeran');
+          final owner = await db.select(db.trackAlbumArtists).getSingle();
+          expect(owner.artistName, 'Ed Sheeran');
+          final summary = (await albumSummaries(
+            db,
+            ownedBy: 'ed sheeran',
+          )).single;
+          expect(summary.title, title);
+          expect(summary.trackCount, 1);
+        }
+
+        await writer.upsertCards(id, [
+          track('a1', album: const CardRef(name: 'Café Live')),
+        ]);
+        await expectAlbum('Café Live', 'cafe live', 'café live');
+
+        await writer.upsertCards(id, [sparse]);
+        await expectAlbum('Café Live', 'cafe live', 'café live');
+
+        await writer.upsertCards(id, [
+          track('a1', album: const CardRef(name: 'Divide')),
+        ]);
+        await expectAlbum('Divide', 'divide', 'divide');
+      },
+    );
 
     test('caps and bad cards write nothing', () async {
       await installStreaming(rows);
