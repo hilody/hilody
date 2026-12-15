@@ -30,6 +30,7 @@ void main() {
   var revision = 'first';
   var range = true;
   final failures = <String>{};
+  var artKey = 'art';
   var extracts = 0;
   var decodes = 0;
   Future<List<Track>> rows() => fixture.db.select(fixture.db.tracks).get();
@@ -68,7 +69,7 @@ void main() {
       extracts++;
       expect(sidecars, true);
       return File('${File(path).parent.path}/cover.jpg').existsSync()
-          ? 'art'
+          ? artKey
           : null;
     },
   );
@@ -79,6 +80,7 @@ void main() {
     await fixture.repo.addLibraryFolder(uid, 'a');
     cache = await Directory.systemTemp.createTemp();
     addTearDown(() => cache.delete(recursive: true));
+    artKey = 'art';
     tree = false;
     revision = 'first';
     range = true;
@@ -164,6 +166,25 @@ void main() {
       }),
     );
   });
+  test(
+    'cover replacement at the same path and deletion invalidate cached artwork',
+    () async {
+      files.addAll({'a/song.flac': '1', 'a/cover.jpg': 'old'});
+      await list();
+      await enrich().run(uid, CancelToken());
+      expect((await rows()).single.coverKey, 'art');
+      artKey = 'replacement';
+      files['a/cover.jpg'] = 'new';
+      await list();
+      await enrich().run(uid, CancelToken());
+      expect((await rows()).single.coverKey, 'replacement');
+      files.remove('a/cover.jpg');
+      await list();
+      await enrich().run(uid, CancelToken());
+      expect((await rows()).single.coverKey, isNull);
+    },
+  );
+
   test(
     'full scan preserves stored range support after a sample server error',
     () async {

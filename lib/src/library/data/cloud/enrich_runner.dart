@@ -347,7 +347,8 @@ class EnrichRunner {
     };
     final pass = ranges.covers!;
     for (final detail in details.values) {
-      if (detail.coverSrc case final path?) {
+      if (detail.coverSrc case final ref?) {
+        final path = WebDavSidecars.coverPath(ref);
         pass.index.add(RemoteEntry(locator: path, name: path.split('/').last));
       }
     }

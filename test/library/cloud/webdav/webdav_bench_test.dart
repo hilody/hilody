@@ -56,10 +56,16 @@ void main() {
                       extra: '<getcontentlength>8388608</getcontentlength>',
                     ),
                   );
+                  if (i % 20 == 0) {
+                    send(item('music/album${i ~/ 20}/cover.jpg', etag: 'c$i'));
+                    send(item('music/album${i ~/ 20}/$i.lrc', etag: 'l$i'));
+                  }
                   if (i % 512 == 0) await res.flush();
                 }
                 send('</multistatus>');
               }
+            } else if (req.uri.path.endsWith('/cover.jpg')) {
+              res.add([1, 2, 3]);
             } else {
               res.statusCode = 206;
               if (req.uri.path == '/dav/test.flac') {
@@ -84,6 +90,14 @@ void main() {
       stdout.writeln(
         'WebDAV listed=$listed xmlBytes=$xmlBytes listingMs=$listingMs',
       );
+      final details = await db
+          .customSelect(
+            'SELECT count(cover_src) AS art,count(lrc_locator) AS lyrics FROM track_details',
+          )
+          .getSingle();
+      expect(details.read<int>('art'), count);
+      expect(details.read<int>('lyrics'), 5000);
+      if (const bool.fromEnvironment('WEBDAV_LIST_ONLY')) return;
       clock.reset();
       final enriched =
           await EnrichRunner.webDav(

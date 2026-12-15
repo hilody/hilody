@@ -44,8 +44,9 @@ Future<ScanCapabilities> measureDav(
   } on SourceError catch (e) {
     if (fallback != null &&
         (e.kind == SourceErrorKind.timeout ||
-            e.statusCode != null && e.statusCode! ~/ 100 == 5))
+            e.statusCode != null && e.statusCode! ~/ 100 == 5)) {
       return fallback;
+    }
     rethrow;
   }
 }

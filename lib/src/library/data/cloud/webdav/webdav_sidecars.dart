@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../../../../database/database.dart';
@@ -25,45 +28,75 @@ final class WebDavSidecars {
   }
 
   Future<void> persist(AppDatabase db, int sourceId, Set<String> listed) async {
-    if (listed.isEmpty) return;
-    final rows = await db
-        .customSelect(
-          'SELECT t.id,t.locator,d.lrc_locator,d.lrc_revision,d.cover_src '
-          'FROM tracks t LEFT JOIN track_details d ON d.track_id=t.id '
-          "WHERE t.source_id=? AND t.status='present'",
-          variables: [Variable(sourceId)],
-        )
-        .get();
-    for (final row in rows) {
-      final path = row.read<String>('locator');
-      if (!listed.contains(path)) continue;
-      final lyric = _files[davDirectory(path)]?['${_stem(path)}.lrc'];
-      final revision = lyric == null ? null : remoteRevision(lyric);
-      final art = cover(path, 32 * 1024 * 1024)?.locator;
-      final changed = art != row.readNullable<String>('cover_src');
-      if (!changed &&
-          lyric?.locator == row.readNullable<String>('lrc_locator') &&
-          revision == row.readNullable<String>('lrc_revision')) {
-        continue;
+    // Four parameters per upsert row, below SQLite's legacy 999 limit.
+    for (final paths in listed.slices(200)) {
+      final rows = await db
+          .customSelect(
+            'SELECT t.id,t.locator,d.lrc_locator,d.lrc_revision,d.cover_src '
+            'FROM tracks t LEFT JOIN track_details d ON d.track_id=t.id '
+            "WHERE t.source_id=? AND t.status='present' AND t.locator IN (${List.filled(paths.length, '?').join(',')})",
+            variables: [
+              Variable(sourceId),
+              for (final path in paths) Variable(path),
+            ],
+          )
+          .get();
+      final changes = <Variable>[];
+      final reset = <int>[];
+      for (final row in rows) {
+        final path = row.read<String>('locator');
+        final lyric = _files[davDirectory(path)]?['${_stem(path)}.lrc'];
+        final revision = lyric == null ? null : remoteRevision(lyric);
+        final image = cover(path, 32 * 1024 * 1024);
+        final art = image == null
+            ? null
+            : jsonEncode([image.locator, remoteRevision(image)]);
+        final changed = art != row.readNullable<String>('cover_src');
+        if (!changed &&
+            lyric?.locator == row.readNullable<String>('lrc_locator') &&
+            revision == row.readNullable<String>('lrc_revision')) {
+          continue;
+        }
+        final id = row.read<int>('id');
+        changes.addAll([
+          Variable(id),
+          Variable<String>(lyric?.locator),
+          Variable<String>(revision),
+          Variable<String>(art),
+        ]);
+        if (changed) reset.add(id);
       }
-      final id = row.read<int>('id');
-      await upsertTrackDetails(
-        db,
-        TrackDetailsCompanion(
-          trackId: Value(id),
-          lrcLocator: Value(lyric?.locator),
-          lrcRevision: Value(revision),
-          coverSrc: Value(art),
-        ),
+      if (changes.isEmpty) continue;
+      final values = List.filled(changes.length ~/ 4, '(?,?,?,?)').join(',');
+      await db.customUpdate(
+        'INSERT INTO track_details(track_id,lrc_locator,lrc_revision,cover_src) VALUES $values '
+        'ON CONFLICT(track_id) DO UPDATE SET lrc_locator=excluded.lrc_locator,'
+        'lrc_revision=excluded.lrc_revision,cover_src=excluded.cover_src',
+        variables: changes,
+        updates: {db.trackDetails},
       );
-      if (changed) {
-        await db.customUpdate(
-          'UPDATE tracks SET cover_scan_version=0 WHERE id=?',
-          variables: [Variable(id)],
-          updates: {db.tracks},
+      if (reset.isNotEmpty) {
+        await (db.update(db.tracks)..where((t) => t.id.isIn(reset))).write(
+          const TracksCompanion(
+            coverScanVersion: Value(0),
+            coverKey: Value(null),
+          ),
         );
       }
     }
+  }
+
+  // Older rows store just the relative path. A JSON pair also identifies
+  // replacements that keep the same filename.
+  static String coverPath(String source) {
+    if (source.startsWith('["')) {
+      try {
+        if (jsonDecode(source) case [final String path, _]) return path;
+      } on FormatException {
+        // A legacy locator may itself start with a bracket.
+      }
+    }
+    return source;
   }
 
   String? lyrics(String locator) =>
