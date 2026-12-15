@@ -5,26 +5,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/remote_covers.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../state/custom_cover_providers.dart';
 import '../../state/shown_cover_provider.dart';
 
+TrackArt _automaticArt(String? key, RemoteCoverRef? remote, String seed) =>
+    key == null && remote != null
+    ? TrackArt.remote(remote, seed: seed)
+    : TrackArt.local(coverKey: key, seed: seed);
+
 /// Cover of an album (decorative: the title next to it names the item), in every place the app draws one (tile, grid card,
 /// page header). The one place that decides which picture an album shows:
-/// the cover the user chose, else the cover of its tracks ([coverKey]), else a
+/// the cover the user chose, else the cover of its tracks ([coverKey] or [remoteCover]), else a
 /// placeholder coloured from [itemKey] (the encoded `AlbumKey`).
 class AlbumCover extends StatelessWidget {
   const AlbumCover({
     super.key,
     required this.itemKey,
     required this.coverKey,
+    this.remoteCover,
     required this.dimension,
     this.radius,
   });
 
   final String itemKey;
   final String? coverKey;
+  final RemoteCoverRef? remoteCover;
   final double dimension;
   final BorderRadius? radius;
 
@@ -37,7 +45,7 @@ class AlbumCover extends StatelessWidget {
       dimension: dimension,
       radius: radius,
       automatic: TrackCover(
-        art: TrackArt.local(coverKey: coverKey, seed: itemKey),
+        art: _automaticArt(coverKey, remoteCover, itemKey),
         size: CoverSize.thumb,
         dimension: dimension,
         radius: radius,
@@ -56,12 +64,14 @@ class ArtistCover extends StatelessWidget {
     required this.itemKey,
     required this.name,
     required this.coverKey,
+    this.remoteCover,
     required this.dimension,
   });
 
   final String itemKey;
   final String name;
   final String? coverKey;
+  final RemoteCoverRef? remoteCover;
   final double dimension;
 
   @override
@@ -73,7 +83,7 @@ class ArtistCover extends StatelessWidget {
       dimension: dimension,
       circle: true,
       automatic: TrackCover(
-        art: TrackArt.local(coverKey: coverKey, seed: name),
+        art: _automaticArt(coverKey, remoteCover, name),
         size: CoverSize.thumb,
         dimension: dimension,
         circle: true,

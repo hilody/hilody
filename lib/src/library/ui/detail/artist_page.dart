@@ -70,6 +70,12 @@ class ArtistPage extends ConsumerWidget {
     final photo =
         detail?.coverKey ??
         albums.allOwn.map((a) => a.coverKey).whereType<String>().firstOrNull;
+    final remotePhoto =
+        detail == null &&
+            photo == null &&
+            albums.allOwn.any((a) => a.remoteCover != null)
+        ? ref.watch(albumArtistPhotoProvider(key)).value
+        : detail?.remoteCover;
     final tint = watchDetailTint(ref, (
       kind: CustomCoverKind.artist,
       itemKey: artistId,
@@ -99,6 +105,7 @@ class ArtistPage extends ConsumerWidget {
             itemKey: artistId,
             name: title,
             coverKey: photo,
+            remoteCover: remotePhoto,
             dimension: side,
           ),
           title: title,
