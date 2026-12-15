@@ -453,7 +453,9 @@ void main() {
           '$name first ${first.length}, repeat ${calls.length}, writes ${writes.length}',
         );
         expect(writes, isEmpty);
-        if (name == 'nextcloud' || name == 'rclone') {
+        // rclone has no folder file id, so it has no tree change signal and
+        // relists; only the written rows must stay at zero there.
+        if (name == 'nextcloud') {
           expect(calls.length, lessThan(first.length));
           expect(
             calls.where(
@@ -477,6 +479,14 @@ void main() {
           final original = rows.singleWhere((t) => t.id == id);
           final hearts = await f.favorites.watchIds().first;
           expect(moved.status, 'present');
+          if (name == 'nginx') {
+            // nginx lists no etag or file id, so a move cannot be matched
+            // (accepted limit): the saved row stays, missing and still saved.
+            expect(original.status, 'missing');
+            expect(hearts.map((v) => v.value), contains(id));
+            expect(moved.id, isNot(id));
+            return;
+          }
           expect(
             moved.id,
             id,
