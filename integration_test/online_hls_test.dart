@@ -9,11 +9,12 @@ import 'support/online_hls_live.dart';
 
 /// HLS playback through the flattening proxy on the real engine (libmpv).
 ///
-/// `hermetic`: fake SoundCloud-shaped streams from an https fixture (hosts
-/// `*.example.test`): open and pins, a seek, far seeks on a 371-segment mix,
-/// gapless, crafted segments, an expiring link, log hygiene. Linux only until the fixture is
-/// tried on the phone: the https fixture and the pinned client run in the app
-/// process, which is untested on Android.
+/// `hermetic`: fake SoundCloud-shaped and Niconico-shaped streams from an https
+/// fixture (hosts `*.example.test`): open and pins, a seek, far seeks on a
+/// 371-segment mix, gapless, crafted segments, an expiring link, AES-128
+/// encrypted streams (derived IV, explicit IV, wrong key), log hygiene. Linux
+/// only until the fixture is tried on the phone: the https fixture and the
+/// pinned client run in the app process, which is untested on Android.
 ///
 /// `live`: the real SoundCloud plugin from the served plugins clone
 /// (`python3 -m http.server 8765` in `kanaru-plugins`); needs `LIVE=1` (Linux)

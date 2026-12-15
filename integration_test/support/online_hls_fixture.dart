@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import '../../test/online/proxy/hls/support/fmp4_builder.dart';
 import '../../test/online/proxy/hls/support/hls_fixtures.dart' show mediaText;
+import '../../test/online/proxy/hls/support/hls_upstream.dart'
+    show encryptAes128Cbc;
 import '../../test/online/proxy/support/proxy_cert.dart';
 
 /// One clock for the origin's request log and the proxy's log lines, so a
@@ -26,8 +28,9 @@ Duration hlsLength(int segments) => Duration(
   microseconds: (segments * hlsSegmentTicks * 1000000 / 44100).round(),
 );
 
-/// One upstream request: the path and when it arrived on [hlsClock].
-typedef OriginHit = ({String path, int atUs});
+/// One upstream request: path, arrival time on [hlsClock], `Host` header, and
+/// whether a `Cookie` header was sent.
+typedef OriginHit = ({String path, int atUs, String host, bool hasCookie});
 
 /// Segment 0 built once, and where its `tfdt` value sits. Building a segment
 /// takes 55-80 ms of the one isolate the app, the proxy, the test and this
@@ -75,6 +78,10 @@ class HlsOrigin {
   /// Paths that answer `403` (a signed link that went stale).
   final forbidden = <String>{};
 
+  /// Paths that answer `403` unless the request `cookie` header contains the
+  /// required value.
+  final requireCookie = <String, String>{};
+
   /// Paths whose answer waits this long before it starts.
   final delays = <String, Duration>{};
   final hits = <OriginHit>[];
@@ -98,12 +105,22 @@ class HlsOrigin {
 
   Future<void> _serve(HttpRequest request) async {
     final path = request.uri.path;
-    hits.add((path: path, atUs: hlsClock.elapsedMicroseconds));
+    final host = request.headers.host ?? request.headers.value('host') ?? '';
+    final cookie = request.headers.value('cookie');
+    hits.add((
+      path: path,
+      atUs: hlsClock.elapsedMicroseconds,
+      host: host,
+      hasCookie: cookie != null && cookie.isNotEmpty,
+    ));
     final response = request.response..persistentConnection = false;
     final wait = delays[path];
     if (wait != null) await Future<void>.delayed(wait);
     final build = routes[path];
-    if (forbidden.contains(path)) {
+    final neededCookie = requireCookie[path];
+    if (forbidden.contains(path) ||
+        (neededCookie != null &&
+            (cookie == null || !cookie.contains(neededCookie)))) {
       response.statusCode = 403;
       return response.close();
     }
@@ -136,6 +153,66 @@ class HlsOrigin {
     routes['/$id/init.mp4'] = () => init;
     for (var k = 0; k < segments; k++) {
       routes['/$id/seg/$k.m4s'] = () => segment?.call(k) ?? hlsSegment(k);
+    }
+  }
+
+  /// Registers an AES-128 encrypted track [id]: playlist and key on
+  /// `stream.example.test` (requiring `domand_bid=test`), init and encrypted
+  /// segments on `cdn.example.test`. Uses media sequence 1 so segment 0's
+  /// derived IV is non-zero (`0x00...01`). Segments are encrypted lazily once
+  /// and cached. [servedKey] overrides the key route bytes (wrong-key test).
+  void addEncryptedTrack(
+    String id,
+    int segments, {
+    required Uint8List key,
+    Uint8List? explicitIv,
+    Uint8List? servedKey,
+  }) {
+    const mediaSequence = 1;
+    const cookie = 'domand_bid=test';
+    Uint8List ivFor(int k) {
+      if (explicitIv != null) return explicitIv;
+      final iv = Uint8List(16);
+      var n = mediaSequence + k;
+      for (var i = 15; i >= 8 && n > 0; i--) {
+        iv[i] = n & 0xFF;
+        n >>= 8;
+      }
+      return iv;
+    }
+
+    final ivAttr = explicitIv == null
+        ? ''
+        : ',IV=0x${explicitIv.map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
+    final seconds = hlsSegmentSeconds.toStringAsFixed(6);
+    final media = StringBuffer('#EXTM3U\n#EXT-X-VERSION:6\n')
+      ..write('#EXT-X-TARGETDURATION:60\n#EXT-X-PLAYLIST-TYPE:VOD\n')
+      ..write('#EXT-X-MEDIA-SEQUENCE:$mediaSequence\n')
+      ..write('#EXT-X-MAP:URI="https://cdn.example.test/$id/init.mp4"\n')
+      ..write(
+        '#EXT-X-KEY:METHOD=AES-128,'
+        'URI="https://stream.example.test/$id/key"$ivAttr\n',
+      );
+    for (var k = 0; k < segments; k++) {
+      media.write(
+        '#EXTINF:$seconds,\nhttps://cdn.example.test/$id/seg/$k.m4s\n',
+      );
+    }
+    media.write('#EXT-X-ENDLIST\n');
+    final playlist = Uint8List.fromList(utf8.encode(media.toString()));
+    final keyBytes = Uint8List.fromList(servedKey ?? key);
+    final init = buildInit();
+    final cache = <int, Uint8List>{};
+    routes['/$id/media.m3u8'] = () => playlist;
+    routes['/$id/key'] = () => keyBytes;
+    routes['/$id/init.mp4'] = () => init;
+    requireCookie['/$id/media.m3u8'] = cookie;
+    requireCookie['/$id/key'] = cookie;
+    for (var k = 0; k < segments; k++) {
+      routes['/$id/seg/$k.m4s'] = () => cache.putIfAbsent(
+        k,
+        () => encryptAes128Cbc(key, ivFor(k), hlsSegment(k)),
+      );
     }
   }
 

@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 
 import '../../test/online/proxy/hls/support/fmp4_builder.dart';
 import '../../test/online/proxy/hls/support/hls_fixtures.dart' show mediaText;
+import 'online_hls_aes_steps.dart';
 import 'online_hls_early_steps.dart';
 import 'online_hls_expiry_steps.dart';
 import 'online_hls_far_seek.dart';
@@ -57,6 +58,7 @@ Future<void> hlsHermetic(WidgetTester tester) async {
             )
           : hlsSegment(k),
     );
+  registerEncryptedTracks(origin);
   final h = await HlsHarness.start(tester, origin: origin);
   final probe = PlayProbe(h);
   final install = await h.installFakePlugin('hls');
@@ -70,6 +72,9 @@ Future<void> hlsHermetic(WidgetTester tester) async {
     'var': (title: 'Bad Habits', length: _short),
     'bad5': (title: 'Starboy', length: _short),
     'poly': (title: 'Watermelon Sugar', length: _short),
+    'enc': (title: 'Encrypted Derived', length: _short),
+    'encx': (title: 'Encrypted Explicit', length: _short),
+    'encbad': (title: 'Encrypted Wrong Key', length: _short),
   });
   final commands = h.c.read(playbackCommandsProvider);
   const songs = PlayContext(PlayContextKind.songs);
@@ -195,7 +200,10 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   await linkExpires(h, probe, origin, ids, play);
   await layoutChanges(h, probe, origin, ids, play);
 
+  // ---- 8. AES-128 encrypted streams ----
+  await encryptedStreams(h, probe, origin, ids, play);
+
   // ---- 6. log hygiene ----
   await probe.controller.pause();
-  checkLogHygiene(h);
+  checkLogHygiene(h, secretKeys: aesTestKeys);
 }

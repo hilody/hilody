@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
@@ -99,16 +102,38 @@ Future<void> seekBeforeLoad(
   );
 }
 
-/// Step 6: no URL, host, proxy token or "Edit lists" line in the app log; the
-/// proxy's 503 count is printed.
-void checkLogHygiene(HlsHarness h) {
+/// Step 6: no URL, host, proxy token, test key (hex or base64) or "Edit lists"
+/// line in the app log; the proxy's 503 count is printed.
+void checkLogHygiene(HlsHarness h, {List<Uint8List> secretKeys = const []}) {
+  final hexKeys = [
+    for (final key in secretKeys)
+      key.map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
+  ];
+  final b64Keys = [for (final key in secretKeys) base64Encode(key)];
+  bool leaksKey(String line) {
+    final lower = line.toLowerCase();
+    return hexKeys.any(lower.contains) || b64Keys.any(line.contains);
+  }
+
+  String scrub(String line) {
+    var out = line.replaceAll(h.token, '<token>');
+    for (final hex in hexKeys) {
+      out = out.replaceAll(RegExp(hex, caseSensitive: false), '<key>');
+    }
+    for (final b64 in b64Keys) {
+      out = out.replaceAll(b64, '<key>');
+    }
+    return out;
+  }
+
   final bad = [
     for (final line in h.logs)
       if (line.contains('https://') ||
           line.contains('example.test') ||
           line.contains(h.token) ||
-          line.contains('Edit lists'))
-        line.replaceAll(h.token, '<token>'),
+          line.contains('Edit lists') ||
+          leaksKey(line))
+        scrub(line),
   ];
   for (final line in bad.take(20)) {
     h.note('step 6 offending line: $line');
@@ -116,7 +141,7 @@ void checkLogHygiene(HlsHarness h) {
   final refused = h.logs.where((l) => l.contains(' 503')).length;
   h.note(
     'step 6: ${h.logs.length} log lines, ${bad.length} with a URL, host, '
-    'token or "Edit lists"; 503 lines: $refused',
+    'token, key or "Edit lists"; 503 lines: $refused',
   );
   expect(bad, isEmpty);
 }
