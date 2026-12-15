@@ -99,6 +99,9 @@ class ArtistPage extends ConsumerWidget {
             itemKey: artistId,
             name: title,
             coverKey: photo,
+            remoteCover:
+                detail?.remoteCover ??
+                albums.own.map((a) => a.remoteCover).nonNulls.firstOrNull,
             dimension: side,
           ),
           title: title,

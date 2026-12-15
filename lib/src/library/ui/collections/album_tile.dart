@@ -123,6 +123,7 @@ class AlbumTile extends ConsumerWidget {
         leading: AlbumCover(
           itemKey: album.key,
           coverKey: album.coverKey,
+          remoteCover: album.remoteCover,
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
         ),
@@ -260,6 +261,7 @@ class AlbumCard extends StatelessWidget {
         coverBuilder: (context, side) => AlbumCover(
           itemKey: album.key,
           coverKey: album.coverKey,
+          remoteCover: album.remoteCover,
           dimension: side,
           radius: KGridCard.filledCoverRadius,
         ),

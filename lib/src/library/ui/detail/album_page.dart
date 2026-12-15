@@ -75,6 +75,7 @@ class AlbumPage extends ConsumerWidget {
             coverBuilder: (context, side, radius) => AlbumCover(
               itemKey: albumId,
               coverKey: album.coverKey,
+              remoteCover: album.remoteCover,
               dimension: side,
               radius: radius,
             ),
