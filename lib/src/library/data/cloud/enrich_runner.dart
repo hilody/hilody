@@ -161,8 +161,10 @@ class EnrichRunner {
           } catch (e, st) {
             // A file ACL failure says nothing about account access.
             if (e is SourceError &&
-                e.kind != SourceErrorKind.rateLimited &&
-                e.kind != SourceErrorKind.cancelled) {
+                (e.kind == SourceErrorKind.notFound ||
+                    e.kind == SourceErrorKind.protocol ||
+                    (e.kind == SourceErrorKind.authFailed &&
+                        e.statusCode == 403))) {
               if (track.id > position._lastFailure) {
                 position._lastFailure = track.id;
               }

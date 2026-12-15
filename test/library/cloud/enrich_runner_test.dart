@@ -83,12 +83,28 @@ void main() {
       },
     );
   }
-  for (final kind in [SourceErrorKind.cancelled, SourceErrorKind.rateLimited]) {
+  for (final kind in [
+    SourceErrorKind.cancelled,
+    SourceErrorKind.rateLimited,
+    SourceErrorKind.offline,
+    SourceErrorKind.timeout,
+    SourceErrorKind.unreachable,
+  ]) {
     test('a file request stops the pass on $kind', () async {
       final error = SourceError(kind);
-      final runner = EnrichRunner(f.db, (_, _) async => throw error);
+      f.files['']!.add(const RemoteEntry(locator: 'next.mp3', name: 'next'));
+      await ListingRunner(f.db, f).run(uid, CancelToken());
+      var calls = 0;
+      final runner = EnrichRunner(f.db, (_, _) async {
+        calls++;
+        throw error;
+      });
       final cancel = CancelToken();
-      await expectLater(runner.run(uid, cancel), throwsA(same(error)));
+      await expectLater(
+        runner.run(uid, cancel, workers: 1),
+        throwsA(same(error)),
+      );
+      expect(calls, 1);
       expect(cancel.isCancelled, isTrue);
     });
   }

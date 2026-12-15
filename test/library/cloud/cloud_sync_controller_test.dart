@@ -189,12 +189,12 @@ void main() {
     var denied = 0;
     final started = Completer<void>();
     reader = (t, c) async {
+      if (read > 4) throw StateError("Unexpected read after denial");
       if (read == 4) started.complete();
       if (t.locator == 'song0') {
         await started.future;
         denied++;
-        sync.reportError(uid, SourceError.fromStatus(401));
-        return TagRead(path: t.locator);
+        throw SourceError.fromStatus(401);
       }
       final stopped = Completer<void>();
       c.listen(stopped.complete);
