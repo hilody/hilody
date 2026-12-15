@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:drift/drift.dart';
 
@@ -67,6 +68,15 @@ class ListingRunner {
     if (requested.isEmpty) return 0;
     final cursor = readCursor(account.mount.scanCursor, live);
     final state = ScanStateReaderImpl(db, id);
+    final held = <String, int>{};
+    if (cursor != null) {
+      final raw = jsonDecode(account.mount.scanCursor!) as Map<String, dynamic>;
+      if (raw['held'] case final Map<String, dynamic> moves) {
+        for (final entry in moves.entries) {
+          if (entry.value case final int id) held[entry.key] = id;
+        }
+      }
+    }
     final checkpoints = {...?cursor?.folders};
     final previous = <String, _Stored>{};
     final seen = <String>{};
@@ -94,6 +104,7 @@ class ListingRunner {
           scanCursor: Value(
             jsonEncode({
               ...value.toJson(),
+              if (held.isNotEmpty) 'held': held,
               if (!finished) 'partial': requested.toList(),
             }),
           ),
@@ -216,6 +227,8 @@ class ListingRunner {
     await db.transaction(() async {
       final now = DateTime.now().millisecondsSinceEpoch;
       final ready = <RemoteEntry>[];
+      final previousHolds = Map.of(held);
+      held.removeWhere((path, _) => active.any((key) => inListing(key, path)));
       final dropped = <String>{};
       for (final entry in deferred) {
         final path = entry.locator;
@@ -230,6 +243,16 @@ class ListingRunner {
         // A delta cannot prove the original disappeared. Revisit both
         // folders fully before inserting a row that could steal its path.
         if (!complete.contains(old.key)) {
+          if (previousHolds[path] == old.id) {
+            developer.log(
+              'Move unconfirmed after two scans. Inserting a new track.',
+              name: 'ListingRunner',
+              level: 800,
+            );
+            ready.add(entry);
+            continue;
+          }
+          held[path] = old.id;
           dropped.add(old.key);
           dropped.addAll(active.where((key) => inListing(key, path)));
           continue;

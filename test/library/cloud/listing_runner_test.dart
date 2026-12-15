@@ -229,6 +229,36 @@ void main() {
     },
   );
   test(
+    'second incomplete move pass inserts the new file and ends the hold',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      f.files['a'] = [];
+      f.files['b'] = [
+        const RemoteEntry(locator: 'b/new.mp3', name: 'new', fileId: '1'),
+      ];
+      final provider = FakeScanProvider(
+        files: f.files,
+        incomplete: {'a'},
+        probes: f.probes,
+      );
+      expect(
+        await ListingRunner(f.db, provider).run(uid, CancelToken(), full: true),
+        0,
+      );
+      expect((await tracks()).single.locator, song.locator);
+      expect(await ListingRunner(f.db, provider).run(uid, CancelToken()), 1);
+      expect(
+        {for (final t in await tracks()) t.locator: t.status},
+        {song.locator: 'present', 'b/new.mp3': 'present'},
+      );
+      expect(await ListingRunner(f.db, provider).run(uid, CancelToken()), 0);
+    },
+  );
+  test(
     'incremental move defers both checkpoints and preserves saved identity',
     () async {
       for (final key in ['a', 'b']) {
