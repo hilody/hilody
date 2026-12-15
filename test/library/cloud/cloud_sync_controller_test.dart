@@ -114,6 +114,24 @@ void main() {
       await pumpEventQueue();
     },
   );
+  test(
+    'saved remote work runs without listing after the last root is removed',
+    () async {
+      await setup(Fixture());
+      await f.repo.addLibraryFolder(uid, '');
+      await sync.trigger(uid);
+      await f.db.customStatement(
+        "UPDATE tracks SET in_library=1,tags_version=0 WHERE locator='song0'",
+      );
+      await f.repo.removeLibraryFolder(uid, '');
+      read = 0;
+      final checks = f.checks;
+      await sync.trigger(uid);
+      expect(read, 1);
+      expect(f.checks, checks);
+      expect(sync.status(uid).pending, 0);
+    },
+  );
   test('scheduled errors leave other accounts running', () async {
     await setup(Fixture());
     await f.repo.addLibraryFolder(uid, '');

@@ -1,3 +1,5 @@
+import '../data/webdav/webdav_client.dart';
+import '../data/webdav/webdav_provider.dart';
 import '../data/net/source_http_client.dart';
 import '../domain/cloud/storage_provider.dart';
 import '../domain/net/source_address.dart';
@@ -15,5 +17,7 @@ StorageProvider createWebDavProvider({
   if ((password == null) == (storedAuth == null)) {
     throw ArgumentError('Supply exactly one of password or storedAuth');
   }
-  throw UnimplementedError('webdav adapter unavailable');
+  final secret = password ?? storedAuth?['password'];
+  if (secret is! String) throw ArgumentError('Invalid WebDAV credentials');
+  return WebDavProvider(WebDavClient(client, address, username, secret));
 }

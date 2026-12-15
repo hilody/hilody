@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
@@ -7,16 +8,27 @@ import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
+import '../../../storage/data/webdav/webdav_provider.dart';
+import '../../../storage/domain/cloud/remote_entry.dart';
+import '../../../storage/domain/cloud/scan_scope.dart';
 import '../../../storage/domain/cloud/source_error.dart';
 import '../../../storage/domain/cloud/storage_provider.dart';
 import '../../../storage/domain/net/source_priority.dart';
 import '../../domain/cloud/cloud_versions.dart';
+import '../../domain/cloud/paged_listing.dart';
+import '../../domain/scan/lrc_match.dart';
+import '../../domain/scan/native_failure.dart';
 import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/tag_read.dart';
+import '../scan/native_cover_maker.dart';
+import '../scan/native_tag_reader.dart';
 import '../scan/scan_writer.dart';
 import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_cover_redo.dart';
+import 'range_tags/folder_cover_pass.dart';
+import 'range_tags/range_tag_reader.dart';
+import 'webdav/webdav_sidecars.dart';
 
 typedef ReadCloudTags = Future<TagRead> Function(
   Track track,
@@ -63,7 +75,7 @@ ReadCloudTags rangeTagReader(
   }
 };
 
-/// Single selection point for adding saved remote references later.
+/// Saved remote references need tags even after their folder is removed.
 Future<List<Track>> pendingTracks(
   AppDatabase db,
   int id, {
@@ -71,21 +83,26 @@ Future<List<Track>> pendingTracks(
   int limit = 128,
   int? through,
   bool covers = true,
+  bool includePresent = true,
 }) async {
   final predicate = db.tracks.tagsVersion.isSmallerThanValue(cloudTagsVersion);
   return (db.select(db.tracks)
         ..where(
           (t) =>
               t.sourceId.equals(id) &
-              t.status.equals('present') &
               t.id.isBiggerThanValue(after) &
               (through == null
                   ? const Constant(true)
                   : t.id.isSmallerOrEqualValue(through)) &
-              (covers
-                  ? predicate |
-                        t.coverScanVersion.isSmallerThanValue(cloudCoverVersion)
-                  : predicate),
+              ((t.status.equals('remote') & t.inLibrary.equals(1) & predicate) |
+                  (Constant(includePresent) &
+                      t.status.equals('present') &
+                      (covers
+                          ? predicate |
+                                t.coverScanVersion.isSmallerThanValue(
+                                  cloudCoverVersion,
+                                )
+                          : predicate))),
         )
         ..orderBy([(t) => OrderingTerm.asc(t.id)])
         ..limit(limit))
@@ -98,9 +115,34 @@ class EnrichRetry {
 }
 
 class EnrichRunner {
-  EnrichRunner(this.db, this.read, {this.covers});
+  EnrichRunner(this.db, ReadCloudTags reader, {this.covers})
+    : read = reader,
+      dav = null;
+
+  EnrichRunner.webDav(
+    this.db,
+    WebDavProvider provider,
+    Directory cache, {
+    DecodeTags<TagRead>? decode,
+    ExtractFolderCover? extract,
+  }) : read = null,
+       covers = null,
+       dav = (
+         provider: provider,
+         cache: cache,
+         decode: decode,
+         extract: extract,
+       );
+
+  final ({
+    WebDavProvider provider,
+    Directory cache,
+    DecodeTags<TagRead>? decode,
+    ExtractFolderCover? extract,
+  })?
+  dav;
   final AppDatabase db;
-  final ReadCloudTags read;
+  final ReadCloudTags? read;
   final CloudCoverRedo? covers;
   final _retry = EnrichRetry();
 
@@ -111,11 +153,52 @@ class EnrichRunner {
     EnrichRetry? retry,
     void Function(int done)? progress,
   }) async {
-    final source = (await CloudAccountsQuery(db).live(uid)).source;
+    final account = await CloudAccountsQuery(db).live(uid);
+    final source = account.source;
     if (source.kind != SourceKind.webdav) {
       throw StateError('Cannot enrich this source');
     }
-    if ((await liveRemoteLibraryFolders(db, source.id)).isEmpty) return 0;
+    final folders = await liveRemoteLibraryFolders(db, source.id);
+    final includePresent = folders.isNotEmpty;
+    RangeTagReader<TagRead>? ranges;
+    if (dav case final config?) {
+      final roots = LibraryFolders(folders.map((f) => f.folderKey));
+      final stored = readCursor(account.mount.scanCursor, roots)?.caps;
+      if (!(await config.provider.capabilities(
+        cancel,
+        stored: stored,
+      )).rangeReads) {
+        return 0;
+      }
+      final index = WebDavSidecars();
+      final covers = FolderCoverPass(
+        index,
+        config.extract ??
+            (path, {required sidecars}) async {
+              final results = await const RustCoverMaker().extract(
+                cacheDir: config.cache.path,
+                items: [(trackId: 0, path: path)],
+                sidecars: sidecars,
+              );
+              final result = results.single;
+              if (result.cacheFailure || result.error?.transient == true) {
+                throw const SourceError(SourceErrorKind.protocol);
+              }
+              return result.key;
+            },
+      );
+      ranges = RangeTagReader(
+        config.provider,
+        config.cache,
+        uid,
+        config.decode ??
+            (paths) async {
+              final decoded = await const RustTagReader().read(paths);
+              return {for (final item in decoded) item.path: item};
+            },
+        covers: covers,
+      );
+    }
     final position = retry ?? _retry;
     final start = position._lastFailure;
     position._lastFailure = 0;
@@ -127,7 +210,9 @@ class EnrichRunner {
         source.id,
         after: after,
         through: through,
-        covers: covers != null,
+        includePresent: includePresent,
+        covers: covers != null || ranges != null,
+        limit: ranges == null ? 128 : writeBatchRows,
       );
       if (page.isEmpty) {
         if (through != null || start == 0) break;
@@ -136,6 +221,23 @@ class EnrichRunner {
         continue;
       }
       after = page.last.id;
+      if (ranges != null) {
+        try {
+          final count = await _rangePage(
+            source,
+            page,
+            ranges,
+            cancel,
+            position,
+          );
+          done += count;
+          if (count > 0) progress?.call(done);
+        } catch (_) {
+          cancel.cancel();
+          rethrow;
+        }
+        continue;
+      }
       var next = 0;
       Object? failure;
       StackTrace? trace;
@@ -144,7 +246,7 @@ class EnrichRunner {
           final track = page[next++];
           try {
             if (track.tagsVersion < cloudTagsVersion) {
-              final tags = await read(track, cancel);
+              final tags = await read!(track, cancel);
               if (cancel.isCancelled || tags.error?.transient == true) {
                 continue;
               }
@@ -160,11 +262,7 @@ class EnrichRunner {
             }
           } catch (e, st) {
             // A file ACL failure says nothing about account access.
-            if (e is SourceError &&
-                (e.kind == SourceErrorKind.notFound ||
-                    e.kind == SourceErrorKind.protocol ||
-                    (e.kind == SourceErrorKind.authFailed &&
-                        e.statusCode == 403))) {
+            if (e is SourceError && fileScoped(e)) {
               if (track.id > position._lastFailure) {
                 position._lastFailure = track.id;
               }
@@ -194,32 +292,156 @@ class EnrichRunner {
     )..where((t) => t.id.equals(track.id))).getSingleOrNull();
     if (cancel.isCancelled ||
         current == null ||
-        current.status != 'present' ||
+        current.status != track.status ||
+        (current.status == 'remote' && current.inLibrary != 1) ||
         current.locator != track.locator ||
         current.revision != track.revision) {
       return false;
     }
-    final built = buildSnapshotRow(
-      sourceId: source.id,
-      sourceUid: source.uid,
-      locator: track.locator,
-      relPath: track.relPath,
-      mtimeMs: track.mtimeMs,
-      sizeBytes: track.sizeBytes,
-      revision: track.revision,
-      read: tags,
-      now: DateTime.now().millisecondsSinceEpoch,
-      stored: StoredTrackRow(
-        id: track.id,
-        locator: track.locator,
-        status: track.status,
-        revision: track.revision,
-        hasDetails: true,
-      ),
-    );
+    final built = _build(source, track, tags, hasDetails: true);
     final out = await writeBatch(db, source.id, [
       SnapshotWrite(built),
-    ], statusPolicy: SnapshotStatusPolicy.scanInScope);
+    ], statusPolicy: SnapshotStatusPolicy.remoteRef);
     return !out.sourceGone;
   });
+
+  BuiltTrack _build(
+    Source source,
+    Track track,
+    TagRead tags, {
+    required bool hasDetails,
+    LrcMatch? lrc,
+  }) => buildSnapshotRow(
+    lrc: lrc,
+    sourceId: source.id,
+    sourceUid: source.uid,
+    locator: track.locator,
+    relPath: track.relPath,
+    mtimeMs: track.mtimeMs,
+    sizeBytes: track.sizeBytes,
+    revision: track.revision,
+    read: tags,
+    now: DateTime.now().millisecondsSinceEpoch,
+    stored: StoredTrackRow(
+      id: track.id,
+      locator: track.locator,
+      status: track.status,
+      revision: track.revision,
+      hasDetails: hasDetails,
+    ),
+  );
+
+  Future<int> _rangePage(
+    Source source,
+    List<Track> page,
+    RangeTagReader<TagRead> ranges,
+    CancelToken cancel,
+    EnrichRetry retry,
+  ) async {
+    final ids = page.map((t) => t.id).toList();
+    final details = {
+      for (final d in await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.isIn(ids))).get())
+        d.trackId: d,
+    };
+    final pass = ranges.covers!;
+    for (final detail in details.values) {
+      if (detail.coverSrc case final ref?) {
+        final path = WebDavSidecars.coverPath(ref);
+        pass.index.add(RemoteEntry(locator: path, name: path.split('/').last));
+      }
+    }
+    final result = await ranges.read(
+      [
+        for (final t in page)
+          RemoteEntry(
+            locator: t.locator,
+            name: t.locator.split('/').last,
+            size: t.sizeBytes,
+          ),
+      ],
+      cancel: cancel,
+      isolateSingleFailure: true,
+    );
+    return db.transaction(() async {
+      final current = {
+        for (final t in await (db.select(
+          db.tracks,
+        )..where((t) => t.id.isIn(ids))).get())
+          t.id: t,
+      };
+      final writes = <WriteItem>[];
+      final artwork = <int, String?>{};
+      var count = 0;
+      for (final track in page) {
+        final path = track.locator;
+        final now = current[track.id];
+        if (now == null ||
+            now.status != track.status ||
+            now.locator != path ||
+            now.revision != track.revision ||
+            (now.status == 'remote' && now.inLibrary != 1)) {
+          continue;
+        }
+        final failure = result.failures[path];
+        if (failure == RangeTagFailure.source ||
+            failure == RangeTagFailure.noRange) {
+          if (track.id > retry._lastFailure) retry._lastFailure = track.id;
+          continue;
+        }
+        if (now.tagsVersion < cloudTagsVersion) {
+          final tags =
+              result.tags[path] ??
+              TagRead(
+                path: path,
+                error: NativeFailure(kind: failure!.name, transient: false),
+              );
+          if (tags.error?.transient == true) continue;
+          final detail = details[track.id];
+          final lyric = detail?.lrcLocator;
+          writes.add(
+            SnapshotWrite(
+              _build(
+                source,
+                track,
+                tags,
+                hasDetails: detail != null,
+                lrc: lyric == null
+                    ? null
+                    : LrcMatch(
+                        locator: lyric,
+                        revision: detail!.lrcRevision ?? '',
+                      ),
+              ),
+            ),
+          );
+        }
+        if (now.coverScanVersion < cloudCoverVersion) {
+          artwork[track.id] = pass.keys[davDirectory(path)];
+        }
+        count++;
+      }
+      if (cancel.isCancelled) return 0;
+      final out = await writeBatch(
+        db,
+        source.id,
+        writes,
+        statusPolicy: SnapshotStatusPolicy.remoteRef,
+      );
+      if (out.sourceGone) return 0;
+      await db.batch((batch) {
+        for (final e in artwork.entries) {
+          batch.customStatement(
+            'UPDATE tracks SET cover_key=coalesce(cover_key,?),cover_scan_version=?,cover_error=NULL WHERE id=?',
+            [e.value, cloudCoverVersion, e.key],
+          );
+        }
+      });
+      if (artwork.isNotEmpty) {
+        db.notifyUpdates({TableUpdate.onTable(db.tracks)});
+      }
+      return count;
+    });
+  }
 }
