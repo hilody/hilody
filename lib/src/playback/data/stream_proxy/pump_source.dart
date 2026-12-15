@@ -25,6 +25,7 @@ part 'pump_read.dart';
 /// a [Setback]; [PumpRecover] decides what follows. Only the lock, drop and
 /// removed-source checks end the body from here ([cut]).
 class PumpSource {
+  static const maxSequentialSkip = 32 * 1024 * 1024;
   PumpSource(
     this._hub,
     this._p, {
@@ -56,7 +57,7 @@ class PumpSource {
   int _gen = 0;
   int _sinceProgress = 0;
 
-  RemoteFailure refusal(ProxyRefusal why) => failureOfRefusal(
+  RemoteFailure refusal(StreamRefusal why) => failureOfRefusal(
     why,
     origin: _p.origin,
     sourceName: _hub.sourceName(_p.origin),
@@ -121,11 +122,32 @@ class PumpSource {
             stop: _setback(refusal(ProxyRefusal.sizeChanged), gen),
           );
         }
+        if (!o.handle.rangeHonoured) {
+          _p.sequential = true;
+          if (from > maxSequentialSkip) {
+            unawaited(o.handle.close());
+            return (
+              chunk: null,
+              stop: Setback(
+                refusal(SequentialRefusal.seekUnsupported),
+                gen: gen,
+                partial: true,
+              ),
+            );
+          }
+        }
         // An answer adopted meanwhile has reset the target: keep that.
         if (_p.answerGen == gen) _p.target = o.target;
         _handle = o.handle;
         _gen = gen;
-        return (chunk: o, stop: null);
+        // A full GET runs to the end of the requested body, across chunk
+        // boundaries. Its reader starts at zero even on a seek.
+        return (
+          chunk: o.handle.rangeHonoured
+              ? o
+              : ChunkOpen(o.handle, from, o.total - 1, o.total, o.target),
+          stop: null,
+        );
       case Ok():
         return (
           chunk: null,

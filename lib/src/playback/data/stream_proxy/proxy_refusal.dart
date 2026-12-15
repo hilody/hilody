@@ -16,6 +16,7 @@ const codeUnreachable = 'unreachable';
 const codeFormatUnsupported = 'format-unsupported';
 const codeStall = 'stall';
 const codeSizeChanged = 'size-changed';
+const codeSeekUnsupported = 'seek-unsupported';
 const codeRangeIgnored = 'range-ignored';
 const codeHeadChanged = 'head-changed';
 
@@ -23,7 +24,12 @@ const codeHeadChanged = 'head-changed';
 String codeHttp(int status) => 'http-$status';
 
 /// A failure the proxy meets that no plugin or HTTP value describes.
-enum ProxyRefusal {
+sealed class StreamRefusal {}
+
+/// Only openers that accept full GETs can refuse a seek this way.
+enum SequentialRefusal implements StreamRefusal { seekUnsupported }
+
+enum ProxyRefusal implements StreamRefusal {
   /// The sniff refused the bytes, or the stream is HLS / unplayable.
   formatUnsupported,
 
@@ -94,7 +100,7 @@ RemoteFailure plainFailure(
 
 /// The failure of a proxy-side refusal.
 RemoteFailure failureOfRefusal(
-  ProxyRefusal refusal, {
+  StreamRefusal refusal, {
   String? installId,
   RemoteOrigin? origin,
   required String sourceName,
@@ -126,6 +132,10 @@ RemoteFailure failureOfRefusal(
     ProxyRefusal.sizeChanged => track(
       RemoteFailureCause.other,
       codeSizeChanged,
+    ),
+    SequentialRefusal.seekUnsupported => track(
+      RemoteFailureCause.other,
+      codeSeekUnsupported,
     ),
     ProxyRefusal.rangeIgnored => track(
       RemoteFailureCause.other,

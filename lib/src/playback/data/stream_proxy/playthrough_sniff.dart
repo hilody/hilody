@@ -51,6 +51,7 @@ Future<OpenOutcome> sniffPlaythrough(
       case SniffFormat(:final format):
         p.format = format;
         p.total = open.total;
+        p.sequential = !open.handle.rangeHonoured;
         p.target = open.target;
         p.setHead(bytes);
         return const OpenDone();

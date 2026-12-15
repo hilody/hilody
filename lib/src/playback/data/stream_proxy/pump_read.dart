@@ -19,6 +19,7 @@ extension PumpRead on PumpSource {
   ) async {
     final handle = open.handle;
     final span = math.min(limit, open.end - open.start + 1);
+    var skip = handle.rangeHonoured ? 0 : open.start;
     var got = 0;
     Setback transient() =>
         _setback(refusal(ProxyRefusal.stall), _gen, transient: true);
@@ -29,7 +30,7 @@ extension PumpRead on PumpSource {
         return (got: got, end: transient());
       }
       final read = await handle.read(
-        maxBytes: math.min(_hub.limits.readBytes, span - got),
+        maxBytes: math.min(_hub.limits.readBytes, skip + span - got),
         wait: deadline.cap(_hub.limits.stall),
       );
       // Our own close fails the read: that is no network failure.
@@ -45,9 +46,16 @@ extension PumpRead on PumpSource {
           );
         case Ok(:final value):
           if (value.isIdle || value.done) return (got: got, end: transient());
-          final bytes = value.bytes.length > span - got
-              ? Uint8List.sublistView(value.bytes, 0, span - got)
-              : value.bytes;
+          final discard = math.min(skip, value.bytes.length);
+          skip -= discard;
+          if (discard == value.bytes.length) continue;
+          final bytes = discard == 0 && value.bytes.length <= span - got
+              ? value.bytes
+              : Uint8List.sublistView(
+                  value.bytes,
+                  discard,
+                  math.min(value.bytes.length, discard + span - got),
+                );
           got += bytes.length;
           if (bytes.isNotEmpty) _p.noteFed();
           await sink(bytes);

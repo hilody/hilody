@@ -53,15 +53,17 @@ sealed class ChunkResult {
 
 /// A validated response: the body to read covers `start..end` of [total] bytes.
 /// [target] is where it came from, to start the next chunk with.
-class ChunkOpen extends ChunkResult {
-  const ChunkOpen(this.handle, this.start, this.end, this.total, this.target);
+class OpenedChunk<H> extends ChunkResult {
+  const OpenedChunk(this.handle, this.start, this.end, this.total, this.target);
 
-  final UpstreamBody handle;
+  final H handle;
   final int start;
   final int end;
   final int total;
   final UpstreamTarget target;
 }
+
+typedef ChunkOpen = OpenedChunk<UpstreamBody>;
 
 /// The range starts at or after the end of the body.
 class ChunkPastEnd extends ChunkResult {

@@ -26,7 +26,7 @@ class BodyPump extends BodyStream {
 
   @override
   Future<void> serve() async {
-    final head = pos >= p.headLength || await _serveHead();
+    final head = p.sequential || pos >= p.headLength || await _serveHead();
     while (head && !stopped && !p.ended && pos <= end) {
       if (!await _serveChunk()) break;
     }
@@ -65,7 +65,8 @@ class BodyPump extends BodyStream {
     final chunk = o.chunk;
     if (chunk == null) return o.stop!;
     reached(cuts);
-    final r = await src.consume(chunk, to - pos + 1, (bytes) {
+    final limit = (chunk.handle.rangeHonoured ? to : end) - pos + 1;
+    final r = await src.consume(chunk, limit, (bytes) {
       p.cache.offer(p.cacheKey, pos, bytes);
       return send(bytes);
     });

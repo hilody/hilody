@@ -66,6 +66,9 @@ class Playthrough {
   String? format;
   int total = 0;
 
+  /// An opener returned a full body for a range. A new body reopens at zero.
+  bool sequential = false;
+
   UpstreamTarget? target;
 
   /// Which answer and [target] come from: 1 after the open, +1 on

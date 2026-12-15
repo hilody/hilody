@@ -34,13 +34,15 @@ class _Cache extends NoStreamCache {
 }
 
 class _Hub implements StreamHub, UpstreamOpener {
+  _Hub({int readBytes = 2})
+    : limits = ProxyLimits(
+        chunkBytes: 4,
+        readBytes: readBytes,
+        markerScan: 2,
+        minChunkProgress: 1,
+      );
   @override
-  final limits = const ProxyLimits(
-    chunkBytes: 4,
-    readBytes: 2,
-    markerScan: 2,
-    minChunkProgress: 1,
-  );
+  final ProxyLimits limits;
   @override
   final clock = const SystemOpenClock();
   @override
@@ -56,6 +58,7 @@ class _Hub implements StreamHub, UpstreamOpener {
       (target: UpstreamTarget(Uri(), const {}), opener: this);
 
   final cache = _Cache();
+  bool honoursRange = true;
   final opens = <int>[];
   final cuts = <RemoteFailure>[];
   late final p = Playthrough(
@@ -80,7 +83,15 @@ class _Hub implements StreamHub, UpstreamOpener {
     bool Function()? takeRequest,
   }) async {
     opens.add(start);
-    return Ok(ChunkOpen(_Bytes(start, p.total), start, end!, p.total, target));
+    return Ok(
+      ChunkOpen(
+        _Bytes(honoursRange ? start : 0, p.total, honoursRange),
+        start,
+        end!,
+        p.total,
+        target,
+      ),
+    );
   }
 
   Future<List<int>> play(int from, int end) => BodyPump(
@@ -92,22 +103,27 @@ class _Hub implements StreamHub, UpstreamOpener {
 }
 
 class _Bytes implements UpstreamBody {
-  _Bytes(this.offset, this.totalLength);
+  _Bytes(this.offset, this.totalLength, this.rangeHonoured);
+  static final _pattern = Uint8List.fromList(
+    List.generate(65536 + 256, (i) => i % 256),
+  );
   int offset;
   @override
   final int totalLength;
   @override
-  int get status => 206;
+  int get status => rangeHonoured ? 206 : 200;
   @override
-  bool get rangeHonoured => true;
+  final bool rangeHonoured;
   @override
   Future<BodyResult<UpstreamRead>> read({
     required int maxBytes,
     required Duration wait,
   }) async {
     final size = math.min(totalLength - offset, maxBytes);
-    final bytes = Uint8List.fromList(
-      List.generate(size, (i) => (offset + i) % 256),
+    final bytes = Uint8List.sublistView(
+      _pattern,
+      offset % 256,
+      offset % 256 + size,
     );
     offset += size;
     return Ok((bytes: bytes, isIdle: false, done: size == 0));
@@ -136,6 +152,39 @@ void main() {
       hub.cache.hit = Uint8List.fromList([8, 9, 10]);
       expect(await hub.play(8, 9), [8, 9]);
       expect(hub.opens, [2, 6, 2]);
+    },
+  );
+  test(
+    'one full GET crosses chunk boundaries and a seek reopens at zero',
+    () async {
+      final hub = _Hub()..honoursRange = false;
+      expect(await hub.play(0, 11), List.generate(12, (i) => i));
+      expect(hub.opens, [0]);
+      expect(await hub.play(5, 9), [5, 6, 7, 8, 9]);
+      expect(hub.opens, [0, 5]);
+      expect(hub.cuts, isEmpty);
+    },
+  );
+
+  test('a sequential seek can discard exactly 32 MiB', () async {
+    final hub = _Hub(readBytes: 65536)..honoursRange = false;
+    const from = 32 * 1024 * 1024;
+    hub.p.total = from + 5;
+    expect(await hub.play(from, from + 2), [0, 1, 2]);
+    expect(hub.cuts, isEmpty);
+  });
+
+  test(
+    'a full GET refuses a seek past 32 MiB without retiring the track',
+    () async {
+      final hub = _Hub(readBytes: 65536)..honoursRange = false;
+      const from = 32 * 1024 * 1024 + 1;
+      hub.p.total = from + 5;
+      await expectLater(hub.play(from, from + 2), throwsA(isA<BodyCut>()));
+      expect(hub.cuts.single.code, 'seek-unsupported');
+      expect(hub.cuts.single.origin, const CloudOrigin('uid'));
+      expect(hub.p.dead, isNull);
+      expect(await hub.play(1, 3), [1, 2, 3]);
     },
   );
 }

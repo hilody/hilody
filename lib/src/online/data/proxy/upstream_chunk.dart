@@ -1,18 +1,24 @@
+import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/upstream_opener.dart'
+    as core
+    show ChunkOpen;
+import '../../../playback/data/stream_proxy/upstream_opener.dart'
+    hide ChunkOpen;
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/data/net/plugin_http_stream.dart';
-import '../../../foundation/async/cancel_token.dart';
-import '../../../playback/data/stream_proxy/proxy_limits.dart';
-import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import 'remote_failure_map.dart';
 import 'upstream_fetch.dart';
 import 'upstream_headers.dart';
 import 'upstream_judge.dart';
 
-import '../../../playback/data/stream_proxy/upstream_opener.dart';
+export '../../../playback/data/stream_proxy/upstream_opener.dart'
+    show ChunkResult, ChunkPastEnd, UpstreamTarget;
 
-export '../../../playback/data/stream_proxy/upstream_opener.dart';
+typedef ChunkOpen = OpenedChunk<PluginHttpStreamHandle>;
 
 class PluginUpstreamOpener implements UpstreamOpener {
   PluginUpstreamOpener(
@@ -36,19 +42,33 @@ class PluginUpstreamOpener implements UpstreamOpener {
     required CancelToken cancel,
     required Duration deadline,
     bool Function()? takeRequest,
-  }) => openChunk(
-    start,
-    end ?? start + limits.chunkBytes - 1,
-    start: target,
-    origin: origin,
-    site: site,
-    client: client,
-    limits: limits,
-    cancel: cancel,
-    deadline: deadline,
-    takeRequest: takeRequest,
-    now: now,
-  );
+  }) async {
+    final result = await openChunk(
+      start,
+      end ?? start + limits.chunkBytes - 1,
+      start: target,
+      origin: origin,
+      site: site,
+      client: client,
+      limits: limits,
+      cancel: cancel,
+      deadline: deadline,
+      takeRequest: takeRequest,
+      now: now,
+    );
+    if (result case Ok(value: final ChunkOpen chunk)) {
+      return Ok(
+        core.ChunkOpen(
+          _PluginBody(chunk.handle, site, chunk.total),
+          chunk.start,
+          chunk.end,
+          chunk.total,
+          chunk.target,
+        ),
+      );
+    }
+    return result;
+  }
 }
 
 class _PluginBody implements UpstreamBody {
@@ -170,15 +190,7 @@ Future<UpstreamResult<ChunkResult>> openChunk(
         await handle.close();
         return Err(refusal(ProxyRefusal.badAnswer));
       }
-      return Ok(
-        ChunkOpen(
-          _PluginBody(handle, site, ok.total),
-          ok.start,
-          ok.end,
-          ok.total,
-          next,
-        ),
-      );
+      return Ok(ChunkOpen(handle, ok.start, ok.end, ok.total, next));
     }
     final retryAfter = headerOf(handle.headers, 'retry-after');
     final range = headerOf(handle.headers, 'content-range');
