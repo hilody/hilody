@@ -1,0 +1,310 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/storage/data/net/source_http_client.dart';
+import 'package:kanaru/src/storage/data/webdav/webdav_provider.dart';
+import 'package:kanaru/src/storage/data/webdav/webdav_tree_listing.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_capabilities.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_cursor.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_scope.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_state_reader.dart';
+import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:kanaru/src/storage/domain/net/source_address.dart';
+import 'package:kanaru/src/storage/state/webdav_provider_factory.dart';
+
+import 'server.dart';
+
+T unwrap<T>(Result<T, SourceError> result) => switch (result) {
+  Ok(:final value) => value,
+  Err(:final error) => throw error,
+};
+
+class State implements DavBranchState {
+  bool safe = true;
+  @override
+  Future<ScanNode?> readNode(String key) async =>
+      ScanNode(key: key, gen: 1, etag: 'abc');
+  @override
+  Future<bool> retainPresentTree(String key, int gen) async => safe;
+  @override
+  Future<List<String>?> listedChildren(String key, int gen) async =>
+      key == '' ? ['B'] : null;
+}
+
+ScanCursor cursor({bool tree = true, String key = '', String etag = 'old'}) =>
+    ScanCursor(
+      caps: ScanCapabilities(
+        listingMode: ListingMode.propfindInfinity,
+        changeSignal: tree ? ChangeSignal.treeEtag : ChangeSignal.none,
+        moveKey: tree ? MoveKey.fileId : MoveKey.sizeEtag,
+        childCounts: tree,
+        gzip: false,
+        rangeReads: true,
+      ),
+      folders: {
+        key: FolderCursor(gen: 1, fullAt: DateTime.utc(2025), rootEtag: etag),
+      },
+    );
+
+void main() {
+  final cancel = CancelToken();
+  final scope = LibraryFolders(['']);
+  test('factory accepts exactly one valid credential source', () {
+    final http = SourceHttpClient();
+    addTearDown(http.close);
+    final address =
+        (SourceAddress.parse('https://example.test') as Ok).value
+            as SourceAddress;
+    Object make(String? password, Map<String, Object?>? auth) =>
+        createWebDavProvider(
+          client: http,
+          address: address,
+          username: 'u',
+          password: password,
+          storedAuth: auth,
+        );
+    expect(() => make(null, null), throwsArgumentError);
+    expect(() => make('x', {}), throwsArgumentError);
+    expect(() => make(null, {}), throwsArgumentError);
+    expect(make(null, {'password': 'x'}), isA<WebDavProvider>());
+    expect(make('x', null), isA<WebDavProvider>());
+  });
+  for (final (status, challenge, kind) in [
+    (401, 'Digest realm="x"', SourceErrorKind.authUnsupported),
+    (401, 'Basic', SourceErrorKind.authFailed),
+    (200, '', SourceErrorKind.notThisProtocol),
+  ]) {
+    test('connect maps $status $challenge', () async {
+      final provider = WebDavProvider(
+        await serve((req) async {
+          await req.drain<void>();
+          req.response.statusCode = status;
+          req.response.headers.set('www-authenticate', challenge);
+          await req.response.close();
+        }),
+      );
+      final result = await provider.connect(cancel: cancel);
+      expect(((result as Err).error as SourceError).kind, kind);
+    });
+  }
+  test('probe file uses Depth 0 and preserves not found', () async {
+    final provider = WebDavProvider(
+      await serve((req) async {
+        expect(req.method, 'PROPFIND');
+        expect(req.headers.value('depth'), '0');
+        expect(req.uri.path, '/dav/t.mp3');
+        req.response.statusCode = 404;
+        await req.response.close();
+      }),
+    );
+    final result = await provider.probe('t.mp3', cancel: cancel);
+    expect(
+      ((result as Err).error as SourceError).kind,
+      SourceErrorKind.notFound,
+    );
+  });
+  test('folders, credentials, range and BOM lyrics', () async {
+    final provider = WebDavProvider(
+      await serve((req) async {
+        final res = req.response;
+        if (req.method == 'PROPFIND') {
+          res.statusCode = 207;
+          final depth = req.headers.value('depth');
+          res.write(
+            multi(
+              item(
+                    '',
+                    extra: '<contained-file-count>1</contained-file-count>',
+                  ) +
+                  (depth == '0'
+                      ? ''
+                      : item('Z/') +
+                            item(
+                              'A/',
+                              extra: '<contained-file-count>3</contained-file-count>',
+                            ) +
+                            item('a.mp3')),
+            ),
+          );
+        } else if (req.uri.path.endsWith('lrc')) {
+          res.add([239, 187, 191, ...utf8.encode('nhạc')]);
+        } else {
+          expect(req.headers.value('accept-encoding'), 'identity');
+          if (req.headers.value('range') == 'bytes=3-5') {
+            res.statusCode = 206;
+          }
+          res.write('abc');
+        }
+        await res.close();
+      }),
+    );
+    expect(unwrap((await provider.connect(cancel: cancel))).auth, {
+      'password': 'pass',
+    });
+    final page = unwrap((await provider.browseFolders(null, cancel: cancel)));
+    expect(page.folders.first.id, 'A');
+    expect(page.folders.first.fileCount, 3);
+    expect(page.folders.length, 2);
+    expect(page.nextPageToken, isNull);
+    expect(
+      unwrap((await provider.fetchLyrics('a.lrc', cancel: cancel))),
+      'nhạc',
+    );
+    final range = unwrap(
+      (await provider.openRange(
+        'a.mp3',
+        start: 3,
+        endInclusive: 5,
+        cancel: cancel,
+      )),
+    );
+    expect(range.status, 206);
+    range.close();
+  });
+  test('full walks all directories, changes skip only certified branches, resume reconstructs children', () async {
+    final calls = <String>[];
+    final sidecars = <String>[];
+    final provider = WebDavProvider(
+      await serve((req) async {
+        final depth = req.headers.value('depth');
+        calls.add('$depth ${req.uri.path}');
+        req.response.statusCode = 207;
+        final root = req.uri.path == '/dav/';
+        req.response.write(
+          multi(
+            root
+                ? item('') +
+                      (depth == '0'
+                          ? ''
+                          : item('B/') +
+                                item('.hidden/') +
+                                item('a.lrc') +
+                                item('a.mp3', extra: '<fileid>9</fileid>'))
+                : item('B/') + item('B/t.mp3'),
+          ),
+        );
+        await req.response.close();
+      }),
+      sidecar: (entry) => sidecars.add(entry.locator),
+    );
+    final state = State();
+    await provider
+        .listAll(LibraryFolders([]), state: state, cancel: cancel)
+        .drain<void>();
+    expect(calls, isEmpty);
+    await provider
+        .listChanges(
+          scope,
+          cursor(etag: 'abc'),
+          state: state,
+          cancel: cancel,
+        )
+        .drain<void>();
+    expect(calls, ['0 /dav/']);
+    calls.clear();
+    final batches = await provider
+        .listChanges(scope, cursor(), state: state, cancel: cancel)
+        .toList();
+    expect(calls, ['0 /dav/', '1 /dav/']);
+    expect(batches.first.entries.single.fileId, '9');
+    expect(sidecars, ['a.lrc']);
+    expect(batches.last.cursor!.folders['']!.rootEtag, 'abc');
+    calls.clear();
+    state.safe = false;
+    await provider
+        .listChanges(scope, cursor(), state: state, cancel: cancel)
+        .drain<void>();
+    expect(calls.last, '1 /dav/B');
+    calls.clear();
+    state.safe = true;
+    final full = await provider
+        .listAll(
+          scope,
+          resume: ScanCursor(caps: cursor().caps, folders: {}),
+          state: state,
+          cancel: cancel,
+        )
+        .toList();
+    expect(calls, ['1 /dav/', '1 /dav/B']);
+    expect(full.expand((b) => b.entries).map((e) => e.locator), [
+      'a.mp3',
+      'B/t.mp3',
+    ]);
+    calls.clear();
+    await provider
+        .listAll(scope, resume: cursor(), state: state, cancel: cancel)
+        .drain<void>();
+    expect(calls, ['1 /dav/B']);
+  });
+  for (final n in [10000, 20000, -1]) {
+    test('infinity $n only completes after a clean bounded document', () async {
+      final provider = WebDavProvider(
+        await serve((req) async {
+          expect(req.headers.value('depth'), 'infinity');
+          req.response.statusCode = 207;
+          req.response.write('<multistatus>${item("")}');
+          for (var i = 0; i < (n < 0 ? 300 : n); i++) {
+            req.response.write(item('$i.mp3'));
+          }
+          if (n > 0) req.response.write('</multistatus>');
+          await req.response.close();
+        }),
+      );
+      var complete = 0, count = 0;
+      final future = provider
+          .listChanges(
+            scope,
+            cursor(tree: false),
+            state: State(),
+            cancel: cancel,
+          )
+          .forEach((batch) {
+            count += batch.entries.length;
+            if (batch.completeScope != null) {
+              complete++;
+              expect(count, n);
+            }
+          });
+      if (n < 0) {
+        await expectLater(future, throwsA(isA<SourceError>()));
+      } else {
+        await future;
+      }
+      expect(complete, n == 10000 ? 1 : 0);
+      expect(count, greaterThan(0));
+    });
+  }
+
+  test('one probe per root with missing limited to the absent root', () async {
+    final requests = <String>[];
+    final provider = WebDavProvider(
+      await serve((req) async {
+        requests.add('${req.headers.value("depth")} ${req.uri.path}');
+        final absent = req.uri.path.endsWith('gone');
+        req.response.statusCode = absent ? 404 : 207;
+        if (!absent) req.response.write(multi(item('ok/')));
+        await req.response.close();
+      }),
+    );
+    final original = cursor(etag: 'abc');
+    final previous = ScanCursor(
+      caps: original.caps,
+      folders: {
+        for (final k in ['ok', 'gone', 'removed']) k: original.folders['']!,
+      },
+    );
+    final batches = await provider
+        .listChanges(
+          LibraryFolders(['ok', 'gone']),
+          previous,
+          state: State(),
+          cancel: cancel,
+        )
+        .toList();
+    expect(requests, ['0 /dav/ok', '0 /dav/gone']);
+    expect(batches.single.completeScope!.keys, {'gone'});
+    expect(batches.single.cursor!.folders.keys, ['ok']);
+  });
+}
