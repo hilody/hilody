@@ -1,0 +1,161 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../../database/database.dart';
+import '../../../media/domain/track_id.dart';
+import '../../domain/membership/library_membership.dart';
+import '../../domain/playlists/playlist_models.dart';
+import '../playlists/playlist_entry_writes.dart';
+import '../playlists/playlist_sql.dart';
+import 'membership_reads.dart';
+
+/// The caller owns the transaction, including any online snapshot writes.
+Future<int> _update(AppDatabase db, String sql, List<Variable> args) =>
+    writeNotifyingOnChange(db, sql, args, {
+      db.tracks,
+      db.playlistEntries,
+      db.playlists,
+    }, UpdateKind.update);
+
+Future<RemoteAdd> addRemoteWrite(
+  AppDatabase db,
+  Iterable<TrackId> ids,
+  int now,
+) async {
+  final distinct = ids.map((id) => id.value).toSet();
+  final param = jsonList(distinct);
+  const remote = "status = 'remote' AND id IN $jsonEach";
+  final count =
+      (await db
+              .customSelect(
+                'SELECT COUNT(*) AS n FROM tracks WHERE $remote',
+                variables: [param],
+              )
+              .getSingle())
+          .read<int>('n');
+  final added = await _update(
+    db,
+    'UPDATE tracks SET in_library = 1, added_at = ? WHERE $remote AND in_library = 0',
+    [Variable.withInt(now), param],
+  );
+  return (
+    added: added,
+    already: count - added,
+    notRemote: distinct.length - count,
+  );
+}
+
+Future<RemoteRemoval> removeRemoteWrite(
+  AppDatabase db,
+  Iterable<TrackId> ids,
+  int now,
+) async {
+  final rows = await db
+      .customSelect(
+        "SELECT id, added_at FROM tracks WHERE status = 'remote' AND in_library = 1 AND id IN $jsonEach",
+        variables: [jsonList(ids.map((id) => id.value))],
+      )
+      .get();
+  final old = {
+    for (final row in rows)
+      TrackId(row.read<int>('id')): row.read<int>('added_at'),
+  };
+  if (old.isEmpty) return RemoteRemoval(old, const []);
+  final targets = jsonList(old.keys.map((id) => id.value));
+  final entries = await db
+      .customSelect(
+        'SELECT p.uid AS list_uid, e.uid $writableEntries ORDER BY p.uid',
+        variables: [targets],
+      )
+      .get();
+  final groups = <String, List<String>>{};
+  for (final row in entries) {
+    (groups[row.read<String>('list_uid')] ??= []).add(row.read<String>('uid'));
+  }
+  final removals = <PlaylistRemoval>[];
+  for (final group in groups.entries) {
+    final removal = await removeEntriesWrite(db, group.key, group.value, now);
+    if (removal != null) removals.add(removal);
+  }
+  // Restart the GC grace period even for a song with no playlist references.
+  await _update(
+    db,
+    'UPDATE tracks SET in_library = 0, updated_at = ? WHERE id IN $jsonEach',
+    [Variable.withInt(now), targets],
+  );
+  return RemoteRemoval(old, removals);
+}
+
+Future<void> undoRemoteWrite(
+  AppDatabase db,
+  RemoteRemoval receipt,
+  int now,
+) async {
+  // Restore membership before reviving entries so the add trigger leaves the
+  // original date alone. A newer explicit add or favorite keeps its own date.
+  await _update(
+    db,
+    '''
+    UPDATE tracks SET in_library = 1, added_at = dates.value
+    FROM json_each(?) AS dates
+    WHERE tracks.id = CAST(dates.key AS INTEGER)
+      AND tracks.status = 'remote' AND tracks.in_library = 0
+  ''',
+    [
+      Variable.withString(
+        jsonEncode({
+          for (final e in receipt.oldAddedAt.entries)
+            e.key.value.toString(): e.value,
+        }),
+      ),
+    ],
+  );
+  for (final removal in receipt.playlists) {
+    await undoRemovalWrite(db, removal, now);
+  }
+}
+
+Future<void> commitRemoteWrite(AppDatabase db, RemoteRemoval receipt) async {
+  for (final removal in receipt.playlists) {
+    await commitRemovalWrite(db, removal);
+    db.markTablesUpdated({db.tracks, db.playlists});
+  }
+}
+
+Future<Exclusion> excludeWrite(
+  AppDatabase db,
+  Iterable<TrackId> ids,
+  int now,
+) async {
+  final rows = await db
+      .customSelect(
+        "SELECT id FROM tracks WHERE status != 'remote' AND excluded_at IS NULL AND id IN $jsonEach",
+        variables: [jsonList(ids.map((id) => id.value))],
+      )
+      .get();
+  final changed = rows.map((row) => row.read<int>('id'));
+  if (changed.isNotEmpty) {
+    await _update(
+      db,
+      'UPDATE tracks SET excluded_at = ? WHERE id IN $jsonEach',
+      [Variable.withInt(now), jsonList(changed)],
+    );
+  }
+  return Exclusion(changed.map(TrackId.new), now);
+}
+
+Future<int> restoreWrite(
+  AppDatabase db, {
+  Iterable<TrackId>? ids,
+  int? excludedAt,
+}) => _update(
+  db,
+  'UPDATE tracks SET excluded_at = NULL WHERE excluded_at IS NOT NULL'
+  '${ids == null ? '' : ' AND id IN $jsonEach'}'
+  '${excludedAt == null ? '' : ' AND excluded_at = ?'}',
+  [
+    if (ids != null) jsonList(ids.map((id) => id.value)),
+    if (excludedAt != null) Variable.withInt(excludedAt),
+  ],
+);
