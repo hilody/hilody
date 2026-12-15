@@ -121,6 +121,7 @@ class ListingRunner {
       final result = await provider.probe(key, cancel: cancel);
       switch (result) {
         case Err(:final error):
+          if (error.kind == SourceErrorKind.notFound) continue;
           throw error;
         case Ok(:final value):
           caps = value.caps;

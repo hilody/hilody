@@ -405,6 +405,24 @@ void main() {
     expect(moveSignal(MoveKey.sizeEtag, '[null,12,"abc",null]'), '[12,"abc"]');
     expect(moveSignal(MoveKey.sizeEtag, '[null,null,"abc",null]'), isNull);
   });
+  test(
+    'missing folder probe preserves its songs and reconciles its sibling',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      await runner.run(uid, CancelToken());
+      final provider = MissingFolder();
+      expect(
+        await ListingRunner(f.db, provider).run(uid, CancelToken(), full: true),
+        1,
+      );
+      expect(
+        {for (final t in await tracks()) t.locator: t.status},
+        {song.locator: 'present', b.locator: 'missing', 'b/new.mp3': 'present'},
+      );
+    },
+  );
   for (final status in [429, 503, 401]) {
     test('propagates probe failure $status without starting listing', () async {
       await f.repo.addLibraryFolder(uid, 'a');
@@ -433,4 +451,21 @@ class Rejected extends FakeScanProvider {
     String folderKey, {
     required CancelToken cancel,
   }) async => Err(SourceError.fromStatus(status));
+}
+
+class MissingFolder extends FakeScanProvider {
+  MissingFolder()
+    : super(
+        files: {
+          'a': [],
+          'b': [const RemoteEntry(locator: 'b/new.mp3', name: 'new')],
+        },
+      );
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) async => folderKey == 'a'
+      ? Err(SourceError.fromStatus(404))
+      : Ok(const ScanProbe(caps: caps));
 }
