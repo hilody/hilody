@@ -1,0 +1,171 @@
+{
+ "request": {
+  "endpoint": "search3",
+  "query": "Song 1",
+  "songCount": 20,
+  "albumCount": 10,
+  "artistCount": 10
+ },
+ "response": {
+  "searchResult3": {
+   "song": [
+    {
+     "id": "3X0gdmC6oE4uYO0kivIkdZ",
+     "parent": "4OKniy9NV6vmnD0Kzb2FAu",
+     "isDir": false,
+     "title": "Song 1-1-1",
+     "album": "Starboy 1",
+     "artist": "The Weeknd",
+     "track": 1,
+     "year": 2017,
+     "size": 2484,
+     "contentType": "audio/mpeg",
+     "suffix": "mp3",
+     "duration": 1,
+     "bitRate": 17,
+     "path": "The Weeknd/Starboy 1/01 - Song 1-1-1.mp3",
+     "created": "2026-12-11T22:16:59.484546911+07:00",
+     "albumId": "4OKniy9NV6vmnD0Kzb2FAu",
+     "artistId": "2snkbLOjkOUEcn0YbgiAdF",
+     "type": "music",
+     "bpm": 0,
+     "comment": "",
+     "sortName": "song 1-1-1",
+     "mediaType": "song",
+     "musicBrainzId": "",
+     "isrc": [],
+     "genres": [],
+     "replayGain": {},
+     "channelCount": 1,
+     "samplingRate": 22050,
+     "bitDepth": 0,
+     "moods": [],
+     "artists": [
+      {
+       "id": "2snkbLOjkOUEcn0YbgiAdF",
+       "name": "The Weeknd"
+      }
+     ],
+     "displayArtist": "The Weeknd",
+     "albumArtists": [
+      {
+       "id": "2snkbLOjkOUEcn0YbgiAdF",
+       "name": "The Weeknd"
+      }
+     ],
+     "displayAlbumArtist": "The Weeknd",
+     "contributors": [],
+     "displayComposer": "",
+     "explicitStatus": "",
+     "groupings": [],
+     "works": [],
+     "movements": []
+    },
+    {
+     "id": "4Xsl3H4YQhBqlA11yeRwWC",
+     "parent": "1x7c1eeaSU8GigVJT9kdbd",
+     "isDir": false,
+     "title": "Song 12-1-1",
+     "album": "Starboy 12",
+     "artist": "Adele 1",
+     "track": 1,
+     "year": 2017,
+     "size": 2480,
+     "contentType": "audio/mpeg",
+     "suffix": "mp3",
+     "duration": 1,
+     "bitRate": 17,
+     "path": "Adele 1/Starboy 12/01 - Song 12-1-1.mp3",
+     "created": "2026-12-11T22:16:30.750080388+07:00",
+     "albumId": "1x7c1eeaSU8GigVJT9kdbd",
+     "artistId": "0CvnGIw5eiQ9Z8j2V5MSp6",
+     "type": "music",
+     "bpm": 0,
+     "comment": "",
+     "sortName": "song 12-1-1",
+     "mediaType": "song",
+     "musicBrainzId": "",
+     "isrc": [],
+     "genres": [],
+     "replayGain": {},
+     "channelCount": 1,
+     "samplingRate": 22050,
+     "bitDepth": 0,
+     "moods": [],
+     "artists": [
+      {
+       "id": "0CvnGIw5eiQ9Z8j2V5MSp6",
+       "name": "Adele 1"
+      }
+     ],
+     "displayArtist": "Adele 1",
+     "albumArtists": [
+      {
+       "id": "0CvnGIw5eiQ9Z8j2V5MSp6",
+       "name": "Adele 1"
+      }
+     ],
+     "displayAlbumArtist": "Adele 1",
+     "contributors": [],
+     "displayComposer": "",
+     "explicitStatus": "",
+     "groupings": [],
+     "works": [],
+     "movements": []
+    },
+    {
+     "id": "0C9wJcpcwMbuxNB3MaTJId",
+     "parent": "3bwkjmmgmn3BU7TrvMzjVT",
+     "isDir": false,
+     "title": "Song 13-1-1",
+     "album": "Starboy 13",
+     "artist": "Coldplay 1",
+     "track": 1,
+     "year": 2017,
+     "size": 2486,
+     "contentType": "audio/mpeg",
+     "suffix": "mp3",
+     "duration": 1,
+     "bitRate": 17,
+     "path": "Coldplay 1/Starboy 13/01 - Song 13-1-1.mp3",
+     "created": "2026-12-11T22:16:41.454969392+07:00",
+     "albumId": "3bwkjmmgmn3BU7TrvMzjVT",
+     "artistId": "2BmftPJPlaw4Ow7zbTTA6G",
+     "type": "music",
+     "bpm": 0,
+     "comment": "",
+     "sortName": "song 13-1-1",
+     "mediaType": "song",
+     "musicBrainzId": "",
+     "isrc": [],
+     "genres": [],
+     "replayGain": {},
+     "channelCount": 1,
+     "samplingRate": 22050,
+     "bitDepth": 0,
+     "moods": [],
+     "artists": [
+      {
+       "id": "2BmftPJPlaw4Ow7zbTTA6G",
+       "name": "Coldplay 1"
+      }
+     ],
+     "displayArtist": "Coldplay 1",
+     "albumArtists": [
+      {
+       "id": "2BmftPJPlaw4Ow7zbTTA6G",
+       "name": "Coldplay 1"
+      }
+     ],
+     "displayAlbumArtist": "Coldplay 1",
+     "contributors": [],
+     "displayComposer": "",
+     "explicitStatus": "",
+     "groupings": [],
+     "works": [],
+     "movements": []
+    }
+   ]
+  }
+ }
+}

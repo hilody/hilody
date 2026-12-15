@@ -1,0 +1,1037 @@
+{
+ "status": "ok",
+ "version": "1.16.1",
+ "type": "navidrome",
+ "serverVersion": "0.64.2 (v0.64.2)",
+ "openSubsonic": true,
+ "searchResult3": {
+  "artist": [
+   {
+    "id": "02oQHauCO5QvkwzYV2p1nh",
+    "name": "Billie Eilish 7",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "billie eilish 7",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "03mQyX5IGdgXcQ5VrcixrQ",
+    "name": "Billie Eilish 3",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "billie eilish 3",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "040zdFpcCBpYBQ9b4IJUEu",
+    "name": "Queen 8",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "queen 8",
+    "roles": [
+     "artist",
+     "maincredit",
+     "albumartist"
+    ]
+   },
+   {
+    "id": "0ASx5ZKrDKnjOGoTrrR4zw",
+    "name": "Billie Eilish 4",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "billie eilish 4",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "0Ajxuqmp47XqxCSco9jQoz",
+    "name": "Taylor Swift",
+    "coverArt": "ar-0Ajxuqmp47XqxCSco9jQoz_c2acc1de4d363813",
+    "albumCount": 20,
+    "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTBBanh1cW1wNDdYcXhDU2NvOWpRb3pfYzJhY2MxZGU0ZDM2MzgxMyIsImlzcyI6Ik5EIn0.VF4na50pO36brQDYHwRgkB5FuOAcbTiAAWr74Rxfct4?size=600",
+    "musicBrainzId": "",
+    "sortName": "taylor swift",
+    "roles": [
+     "artist",
+     "maincredit",
+     "albumartist"
+    ]
+   },
+   {
+    "id": "0CvnGIw5eiQ9Z8j2V5MSp6",
+    "name": "Adele 1",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "adele 1",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "0DuQ4yIGTJ0WLKitXwGvO8",
+    "name": "Dua Lipa 5",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "dua lipa 5",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "0Jb8cX3tXjAxoy17pUZTqv",
+    "name": "Coldplay 6",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "coldplay 6",
+    "roles": [
+     "artist",
+     "maincredit",
+     "albumartist"
+    ]
+   },
+   {
+    "id": "0Kyv8NFZbh9hXwqP13YAbN",
+    "name": "Taylor Swift 5",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "taylor swift 5",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "0Lwa5YMpjV7HmmyJuVbuZ4",
+    "name": "Bruno Mars 4",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "bruno mars 4",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "0PIc2mqF0on8MjspuCf4gW",
+    "name": "Ed Sheeran 9",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "ed sheeran 9",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "0UjrmDpXrcwZl3c66pW9wn",
+    "name": "Queen 4",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "queen 4",
+    "roles": [
+     "artist",
+     "maincredit",
+     "albumartist"
+    ]
+   },
+   {
+    "id": "0VeBnIAaHqVUhKmXNx17hV",
+    "name": "Taylor Swift 8",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "taylor swift 8",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "0dxJ5wtoOXU9FUuEPBkfPC",
+    "name": "The Weeknd 7",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "weeknd 7",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "0fiMc0lBcfmsWz3pwoy8nW",
+    "name": "Dua Lipa 7",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "dua lipa 7",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "0ybFYhtb8pY71oFBETBhS8",
+    "name": "The Weeknd 6",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "weeknd 6",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "11beD6ARviTQlFVWFNmChb",
+    "name": "Ed Sheeran 5",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "ed sheeran 5",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "1DnguECFyb2ZOVTs2dnvGW",
+    "name": "Bruno Mars",
+    "coverArt": "ar-1DnguECFyb2ZOVTs2dnvGW_2afffc59073c999f",
+    "albumCount": 20,
+    "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTFEbmd1RUNGeWIyWk9WVHMyZG52R1dfMmFmZmZjNTkwNzNjOTk5ZiIsImlzcyI6Ik5EIn0.j9Ksi0KCrYNyEZvV1-F3O_oS2LQ6sdCNwf9jXzxRPDc?size=600",
+    "musicBrainzId": "",
+    "sortName": "bruno mars",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "1QysC2aNmk7JZCUfiCaZZz",
+    "name": "Coldplay",
+    "coverArt": "ar-1QysC2aNmk7JZCUfiCaZZz_4150a131b25448e0",
+    "albumCount": 20,
+    "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTFReXNDMmFObWs3SlpDVWZpQ2FaWnpfNDE1MGExMzFiMjU0NDhlMCIsImlzcyI6Ik5EIn0.Tazc3JimvGto4kQl8AVur7bjxsoOx-VTXc_XxNGI-ps?size=600",
+    "musicBrainzId": "",
+    "sortName": "coldplay",
+    "roles": [
+     "albumartist",
+     "artist",
+     "maincredit"
+    ]
+   },
+   {
+    "id": "1Uh6Q7eIr7tzRcdL8HzrUt",
+    "name": "Adele 3",
+    "albumCount": 20,
+    "musicBrainzId": "",
+    "sortName": "adele 3",
+    "roles": [
+     "maincredit",
+     "albumartist",
+     "artist"
+    ]
+   }
+  ],
+  "album": [
+   {
+    "id": "7kcykktd2dkio4lKAkPGCx",
+    "name": "Future 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.694821871+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "future 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "2DCG4S3iRvGurDv8LJDeZ7",
+    "name": "Future 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.754822+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "future 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "5Ah0PYs2RBulsu2wHtegiX",
+    "name": "Divide 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.377821192+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "divide 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "6pwYHnmEh7CSGUrnBc1gF2",
+    "name": "Divide 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.344821121+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "divide 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "7hhCBgMkCUtmik3ta0DHkO",
+    "name": "Evolve 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.78782207+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "evolve 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "629TVIXAj2vKnYQpSO05wS",
+    "name": "Evolve 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.760822012+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "evolve 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "2mT1qjYCpiDQMoSzsZ9jLH",
+    "name": "Doo-Wops 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.6618218+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "doo-wops 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "08QVRk2lMQXkgKF9lA92yi",
+    "name": "Doo-Wops 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.695821873+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "doo-wops 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "6miwHeme2SpendUhVaVpQD",
+    "name": "Fearless 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.545821552+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "fearless 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "3bFQrNMrxNnk4b6wLnRCuZ",
+    "name": "Fearless 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.585821638+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "fearless 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "72SRPvHqT4j2iVVlJYB90z",
+    "name": "Happier 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.817451225+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "happier 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "3Gu0bHXs2FRKAkKgP4PIkN",
+    "name": "Happier 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.85282221+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "happier 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "41dKt08XFfZ5uFhSQvrLUr",
+    "name": "Hello 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.440821327+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "hello 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "6Be38CTJiHn4dlTCDwywIH",
+    "name": "Hello 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.482821417+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "hello 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "5QfyGLh4GUFVRpuddFbiA5",
+    "name": "Jazz 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.599821668+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "jazz 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "6VubE3mK9u90VwdTMbxn0L",
+    "name": "Jazz 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.63382174+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "jazz 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "4xpEj3K8840tMLJZEM4px5",
+    "name": "Parachutes 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.499821453+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "parachutes 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "4xOT9YZ1q3mxoIFGLENcq8",
+    "name": "Parachutes 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.536821532+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "parachutes 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "2fWuFm5qoUOTrZkgvBiq7I",
+    "name": "Starboy 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 1,
+    "duration": 1,
+    "created": "2026-12-11T22:13:54.435821316+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "starboy 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {
+     "year": 2017
+    },
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   },
+   {
+    "id": "2vKWbkp3KAdGudgEcTEjh9",
+    "name": "Starboy 2",
+    "artist": "Adele",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "songCount": 9,
+    "duration": 9,
+    "created": "2026-12-11T22:13:54.398821237+07:00",
+    "year": 2017,
+    "userRating": 0,
+    "genres": [],
+    "musicBrainzId": "",
+    "isCompilation": false,
+    "sortName": "starboy 2",
+    "discTitles": [],
+    "originalReleaseDate": {},
+    "releaseDate": {},
+    "releaseTypes": [],
+    "recordLabels": [],
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "explicitStatus": "",
+    "version": ""
+   }
+  ],
+  "song": [
+   {
+    "id": "1aGl1NXM6rJePNkS7mbVY4",
+    "parent": "7kcykktd2dkio4lKAkPGCx",
+    "isDir": false,
+    "title": "Song 2-7-9",
+    "album": "Future 2",
+    "artist": "Adele",
+    "track": 9,
+    "year": 2017,
+    "size": 3614,
+    "contentType": "audio/ogg",
+    "suffix": "ogg",
+    "duration": 1,
+    "bitRate": 2,
+    "path": "Adele/Future 2/09 - Song 2-7-9.ogg",
+    "created": "2026-12-11T22:16:30.331790893+07:00",
+    "albumId": "7kcykktd2dkio4lKAkPGCx",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "type": "music",
+    "bpm": 0,
+    "comment": "",
+    "sortName": "song 2-7-9",
+    "mediaType": "song",
+    "musicBrainzId": "",
+    "isrc": [],
+    "genres": [],
+    "replayGain": {},
+    "channelCount": 1,
+    "samplingRate": 22050,
+    "bitDepth": 0,
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "albumArtists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayAlbumArtist": "Adele",
+    "contributors": [],
+    "displayComposer": "",
+    "explicitStatus": "",
+    "groupings": [],
+    "works": [],
+    "movements": []
+   },
+   {
+    "id": "4laiAz3t2gghEcZjMSRuWs",
+    "parent": "7kcykktd2dkio4lKAkPGCx",
+    "isDir": false,
+    "title": "Song 2-7-3",
+    "album": "Future 2",
+    "artist": "Adele",
+    "track": 3,
+    "year": 2017,
+    "size": 2473,
+    "contentType": "audio/mpeg",
+    "suffix": "mp3",
+    "duration": 1,
+    "bitRate": 17,
+    "path": "Adele/Future 2/03 - Song 2-7-3.mp3",
+    "created": "2026-12-11T22:16:30.334143728+07:00",
+    "albumId": "7kcykktd2dkio4lKAkPGCx",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "type": "music",
+    "bpm": 0,
+    "comment": "",
+    "sortName": "song 2-7-3",
+    "mediaType": "song",
+    "musicBrainzId": "",
+    "isrc": [],
+    "genres": [],
+    "replayGain": {},
+    "channelCount": 1,
+    "samplingRate": 22050,
+    "bitDepth": 0,
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "albumArtists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayAlbumArtist": "Adele",
+    "contributors": [],
+    "displayComposer": "",
+    "explicitStatus": "",
+    "groupings": [],
+    "works": [],
+    "movements": []
+   },
+   {
+    "id": "1WdpaNriMb3Q9zwMvAmQKs",
+    "parent": "2DCG4S3iRvGurDv8LJDeZ7",
+    "isDir": false,
+    "title": "Song 2-7-8",
+    "album": "Future 2",
+    "artist": "Adele",
+    "track": 8,
+    "year": 2017,
+    "size": 1189,
+    "contentType": "audio/mp4",
+    "suffix": "m4a",
+    "duration": 1,
+    "bitRate": 1,
+    "path": "Adele/Future 2/08 - Song 2-7-8.m4a",
+    "created": "2026-12-11T22:16:30.336079269+07:00",
+    "albumId": "2DCG4S3iRvGurDv8LJDeZ7",
+    "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+    "type": "music",
+    "bpm": 0,
+    "comment": "",
+    "sortName": "song 2-7-8",
+    "mediaType": "song",
+    "musicBrainzId": "",
+    "isrc": [],
+    "genres": [],
+    "replayGain": {},
+    "channelCount": 1,
+    "samplingRate": 22050,
+    "bitDepth": 16,
+    "moods": [],
+    "artists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "albumArtists": [
+     {
+      "id": "2UgnWTB2KC9t49tsAqC0nr",
+      "name": "Adele"
+     }
+    ],
+    "displayAlbumArtist": "Adele",
+    "contributors": [],
+    "displayComposer": "",
+    "explicitStatus": "",
+    "groupings": [],
+    "works": [],
+    "movements": []
+   }
+  ]
+ }
+}

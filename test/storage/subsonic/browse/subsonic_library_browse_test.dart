@@ -1,0 +1,411 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/storage/data/net/source_http_client.dart';
+import 'package:kanaru/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_fingerprint.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:kanaru/src/storage/domain/cloud/browse/folder_cloud_browse.dart';
+import 'package:kanaru/src/storage/domain/cloud/browse/library_cloud_browse.dart';
+import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:kanaru/src/storage/domain/net/source_address.dart';
+import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
+import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
+import 'package:kanaru/src/storage/domain/net/source_priority.dart';
+
+import '../server.dart';
+import 'fake_cloud_browse.dart';
+
+T _ok<T>(Result<T, SourceError> result) => result.fold(
+  (v) => v,
+  (e) => fail('Unexpected error: ${e.kind} (${e.statusCode})'),
+);
+
+SourceError _err<T>(Result<T, SourceError> result) =>
+    result.fold((v) => fail('Expected error, got $v'), (e) => e);
+
+Map<String, Object?> _fixtureResponse(String name) {
+  final file = File('test/storage/subsonic/browse/fixtures/$name');
+  final decoded = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  return (decoded['response'] as Map).cast<String, Object?>();
+}
+
+final class _RecordingHttp extends Fake implements SourceHttpClient {
+  final requests = <SourceRequest>[];
+  late SourceResponse Function(SourceRequest) handler;
+
+  @override
+  Future<Result<SourceResponse, SourceNetError>> send(
+    SourceRequest request, {
+    CancelToken? cancel,
+    Duration? deadline,
+    int? maxBytes,
+  }) async {
+    requests.add(request);
+    return Ok(handler(request));
+  }
+}
+
+void main() {
+  late Server s;
+  late CancelToken cancel;
+
+  setUp(() {
+    s = Server();
+    cancel = CancelToken();
+  });
+
+  test('capability checks distinguish library, folder, and dual fakes', () {
+    final fake = FakeCloudBrowse();
+    expect(fake, isA<FolderCloudBrowse>());
+    expect(fake, isA<LibraryCloudBrowse>());
+
+    final http = _RecordingHttp();
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:4533') as Ok).value
+            as SourceAddress;
+    final browse = SubsonicLibraryBrowse(
+      SubsonicProvider(SubsonicClient.login(http, address, 'u', 'p')),
+    );
+    expect(browse, isA<LibraryCloudBrowse>());
+    expect(browse, isNot(isA<FolderCloudBrowse>()));
+  });
+
+  test(
+    'album list pagination round trips 50-item pages and stops under 50',
+    () async {
+      await s.start((r) {
+        final offset = int.parse(r.uri.queryParameters['offset'] ?? '0');
+        final count = offset == 0 ? 50 : 12;
+        respond(
+          r,
+          data: {
+            'albumList2': {
+              'album': [
+                for (var i = 0; i < count; i++)
+                  {
+                    'id': 'al-${offset + i}',
+                    'name': 'Album ${offset + i}',
+                    'artist': 'Artist',
+                    'songCount': 3,
+                  },
+              ],
+            },
+          },
+        );
+      });
+
+      final browse = SubsonicLibraryBrowse(
+        SubsonicProvider(s.client),
+        accountUid: 'acc-1',
+      );
+      final page1 = _ok(await browse.albums(cancel: cancel));
+      expect(page1.items.length, 50);
+      expect(page1.items.first.accountUid, 'acc-1');
+      expect(page1.nextPageToken, isNotNull);
+      expect(s.params.first['type'], 'alphabeticalByName');
+      expect(s.params.first['size'], '50');
+      expect(s.params.first['offset'], '0');
+
+      final page2 = _ok(
+        await browse.albums(pageToken: page1.nextPageToken, cancel: cancel),
+      );
+      expect(page2.items.length, 12);
+      expect(page2.items.first.id, 'al-50');
+      expect(page2.nextPageToken, isNull);
+      expect(s.params.last['offset'], '50');
+      expect(s.params.last['size'], '50');
+
+      final bad = _err(
+        await browse.albums(pageToken: 'not-a-valid-token!!!', cancel: cancel),
+      );
+      expect(bad.kind, SourceErrorKind.protocol);
+    },
+  );
+
+  for (final server in ['navidrome', 'gonic']) {
+    group('$server fixtures', () {
+      test('newest and alphabetical album lists parse cards', () async {
+        await s.start((r) {
+          final type = r.uri.queryParameters['type'];
+          final file = type == 'newest'
+              ? '$server-albumList2-newest-50.json'
+              : '$server-albumList2-alpha-50.json';
+          respond(r, data: _fixtureResponse(file));
+        });
+        final browse = SubsonicLibraryBrowse(
+          SubsonicProvider(s.client),
+          accountUid: server,
+        );
+
+        final newest = _ok(await browse.newest(cancel: cancel));
+        expect(newest.items.length, 3);
+        expect(newest.nextPageToken, isNull);
+        expect(newest.items.first.title, 'NewDrop');
+        expect(newest.items.first.artist, 'Queen');
+        expect(newest.items.first.songCount, 20);
+        expect(newest.items.first.coverRef, isNull);
+        expect(newest.items[1].year, 2017);
+        expect(s.params.first['type'], 'newest');
+
+        final alpha = _ok(await browse.albums(cancel: cancel));
+        expect(alpha.items, isNotEmpty);
+        expect(alpha.nextPageToken, isNull);
+        expect(s.params.last['type'], 'alphabeticalByName');
+      });
+
+      test(
+        'artists and playlists return single page with null token',
+        () async {
+          await s.start((r) {
+            if (r.uri.path.endsWith('getArtists.view')) {
+              respond(r, data: _fixtureResponse('$server-artists.json'));
+            } else {
+              respond(r, data: _fixtureResponse('$server-playlists.json'));
+            }
+          });
+          final browse = SubsonicLibraryBrowse(
+            SubsonicProvider(s.client),
+            accountUid: server,
+          );
+
+          final artists = _ok(await browse.artists(cancel: cancel));
+          expect(artists.items.length, 9);
+          expect(artists.nextPageToken, isNull);
+          expect(artists.items.first.name, 'Adele');
+          expect(
+            artists.items.first.albumCount,
+            server == 'navidrome' ? 20 : 10,
+          );
+          if (server == 'navidrome') {
+            expect(artists.items.first.coverRef, isNotNull);
+            expect(artists.items[1].coverRef, isNull);
+          } else {
+            expect(artists.items.first.coverRef, isNull);
+          }
+
+          final playlists = _ok(await browse.playlists(cancel: cancel));
+          expect(playlists.items.length, 1);
+          expect(playlists.nextPageToken, isNull);
+          expect(playlists.items.first.name, 'Roadtrip');
+          expect(playlists.items.first.coverRef, isNull);
+        },
+      );
+
+      test(
+        'album, artist, and playlist details parse headers and children',
+        () async {
+          await s.start((r) {
+            if (r.uri.path.endsWith('getAlbum.view')) {
+              respond(r, data: _fixtureResponse('$server-album.json'));
+            } else if (r.uri.path.endsWith('getArtist.view')) {
+              respond(r, data: _fixtureResponse('$server-artist.json'));
+            } else {
+              respond(r, data: _fixtureResponse('$server-playlist.json'));
+            }
+          });
+          final browse = SubsonicLibraryBrowse(
+            SubsonicProvider(s.client),
+            accountUid: server,
+          );
+
+          final albumRaw =
+              (_fixtureResponse('$server-album.json')['album']
+                  as Map<String, dynamic>);
+          final firstRawSong =
+              (albumRaw['song'] as List).first as Map<String, dynamic>;
+
+          final album = _ok(await browse.album('id-1', cancel: cancel));
+          expect(album.album.title, 'Divide 0');
+          expect(album.album.artist, 'Ed Sheeran');
+          expect(album.album.year, 2017);
+          expect(album.songs.length, 3);
+          expect(album.songs.first.relPath, '');
+          expect(album.songs.first.accountUid, server);
+          expect(album.songs.first.sizeBytes, greaterThan(0));
+          expect(album.songs.first.revision, subsonicFingerprint(firstRawSong));
+          expect(album.songs.first.serverTags, isNotNull);
+          expect(album.songs.first.serverTags!.artists, ['Ed Sheeran']);
+          expect(album.songs.first.serverTags!.coverRef, isNull);
+
+          final artist = _ok(await browse.artist('ar-1', cancel: cancel));
+          expect(artist.artist.name, 'Adele');
+          expect(artist.albums.length, 3);
+          expect(artist.albums.first.title, 'Divide 2');
+
+          final playlist = _ok(await browse.playlist('pl-1', cancel: cancel));
+          expect(playlist.playlist.name, 'Roadtrip');
+          expect(playlist.songs.length, server == 'navidrome' ? 1 : 0);
+        },
+      );
+
+      test(
+        'search3 parses results and uses songCount 5 on first page',
+        () async {
+          await s.start(
+            (r) => respond(
+              r,
+              data: _fixtureResponse('$server-search3-query-2.json'),
+            ),
+          );
+          final browse = SubsonicLibraryBrowse(
+            SubsonicProvider(s.client),
+            accountUid: server,
+          );
+
+          final result = _ok(await browse.search('Queen', cancel: cancel));
+          expect(s.params.single['query'], 'Queen');
+          expect(s.params.single['songCount'], '5');
+          expect(s.params.single['songOffset'], '0');
+          expect(result.artists.items.length, 3);
+          expect(result.artists.items.first.name, 'Queen');
+          if (server == 'navidrome') {
+            expect(result.albums.items.length, 3);
+            expect(result.songs.items.length, 3);
+            expect(result.songs.nextPageToken, isNull);
+          } else {
+            expect(result.albums.items, isEmpty);
+            expect(result.songs.items, isEmpty);
+          }
+        },
+      );
+    });
+  }
+
+  test(
+    'empty search3 and blank query return empty lists without error',
+    () async {
+      await s.start((r) => respond(r, data: {'searchResult3': {}}));
+      final browse = SubsonicLibraryBrowse(SubsonicProvider(s.client));
+
+      final blank = _ok(await browse.search('   ', cancel: cancel));
+      expect(blank.songs.items, isEmpty);
+      expect(blank.albums.items, isEmpty);
+      expect(blank.artists.items, isEmpty);
+      expect(s.requests, isEmpty);
+
+      final empty = _ok(await browse.search('zzzz-none', cancel: cancel));
+      expect(empty.songs.items, isEmpty);
+      expect(empty.albums.items, isEmpty);
+      expect(empty.artists.items, isEmpty);
+      expect(s.requests.length, 1);
+    },
+  );
+
+  test(
+    'API errors 40, 70 and HTTP 401 map to authFailed and notFound',
+    () async {
+      var step = 0;
+      await s.start((r) {
+        step++;
+        if (step == 1) {
+          respond(r, code: 40);
+        } else if (step == 2) {
+          respond(r, code: 70);
+        } else {
+          r.response.statusCode = 401;
+        }
+      });
+      final browse = SubsonicLibraryBrowse(SubsonicProvider(s.client));
+
+      final e40 = _err(await browse.albums(cancel: cancel));
+      expect((e40.kind, e40.statusCode), (SourceErrorKind.authFailed, 40));
+
+      final e70 = _err(await browse.album('missing', cancel: cancel));
+      expect((e70.kind, e70.statusCode), (SourceErrorKind.notFound, 70));
+
+      final e401 = _err(await browse.artists(cancel: cancel));
+      expect((e401.kind, e401.statusCode), (SourceErrorKind.authFailed, 401));
+    },
+  );
+
+  test('cover skips empty id, rejects XML 200, and sends size param', () async {
+    await s.start((r) {
+      if (s.requests.length == 1) {
+        r.response.headers.set('content-type', 'text/xml');
+        r.response.write(
+          '<subsonic-response status="failed"><error code="70"/></subsonic-response>',
+        );
+      } else {
+        r.response.headers.set('content-type', 'image/jpeg');
+        r.response.add([255, 216, 255, 224]);
+      }
+    });
+    final browse = SubsonicLibraryBrowse(SubsonicProvider(s.client));
+
+    expect(_ok(await browse.cover('', size: 300, cancel: cancel)), isNull);
+    expect(s.requests, isEmpty);
+
+    expect(_ok(await browse.cover('al-1', size: 300, cancel: cancel)), isNull);
+    expect(s.params.single['id'], 'al-1');
+    expect(s.params.single['size'], '300');
+
+    final bytes = _ok(await browse.cover('al-2', size: 600, cancel: cancel));
+    expect(bytes, [255, 216, 255, 224]);
+    expect(s.params.last['id'], 'al-2');
+    expect(s.params.last['size'], '600');
+  });
+
+  test('every browse and cover request uses interactive priority', () async {
+    final http = _RecordingHttp()
+      ..handler = (req) {
+        if (req.url.path.endsWith('getCoverArt.view')) {
+          return SourceResponse(
+            status: 200,
+            headers: const {'content-type': 'image/png'},
+            body: Uint8List.fromList([137, 80, 78, 71]),
+          );
+        }
+        final data = switch (req.url.path.split('/').last) {
+          'getAlbum.view' => {
+            'album': {'id': 'a', 'name': 'A', 'song': []},
+          },
+          'getArtist.view' => {
+            'artist': {'id': 'r', 'name': 'R', 'album': []},
+          },
+          'getPlaylist.view' => {
+            'playlist': {'id': 'p', 'name': 'P', 'entry': []},
+          },
+          _ => <String, Object?>{},
+        };
+        return SourceResponse(
+          status: 200,
+          headers: const {'content-type': 'application/json'},
+          body: Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'subsonic-response': {'status': 'ok', ...data},
+              }),
+            ),
+          ),
+        );
+      };
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:4533') as Ok).value
+            as SourceAddress;
+    final browse = SubsonicLibraryBrowse(
+      SubsonicProvider(SubsonicClient.login(http, address, 'u', 'p')),
+    );
+
+    _ok(await browse.newest(cancel: cancel));
+    _ok(await browse.albums(cancel: cancel));
+    _ok(await browse.artists(cancel: cancel));
+    _ok(await browse.playlists(cancel: cancel));
+    _ok(await browse.album('a', cancel: cancel));
+    _ok(await browse.artist('r', cancel: cancel));
+    _ok(await browse.playlist('p', cancel: cancel));
+    _ok(await browse.search('q', cancel: cancel));
+    _ok(await browse.cover('c', size: 300, cancel: cancel));
+
+    expect(http.requests.length, 9);
+    expect(
+      http.requests.every((r) => r.priority == SourcePriority.interactive),
+      isTrue,
+    );
+  });
+}

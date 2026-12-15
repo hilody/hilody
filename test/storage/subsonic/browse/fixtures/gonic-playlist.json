@@ -1,0 +1,18 @@
+{
+ "request": {
+  "endpoint": "getPlaylist",
+  "id": "pl-MS8xNzk3MDAyODMwMDM0LTE3OTcwMDI4MzAwMzQubTN1"
+ },
+ "response": {
+  "playlist": {
+   "id": "pl-MS8xNzk3MDAyODMwMDM0LTE3OTcwMDI4MzAwMzQubTN1",
+   "name": "Roadtrip",
+   "comment": "",
+   "owner": "admin",
+   "songCount": 0,
+   "created": "2026-12-11T22:27:10.033908599+07:00",
+   "changed": "2026-12-11T22:27:10.033908599+07:00",
+   "duration": 0
+  }
+ }
+}

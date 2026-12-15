@@ -1,0 +1,114 @@
+{
+ "request": {
+  "endpoint": "getArtist",
+  "id": "2UgnWTB2KC9t49tsAqC0nr"
+ },
+ "response": {
+  "artist": {
+   "id": "2UgnWTB2KC9t49tsAqC0nr",
+   "name": "Adele",
+   "coverArt": "ar-2UgnWTB2KC9t49tsAqC0nr_c688e39412e7f8ef",
+   "albumCount": 20,
+   "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTJVZ25XVEIyS0M5dDQ5dHNBcUMwbnJfYzY4OGUzOTQxMmU3ZjhlZiIsImlzcyI6Ik5EIn0.pzTt3X3vdlqoq2nAz_Vkg93wvYGHsc2O3MbxYuJJ9NY?size=600",
+   "musicBrainzId": "",
+   "sortName": "adele",
+   "roles": [
+    "maincredit",
+    "albumartist",
+    "artist"
+   ],
+   "album": [
+    {
+     "id": "6pwYHnmEh7CSGUrnBc1gF2",
+     "name": "Divide 2",
+     "artist": "Adele",
+     "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+     "songCount": 9,
+     "duration": 9,
+     "created": "2026-12-11T22:13:54.344821121+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "divide 2",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "2UgnWTB2KC9t49tsAqC0nr",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "2mT1qjYCpiDQMoSzsZ9jLH",
+     "name": "Doo-Wops 2",
+     "artist": "Adele",
+     "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+     "songCount": 9,
+     "duration": 9,
+     "created": "2026-12-11T22:13:54.6618218+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "doo-wops 2",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "2UgnWTB2KC9t49tsAqC0nr",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "629TVIXAj2vKnYQpSO05wS",
+     "name": "Evolve 2",
+     "artist": "Adele",
+     "artistId": "2UgnWTB2KC9t49tsAqC0nr",
+     "songCount": 9,
+     "duration": 9,
+     "created": "2026-12-11T22:13:54.760822012+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "evolve 2",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "2UgnWTB2KC9t49tsAqC0nr",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "explicitStatus": "",
+     "version": ""
+    }
+   ]
+  }
+ }
+}

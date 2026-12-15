@@ -1,0 +1,108 @@
+{
+ "request": {
+  "endpoint": "getArtists"
+ },
+ "response": {
+  "artists": {
+   "ignoredArticles": "",
+   "index": [
+    {
+     "name": "a",
+     "artist": [
+      {
+       "id": "ar-2",
+       "name": "Adele",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-3",
+       "name": "Adele 1",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-4",
+       "name": "Adele 2",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b",
+     "artist": [
+      {
+       "id": "ar-12",
+       "name": "Billie Eilish",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-13",
+       "name": "Billie Eilish 1",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-14",
+       "name": "Billie Eilish 2",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c",
+     "artist": [
+      {
+       "id": "ar-32",
+       "name": "Coldplay",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-33",
+       "name": "Coldplay 1",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-34",
+       "name": "Coldplay 2",
+       "albumCount": 10,
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

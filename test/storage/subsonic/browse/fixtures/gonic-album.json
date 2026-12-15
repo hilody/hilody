@@ -1,0 +1,157 @@
+{
+ "request": {
+  "endpoint": "getAlbum",
+  "id": "al-554"
+ },
+ "response": {
+  "album": {
+   "id": "al-554",
+   "created": "2026-12-11T22:13:53.230980788+07:00",
+   "artistId": "ar-52",
+   "artist": "Ed Sheeran",
+   "artists": [
+    {
+     "id": "ar-52",
+     "name": "Ed Sheeran"
+    }
+   ],
+   "displayArtist": "Ed Sheeran",
+   "title": "Divide 0",
+   "album": "Divide 0",
+   "name": "Divide 0",
+   "songCount": 5,
+   "duration": 5,
+   "playCount": 0,
+   "genres": [],
+   "year": 2017,
+   "song": [
+    {
+     "id": "tr-5000",
+     "album": "Divide 0",
+     "albumId": "al-554",
+     "artist": "Ed Sheeran",
+     "artistId": "ar-52",
+     "artists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayArtist": "Ed Sheeran",
+     "albumArtists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayAlbumArtist": "Ed Sheeran",
+     "contributors": [],
+     "bitRate": 17,
+     "contentType": "audio/mpeg",
+     "created": "2026-12-11T22:13:53.230980788+07:00",
+     "duration": 1,
+     "genres": [],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-554",
+     "path": "Ed Sheeran/Divide 0/01 - Song 0-0-1.mp3",
+     "size": 2485,
+     "suffix": "mp3",
+     "title": "Edited Title",
+     "track": 1,
+     "type": "music",
+     "year": 2017,
+     "musicBrainzId": "",
+     "isrc": [],
+     "replayGain": null
+    },
+    {
+     "id": "tr-5001",
+     "album": "Divide 0",
+     "albumId": "al-554",
+     "artist": "Ed Sheeran",
+     "artistId": "ar-52",
+     "artists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayArtist": "Ed Sheeran",
+     "albumArtists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayAlbumArtist": "Ed Sheeran",
+     "contributors": [],
+     "bitRate": 17,
+     "contentType": "audio/mpeg",
+     "created": "2026-12-11T22:13:53.230980788+07:00",
+     "duration": 1,
+     "genres": [],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-554",
+     "path": "Ed Sheeran/Divide 0/02 - Song 0-0-2.mp3",
+     "size": 2506,
+     "suffix": "mp3",
+     "title": "Song 0-0-2 Remastered",
+     "track": 2,
+     "type": "music",
+     "year": 2017,
+     "musicBrainzId": "",
+     "isrc": [],
+     "replayGain": null
+    },
+    {
+     "id": "tr-5004",
+     "album": "Divide 0",
+     "albumId": "al-554",
+     "artist": "Ed Sheeran",
+     "artistId": "ar-52",
+     "artists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayArtist": "Ed Sheeran",
+     "albumArtists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayAlbumArtist": "Ed Sheeran",
+     "contributors": [],
+     "bitRate": 17,
+     "contentType": "audio/mpeg",
+     "created": "2026-12-11T22:13:53.231818738+07:00",
+     "duration": 1,
+     "genres": [],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-554",
+     "path": "Ed Sheeran/Divide 0/zzz.mp3",
+     "size": 2483,
+     "suffix": "mp3",
+     "title": "Song 0-0-5",
+     "track": 5,
+     "type": "music",
+     "year": 2017,
+     "musicBrainzId": "",
+     "isrc": [],
+     "replayGain": null
+    }
+   ],
+   "isCompilation": false,
+   "releaseTypes": [
+    ""
+   ],
+   "recordLabels": [],
+   "discTitles": []
+  }
+ }
+}

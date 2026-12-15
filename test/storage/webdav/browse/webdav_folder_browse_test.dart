@@ -1,0 +1,331 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/library/domain/cloud/remote_revision.dart';
+import 'package:kanaru/src/storage/data/net/source_http_client.dart';
+import 'package:kanaru/src/storage/data/webdav/browse/webdav_folder_browse.dart';
+import 'package:kanaru/src/storage/data/webdav/webdav_client.dart';
+import 'package:kanaru/src/storage/data/webdav/webdav_provider.dart';
+import 'package:kanaru/src/storage/domain/cloud/browse/folder_cloud_browse.dart';
+import 'package:kanaru/src/storage/domain/cloud/browse/library_cloud_browse.dart';
+import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
+import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:kanaru/src/storage/domain/net/source_address.dart';
+import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
+import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
+import 'package:kanaru/src/storage/domain/net/source_priority.dart';
+
+import '../server.dart';
+
+T _ok<T>(Result<T, SourceError> result) => result.fold(
+  (v) => v,
+  (e) => fail('Unexpected error: ${e.kind} (${e.statusCode})'),
+);
+
+SourceError _err<T>(Result<T, SourceError> result) =>
+    result.fold((v) => fail('Expected error, got $v'), (e) => e);
+
+Future<WebDavClient> _serveAt(
+  String basePath,
+  Future<void> Function(HttpRequest) handle,
+) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  final address =
+      (SourceAddress.parse(
+            'http://127.0.0.1:${server.port}$basePath',
+          ) as Ok).value
+          as SourceAddress;
+  final http = SourceHttpClient();
+  addTearDown(() async {
+    http.close();
+    await server.close(force: true);
+  });
+  server.listen(handle);
+  return WebDavClient(http, address, 'demo', 'pass');
+}
+
+final class _RecordingHttp extends Fake implements SourceHttpClient {
+  final requests = <SourceRequest>[];
+  late SourceStreamResponse Function(SourceRequest) handler;
+
+  @override
+  Future<Result<SourceStreamResponse, SourceNetError>> openStream(
+    SourceRequest request, {
+    CancelToken? cancel,
+    Duration? deadline,
+  }) async {
+    requests.add(request);
+    return Ok(handler(request));
+  }
+}
+
+void main() {
+  late CancelToken cancel;
+
+  setUp(() {
+    cancel = CancelToken();
+  });
+
+  test('exposes FolderCloudBrowse only and rejects server search', () async {
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(await serve((req) async => req.response.close())),
+    );
+    expect(browse, isA<FolderCloudBrowse>());
+    expect(browse, isNot(isA<LibraryCloudBrowse>()));
+    expect(browse.supportsServerSearch, isFalse);
+    expect(
+      () => browse.searchFolders('abc', cancel: cancel),
+      throwsUnsupportedError,
+    );
+  });
+
+  test('root null lists folders and audio sorted case-insensitively and drops junk', () async {
+    var calls = 0;
+    String? requestedPath;
+    String? requestedDepth;
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(
+        await serve((req) async {
+          calls++;
+          requestedPath = req.uri.path;
+          requestedDepth = req.headers.value('depth');
+          req.response.statusCode = 207;
+          req.response.write(
+            multi(
+              item('') +
+                  item('zeta/') +
+                  item('Alpha/') +
+                  item('.hidden/') +
+                  item('__MACOSX/') +
+                  item('@eaDir/') +
+                  item('#recycle/') +
+                  item('cover.jpg') +
+                  item('notes.txt') +
+                  item('.DS_Store') +
+                  item('track.lrc') +
+                  item(
+                    'Zulu.mp3',
+                    etag: 'e2',
+                    extra: '<getcontentlength>2048</getcontentlength>',
+                  ) +
+                  item(
+                    'beta.FLAC',
+                    etag: 'e1',
+                    extra:
+                        '<getcontentlength>4096</getcontentlength>'
+                        '<fileid>fid-1</fileid>'
+                        '<getlastmodified>Fri, 11 Dec 2026 15:33:55 GMT</getlastmodified>',
+                  ),
+            ),
+          );
+          await req.response.close();
+        }),
+      ),
+      accountUid: 'dav-1',
+    );
+
+    final page = _ok(await browse.level(null, cancel: cancel));
+    expect(calls, 1);
+    expect(requestedPath, '/dav/');
+    expect(requestedDepth, '1');
+    expect(page.nextPageToken, isNull);
+    expect(page.folders.map((f) => (f.id, f.name)), [
+      ('Alpha', 'Alpha'),
+      ('zeta', 'zeta'),
+    ]);
+    expect(page.files.map((f) => (f.locator, f.relPath, f.sizeBytes)), [
+      ('beta.FLAC', 'beta.FLAC', 4096),
+      ('Zulu.mp3', 'Zulu.mp3', 2048),
+    ]);
+    expect(page.files.first.accountUid, 'dav-1');
+    expect(page.files.first.serverTags, isNull);
+
+    final expectedEntry = RemoteEntry(
+      locator: 'beta.FLAC',
+      name: 'beta.FLAC',
+      fileId: 'fid-1',
+      size: 4096,
+      etag: 'e1',
+      modifiedAt: HttpDate.parse('Fri, 11 Dec 2026 15:33:55 GMT'),
+    );
+    expect(page.files.first.revision, remoteRevision(expectedEntry));
+  });
+
+  test('decodes percent-encoded spaces and unicode hrefs', () async {
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(
+        await serve((req) async {
+          req.response.statusCode = 207;
+          req.response.write(
+            multi(
+              item('Nh%E1%BA%A1c%20Vi%E1%BB%87t/') +
+                  item('Nh%E1%BA%A1c%20Vi%E1%BB%87t/Album%20M%E1%BB%9Bi/') +
+                  item('Nh%E1%BA%A1c%20Vi%E1%BB%87t/1%20Ph%C3%BAt.flac'),
+            ),
+          );
+          await req.response.close();
+        }),
+      ),
+    );
+
+    final page = _ok(await browse.level('Nhạc Việt', cancel: cancel));
+    expect(page.folders.single.id, 'Nhạc Việt/Album Mới');
+    expect(page.folders.single.name, 'Album Mới');
+    expect(page.files.single.locator, 'Nhạc Việt/1 Phút.flac');
+    expect(page.files.single.relPath, 'Nhạc Việt/1 Phút.flac');
+  });
+
+  test('empty folder returns empty lists with one request', () async {
+    var calls = 0;
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(
+        await serve((req) async {
+          calls++;
+          req.response.statusCode = 207;
+          req.response.write(multi(item('Empty/')));
+          await req.response.close();
+        }),
+      ),
+    );
+
+    final page = _ok(await browse.level('Empty', cancel: cancel));
+    expect(calls, 1);
+    expect(page.folders, isEmpty);
+    expect(page.files, isEmpty);
+    expect(page.nextPageToken, isNull);
+  });
+
+  test('Nextcloud fixtures populate child counts in one request', () async {
+    final withCountsXml = File(
+      'test/storage/webdav/browse/fixtures/nextcloud-propfind-depth1-with-counts.xml',
+    ).readAsStringSync();
+    var calls = 0;
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(
+        await _serveAt('/remote.php/dav/files/spike/ExtMusic', (req) async {
+          calls++;
+          req.response.statusCode = 207;
+          req.response.write(withCountsXml);
+          await req.response.close();
+        }),
+      ),
+    );
+
+    final page = _ok(await browse.level(null, cancel: cancel));
+    expect(calls, 1);
+    expect(page.folders.single.id, 'Lib');
+    expect(page.folders.single.folderCount, 0);
+    expect(page.folders.single.fileCount, 3);
+    expect(page.files, isEmpty);
+
+    final musicXml = File(
+      'test/storage/webdav/browse/fixtures/nextcloud-propfind-depth1-music.xml',
+    ).readAsStringSync();
+    final musicBrowse = WebDavFolderBrowse(
+      WebDavProvider(
+        await _serveAt('/remote.php/dav/files/spike/Music', (req) async {
+          req.response.statusCode = 207;
+          req.response.write(musicXml);
+          await req.response.close();
+        }),
+      ),
+    );
+    final musicPage = _ok(await musicBrowse.level(null, cancel: cancel));
+    expect(musicPage.folders.single.id, 'A');
+    expect(musicPage.folders.single.folderCount, 1);
+    expect(musicPage.folders.single.fileCount, 0);
+    expect(musicPage.files.map((f) => f.locator), ['direct.mp3', 'moved.mp3']);
+    expect(musicPage.files.first.revision, isNotNull);
+  });
+
+  for (final fixture in [
+    'rclone-propfind-depth1-first3.xml',
+    'apache-propfind-depth1-first3.xml',
+    'nginx-dav-ext-propfind-depth1-first3.xml',
+  ]) {
+    test(
+      '$fixture parses files with null folder counts in one request',
+      () async {
+        final xml = File('test/storage/webdav/browse/fixtures/$fixture')
+            .readAsStringSync();
+        var calls = 0;
+        final browse = WebDavFolderBrowse(
+          WebDavProvider(
+            await _serveAt('/Ed%20Sheeran/Divide%200', (req) async {
+              calls++;
+              req.response.statusCode = 207;
+              req.response.write(xml);
+              await req.response.close();
+            }),
+          ),
+        );
+
+        final page = _ok(await browse.level(null, cancel: cancel));
+        expect(calls, 1);
+        expect(page.folders, isEmpty);
+        expect(page.files.length, 2);
+        expect(page.nextPageToken, isNull);
+      },
+    );
+  }
+
+  test(
+    'rclone/apache/nginx style folder without counts returns null counts',
+    () async {
+      final browse = WebDavFolderBrowse(
+        WebDavProvider(
+          await serve((req) async {
+            req.response.statusCode = 207;
+            req.response.write(multi(item('') + item('Albums/')));
+            await req.response.close();
+          }),
+        ),
+      );
+
+      final page = _ok(await browse.level(null, cancel: cancel));
+      expect(page.folders.single.folderCount, isNull);
+      expect(page.folders.single.fileCount, isNull);
+    },
+  );
+
+  test('HTTP errors map to SourceError', () async {
+    for (final (status, kind) in [
+      (401, SourceErrorKind.authFailed),
+      (404, SourceErrorKind.notFound),
+      (500, SourceErrorKind.protocol),
+    ]) {
+      final browse = WebDavFolderBrowse(
+        WebDavProvider(
+          await serve((req) async {
+            req.response.statusCode = status;
+            await req.response.close();
+          }),
+        ),
+      );
+      final error = _err(await browse.level(null, cancel: cancel));
+      expect((error.kind, error.statusCode), (kind, status));
+    }
+  });
+
+  test('level request uses interactive priority', () async {
+    final http = _RecordingHttp()
+      ..handler = (_) => SourceStreamResponse(
+        status: 207,
+        headers: const {},
+        body: Stream.value(utf8.encode(multi(item('')))),
+        close: () {},
+      );
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:8080/dav') as Ok).value
+            as SourceAddress;
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(WebDavClient(http, address, 'demo', 'pass')),
+    );
+
+    _ok(await browse.level(null, cancel: cancel));
+    expect(http.requests.single.priority, SourcePriority.interactive);
+  });
+}

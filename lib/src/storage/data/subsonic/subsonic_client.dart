@@ -212,13 +212,23 @@ extension SubsonicMedia on SubsonicClient {
     throw const SourceError(SourceErrorKind.protocol);
   }
 
-  Future<Uint8List?> cover(String id, CancelToken cancel) async {
+  Future<Uint8List?> cover(
+    String id,
+    CancelToken cancel, {
+    int? size,
+    SourcePriority priority = SourcePriority.scan,
+  }) async {
     if (id.isEmpty) {
       return null;
     }
     final r = _unwrap(
       await _http.send(
-        _request('getCoverArt', {'id': id}, SourcePriority.scan, binary: true),
+        _request(
+          'getCoverArt',
+          {'id': id, if (size != null) 'size': '$size'},
+          priority,
+          binary: true,
+        ),
         cancel: cancel,
         maxBytes: 32 * 1024 * 1024,
       ),

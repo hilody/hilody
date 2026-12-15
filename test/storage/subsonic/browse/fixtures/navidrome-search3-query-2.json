@@ -1,0 +1,298 @@
+{
+ "request": {
+  "endpoint": "search3",
+  "query": "Queen",
+  "songCount": 20,
+  "albumCount": 10,
+  "artistCount": 10
+ },
+ "response": {
+  "searchResult3": {
+   "artist": [
+    {
+     "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "name": "Queen",
+     "coverArt": "ar-3Ip9OhiD4x1NDAKaSF7NQW_cefbeefa769f6776",
+     "albumCount": 21,
+     "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTNJcDlPaGlENHgxTkRBS2FTRjdOUVdfY2VmYmVlZmE3NjlmNjc3NiIsImlzcyI6Ik5EIn0.wGWCn3gJCTCbv6f40bff8pC_eNOCLTF9uLx6pm_4XSg?size=600",
+     "musicBrainzId": "",
+     "sortName": "queen",
+     "roles": [
+      "maincredit",
+      "albumartist",
+      "artist"
+     ]
+    },
+    {
+     "id": "5brOtZ6QKHNXTgleLnrST2",
+     "name": "Queen 1",
+     "albumCount": 20,
+     "musicBrainzId": "",
+     "sortName": "queen 1",
+     "roles": [
+      "albumartist",
+      "artist",
+      "maincredit"
+     ]
+    },
+    {
+     "id": "2X7Z31PdZLEJPfH15pA49S",
+     "name": "Queen 2",
+     "albumCount": 20,
+     "musicBrainzId": "",
+     "sortName": "queen 2",
+     "roles": [
+      "artist",
+      "maincredit",
+      "albumartist"
+     ]
+    }
+   ],
+   "album": [
+    {
+     "id": "5O0Zx2ynr1avVgIdpJEzmV",
+     "name": "NewDrop",
+     "artist": "Queen",
+     "artistId": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "songCount": 20,
+     "duration": 21,
+     "created": "2026-12-11T22:22:46.90415886+07:00",
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "newdrop",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "4kZ960pqGvteE7o5I6D5ZF",
+     "name": "Divide 5",
+     "artist": "Queen",
+     "artistId": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "songCount": 1,
+     "duration": 1,
+     "created": "2026-12-11T22:13:56.013824699+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "divide 5",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {
+      "year": 2017
+     },
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "10wqxGoZxVbK5X0AKLD9Rf",
+     "name": "Divide 5",
+     "artist": "Queen",
+     "artistId": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "songCount": 9,
+     "duration": 9,
+     "created": "2026-12-11T22:13:55.965824596+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "divide 5",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "explicitStatus": "",
+     "version": ""
+    }
+   ],
+   "song": [
+    {
+     "id": "7tEJNmMNHQL6vr4meDa0p3",
+     "parent": "5O0Zx2ynr1avVgIdpJEzmV",
+     "isDir": false,
+     "title": "Dropped 0",
+     "album": "NewDrop",
+     "artist": "Queen",
+     "size": 2425,
+     "contentType": "audio/mpeg",
+     "suffix": "mp3",
+     "duration": 1,
+     "bitRate": 17,
+     "path": "Queen/NewDrop/Dropped 0.mp3",
+     "created": "2026-12-11T22:22:52.293405617+07:00",
+     "albumId": "5O0Zx2ynr1avVgIdpJEzmV",
+     "artistId": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "type": "music",
+     "bpm": 0,
+     "comment": "",
+     "sortName": "dropped 0",
+     "mediaType": "song",
+     "musicBrainzId": "",
+     "isrc": [],
+     "genres": [],
+     "replayGain": {},
+     "channelCount": 1,
+     "samplingRate": 22050,
+     "bitDepth": 0,
+     "moods": [],
+     "artists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "albumArtists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayAlbumArtist": "Queen",
+     "contributors": [],
+     "displayComposer": "",
+     "explicitStatus": "",
+     "groupings": [],
+     "works": [],
+     "movements": []
+    },
+    {
+     "id": "2ecOK1NoeisOzGpCSY7PUm",
+     "parent": "5O0Zx2ynr1avVgIdpJEzmV",
+     "isDir": false,
+     "title": "Dropped 1",
+     "album": "NewDrop",
+     "artist": "Queen",
+     "size": 2425,
+     "contentType": "audio/mpeg",
+     "suffix": "mp3",
+     "duration": 1,
+     "bitRate": 17,
+     "path": "Queen/NewDrop/Dropped 1.mp3",
+     "created": "2026-12-11T22:22:52.294581765+07:00",
+     "albumId": "5O0Zx2ynr1avVgIdpJEzmV",
+     "artistId": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "type": "music",
+     "bpm": 0,
+     "comment": "",
+     "sortName": "dropped 1",
+     "mediaType": "song",
+     "musicBrainzId": "",
+     "isrc": [],
+     "genres": [],
+     "replayGain": {},
+     "channelCount": 1,
+     "samplingRate": 22050,
+     "bitDepth": 0,
+     "moods": [],
+     "artists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "albumArtists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayAlbumArtist": "Queen",
+     "contributors": [],
+     "displayComposer": "",
+     "explicitStatus": "",
+     "groupings": [],
+     "works": [],
+     "movements": []
+    },
+    {
+     "id": "6YMHlCwcUi9KPKsRdlmvNw",
+     "parent": "5O0Zx2ynr1avVgIdpJEzmV",
+     "isDir": false,
+     "title": "Dropped 10",
+     "album": "NewDrop",
+     "artist": "Queen",
+     "size": 2426,
+     "contentType": "audio/mpeg",
+     "suffix": "mp3",
+     "duration": 1,
+     "bitRate": 17,
+     "path": "Queen/NewDrop/Dropped 10.mp3",
+     "created": "2026-12-11T22:22:52.291984413+07:00",
+     "albumId": "5O0Zx2ynr1avVgIdpJEzmV",
+     "artistId": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "type": "music",
+     "bpm": 0,
+     "comment": "",
+     "sortName": "dropped 10",
+     "mediaType": "song",
+     "musicBrainzId": "",
+     "isrc": [],
+     "genres": [],
+     "replayGain": {},
+     "channelCount": 1,
+     "samplingRate": 22050,
+     "bitDepth": 0,
+     "moods": [],
+     "artists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "albumArtists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayAlbumArtist": "Queen",
+     "contributors": [],
+     "displayComposer": "",
+     "explicitStatus": "",
+     "groupings": [],
+     "works": [],
+     "movements": []
+    }
+   ]
+  }
+ }
+}

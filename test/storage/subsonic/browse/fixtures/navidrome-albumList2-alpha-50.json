@@ -1,0 +1,106 @@
+{
+ "request": {
+  "endpoint": "getAlbumList2",
+  "type": "alphabeticalByName",
+  "size": 50,
+  "offset": 0
+ },
+ "response": {
+  "albumList2": {
+   "album": [
+    {
+     "id": "7BxHsTx0Q2QGX0OtcoULXK",
+     "name": "Divide 0",
+     "artist": "Ed Sheeran",
+     "artistId": "7dB07x8Q2P9jPvGeDHxIFa",
+     "songCount": 9,
+     "duration": 9,
+     "created": "2026-12-11T22:13:53.229818734+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "divide 0",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "7dB07x8Q2P9jPvGeDHxIFa",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayArtist": "Ed Sheeran",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "2S5eiTgRD0YNv8sgGTeNy7",
+     "name": "Divide 0",
+     "artist": "Ed Sheeran",
+     "artistId": "7dB07x8Q2P9jPvGeDHxIFa",
+     "songCount": 1,
+     "duration": 1,
+     "created": "2026-12-11T22:13:53.263964639+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "divide 0",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {
+      "year": 2017
+     },
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "7dB07x8Q2P9jPvGeDHxIFa",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayArtist": "Ed Sheeran",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "7n0bdHIv6KtnGdZmf7lnku",
+     "name": "Divide 1",
+     "artist": "The Weeknd",
+     "artistId": "2snkbLOjkOUEcn0YbgiAdF",
+     "songCount": 9,
+     "duration": 9,
+     "created": "2026-12-11T22:13:53.79781995+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "divide 1",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "2snkbLOjkOUEcn0YbgiAdF",
+       "name": "The Weeknd"
+      }
+     ],
+     "displayArtist": "The Weeknd",
+     "explicitStatus": "",
+     "version": ""
+    }
+   ]
+  }
+ }
+}

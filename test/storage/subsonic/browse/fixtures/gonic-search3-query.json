@@ -1,0 +1,135 @@
+{
+ "request": {
+  "endpoint": "search3",
+  "query": "Song 1",
+  "songCount": 20,
+  "albumCount": 10,
+  "artistCount": 10
+ },
+ "response": {
+  "searchResult3": {
+   "song": [
+    {
+     "id": "tr-5",
+     "album": "Divide 2",
+     "albumId": "al-4",
+     "artist": "Adele",
+     "artistId": "ar-2",
+     "artists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "albumArtists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayAlbumArtist": "Adele",
+     "contributors": [],
+     "bitRate": 17,
+     "contentType": "audio/mpeg",
+     "created": "2026-12-11T22:13:54.345522845+07:00",
+     "duration": 1,
+     "genres": [],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-4",
+     "path": "Adele/Divide 2/01 - Song 2-0-1.mp3",
+     "size": 2473,
+     "suffix": "mp3",
+     "title": "Song 2-0-1",
+     "track": 1,
+     "type": "music",
+     "year": 2017,
+     "musicBrainzId": "",
+     "isrc": [],
+     "replayGain": null
+    },
+    {
+     "id": "tr-14",
+     "album": "Divide 2",
+     "albumId": "al-4",
+     "artist": "Adele",
+     "artistId": "ar-2",
+     "artists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "albumArtists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayAlbumArtist": "Adele",
+     "contributors": [],
+     "bitRate": 17,
+     "contentType": "audio/mpeg",
+     "created": "2026-12-11T22:13:54.380821198+07:00",
+     "duration": 1,
+     "genres": [],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-4",
+     "path": "Adele/Divide 2/10 - Song 2-0-10.mp3",
+     "size": 2475,
+     "suffix": "mp3",
+     "title": "Song 2-0-10",
+     "track": 10,
+     "type": "music",
+     "year": 2017,
+     "musicBrainzId": "",
+     "isrc": [],
+     "replayGain": null
+    },
+    {
+     "id": "tr-15",
+     "album": "Doo-Wops 2",
+     "albumId": "al-5",
+     "artist": "Adele",
+     "artistId": "ar-2",
+     "artists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "albumArtists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayAlbumArtist": "Adele",
+     "contributors": [],
+     "bitRate": 17,
+     "contentType": "audio/mpeg",
+     "created": "2026-12-11T22:13:54.6618218+07:00",
+     "duration": 1,
+     "genres": [],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-5",
+     "path": "Adele/Doo-Wops 2/01 - Song 2-6-1.mp3",
+     "size": 2475,
+     "suffix": "mp3",
+     "title": "Song 2-6-1",
+     "track": 1,
+     "type": "music",
+     "year": 2017,
+     "musicBrainzId": "",
+     "isrc": [],
+     "replayGain": null
+    }
+   ]
+  }
+ }
+}

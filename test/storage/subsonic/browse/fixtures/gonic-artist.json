@@ -1,0 +1,100 @@
+{
+ "request": {
+  "endpoint": "getArtist",
+  "id": "ar-2"
+ },
+ "response": {
+  "artist": {
+   "id": "ar-2",
+   "name": "Adele",
+   "albumCount": 10,
+   "roles": [
+    "albumartist",
+    "artist"
+   ],
+   "album": [
+    {
+     "id": "al-4",
+     "created": "2026-12-11T22:13:54.345522845+07:00",
+     "artistId": "ar-2",
+     "artist": "Adele",
+     "artists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "title": "Divide 2",
+     "album": "Divide 2",
+     "name": "Divide 2",
+     "songCount": 10,
+     "duration": 10,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    },
+    {
+     "id": "al-5",
+     "created": "2026-12-11T22:13:54.6618218+07:00",
+     "artistId": "ar-2",
+     "artist": "Adele",
+     "artists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "title": "Doo-Wops 2",
+     "album": "Doo-Wops 2",
+     "name": "Doo-Wops 2",
+     "songCount": 10,
+     "duration": 10,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    },
+    {
+     "id": "al-6",
+     "created": "2026-12-11T22:13:54.762822017+07:00",
+     "artistId": "ar-2",
+     "artist": "Adele",
+     "artists": [
+      {
+       "id": "ar-2",
+       "name": "Adele"
+      }
+     ],
+     "displayArtist": "Adele",
+     "title": "Evolve 2",
+     "album": "Evolve 2",
+     "name": "Evolve 2",
+     "songCount": 10,
+     "duration": 10,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    }
+   ]
+  }
+ }
+}

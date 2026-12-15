@@ -1,0 +1,42 @@
+{
+ "request": {
+  "endpoint": "search3",
+  "query": "Queen",
+  "songCount": 20,
+  "albumCount": 10,
+  "artistCount": 10
+ },
+ "response": {
+  "searchResult3": {
+   "artist": [
+    {
+     "id": "ar-72",
+     "name": "Queen",
+     "albumCount": 12,
+     "roles": [
+      "albumartist",
+      "artist"
+     ]
+    },
+    {
+     "id": "ar-73",
+     "name": "Queen 1",
+     "albumCount": 10,
+     "roles": [
+      "albumartist",
+      "artist"
+     ]
+    },
+    {
+     "id": "ar-74",
+     "name": "Queen 2",
+     "albumCount": 10,
+     "roles": [
+      "albumartist",
+      "artist"
+     ]
+    }
+   ]
+  }
+ }
+}
