@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/database/remote_library_folders.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:kanaru/src/online/ui/cloud/accounts/account_form_states.dart';
 import 'package:kanaru/src/online/ui/cloud/cloud_routes.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/storage/data/net/host_limiter.dart';
+import 'package:kanaru/src/storage/domain/cloud/cloud_folder.dart';
 import 'package:kanaru/src/storage/domain/cloud/connection_result.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +23,12 @@ class _Server extends Fixture {
   SourceErrorKind? failure;
   Completer<void>? delay;
   CancelToken? token;
+  @override
+  Future<Result<CloudFolderPage, SourceError>> browseFolders(
+    String? folderId, {
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(CloudFolderPage(folders: []));
   @override
   Future<Result<ConnectionResult, SourceError>> connect({
     required CancelToken cancel,
@@ -48,6 +56,7 @@ void main() {
     double width = 420,
     int count = 0,
     bool realServices = false,
+    bool metered = false,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -66,14 +75,14 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(f.db),
-        if (realServices)
+        if (realServices || metered)
           cloudServicesOverride(
             limiter: HostLimiter(),
-            metered: () => false,
+            metered: () => metered,
             decode: (_, _) => throw UnsupportedError('No tags'),
             saveCover: (_) => throw UnsupportedError('No covers'),
-          )
-        else
+          ),
+        if (!realServices)
           cloudAccountRepositoryProvider.overrideWithValue(f.repo),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         if (!realServices)
@@ -283,6 +292,44 @@ void main() {
       expect((await f.repo.accounts.live(uid)).source.root, 'https://host/dav');
     },
   );
+  for (final skip in [false, true]) {
+    testWidgets(
+      'adding WebDAV returns to origin after ${skip ? 'skip' : 'choosing root'}',
+      (t) async {
+        await start(t, kind: 'webdav');
+        await fill(t);
+        await tap(t, 'Kiểm tra và thêm');
+        expect(f.selected, isNotNull);
+        expect(find.text('Chọn thư mục nhạc'), findsOneWidget);
+        await tap(t, skip ? 'Bỏ qua' : 'Dùng thư mục này');
+        expect(find.text('home'), findsOneWidget);
+        expect(f.scans, skip ? 0 : 1);
+      },
+    );
+  }
+  testWidgets('metered rescan prompt lets the user wait for Wi-Fi', (t) async {
+    final uid = await f.add();
+    await start(t, target: uid, kind: 'webdav', metered: true);
+    await tap(t, 'Quét lại toàn bộ');
+    expect(find.text('Quét lại toàn bộ bằng dữ liệu di động?'), findsOneWidget);
+    expect(find.text('Quét ngay'), findsOneWidget);
+    await tap(t, 'Chờ Wi-Fi');
+    expect(find.text('Quét ngay'), findsNothing);
+    expect(find.text('Quét lại toàn bộ'), findsOneWidget);
+  });
+  testWidgets('a nested root keeps contained folders without asking', (
+    t,
+  ) async {
+    final uid = await f.add();
+    await f.repo.addLibraryFolder(uid, 'Music/Albums');
+    await start(t, target: uid, kind: 'webdav');
+    await enter(t, 0, 'https://host/dav/Music');
+    await tap(t, 'Kiểm tra và lưu');
+    expect(find.text('home'), findsOneWidget);
+    final account = await f.repo.accounts.live(uid);
+    final folders = await liveRemoteLibraryFolders(f.db, account.source.id);
+    expect(folders.single.folderKey, 'Albums');
+  });
   testWidgets('outside folders require drop confirmation before save', (
     t,
   ) async {
