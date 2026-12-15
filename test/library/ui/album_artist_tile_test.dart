@@ -122,14 +122,14 @@ void main() {
   testWidgets('an album-only artist gets the remote photo from owned albums', (
     tester,
   ) async {
-    final h = await _pump(tester, album: false, owner: 'Various');
-    h.router.push(LibraryLocations.artist(ArtistKey('various')));
+    final h = await _pump(tester, album: false, owner: 'Max Martin');
+    h.router.push(LibraryLocations.artist(ArtistKey('max martin')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await h.settle(tester);
     expect(
       _art(tester, ArtistCover),
-      TrackArt.remote(_remote, seed: 'Various'),
+      TrackArt.remote(_remote, seed: 'Max Martin'),
     );
     await unmountApp(tester);
   });
@@ -137,7 +137,7 @@ void main() {
   testWidgets(
     'album-only header uses the newest year, title key and first track id',
     (tester) async {
-      final h = await _pump(tester, album: false, owner: 'Various');
+      final h = await _pump(tester, album: false, owner: 'Max Martin');
       final plugin = await addSource(h.db, kind: 'plugin', root: 'second');
       for (final (album, locator, year) in [
         ('Alpha', 'old', 2020),
@@ -149,7 +149,7 @@ void main() {
           h.db,
           source: plugin,
           locator: locator,
-          albumArtist: 'Various',
+          albumArtist: 'Max Martin',
           artists: ['The Weeknd'],
           album: album,
           year: year,
@@ -164,7 +164,7 @@ void main() {
         );
       }
       await h.settle(tester);
-      h.router.push(LibraryLocations.artist(ArtistKey('various')));
+      h.router.push(LibraryLocations.artist(ArtistKey('max martin')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await h.settle(tester);
