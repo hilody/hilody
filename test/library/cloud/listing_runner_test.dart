@@ -6,8 +6,10 @@ import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
 import 'package:kanaru/src/library/data/cloud/scan_state_reader_impl.dart';
+import 'package:kanaru/src/library/data/favorites_repository.dart';
 import 'package:kanaru/src/library/domain/cloud/move_match.dart';
 import 'package:kanaru/src/library/domain/cloud/paged_listing.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
 import 'package:kanaru/src/storage/domain/cloud/scan_batch.dart';
 import 'package:kanaru/src/storage/domain/cloud/scan_capabilities.dart';
@@ -103,6 +105,147 @@ void main() {
     f.files.addAll({
       'a': [song],
       'b': [b],
+    });
+  });
+  group('without a move key', () {
+    const noKey = ScanCapabilities(
+      listingMode: ListingMode.propfindDepth1,
+      changeSignal: ChangeSignal.none,
+      moveKey: MoveKey.none,
+      childCounts: false,
+      gzip: false,
+      rangeReads: true,
+    );
+    RemoteEntry file(String path, [int? size = 12]) =>
+        RemoteEntry(locator: path, name: 'same display name', size: size);
+    final old = file('a/song.mp3');
+    final dest = file('b/song.mp3');
+    setUp(() async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+        f.probes[key] = const ScanProbe(caps: noKey);
+      }
+      f.files['a'] = [old];
+      f.files['b'] = [];
+    });
+
+    Future<Track> prepareMove() async {
+      await runner.run(uid, CancelToken());
+      f.files['a'] = [];
+      f.files['b'] = [dest];
+      return (await tracks()).single;
+    }
+
+    test('a unique move keeps the favorite and uid', () async {
+      final original = await prepareMove();
+      final favorites = FavoritesRepository(f.db);
+      await favorites.setFavorite([TrackId(original.id)], true);
+      await runner.run(uid, CancelToken());
+      final moved = (await tracks()).single;
+      expect(moved.locator, dest.locator);
+      expect(moved.id, original.id);
+      expect(moved.uid, original.uid);
+      expect(await favorites.watchIds().first, contains(TrackId(moved.id)));
+    });
+
+    test(
+      'a previously missing song can move into a separately scanned root',
+      () async {
+        final original = await prepareMove();
+        await runner.run(uid, CancelToken(), keys: {'a'});
+        expect((await tracks()).single.status, 'missing');
+        await runner.run(uid, CancelToken(), keys: {'b'});
+        final moved = (await tracks()).single;
+        expect(moved.id, original.id);
+        expect(moved.locator, dest.locator);
+        expect(moved.status, 'present');
+      },
+    );
+
+    test('a stationary copy does not compete with a move', () async {
+      final copy = file('b/copy/song.mp3');
+      f.files['b'] = [copy];
+      await runner.run(uid, CancelToken());
+      final original = (await tracks()).singleWhere(
+        (t) => t.locator == old.locator,
+      );
+      f.files['a'] = [];
+      f.files['b'] = [dest, copy];
+      await runner.run(uid, CancelToken());
+      expect(
+        (await tracks()).singleWhere((t) => t.id == original.id).locator,
+        dest.locator,
+      );
+    });
+
+    for (final (reason, next) in [
+      ('a case-only rename', file('b/Song.mp3')),
+      ('a size change', file(dest.locator, 13)),
+    ]) {
+      test('$reason creates a new song', () async {
+        final original = await prepareMove();
+        f.files['b'] = [next];
+        await runner.run(uid, CancelToken());
+        final rows = await tracks();
+        expect(rows.singleWhere((t) => t.id == original.id).status, 'missing');
+        final added = rows.singleWhere((t) => t.locator == next.locator);
+        expect(added.id, isNot(original.id));
+        expect(added.status, 'present');
+      });
+    }
+
+    test('two disappearing files are ambiguous', () async {
+      f.files['a'] = [old, file('a/copy/song.mp3')];
+      await runner.run(uid, CancelToken());
+      f.files['a'] = [];
+      f.files['b'] = [dest];
+      await runner.run(uid, CancelToken());
+      final rows = await tracks();
+      expect(rows.where((t) => t.status == 'missing'), hasLength(2));
+      expect(
+        rows.singleWhere((t) => t.status == 'present').locator,
+        dest.locator,
+      );
+    });
+
+    test('two new paths are ambiguous', () async {
+      final original = await prepareMove();
+      f.files['a'] = [file('a/copy/song.mp3')];
+      await runner.run(uid, CancelToken());
+      final rows = await tracks();
+      expect(rows.singleWhere((t) => t.id == original.id).status, 'missing');
+      expect(rows.where((t) => t.status == 'present'), hasLength(2));
+    });
+
+    test('an incremental move waits for a complete listing', () async {
+      final original = await prepareMove();
+      final cursor = ScanCursor(
+        caps: noKey,
+        folders: {
+          for (final key in ['a', 'b'])
+            key: FolderCursor(gen: 1, fullAt: DateTime.utc(2026)),
+        },
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        jsonEncode(cursor.toJson()),
+      ]);
+      final incremental = ListingRunner(
+        f.db,
+        FakeScanProvider(files: f.files, changes: f.files, probes: f.probes),
+      );
+      expect(await incremental.run(uid, CancelToken()), 0);
+      expect((await tracks()).single.locator, old.locator);
+      expect(
+        readCursor(
+          (await f.repo.accounts.live(uid)).mount.scanCursor,
+          LibraryFolders(['a', 'b']),
+        )!.folders,
+        isEmpty,
+      );
+      await incremental.run(uid, CancelToken());
+      final moved = (await tracks()).single;
+      expect(moved.id, original.id);
+      expect(moved.locator, dest.locator);
     });
   });
   test(
@@ -451,8 +594,14 @@ void main() {
       ..add('key', 1)
       ..add('key', 2);
     expect(index.unique('key'), isNull);
-    expect(moveSignal(MoveKey.sizeEtag, '[null,12,"abc",null]'), '[12,"abc"]');
-    expect(moveSignal(MoveKey.sizeEtag, '[null,null,"abc",null]'), isNull);
+    expect(
+      moveSignal(MoveKey.sizeEtag, '[null,12,"abc",null]', song.locator),
+      '[12,"abc"]',
+    );
+    expect(
+      moveSignal(MoveKey.sizeEtag, '[null,null,"abc",null]', song.locator),
+      isNull,
+    );
   });
   test(
     'missing folder probe preserves its songs and reconciles its sibling',

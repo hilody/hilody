@@ -171,11 +171,16 @@ class ListingRunner {
     caps ??= cursor?.caps;
     if (active.isEmpty && !touchedAbsence) return 0;
     final moveKey = caps?.moveKey ?? MoveKey.none;
-    for (final key in {...active, ...confirmed}) {
+    final fallback = moveKey == MoveKey.none;
+    final candidates = <String, List<_Stored>>{};
+    final scanned = {...active, ...confirmed};
+    for (final key in fallback ? live.keys : scanned) {
+      // A previous scan may have confirmed a loss in another library root.
+      final filter = scanned.contains(key) ? '' : " AND status='missing'";
       final scope = libraryFolderTracks(id, key);
       final rows = await db
           .customSelect(
-            'SELECT id,locator,revision,status FROM tracks WHERE ${scope.sql}',
+            'SELECT id,locator,revision,status FROM tracks WHERE ${scope.sql}$filter',
             variables: [for (final arg in scope.args) Variable(arg)],
           )
           .get();
@@ -190,7 +195,13 @@ class ListingRunner {
         previous[old.locator] = old;
         if (old.status == 'missing') state.revisitParents(old.locator);
         if (old.status == 'present' || old.status == 'missing') {
-          oldMoves.add(moveSignal(moveKey, old.revision), old);
+          final signal = moveSignal(moveKey, old.revision, old.locator);
+          if (signal == null) continue;
+          if (fallback) {
+            (candidates[signal] ??= []).add(old);
+          } else {
+            oldMoves.add(signal, old);
+          }
         }
       }
     }
@@ -223,10 +234,13 @@ class ListingRunner {
           throw const SourceError(SourceErrorKind.protocol);
         }
         final revision = remoteRevision(entry);
-        final signal = moveSignal(moveKey, revision);
-        newMoves.add(signal, path);
+        final signal = moveSignal(moveKey, revision, path);
         final old = previous[path];
-        if (old == null && oldMoves.unique(signal) != null) {
+        if (!fallback || old == null) newMoves.add(signal, path);
+        final possible = fallback
+            ? candidates.containsKey(signal)
+            : oldMoves.unique(signal) != null;
+        if (old == null && possible) {
           deferred.add(entry);
           signals[path] = signal;
         } else if (revisionDiff(old?.revision, old?.status, revision) !=
@@ -276,6 +290,17 @@ class ListingRunner {
           await clearRemoteScanNodes(db, id, key);
         }
       }
+      // Only new paths and disappearing rows compete for a name/size match.
+      // A stationary copy can appear on a later page.
+      if (fallback) {
+        for (final signal in signals.values.toSet()) {
+          for (final old in candidates[signal]!) {
+            if (!seen.contains(old.locator) && !state.isRetained(old.locator)) {
+              oldMoves.add(signal, old);
+            }
+          }
+        }
+      }
       final previousHolds = Map.of(held);
       held.removeWhere((path, _) => active.any((key) => inListing(key, path)));
       final dropped = <String>{};
@@ -293,7 +318,10 @@ class ListingRunner {
         }
         // A delta cannot prove the original disappeared. Revisit both
         // folders fully before inserting a row that could steal its path.
-        if (!complete.contains(old.key)) {
+        if (!complete.contains(old.key) &&
+            !(fallback &&
+                old.status == 'missing' &&
+                !scanned.contains(old.key))) {
           if (previousHolds[path] == old.id) {
             developer.log(
               'Move unconfirmed after two scans. Inserting a new track.',
