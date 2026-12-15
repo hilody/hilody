@@ -69,6 +69,93 @@ void main() {
   Future<List<(String, int)>> states() async => [
     for (final t in await db.select(db.tracks).get()) (t.status, t.lib),
   ];
+  for (final action in ['remove folder', 'remove source', 'undo add']) {
+    test(
+      '$action keeps favorites and user songs but hides queue songs',
+      () async {
+        final receipt = (await add('A') as FolderAdded).receipt;
+        for (final kind in ['favorites', null, 'queue']) {
+          final id = await seedFile(db, source, 'A/$kind');
+          await db.customStatement(
+            'INSERT INTO playlists(uid,name,kind,created_at,updated_at) VALUES(?,?,?,1,1)',
+            ['p$id', 'list$id', kind],
+          );
+          await db.customStatement(
+            "INSERT INTO playlist_entries(uid,playlist_id,track_id,sort_key,added_at,updated_at) SELECT ?,id,?,'a0',2,2 FROM playlists WHERE uid=?",
+            ['e$id', id, 'p$id'],
+          );
+        }
+        expect(
+          (await db.select(db.tracks).get()).map((t) => t.inLibrary),
+          everyElement(0),
+        );
+        switch (action) {
+          case 'remove folder':
+            await removeRemoteLibraryFolder(db, source, 'A', 3);
+          case 'remove source':
+            await removeSource(db, source, 3);
+          case 'undo add':
+            expect(await revertAdd(db, source, receipt, 3), isTrue);
+        }
+        final rows = await db.select(db.tracks).get();
+        expect(rows.map((t) => (t.status, t.lib, t.inLibrary, t.addedAt)), [
+          ('remote', 1, 1, 1),
+          ('remote', 1, 1, 1),
+          ('hidden', 0, 0, 1),
+        ]);
+      },
+    );
+  }
+
+  for (final stale in [
+    'undo twice',
+    'undo after remove',
+    'wrong source',
+    'missing row',
+  ]) {
+    test('$stale leaves folders and tracks unchanged', () async {
+      await add('A/B');
+      final receipt = (await add('A') as FolderAdded).receipt;
+      await seedFile(db, source, 'A/song');
+      var target = source;
+      switch (stale) {
+        case 'undo twice':
+          expect(await revertAdd(db, source, receipt, 3), isTrue);
+        case 'undo after remove':
+          await removeRemoteLibraryFolder(db, source, 'A', 3);
+        case 'wrong source':
+          target = await addSource(db, uid: 'other', kind: SourceKind.webdav);
+        case 'missing row':
+          await db.customStatement(
+            'DELETE FROM remote_library_folders WHERE id=?',
+            [receipt.folderId],
+          );
+      }
+      final folders = await db.select(db.remoteLibraryFolders).get();
+      final tracks = await db.select(db.tracks).get();
+      expect(await revertAdd(db, target, receipt, 4), isFalse);
+      expect(await db.select(db.remoteLibraryFolders).get(), folders);
+      expect(await db.select(db.tracks).get(), tracks);
+    });
+  }
+
+  for (final key in ['', 'X']) {
+    test(
+      'narrowing below "$key" keeps the new root and retires outside files',
+      () async {
+        const old = 'https://host/music', narrow = '$old/X/Albums';
+        await add(key);
+        await seedFile(db, source, 'X/Albums/song');
+        await seedFile(db, source, 'X/other');
+        await seedFile(db, source, 'X/saved', saved: true);
+        expect(outsideKeys(old, narrow, await keys()), isEmpty);
+        await rebaseSourcePaths(db, source, old, narrow, {}, 3);
+        expect(await keys(), ['']);
+        expect(await states(), [('present', 1), ('hidden', 0), ('remote', 1)]);
+      },
+    );
+  }
+
   test(
     'adding parent absorbs only descendants and undo restores live scope',
     () async {

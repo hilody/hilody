@@ -29,8 +29,8 @@ const _firstWins = {'uid', 'source_id', 'locator', 'added_at'};
 ///
 /// A repeated locator is merged before writing, as the sequential loop would
 /// leave the row, and every position gets its id. Ids of new rows follow
-/// statement order (rows grouped by the columns they carry), not input
-/// order; no reader orders `remote` rows by `tracks.id`.
+/// statement order for both local and remote scans. Grouping by column set
+/// can assign ids in a different order from the input rows.
 Future<List<int>> upsertTrackSnapshots(
   DatabaseConnectionUser db,
   $TracksTable tracks,

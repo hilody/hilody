@@ -180,11 +180,30 @@ Future<void> retireCloudTracks(
 }) async {
   final scope = libraryFolderTracks(sourceId, key);
   final keep = [
-    for (final child in except) libraryFolderTracks(sourceId, child),
+    for (final child in except)
+      // Rebasing can leave references above the current account root.
+      if (child.isEmpty)
+        (sql: "locator NOT GLOB '../*'", args: const <Object>[])
+      else
+        libraryFolderTracks(sourceId, child),
   ];
   final exclusions = keep.map((c) => ' AND NOT (${c.sql})').join();
   await db.customStatement(
-    "UPDATE tracks SET status=CASE WHEN in_library=1 THEN 'remote' ELSE 'hidden' END, lib=(in_library=1 AND dup_hidden=0), missing_since=NULL, updated_at=? WHERE ${scope.sql}$exclusions AND +status IN ('present','missing')",
+    // added_at is required and retains the original scan or save date.
+    """
+    UPDATE tracks SET (status, in_library, lib) = (
+      SELECT CASE WHEN saved THEN 'remote' ELSE 'hidden' END,
+             saved, saved AND dup_hidden=0
+      FROM (
+        SELECT in_library=1 OR EXISTS (
+          SELECT 1 FROM playlist_entries e JOIN playlists p ON p.id=e.playlist_id
+          WHERE e.track_id=tracks.id AND e.deleted_at IS NULL
+            AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind='favorites')
+        ) AS saved
+      )
+    ), missing_since=NULL, updated_at=?
+    WHERE ${scope.sql}$exclusions AND +status IN ('present','missing')
+    """,
     [now, ...scope.args, for (final c in keep) ...c.args],
   );
   db.notifyUpdates({const TableUpdate('tracks')});
@@ -205,14 +224,22 @@ Future<void> removeRemoteLibraryFolder(
   await _clearNodes(db, sourceId, folderKey);
 });
 
-Future<void> revertAdd(
+/// Returns false for a stale receipt. Undo restores absorbed folders but
+/// their device scan nodes were cleared on add. The next scan relists them.
+Future<bool> revertAdd(
   DatabaseConnectionUser db,
   int sourceId,
   FolderReceipt receipt,
   int now,
 ) => db.transaction(() async {
-  final live = await liveRemoteLibraryFolders(db, sourceId);
-  final key = live.singleWhere((f) => f.id == receipt.folderId).folderKey;
+  final row = await db
+      .customSelect(
+        'SELECT folder_key FROM remote_library_folders WHERE id=? AND source_id=? AND deleted_at IS NULL',
+        variables: [Variable(receipt.folderId), Variable(sourceId)],
+      )
+      .getSingleOrNull();
+  if (row == null) return false;
+  final key = row.read<String>('folder_key');
   await _tombstone(db, sourceId, key, now);
   for (final child in receipt.absorbedChildKeys) {
     await db.customStatement(
@@ -228,6 +255,7 @@ Future<void> revertAdd(
     except: receipt.absorbedChildKeys,
   );
   await _clearNodes(db, sourceId, key);
+  return true;
 });
 
 Future<void> rehideOutsideLibraryFolders(
@@ -279,10 +307,14 @@ class _Rewrite {
         continue;
       }
       final rest = path.substring(from.length);
-      return [
+      final rewritten = [
         to,
         rest.startsWith('/') ? rest.substring(1) : rest,
       ].where((p) => p.isNotEmpty).join('/');
+      // A folder containing the new root now covers the whole account.
+      return rewritten.split('/').every((part) => part == '..')
+          ? ''
+          : rewritten;
     }
     throw StateError('Missing fallback');
   }
@@ -307,6 +339,7 @@ class _Rewrite {
   }
 }
 
+/// Uses the same encoded URL roots and decoded keys as [rebaseSourcePaths].
 Set<String> outsideKeys(
   String oldRoot,
   String newRoot,
@@ -321,6 +354,8 @@ Set<String> outsideKeys(
 
 /// Rebase all paths, including hidden files and saved references outside the
 /// new root. Source settings are updated by the enclosing account transaction.
+/// Roots must be normalized, percent-encoded URLs with the same scheme and
+/// authority, one containing the other. Locators and keys are decoded paths.
 Future<void> rebaseSourcePaths(
   DatabaseConnectionUser db,
   int sourceId,
@@ -339,9 +374,6 @@ Future<void> rebaseSourcePaths(
     throw StateError('Unconfirmed folder removal');
   }
   for (final f in live) {
-    if (outside.contains(f.folderKey)) {
-      await retireCloudTracks(db, sourceId, f.folderKey, now);
-    }
     await _tombstone(db, sourceId, f.folderKey, now);
   }
   for (final f in live) {
@@ -364,6 +396,7 @@ Future<void> rebaseSourcePaths(
     "UPDATE tracks SET locator=$locator,rel_path=CASE WHEN rel_path='' THEN '' ELSE $display END,updated_at=? WHERE source_id=?",
     [...args, now, sourceId],
   );
+  await rehideOutsideLibraryFolders(db, sourceId, now);
   final lyricsArgs = <Object>[];
   final lyrics = rewrite.fileSql('lrc_locator', lyricsArgs);
   await db.customStatement(

@@ -43,9 +43,8 @@ final _log = Logger('library.scan.writer');
 Future<bool> isSourceLive(AppDatabase db, int sourceId) async {
   final rows = await db
       .customSelect(
-        'SELECT 1 FROM sources s LEFT JOIN source_mounts m ON m.source_id = s.id '
-        'WHERE s.id = ? AND s.deleted_at IS NULL AND (m.enabled = 1 '
-        "OR (m.source_id IS NULL AND s.kind IN ('webdav','subsonic')))",
+        'SELECT 1 FROM sources s JOIN source_mounts m ON m.source_id = s.id '
+        'WHERE s.id = ? AND s.deleted_at IS NULL AND m.enabled = 1',
         variables: [Variable.withInt(sourceId)],
         readsFrom: {db.sources, db.sourceMounts},
       )

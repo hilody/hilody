@@ -14,6 +14,10 @@ void main() {
   setUp(() async {
     db = openTestDb();
     source = await addSource(db, kind: SourceKind.webdav);
+    await db.customStatement(
+      'INSERT INTO source_mounts(source_id,added_at) VALUES(?,1)',
+      [source],
+    );
     built = buildSnapshotRow(
       sourceId: source,
       sourceUid: 'dav',
@@ -30,6 +34,12 @@ void main() {
     );
   });
   tearDown(() => db.close());
+  test('a WebDAV scan requires an enabled mount', () async {
+    expect(await isSourceLive(db, source), isTrue);
+    await db.delete(db.sourceMounts).go();
+    expect(await isSourceLive(db, source), isFalse);
+  });
+
   test(
     'a WebDAV scan preserves explicit exclusion across removal and re-add',
     () async {

@@ -178,22 +178,37 @@ List<FolderRoot> buildSourceTrees(
   List<FolderRootSource> roots,
   List<FolderRow> rows,
 ) {
-  final bySource = <int, List<FolderRow>>{};
-  for (final r in rows) {
-    if (r.locator.isEmpty) {
-      continue;
-    }
-    bySource.putIfAbsent(r.sourceId, () => []).add(r);
-  }
+  final bySource = <int, Map<String, FolderRootSource>>{};
+  final buckets = <FolderRootSource, List<FolderRow>>{};
   final nameCount = <String, int>{};
   for (final f in roots) {
+    (bySource[f.sourceId] ??= {})[f.displayPath] = f;
     nameCount[f.name] = (nameCount[f.name] ?? 0) + 1;
+  }
+  for (final row in rows) {
+    final paths = bySource[row.sourceId];
+    if (paths == null || row.locator.isEmpty) continue;
+    if (paths.length == 1 && paths.containsKey('')) {
+      (buckets[paths['']!] ??= []).add(row);
+      continue;
+    }
+    // Walk up from the containing directory to find the longest root.
+    var path = folderKeyOf(row.locator);
+    while (true) {
+      final root = paths[path];
+      if (root != null) {
+        (buckets[root] ??= []).add(row);
+        break;
+      }
+      if (path.isEmpty) break;
+      path = folderKeyOf(path);
+    }
   }
   return [
     for (final f in roots)
       FolderRoot(
         source: f,
-        node: _buildTree(f, bySource[f.sourceId] ?? const []),
+        node: _buildTree(f, buckets[f] ?? const []),
         ambiguous: nameCount[f.name]! > 1,
       ),
   ];
@@ -213,9 +228,6 @@ FolderNode _buildTree(FolderRootSource source, List<FolderRow> rows) {
   final dirs = <String, _Dir>{root: _Dir(root)};
   final prefix = source.displayPath.isEmpty ? '' : '${source.displayPath}/';
   for (final r in rows) {
-    if (!r.locator.startsWith(prefix)) {
-      continue;
-    }
     final relative = r.locator.substring(prefix.length);
     final key = folderKeyOf(root.isEmpty ? relative : '$root/$relative');
     var d = dirs[key];

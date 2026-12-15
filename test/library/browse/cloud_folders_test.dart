@@ -74,36 +74,46 @@ void main() {
       expect(await cloudFolderRoots(db), isEmpty);
     },
   );
-  test(
-    'display paths drive labels and file projection independently of locator',
-    () async {
-      await addRemoteLibraryFolder(db, dav, 'opaque', 'Rock/Live', 1);
-      final id = await addLibraryTrack(db, source: dav, locator: 'opaque/file');
-      await db.customStatement(
-        "UPDATE tracks SET rel_path='Rock/Live/song.flac'",
-      );
-      final roots = buildSourceTrees(
-        await cloudFolderRoots(db),
-        await folderRows(db, [dav]),
-      );
-      expect(
-        (roots.single.node.name, roots.single.node.directSongs),
-        ('Live', 1),
-      );
-      expect(
-        (await trackLinks(db, TrackId(id)))!.folder!.folderKey,
-        'Rock/Live',
-      );
-      expect(
-        (await watchSongDetails(db, TrackId(id)).first)!.folder!.folderKey,
-        'Rock/Live',
-      );
-      expect(
-        (await foldersOf(db, const SongScope.all())).single.folderKey,
-        'Rock/Live',
-      );
-    },
-  );
+  test('each file belongs only to its longest matching root', () async {
+    await addRemoteLibraryFolder(db, dav, 'Rock', 'Rock', 1);
+    final child = (await cloudFolderRoots(db)).single;
+    await addRemoteLibraryFolder(db, dav, '', '', 2);
+    final whole = (await cloudFolderRoots(db)).single;
+    final trees = buildSourceTrees(
+      [whole, child],
+      [
+        (sourceId: dav, locator: 'Rock/Live/song', coverKey: null),
+        (sourceId: dav, locator: 'Rockabilly/song', coverKey: null),
+      ],
+    );
+    expect(trees.map((r) => r.node.deepSongs), [1, 1]);
+  });
+
+  // ID-based sources still need a mapping from display paths to keys for links.
+  test('only folder labels are independent of the locator', () async {
+    await addRemoteLibraryFolder(db, dav, 'opaque', 'Rock/Live', 1);
+    final id = await addLibraryTrack(db, source: dav, locator: 'opaque/file');
+    await db.customStatement(
+      "UPDATE tracks SET rel_path='Rock/Live/song.flac'",
+    );
+    final roots = buildSourceTrees(
+      await cloudFolderRoots(db),
+      await folderRows(db, [dav]),
+    );
+    expect(
+      (roots.single.node.name, roots.single.node.directSongs),
+      ('Live', 1),
+    );
+    expect((await trackLinks(db, TrackId(id)))!.folder!.folderKey, 'Rock/Live');
+    expect(
+      (await watchSongDetails(db, TrackId(id)).first)!.folder!.folderKey,
+      'Rock/Live',
+    );
+    expect(
+      (await foldersOf(db, const SongScope.all())).single.folderKey,
+      'Rock/Live',
+    );
+  });
   test(
     'pathless songs retain non-folder links and never populate folders',
     () async {
