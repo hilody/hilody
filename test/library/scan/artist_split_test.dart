@@ -45,7 +45,7 @@ void main() {
 
   test('repeated names are deduped by group key, first spelling kept', () {
     expect(splitArtists(['Hà Anh Tuấn', 'hà  anh tuấn']), ['Hà Anh Tuấn']);
-    expect(splitArtists(['A; a', 'A feat. B']), ['A', 'B']);
+    expect(splitArtists(['A; a; A feat. B']), ['A', 'B']);
     // Accents are kept: two different artists.
     expect(splitArtists(['Anh; Ánh']), ['Anh', 'Ánh']);
   });
@@ -63,10 +63,46 @@ void main() {
   });
 
   test('artistsForRow pairs each name with its group key', () {
-    expect(artistsForRow(['Hà Anh; Hà Anh', ' B ']), [
+    expect(artistsForRow(['Hà Anh; Hà Anh; B']), [
       (key: 'hà anh', name: 'Hà Anh'),
       (key: 'b', name: 'B'),
     ]);
+    expect(artistsForRow(['Hà Anh', 'hà anh', ' B ']), [
+      (key: 'hà anh', name: 'Hà Anh'),
+      (key: 'b', name: 'B'),
+    ]);
+  });
+
+  group('multi-value tags (trust list)', () {
+    test('does not apply split rules when tag has 2+ raw values', () {
+      final noKeep = ArtistSplitRules(
+        separators: const [';', '/', 'feat.'],
+        keepWhole: const [],
+      );
+      expect(splitArtists(['AC/DC', 'B'], rules: noKeep), ['AC/DC', 'B']);
+      expect(splitArtists(['A; B'], rules: noKeep), ['A', 'B']);
+      // Accepted regression: unbracketed feat. in a multi-value tag is kept.
+      expect(splitArtists(['A', 'B feat. C'], rules: noKeep), [
+        'A',
+        'B feat. C',
+      ]);
+    });
+
+    test('still strips controls, trims, extracts bracketed feat., dedupes', () {
+      expect(splitArtists(['A (feat. C)', 'B']), ['A', 'C', 'B']);
+      expect(splitArtists(['  A\x01 ', 'a', 'B [ft. C]']), ['A', 'B', 'C']);
+      expect(
+        artistsForRow(
+          ['AC/DC', 'B (feat. C)'],
+          rules: ArtistSplitRules(separators: const ['/'], keepWhole: const []),
+        ),
+        [
+          (key: 'ac/dc', name: 'AC/DC'),
+          (key: 'b', name: 'B'),
+          (key: 'c', name: 'C'),
+        ],
+      );
+    });
   });
 
   group('rules', () {
@@ -210,9 +246,24 @@ void main() {
     );
   });
 
-  test('genreSplitRules splits on ; only', () {
-    final r = ArtistSplitRules.genreSplitRules;
-    expect(splitArtists(['Rock; Pop'], rules: r), ['Rock', 'Pop']);
-    expect(splitArtists(['R&B/Soul feat X'], rules: r), ['R&B/Soul feat X']);
+  test('genreDefaults splits on ; / , and keeps default genres whole', () {
+    final r = ArtistSplitRules.genreDefaults;
+    expect(splitArtists(['Rock; Pop / Jazz, Blues'], rules: r), [
+      'Rock',
+      'Pop',
+      'Jazz',
+      'Blues',
+    ]);
+    for (final kept in defaultGenreKeepWhole) {
+      expect(splitArtists([kept], rules: r), [kept], reason: kept);
+      expect(splitArtists(['$kept / Pop'], rules: r), [
+        kept,
+        'Pop',
+      ], reason: '$kept with separator');
+    }
+    expect(splitArtists(['Folk, World, & Country, Funk / Soul'], rules: r), [
+      'Folk, World, & Country',
+      'Funk / Soul',
+    ]);
   });
 }

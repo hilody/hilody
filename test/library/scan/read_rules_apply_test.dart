@@ -260,6 +260,24 @@ void main() {
     expect(out.counts?.tracks, 1);
   });
 
+  test('a genre rules change reads each folder in full once', () async {
+    await addScanFolder(db, uid: 'src-a', root: '/a');
+    final catalog = MapCatalog({
+      '/a': listingOf('/a', ['x.mp3']),
+    });
+    await run(catalog, LibraryReadRules.defaults);
+    reader.calls.clear();
+
+    final genreChanged = LibraryReadRules(genreSeparators: const [';']);
+    await run(catalog, genreChanged);
+    expect(reader.readCount, 1);
+    expect(applied['src-a'], genreChanged.fingerprint);
+
+    reader.calls.clear();
+    await run(catalog, genreChanged);
+    expect(reader.readCount, 0);
+  });
+
   test('a damaged applied map counts as the default rules', () {
     expect(decodeReadRulesApplied({'a': 'x', 'b': 3}), {'a': 'x'});
     expect(() => decodeReadRulesApplied('nope'), throwsFormatException);

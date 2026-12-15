@@ -144,10 +144,10 @@ BuiltTrack buildSnapshotRow({
       : taggedOwners.isNotEmpty
       ? taggedOwners
       : trackArtistNames.take(1).toList();
-  // Genres split on `;` only; names without a key are dropped.
+  // Genres split with the genre rules; names without a key are dropped.
   final genreNames = artistsForRow([
     for (final g in f?.genres ?? const <String>[]) ?_blank(g),
-  ], rules: ArtistSplitRules.genreSplitRules);
+  ], rules: rules.genreSplit);
   final genreText = genreNames.isEmpty
       ? null
       : genreNames.map((g) => g.name).join('; ');

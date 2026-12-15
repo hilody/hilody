@@ -21,14 +21,18 @@ String _display(String entry) => isWordSeparator(entry) ? '␣$entry␣' : entry
 class ArtistSplitPage extends ConsumerWidget {
   const ArtistSplitPage({super.key});
 
-  String _problem(AppLocalizations l10n, SplitEntryProblem p) => switch (p) {
+  String _problem(
+    AppLocalizations l10n,
+    SplitEntryProblem p, {
+    required bool isSeparator,
+  }) => switch (p) {
     SplitEntryProblem.empty => l10n.settingsArtistSplitErrEmpty,
     SplitEntryProblem.duplicate => l10n.settingsArtistSplitErrDuplicate,
     SplitEntryProblem.tooLong => l10n.settingsArtistSplitErrTooLong(
       maxSplitEntryLength,
     ),
     SplitEntryProblem.listFull => l10n.settingsArtistSplitErrFull(
-      maxSplitEntries,
+      isSeparator ? maxSplitSeparators : maxKeepWholeEntries,
     ),
   };
 
@@ -48,7 +52,7 @@ class ArtistSplitPage extends ConsumerWidget {
     try {
       entry = clean(raw, existing: current);
     } on SplitEntryException catch (e) {
-      return _problem(l10n, e.problem);
+      return _problem(l10n, e.problem, isSeparator: isSeparator);
     }
     ref.read(provider.notifier).set([...current, entry]);
     rescanForReadRules(ref.read(libraryScanCommandsProvider));

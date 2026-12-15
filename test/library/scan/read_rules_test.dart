@@ -6,7 +6,7 @@ void main() {
   test('the default fingerprint is a fixed literal', () {
     expect(
       LibraryReadRules.defaults.fingerprint,
-      'a0a37db45ddd87b008f1c5082a411aa9509fcef7',
+      '56a9030fd7c350be9edcb344f296f5ba7369ef51',
     );
   });
 
@@ -19,6 +19,17 @@ void main() {
       isNot(base),
     );
     expect(LibraryReadRules(keepWhole: const []).fingerprint, isNot(base));
+    expect(
+      LibraryReadRules(genreSeparators: const [';']).fingerprint,
+      isNot(base),
+    );
+    expect(LibraryReadRules(genreKeepWhole: const []).fingerprint, isNot(base));
+    expect(
+      LibraryReadRules(
+        genreSeparators: defaultGenreSeparators.reversed.toList(),
+      ).fingerprint,
+      isNot(base),
+    );
     expect(
       LibraryReadRules(languageSource: LanguageSource.tagOnly).fingerprint,
       isNot(base),
@@ -92,10 +103,10 @@ void main() {
       );
       expect(() => decodeSplitEntries([';', ';']), throwsFormatException);
 
-      final full = [for (var i = 0; i < maxSplitEntries; i++) 'e$i'];
-      expect(decodeSplitEntries(full), full);
+      final fullSep = [for (var i = 0; i < maxSplitSeparators; i++) 'e$i'];
+      expect(decodeSeparatorEntries(fullSep), fullSep);
       expect(
-        () => cleanSeparator('more', existing: full),
+        () => cleanSeparator('more', existing: fullSep),
         throwsA(
           isA<SplitEntryException>().having(
             (e) => e.problem,
@@ -105,7 +116,24 @@ void main() {
         ),
       );
       expect(
-        () => decodeSplitEntries([...full, 'more']),
+        () => decodeSeparatorEntries([...fullSep, 'more']),
+        throwsFormatException,
+      );
+
+      final fullKeep = [for (var i = 0; i < maxKeepWholeEntries; i++) 'k$i'];
+      expect(decodeKeepWholeEntries(fullKeep), fullKeep);
+      expect(
+        () => cleanKeepWhole('more', existing: fullKeep),
+        throwsA(
+          isA<SplitEntryException>().having(
+            (e) => e.problem,
+            'problem',
+            SplitEntryProblem.listFull,
+          ),
+        ),
+      );
+      expect(
+        () => decodeKeepWholeEntries([...fullKeep, 'more']),
         throwsFormatException,
       );
     });
@@ -116,6 +144,22 @@ void main() {
         throwsFormatException,
       );
       expect(artistSeparatorsSetting.defaultValue, defaultArtistSeparators);
+      expect(
+        () => genreSeparatorsSetting.decode(['ok', 3]),
+        throwsFormatException,
+      );
+      expect(genreSeparatorsSetting.defaultValue, defaultGenreSeparators);
+      expect(
+        () => genreKeepWholeSetting.decode(['ok', 3]),
+        throwsFormatException,
+      );
+      expect(genreKeepWholeSetting.defaultValue, defaultGenreKeepWhole);
+      expect(
+        artistKeepWholeSetting.decode([
+          for (var i = 0; i < maxKeepWholeEntries; i++) 'k$i',
+        ]),
+        hasLength(maxKeepWholeEntries),
+      );
     });
   });
 

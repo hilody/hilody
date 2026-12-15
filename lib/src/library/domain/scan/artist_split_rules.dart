@@ -13,6 +13,20 @@ const List<String> defaultArtistSeparators = [
 /// Artist names that hold a separator and are one artist, out of the box.
 const List<String> defaultArtistKeepWhole = ['AC/DC'];
 
+/// What separates the names in a genre tag out of the box.
+const List<String> defaultGenreSeparators = [';', '/', ','];
+
+/// Genre names that hold a separator and are one genre, out of the box.
+const List<String> defaultGenreKeepWhole = [
+  'R&B/Soul',
+  'Drum & Bass',
+  'Folk, World, & Country',
+  'Funk / Soul',
+  'Stage & Screen',
+  'Singer/Songwriter',
+  'Hip-Hop/Rap',
+];
+
 final RegExp _startsWithLetter = RegExp(r'^\p{L}', unicode: true);
 
 /// First private-use code unit used to stand in for a kept-whole name.
@@ -52,30 +66,27 @@ class ArtistSplitRules {
          after: r'\s+',
        ),
        // Longest first, so a name that contains another is masked whole.
-       _keep = [
-         for (final name in [...keepWhole]..sort((a, b) => b.length - a.length))
-           RegExp(
-             '(?<![\\p{L}\\p{N}])${RegExp.escape(name)}(?![\\p{L}\\p{N}])',
-             caseSensitive: false,
-             unicode: true,
-           ),
-       ];
+       _keep = _alternation(
+         keepWhole,
+         before: r'(?<![\p{L}\p{N}])',
+         after: r'(?![\p{L}\p{N}])',
+       );
 
-  /// The rules the app ships with.
+  /// The artist split rules the app ships with.
   static final ArtistSplitRules defaults = ArtistSplitRules(
     separators: defaultArtistSeparators,
     keepWhole: defaultArtistKeepWhole,
   );
 
-  /// Genre tags: split on `;` only (`/` and `feat` are part of a genre name).
-  static final ArtistSplitRules genreSplitRules = ArtistSplitRules(
-    separators: const [';'],
-    keepWhole: const [],
+  /// The genre split rules the app ships with.
+  static final ArtistSplitRules genreDefaults = ArtistSplitRules(
+    separators: defaultGenreSeparators,
+    keepWhole: defaultGenreKeepWhole,
   );
 
   final RegExp? _symbols;
   final RegExp? _words;
-  final List<RegExp> _keep;
+  final RegExp? _keep;
 
   static RegExp? _alternation(
     List<String> entries, {
@@ -98,25 +109,25 @@ class ArtistSplitRules {
   /// hold, so a private-use character already in a tag is left alone and
   /// never mistaken for a placeholder.
   (String, Map<int, String>) mask(String text) {
-    final used = {
-      for (final unit in text.codeUnits)
-        if (_isPlaceholderUnit(unit)) unit,
-    };
+    final keep = _keep;
+    if (keep == null) return (text, const {});
+    Set<int>? used;
     var next = _placeholderBase;
     final found = <int, String>{};
-    var out = text;
-    for (final pattern in _keep) {
-      out = out.replaceAllMapped(pattern, (m) {
-        while (next <= _placeholderLimit && used.contains(next)) {
-          next++;
-        }
-        // No free placeholder left: the name stays in the text.
-        if (next > _placeholderLimit) return m[0]!;
-        final unit = next++;
-        found[unit] = m[0]!;
-        return String.fromCharCode(unit);
-      });
-    }
+    final out = text.replaceAllMapped(keep, (m) {
+      used ??= {
+        for (final unit in text.codeUnits)
+          if (_isPlaceholderUnit(unit)) unit,
+      };
+      while (next <= _placeholderLimit && used!.contains(next)) {
+        next++;
+      }
+      // No free placeholder left: the name stays in the text.
+      if (next > _placeholderLimit) return m[0]!;
+      final unit = next++;
+      found[unit] = m[0]!;
+      return String.fromCharCode(unit);
+    });
     return (out, found);
   }
 
