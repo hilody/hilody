@@ -428,6 +428,7 @@ Triggers on `tracks`: `tracks_lib_insert`, `tracks_lib_update`. Triggers on `pla
 | `tracks_status` | `(status, source_id)` | Also serves the GC per status. |
 | `tracks_added_at` | `(added_at)` | |
 | `tracks_album_key` | `(album_artist_key, album_title_key)` | |
+| `tracks_album_base_title` | `(album_base_title_key)` | `albumResolvePass` loads every row of the base album titles a scan touched. |
 | `tracks_language` | `(language)` | |
 | `tracks_cover_version` | `(cover_scan_version) WHERE status = 'present'` | Scanner: rows with an old cover pass. |
 | `tracks_name_key` | `(name_key) WHERE status = 'present'` | Finds names held by two or more present rows in `applyDuplicateHiding`. |
