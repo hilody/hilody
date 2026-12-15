@@ -1,0 +1,181 @@
+import 'package:drift/drift.dart' show Value, Variable;
+import 'package:logging/logging.dart';
+
+import '../../../../database/database.dart';
+import '../../../../foundation/async/cancel_token.dart';
+import '../../../../storage/data/subsonic/subsonic_client.dart';
+import '../../../../storage/data/subsonic/subsonic_mapping.dart';
+import '../../../../storage/domain/cloud/source_error.dart';
+import '../../../domain/scan/tag_read.dart';
+import '../../scan/track_row_builder.dart';
+import 'subsonic_cover_import.dart';
+
+/// Shared with the browse writer. Keep server paths out of the library.
+BuiltTrack buildSubsonicRow(
+  SubsonicSong song, {
+  required int sourceId,
+  required String sourceUid,
+  required int now,
+}) => buildSnapshotRow(
+  sourceId: sourceId,
+  sourceUid: sourceUid,
+  locator: song.locator,
+  relPath: '',
+  mtimeMs: null,
+  sizeBytes: song.size,
+  revision: song.revision,
+  now: now,
+  read: TagRead(
+    path: '',
+    fields: TagFields(
+      title: song.title,
+      artists: song.artists,
+      album: song.album,
+      albumArtists: song.albumArtists,
+      genres: song.genres,
+      composers: song.composers,
+      year: song.year,
+      trackNo: song.trackNo,
+      discNo: song.discNo,
+      durationMs: song.durationMs,
+      bitrate: song.bitrate,
+      codec: song.codec,
+    ),
+  ),
+);
+
+typedef _Target = ({
+  int sourceId,
+  String uid,
+  String locator,
+  String? revision,
+  String? error,
+  String? coverRef,
+  String? coverKey,
+});
+
+/// Explicit playback/detail refresh only. The first caller owns cancellation.
+final class SubsonicSongRefresh {
+  SubsonicSongRefresh(
+    this.db, {
+    required this.clientFor,
+    required this.reportAuthFailed,
+    required this.covers,
+  });
+  final AppDatabase db;
+
+  /// Return the current account client, or null for a disabled or signed-out source.
+  final SubsonicClient? Function(String uid) clientFor;
+  final Future<void> Function(String uid) reportAuthFailed;
+  final SubsonicCoverImport covers;
+  final _pending = <int, Future<void>>{};
+
+  Future<void> refresh(int trackId, {CancelToken? cancel}) =>
+      _pending.putIfAbsent(
+        trackId,
+        () => _refresh(
+          trackId,
+          cancel ?? CancelToken(),
+        ).whenComplete(() { _pending.remove(trackId); }),
+      );
+
+  Future<_Target?> _target(int id) async {
+    final row = await db
+        .customSelect(
+          '''
+ SELECT t.source_id,s.uid,t.locator,t.revision,t.scan_error,t.cover_key,d.cover_src
+ FROM tracks t JOIN sources s ON s.id=t.source_id
+ LEFT JOIN track_details d ON d.track_id=t.id
+ WHERE t.id=? AND s.kind='subsonic' AND s.deleted_at IS NULL
+ ''',
+          variables: [Variable(id)],
+        )
+        .getSingleOrNull();
+    if (row == null) return null;
+    return (
+      sourceId: row.read<int>('source_id'),
+      uid: row.read<String>('uid'),
+      locator: row.read<String>('locator'),
+      revision: row.readNullable<String>('revision'),
+      error: row.readNullable<String>('scan_error'),
+      coverRef: row.readNullable<String>('cover_src'),
+      coverKey: row.readNullable<String>('cover_key'),
+    );
+  }
+
+  Future<void> _refresh(int id, CancelToken cancel) async {
+    final old = await _target(id);
+    if (old == null || cancel.isCancelled) return;
+    final client = clientFor(old.uid);
+    if (client == null) return;
+    bool current() =>
+        !cancel.isCancelled && identical(clientFor(old.uid), client);
+    late SubsonicSong song;
+    try {
+      song = SubsonicSong.fromJson(
+        await client.getSong(old.locator, cancel),
+        detail: true,
+      );
+    } on SourceError catch (e) {
+      if (!current()) return;
+      if (e.kind == SourceErrorKind.authFailed) {
+        await reportAuthFailed(old.uid);
+      } else if (e.kind == SourceErrorKind.notFound &&
+          e.statusCode == 70 &&
+          old.error != 'cloud_gone') {
+        await db.transaction(() async {
+          if (await _target(id) == old && current()) {
+            await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+              const TracksCompanion(scanError: Value('cloud_gone')),
+            );
+          }
+        });
+      }
+      return;
+    } on Exception {
+      Logger('Subsonic').fine('getSong failed');
+      return;
+    }
+    if (!current() || song.revision == old.revision && old.error == null) {
+      return; }
+    final changed = old.coverRef != song.coverRef;
+    final written = await db.transaction(() async {
+      if (await _target(id) != old || !current()) return false;
+      final built = buildSubsonicRow(
+        song,
+        sourceId: old.sourceId,
+        sourceUid: old.uid,
+        now: DateTime.now().millisecondsSinceEpoch,
+      );
+      final row = built.row.copyWith(
+        coverKey: changed ? const Value(null) : const Value.absent(),
+        coverScanVersion: changed ? const Value(0) : const Value.absent(),
+        coverError: changed ? const Value(null) : const Value.absent(),
+      );
+      await upsertTrackSnapshot(
+        db,
+        db.tracks,
+        row,
+        statusPolicy: SnapshotStatusPolicy.remoteRef,
+      );
+      await writeTrackNames(db, id, built.names, fresh: false);
+      if (changed) {
+        await upsertTrackDetails(
+          db,
+          TrackDetailsCompanion(
+            trackId: Value(id),
+            coverSrc: Value(song.coverRef),
+          ),
+        );
+      }
+      return true;
+    });
+    final ref = song.coverRef;
+    if (written &&
+        ref != null &&
+        (changed || old.coverKey == null) &&
+        current()) {
+      await covers.load(old.sourceId, ref, client, cancel);
+    }
+  }
+}
