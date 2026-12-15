@@ -9,7 +9,7 @@ The `online` module (`lib/src/online/`) sits above `library`, `playback` and `pl
 - `data/run/`: `StreamingRunClient` (search, stream, autocomplete), `OnlineBrowseClient` + `BrowseRunner` (`online_browse_client.dart`, `browse_run.dart`: home, tabs, genre, detail, related, resolve), `InstallRunQueue` (the shared queue), `run_finish.dart` (`finishOnlineRun`, `finishQueued`, empty tests, `checkedQuery`), `run_reads.dart` (top-level reader entry points that hop to an isolate), the isolate runner.
 - `domain/tracks/`: `persistableCoverUrl` (cover rule) and `playWindow`.
 - `data/tracks/`: `ensurePluginSource`, `cardTrackRow`, `OnlineTrackWriter`.
-- `data/proxy/`: the loopback playback proxy (see Playback proxy). `data/playback/remote_playback_impl.dart`: `OnlineRemotePlayback`, the `RemotePlayback` port.
+- `data/proxy/`: the plugin route of the shared playback proxy (see Playback proxy). `data/playback/remote_playback_impl.dart`: `OnlineRemotePlayback`, the `RemotePlayback` port.
 - `state/online_data_providers.dart`: run client, the shared `onlineRunQueueProvider`, writer and capabilities providers. `state/online_browse_providers.dart`: `onlineBrowseClientProvider` and `onlineSourceScriptsProvider` (the install's `DeclaredScripts`, ready only when the manifest is read and the Free lock is known off). `state/online_playback_providers.dart`: the app-lifetime port provider and its two test seams.
 - `state/search/`: search controllers and play action (see Search UI). `ui/{search,rows,states,online_root}/`: the pages and their parts.
 - `data/contract/`: readers that check plugin output once. They use `cleanText` and `pluginRequestHeaders` from `plugins/domain`.
@@ -130,7 +130,15 @@ Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCar
 
 ## Playback proxy
 
-`OnlineRemotePlayback` implements the `RemotePlayback` port (`system-architecture-playback.md` § Remote rows). It composes the pieces of `data/proxy/`; the provider `onlineRemotePlaybackProvider` is a plain `Provider` (never `autoDispose`, `ref.read` only, closes the server on dispose). Two narrow seams for tests: `onlineStreamingLocksProvider` (the Free / Pro locked ids; the proxy has no rule of its own and asks only `StreamingGate.lockedIds()`) and `onlineProxyLimitsProvider` (sizes and times). The proxy never writes the database.
+The listener validates loopback requests and the token once. The plugin route validates its
+canonical path and generation, checks the install and lock, resolves and refreshes the
+plugin answer, and selects the progressive or HLS body. `PluginUpstreamOpener` wraps the
+pinned HTTP client and host judge. A 200 response to a plugin range still fails with
+`range-ignored`. The shared pump's sequential mode is opt-in for other routes.
+The plugin playthrough owns script cancellation, answer renewal and segment storage.
+The shared playthrough owns the sniffed head, active bodies, cut records and recovery state.
+
+`OnlineRemotePlayback` implements the `RemotePlayback` port (`system-architecture-playback.md` § Remote rows). It registers `source-plugin` on the shared listener in `playback/data/stream_proxy/`. The provider `onlineRemotePlaybackProvider` is a plain `Provider` (never `autoDispose`, `ref.read` only, closes the server on dispose). Two narrow seams for tests: `onlineStreamingLocksProvider` (the Free / Pro locked ids; the proxy has no rule of its own and asks only `StreamingGate.lockedIds()`) and `onlineProxyLimitsProvider` (sizes and times). The proxy never writes the database.
 
 - **Body lifecycle.** `BodyStream` (`body_stream.dart`) owns what any response body needs: the stream and its pause / resume / cancel, the never-listened guard, cut and abort handling, the paced send. `BodyPump` (`body_pump.dart`) only serves the sniffed head and upstream chunks through it.
 
