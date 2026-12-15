@@ -62,6 +62,10 @@ String trackUid(String sourceUid, String locator) =>
 String excludedFolderUid(String sourceUid, String folderKey) =>
     stableUid('exc', [sourceUid, folderKey]);
 
+/// Shared identity across devices that select the same remote folder.
+String libraryFolderUid(String sourceUid, String folderKey) =>
+    stableUid('folder', [sourceUid, folderKey]);
+
 /// Uid of the Favorites playlist. Fixed, so every device agrees on it.
 const favoritesPlaylistUid = 'favorites';
 

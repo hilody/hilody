@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/database/remote_library_folders.dart';
 import 'package:kanaru/src/database/track_snapshot_batch.dart';
 import 'package:kanaru/src/library/data/browse/folder_rows_query.dart';
 import 'package:kanaru/src/library/data/browse/menu_queries.dart';
@@ -247,8 +248,6 @@ void report(String name, List<double> times) {
 Map<String, ChainStep> writes(int dav, int sub) {
   final range =
       "source_id=$dav AND locator>='${bounds.from}' AND locator<'${bounds.to}'";
-  final nodes =
-      "DELETE FROM remote_scan_nodes WHERE source_id=$dav AND node_key>='${bounds.from}' AND node_key<'${bounds.to}'";
   final rows = [
     for (final item in scanItems(
       ScanFolder(sourceId: dav, sourceUid: 'dav', root: '/dav'),
@@ -265,15 +264,7 @@ Map<String, ChainStep> writes(int dav, int sub) {
   }
 
   return {
-    'write.remove': (db) => db.transaction(() async {
-      await db.customStatement(
-        "UPDATE remote_library_folders SET deleted_at=2,updated_at=2 WHERE source_id=$dav AND folder_key='$folder'",
-      );
-      await db.customStatement(
-        "UPDATE tracks SET status=CASE WHEN in_library=1 THEN 'remote' ELSE 'hidden' END,lib=in_library WHERE $range AND +status IN ('present','missing')",
-      );
-      await db.customStatement(nodes);
-    }),
+    'write.remove': (db) => removeRemoteLibraryFolder(db, dav, folder, 2),
     'setup.removed': (db) async {
       await check(db, "$range AND status='remote' AND lib=1", 30);
       await check(db, "$range AND status='hidden' AND lib=0", 2970);
@@ -281,22 +272,12 @@ Map<String, ChainStep> writes(int dav, int sub) {
         "DELETE FROM remote_library_folders WHERE source_id=$dav AND folder_key='$folder'",
       );
     },
-    'write.add': (db) => db.transaction(() async {
-      await db.customStatement(
-        "INSERT INTO remote_library_folders(uid,source_id,folder_key,display_path,added_at,updated_at) VALUES ('dav-$folder',$dav,'$folder','$folder',3,3)",
-      );
-      await db.customStatement(
-        "UPDATE tracks SET status='missing',missing_since=3,lib=0 WHERE $range AND +status='hidden'",
-      );
-      await db.customStatement(nodes);
-    }),
+    'write.add': (db) async {
+      await addRemoteLibraryFolder(db, dav, folder, folder, 3);
+    },
     'setup.added': (db) =>
         check(db, "$range AND status='missing' AND lib=0", 2970),
-    'write.rebase': (db) => db.transaction(() async {
-      await db.customStatement(
-        "UPDATE tracks SET locator='Music/'||locator,rel_path='Music/'||rel_path WHERE source_id=$dav",
-      );
-    }),
+    'write.rebase': (db) => rebaseSourcePaths(db, dav, '/Music', '/', {}, 4),
     'setup.rebased': (db) => check(
       db,
       "source_id=$dav AND locator=rel_path AND locator LIKE 'Music/%'",

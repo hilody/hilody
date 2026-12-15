@@ -18,13 +18,17 @@ import 'package:kanaru/src/database/tables/library_cover_tables.drift.dart'
 import 'package:kanaru/src/database/tables/custom_cover_triggers.drift.dart'
     as i9;
 import 'package:kanaru/src/database/tables/extension_tables.drift.dart' as i10;
-import 'package:kanaru/src/database/tables/lyrics_tables.drift.dart' as i11;
-import 'package:kanaru/src/database/tables/lyrics_translation_tables.drift.dart'
+import 'package:kanaru/src/database/tables/remote_scan_node_tables.drift.dart'
+    as i11;
+import 'package:kanaru/src/database/tables/remote_library_folder_tables.drift.dart'
     as i12;
-import 'package:kanaru/src/database/tables/song_speed_tables.drift.dart' as i13;
-import 'package:kanaru/src/database/tables/plugin_tables.drift.dart' as i14;
-import 'package:kanaru/src/database/tables/ai_tables.drift.dart' as i15;
-import 'package:drift/internal/modular.dart' as i16;
+import 'package:kanaru/src/database/tables/lyrics_tables.drift.dart' as i13;
+import 'package:kanaru/src/database/tables/lyrics_translation_tables.drift.dart'
+    as i14;
+import 'package:kanaru/src/database/tables/song_speed_tables.drift.dart' as i15;
+import 'package:kanaru/src/database/tables/plugin_tables.drift.dart' as i16;
+import 'package:kanaru/src/database/tables/ai_tables.drift.dart' as i17;
+import 'package:drift/internal/modular.dart' as i18;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {
   $AppDatabase(i0.QueryExecutor e) : super(e);
@@ -55,26 +59,30 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i8.$CoverColorsTable coverColors = i8.$CoverColorsTable(this);
   late final i10.$ExtensionSchemaTable extensionSchema = i10
       .$ExtensionSchemaTable(this);
-  late final i11.$TrackLyricsChoicesTable trackLyricsChoices = i11
+  late final i11.$RemoteScanNodesTable remoteScanNodes = i11
+      .$RemoteScanNodesTable(this);
+  late final i12.$RemoteLibraryFoldersTable remoteLibraryFolders = i12
+      .$RemoteLibraryFoldersTable(this);
+  late final i13.$TrackLyricsChoicesTable trackLyricsChoices = i13
       .$TrackLyricsChoicesTable(this);
-  late final i11.$LyricsPinsTable lyricsPins = i11.$LyricsPinsTable(this);
-  late final i11.$LyricsRejectsTable lyricsRejects = i11.$LyricsRejectsTable(
+  late final i13.$LyricsPinsTable lyricsPins = i13.$LyricsPinsTable(this);
+  late final i13.$LyricsRejectsTable lyricsRejects = i13.$LyricsRejectsTable(
     this,
   );
-  late final i11.$OnlineLyricsTable onlineLyrics = i11.$OnlineLyricsTable(this);
-  late final i12.$LyricsTranslationsTable lyricsTranslations = i12
+  late final i13.$OnlineLyricsTable onlineLyrics = i13.$OnlineLyricsTable(this);
+  late final i14.$LyricsTranslationsTable lyricsTranslations = i14
       .$LyricsTranslationsTable(this);
-  late final i12.$TrackTranslationPrefsTable trackTranslationPrefs = i12
+  late final i14.$TrackTranslationPrefsTable trackTranslationPrefs = i14
       .$TrackTranslationPrefsTable(this);
-  late final i13.$SongSpeedsTable songSpeeds = i13.$SongSpeedsTable(this);
-  late final i14.$PluginReposTable pluginRepos = i14.$PluginReposTable(this);
-  late final i14.$PluginsTable plugins = i14.$PluginsTable(this);
-  late final i14.$PluginDataTable pluginData = i14.$PluginDataTable(this);
-  late final i15.$AiConversationsTable aiConversations = i15
+  late final i15.$SongSpeedsTable songSpeeds = i15.$SongSpeedsTable(this);
+  late final i16.$PluginReposTable pluginRepos = i16.$PluginReposTable(this);
+  late final i16.$PluginsTable plugins = i16.$PluginsTable(this);
+  late final i16.$PluginDataTable pluginData = i16.$PluginDataTable(this);
+  late final i17.$AiConversationsTable aiConversations = i17
       .$AiConversationsTable(this);
-  late final i15.$AiMessagesTable aiMessages = i15.$AiMessagesTable(this);
+  late final i17.$AiMessagesTable aiMessages = i17.$AiMessagesTable(this);
   i1.PlaybackStatsDrift get playbackStatsDrift =>
-      i16.ReadDatabaseContainer(this)
+      i18.ReadDatabaseContainer(this)
           .accessor<i1.PlaybackStatsDrift>(i1.PlaybackStatsDrift.new);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -144,6 +152,8 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     coverColors,
     i8.customCoversCoverKey,
     extensionSchema,
+    remoteScanNodes,
+    remoteLibraryFolders,
     trackLyricsChoices,
     lyricsPins,
     lyricsRejects,
@@ -156,145 +166,158 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     pluginData,
     aiConversations,
     aiMessages,
-    i12.lyricsTranslationsLookup,
-    i14.pluginsRepoEntry,
-    i15.aiConversationsLastMessage,
-    i15.aiMessagesConversationSeq,
+    i12.remoteFolderKey,
+    i14.lyricsTranslationsLookup,
+    i16.pluginsRepoEntry,
+    i17.aiConversationsLastMessage,
+    i17.aiMessagesConversationSeq,
   ];
   @override
-  i0.StreamQueryUpdateRules get streamUpdateRules =>
-      const i0.StreamQueryUpdateRules([
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'play_log',
-            limitUpdateKind: i0.UpdateKind.insert,
-          ),
-          result: [i0.TableUpdate('play_stats', kind: i0.UpdateKind.insert)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'play_log',
-            limitUpdateKind: i0.UpdateKind.update,
-          ),
-          result: [
-            i0.TableUpdate('play_stats', kind: i0.UpdateKind.update),
-            i0.TableUpdate('play_stats', kind: i0.UpdateKind.delete),
-            i0.TableUpdate('play_stats', kind: i0.UpdateKind.insert),
-          ],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'play_log',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [
-            i0.TableUpdate('play_stats', kind: i0.UpdateKind.update),
-            i0.TableUpdate('play_stats', kind: i0.UpdateKind.delete),
-          ],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'sources',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [i0.TableUpdate('source_mounts', kind: i0.UpdateKind.delete)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'sources',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [
-            i0.TableUpdate('excluded_folders', kind: i0.UpdateKind.delete),
-          ],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'tracks',
-            limitUpdateKind: i0.UpdateKind.insert,
-          ),
-          result: [i0.TableUpdate('track_search', kind: i0.UpdateKind.insert)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'tracks',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [i0.TableUpdate('track_search', kind: i0.UpdateKind.insert)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'tracks',
-            limitUpdateKind: i0.UpdateKind.update,
-          ),
-          result: [i0.TableUpdate('track_search', kind: i0.UpdateKind.insert)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'tracks',
-            limitUpdateKind: i0.UpdateKind.insert,
-          ),
-          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'tracks',
-            limitUpdateKind: i0.UpdateKind.update,
-          ),
-          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'playlists',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [
-            i0.TableUpdate('playlist_entries', kind: i0.UpdateKind.delete),
-          ],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'playlist_entries',
-            limitUpdateKind: i0.UpdateKind.insert,
-          ),
-          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'playlist_entries',
-            limitUpdateKind: i0.UpdateKind.update,
-          ),
-          result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'playlists',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [i0.TableUpdate('custom_covers', kind: i0.UpdateKind.delete)],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'custom_covers',
-            limitUpdateKind: i0.UpdateKind.insert,
-          ),
-          result: [],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'custom_covers',
-            limitUpdateKind: i0.UpdateKind.update,
-          ),
-          result: [],
-        ),
-        i0.WritePropagation(
-          on: i0.TableUpdateQuery.onTableName(
-            'ai_conversations',
-            limitUpdateKind: i0.UpdateKind.delete,
-          ),
-          result: [i0.TableUpdate('ai_messages', kind: i0.UpdateKind.delete)],
-        ),
-      ]);
+  i0.StreamQueryUpdateRules
+  get streamUpdateRules => const i0.StreamQueryUpdateRules([
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'play_log',
+        limitUpdateKind: i0.UpdateKind.insert,
+      ),
+      result: [i0.TableUpdate('play_stats', kind: i0.UpdateKind.insert)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'play_log',
+        limitUpdateKind: i0.UpdateKind.update,
+      ),
+      result: [
+        i0.TableUpdate('play_stats', kind: i0.UpdateKind.update),
+        i0.TableUpdate('play_stats', kind: i0.UpdateKind.delete),
+        i0.TableUpdate('play_stats', kind: i0.UpdateKind.insert),
+      ],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'play_log',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [
+        i0.TableUpdate('play_stats', kind: i0.UpdateKind.update),
+        i0.TableUpdate('play_stats', kind: i0.UpdateKind.delete),
+      ],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'sources',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('source_mounts', kind: i0.UpdateKind.delete)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'sources',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('excluded_folders', kind: i0.UpdateKind.delete)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'tracks',
+        limitUpdateKind: i0.UpdateKind.insert,
+      ),
+      result: [i0.TableUpdate('track_search', kind: i0.UpdateKind.insert)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'tracks',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('track_search', kind: i0.UpdateKind.insert)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'tracks',
+        limitUpdateKind: i0.UpdateKind.update,
+      ),
+      result: [i0.TableUpdate('track_search', kind: i0.UpdateKind.insert)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'tracks',
+        limitUpdateKind: i0.UpdateKind.insert,
+      ),
+      result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'tracks',
+        limitUpdateKind: i0.UpdateKind.update,
+      ),
+      result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'playlists',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('playlist_entries', kind: i0.UpdateKind.delete)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'playlist_entries',
+        limitUpdateKind: i0.UpdateKind.insert,
+      ),
+      result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'playlist_entries',
+        limitUpdateKind: i0.UpdateKind.update,
+      ),
+      result: [i0.TableUpdate('tracks', kind: i0.UpdateKind.update)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'playlists',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('custom_covers', kind: i0.UpdateKind.delete)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'custom_covers',
+        limitUpdateKind: i0.UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'custom_covers',
+        limitUpdateKind: i0.UpdateKind.update,
+      ),
+      result: [],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'sources',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('remote_scan_nodes', kind: i0.UpdateKind.delete)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'sources',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [
+        i0.TableUpdate('remote_library_folders', kind: i0.UpdateKind.delete),
+      ],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
+        'ai_conversations',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('ai_messages', kind: i0.UpdateKind.delete)],
+    ),
+  ]);
 }
 
 class $AppDatabaseManager {
@@ -340,28 +363,32 @@ class $AppDatabaseManager {
       i8.$$CoverColorsTableTableManager(_db, _db.coverColors);
   i10.$$ExtensionSchemaTableTableManager get extensionSchema =>
       i10.$$ExtensionSchemaTableTableManager(_db, _db.extensionSchema);
-  i11.$$TrackLyricsChoicesTableTableManager get trackLyricsChoices =>
-      i11.$$TrackLyricsChoicesTableTableManager(_db, _db.trackLyricsChoices);
-  i11.$$LyricsPinsTableTableManager get lyricsPins =>
-      i11.$$LyricsPinsTableTableManager(_db, _db.lyricsPins);
-  i11.$$LyricsRejectsTableTableManager get lyricsRejects =>
-      i11.$$LyricsRejectsTableTableManager(_db, _db.lyricsRejects);
-  i11.$$OnlineLyricsTableTableManager get onlineLyrics =>
-      i11.$$OnlineLyricsTableTableManager(_db, _db.onlineLyrics);
-  i12.$$LyricsTranslationsTableTableManager get lyricsTranslations =>
-      i12.$$LyricsTranslationsTableTableManager(_db, _db.lyricsTranslations);
-  i12.$$TrackTranslationPrefsTableTableManager get trackTranslationPrefs => i12
+  i11.$$RemoteScanNodesTableTableManager get remoteScanNodes =>
+      i11.$$RemoteScanNodesTableTableManager(_db, _db.remoteScanNodes);
+  i12.$$RemoteLibraryFoldersTableTableManager get remoteLibraryFolders => i12
+      .$$RemoteLibraryFoldersTableTableManager(_db, _db.remoteLibraryFolders);
+  i13.$$TrackLyricsChoicesTableTableManager get trackLyricsChoices =>
+      i13.$$TrackLyricsChoicesTableTableManager(_db, _db.trackLyricsChoices);
+  i13.$$LyricsPinsTableTableManager get lyricsPins =>
+      i13.$$LyricsPinsTableTableManager(_db, _db.lyricsPins);
+  i13.$$LyricsRejectsTableTableManager get lyricsRejects =>
+      i13.$$LyricsRejectsTableTableManager(_db, _db.lyricsRejects);
+  i13.$$OnlineLyricsTableTableManager get onlineLyrics =>
+      i13.$$OnlineLyricsTableTableManager(_db, _db.onlineLyrics);
+  i14.$$LyricsTranslationsTableTableManager get lyricsTranslations =>
+      i14.$$LyricsTranslationsTableTableManager(_db, _db.lyricsTranslations);
+  i14.$$TrackTranslationPrefsTableTableManager get trackTranslationPrefs => i14
       .$$TrackTranslationPrefsTableTableManager(_db, _db.trackTranslationPrefs);
-  i13.$$SongSpeedsTableTableManager get songSpeeds =>
-      i13.$$SongSpeedsTableTableManager(_db, _db.songSpeeds);
-  i14.$$PluginReposTableTableManager get pluginRepos =>
-      i14.$$PluginReposTableTableManager(_db, _db.pluginRepos);
-  i14.$$PluginsTableTableManager get plugins =>
-      i14.$$PluginsTableTableManager(_db, _db.plugins);
-  i14.$$PluginDataTableTableManager get pluginData =>
-      i14.$$PluginDataTableTableManager(_db, _db.pluginData);
-  i15.$$AiConversationsTableTableManager get aiConversations =>
-      i15.$$AiConversationsTableTableManager(_db, _db.aiConversations);
-  i15.$$AiMessagesTableTableManager get aiMessages =>
-      i15.$$AiMessagesTableTableManager(_db, _db.aiMessages);
+  i15.$$SongSpeedsTableTableManager get songSpeeds =>
+      i15.$$SongSpeedsTableTableManager(_db, _db.songSpeeds);
+  i16.$$PluginReposTableTableManager get pluginRepos =>
+      i16.$$PluginReposTableTableManager(_db, _db.pluginRepos);
+  i16.$$PluginsTableTableManager get plugins =>
+      i16.$$PluginsTableTableManager(_db, _db.plugins);
+  i16.$$PluginDataTableTableManager get pluginData =>
+      i16.$$PluginDataTableTableManager(_db, _db.pluginData);
+  i17.$$AiConversationsTableTableManager get aiConversations =>
+      i17.$$AiConversationsTableTableManager(_db, _db.aiConversations);
+  i17.$$AiMessagesTableTableManager get aiMessages =>
+      i17.$$AiMessagesTableTableManager(_db, _db.aiMessages);
 }

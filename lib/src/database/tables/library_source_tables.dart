@@ -46,10 +46,10 @@ class Sources extends Table {
   TextColumn get root => text().nullable()();
 
   // Configuration
-  /// Non-secret options only.
+  /// Cloud accounts store their secrets under the single top-level auth key.
   TextColumn get configJson => text().withDefault(const Constant('{}'))();
 
-  /// Key in the platform secret store; secrets never go in other columns.
+  /// Platform secret-store reference. Null for cloud accounts (config_json.auth).
   TextColumn get credentialRef => text().nullable()();
 
   // Lifecycle

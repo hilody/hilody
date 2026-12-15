@@ -1,3 +1,7 @@
+export 'tables/remote_scan_node_tables.dart';
+export 'tables/remote_scan_node_tables.drift.dart';
+export 'tables/remote_library_folder_tables.dart';
+export 'tables/remote_library_folder_tables.drift.dart';
 export 'tables/extension_tables.dart';
 export 'tables/extension_tables.drift.dart';
 export 'tables/library_collection_tables.dart';

@@ -1587,10 +1587,10 @@ class Source extends i0.DataClass implements i0.Insertable<i1.Source> {
   /// Remote base URL, bucket, drive root or plugin install id; null = local.
   final String? root;
 
-  /// Non-secret options only.
+  /// Cloud accounts store their secrets under the single top-level auth key.
   final String configJson;
 
-  /// Key in the platform secret store; secrets never go in other columns.
+  /// Platform secret-store reference. Null for cloud accounts (config_json.auth).
   final String? credentialRef;
   final int addedAt;
   final int updatedAt;

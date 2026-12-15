@@ -20,20 +20,6 @@ Future<({int dav, int sub})> seedCloud(AppDatabase db) async {
   final sub = await addSource(db, uid: 'sub', kind: SourceKind.subsonic);
   final gen = LibrarySql(artists: 2000, albums: 8000, dupMod: 75001);
   await db.transaction(() async {
-    await db.customStatement(
-      '''CREATE TABLE remote_library_folders(
- id INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE,
- source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
- folder_key TEXT NOT NULL, display_path TEXT NOT NULL,
- added_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)''',
-    );
-    await db.customStatement(
-      'CREATE INDEX remote_folder_key ON remote_library_folders(source_id,folder_key)',
-    );
-    await db.customStatement('''CREATE TABLE remote_scan_nodes(
- source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
- node_key TEXT NOT NULL, revision TEXT, mtime_ms INTEGER, listed_gen INTEGER,
- PRIMARY KEY(source_id,node_key))''');
     var base = 0;
     for (final (id, key, n) in [
       (local, 'local', cloud100k.local),
