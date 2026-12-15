@@ -29,6 +29,7 @@ void main() {
   var tree = false;
   var revision = 'first';
   var range = true;
+  final failures = <String>{};
   var extracts = 0;
   var decodes = 0;
   Future<List<Track>> rows() => fixture.db.select(fixture.db.tracks).get();
@@ -83,6 +84,7 @@ void main() {
     range = true;
     extracts = decodes = 0;
     files.clear();
+    failures.clear();
     gone.clear();
     calls.clear();
     provider = WebDavProvider(
@@ -135,7 +137,9 @@ void main() {
         } else {
           final header = req.headers.value('range');
           calls.add('$header $key');
-          if (key.contains('gone')) {
+          if (failures.contains(key)) {
+            res.statusCode = 502;
+          } else if (key.contains('gone')) {
             res.statusCode = 404;
           } else if (!range) {
             res.statusCode = 200;
@@ -161,6 +165,44 @@ void main() {
     );
   });
   test(
+    'full scan preserves stored range support after a sample server error',
+    () async {
+      files['a/song.flac'] = '1';
+      await list();
+      failures.add('sample.flac');
+      calls.clear();
+      provider = WebDavProvider(provider.client);
+      await ListingRunner(
+        fixture.db,
+        provider,
+      ).run(uid, CancelToken(), full: true);
+      expect(calls, contains('bytes=0-0 sample.flac'));
+      expect((await provider.capabilities(CancelToken())).rangeReads, isTrue);
+      calls.clear();
+      provider = WebDavProvider(provider.client);
+      await list();
+      expect((await provider.capabilities(CancelToken())).rangeReads, isTrue);
+      expect(calls, ['0 a', 'infinity a']);
+    },
+  );
+
+  test(
+    'saved-only remote rows respect servers without range support',
+    () async {
+      range = false;
+      files['a/song.flac'] = '1';
+      await list();
+      await favorite((await rows()).single.id);
+      await fixture.repo.removeLibraryFolder(uid, 'a');
+      expect((await rows()).single.inLibrary, 1);
+      calls.clear();
+      provider = WebDavProvider(provider.client);
+      expect(await enrich().run(uid, CancelToken()), 0);
+      expect(calls.where((c) => c.endsWith('a/song.flac')), isEmpty);
+    },
+  );
+
+  test(
     'fresh rclone provider matches renamed saved tracks by size and etag',
     () async {
       files['a/song.flac'] = 'song';
@@ -171,8 +213,11 @@ void main() {
       files
         ..clear()
         ..['a/new.flac'] = 'song';
+      expect(calls, contains('bytes=0-0 sample.flac'));
+      calls.clear();
       provider = WebDavProvider(provider.client);
       await list();
+      expect(calls, ['0 a', 'infinity a']);
       final track = (await rows()).single;
       expect(track.id, id);
       final link = await fixture.db

@@ -37,7 +37,29 @@ Future<ScanCapabilities> measureDav(
   WebDavClient client,
   CancelToken cancel, {
   DavItem? knownRoot,
+  ScanCapabilities? fallback,
 }) async {
+  try {
+    return await _measure(client, cancel, knownRoot, fallback != null);
+  } on SourceError catch (e) {
+    if (fallback != null &&
+        (e.kind == SourceErrorKind.timeout ||
+            e.statusCode != null && e.statusCode! ~/ 100 == 5))
+      return fallback;
+    rethrow;
+  }
+}
+
+Future<ScanCapabilities> _measure(
+  WebDavClient client,
+  CancelToken cancel,
+  DavItem? knownRoot,
+  bool refreshing,
+) async {
+  bool optional(SourceError e) =>
+      e.statusCode != null &&
+      e.statusCode != 401 &&
+      !(refreshing && e.statusCode! ~/ 100 == 5);
   var gzip = false, infinity = true, fileEtag = false;
   void record(bool compressed) => gzip = gzip || compressed;
   final roots = knownRoot != null
@@ -71,7 +93,7 @@ Future<ScanCapabilities> measureDav(
     logDavLimit();
     infinity = false;
   } on SourceError catch (e) {
-    if (e.statusCode == null || e.statusCode == 401) {
+    if (!optional(e)) {
       rethrow;
     }
     infinity = false;
@@ -103,7 +125,7 @@ Future<ScanCapabilities> measureDav(
       range = r.status == 206;
       r.close();
     } on SourceError catch (e) {
-      if (e.statusCode == null || e.statusCode == 401) rethrow;
+      if (!optional(e)) rethrow;
     }
   }
   return davCapabilities(

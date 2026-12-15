@@ -8,6 +8,7 @@ import '../../../database/remote_library_folders.dart';
 import '../../../database/track_relocate.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
+import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
 import '../../../storage/domain/cloud/remote_scan_provider.dart';
 import '../../../storage/domain/cloud/scan_batch.dart';
@@ -68,6 +69,9 @@ class ListingRunner {
         .toSet();
     if (requested.isEmpty) return 0;
     final cursor = readCursor(account.mount.scanCursor, live);
+    if (provider case final WebDavProvider dav) {
+      dav.beginScan(cursor?.caps, full: full);
+    }
     final state = ScanStateReaderImpl(db, id);
     final held = <String, int>{};
     final absent = <String>{};

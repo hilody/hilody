@@ -10,10 +10,12 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
+import '../../../storage/domain/cloud/scan_scope.dart';
 import '../../../storage/domain/cloud/source_error.dart';
 import '../../../storage/domain/cloud/storage_provider.dart';
 import '../../../storage/domain/net/source_priority.dart';
 import '../../domain/cloud/cloud_versions.dart';
+import '../../domain/cloud/paged_listing.dart';
 import '../../domain/scan/lrc_match.dart';
 import '../../domain/scan/native_failure.dart';
 import '../../domain/scan/scan_diff.dart';
@@ -151,18 +153,21 @@ class EnrichRunner {
     EnrichRetry? retry,
     void Function(int done)? progress,
   }) async {
-    final source = (await CloudAccountsQuery(db).live(uid)).source;
+    final account = await CloudAccountsQuery(db).live(uid);
+    final source = account.source;
     if (source.kind != SourceKind.webdav) {
       throw StateError('Cannot enrich this source');
     }
-    final includePresent = (await liveRemoteLibraryFolders(
-      db,
-      source.id,
-    )).isNotEmpty;
+    final folders = await liveRemoteLibraryFolders(db, source.id);
+    final includePresent = folders.isNotEmpty;
     RangeTagReader<TagRead>? ranges;
     if (dav case final config?) {
-      if (includePresent &&
-          !(await config.provider.capabilities(cancel)).rangeReads) {
+      final roots = LibraryFolders(folders.map((f) => f.folderKey));
+      final stored = readCursor(account.mount.scanCursor, roots)?.caps;
+      if (!(await config.provider.capabilities(
+        cancel,
+        stored: stored,
+      )).rangeReads) {
         return 0;
       }
       final index = WebDavSidecars();

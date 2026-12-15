@@ -40,8 +40,25 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
   SidecarSink? sidecar;
   ScanCapabilities? _caps;
 
-  Future<ScanCapabilities> capabilities(CancelToken cancel) async =>
-      _caps ??= await measureDav(client, cancel);
+  ScanCapabilities? _fallback;
+
+  void beginScan(ScanCapabilities? stored, {required bool full}) {
+    _fallback = stored;
+    _caps = full ? null : stored;
+  }
+
+  Future<ScanCapabilities> capabilities(
+    CancelToken cancel, {
+    ScanCapabilities? stored,
+    DavItem? knownRoot,
+  }) async => _caps ??=
+      stored ??
+      await measureDav(
+        client,
+        cancel,
+        knownRoot: knownRoot,
+        fallback: _fallback,
+      );
 
   @override
   Future<Result<ConnectionResult, SourceError>> connect({
@@ -74,8 +91,7 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
     if (items.length != 1 || items.first.key != folderKey) throw invalidDav;
     final item = items.single;
     return ScanProbe(
-      caps: _caps ??= await measureDav(
-        client,
+      caps: await capabilities(
         cancel,
         knownRoot: folderKey.isEmpty ? item : null,
       ),
