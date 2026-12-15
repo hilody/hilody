@@ -73,8 +73,8 @@ Future<SplitImportMode?> showSplitRulesImportDialog(
   required SplitRulesFile file,
   required List<String> currentSeparators,
   required List<String> currentKeepWhole,
-}) => showDialog<SplitImportMode>(
-  context: context,
+}) => showKDialog<SplitImportMode>(
+  context,
   builder: (_) => _SplitRulesImportDialog(
     scope: scope,
     fileName: fileName,
@@ -135,71 +135,68 @@ class _SplitRulesImportDialogState extends State<_SplitRulesImportDialog> {
 
     return AlertDialog(
       title: Text(title),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.settingsSplitImportFile(widget.fileName),
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.settingsSplitImportFile(widget.fileName),
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
-              const KGap(KSpace.x3),
-              SelectionRow(
-                title: Text(l10n.settingsSplitImportMerge),
-                subtitle: Text(l10n.settingsSplitImportMergeDesc),
-                selected: _mode == SplitImportMode.merge,
-                onTap: () => setState(() => _mode = SplitImportMode.merge),
-              ),
-              SelectionRow(
-                title: Text(l10n.settingsSplitImportReplace),
-                subtitle: Text(l10n.settingsSplitImportReplaceDesc),
-                selected: _mode == SplitImportMode.replace,
-                onTap: () => setState(() => _mode = SplitImportMode.replace),
-              ),
-              const KGap(KSpace.x3),
-              Material(
-                color: scheme.surfaceContainerLow,
-                shape: KShape.of(KRadius.md),
-                child: Padding(
-                  padding: const EdgeInsets.all(KSpace.x3),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        summary,
-                        style: textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+            ),
+            const KGap(KSpace.x3),
+            SelectionRow(
+              title: Text(l10n.settingsSplitImportMerge),
+              subtitle: Text(l10n.settingsSplitImportMergeDesc),
+              selected: _mode == SplitImportMode.merge,
+              onTap: () => setState(() => _mode = SplitImportMode.merge),
+            ),
+            SelectionRow(
+              title: Text(l10n.settingsSplitImportReplace),
+              subtitle: Text(l10n.settingsSplitImportReplaceDesc),
+              selected: _mode == SplitImportMode.replace,
+              onTap: () => setState(() => _mode = SplitImportMode.replace),
+            ),
+            const KGap(KSpace.x3),
+            Material(
+              color: scheme.surfaceContainerLow,
+              shape: KShape.of(KRadius.md),
+              child: Padding(
+                padding: const EdgeInsets.all(KSpace.x3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      summary,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                      const KGap(KSpace.x1),
+                    ),
+                    const KGap(KSpace.x1),
+                    Text(
+                      l10n.settingsSplitImportLimitsNote,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (preview.singleCharWarnings.isNotEmpty) ...[
+                      const KGap(KSpace.x2),
                       Text(
-                        l10n.settingsSplitImportLimitsNote,
+                        l10n.settingsSplitImportSingleCharWarning(
+                          preview.singleCharWarnings.join(', '),
+                        ),
                         style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                          color: scheme.error,
                         ),
                       ),
-                      if (preview.singleCharWarnings.isNotEmpty) ...[
-                        const KGap(KSpace.x2),
-                        Text(
-                          l10n.settingsSplitImportSingleCharWarning(
-                            preview.singleCharWarnings.join(', '),
-                          ),
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.error,
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       actions: [

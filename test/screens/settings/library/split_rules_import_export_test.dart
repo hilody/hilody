@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/library/domain/scan/split_rules_file.dart';
 import 'package:kanaru/src/platform/domain/document_picker.dart';
@@ -10,61 +9,16 @@ import 'package:kanaru/src/platform/state/document_picker_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_document_picker.dart';
 import '../../../support/icon_button_finders.dart';
 import 'library_host.dart';
 
-class _FakeDocumentPicker implements DocumentPicker {
-  PickedDocument? nextOpen;
-  Result<Uint8List, DocumentError> nextRead = const Err(
-    DocumentError.unreadable,
-  );
-  SaveTarget? nextSave = const SaveTarget(
-    name: splitRulesDefaultFileName,
-    handle: '/tmp/hilody-split-rules.json',
-  );
-  Uint8List? writtenBytes;
-  int? lastReadMaxBytes;
-
-  @override
-  DocumentExport? get exportDocument => null;
-
-  @override
-  Future<PickedDocument?> openDocument(DocumentFilter filter) async => nextOpen;
-
-  @override
-  Future<SaveTarget?> createDocument({
-    required String suggestedName,
-    DocumentFilter? filter,
-  }) async => nextSave;
-
-  @override
-  Future<Result<Uint8List, DocumentError>> read(
-    PickedDocument doc, {
-    required int maxBytes,
-  }) async {
-    lastReadMaxBytes = maxBytes;
-    return nextRead;
-  }
-
-  @override
-  Future<Result<void, DocumentError>> write(
-    SaveTarget target,
-    Uint8List bytes,
-  ) async {
-    writtenBytes = bytes;
-    return const Ok(null);
-  }
-
-  @override
-  Future<void> discard(SaveTarget target) async {}
-}
-
 void main() {
-  Future<(LibraryHarness, _FakeDocumentPicker)> open(
+  Future<(LibraryHarness, FakeDocumentPicker)> open(
     WidgetTester tester, {
     String location = SettingsPaths.artistSplit,
   }) async {
-    final picker = _FakeDocumentPicker();
+    final picker = FakeDocumentPicker.inMemory();
     final h = await openLibrary(
       tester,
       location: location,
@@ -78,14 +32,17 @@ void main() {
     tester,
   ) async {
     final (_, picker) = await open(tester);
+    picker.onCreate = (_, _) async => const SaveTarget(
+      name: splitRulesDefaultFileName,
+      handle: '/tmp/hilody-split-rules.json',
+    );
     await tester.tap(byIconButton('More options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export to file'));
     await tester.pumpAndSettle();
 
-    expect(picker.writtenBytes, isNotNull);
-    final decoded =
-        jsonDecode(utf8.decode(picker.writtenBytes!)) as Map<String, Object?>;
+    expect(picker.lastText, isNotNull);
+    final decoded = jsonDecode(picker.lastText!) as Map<String, Object?>;
     expect(decoded['app'], 'hilody');
     expect(decoded['kind'], 'split-rules');
     expect(decoded['version'], 1);
@@ -99,15 +56,11 @@ void main() {
     tester,
   ) async {
     final (h, picker) = await open(tester);
-    picker.nextOpen = const PickedDocument(
-      name: 'rules.json',
-      handle: '/tmp/rules.json',
-    );
-    picker.nextRead = Ok(
-      encodeSplitRulesBytes(
-        artistSeparators: const ['FEAT.', 'with', 'x'],
-        artistKeepWhole: const ['AC/DC', 'Earth, Wind & Fire'],
-      ),
+    picker.onOpen = (_) async =>
+        const PickedDocument(name: 'rules.json', handle: '/tmp/rules.json');
+    picker.files['/tmp/rules.json'] = encodeSplitRulesBytes(
+      artistSeparators: const ['FEAT.', 'with', 'x'],
+      artistKeepWhole: const ['AC/DC', 'Earth, Wind & Fire'],
     );
 
     await tester.tap(byIconButton('More options'));
@@ -115,7 +68,7 @@ void main() {
     await tester.tap(find.text('Import from file'));
     await tester.pumpAndSettle();
 
-    expect(picker.lastReadMaxBytes, maxSplitRulesFileBytes);
+    expect(picker.lastMaxBytes, maxSplitRulesFileBytes);
     expect(find.text('Import artist split rules'), findsOneWidget);
     expect(find.text('+3 new · 2 existing · 0 skipped'), findsOneWidget);
     expect(
@@ -140,18 +93,16 @@ void main() {
 
   testWidgets('import rejects files larger than 1 MiB', (tester) async {
     final (h, picker) = await open(tester);
-    picker.nextOpen = const PickedDocument(
-      name: 'huge.json',
-      handle: '/tmp/huge.json',
-    );
-    picker.nextRead = const Err(DocumentError.tooLarge);
+    picker.onOpen = (_) async =>
+        const PickedDocument(name: 'huge.json', handle: '/tmp/huge.json');
+    picker.files['/tmp/huge.json'] = Uint8List(maxSplitRulesFileBytes + 1);
 
     await tester.tap(byIconButton('More options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Import from file'));
     await tester.pumpAndSettle();
 
-    expect(picker.lastReadMaxBytes, maxSplitRulesFileBytes);
+    expect(picker.lastMaxBytes, maxSplitRulesFileBytes);
     expect(find.text('File is too large (maximum 1 MB)'), findsOneWidget);
     expect(h.settings.store.read('library.artist_separators'), isNull);
     expect(h.scanner.plainRescans, 0);

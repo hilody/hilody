@@ -19,9 +19,11 @@ import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';
+import '../../support/memory_settings_store.dart';
 import 'support/library_fixture.dart';
 
 const _tick = Duration(milliseconds: 15);
@@ -78,6 +80,7 @@ void main() {
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         browseRefreshIntervalProvider.overrideWithValue(_tick),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       ],
     );
     addTearDown(c.dispose);
