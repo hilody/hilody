@@ -4,6 +4,7 @@ import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
 import 'package:kanaru/src/library/data/membership/membership_repository.dart';
+import 'package:kanaru/src/library/data/scan/title_language.dart';
 import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/library/domain/scan/title_language.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
@@ -158,6 +159,68 @@ void main() {
       unorderedEquals(['New', 'Guest']),
     );
     expect((await db.select(db.tracks).getSingle()).albumArtistKey, 'new');
+  });
+
+  test(
+    'failed detection preserves language until a successful unsure result',
+    () async {
+      await installStreaming(rows);
+      await writer.upsertCards(id, [track('a', title: 'Bellyache')]);
+      detector.fail = true;
+      final cards = [track('a', title: 'Unknown')];
+      await writer.upsertCards(id, cards);
+      final saved = await db.select(db.tracks).getSingle();
+      expect(saved.title, 'Unknown');
+      expect(saved.language, 'eng');
+      expect(saved.languageDetected, 1);
+      detector.fail = false;
+      await writer.upsertCards(id, cards);
+      final unsure = await db.select(db.tracks).getSingle();
+      expect(unsure.language, isNull);
+      expect(unsure.languageDetected, 0);
+    },
+  );
+
+  test('failed native chunks preserve only their own languages', () async {
+    await installStreaming(rows);
+    final cards = [
+      for (var i = 0; i < 501; i++) track('song$i', title: 'Bellyache'),
+    ];
+    await writer.addToLibrary(id, cards);
+    final native = OnlineTrackWriter(
+      db,
+      rows,
+      configOf(db, rows),
+      storageOf(db),
+      detector: RustTitleLanguageDetector(
+        batch: ({required titles}) async {
+          if (titles.length == 500) throw StateError('unavailable');
+          return List<String?>.filled(titles.length, null);
+        },
+      ),
+    );
+    await native.addToLibrary(id, cards);
+    final tracks = await db.select(db.tracks).get();
+    expect(
+      tracks.where((t) => t.language == 'eng' && t.languageDetected == 1),
+      hasLength(500),
+    );
+    expect(tracks.singleWhere((t) => t.language == null).locator, 'song500');
+  });
+
+  test('a card with 300 artists keeps the first 50 credits', () async {
+    await installStreaming(rows);
+    await writer.upsertCards(id, [
+      track(
+        'many',
+        artists: [for (var i = 0; i < 300; i++) CardRef(name: 'Artist $i')],
+      ),
+    ]);
+    final credits = await db.select(db.trackArtists).get();
+    expect(
+      {for (final c in credits) c.position: c.artistName},
+      {for (var i = 0; i < 50; i++) i: 'Artist $i'},
+    );
   });
 
   test(

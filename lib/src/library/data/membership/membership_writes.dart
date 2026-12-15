@@ -11,12 +11,8 @@ import '../playlists/playlist_sql.dart';
 import 'membership_reads.dart';
 
 /// The caller owns the transaction, including any online snapshot writes.
-Future<int> _update(AppDatabase db, String sql, List<Variable> args) =>
-    writeNotifyingOnChange(db, sql, args, {
-      db.tracks,
-      db.playlistEntries,
-      db.playlists,
-    }, UpdateKind.update);
+Future<int> _updateTracks(AppDatabase db, String sql, List<Variable> args) =>
+    writeNotifyingOnChange(db, sql, args, {db.tracks}, UpdateKind.update);
 
 Future<RemoteAdd> addRemoteWrite(
   AppDatabase db,
@@ -34,7 +30,7 @@ Future<RemoteAdd> addRemoteWrite(
               )
               .getSingle())
           .read<int>('n');
-  final added = await _update(
+  final added = await _updateTracks(
     db,
     'UPDATE tracks SET in_library = 1, added_at = ? WHERE $remote AND in_library = 0',
     [Variable.withInt(now), param],
@@ -79,7 +75,7 @@ Future<RemoteRemoval> removeRemoteWrite(
     if (removal != null) removals.add(removal);
   }
   // Restart the GC grace period even for a song with no playlist references.
-  await _update(
+  await _updateTracks(
     db,
     'UPDATE tracks SET in_library = 0, updated_at = ? WHERE id IN $jsonEach',
     [Variable.withInt(now), targets],
@@ -94,7 +90,7 @@ Future<void> undoRemoteWrite(
 ) async {
   // Restore membership before reviving entries so the add trigger leaves the
   // original date alone. A newer explicit add or favorite keeps its own date.
-  await _update(
+  await _updateTracks(
     db,
     '''
     UPDATE tracks SET in_library = 1, added_at = dates.value
@@ -119,6 +115,8 @@ Future<void> undoRemoteWrite(
 Future<void> commitRemoteWrite(AppDatabase db, RemoteRemoval receipt) async {
   for (final removal in receipt.playlists) {
     await commitRemovalWrite(db, removal);
+  }
+  if (receipt.playlists.isNotEmpty) {
     db.markTablesUpdated({db.tracks, db.playlists});
   }
 }
@@ -136,7 +134,7 @@ Future<Exclusion> excludeWrite(
       .get();
   final changed = rows.map((row) => row.read<int>('id'));
   if (changed.isNotEmpty) {
-    await _update(
+    await _updateTracks(
       db,
       'UPDATE tracks SET excluded_at = ? WHERE id IN $jsonEach',
       [Variable.withInt(now), jsonList(changed)],
@@ -149,7 +147,7 @@ Future<int> restoreWrite(
   AppDatabase db, {
   Iterable<TrackId>? ids,
   int? excludedAt,
-}) => _update(
+}) => _updateTracks(
   db,
   'UPDATE tracks SET excluded_at = NULL WHERE excluded_at IS NOT NULL'
   '${ids == null ? '' : ' AND id IN $jsonEach'}'

@@ -24,7 +24,7 @@ TracksCompanion cardTrackRow(
   required int now,
   CardLibraryNames? libraryNames,
   String? storedAlbum,
-  String? detectedLanguage,
+  Value<String?> detectedLanguage = const Value(null),
 }) {
   if (card.kind != OnlineCardKind.track) {
     throw ArgumentError.value(card.kind.name, 'card', 'only tracks are saved');
@@ -39,7 +39,9 @@ TracksCompanion cardTrackRow(
   final album = card.album?.name ?? storedAlbum;
   final key = (libraryNames ?? cardLibraryNames(card, storedAlbum: storedAlbum))
       .albumKey;
-  final language = languageKey(detectedLanguage);
+  final language = detectedLanguage.present
+      ? languageKey(detectedLanguage.value)
+      : null;
   return TracksCompanion.insert(
     uid: trackUid(sourceUid, card.id),
     sourceId: sourceId,
@@ -60,8 +62,10 @@ TracksCompanion cardTrackRow(
     albumArtistKey: album == null
         ? const Value.absent()
         : Value(key?.artistKey),
-    language: Value(language),
-    languageDetected: Value(language == null ? 0 : 1),
+    language: detectedLanguage.present ? Value(language) : const Value.absent(),
+    languageDetected: detectedLanguage.present
+        ? Value(language == null ? 0 : 1)
+        : const Value.absent(),
     durationMs: Value.absentIfNull(card.duration?.inMilliseconds),
     coverUrl: Value.absentIfNull(coverUrl),
     webUrl: webUrl,

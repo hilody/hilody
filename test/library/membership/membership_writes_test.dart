@@ -24,6 +24,24 @@ void main() {
       (db.select(db.tracks)..where((t) => t.id.equals(id.value))).getSingle();
 
   test(
+    'add, exclude and restore notify tracks without playlist updates',
+    () async {
+      final changes = <String>[];
+      final sub = db.tableUpdates().listen((updates) {
+        changes.addAll(updates.map((update) => update.table));
+      });
+      addTearDown(sub.cancel);
+      await repo.addRemote([remote], 10);
+      await repo.exclude([local], 20);
+      await repo.restore([local]);
+      await Future<void>.delayed(Duration.zero);
+      expect(changes.where((name) => name == 'tracks'), hasLength(3));
+      expect(changes, isNot(contains('playlist_entries')));
+      expect(changes, isNot(contains('playlists')));
+    },
+  );
+
+  test(
     'counts distinct ids across a large selection and preserves first add',
     () async {
       expect(await repo.addRemote([], 10), (

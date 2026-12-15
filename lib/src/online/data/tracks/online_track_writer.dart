@@ -84,21 +84,26 @@ class OnlineTrackWriter {
     return _write(installId, cards, addRemoteWrite);
   }
 
-  Future<List<String?>> _languages(
+  Future<List<Value<String?>>> _languages(
     List<OnlineCard> cards,
     LibraryReadRules rules,
   ) async {
-    if (rules.languageSource != LanguageSource.tagOnly) {
-      try {
-        final codes = await _detector.detect([
-          for (final card in cards) card.title,
-        ]);
-        if (codes.length == cards.length) return codes;
-      } catch (_) {
-        // Language enrichment cannot prevent playback or saving a song.
-      }
+    if (rules.languageSource == LanguageSource.tagOnly) {
+      return List.filled(cards.length, const Value(null));
     }
-    return List.filled(cards.length, null);
+    final titles = [for (final card in cards) card.title];
+    try {
+      if (_detector case final RustTitleLanguageDetector native) {
+        return await native.detectForWrite(titles);
+      }
+      final codes = await _detector.detect(titles);
+      if (codes.length == cards.length) {
+        return codes.map(Value<String?>.new).toList();
+      }
+    } catch (_) {
+      // Language enrichment cannot prevent playback or saving a song.
+    }
+    return List.filled(cards.length, const Value.absent());
   }
 
   /// Creates or refreshes the track rows of [cards] (1 to
