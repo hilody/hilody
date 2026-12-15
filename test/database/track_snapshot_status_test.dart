@@ -30,6 +30,26 @@ void main() {
     );
   });
   tearDown(() => db.close());
+  test('remote identity follows edits and salts a reused address', () async {
+    Future<({int? sourceId, String uid})> lookup(String root) =>
+        remoteSourceIdentity(db, 'webdav', 'a', root);
+    const old = 'https://host/old';
+    final first = await lookup(old);
+    expect(first.uid, sourceUidForRemote('webdav', 'a', old));
+    await db.customStatement(
+      "UPDATE sources SET uid=?,account='a',root='https://host/new' WHERE id=?",
+      [first.uid, source],
+    );
+    expect(await lookup('https://host/new'), (
+      sourceId: source,
+      uid: first.uid,
+    ));
+    final reused = await lookup(old);
+    expect(reused.sourceId, isNull);
+    expect(reused.uid, isNot(first.uid));
+    expect(await lookup(old), reused);
+  });
+
   for (final batch in [false, true]) {
     test('cloud status transitions with batch=$batch', () async {
       Future<String> write(SnapshotStatusPolicy policy) async {
