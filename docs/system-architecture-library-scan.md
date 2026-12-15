@@ -1132,7 +1132,7 @@ to the old one stops matching; restoring the separators restores it).
 | `source` | `Source::Path(String)`, `open_source(&Source)` |
 | `os` | `lower_current_thread_priority()`: the only `unsafe` in the workspace |
 | `api/error.rs` | `NativeError` DTO |
-| `api/tags.rs` | `read_tags_batch(paths) -> List<TagReadDto>` |
+| `api/tags.rs` | `read_tags_batch(paths) -> List<TagReadDto>`, `detect_title_languages(titles) -> List<String?>` (same codes as the tag reader, `None` when unsure) |
 | `api/covers.rs` | `extract_covers_batch(cacheDir, items, sidecars)`, `cover_colors_for(cacheDir, keys)`, `import_cover_file(path, outDir)` |
 
 Every file is parsed under `guarded`, on a pool, so one bad file cannot take the

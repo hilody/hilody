@@ -208,8 +208,9 @@ mod tests {
             "Hi".into(),
             "夜に駆ける 君と見た景色を忘れない".into(),
             "".into(),
+            "我们一起走过的日子永远不会忘记你的笑容".into(),
         ]);
-        let want = [Some("vie"), None, Some("eng"), None, Some("jpn"), None];
+        let want = [Some("vie"), None, Some("eng"), None, Some("jpn"), None, Some("zho")];
         assert_eq!(out.len(), want.len());
         for (got, want) in out.iter().zip(want) {
             assert_eq!(got.as_deref(), want);
