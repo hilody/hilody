@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/database/track_relocate.dart';
 
 import 'support/pro_like_database.dart';
 import 'support/pro_like_database.drift.dart';
@@ -37,6 +38,24 @@ void main() {
 
   Future<int> upsert(TracksCompanion row) =>
       upsertTrackSnapshot(db, db.tracks, row);
+
+  test('single inserts salt reused paths across successive moves', () async {
+    final source = await (db.select(
+      db.sources,
+    )..where((s) => s.id.equals(local))).getSingle();
+    final row = _row(local, 'a', uid: trackUid(source.uid, 'a'));
+    final ids = <String>{};
+    for (final path in ['b', 'c', 'd']) {
+      final id = await upsert(row);
+      expect(await upsert(row), id);
+      ids.add((await read(id)).uid);
+      expect(
+        await relocateTrack(db, local, id, path, path, 5),
+        isA<Relocated>(),
+      );
+    }
+    expect(ids, hasLength(3));
+  });
 
   test('classification covers every column exactly once', () {
     final all = [

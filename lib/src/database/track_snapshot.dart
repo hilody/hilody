@@ -1,6 +1,9 @@
 import 'package:drift/drift.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 
+import '../foundation/ids/stable_uid.dart';
 import 'exclusion_sql.dart';
+import 'row_uids.dart';
 import 'tables.dart';
 
 /// Columns that identify a row; never rewritten by an upsert.
@@ -168,7 +171,51 @@ enum SnapshotStatusPolicy {
   };
 }
 
-/// Inserts or refreshes the snapshot of one track in a single statement and
+/// A relocated track keeps the uid derived from its original path. Retry
+/// only collisions on derived identities, leaving explicit uid errors intact.
+Future<T> writeWithTrackUidFallback<T>(
+  DatabaseConnectionUser db,
+  List<Map<String, Expression<Object>>> rows,
+  Future<T> Function() write,
+) async {
+  try {
+    return await write();
+  } on SqliteException catch (error) {
+    if (error.extendedResultCode != 2067) rethrow; // SQLITE_CONSTRAINT_UNIQUE
+    final source = await db
+        .customSelect(
+          'SELECT uid FROM sources WHERE id=?',
+          variables: [rows.first['source_id']! as Variable],
+        )
+        .getSingle();
+    final sourceUid = source.read<String>('uid');
+    var changed = false;
+    for (final row in rows) {
+      final path = (row['locator']! as Variable).value as String;
+      final base = trackUid(sourceUid, path);
+      if ((row['uid'] as Variable?)?.value != base) continue;
+      var candidate = base;
+      for (var salt = 1; ; salt++) {
+        final owner = await db
+            .customSelect(
+              'SELECT locator FROM tracks WHERE uid=?',
+              variables: [Variable(candidate)],
+            )
+            .getSingleOrNull();
+        if (owner == null || owner.read<String>('locator') == path) break;
+        candidate = stableUid('trk', [sourceUid, path, '$salt']);
+      }
+      if (candidate != base) {
+        row['uid'] = Variable(candidate);
+        changed = true;
+      }
+    }
+    if (!changed) rethrow;
+    return write();
+  }
+}
+
+/// Inserts or refreshes the snapshot of one track and
 /// returns `tracks.id`. [tracks] is the table instance of [db] (any database
 /// on the shared connection, also inside its transaction).
 ///
@@ -229,20 +276,24 @@ Future<int> upsertTrackSnapshot(
   // Placeholders appear in this order: values, insert status (plugin check),
   // exclusion check (source id, locator, locator), conflict status,
   // conflict missing_since.
-  final rows = await db.customWriteReturning(
-    sql,
-    variables: [
-      for (final n in names) cols[n]! as Variable,
-      if (statusPolicy == SnapshotStatusPolicy.derived) ...[
-        sourceId as Variable,
-        sourceId,
-        cols['locator']! as Variable,
-        cols['locator']! as Variable,
-        sourceId,
-        sourceId,
+  final rows = await writeWithTrackUidFallback(
+    db,
+    [cols],
+    () => db.customWriteReturning(
+      sql,
+      variables: [
+        for (final n in names) cols[n]! as Variable,
+        if (statusPolicy == SnapshotStatusPolicy.derived) ...[
+          sourceId as Variable,
+          sourceId,
+          cols['locator']! as Variable,
+          cols['locator']! as Variable,
+          sourceId,
+          sourceId,
+        ],
       ],
-    ],
-    updates: {tracks},
+      updates: {tracks},
+    ),
   );
   // The indexed columns may have changed through the insert trigger.
   db.notifyUpdates({const TableUpdate('track_search')});

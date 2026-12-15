@@ -6,6 +6,7 @@ import 'tables.dart';
 
 typedef FolderReceipt = ({
   int folderId,
+  int updatedAt,
   List<String> absorbedChildKeys,
   bool revivedTombstone,
 });
@@ -66,7 +67,11 @@ Future<List<RemoteLibraryFolder>> liveRemoteLibraryFolders(
       .get();
 }
 
-Future<void> _clearNodes(DatabaseConnectionUser db, int id, String key) async {
+Future<void> clearRemoteScanNodes(
+  DatabaseConnectionUser db,
+  int id,
+  String key,
+) async {
   final range = folderLocatorRange(key);
   await db.customStatement(
     'DELETE FROM remote_scan_nodes WHERE source_id=? ${range == null ? '' : 'AND (node_key=? OR (node_key>=? AND node_key<?))'}',
@@ -85,13 +90,13 @@ Future<void> _tombstone(
   int now,
 ) async {
   await db.customStatement(
-    'UPDATE remote_library_folders SET deleted_at=?,updated_at=? WHERE source_id=? AND folder_key=? AND deleted_at IS NULL',
+    'UPDATE remote_library_folders SET deleted_at=?,updated_at=max(updated_at+1,?) WHERE source_id=? AND folder_key=? AND deleted_at IS NULL',
     [now, now, id, key],
   );
   db.notifyUpdates({const TableUpdate('remote_library_folders')});
 }
 
-Future<({int id, bool revived})> _activate(
+Future<({int id, bool revived, int updatedAt})> _activate(
   DatabaseConnectionUser db,
   int sourceId,
   String key,
@@ -107,13 +112,16 @@ Future<({int id, bool revived})> _activate(
   final uid = libraryFolderUid(source.read<String>('uid'), key);
   final existing = await db
       .customSelect(
-        'SELECT id FROM remote_library_folders WHERE source_id=? AND folder_key=?',
+        'SELECT id,updated_at FROM remote_library_folders WHERE source_id=? AND folder_key=?',
         variables: [Variable(sourceId), Variable(key)],
       )
       .getSingleOrNull();
   final int id;
   if (existing != null) {
     id = existing.read<int>('id');
+    // Keep add receipts distinct even if the clock stalls or goes backwards.
+    final last = existing.read<int>('updated_at');
+    if (now <= last) now = last + 1;
     await db.customStatement(
       'UPDATE remote_library_folders SET deleted_at=NULL,display_path=?,updated_at=? WHERE id=?',
       [path, now, id],
@@ -132,7 +140,7 @@ Future<({int id, bool revived})> _activate(
     );
   }
   db.notifyUpdates({const TableUpdate('remote_library_folders')});
-  return (id: id, revived: existing != null);
+  return (id: id, revived: existing != null, updatedAt: now);
 }
 
 Future<AddFolderResult> addRemoteLibraryFolder(
@@ -162,9 +170,10 @@ Future<AddFolderResult> addRemoteLibraryFolder(
     [now, now, ...scope.args],
   );
   db.notifyUpdates({const TableUpdate('tracks')});
-  await _clearNodes(db, sourceId, folderKey);
+  await clearRemoteScanNodes(db, sourceId, folderKey);
   return FolderAdded((
     folderId: added.id,
+    updatedAt: added.updatedAt,
     absorbedChildKeys: List.unmodifiable(children),
     revivedTombstone: added.revived,
   ));
@@ -221,7 +230,7 @@ Future<void> removeRemoteLibraryFolder(
   }
   await _tombstone(db, sourceId, folderKey, now);
   await retireCloudTracks(db, sourceId, folderKey, now);
-  await _clearNodes(db, sourceId, folderKey);
+  await clearRemoteScanNodes(db, sourceId, folderKey);
 });
 
 /// Returns false for a stale receipt. Undo restores absorbed folders but
@@ -234,8 +243,12 @@ Future<bool> revertAdd(
 ) => db.transaction(() async {
   final row = await db
       .customSelect(
-        'SELECT folder_key FROM remote_library_folders WHERE id=? AND source_id=? AND deleted_at IS NULL',
-        variables: [Variable(receipt.folderId), Variable(sourceId)],
+        'SELECT folder_key FROM remote_library_folders WHERE id=? AND source_id=? AND updated_at=? AND deleted_at IS NULL',
+        variables: [
+          Variable(receipt.folderId),
+          Variable(sourceId),
+          Variable(receipt.updatedAt),
+        ],
       )
       .getSingleOrNull();
   if (row == null) return false;
@@ -243,7 +256,7 @@ Future<bool> revertAdd(
   await _tombstone(db, sourceId, key, now);
   for (final child in receipt.absorbedChildKeys) {
     await db.customStatement(
-      'UPDATE remote_library_folders SET deleted_at=NULL,updated_at=? WHERE source_id=? AND folder_key=?',
+      'UPDATE remote_library_folders SET deleted_at=NULL,updated_at=max(updated_at+1,?) WHERE source_id=? AND folder_key=?',
       [now, sourceId, child],
     );
   }
@@ -254,7 +267,7 @@ Future<bool> revertAdd(
     now,
     except: receipt.absorbedChildKeys,
   );
-  await _clearNodes(db, sourceId, key);
+  await clearRemoteScanNodes(db, sourceId, key);
   return true;
 });
 
@@ -403,7 +416,7 @@ Future<void> rebaseSourcePaths(
     'UPDATE track_details SET lrc_locator=$lyrics WHERE lrc_locator IS NOT NULL AND track_id IN (SELECT id FROM tracks WHERE source_id=?)',
     [...lyricsArgs, sourceId],
   );
-  await _clearNodes(db, sourceId, '');
+  await clearRemoteScanNodes(db, sourceId, '');
   db.notifyUpdates({
     const TableUpdate('tracks'),
     const TableUpdate('track_details'),

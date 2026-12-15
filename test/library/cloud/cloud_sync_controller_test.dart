@@ -1,0 +1,294 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/state/cloud/cloud_accounts_providers.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:kanaru/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:kanaru/src/library/data/cloud/enrich_runner.dart';
+import 'package:kanaru/src/library/domain/cloud/network_rules.dart';
+import 'package:kanaru/src/library/domain/cloud/sync_schedule.dart';
+import 'package:kanaru/src/library/domain/scan/tag_read.dart';
+import 'package:kanaru/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_batch.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_cursor.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_scope.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_state_reader.dart';
+import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+
+import 'fixture.dart';
+
+class Slow extends Fixture {
+  final entered = Completer<void>();
+  final released = Completer<void>();
+  @override
+  Stream<ScanBatch> listAll(
+    LibraryFolders scope, {
+    ScanCursor? resume,
+    required ScanStateReader state,
+    required CancelToken cancel,
+  }) async* {
+    entered.complete();
+    await released.future;
+    yield ScanBatch(entries: files['']!);
+  }
+}
+
+void main() {
+  late Fixture f;
+  late String uid;
+  late CloudSyncController sync;
+  late CloudAccountRepository repo;
+  var created = 0, read = 0, maintenance = 0, made = 0;
+  var metered = false;
+  late ReadCloudTags reader;
+  Future<void> setup(Fixture fixture, {String kind = 'webdav'}) async {
+    f = fixture;
+    addTearDown(f.db.close);
+    uid = await f.add(kind);
+    f.probes[''] = const ScanProbe(caps: caps);
+    f.files[''] = [
+      for (var i = 0; i < 8; i++)
+        RemoteEntry(locator: 'song$i', name: 'song$i'),
+    ];
+    created = read = maintenance = made = 0;
+    metered = false;
+    reader = (t, _) async => TagRead(path: t.locator);
+    sync = CloudSyncController(
+      f.db,
+      (kind, address, user, {password, storedAuth}) {
+        created++;
+        expect(password, isNull);
+        expect(storedAuth, {'password': 'secret'});
+        return f;
+      },
+      (p) {
+        made++;
+        return EnrichRunner(f.db, (t, c) {
+          read++;
+          return reader(t, c);
+        });
+      },
+      network: () => CloudNetwork(metered: metered, useMeteredData: false),
+      interval: () => const Duration(days: 1),
+      maintenance: () async {
+        maintenance++;
+      },
+    );
+    repo = CloudAccountRepository(f.db, sync.factory, sync, f);
+    addTearDown(sync.dispose);
+  }
+
+  test(
+    'rebuilding services preserves the account controller and queue',
+    () async {
+      final fixture = Fixture();
+      addTearDown(fixture.db.close);
+      CloudServices services() => (
+        factory: fixture.repo.factory,
+        decode: (locator, _) async => TagRead(path: locator),
+        saveCover: (_) async => 'key',
+        metered: () => false,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(fixture.db),
+          cloudServicesProvider.overrideWithValue(services()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final first = container.read(cloudSyncProvider);
+      first.reportAuthFailed('account');
+      container.updateOverrides([
+        appDatabaseProvider.overrideWithValue(fixture.db),
+        cloudServicesProvider.overrideWithValue(services()),
+      ]);
+      expect(container.read(cloudSyncProvider), same(first));
+      expect(
+        container.read(cloudSyncProvider).status('account').phase,
+        SyncPhase.needsLogin,
+      );
+      await pumpEventQueue();
+    },
+  );
+  test('scheduled errors leave other accounts running', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    final bad = await f.add('webdav', 'https://bad');
+    await f.repo.addLibraryFolder(bad, '');
+    await f.db.customStatement(
+      "UPDATE sources SET root='invalid' WHERE uid=?",
+      [bad],
+    );
+    await sync.scheduled();
+    expect(sync.status(bad).phase, SyncPhase.failed);
+    expect(sync.status(uid).count, 8);
+  });
+  test('manual exceptions publish failure before rethrowing', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    reader = (_, _) async => throw Exception('decoder');
+    await expectLater(sync.trigger(uid), throwsException);
+    expect(sync.status(uid).phase, SyncPhase.failed);
+  });
+  test('removed accounts lose their blocked session', () async {
+    await setup(Fixture());
+    sync.reportAuthFailed(uid);
+    await repo.remove(uid);
+    expect(sync.status(uid).phase, SyncPhase.idle);
+  });
+  test('Subsonic never constructs a runner', () async {
+    await setup(Fixture(), kind: 'subsonic');
+    await sync.scheduled();
+    await expectLater(sync.trigger(uid), throwsStateError);
+    await expectLater(sync.fullRescan(uid), throwsStateError);
+    await expectLater(sync.pauseEnrich(uid), throwsStateError);
+    expect(created, 0);
+    expect(made, 0);
+    expect(sync.status(uid).count, isNull);
+  });
+  test(
+    'file denial never blocks the account and retries follow new tracks',
+    () async {
+      await setup(Fixture());
+      await f.repo.addLibraryFolder(uid, '');
+      final calls = <String>[];
+      reader = (t, _) async {
+        calls.add(t.locator);
+        if (t.locator == 'song0') throw SourceError.fromStatus(403);
+        return TagRead(path: t.locator);
+      };
+      await sync.trigger(uid);
+      expect(sync.status(uid).phase, SyncPhase.idle);
+      expect(calls, hasLength(8));
+      calls.clear();
+      f.files['']!.add(const RemoteEntry(locator: 'new', name: 'new'));
+      await sync.trigger(uid);
+      expect(calls, ['new', 'song0']);
+    },
+  );
+  test('listing authentication failure blocks retries until cleared', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    f.probeError = SourceError.fromStatus(401);
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+    f.probeError = null;
+    await sync.scheduled();
+    expect(created, 1);
+    sync.clearAuthFailed(uid);
+    await sync.trigger(uid);
+    expect(read, 8);
+  });
+  test('four workers stop at first 401 and remain blocked across scheduled and manual work', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    var denied = 0;
+    final started = Completer<void>();
+    reader = (t, c) async {
+      if (read > 4) throw StateError("Unexpected read after denial");
+      if (read == 4) started.complete();
+      if (t.locator == 'song0') {
+        await started.future;
+        denied++;
+        throw SourceError.fromStatus(401);
+      }
+      final stopped = Completer<void>();
+      c.listen(stopped.complete);
+      await stopped.future;
+      return TagRead(path: t.locator);
+    };
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+    expect(read, 4);
+    expect(denied, 1);
+    await sync.scheduled();
+    await sync.fullRescan(uid);
+    expect(created, 1);
+    expect(read, 4);
+    sync.clearAuthFailed(uid);
+    reader = (t, _) async => TagRead(path: t.locator);
+    await sync.trigger(uid);
+    expect(read, 12);
+    expect(sync.status(uid).count, 8);
+    expect(maintenance, 1);
+  });
+  test(
+    'removal waits for the cancelled listing before retiring songs',
+    () async {
+      final slow = Slow();
+      await setup(slow);
+      await f.repo.addLibraryFolder(uid, '');
+      final scan = sync.trigger(uid);
+      await slow.entered.future;
+      var removedDone = false;
+      final removed = repo.removeLibraryFolder(uid, '')
+        ..then((_) => removedDone = true);
+      await pumpEventQueue();
+      expect(removedDone, isFalse);
+      expect(await repo.libraryFolders(uid).first, hasLength(1));
+      slow.released.complete();
+      await Future.wait([scan, removed]);
+      expect(await repo.libraryFolders(uid).first, isEmpty);
+      expect(sync.status(uid).phase, SyncPhase.noLibraryFolders);
+      expect(await f.db.select(f.db.tracks).get(), isEmpty);
+    },
+  );
+  test(
+    'metered override lasts one scan and pause preserves pending work',
+    () async {
+      await setup(Fixture());
+      await sync.trigger(uid);
+      expect(sync.status(uid).phase, SyncPhase.noLibraryFolders);
+      await f.repo.addLibraryFolder(uid, '');
+      metered = true;
+      await sync.trigger(uid);
+      expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+      expect(created, 0);
+      await sync.pauseEnrich(uid);
+      await sync.fullRescan(uid, allowMetered: true);
+      expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+      expect(sync.status(uid).pending, 8);
+      expect(read, 0);
+      await sync.resumeEnrich(uid);
+      expect(read, 0);
+      metered = false;
+      await sync.resumeEnrich(uid);
+      expect(read, 8);
+      expect(f.checks, 1);
+    },
+  );
+  test('busy backs off without blocking other accounts', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    sync.reportError(uid, SourceError.fromStatus(503));
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.rateLimited);
+    expect(created, 0);
+    final other = await f.add('webdav', 'https://other');
+    await f.repo.addLibraryFolder(other, '');
+    await sync.trigger(other);
+    expect(created, 1);
+    expect(sync.status(other).count, 8);
+  });
+  test('schedule considers the oldest root and missing keys', () {
+    final now = DateTime.utc(2026, 2, 1);
+    final cursor = ScanCursor(
+      caps: caps,
+      folders: {
+        'a': FolderCursor(gen: 1, fullAt: now),
+        'b': FolderCursor(
+          gen: 1,
+          fullAt: now.subtract(const Duration(days: 2)),
+        ),
+      },
+    );
+    final interval = fullScanInterval('1d');
+    expect(needsFullScan(cursor, ['a'], now, interval), isFalse);
+    expect(needsFullScan(cursor, ['a', 'b'], now, interval), isTrue);
+    expect(needsFullScan(cursor, ['a', 'c'], now, interval), isTrue);
+  });
+}

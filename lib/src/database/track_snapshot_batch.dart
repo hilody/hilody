@@ -95,19 +95,23 @@ Future<List<int>> upsertTrackSnapshots(
           from,
           from + size > group.length ? group.length : from + size,
         );
-        final result = await db.customWriteReturning(
-          _batchSql(names, chunk.length, plugin, statusPolicy),
-          variables: [
-            for (final cols in chunk) ...[
-              for (final n in names) cols[n]!,
-              if (probe) ...[
-                cols['source_id']!,
-                cols['locator']!,
-                cols['locator']!,
+        final result = await writeWithTrackUidFallback(
+          db,
+          chunk,
+          () => db.customWriteReturning(
+            _batchSql(names, chunk.length, plugin, statusPolicy),
+            variables: [
+              for (final cols in chunk) ...[
+                for (final n in names) cols[n]!,
+                if (probe) ...[
+                  cols['source_id']!,
+                  cols['locator']!,
+                  cols['locator']!,
+                ],
               ],
             ],
-          ],
-          updates: {tracks},
+            updates: {tracks},
+          ),
         );
         for (final r in result) {
           idByLocator[r.read<String>('locator')] = r.read<int>('id');

@@ -1,0 +1,520 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
+import 'package:kanaru/src/library/data/cloud/scan_state_reader_impl.dart';
+import 'package:kanaru/src/library/domain/cloud/move_match.dart';
+import 'package:kanaru/src/library/domain/cloud/paged_listing.dart';
+import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_batch.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_capabilities.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_cursor.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_scope.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_state_reader.dart';
+import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+
+import '../../support/fake_scan_provider.dart';
+import 'fixture.dart';
+
+class Pages extends FakeScanProvider {
+  Pages()
+    : super(
+        files: {},
+        probes: {'a': const ScanProbe(caps: caps)},
+      );
+  @override
+  Stream<ScanBatch> listAll(
+    LibraryFolders scope, {
+    ScanCursor? resume,
+    required ScanStateReader state,
+    required CancelToken cancel,
+  }) async* {
+    for (var i = 1; i <= 2; i++) {
+      yield ScanBatch(
+        entries: [RemoteEntry(locator: 'a/$i', name: '$i')],
+        nodes: [ScanNode(key: 'a', gen: i)],
+        cursor: ScanCursor(
+          caps: caps,
+          folders: {'a': FolderCursor(gen: i, fullAt: DateTime.utc(2026))},
+        ),
+      );
+    }
+  }
+}
+
+class EtagListing extends FakeScanProvider {
+  EtagListing()
+    : super(
+        files: {},
+        probes: {
+          for (final key in ['a', 'b']) key: const ScanProbe(caps: caps),
+        },
+      );
+  bool first = true;
+  @override
+  Stream<ScanBatch> listAll(
+    LibraryFolders scope, {
+    ScanCursor? resume,
+    required ScanStateReader state,
+    required CancelToken cancel,
+  }) async* {
+    const old = ScanNode(key: 'a/sub', gen: 1, etag: 'old');
+    const next = ScanNode(key: 'b', gen: 1, etag: 'next');
+    if ((await state.readNode(old.key))?.etag != old.etag) {
+      yield ScanBatch(
+        entries: const [],
+        nodes: const [old],
+        completeScope: first ? null : LibraryFolders(['a']),
+      );
+    }
+    first = false;
+    if ((await state.readNode(next.key))?.etag != next.etag) {
+      yield ScanBatch(
+        entries: const [
+          RemoteEntry(locator: 'b/new.mp3', name: 'new', fileId: '1'),
+        ],
+        nodes: const [next],
+        completeScope: LibraryFolders(['b']),
+      );
+    }
+  }
+}
+
+void main() {
+  late Fixture f;
+  late String uid;
+  late ListingRunner runner;
+  const song = RemoteEntry(locator: 'a/song.mp3', name: 'song', fileId: '1');
+  const b = RemoteEntry(locator: 'b/two.mp3', name: 'two', fileId: '2');
+  Future<List<Track>> tracks() => f.db.select(f.db.tracks).get();
+  setUp(() async {
+    f = Fixture();
+    addTearDown(f.db.close);
+    uid = await f.add();
+    runner = ListingRunner(f.db, f);
+    f.probes.addAll({
+      'a': const ScanProbe(caps: caps),
+      'b': const ScanProbe(caps: caps),
+    });
+    f.files.addAll({
+      'a': [song],
+      'b': [b],
+    });
+  });
+  test(
+    'unchanged root is skipped while its sibling updates and keeps checkpoints',
+    () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      await f.repo.addLibraryFolder(uid, 'b');
+      final stored = ScanCursor(
+        caps: caps,
+        folders: {
+          'a': FolderCursor(
+            rootEtag: 'same',
+            gen: 1,
+            fullAt: DateTime.utc(2026),
+          ),
+          'b': FolderCursor(
+            rootEtag: 'before',
+            gen: 2,
+            fullAt: DateTime.utc(2026),
+          ),
+        },
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        jsonEncode(stored.toJson()),
+      ]);
+      f.probes['a'] = const ScanProbe(caps: caps, rootEtag: 'same');
+      f.probes['b'] = const ScanProbe(caps: caps, rootEtag: 'after');
+      await runner.run(uid, CancelToken());
+      expect((await tracks()).single.locator, b.locator);
+      final saved = readCursor(
+        (await f.repo.accounts.live(uid)).mount.scanCursor,
+        LibraryFolders(['a', 'b']),
+      );
+      expect(saved!.folders['a']!.gen, 1);
+      await runner.run(uid, CancelToken(), full: true, keys: {'a'});
+      expect(
+        (await tracks()).map((t) => t.locator),
+        unorderedEquals([b.locator, song.locator]),
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        '{"v":0}',
+      ]);
+      f.files['a'] = [];
+      await runner.run(uid, CancelToken());
+      expect(
+        (await tracks()).firstWhere((t) => t.locator == song.locator).status,
+        'missing',
+      );
+    },
+  );
+  test('out-of-scope entries fail without committing a partial page', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    f.files['a'] = [song, b];
+    await expectLater(
+      runner.run(uid, CancelToken()),
+      throwsA(isA<SourceError>()),
+    );
+    expect(await tracks(), isEmpty);
+  });
+  test('an incomplete full traversal cannot authorize a later skip', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    await ListingRunner(f.db, Pages()).run(uid, CancelToken(), full: true);
+    final saved = readCursor(
+      (await f.repo.accounts.live(uid)).mount.scanCursor,
+      LibraryFolders(['a']),
+    );
+    expect(saved!.folders, isEmpty);
+    expect((await tracks()).length, 2);
+  });
+  test('no roots make no requests and unchanged second scan issues no track writes', () async {
+    await runner.run(uid, CancelToken());
+    expect(f.checks, 0);
+    await f.repo.addLibraryFolder(uid, 'a');
+    await runner.run(uid, CancelToken());
+    expect((await tracks()).single.locator, song.locator);
+    for (final op in ['UPDATE', 'INSERT', 'DELETE']) {
+      await f.db.customStatement(
+        "CREATE TRIGGER guard_$op BEFORE $op ON tracks BEGIN SELECT RAISE(ABORT,'unexpected write'); END",
+      );
+    }
+    expect(await runner.run(uid, CancelToken()), 0);
+  });
+  test(
+    'incomplete and capped pages never mark missing, completed roots do',
+    () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      await f.repo.addLibraryFolder(uid, 'b');
+      await runner.run(uid, CancelToken());
+      await expectLater(
+        ListingRunner(f.db, f, maxEntries: 1).run(uid, CancelToken()),
+        throwsA(isA<SourceError>()),
+      );
+      expect((await tracks()).map((t) => t.status), everyElement('present'));
+      final partial = FakeScanProvider(
+        files: {'a': [], 'b': []},
+        incomplete: {'b'},
+        probes: f.probes,
+      );
+      await ListingRunner(f.db, partial).run(uid, CancelToken());
+      expect(
+        {for (final t in await tracks()) t.locator: t.status},
+        {song.locator: 'missing', b.locator: 'present'},
+      );
+    },
+  );
+  test(
+    'held moves invalidate saved and incoming etags on both sides',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['a'] = [
+        const RemoteEntry(locator: 'a/sub/song.mp3', name: 'song', fileId: '1'),
+      ];
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      final original = (await tracks()).single;
+      final listing = ListingRunner(f.db, EtagListing());
+      expect(await listing.run(uid, CancelToken(), full: true), 0);
+      await listing.run(uid, CancelToken());
+      final moved = (await tracks()).single;
+      expect(moved.id, original.id);
+      expect(moved.locator, 'b/new.mp3');
+    },
+  );
+  test(
+    'second incomplete move pass inserts the new file and ends the hold',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      f.files['a'] = [];
+      f.files['b'] = [
+        const RemoteEntry(locator: 'b/new.mp3', name: 'new', fileId: '1'),
+      ];
+      final provider = FakeScanProvider(
+        files: f.files,
+        incomplete: {'a'},
+        probes: f.probes,
+      );
+      expect(
+        await ListingRunner(f.db, provider).run(uid, CancelToken(), full: true),
+        0,
+      );
+      expect((await tracks()).single.locator, song.locator);
+      expect(await ListingRunner(f.db, provider).run(uid, CancelToken()), 1);
+      expect(
+        {for (final t in await tracks()) t.locator: t.status},
+        {song.locator: 'present', 'b/new.mp3': 'present'},
+      );
+      expect(await ListingRunner(f.db, provider).run(uid, CancelToken()), 0);
+    },
+  );
+  test(
+    'reusing a moved path keeps playlist and history with the moved track',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      final original = (await tracks()).single;
+      final playlist = await f.db.customInsert(
+        "INSERT INTO playlists(uid,name,created_at,updated_at) VALUES('list','List',1,1)",
+      );
+      await f.db.customStatement(
+        "INSERT INTO playlist_entries(uid,playlist_id,track_id,sort_key,added_at,updated_at) VALUES('entry',?,?,'a',1,1)",
+        [playlist, original.id],
+      );
+      await f.db.customStatement(
+        "INSERT INTO play_log(uid,track_id,played_at,device_id,updated_at) VALUES('play',?,1,'device',1)",
+        [original.id],
+      );
+      f.files['a'] = [];
+      f.files['b'] = [
+        const RemoteEntry(locator: 'b/song.mp3', name: 'song', fileId: '1'),
+      ];
+      await runner.run(uid, CancelToken(), full: true);
+      f.files['a'] = [
+        const RemoteEntry(locator: 'a/song.mp3', name: 'new', fileId: '2'),
+      ];
+      await runner.run(uid, CancelToken(), full: true);
+      final rows = await tracks();
+      expect(rows, hasLength(2));
+      expect(rows.map((t) => t.status), everyElement('present'));
+      final moved = rows.singleWhere((t) => t.locator == 'b/song.mp3');
+      expect(moved.id, original.id);
+      expect(moved.uid, original.uid);
+      for (final table in ['playlist_entries', 'play_log']) {
+        final link = await f.db
+            .customSelect(
+              'SELECT track_id FROM $table WHERE deleted_at IS NULL',
+            )
+            .getSingle();
+        expect(link.read<int>('track_id'), moved.id);
+      }
+      expect(
+        rows.singleWhere((t) => t.locator == song.locator).uid,
+        isNot(original.uid),
+      );
+    },
+  );
+  test(
+    'incremental move defers both checkpoints and preserves saved identity',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      final original = (await tracks()).single;
+      await f.db.customStatement('UPDATE tracks SET in_library=1');
+      final cursor = ScanCursor(
+        caps: caps,
+        folders: {
+          for (final key in ['a', 'b'])
+            key: FolderCursor(gen: 1, fullAt: DateTime.now().toUtc()),
+        },
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        jsonEncode(cursor.toJson()),
+      ]);
+      f.files['a'] = [];
+      f.files['b'] = [
+        const RemoteEntry(locator: 'b/new.mp3', name: 'new', fileId: '1'),
+      ];
+      final incremental = ListingRunner(
+        f.db,
+        FakeScanProvider(files: f.files, changes: f.files, probes: f.probes),
+      );
+      expect(await incremental.run(uid, CancelToken()), 0);
+      expect((await tracks()).single.locator, song.locator);
+      expect(
+        readCursor(
+          (await f.repo.accounts.live(uid)).mount.scanCursor,
+          LibraryFolders(['a', 'b']),
+        )!.folders,
+        isEmpty,
+      );
+      await incremental.run(uid, CancelToken());
+      final moved = (await tracks()).single;
+      expect(moved.id, original.id);
+      expect(moved.locator, 'b/new.mp3');
+      expect(moved.inLibrary, 1);
+      expect(moved.lib, 1);
+    },
+  );
+  test(
+    'restoring an excluded file writes correct membership immediately',
+    () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      await runner.run(uid, CancelToken());
+      await f.db.customStatement(
+        "UPDATE tracks SET excluded_at=1,missing_since=1,status='missing'",
+      );
+      await f.db.customStatement(
+        "CREATE TRIGGER guard_restore BEFORE UPDATE OF status ON tracks WHEN NEW.status='present' AND NEW.lib<>0 BEGIN SELECT RAISE(ABORT,'excluded file'); END",
+      );
+      await runner.run(uid, CancelToken());
+      expect((await tracks()).single.status, 'present');
+      expect((await tracks()).single.lib, 0);
+    },
+  );
+  test('one-to-one move across folders preserves saved identity', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    await f.repo.addLibraryFolder(uid, 'b');
+    await runner.run(uid, CancelToken());
+    final original = (await tracks()).firstWhere(
+      (t) => t.locator == song.locator,
+    );
+    await f.db.customStatement('UPDATE tracks SET in_library=1 WHERE id=?', [
+      original.id,
+    ]);
+    f.files['a'] = [];
+    f.files['b'] = [
+      b,
+      const RemoteEntry(locator: 'b/new.mp3', name: 'new', fileId: '1'),
+    ];
+    await runner.run(uid, CancelToken());
+    final moved = (await tracks()).firstWhere((t) => t.id == original.id);
+    expect(moved.uid, original.uid);
+    expect(moved.locator, 'b/new.mp3');
+    expect(moved.inLibrary, 1);
+    expect((await tracks()).length, 2);
+  });
+  test(
+    'saved and ordinary tracks restore after folder and source removal',
+    () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      await f.repo.addLibraryFolder(uid, 'b');
+      await runner.run(uid, CancelToken());
+      await f.db.customStatement(
+        "UPDATE tracks SET in_library=1 WHERE locator LIKE 'a/%'",
+      );
+      await f.repo.removeLibraryFolder(uid, 'a');
+      await f.repo.removeLibraryFolder(uid, 'b');
+      expect(
+        (await tracks()).map((t) => t.status),
+        unorderedEquals(['remote', 'hidden']),
+      );
+      await f.repo.addLibraryFolder(uid, 'a');
+      await f.repo.addLibraryFolder(uid, 'b');
+      await runner.run(uid, CancelToken());
+      expect((await tracks()).map((t) => t.status), ['present', 'present']);
+      await f.repo.remove(uid);
+      expect(
+        (await tracks()).map((t) => t.status),
+        unorderedEquals(['remote', 'hidden']),
+      );
+      expect(await f.add(), uid);
+      await runner.run(uid, CancelToken());
+      expect((await tracks()).map((t) => t.status), ['present', 'present']);
+    },
+  );
+  test('cancellation preserves only committed node and cursor and forces full retry', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    final token = CancelToken();
+    await expectLater(
+      ListingRunner(
+        f.db,
+        Pages(),
+      ).run(uid, token, progress: (_, _) => token.cancel()),
+      throwsA(isA<SourceError>()),
+    );
+    final row = await f.repo.accounts.live(uid);
+    expect((await tracks()).single.locator, 'a/1');
+    expect(
+      (await ScanStateReaderImpl(f.db, row.source.id).readNode('a'))!.gen,
+      1,
+    );
+    final raw = row.mount.scanCursor!;
+    expect(
+      ScanCursor.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+        scope: LibraryFolders(['a']),
+      ).folders['a']!.gen,
+      1,
+    );
+    expect(readCursor(raw, LibraryFolders(['a']))!.folders, isEmpty);
+    expect(readCursor('{"v":1}', LibraryFolders(['a'])), isNull);
+  });
+  test('ambiguous and incomplete move keys are discarded', () {
+    final index = MoveIndex<int>()
+      ..add('key', 1)
+      ..add('key', 2);
+    expect(index.unique('key'), isNull);
+    expect(moveSignal(MoveKey.sizeEtag, '[null,12,"abc",null]'), '[12,"abc"]');
+    expect(moveSignal(MoveKey.sizeEtag, '[null,null,"abc",null]'), isNull);
+  });
+  test(
+    'missing folder probe preserves its songs and reconciles its sibling',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      await runner.run(uid, CancelToken());
+      final provider = MissingFolder();
+      expect(
+        await ListingRunner(f.db, provider).run(uid, CancelToken(), full: true),
+        1,
+      );
+      expect(
+        {for (final t in await tracks()) t.locator: t.status},
+        {song.locator: 'present', b.locator: 'missing', 'b/new.mp3': 'present'},
+      );
+    },
+  );
+  for (final status in [429, 503, 401]) {
+    test('propagates probe failure $status without starting listing', () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      await expectLater(
+        ListingRunner(f.db, Rejected(status)).run(uid, CancelToken()),
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            status == 401
+                ? SourceErrorKind.authFailed
+                : SourceErrorKind.rateLimited,
+          ),
+        ),
+      );
+      expect(await tracks(), isEmpty);
+    });
+  }
+}
+
+class Rejected extends FakeScanProvider {
+  Rejected(this.status) : super(files: {});
+  final int status;
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) async => Err(SourceError.fromStatus(status));
+}
+
+class MissingFolder extends FakeScanProvider {
+  MissingFolder()
+    : super(
+        files: {
+          'a': [],
+          'b': [const RemoteEntry(locator: 'b/new.mp3', name: 'new')],
+        },
+      );
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) async => folderKey == 'a'
+      ? Err(SourceError.fromStatus(404))
+      : Ok(const ScanProbe(caps: caps));
+}
