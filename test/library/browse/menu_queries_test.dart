@@ -64,11 +64,11 @@ void main() {
     });
 
     test('album artist shows only when no track artist is it', () async {
-      final various = await add(
+      final producer = await add(
         '1.flac',
         artists: ['A', 'B'],
         album: 'Mix',
-        albumArtist: 'Various',
+        albumArtist: 'Producer',
       );
       final inside = await add(
         '2.flac',
@@ -77,8 +77,8 @@ void main() {
         albumArtist: 'a',
       );
       expect(
-        (await trackLinks(db, TrackId(various)))!.albumArtists.single.name,
-        'Various',
+        (await trackLinks(db, TrackId(producer)))!.albumArtists.single.name,
+        'Producer',
       );
       expect((await trackLinks(db, TrackId(inside)))!.albumArtists, isEmpty);
     });

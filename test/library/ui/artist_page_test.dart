@@ -37,15 +37,15 @@ Future<LibraryHarness> _pump(
     tracks: 2,
     trackArtists: ['Yan', 'Zed'],
   );
-  // Compilation owned by an artist with no track of its own.
+  // Album owned by an artist with no track of its own.
   await addAlbum(
     h,
     'Hits',
-    'Various',
+    'Producer',
     year: 2001,
     tracks: 1,
     trackArtists: ['Solo'],
-    albumArtist: 'Various',
+    albumArtist: 'Producer',
   );
   await h.settle(tester);
   h.router.push(LibraryLocations.artist(ArtistKey(artist.toLowerCase())));
@@ -114,7 +114,7 @@ void main() {
   testWidgets('an album artist with no song of its own has no songs part', (
     tester,
   ) async {
-    await _pump(tester, 'Various');
+    await _pump(tester, 'Producer');
     expect(find.text('1 album'), findsOneWidget);
     // Line three counts what Play plays: the songs of the artist's albums.
     expect(find.text('1 song · 1 min'), findsOneWidget);
@@ -127,7 +127,7 @@ void main() {
     tester,
   ) async {
     final playback = FakePlaybackCommands();
-    await _pump(tester, 'Various', playback: playback);
+    await _pump(tester, 'Producer', playback: playback);
     await tester.tap(find.text('Play'));
     await tester.pump();
     await tester.tap(find.byTooltip('Shuffle'));
@@ -135,8 +135,8 @@ void main() {
     for (final call in playback.calls.cast<PlayTracksCall>()) {
       expect(call.tracks.length, 1);
       expect(call.context.kind, PlayContextKind.artist);
-      expect(call.context.label, 'Various');
-      expect(call.context.ref, ArtistKey('various').encode());
+      expect(call.context.label, 'Producer');
+      expect(call.context.ref, ArtistKey('producer').encode());
     }
     expect(playback.calls.length, 2);
     expect((playback.calls[1] as PlayTracksCall).shuffle, isTrue);
@@ -173,11 +173,11 @@ void main() {
   testWidgets('albums arriving late do not throw and leave the header empty', (
     tester,
   ) async {
-    final h = await _pump(tester, 'Various');
-    await addAlbum(h, 'Fresh', 'Various', tracks: 1);
+    final h = await _pump(tester, 'Producer');
+    await addAlbum(h, 'Fresh', 'Producer', tracks: 1);
     await h.settle(tester);
     expect(tester.takeException(), isNull);
-    expect(inPageHeader('Various'), findsNothing);
+    expect(inPageHeader('Producer'), findsNothing);
     expect(find.text('2 albums'), findsOneWidget);
     await unmountApp(tester);
   });
@@ -185,9 +185,9 @@ void main() {
   testWidgets('the first song arriving keeps the page, filter and all', (
     tester,
   ) async {
-    final h = await _pump(tester, 'Various');
+    final h = await _pump(tester, 'Producer');
     final host = tester.state(find.byType(DetailSongsHost));
-    await addAlbum(h, 'Late', 'Yan', tracks: 1, trackArtists: ['Various']);
+    await addAlbum(h, 'Late', 'Yan', tracks: 1, trackArtists: ['Producer']);
     await h.settle(tester);
     expect(find.byType(KListSortFilterBar), findsOneWidget);
     expect(tester.state(find.byType(DetailSongsHost)), same(host));

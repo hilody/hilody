@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show QueryRow, TableUpdate, Variable;
 
 import '../../../database/database.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/scan/album_grouping.dart';
 import 'scan_yield.dart';
@@ -70,11 +71,6 @@ class _TrackRow {
 }
 
 typedef _TrackUpdate = ({int id, String artistKey, String titleKey});
-
-String _dirOf(String relPath) {
-  final slash = relPath.lastIndexOf('/');
-  return slash < 0 ? '' : relPath.substring(0, slash);
-}
 
 /// Derives final `album_artist_key`, `album_title_key` and (for R1-affected
 /// tracks) `track_album_artists` from the stored base keys and track columns.
@@ -224,7 +220,7 @@ _TrackRow _parseRow(QueryRow r) {
     sourceKind: r.read<String>('source_kind'),
     status: r.read<String>('status'),
     lib: r.read<int>('lib'),
-    dir: _dirOf(r.read<String>('rel_path')),
+    dir: folderKeyOf(r.read<String>('rel_path')),
     hasAlbumArtistTag:
         rawAlbumArtist != null && rawAlbumArtist.trim().isNotEmpty,
     baseArtistKey: r.readNullable<String>('album_base_artist_key') ?? '',
