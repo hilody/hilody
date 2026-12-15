@@ -3690,6 +3690,24 @@ abstract class AppLocalizations {
   /// **'Open composer page {name}'**
   String libraryInfoGoComposer(String name);
 
+  /// No description provided for @libraryHideOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{title}” from the library'**
+  String libraryHideOne(String title);
+
+  /// No description provided for @libraryHideMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed 1 song from the library} other{Removed {count} songs from the library}}'**
+  String libraryHideMany(int count);
+
+  /// No description provided for @libraryHideFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove from the library'**
+  String get libraryHideFailed;
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -7449,6 +7467,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Updating album grouping in the background (without re-reading tags)'**
   String get settingsAlbumGroupingRegrouping;
+
+  /// No description provided for @settingsLibraryRemovedNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get settingsLibraryRemovedNone;
+
+  /// No description provided for @settingsLibraryRemovedIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These songs do not appear in the library, even after a rescan. The files stay on your device.'**
+  String get settingsLibraryRemovedIntro;
+
+  /// No description provided for @settingsLibraryRemovedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No removed songs. Remove a song from the ⋮ menu › Remove from library.'**
+  String get settingsLibraryRemovedEmpty;
+
+  /// No description provided for @settingsLibraryRemovedRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get settingsLibraryRemovedRestore;
+
+  /// No description provided for @settingsLibraryRemovedRestoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore “{title}”'**
+  String settingsLibraryRemovedRestoreLabel(String title);
+
+  /// No description provided for @settingsLibraryRemovedRestoreAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore all'**
+  String get settingsLibraryRemovedRestoreAll;
+
+  /// No description provided for @settingsLibraryRemovedRestoreAllNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song back to the library} other{{count} songs back to the library}}'**
+  String settingsLibraryRemovedRestoreAllNote(int count);
+
+  /// No description provided for @settingsLibraryRemovedRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is back in the library'**
+  String settingsLibraryRemovedRestored(String title);
+
+  /// No description provided for @settingsLibraryRemovedRestoredAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored all songs'**
+  String get settingsLibraryRemovedRestoredAll;
+
+  /// No description provided for @settingsLibraryRemovedRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore'**
+  String get settingsLibraryRemovedRestoreFailed;
 
   /// No description provided for @sleepTimerHint.
   ///

@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/browse/list_prefs_providers.dart';
 import '../../../../library/state/scan/album_grouping_settings.dart';
+import '../../../../library/state/membership/membership_providers.dart';
 import '../../../../library/state/scan/read_rules_settings.dart';
 import '../../settings_routes.dart';
-import '../soon_row.dart';
 import 'language_source_row.dart';
 import 'number_style_row.dart';
 
@@ -77,20 +77,26 @@ class OrganiseBlock extends ConsumerWidget {
   }
 }
 
-/// Block "Removed": the tracks the user took out of the library. Not built
-/// yet: a "coming soon" row.
-class RemovedBlock extends StatelessWidget {
+/// Block "Removed": the local tracks the user excluded from the library.
+class RemovedBlock extends ConsumerWidget {
   const RemovedBlock({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final count = ref.watch(excludedCountProvider).value ?? 0;
     return SetupSection(
       title: Text(l10n.settingsLibraryBlockRemoved),
       children: [
-        SoonRow(
+        SetupValueRow(
           icon: KIcons.hideFromLibrary,
           title: Text(l10n.settingsLibraryRemoved),
+          value: Text(
+            count > 0
+                ? l10n.librarySongCount(count)
+                : l10n.settingsLibraryRemovedNone,
+          ),
+          onTap: () => context.push(SettingsPaths.removed),
         ),
       ],
     );

@@ -1018,5 +1018,23 @@
         "type": "String"
       }
     }
-  }
+  },
+  "libraryHideOne": "Removed “{title}” from the library",
+  "@libraryHideOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryHideMany": "{count, plural, =1{Removed 1 song from the library} other{Removed {count} songs from the library}}",
+  "@libraryHideMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryHideFailed": "Could not remove from the library"
 }

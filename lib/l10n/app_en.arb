@@ -1819,6 +1819,24 @@
       }
     }
   },
+  "libraryHideOne": "Removed “{title}” from the library",
+  "@libraryHideOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryHideMany": "{count, plural, =1{Removed 1 song from the library} other{Removed {count} songs from the library}}",
+  "@libraryHideMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryHideFailed": "Could not remove from the library",
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",
@@ -3597,6 +3615,38 @@
   "settingsAlbumGroupingRegroupDesc": "Rebuild album groups from stored data without re-reading tags",
   "settingsAlbumGroupingUpdated": "Album grouping updated · library updating in the background",
   "settingsAlbumGroupingRegrouping": "Updating album grouping in the background (without re-reading tags)",
+  "settingsLibraryRemovedNone": "None",
+  "settingsLibraryRemovedIntro": "These songs do not appear in the library, even after a rescan. The files stay on your device.",
+  "settingsLibraryRemovedEmpty": "No removed songs. Remove a song from the ⋮ menu › Remove from library.",
+  "settingsLibraryRemovedRestore": "Restore",
+  "settingsLibraryRemovedRestoreLabel": "Restore “{title}”",
+  "@settingsLibraryRemovedRestoreLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestoreAll": "Restore all",
+  "settingsLibraryRemovedRestoreAllNote": "{count, plural, =1{1 song back to the library} other{{count} songs back to the library}}",
+  "@settingsLibraryRemovedRestoreAllNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestored": "“{title}” is back in the library",
+  "@settingsLibraryRemovedRestored": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestoredAll": "Restored all songs",
+  "settingsLibraryRemovedRestoreFailed": "Could not restore",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",

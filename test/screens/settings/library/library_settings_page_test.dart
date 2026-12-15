@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 import 'package:kanaru/src/library/domain/scan_status.dart';
+import 'package:kanaru/src/library/state/membership/membership_providers.dart';
 import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
 import 'package:kanaru/src/library/state/scan/music_folder_editor_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
@@ -75,6 +76,8 @@ void main() {
       final h = await openLibrary(tester);
       await tester.tap(byIconButton('Back'));
       await tester.pumpAndSettle();
+      // Flushes Drift's zero-duration stream-close timer from autoDispose providers.
+      await tester.pump(const Duration(milliseconds: 1));
       expect(
         h
             .settings
@@ -240,7 +243,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Scanned formats'), findsNothing);
       await tester.tap(find.text('Rescan').last);
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
       expect(tester.takeException(), isNull);
       expect(h.scanner.rescans, 1);
     });
@@ -283,7 +286,7 @@ void main() {
     testWidgets('watching folders is coming soon', (tester) async {
       await openLibrary(tester);
       expect(find.text('Update when folders change'), findsOneWidget);
-      expect(find.text('Coming soon'), findsNWidgets(2));
+      expect(find.text('Coming soon'), findsOneWidget);
     });
   });
 
@@ -296,17 +299,49 @@ void main() {
       expect(h.settings.store.read('library.compact_folders'), false);
     });
 
-    testWidgets(
-      'album grouping and genre split open their pages; removed is coming soon',
-      (tester) async {
-        await openLibrary(tester);
-        expect(find.text('Split genres'), findsOneWidget);
-        expect(find.text('3 separators'), findsOneWidget);
-        expect(find.text('Album grouping'), findsOneWidget);
-        expect(find.text('Album artist'), findsOneWidget);
-        expect(find.text('Removed from library'), findsOneWidget);
-      },
-    );
+    testWidgets('album grouping and genre split show their values', (
+      tester,
+    ) async {
+      await openLibrary(tester);
+      expect(find.text('Split genres'), findsOneWidget);
+      expect(find.text('3 separators'), findsOneWidget);
+      expect(find.text('Album grouping'), findsOneWidget);
+      expect(find.text('Album artist'), findsOneWidget);
+      expect(find.text('Removed from library'), findsOneWidget);
+    });
+
+    testWidgets('removed row shows None when empty, count when non-empty, '
+        'and opens the removed page', (tester) async {
+      final h = await openLibrary(tester);
+      expect(find.text('Removed from library'), findsOneWidget);
+      expect(find.text('None'), findsOneWidget);
+
+      await tester.tap(find.text('Removed from library'));
+      await tester.pumpAndSettle();
+      expect(
+        h
+            .settings
+            .router
+            .routerDelegate
+            .currentConfiguration
+            .last
+            .matchedLocation,
+        SettingsPaths.removed,
+      );
+    });
+
+    testWidgets('removed row shows song count when tracks are excluded', (
+      tester,
+    ) async {
+      await openLibrary(
+        tester,
+        overrides: [
+          excludedCountProvider.overrideWith((ref) => Stream.value(3)),
+        ],
+      );
+      expect(find.text('Removed from library'), findsOneWidget);
+      expect(find.text('3 songs'), findsOneWidget);
+    });
   });
 
   group('first-run blocks in Settings', () {

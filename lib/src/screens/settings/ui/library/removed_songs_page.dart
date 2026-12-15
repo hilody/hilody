@@ -1,0 +1,198 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/domain/membership/library_membership.dart';
+import '../../../../library/state/membership/membership_providers.dart';
+import '../../../../media/domain/cover_files.dart';
+import '../../../../media/domain/track_art.dart';
+import '../../../../media/domain/track_lines.dart';
+import '../../../../playback/state/track_info_providers.dart';
+import '../../../../playback/ui/track_cover.dart';
+import '../../settings_routes.dart';
+import '../settings_scaffold.dart';
+
+final _log = Logger('settings.removed_songs');
+
+/// Settings › Library › Removed from library: lists local songs excluded from
+/// the library and lets the user restore them individually or all at once.
+class RemovedSongsPage extends ConsumerWidget {
+  const RemovedSongsPage({super.key});
+
+  Future<void> _restoreOne(
+    BuildContext context,
+    WidgetRef ref,
+    ExcludedSong song,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final membership = ref.read(libraryMembershipProvider);
+    final doneMessage = l10n.settingsLibraryRemovedRestored(song.title);
+    final failedMessage = l10n.settingsLibraryRemovedRestoreFailed;
+    try {
+      await membership.restore([song.id]);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, doneMessage);
+      }
+    } on Object catch (e, s) {
+      _log.warning('restoring track ${song.id} failed', e, s);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, failedMessage);
+      }
+    }
+  }
+
+  Future<void> _restoreAll(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final membership = ref.read(libraryMembershipProvider);
+    final doneMessage = l10n.settingsLibraryRemovedRestoredAll;
+    final failedMessage = l10n.settingsLibraryRemovedRestoreFailed;
+    try {
+      await membership.restoreAll();
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, doneMessage);
+      }
+    } on Object catch (e, s) {
+      _log.warning('restoring all excluded tracks failed', e, s);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, failedMessage);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final asyncSongs = ref.watch(excludedSongsProvider);
+
+    return asyncSongs.when(
+      loading: () => SettingsScaffold(
+        title: l10n.settingsLibraryRemoved,
+        parentPath: SettingsPaths.library,
+        children: const [KMediaCardSkeletonList(rowCount: 3)],
+      ),
+      error: (_, _) => SettingsScaffold(
+        title: l10n.settingsLibraryRemoved,
+        parentPath: SettingsPaths.library,
+        children: [
+          KEmpty(
+            icon: KIcons.permissionMissing,
+            message: l10n.libraryMenuLoadFailed,
+            announce: true,
+          ),
+        ],
+      ),
+      data: (songs) {
+        if (songs.isEmpty) {
+          return SettingsScaffold(
+            title: l10n.settingsLibraryRemoved,
+            parentPath: SettingsPaths.library,
+            children: [
+              KEmpty(
+                icon: KIcons.hideFromLibrary,
+                message: l10n.settingsLibraryRemovedEmpty,
+              ),
+            ],
+          );
+        }
+        return SettingsScaffold(
+          title: l10n.settingsLibraryRemoved,
+          parentPath: SettingsPaths.library,
+          spaced: false,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KSpace.x1,
+                0,
+                KSpace.x1,
+                KSpace.x3,
+              ),
+              child: Text(
+                l10n.settingsLibraryRemovedIntro,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            for (final song in songs)
+              _RemovedSongRow(
+                key: ValueKey(song.id),
+                song: song,
+                onRestore: () => unawaited(_restoreOne(context, ref, song)),
+              ),
+            const KGap(SettingsScaffold.blockGap - KMediaCard.gap),
+            SetupCard(
+              children: [
+                KListRow(
+                  leading: const Icon(KIcons.reset),
+                  title: Text(l10n.settingsLibraryRemovedRestoreAll),
+                  subtitle: Text(
+                    l10n.settingsLibraryRemovedRestoreAllNote(songs.length),
+                  ),
+                  onTap: () => unawaited(_restoreAll(context, ref)),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _RemovedSongRow extends ConsumerWidget {
+  const _RemovedSongRow({
+    super.key,
+    required this.song,
+    required this.onRestore,
+  });
+
+  final ExcludedSong song;
+  final VoidCallback onRestore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final info = ref.watch(trackInfoProvider(song.id)).value;
+    final art = info != null
+        ? TrackArt.of(info)
+        : TrackArt.local(
+            coverKey: null,
+            seed: song.album?.isNotEmpty == true ? song.album! : song.title,
+          );
+    final artistLine = info != null
+        ? trackArtistLine(info, unknown: l10n.libraryInfoUnknownArtist)
+        : (song.artist == null || song.artist!.isEmpty
+              ? l10n.libraryInfoUnknownArtist
+              : song.artist!);
+    final albumLine = info != null
+        ? trackAlbumLine(info)
+        : (song.album == null || song.album!.isEmpty ? null : song.album);
+    return KMediaCard(
+      title: song.title,
+      line2: artistLine,
+      line3: albumLine,
+      leading: TrackCover(
+        art: art,
+        size: CoverSize.thumb,
+        dimension: KMediaCard.coverSize,
+        radius: KMediaCard.coverRadius,
+      ),
+      trailing: Semantics(
+        container: true,
+        button: true,
+        label: l10n.settingsLibraryRemovedRestoreLabel(song.title),
+        excludeSemantics: true,
+        child: TextButton(
+          onPressed: onRestore,
+          child: Text(l10n.settingsLibraryRemovedRestore),
+        ),
+      ),
+    );
+  }
+}
