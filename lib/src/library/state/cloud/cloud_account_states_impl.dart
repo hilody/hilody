@@ -1,0 +1,194 @@
+import 'package:drift/drift.dart' show Variable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+
+import '../../../database/state/database_providers.dart';
+import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/result.dart';
+import '../../../storage/data/net/host_limiter.dart';
+import '../../../storage/data/net/source_http_client.dart';
+import '../../../storage/data/subsonic/subsonic_client.dart';
+import '../../../storage/data/subsonic/subsonic_provider.dart';
+import '../../../storage/data/webdav/webdav_client.dart';
+import '../../../storage/data/webdav/webdav_provider.dart';
+import '../../../storage/domain/cloud/connection_result.dart';
+import '../../../storage/domain/cloud/remote_scan_provider.dart';
+import '../../../storage/domain/cloud/scan_probe.dart';
+import '../../../storage/domain/cloud/source_error.dart';
+import '../../../storage/domain/cloud/storage_provider.dart';
+import '../../../storage/domain/net/source_address.dart';
+import '../../data/cloud/cloud_account_repository.dart';
+import '../../data/cloud/cloud_address.dart';
+import '../../data/cloud/cloud_cover_redo.dart';
+import '../../data/cloud/cloud_credentials.dart';
+import '../../data/cloud/enrich_runner.dart';
+import 'cloud_accounts_providers.dart';
+import 'cloud_sync_controller.dart';
+
+export '../../../foundation/async/cancel_token.dart';
+export '../../../foundation/result.dart';
+export '../../../storage/domain/cloud/source_error.dart';
+export '../../../storage/domain/cloud/storage_provider.dart';
+export '../../../storage/domain/net/source_address.dart';
+export '../../data/cloud/cloud_account_repository.dart'
+    show
+        AccountPrefill,
+        AccountResult,
+        Added,
+        AlreadyAdded,
+        Edited,
+        DuplicateOf,
+        DifferentRoot,
+        NeedsFolderDecision;
+export '../../data/cloud/cloud_accounts_query.dart' show CloudAccountView;
+export 'cloud_accounts_providers.dart';
+export 'cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;
+
+/// Install once at the composition root. Playback can share the same limiter.
+Override cloudServicesOverride({
+  required HostLimiter limiter,
+  required bool Function() metered,
+  required CloudTagDecoder decode,
+  required SaveCloudCover saveCover,
+}) => cloudServicesProvider.overrideWith((ref) {
+  final http = SourceHttpClient(limiter: limiter);
+  ref.onDispose(http.close);
+  StorageProvider factory(
+    String kind,
+    SourceAddress address,
+    String user, {
+    String? password,
+    Map<String, Object?>? storedAuth,
+  }) {
+    if (kind == 'subsonic') {
+      return SubsonicProvider(
+        password == null
+            ? SubsonicClient.restore(http, address, user, {'auth': storedAuth})
+            : SubsonicClient.login(http, address, user, password),
+      );
+    }
+    final pass =
+        password ??
+        (storedAuth == null ? null : webDavPrefillPassword(storedAuth));
+    if (kind != 'webdav' || pass == null) {
+      throw const SourceError(SourceErrorKind.authFailed);
+    }
+    return WebDavProvider(WebDavClient(http, address, user, pass));
+  }
+
+  return (
+    factory: factory,
+    metered: metered,
+    decode: decode,
+    saveCover: saveCover,
+  );
+});
+
+final cloudStatusProvider = StreamProvider.autoDispose
+    .family<CloudSyncStatus, String>(
+      (ref, uid) => ref.watch(cloudSyncProvider).watch(uid),
+    );
+
+final cloudSongCountProvider = StreamProvider.autoDispose.family<int, String>((
+  ref,
+  uid,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  return db
+      .customSelect(
+        'SELECT COUNT(*) AS n FROM tracks t JOIN sources s ON s.id=t.source_id WHERE s.uid=? AND t.in_library=1',
+        variables: [Variable(uid)],
+        readsFrom: {db.tracks, db.sources},
+      )
+      .watchSingle()
+      .map((r) => r.read<int>('n'));
+});
+
+final cloudFoldersProvider = StreamProvider.autoDispose
+    .family<Set<String>, String>(
+      (ref, uid) => ref
+          .watch(cloudAccountRepositoryProvider)
+          .libraryFolders(uid)
+          .map((folders) => folders.map((e) => e.folderKey).toSet()),
+    );
+
+final cloudStorageProvider = FutureProvider.autoDispose
+    .family<StorageProvider, String>((ref, uid) async {
+      final repo = ref.watch(cloudAccountRepositoryProvider);
+      final row = await repo.accounts.live(uid);
+      return repo.factory(
+        row.source.kind,
+        cloudAddressOf(row.source, row.mount),
+        row.source.account!,
+        storedAuth: cloudAuth(row.source.configJson),
+      );
+    });
+
+Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
+  final sync = ref.read(cloudSyncProvider);
+  try {
+    final provider = await ref.read(cloudStorageProvider(uid).future);
+    switch (await provider.connect(cancel: CancelToken())) {
+      case Err(:final error):
+        sync.reportError(uid, error);
+      case Ok():
+        sync.clearAuthFailed(uid);
+    }
+  } on SourceError catch (e) {
+    sync.reportError(uid, e);
+  }
+}
+
+/// Route cancellation reaches the network even though the repository creates
+/// a new token for each connection and probe. Never return late successes.
+CloudAccountRepository checkingRepository(
+  CloudAccountRepository repo,
+  CancelToken token,
+) => CloudAccountRepository(
+  repo.db,
+  (kind, address, user, {password, storedAuth}) => _AccountCheck(
+    repo.factory(
+      kind,
+      address,
+      user,
+      password: password,
+      storedAuth: storedAuth,
+    ),
+    token,
+  ),
+  repo.sync,
+  repo.events,
+);
+
+class _AccountCheck implements StorageProvider, RemoteScanProvider {
+  _AccountCheck(this.provider, this.token);
+  final StorageProvider provider;
+  final CancelToken token;
+
+  Future<Result<T, SourceError>> _check<T>(
+    Future<Result<T, SourceError>> Function() request,
+  ) async {
+    if (!token.isCancelled) {
+      final result = await request();
+      if (!token.isCancelled) return result;
+    }
+    return const Err(SourceError(SourceErrorKind.cancelled));
+  }
+
+  @override
+  Future<Result<ConnectionResult, SourceError>> connect({
+    required CancelToken cancel,
+  }) => _check(() => provider.connect(cancel: token));
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) => _check(
+    () => (provider as RemoteScanProvider).probe(folderKey, cancel: token),
+  );
+
+  // This adapter is private to add/edit. No browsing, media or listing calls.
+  @override
+  Never noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('Account check only');
+}
