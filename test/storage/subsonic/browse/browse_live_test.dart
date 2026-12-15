@@ -62,7 +62,10 @@ void main() {
         expect(detail.songs.first.locator, isNotEmpty);
         expect(detail.songs.first.serverTags?.title, isNotEmpty);
 
-        final query = firstAlbum.title.split(' ').first;
+        // Navidrome's full-text search ignores short tokens such as "1".
+        final query = albums.items
+            .expand((a) => a.title.split(' '))
+            .firstWhere((w) => w.length >= 3, orElse: () => firstAlbum.title);
         final search = _ok(await browse.search(query, cancel: cancel));
         expect(
           search.songs.items.isNotEmpty ||
