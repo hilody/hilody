@@ -1,0 +1,175 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import '../../../../foundation/async/cancel_token.dart';
+import '../../../../foundation/result.dart';
+import '../../../../storage/domain/cloud/remote_entry.dart';
+import '../../../../storage/domain/cloud/source_error.dart';
+import '../../../../storage/domain/cloud/storage_provider.dart';
+import '../../../../storage/domain/net/source_priority.dart';
+import '../../../domain/cloud/range_tags/range_planner.dart';
+import '../../../domain/cloud/range_tags/tag_budget.dart';
+import 'folder_cover_pass.dart';
+import 'range_mirror.dart';
+
+enum RangeTagFailure implements Exception {
+  budget,
+  malformed,
+  unknownSize,
+  noRange,
+}
+
+typedef RangeTags<T> = ({
+  Map<String, T> tags,
+  Map<String, RangeTagFailure> failures,
+});
+typedef DecodeTags<T> = Future<Map<String, T>> Function(List<String> paths);
+
+final class RangeTagReader<T> {
+  const RangeTagReader(
+    this.source,
+    this.cache,
+    this.uid,
+    this.decode, {
+    this.covers,
+  });
+  final StorageProvider source;
+  final Directory cache;
+  final String uid;
+  final DecodeTags<T> decode;
+  final FolderCoverPass? covers;
+
+  Future<Uint8List> _read(
+    RemoteEntry entry,
+    TagRange range,
+    CancelToken cancel,
+  ) async {
+    final end = range.start + range.length - 1;
+    final result = await source.openRange(
+      entry.locator,
+      start: range.start,
+      endInclusive: end,
+      priority: SourcePriority.scan,
+      cancel: cancel,
+    );
+    if (result case Err(:final error)) throw error;
+    if (result case Ok(:final value)) {
+      try {
+        if (value.status == 200) throw RangeTagFailure.noRange;
+        final contentRange = value.headers['content-range'];
+        if (value.status != 206 ||
+            contentRange != 'bytes ${range.start}-$end/${entry.size}') {
+          throw const SourceError(SourceErrorKind.protocol);
+        }
+        final data = BytesBuilder(copy: false);
+        await for (final chunk in value.body) {
+          if (data.length + chunk.length > range.length) {
+            throw const SourceError(SourceErrorKind.protocol);
+          }
+          data.add(chunk);
+        }
+        if (data.length != range.length) {
+          throw const SourceError(SourceErrorKind.protocol);
+        }
+        return data.takeBytes();
+      } finally {
+        value.close();
+      }
+    }
+    throw const SourceError(SourceErrorKind.protocol);
+  }
+
+  Future<({File file, TagRange? picture})> _prepare(
+    RemoteEntry entry,
+    RangeMirror mirror,
+    CancelToken cancel,
+  ) async {
+    final size = entry.size;
+    if (size == null || size <= 0) throw RangeTagFailure.unknownSize;
+    final chunks = <RangeChunk>[];
+    const planner = RangePlanner();
+    while (true) {
+      final step = planner.plan(entry.locator, size, chunks);
+      final range = step.next;
+      if (range == null) {
+        final file = await mirror.write(entry.locator, size, chunks);
+        final picture = step.picture;
+        if (picture == null) return (file: file, picture: null);
+        var offset = picture.start;
+        for (final c in chunks) {
+          if (c.start <= offset) offset = max(offset, c.start + c.bytes.length);
+        }
+        final remaining = picture.start + picture.length - offset;
+        return (
+          file: file,
+          picture: remaining > 0 ? (start: offset, length: remaining) : null,
+        );
+      }
+      final bytes = await _read(entry, range, cancel);
+      chunks.add((start: range.start, bytes: bytes));
+    }
+  }
+
+  Future<RangeTags<T>> read(
+    List<RemoteEntry> entries, {
+    required CancelToken cancel,
+  }) async {
+    final tags = <String, T>{}, failures = <String, RangeTagFailure>{};
+    void check() {
+      if (cancel.isCancelled) {
+        throw const SourceError(SourceErrorKind.cancelled);
+      }
+    }
+
+    for (var i = 0; i < entries.length; i += 16) {
+      check();
+      final mirror = await RangeMirror.create(cache, uid);
+      try {
+        final batch = entries.skip(i).take(16);
+        final prepared = await Future.wait(
+          batch.map((entry) async {
+            try {
+              final result = await _prepare(entry, mirror, cancel);
+              return (entry: entry, file: result.file, picture: result.picture);
+            } on TagBudgetExceeded {
+              failures[entry.locator] = RangeTagFailure.budget;
+            } on FormatException {
+              failures[entry.locator] = RangeTagFailure.malformed;
+            } on RangeTagFailure catch (e) {
+              failures[entry.locator] = e;
+            }
+            return null;
+          }),
+        );
+        check();
+        final ready = prepared.nonNulls;
+        if (ready.isEmpty) continue;
+        final decoded = await decode([
+          for (final item in ready) item.file.path,
+        ]);
+        check();
+        for (final item in ready) {
+          final key = item.entry.locator;
+          if (decoded.containsKey(item.file.path)) {
+            tags[key] = decoded[item.file.path] as T;
+          } else {
+            failures[key] = RangeTagFailure.malformed;
+          }
+          await covers?.visit(
+            source,
+            item.entry,
+            item.file,
+            item.picture,
+            (r) => _read(item.entry, r, cancel),
+            cancel,
+          );
+          check();
+        }
+      } finally {
+        await mirror.close();
+      }
+    }
+    return (tags: tags, failures: failures);
+  }
+}
