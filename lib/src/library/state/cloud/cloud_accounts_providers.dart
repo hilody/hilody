@@ -35,6 +35,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   CloudServices services() => ref.read(cloudServicesProvider);
   final db = ref.watch(appDatabaseProvider);
   final duplicates = ref.watch(duplicateHidingProvider);
+  final launchedAt = DateTime.now();
   final controller = CloudSyncController(
     db,
     (kind, address, user, {password, storedAuth}) => services().factory(
@@ -55,7 +56,10 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       metered: services().metered(),
       useMeteredData: ref.read(cloudUseMeteredDataProvider),
     ),
-    interval: () => fullScanInterval(ref.read(cloudFullRescanIntervalProvider)),
+    interval: () => fullScanInterval(
+      ref.read(cloudFullRescanIntervalProvider),
+      launchedAt: launchedAt,
+    ),
     maintenance: () async {
       await duplicates.apply();
       await collectOrphanTracks(db, now: DateTime.now().millisecondsSinceEpoch);

@@ -7,6 +7,8 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../platform/domain/network_cost.dart';
+import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/cloud_account_resolver.dart';
 import '../../../storage/data/net/host_limiter.dart';
 import '../../../storage/data/net/source_http_client.dart';
@@ -50,7 +52,7 @@ export 'cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;
 /// Install once at the composition root. Playback can share the same limiter.
 Override cloudServicesOverride({
   required HostLimiter limiter,
-  required bool Function() metered,
+  bool Function()? metered,
   required CloudTagDecoder decode,
   required SaveCloudCover saveCover,
 }) => cloudServicesProvider.overrideWith((ref) {
@@ -81,7 +83,10 @@ Override cloudServicesOverride({
 
   return (
     factory: factory,
-    metered: metered,
+    metered:
+        metered ??
+        () =>
+            ref.read(networkCostProvider).current != NetworkCostLevel.unmetered,
     decode: decode,
     saveCover: saveCover,
   );
@@ -176,12 +181,23 @@ class _AccountCheck implements StorageProvider, RemoteScanProvider {
   _AccountCheck(this.provider, this.token);
   final StorageProvider provider;
   final CancelToken token;
+  // Share one budget across connect and any root probes. Queuing a write
+  // after the final check has no deadline.
+  final _elapsed = Stopwatch()..start();
 
   Future<Result<T, SourceError>> _check<T>(
     Future<Result<T, SourceError>> Function() request,
   ) async {
     if (!token.isCancelled) {
-      final result = await request();
+      final remaining = const Duration(seconds: 10) - _elapsed.elapsed;
+      const timeout = Err<Never, SourceError>(
+        SourceError(SourceErrorKind.timeout),
+      );
+      if (remaining <= Duration.zero) return timeout;
+      final result = await request().timeout(
+        remaining,
+        onTimeout: () => timeout,
+      );
       if (!token.isCancelled) return result;
     }
     return const Err(SourceError(SourceErrorKind.cancelled));

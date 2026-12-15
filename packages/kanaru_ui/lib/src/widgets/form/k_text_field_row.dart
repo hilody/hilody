@@ -44,6 +44,8 @@ class KTextFieldRow extends StatelessWidget {
     this.error,
     this.enabled = true,
     this.latin,
+    this.obscure = false,
+    this.trailing,
     this.onSubmitted,
     this.onChanged,
     this.focusNode,
@@ -56,6 +58,8 @@ class KTextFieldRow extends StatelessWidget {
     this.maxLength,
     this.warning,
   }) : assert(label != null || hint != null, 'needs a label or a hint'),
+       assert(!obscure || rows == null && number == null),
+       assert(trailing == null || number == null),
        assert(rows == null || rows >= 1, 'rows is at least 1'),
        assert(rows == null || number == null, 'a number field is one line'),
        assert(maxLength == null || maxLength > 0, 'maxLength is positive');
@@ -72,6 +76,10 @@ class KTextFieldRow extends StatelessWidget {
   /// Latin-only text; its keyboard comes with it.
   /// Ignored by a multi-line ([rows]) field.
   final KLatinInput? latin;
+
+  /// Mask a single-line secret. Use [trailing] for a visibility toggle.
+  final bool obscure;
+  final Widget? trailing;
   final ValueChanged<String>? onSubmitted;
 
   /// Typing only. A [number] step does not call it: it reports through
@@ -159,11 +167,16 @@ class KTextFieldRow extends StatelessWidget {
     final lines = rows;
     final grow = lines != null && FormFactor.of(context) == FormFactor.desktop;
     final text = label;
-    final plain = lines == null ? latin : null;
+    final plain = obscure
+        ? KLatinInput.code
+        : lines == null
+        ? latin
+        : null;
     final footer =
         maxLength != null || (warning != null && warning!.isNotEmpty);
     return TextField(
       controller: controller,
+      obscureText: obscure,
       focusNode: focusNode,
       autofocus: autofocus,
       enabled: enabled,
@@ -230,7 +243,7 @@ class KTextFieldRow extends StatelessWidget {
                 vertical: KSpace.x3,
               )
             : null,
-        suffixIcon: spec == null ? null : _stepButtons(spec),
+        suffixIcon: spec == null ? trailing : _stepButtons(spec),
         suffixIconConstraints: const BoxConstraints(),
         border: border(scheme.outline),
         enabledBorder: border(

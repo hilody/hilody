@@ -48,7 +48,7 @@ class CloudAccountFormPage extends ConsumerWidget {
           else
             KInlineNotice(
               icon: KIcons.warning,
-              message: l.cloudOffline,
+              message: l.scanSetupLoadFailed,
               actionLabel: l.scanSetupRetry,
               onAction: () => ref.invalidate(cloudAccountsProvider),
             ),
@@ -186,28 +186,20 @@ class _FormState extends ConsumerState<_AccountForm> {
     });
     final label = name.text.trim().isEmpty ? url.host : name.text.trim();
     final login = user.text.trim();
-    final repo = ref.read(cloudAccountRepositoryProvider);
-    final check = checkingRepository(repo, token);
-    final kind = widget.kind;
     try {
-      final result =
-          await (a == null
-                  ? check.add(
-                      kind.name,
-                      url.toString(),
-                      login,
-                      password.text,
-                      label,
-                    )
-                  : check.edit(
-                      a.uid,
-                      address: url.toString(),
-                      username: login,
-                      password: password.text,
-                      displayName: label,
-                      dropFolderKeys: drop,
-                    ))
-              .timeout(const Duration(seconds: 10));
+      final repo = ref.read(cloudAccountRepositoryProvider);
+      final check = checkingRepository(repo, token);
+      final kind = widget.kind;
+      final result = await (a == null
+          ? check.add(kind.name, url.toString(), login, password.text, label)
+          : check.edit(
+              a.uid,
+              address: url.toString(),
+              username: login,
+              password: password.text,
+              displayName: label,
+              dropFolderKeys: drop,
+            ));
       if (!mounted || token.isCancelled) return;
       setState(() => checking = null);
       switch (result) {
@@ -244,10 +236,17 @@ class _FormState extends ConsumerState<_AccountForm> {
           setState(() => different = prefill);
           _reveal();
         case NeedsFolderDecision(:final outsideKeys):
+          final parts = url.path.split('/');
+          final path = parts.length > 3
+              ? '…/${parts.sublist(parts.length - 2).join('/')}'
+              : url.path;
+          final names = outsideKeys.map(
+            (key) => key.isEmpty ? '/' : key.split('/').last,
+          );
           if (await confirmAction(
                 context,
                 title: l.cloudDrop(outsideKeys.length),
-                message: l.cloudDropDetail(outsideKeys.join('”, “'), url.path),
+                message: l.cloudDropDetail(names.join('”, “'), path),
                 details: Text(l.cloudRebase(a!.name)),
                 confirmLabel: l.cloudDropSave,
                 cancelLabel: l.scanSetupSheetCancel,
@@ -260,7 +259,7 @@ class _FormState extends ConsumerState<_AccountForm> {
     } catch (e) {
       if (!mounted || token.isCancelled) return;
       token.cancel();
-      final kind = e is SourceError ? e.kind : SourceErrorKind.unreachable;
+      final kind = e is SourceError ? e.kind : SourceErrorKind.cancelled;
       if (a != null &&
           password.text.isEmpty &&
           kind == SourceErrorKind.authFailed) {
@@ -364,39 +363,32 @@ class _FormState extends ConsumerState<_AccountForm> {
                   KTextFieldRow(
                     label: l.cloudUser,
                     controller: user,
+                    latin: KLatinInput.code,
                     enabled: !busy,
                     onChanged: _changed,
                     onSubmitted: submit,
                     invalid: bad,
                   ),
-                  TextField(
+                  KTextFieldRow(
+                    label: l.cloudPassword,
                     controller: password,
                     enabled: !busy,
-                    obscureText: !visible,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    keyboardType: TextInputType.visiblePassword,
+                    obscure: !visible,
+                    latin: KLatinInput.code,
                     onSubmitted: submit,
                     onChanged: _changed,
-                    decoration: InputDecoration(
-                      labelText: l.cloudPassword,
-                      border: const OutlineInputBorder(),
-                      filled: false,
-                      helperText: helper.isEmpty ? null : helper,
-                      helperMaxLines: 24,
-                      errorMaxLines: 8,
-                      errorText: bad
-                          ? l.cloudBadPassword
-                          : rejected
-                          ? l.cloudRejected
-                          : null,
-                      suffixIcon: KIconButton(
-                        icon: visible ? KIcons.eyeOff : KIcons.eye,
-                        tooltip: visible ? l.cloudHide : l.cloudShow,
-                        onPressed: busy
-                            ? null
-                            : () => setState(() => visible = !visible),
-                      ),
+                    helper: helper.isEmpty ? null : helper,
+                    error: bad
+                        ? l.cloudBadPassword
+                        : rejected
+                        ? l.cloudRejected
+                        : null,
+                    trailing: KIconButton(
+                      icon: visible ? KIcons.eyeOff : KIcons.eye,
+                      tooltip: visible ? l.cloudHide : l.cloudShow,
+                      onPressed: busy
+                          ? null
+                          : () => setState(() => visible = !visible),
                     ),
                   ),
                   KTextFieldRow(

@@ -17,7 +17,17 @@ bool needsFullScan(
   return false;
 }
 
-Duration fullScanInterval(String setting) {
+Duration fullScanInterval(
+  String setting, {
+  DateTime? launchedAt,
+  DateTime? now,
+}) {
+  if (setting == 'launch' && launchedAt != null) {
+    return (now ?? DateTime.now()).difference(launchedAt);
+  }
+  if (setting == '15m') return const Duration(minutes: 15);
+  if (setting == '1h') return const Duration(hours: 1);
+  if (setting == '6h') return const Duration(hours: 6);
   final days = int.tryParse(
     setting.endsWith('d') ? setting.substring(0, setting.length - 1) : '',
   );

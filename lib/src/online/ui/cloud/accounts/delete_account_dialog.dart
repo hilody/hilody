@@ -54,6 +54,9 @@ Future<void> deleteAccount(
       ref.read(cloudAccountRepositoryProvider).remove(account.uid),
       committed.future,
     ]);
+  } catch (_) {
+    if (messenger.mounted) showAppSnackBarOn(messenger, l.libraryActionFailed);
+    return;
   } finally {
     subscription.close();
   }

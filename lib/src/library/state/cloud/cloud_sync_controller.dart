@@ -56,6 +56,7 @@ class _Session {
   final retry = EnrichRetry();
   CancelToken? running;
   bool blocked = false, paused = false;
+  bool pendingFull = false;
   int epoch = 0;
   DateTime? retryAt;
   CloudSyncStatus status = const CloudSyncStatus(SyncPhase.idle);
@@ -255,6 +256,7 @@ class CloudSyncController implements AccountSync {
         }
         final net = network();
         if (!net.allowed(allowMetered: allowMetered)) {
+          if (full) s.pendingFull = true;
           _set(
             uid,
             CloudSyncStatus(
@@ -281,8 +283,8 @@ class CloudSyncController implements AccountSync {
           await ListingRunner(db, provider as RemoteScanProvider).run(
             uid,
             cancel,
-            full: full || due,
-            keys: keys,
+            full: full || due || s.pendingFull,
+            keys: s.pendingFull ? null : keys,
             progress: (listed, written) {
               _set(
                 uid,
@@ -294,6 +296,7 @@ class CloudSyncController implements AccountSync {
               );
             },
           );
+          if (!stopped()) s.pendingFull = false;
         }
         if (stopped()) return;
         final before = await _counts(src.id);
@@ -362,7 +365,7 @@ class CloudSyncController implements AccountSync {
     }
   }
 
-  void startSchedule({Duration every = const Duration(minutes: 30)}) {
+  void startSchedule({Duration every = const Duration(minutes: 15)}) {
     _timer?.cancel();
     _timer = Timer.periodic(every, (_) => unawaited(scheduled()));
     unawaited(scheduled());

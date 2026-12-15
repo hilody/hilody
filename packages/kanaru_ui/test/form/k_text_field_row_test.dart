@@ -30,6 +30,33 @@ void main() {
     ),
   );
 
+  testWidgets('a trailing control can reveal a masked value', (tester) async {
+    var masked = true;
+    controller.text = 'secret';
+    await tester.pumpWidget(
+      host(
+        StatefulBuilder(
+          builder: (_, update) => KTextFieldRow(
+            label: 'Password',
+            controller: controller,
+            obscure: masked,
+            trailing: KIconButton(
+              icon: KIcons.eye,
+              tooltip: 'Reveal',
+              onPressed: () => update(() => masked = false),
+            ),
+          ),
+        ),
+      ),
+    );
+    EditableText input() => tester.widget(find.byType(EditableText));
+    expect(input().obscureText, isTrue);
+    await tester.tap(find.byType(KIconButton));
+    await tester.pump();
+    expect(input().obscureText, isFalse);
+    expect(input().controller.text, 'secret');
+  });
+
   testWidgets('helper shows without an error', (tester) async {
     await tester.pumpWidget(field());
     expect(find.text('Dán đường dẫn'), findsOneWidget);

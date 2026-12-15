@@ -40,25 +40,24 @@ class RescanActions extends ConsumerWidget {
                       FormFactor.of(context) != FormFactor.desktop &&
                       ref.read(cloudServicesProvider).metered() &&
                       !ref.read(cloudUseMeteredDataProvider);
+                  var allowMetered = false;
                   if (ask) {
                     final n = await ref.read(
                       cloudSongCountProvider(account.uid).future,
                     );
                     if (!context.mounted) return;
-                    if (!await confirmAction(
-                          context,
-                          title: l.cloudCell,
-                          message: l.cloudCellDetail(n, account.name),
-                          cancelLabel: l.cloudWifi,
-                          confirmLabel: l.cloudScanNow,
-                        ) ||
-                        !context.mounted) {
-                      return;
-                    }
+                    allowMetered = await confirmAction(
+                      context,
+                      title: l.cloudCell,
+                      message: l.cloudCellDetail(n, account.name),
+                      cancelLabel: l.cloudWifi,
+                      confirmLabel: l.cloudScanNow,
+                    );
+                    if (!context.mounted) return;
                   }
                   await ref
                       .read(cloudSyncProvider)
-                      .fullRescan(account.uid, allowMetered: ask);
+                      .fullRescan(account.uid, allowMetered: allowMetered);
                 },
         ),
       ],

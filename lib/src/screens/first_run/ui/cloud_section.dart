@@ -30,7 +30,7 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
           for (final a in rows) CloudAccountRow(account: a),
         SetupRowFrame(
           key: anchor,
-          leading: const Icon(KIcons.cloud),
+          leading: const Icon(KIcons.cloudAdd),
           title: Text(l.cloudConnect),
           onTap: () async {
             final kind = await showCloudKindSheet(context, anchor);

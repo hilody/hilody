@@ -86,7 +86,7 @@ class CloudAccountListPage extends ConsumerWidget {
         if (accounts.hasError)
           KInlineNotice(
             icon: KIcons.warning,
-            message: l.cloudOffline,
+            message: l.libraryLoadFailed,
             actionLabel: l.scanSetupRetry,
             onAction: () => ref.invalidate(cloudAccountsProvider),
           )
