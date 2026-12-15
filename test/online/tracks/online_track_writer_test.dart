@@ -4,9 +4,12 @@ import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
 import 'package:kanaru/src/library/data/membership/membership_repository.dart';
+import 'package:kanaru/src/library/data/scan/library_passes.dart';
 import 'package:kanaru/src/library/data/scan/title_language.dart';
+import 'package:kanaru/src/library/domain/scan/album_grouping.dart';
 import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/library/domain/scan/title_language.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
@@ -49,6 +52,7 @@ class _Detector implements TitleLanguageDetector {
 void main() {
   late _Detector detector;
   late LibraryReadRules rules;
+  late AlbumGrouping grouping;
   late AppDatabase db;
   late PluginRows rows;
   late OnlineTrackWriter writer;
@@ -59,6 +63,7 @@ void main() {
     clock = 1000;
     detector = _Detector();
     rules = LibraryReadRules.defaults;
+    grouping = AlbumGrouping.defaults;
     db = openTestDb();
     rows = PluginRows(db, clock: () => clock);
     writer = OnlineTrackWriter(
@@ -68,6 +73,7 @@ void main() {
       storageOf(db),
       detector: detector,
       readRules: () => rules,
+      albumGrouping: () => grouping,
       now: () => clock,
     );
   });
@@ -159,6 +165,61 @@ void main() {
       unorderedEquals(['New', 'Guest']),
     );
     expect((await db.select(db.tracks).getSingle()).albumArtistKey, 'new');
+  });
+
+  test('album grouping switches apply on write and refresh, matching runLibraryPasses', () async {
+    await installStreaming(rows);
+    grouping = const AlbumGrouping(byAlbumArtist: false, byYear: true);
+    await writer.addToLibrary(id, [
+      track(
+        'dir/a',
+        artists: const [CardRef(name: 'Alpha')],
+        album: const CardRef(name: 'Shared'),
+      ),
+      track('dir/b', artist: 'Beta'),
+    ]);
+    await writer.refreshAlbums(id, [
+      track('dir/b', album: const CardRef(name: 'Shared')),
+    ]);
+
+    final stored = await db.select(db.tracks).get();
+    final expectedTitle = albumTitleKeyWith(
+      baseTitleKey: 'shared',
+      byYear: true,
+    );
+    expect(
+      {for (final r in stored) r.locator: r.albumBaseArtistKey},
+      {'dir/a': 'alpha', 'dir/b': 'beta'},
+    );
+    expect(
+      {for (final r in stored) r.locator: r.albumBaseTitleKey},
+      {'dir/a': 'shared', 'dir/b': 'shared'},
+    );
+    expect(
+      {for (final r in stored) r.locator: r.albumArtistKey},
+      {'dir/a': '', 'dir/b': ''},
+    );
+    expect(
+      {for (final r in stored) r.locator: r.albumTitleKey},
+      {'dir/a': expectedTitle, 'dir/b': expectedTitle},
+    );
+    // Both tracks collapse into one album while byAlbumArtist is off.
+    expect((await albumSummaries(db)).length, 1);
+
+    // Matching runLibraryPasses is a no-op; toggling back restores base keys
+    // without applying R1 folder grouping to online tracks.
+    final same = await runLibraryPasses(db, grouping: grouping);
+    expect(same.tracksUpdated, 0);
+    expect(same.ownersUpdated, 0);
+
+    final restored = await runLibraryPasses(db);
+    expect(restored.tracksUpdated, 2);
+    final after = await db.select(db.tracks).get();
+    expect(
+      {for (final r in after) r.locator: r.albumArtistKey},
+      {'dir/a': 'alpha', 'dir/b': 'beta'},
+    );
+    expect((await albumSummaries(db)).length, 2);
   });
 
   test(

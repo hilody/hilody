@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../../../database/row_uids.dart';
 import '../../../database/tables.dart';
+import '../../../library/domain/scan/album_grouping.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/contract/item_ref.dart';
 import '../../domain/contract/online_card.dart';
@@ -24,6 +25,7 @@ TracksCompanion cardTrackRow(
   required int now,
   CardLibraryNames? libraryNames,
   String? storedAlbum,
+  AlbumGrouping grouping = AlbumGrouping.defaults,
   Value<String?> detectedLanguage = const Value(null),
 }) {
   if (card.kind != OnlineCardKind.track) {
@@ -39,7 +41,7 @@ TracksCompanion cardTrackRow(
   final album = card.album?.name ?? storedAlbum;
   final key = (libraryNames ?? cardLibraryNames(card, storedAlbum: storedAlbum))
       .albumKey;
-  final columns = cardAlbumColumns(album, key);
+  final columns = cardAlbumColumns(album, key, grouping: grouping);
   final language = detectedLanguage.present
       ? languageKey(detectedLanguage.value)
       : null;
@@ -74,13 +76,30 @@ TracksCompanion cardTrackRow(
 }
 
 /// Album text, search and grouping always move together.
-TracksCompanion cardAlbumColumns(String? album, AlbumKey? key) => album == null
+TracksCompanion cardAlbumColumns(
+  String? album,
+  AlbumKey? key, {
+  AlbumGrouping grouping = AlbumGrouping.defaults,
+}) => album == null
     ? const TracksCompanion()
     : TracksCompanion(
         album: Value(album),
         albumSearch: Value(searchForm(album)),
-        albumTitleKey: Value(key?.titleKey),
-        albumArtistKey: Value(key?.artistKey),
+        albumTitleKey: Value(
+          key == null
+              ? null
+              : albumTitleKeyWith(
+                  baseTitleKey: key.titleKey,
+                  byYear: grouping.byYear,
+                ),
+        ),
+        albumArtistKey: Value(
+          key == null
+              ? null
+              : grouping.byAlbumArtist
+              ? key.artistKey
+              : '',
+        ),
         albumBaseTitleKey: Value(key?.titleKey),
         albumBaseArtistKey: Value(key?.artistKey),
       );
