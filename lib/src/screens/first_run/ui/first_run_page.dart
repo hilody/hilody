@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../library/state/music_folders_providers.dart';
 import '../../../library/state/scan/music_folder_editor_defaults.dart';
 import '../../../library/state/scan/music_folder_editor_provider.dart';
@@ -16,6 +17,7 @@ import '../../../platform/domain/media_permissions.dart';
 import '../../../platform/state/media_permissions_provider.dart';
 import '../../../platform/state/settings_providers.dart';
 import 'appearance_section.dart';
+import 'cloud_section.dart';
 import 'exclusions_section.dart';
 import 'library_tabs_section.dart';
 import 'music_folders_section.dart';
@@ -109,11 +111,10 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
         const MediaPermissionState.notApplicable();
     final hasFolder =
         (ref.watch(musicFoldersProvider).value ?? const []).isNotEmpty;
-    // Android: only with both permissions and a folder. Elsewhere it is
-    // always there and dimmed until a folder exists.
-    final visible = permission.applies
-        ? permission.allGranted && hasFolder
-        : true;
+    final hasAccount =
+        ref.watch(cloudAccountsProvider).value?.isNotEmpty ?? false;
+    final visible =
+        hasAccount || !permission.applies || permission.allGranted && hasFolder;
     final inset = MediaQuery.viewPaddingOf(context);
     return Scaffold(
       body: Stack(
@@ -147,6 +148,8 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
                     const MusicFoldersSection(),
                     const KGap(KSpace.x5),
                     const ExclusionsSection(),
+                    const KGap(KSpace.x5),
+                    const CloudSection(),
                   ],
                 ),
               ),
@@ -159,7 +162,7 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
               visible: visible,
               semanticLabel: l10n.scanSetupNext,
               disabledTooltip: l10n.scanSetupNextDisabled,
-              onPressed: hasFolder ? _finish : null,
+              onPressed: hasFolder || hasAccount ? _finish : null,
               busy: _finishing,
               busyLabel: l10n.scanSetupNextBusy,
             ),

@@ -17882,6 +17882,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Song ID'**
   String get cloudTrackId;
+
+  /// No description provided for @cloudTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The title comes from the file name. Artist, album, cover and duration appear after Hilody reads the file tags on {name}.'**
+  String cloudTagsHint(Object name);
+
+  /// No description provided for @cloudSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).'**
+  String get cloudSetupHint;
 }
 
 class _AppLocalizationsDelegate

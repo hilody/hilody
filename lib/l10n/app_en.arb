@@ -9610,5 +9610,7 @@
   "cloudNetwork": "Network required",
   "cloudGone": "No longer on {name}",
   "cloudTags": "Tags not read yet",
-  "cloudTrackId": "Song ID"
+  "cloudTrackId": "Song ID",
+  "cloudTagsHint": "The title comes from the file name. Artist, album, cover and duration appear after Hilody reads the file tags on {name}.",
+  "cloudSetupHint": "Subsonic / Navidrome or WebDAV (Nextcloud, Synology…)."
 }

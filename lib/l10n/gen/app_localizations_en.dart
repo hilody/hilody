@@ -12608,4 +12608,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudTrackId => 'Song ID';
+
+  @override
+  String cloudTagsHint(Object name) {
+    return 'The title comes from the file name. Artist, album, cover and duration appear after Hilody reads the file tags on $name.';
+  }
+
+  @override
+  String get cloudSetupHint =>
+      'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).';
 }

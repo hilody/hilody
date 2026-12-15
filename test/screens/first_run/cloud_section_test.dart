@@ -1,0 +1,68 @@
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kanaru/src/extension/state/extension_registry.dart';
+import 'package:kanaru/src/screens/first_run/first_run_registration.dart';
+
+import '../../support/memory_settings_store.dart';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+import 'support/first_run_host.dart';
+
+void main() {
+  testWidgets('a server alone enables setup without local media permission', (
+    t,
+  ) async {
+    final registry = ExtensionRegistry();
+    registerFirstRun(registry);
+    final router = GoRouter(
+      initialLocation: '/welcome',
+      routes: registry.routes,
+      redirect: (_, s) => s.uri.path == '/welcome' ? null : '/welcome',
+    );
+    addTearDown(router.dispose);
+    await pumpFirstRun(
+      t,
+      child: Router.withConfig(config: router),
+      settings: MemorySettingsStore()..write('app.language', 'vi'),
+      android: true,
+      overrides: [
+        cloudAccountsProvider.overrideWith(
+          (_) => Stream.value([
+            (
+              uid: 'x',
+              kind: 'subsonic',
+              name: 'Navidrome nhà',
+              account: 'an',
+              root: 'https://nas',
+              addedAt: 1,
+              lastScanAt: null,
+            ),
+          ]),
+        ),
+        cloudStatusProvider.overrideWith(
+          (_, _) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+        ),
+      ],
+    );
+    final next = t.widget<SetupNextButton>(find.byType(SetupNextButton));
+    expect(next.visible, true);
+    expect(next.onPressed, isNotNull);
+    expect(find.text('Navidrome nhà'), findsOneWidget);
+    expect(find.text('Kết nối được'), findsOneWidget);
+    await t.tap(find.text('Kết nối server'));
+    await t.pumpAndSettle();
+    expect(find.text('Chọn loại server của bạn.'), findsOneWidget);
+    expect(find.text('Subsonic / Navidrome'), findsOneWidget);
+    expect(find.text('WebDAV'), findsOneWidget);
+    await t.tap(find.text('Subsonic / Navidrome'));
+    await t.pumpAndSettle();
+    expect(find.text('Kiểm tra và thêm'), findsOneWidget);
+    expect(router.state.uri.path, '/welcome');
+    router.pop();
+    await t.pumpAndSettle();
+    expect(find.text('Kết nối server'), findsOneWidget);
+  });
+}

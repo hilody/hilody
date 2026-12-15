@@ -11771,4 +11771,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cloudTrackId => 'Mã bài';
+
+  @override
+  String cloudTagsHint(Object name) {
+    return 'Tên bài lấy từ tên tệp. Nghệ sĩ, album, bìa và thời lượng có sau khi Hilody đọc tag của tệp trên $name.';
+  }
+
+  @override
+  String get cloudSetupHint =>
+      'Subsonic / Navidrome hoặc WebDAV (Nextcloud, Synology…).';
 }
