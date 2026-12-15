@@ -67,6 +67,73 @@ void main() {
       'b': [b],
     });
   });
+  test(
+    'unchanged root is skipped while its sibling updates and keeps checkpoints',
+    () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      await f.repo.addLibraryFolder(uid, 'b');
+      final stored = ScanCursor(
+        caps: caps,
+        folders: {
+          'a': FolderCursor(
+            rootEtag: 'same',
+            gen: 1,
+            fullAt: DateTime.utc(2026),
+          ),
+          'b': FolderCursor(
+            rootEtag: 'before',
+            gen: 2,
+            fullAt: DateTime.utc(2026),
+          ),
+        },
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        jsonEncode(stored.toJson()),
+      ]);
+      f.probes['a'] = const ScanProbe(caps: caps, rootEtag: 'same');
+      f.probes['b'] = const ScanProbe(caps: caps, rootEtag: 'after');
+      await runner.run(uid, CancelToken());
+      expect((await tracks()).single.locator, b.locator);
+      final saved = readCursor(
+        (await f.repo.accounts.live(uid)).mount.scanCursor,
+        LibraryFolders(['a', 'b']),
+      );
+      expect(saved!.folders['a']!.gen, 1);
+      await runner.run(uid, CancelToken(), full: true, keys: {'a'});
+      expect(
+        (await tracks()).map((t) => t.locator),
+        unorderedEquals([b.locator, song.locator]),
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        '{"v":0}',
+      ]);
+      f.files['a'] = [];
+      await runner.run(uid, CancelToken());
+      expect(
+        (await tracks()).firstWhere((t) => t.locator == song.locator).status,
+        'missing',
+      );
+    },
+  );
+  test('out-of-scope entries fail without committing a partial page', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    f.files['a'] = [song, b];
+    await expectLater(
+      runner.run(uid, CancelToken()),
+      throwsA(isA<SourceError>()),
+    );
+    expect(await tracks(), isEmpty);
+  });
+  test('an incomplete full traversal cannot authorize a later skip', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    await ListingRunner(f.db, Pages()).run(uid, CancelToken(), full: true);
+    final saved = readCursor(
+      (await f.repo.accounts.live(uid)).mount.scanCursor,
+      LibraryFolders(['a']),
+    );
+    expect(saved!.folders, isEmpty);
+    expect((await tracks()).length, 2);
+  });
   test('no roots make no requests and unchanged second scan issues no track writes', () async {
     await runner.run(uid, CancelToken());
     expect(f.checks, 0);

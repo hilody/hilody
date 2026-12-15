@@ -133,7 +133,10 @@ class EnrichRunner {
                 track.coverScanVersion < cloudCoverVersion) {
               await covers?.run(track, cancel);
             }
-            if (!cancel.isCancelled) progress?.call(++done);
+            if (!cancel.isCancelled) {
+              done++;
+              progress?.call(done);
+            }
           } catch (e, st) {
             failure ??= e;
             trace ??= st;

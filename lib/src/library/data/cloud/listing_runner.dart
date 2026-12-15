@@ -147,8 +147,12 @@ class ListingRunner {
       }
     }
     final scope = LibraryFolders(active);
-    final stream =
-        full || cursor == null || !active.any(cursor.folders.containsKey)
+    final all =
+        full || cursor == null || !active.any(cursor.folders.containsKey);
+    // A forced traversal invalidates its old skip signal, even if the
+    // server never sends a replacement checkpoint.
+    if (all) checkpoints.removeWhere((key, _) => active.contains(key));
+    final stream = all
         ? provider.listAll(scope, state: state, cancel: cancel)
         : provider.listChanges(scope, cursor, state: state, cancel: cancel);
     await for (final page in stream) {
@@ -235,6 +239,11 @@ class ListingRunner {
             old.id,
       ], now);
       await state.save(heldNodes);
+      if (all) {
+        checkpoints.removeWhere(
+          (key, _) => active.contains(key) && !complete.contains(key),
+        );
+      }
       await save(finished: true);
     });
     written += deferred.length;

@@ -83,7 +83,7 @@ void main() {
         fields: const TagFields(title: 'Title'),
       );
     }, covers: covers);
-    await runner.run(uid, CancelToken());
+    expect(await runner.run(uid, CancelToken()), 1);
     expect((await row()).title, 'Title');
     expect((await row()).coverKey, 'cover1');
     await runner.run(uid, CancelToken());
