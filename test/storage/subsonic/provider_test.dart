@@ -9,6 +9,7 @@ import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
 import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
 import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
 import 'package:kanaru/src/storage/state/subsonic_provider_factory.dart';
+import 'package:kanaru/src/storage/state/webdav_provider_factory.dart';
 
 import 'server.dart';
 
@@ -42,6 +43,76 @@ void main() {
   setUp(() {
     s = Server();
     cancel = CancelToken();
+  });
+  test('factories reject missing or conflicting credentials', () async {
+    await s.start((r) => fail('Unexpected network request'));
+    for (final create in [createSubsonicProvider, createWebDavProvider]) {
+      for (final both in [false, true]) {
+        expect(
+          () => create(
+            client: s.http,
+            address: s.address,
+            username: 'u',
+            password: both ? 'password' : null,
+            storedAuth: both ? {} : null,
+          ),
+          throwsArgumentError,
+        );
+      }
+    }
+  });
+  for (final params in [
+    {
+      's': '0123456789abcdef0123456789abcdef',
+      't': 'abcdef0123456789abcdef0123456789',
+    },
+    {'p': 'enc:70c3a47373'},
+  ]) {
+    final mode = params.containsKey('p') ? 'password' : 'token';
+    test('stored $mode credentials survive connect unchanged', () async {
+      await s.start((r) => respond(r));
+      final auth = {'mode': mode, ...params};
+      final provider = createSubsonicProvider(
+        client: s.http,
+        address: s.address,
+        username: 'u',
+        storedAuth: auth,
+      );
+      final result = value(await provider.connect(cancel: cancel));
+      expect(result.auth, auth);
+      final expected = {
+        'u': 'u',
+        'v': '1.16.1',
+        'c': 'Hilody',
+        'f': 'json',
+        ...params,
+      };
+      expect(s.params, [expected, expected]);
+    });
+  }
+  test('malformed stored credentials fail on connect before HTTP', () async {
+    await s.start((r) => respond(r));
+    for (final auth in <Map<String, Object?>>[
+      {},
+      {'mode': 'unknown', 'p': 'enc:70'},
+      {'mode': 'token', 't': 42},
+      {'mode': 'token', 's': 'bad', 't': 'bad'},
+      {'mode': 'password', 'p': 'enc:xyz'},
+      {'mode': 'password', 'p': 'plaintext'},
+    ]) {
+      final provider = createSubsonicProvider(
+        client: s.http,
+        address: s.address,
+        username: 'u',
+        storedAuth: auth,
+      );
+      final result = await provider.connect(cancel: cancel);
+      expect(
+        result.fold((_) => null, (e) => e.kind),
+        SourceErrorKind.authFailed,
+      );
+    }
+    expect(s.requests, isEmpty);
   });
   test('factory is passive, rejects folders and exposes no scanner', () async {
     await s.start((r) => respond(r, code: 40));

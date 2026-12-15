@@ -43,6 +43,9 @@ void main() {
       't': md5.convert(utf8.encode('päss$salt')).toString(),
     };
     expect(s.params, [base, base]);
+    expect(info.auth, {'mode': 'token', 's': salt, 't': base['t']});
+    expect(info.toString(), isNot(contains(salt)));
+    expect(info.toString(), isNot(contains(base['t']!)));
     final config = s.client.config;
     expect(config['auth'], {'mode': 'token', 's': salt, 't': base['t']});
     expect(config['open_subsonic'], true);
@@ -82,7 +85,8 @@ void main() {
   });
   test('only LDAP rejection retries with encoded UTF-8 password', () async {
     await s.start((r) => respond(r, code: s.requests.length == 1 ? 41 : null));
-    await s.client.connect(cancel);
+    final info = await s.client.connect(cancel);
+    expect(info.auth, {'mode': 'password', 'p': 'enc:70c3a47373'});
     expect(s.params.first.containsKey('p'), false);
     expect(s.params[1]['p'], 'enc:70c3a47373');
     expect(s.params[1].keys, isNot(contains('t')));

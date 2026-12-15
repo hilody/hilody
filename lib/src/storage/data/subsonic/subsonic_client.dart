@@ -28,7 +28,7 @@ final class SubsonicClient {
     this._address,
     this._username,
     String password,
-  ) : _auth = SubsonicAuth.token(password),
+  ) : _credential = SubsonicAuth.token(password),
       _fallback = SubsonicAuth.ldap(password);
 
   SubsonicClient.restore(
@@ -36,7 +36,7 @@ final class SubsonicClient {
     this._address,
     this._username,
     SubsonicJson config,
-  ) : _auth = SubsonicAuth.fromJson(config['auth'] as SubsonicJson),
+  ) : _credential = SubsonicAuth.tryParse(config['auth']),
       openSubsonic = config['open_subsonic'] == true,
       formPost = config['form_post'] == true,
       songLyrics = config['song_lyrics'] == true;
@@ -44,7 +44,9 @@ final class SubsonicClient {
   final SourceHttpClient _http;
   final SourceAddress _address;
   final String _username;
-  SubsonicAuth _auth;
+  SubsonicAuth? _credential;
+  SubsonicAuth get _auth =>
+      _credential ?? (throw const SourceError(SourceErrorKind.authFailed));
   SubsonicAuth? _fallback;
   bool openSubsonic = false, formPost = false, songLyrics = false;
 
@@ -64,7 +66,7 @@ final class SubsonicClient {
       if (e.statusCode != 41 || fallback == null) {
         rethrow;
       }
-      _auth = fallback;
+      _credential = fallback;
       ping = await api('ping', cancel: cancel);
     }
     _fallback = null;
@@ -94,6 +96,7 @@ final class SubsonicClient {
     formPost = names.contains('formPost');
     songLyrics = names.contains('songLyrics');
     return ConnectionResult(
+      auth: _auth.toJson(),
       serverName: ping['type'] is String ? ping['type'] as String : null,
       serverVersion: switch (ping) {
         {'serverVersion': String v} => v,

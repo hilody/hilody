@@ -26,13 +26,16 @@ final class SubsonicAuth {
     Map.unmodifiable({'p': 'enc:${_hex(utf8.encode(password))}'}),
   );
 
-  factory SubsonicAuth.fromJson(Map<String, dynamic> auth) => switch (auth) {
+  static final _digest = RegExp(r'^[a-fA-F0-9]{32}$');
+  static final _encodedPassword = RegExp(r'^enc:([a-fA-F0-9]{2})+$');
+
+  static SubsonicAuth? tryParse(Object? auth) => switch (auth) {
     {'mode': 'token', 's': String s, 't': String t}
-        when s.isNotEmpty && t.isNotEmpty =>
+        when _digest.hasMatch(s) && _digest.hasMatch(t) =>
       SubsonicAuth._(Map.unmodifiable({'s': s, 't': t})),
-    {'mode': 'password', 'p': String p} when p.startsWith('enc:') =>
+    {'mode': 'password', 'p': String p} when _encodedPassword.hasMatch(p) =>
       SubsonicAuth._(Map.unmodifiable({'p': p})),
-    _ => throw const FormatException('Invalid Subsonic credential'),
+    _ => null,
   };
 
   Map<String, String> toJson() => {

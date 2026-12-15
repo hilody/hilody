@@ -4,7 +4,7 @@ An account implements `StorageProvider` only. Construction is passive. There is 
 
 ## Account lifetime
 
-The account repository owns the HTTP client. Use `createSubsonicProvider` at login. After successful connection persist `provider.client.config` in the account configuration. Reopen with `SubsonicClient.restore` and wrap in `SubsonicProvider`. Keep a stable client instance for each authenticated session. Treat the entire auth object as a password. Never print it or log request URLs.
+The account repository owns the HTTP client. Pass exactly one credential to `createSubsonicProvider`. Supply `password` when the user types a new password, or `storedAuth` from `config_json.auth` when reopening an account or leaving the password field blank during an edit. On success, store `ConnectionResult.auth` unchanged. The adapter returns `{mode: "token", t, s}` or, after LDAP fallback, `{mode: "password", p}` with the reversible `enc:` value. Invalid stored credentials fail with `authFailed` before a request is sent. Keep a stable client instance for each authenticated session. Treat the entire auth object as a password. Never print it or log request URLs.
 
 The login ping uses a random 16-byte salt encoded as hex and MD5 of the UTF-8 password followed by the salt. Only code 41 retries with a reversible hex-encoded password. Codes 40 and 50 and HTTP 401 and 403 require login. A non-Subsonic response to ping fails protocol detection. The optional extension discovery enables form POST for JSON calls and structured lyrics. Requests identify Hilody with protocol version 1.16.1. Binary calls use GET.
 
