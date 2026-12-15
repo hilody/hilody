@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
+use kanaru_media::tags::language::detect_title_language;
 use kanaru_media::tags::{read_tags, TrackTags};
 use kanaru_media::{Cancel, MediaError};
 use rayon::prelude::*;
@@ -86,6 +87,14 @@ impl From<TrackTags> for TagFieldsDto {
             codec: t.codec,
         }
     }
+}
+
+/// Detects the language of each title, one entry per title in the same order.
+/// `None` when the detector is not sure (short or mixed titles); codes are the
+/// same three-letter codes the tag reader stores. Callers send at most 1000
+/// titles per call.
+pub fn detect_title_languages(titles: Vec<String>) -> Vec<Option<String>> {
+    titles.iter().map(|t| detect_title_language(t)).collect()
 }
 
 /// Reads the tags of every path, one entry per path in the same order. Runs on
@@ -189,6 +198,45 @@ fn media_error_of(e: &NativeError) -> MediaError {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn title_languages_keep_order_and_codes() {
+        let out = detect_title_languages(vec![
+            "Những ngày tháng cũ còn mãi trong tim tôi".into(),
+            "".into(),
+            "I will always love you, no matter what the world is going to say about it".into(),
+            "Hi".into(),
+            "夜に駆ける 君と見た景色を忘れない".into(),
+            "".into(),
+            "我们一起走过的日子永远不会忘记你的笑容".into(),
+        ]);
+        let want = [
+            Some("vie"),
+            None,
+            Some("eng"),
+            None,
+            Some("jpn"),
+            None,
+            Some("zho"),
+        ];
+        assert_eq!(out.len(), want.len());
+        for (got, want) in out.iter().zip(want) {
+            assert_eq!(got.as_deref(), want);
+        }
+    }
+
+    #[test]
+    fn title_languages_of_empty_list_is_empty() {
+        assert!(detect_title_languages(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn title_languages_duplicates_get_same_answer() {
+        let t = "Những ngày tháng cũ còn mãi trong tim tôi".to_string();
+        let out = detect_title_languages(vec![t.clone(), t]);
+        assert_eq!(out[0], out[1]);
+        assert_eq!(out[0].as_deref(), Some("vie"));
+    }
 
     fn temp_path(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("kanaru-tags-api-{}-{name}", std::process::id()))

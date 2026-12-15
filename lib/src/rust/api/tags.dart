@@ -12,6 +12,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `from`
 
+/// Detects the language of each title, one entry per title in the same order.
+/// `None` when the detector is not sure (short or mixed titles); codes are the
+/// same three-letter codes the tag reader stores. Callers send at most 1000
+/// titles per call.
+Future<List<String?>> detectTitleLanguages({required List<String> titles}) =>
+    RustLib.instance.api.crateApiTagsDetectTitleLanguages(titles: titles);
+
 /// Reads the tags of every path, one entry per path in the same order. Runs on
 /// the background pool; each file is read under `guarded`, so a panic in one
 /// parser is that entry's `Panic` error and the rest of the batch goes on.
