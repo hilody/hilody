@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/database/remote_library_folders.dart';
 
+import 'package:kanaru/src/database/track_duplicates.dart';
+
 import 'support/test_db.dart';
 
 Future<int> seedFile(
@@ -36,6 +38,28 @@ void main() {
     );
   });
   tearDown(() => db.close());
+  test(
+    'local mount wins a tie against a cloud file with a null mount root',
+    () async {
+      final local = await addSource(db, uid: 'local', root: '/music');
+      await addMount(db, local, root: '/music');
+      await seedFile(db, source, 'dav/song.mp3');
+      await seedFile(db, local, 'local/song.mp3');
+      await db.customStatement(
+        "UPDATE tracks SET name_key='song',codec='mp3',bitrate=128",
+      );
+      await applyDuplicateHiding(
+        db,
+        enabled: true,
+        rules: const DuplicateRules(
+          losslessCodecs: {'flac'},
+          losslessExtensions: {'flac'},
+        ),
+      );
+      final tracks = await db.select(db.tracks).get();
+      expect(tracks.map((t) => (t.sourceId, t.lib)), [(source, 0), (local, 1)]);
+    },
+  );
 
   Future<AddFolderResult> add(String key) =>
       addRemoteLibraryFolder(db, source, key, key, 2);

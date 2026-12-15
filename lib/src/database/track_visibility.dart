@@ -47,8 +47,8 @@ String presentFileWhere(String alias, {bool useIndex = true}) {
   return "${useIndex ? '' : '+'}$alias.status = '${TrackStatus.present}'";
 }
 
-/// SQL condition for visible rows that are local files: `lib = 1` and
-/// `status = 'present'`. Reads that only make sense for files on disk use it
+/// SQL condition for visible file rows (local or cloud): `lib = 1` and
+/// `status = 'present'`. Reads that require a file use it
 /// (the folder tree, a folder's songs): a remote row has no folder. For the
 /// folder tree the `status` term keeps `tracks_status (status, source_id)` as
 /// the access path; a folder's songs use the unique `(source_id, locator)`

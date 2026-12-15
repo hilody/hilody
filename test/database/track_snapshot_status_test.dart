@@ -30,6 +30,27 @@ void main() {
     );
   });
   tearDown(() => db.close());
+  test(
+    'a WebDAV scan preserves explicit exclusion across removal and re-add',
+    () async {
+      final id = await upsertTrackSnapshot(
+        db,
+        db.tracks,
+        built.row,
+        statusPolicy: SnapshotStatusPolicy.scanInScope,
+      );
+      await db.customStatement(
+        "UPDATE tracks SET excluded_at=20,status='hidden'",
+      );
+      final out = await writeBatch(db, source, [
+        SnapshotWrite(built),
+      ], statusPolicy: SnapshotStatusPolicy.scanInScope);
+      expect(out.snapshotIds, [id]);
+      final t = await db.select(db.tracks).getSingle();
+      expect((t.excludedAt, t.status, t.lib), (20, 'present', 0));
+    },
+  );
+
   test('remote identity follows edits and salts a reused address', () async {
     Future<({int? sourceId, String uid})> lookup(String root) =>
         remoteSourceIdentity(db, 'webdav', 'a', root);
