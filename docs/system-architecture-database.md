@@ -19,7 +19,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 
 | Requirement | Tables and rules |
 |---|---|
-| DATA-01 Sources, mounts, excluded folders | `sources`, `source_mounts`, `excluded_folders`; [Sources and secrets](#sources-and-secrets) |
+| DATA-01 Sources, mounts, excluded folders | `sources`, `source_mounts`, `excluded_folders`, `remote_library_folders`, `remote_scan_nodes`; [Sources and secrets](#sources-and-secrets) |
 | DATA-02 Track key and revision | `tracks.locator`, `tracks.revision`; [Locator and mount roots](#locator-and-mount-roots) |
 | DATA-03 One tracks table for every source | `tracks`; [Track status](#track-status) |
 | DATA-04 uid, tombstones, device id | [uid](#uid), [Deletes, tombstones and revive](#deletes-tombstones-and-revive) |
@@ -56,6 +56,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 |---|---|
 | Remote or plugin source | `src:` + hash(kind, account ?? '', root) |
 | Track | `trk:` + hash(source uid, locator) |
+| Remote library folder | `folder:` + hash(source uid, folder key) |
 | Excluded folder | `exc:` + hash(source uid, folder key) |
 | Favorites playlist | `favorites` |
 | Favorites entry | `fav:` + hash(playlist uid, track uid) |
@@ -63,7 +64,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 | Lyrics pin | `pin:` + hash(track uid) |
 
 - Every other row uses a ULID (`newUlid`): local sources, mood, normal and imported playlists and their entries, plays, track merges.
-- A uid is computed once, when the row is created.
+- A uid is computed once, when the row is created. For a remote account, pass the normalized current root to `remoteSourceIdentity` in the insertion transaction. It matches kind, account and current root including tombstones. Editing the root or account preserves the uid. If a different row owns the original hash, add an increasing integer salt to the hash input until the uid is free.
 - uids identify rows; they are not secrets. A uid can confirm that a known path exists, so uids never go to third-party services. No data leaves the device before sync.
 
 ### Deletes, tombstones and revive
@@ -87,7 +88,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 ### Foreign keys
 
 - Every foreign key into `tracks` (public and Pro) is `ON DELETE RESTRICT`. No `CASCADE` and no `SET NULL` into `tracks`.
-- `CASCADE` only runs from a parent to a pure child outside `tracks`: playlist to entries, source to mount, source to excluded folders, AI conversation to messages.
+- `CASCADE` only runs from a parent to a pure child outside `tracks`: playlist to entries, source to mount, source to excluded folders, remote library folders and scan nodes, AI conversation to messages.
 - Owned one-to-one children of a track (`track_details`, `play_stats`, `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects` and `track_translation_prefs`) are `RESTRICT` too. The track GC deletes them before the track. Nothing may reference an owned child: the GC throws when a foreign key points at one.
 - Every `*track_id` column has a foreign key into `tracks` and an index whose first column is that column. A single `INTEGER PRIMARY KEY` counts as that index.
 - Every foreign key column is the first column of an index, or the primary key.
@@ -101,21 +102,21 @@ The full list is in [Foreign key list](#foreign-key-list).
 | `present` | In the library. | Scanner only. |
 | `missing` | File of a scanned source that was not seen in a complete scan of a reachable root. `missing_since` is set. | Scanner, on `present` rows only. |
 | `hidden` | The user took it out of the library: source removed, mount disabled, or folder excluded. One meaning only. | Lifecycle helpers. |
-| `remote` | Row of a reference-only source (`sources.kind = 'plugin'`). In the library only while `in_library = 1` (see [Library membership](#library-membership)). | `upsertTrackSnapshot`, `upsertTrackSnapshots`. |
+| `remote` | Plugin, Subsonic or saved cloud reference. In the library only while `in_library = 1` (see [Library membership](#library-membership)). | `upsertTrackSnapshot`, `upsertTrackSnapshots`. |
 
-- A rescan upsert keeps `hidden`.
+- A local rescan upsert keeps `hidden`.
 - `missing` rows may also be created by a playlist import (`createImportedPlaylist`): an M3U line for a file under a live local music folder with no `tracks` row gets a placeholder (snapshot of its `#EXTINF` title, artist and duration, `missing_since = now`; `hidden` instead when a live exclusion covers it) so the entry keeps its place. The next scan that finds the file upserts the same `(source_id, locator)` row and it returns to `present`; if the file never shows, the row ages out like any `missing` row (GC after `missingGraceMs`, unless a playlist entry still points at it).
-- The scanner and the lifecycle helpers never touch `remote` rows.
-- Hide (`removeSource`, `setMountEnabled(false)`): `present` and `missing` rows become `hidden`, and `scan_cursor` and `last_scan_at` reset, all in one transaction. Excluding a folder hides its rows the same way, through the folder-exclusion helpers (`applyFolderExclusion`, `removeFolderExclusion`), never by hand. Hide-then-unhide paths (`setMountEnabled(true)`, `reviveSource`, `unhideTracks`) leave a row `hidden` while a live exclusion of its source covers it. A new file inserted by `upsertTrackSnapshot` under a live exclusion is inserted `hidden`.
+- Removing WebDAV or Subsonic accounts retains live folder records. Removing a cloud folder, undoing its addition or removing an account turns affected present and missing files into remote references when `in_library = 1`, otherwise hidden files. Existing references survive. A tombstoned account prevents playback until revival. WebDAV revival hides files outside live roots again. Account removal, mount switches and revival clear device scan nodes.
+- Local hide (`removeSource`, `setMountEnabled(false)`): `present` and `missing` rows become `hidden`, and `scan_cursor` and `last_scan_at` reset, all in one transaction. Excluding a folder hides its rows the same way, through the folder-exclusion helpers (`applyFolderExclusion`, `removeFolderExclusion`), never by hand. Hide-then-unhide paths (`setMountEnabled(true)`, `reviveSource`, `unhideTracks`) leave a row `hidden` while a live exclusion of its source covers it. A new file inserted by `upsertTrackSnapshot` under a live exclusion is inserted `hidden`.
 - Folder exclusion has its own helpers (`folder_exclusion.dart`, see Helpers): they hide and unhide by folder range and, unlike `unhideTracks`, never unhide a row that another live exclusion, a disabled mount or a removed source still holds.
 - Unhide (`reviveSource`, `setMountEnabled(true)`, `unhideTracks`; rows covered by a live folder exclusion stay hidden): `hidden` rows become `missing` with `missing_since = now`, and the cursor resets. A full scan then decides: files that are still there return to `present`, and deleted files never come back as ghosts.
 - Helpers live in `track_lifecycle.dart`: `removeSource(db, sourceId, now)`, `setMountEnabled(db, sourceId, enabled, now)`, `reviveSource(db, sourceId, now, {name, account, configJson, credentialRef})`, `unhideTracks(db, sourceId, now, {locatorFrom, locatorTo})`. Each runs in one transaction and notifies `tracks`, `sources` and `source_mounts` by table name. `locatorFrom` and `locatorTo` (both or neither) mean `locator >= from AND locator < to`; the scanner computes a folder's range bounds. `setMountEnabled(true)` and `unhideTracks` throw `StateError` for a removed source: only `reviveSource` brings one back.
-- Reviving a source forces a full scan.
+- Reviving a scanned source forces a full scan. Subsonic has no file scanner.
 - An unreachable root leaves its rows untouched.
 
 ### Track snapshot upsert
 
-- `upsertTrackSnapshot` derives the status from the source kind. Callers never pass a status. `plugin` gives `remote`, on insert and on conflict.
+- Both snapshot APIs take a separate `statusPolicy`. `scanInScope` writes present, `remoteRef` inserts remote and preserves the status on conflict, and `promoteHidden(target)` inserts the target and changes only hidden or missing conflicts. The following rules describe the default `derived` policy. `plugin` gives `remote`, on insert and on conflict.
 - Otherwise a new row is inserted `present`, or `hidden` when a live folder exclusion of its source covers it. On conflict on `(source_id, locator)`, the status is `hidden` if the row is `hidden`, else `present`.
 - On conflict, `missing_since` is set to `NULL` unless the row is `hidden`.
 - It writes snapshot and scan columns only. `uid`, `added_at` and the user columns are never touched.
@@ -169,11 +170,11 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 
 ### Library reads and search
 
-- Library views read `lib = 1` only (see [Library membership](#library-membership)): present local files that are not excluded or duplicate-hidden, and online songs the user put in the Library. The SQL form is `visibleTrackWhere(alias)`, the typed form is `isVisibleTrack(tracks)`. Both must agree (a test checks it). `localFileWhere(alias)` is `lib = 1 AND status = 'present'` for reads that only make sense for files on disk (the folder tree, a folder's songs, the folders of a scope). The folder tree uses `tracks_status (status, source_id)`; a folder's songs use the unique `(source_id, locator)` index; `presentFileWhere(alias, useIndex: false)` is the `+status` form.
-- `visibleTrackWhere(alias, useIndex: false)` writes the term as `+lib = 1`, so SQLite cannot choose the `tracks_visible` index for it (a hand-written `+alias.lib = 1` elsewhere hides the partial index from that query too). Use it when another condition is far more selective, as in the owner-filtered album queries (an album key list): the app never runs `ANALYZE`, and without statistics SQLite would walk every visible track instead of looking the albums up. The rows returned are the same as the default form (a test checks it). The artist, genre and composer song scopes use it too (`visibleScopeWhere` in `library/data/browse/scope_sql.dart`, so song ids, the song list, counts, totals, folders, and the album and artist lists of those scopes): their condition is `t.id IN (SELECT track_id FROM <child table> WHERE <key> = ?)`, and without statistics SQLite read every visible track by status (24-27 ms at 100k tracks) instead of driving from the child-table primary key (0.8-2 ms). The folders of such a scope add `+t.status = 'present'` (local files only) with the same hint; folders of the whole library add `t.status = 'present'` and keep `tracks_status`. `test/library/browse/scope_child_key_plan_test.dart` freezes those plans on the production builders. Default is `true`; leave it unless a plan test shows another index wins wrongly.
+- Library views read `lib = 1` only (see [Library membership](#library-membership)): present local or cloud files that are not excluded or duplicate-hidden, and online songs the user put in the Library. The SQL form is `visibleTrackWhere(alias)`, the typed form is `isVisibleTrack(tracks)`. Both must agree (a test checks it). `localFileWhere(alias)` is `lib = 1 AND status = 'present'` for reads that require a file. The folder tree, folder songs and scope folders also require `rel_path <> ''`. The folder tree uses `tracks_status (status, source_id)`; a folder's songs use the unique `(source_id, locator)` index; `presentFileWhere(alias, useIndex: false)` is the `+status` form.
+- `visibleTrackWhere(alias, useIndex: false)` writes the term as `+lib = 1`, so SQLite cannot choose the `tracks_visible` index for it (a hand-written `+alias.lib = 1` elsewhere hides the partial index from that query too). Use it when another condition is far more selective, as in the owner-filtered album queries (an album key list): the app never runs `ANALYZE`, and without statistics SQLite would walk every visible track instead of looking the albums up. The rows returned are the same as the default form (a test checks it). The artist, genre and composer song scopes use it too (`visibleScopeWhere` in `library/data/browse/scope_sql.dart`, so song ids, the song list, counts, totals, folders, and the album and artist lists of those scopes): their condition is `t.id IN (SELECT track_id FROM <child table> WHERE <key> = ?)`, and without statistics SQLite read every visible track by status (24-27 ms at 100k tracks) instead of driving from the child-table primary key (0.8-2 ms). The folders of such a scope add `+t.status = 'present'` (files with a display path) with the same hint; folders of the whole library add `t.status = 'present'` and keep `tracks_status`. `test/library/browse/scope_child_key_plan_test.dart` freezes those plans on the production builders. Default is `true`; leave it unless a plan test shows another index wins wrongly.
 - **Whole-library lists start from the songs.** The Albums list, the album count, the Artists and the Composers list read the visible songs in table order and sort (`INDEXED BY tracks_visible`, or a `CROSS JOIN` from `tracks`). Left alone, SQLite walks the key index and looks every song up in between. That is quick when the songs of an album or artist lie next to each other, but in a library that grew over the years they do not, and each song is another page that misses the 2 MB page cache: at 100k songs with scattered albums the Albums list makes 108 000 page reads instead of 10 000 and is 15 % slower than from the songs; the Artists list makes 84 000 instead of 29 000 and was 15 % slower on a phone. Album artists stay in key order, which saves the sort and was measured faster than before on both kinds of library. `album_artist_plan_test.dart` and `library_inventory_plan_test.dart` freeze these plans. Measure a change here on scattered songs too, not only on a freshly scanned library.
 - Whole-library reads that must not walk a key index: the song list by date added orders by `+t.added_at` (`songOrderTerm`, shared by ids, sections and type-ahead) and the language counts group by `+t.language`, so SQLite reads the visible rows once through `tracks_visible` and sorts, instead of walking `tracks_added_at` / `tracks_language` and reading every wide row in key order (about 1.4x slower at 100k). `tracks_visible` stays on `(id)`: adding `status` to it made the Genres probe 4-5x slower. `test/library/browse/library_inventory_plan_test.dart` freezes these plans.
-- Duplicate hiding: `applyDuplicateHiding(db, enabled:, rules:)` (`track_duplicates.dart`, not exported by `database.dart`; import the file) runs in one transaction. When enabled it sets `dup_hidden = 1` on every present row ranked below the first of its `name_key` (written with the row by the scanner; rows with a NULL key never merge); when disabled it shows every hidden row again. Only rows whose value changes are written, and `tracks` streams are notified only when at least one row changed. Ranking: lossless first (`codec`, or the extension of `rel_path` when the codec is NULL), higher `bitrate` (NULL last), music folder listed first (`source_mounts.root`, then source id, as the scan lists folders), lower `id`. Only `present` rows take part. Nothing is deleted or marked missing. The lossless sets come from the library layer because `database` cannot import it. Favorites follows the rule (user decision): its list, count, duration and auto cover (`loadDetail`, `summarySql` in `playlist_reads.dart`) skip rows with `dup_hidden = 1`, so a favourited hidden copy leaves Favorites while the switch is on and returns when it is off; the shown copy is listed only if it is itself favourited. The heart state (`FavoritesRepository.watchIds`), writes and regular playlists are unchanged and still include hidden copies.
+- Duplicate hiding: `applyDuplicateHiding(db, enabled:, rules:)` (`track_duplicates.dart`, not exported by `database.dart`; import the file) runs in one transaction. When enabled it sets `dup_hidden = 1` on every present row ranked below the first of its `name_key` (written with the row by the scanner; rows with a NULL key never merge); when disabled it shows every hidden row again. Only rows whose value changes are written, and `tracks` streams are notified only when at least one row changed. Ranking: lossless first (`codec`, or the extension of `rel_path` when the codec is NULL), higher `bitrate` (NULL last), music folder listed first (mounted roots first, then `source_mounts.root`, then source id, as the scan lists folders), lower `id`. Only `present` rows take part. Nothing is deleted or marked missing. The lossless sets come from the library layer because `database` cannot import it. Favorites follows the rule (user decision): its list, count, duration and auto cover (`loadDetail`, `summarySql` in `playlist_reads.dart`) skip rows with `dup_hidden = 1`, so a favourited hidden copy leaves Favorites while the switch is on and returns when it is off; the shown copy is listed only if it is itself favourited. The heart state (`FavoritesRepository.watchIds`), writes and regular playlists are unchanged and still include hidden copies.
 - History, playlists and Pro views show any referenced row through its snapshot. Whether it can be played comes from the playback resolver, not from `status`.
 - Search: the MATCH input goes only through `ftsPrefixQuery(input)`. It splits on whitespace, wraps each token in double quotes (inner `"` doubled) and appends `*`. Example: `ab "cd` becomes `"ab"* """cd"*`. Empty input means no MATCH clause.
 
@@ -183,25 +184,25 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 - Locators are never Unicode-normalized. NFC and NFD names are different locators.
 - A name that does not decode as UTF-8 is skipped (no row is written); the scan counts and logs it.
 - CUE track: `'<cue path>#NN'` (two-digit track number).
-- Id-based remotes (Google Drive, OneDrive, Subsonic): the locator is the provider file id. `rel_path` holds the display path. The scanner applies folder exclusions while listing.
+- Id-based remotes (Google Drive, OneDrive, Subsonic): the locator is the provider file id. `rel_path` holds the display path if available. Subsonic uses `''` and has no folder tree.
 - Path-based folder filter: `folderLocatorRange` (`database/folder_range.dart`) returns `[key/, key0)` (`locator >= key || '/' AND locator < key || '0'`), and null for the root (every row). The exclusion and unhide helpers use it. Folder keys come from the same listing API.
 - Mount roots are canonicalized (real path, no trailing `/`) by the caller before they are saved (the database only enforces the unique `source_mounts_root`). One mount per chosen folder. An SD card volume root is just a path.
 
 ### Sources and secrets
 
 - `sources.root` never contains URL userinfo (`user:pass@`) or a query string. Such a root is rejected (`sourceUidForRemote`).
-- Secrets go only through `credential_ref`, a key into the platform secret store. No secret is written to any other column.
-- `config_json` holds non-secret options only. Allowed keys per kind:
+- WebDAV and Subsonic store all account secrets together under the single top-level `config_json.auth` key. Their `credential_ref` stays NULL. Non-cloud platform secret-store references use `credential_ref`.
+- PRO-05 requires sync to strip `auth` from `sources` or use end-to-end encryption. Pull sources before allowing manual account setup on a second device so edited identities and salts are reused.
 
 | Kind | Allowed `config_json` keys |
 |---|---|
 | `local` | none (`{}`) |
-| `webdav` | `path_style` |
-| `subsonic` | `api_version` |
+| `webdav` | `path_style`, `auth` |
+| `subsonic` | `api_version`, `auth` |
 | `plugin` | none (`{}`) |
 | `s3`, `gdrive`, `onedrive`, `dropbox`, `jellyfin` | none defined in v1 (`{}`). The module that adds the kind lists its keys here before first release. |
 
-- Removing a source or disabling a mount resets `scan_cursor` and `last_scan_at`. Reviving a source rewrites `name`, `account`, `config_json` and `credential_ref`, and forces a full scan.
+- Removing a source or disabling a mount resets `scan_cursor` and `last_scan_at`. Revival rewrites `name`, `account`, `config_json` and `credential_ref`. Scanned sources require a full pass.
 - Re-adding a local folder whose canonical root already has a mount revives that source instead of creating a new one.
 
 ### Play history
@@ -237,6 +238,8 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 | Child column | Parent | On delete | Group |
 |---|---|---|---|
 | `source_mounts.source_id` | `sources.id` | CASCADE | sources (coded) |
+| `remote_scan_nodes.source_id` | `sources.id` | CASCADE | device scan state |
+| `remote_library_folders.source_id` | `sources.id` | CASCADE | synced folder selection |
 | `excluded_folders.source_id` | `sources.id` | CASCADE | sources (coded) |
 | `tracks.source_id` | `sources.id` | RESTRICT | tracks (coded) |
 | `track_details.track_id` | `tracks.id` | RESTRICT | tracks (coded) |
@@ -269,7 +272,7 @@ Each group lists its file, owner and sync class. Sync classes: **synced** (trave
 
 ### sources: Coded in schema v1 foundation
 
-Owner: library. File: `tables/library_source_tables.dart`. Sync: `sources` and `excluded_folders` synced; `source_mounts` per device.
+Owner: library. File: `tables/library_source_tables.dart`. Sync: `sources`, `excluded_folders` and `remote_library_folders` synced. `source_mounts` and `remote_scan_nodes` per device.
 
 #### sources
 
@@ -281,7 +284,7 @@ Owner: library. File: `tables/library_source_tables.dart`. Sync: `sources` and `
 | `name` | TEXT | NOT NULL | | |
 | `account` | TEXT | NULL | | Account identity, remote sources only. |
 | `root` | TEXT | NULL | | Remote base URL, bucket or prefix, drive root, or plugin `install_id`. NULL for local. |
-| `config_json` | TEXT | NOT NULL | `'{}'` | Non-secret options, see [Sources and secrets](#sources-and-secrets). |
+| `config_json` | TEXT | NOT NULL | `'{}'` | Options and cloud auth, see [Sources and secrets](#sources-and-secrets). |
 | `credential_ref` | TEXT | NULL | | Key in the platform secret store. |
 | `added_at` | INTEGER | NOT NULL | | |
 | `updated_at` | INTEGER | NOT NULL | | |
@@ -301,6 +304,16 @@ No UNIQUE besides `uid`.
 | `added_at` | INTEGER | NOT NULL | | |
 
 Index `source_mounts_root`: UNIQUE `(root) WHERE root IS NOT NULL`. Plugin sources never get a mount. Removing a local source tombstones the source and sets its mount `enabled = 0`. The mount row stays, so the same root revives the source.
+
+#### remote_scan_nodes
+
+WebDAV listing cache per device. Primary key `(source_id INTEGER, node_key TEXT)` identifies a directory by relative path. Nullable fields are `revision TEXT`, `mtime_ms INTEGER` and `listed_gen INTEGER`. The source FK cascades. Drift creates both remote tables in schema v1 and the development schema guard compares them on open.
+
+#### remote_library_folders
+
+Syncable like `excluded_folders`. Columns are autoincrement `id`, unique `uid TEXT`, cascading `source_id INTEGER`, `folder_key TEXT`, `display_path TEXT`, integer `added_at`, `updated_at` and nullable `deleted_at`. Index `remote_folder_key` covers (source_id, folder_key). An empty key selects the account. WebDAV uses the relative path for both key and display path.
+
+Live folders never nest. Adding a parent absorbs children and returns an undo receipt. Undo revives those children. Add revives hidden tracks as missing until scan. Folder changes clear affected scan nodes and preserve the source cursor. `libraryFolderTracks` centralizes the locator range for path-based providers.
 
 #### excluded_folders
 
@@ -332,11 +345,13 @@ Owner: library. File: `tables/library_track_tables.dart`, with `tables/library_t
 
 UNIQUE `(source_id, locator)`: the scanner's natural key, and the conflict target of the snapshot upsert.
 
+Track uid uses the original locator. `relocateTrack` updates locator, display path and lyrics sidecar while preserving id and uid. An occupied target returns the other id without writing. `rebaseSourcePaths` rewrites all statuses and sidecars relative to a related root, including `../` paths. It stages locators under a leading slash in one transaction to avoid intermediate unique conflicts. It tombstones old folder identities, activates new ones, requires confirmed drops outside the root and clears all scan nodes.
+
 #### tracks: snapshot (written by the scanner and the snapshot upsert)
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `rel_path` | TEXT | NOT NULL | | Display path. |
+| `rel_path` | TEXT | NOT NULL | | Display path. Empty for pathless items including Subsonic. |
 | `revision` | TEXT | NULL | | Changes when the file changes. |
 | `mtime_ms` | INTEGER | NULL | | |
 | `size_bytes` | INTEGER | NULL | | |
@@ -892,7 +907,7 @@ Dart API of the coded groups. `lib/src/database/database.dart` is the barrel; th
 |---|---|
 | Constants | `TrackStatus`, `SourceKind`, `PlaylistKind` (`favorites`, `mood`), `SavedItemKind`, `favoritesPlaylistUid`, `missingGraceMs`, `hiddenGraceMs`, `remoteGraceMs`, `trackOwnedChildTables`, and the column sets `trackIdentityColumns`, `trackSnapshotColumns`, `trackScanColumns`, `trackUserColumns`, `trackLifecycleColumns` |
 | connection | `configureConnection(CommonDatabase)`, `AppDatabase.file(File)`, `AppDatabase.openedConnection()`, `AppDatabase.sharedConnection` |
-| uids | `sourceUidForRemote(kind, account, root)` (rejects userinfo and query), `trackUid(sourceUid, locator)`, `excludedFolderUid(sourceUid, folderKey)`, `favoriteEntryUid(playlistUid, trackUid)`, `savedItemUid(sourceUid, kind, remoteId)` |
+| uids | `sourceUidForRemote(kind, account, root)` (rejects userinfo and query), `remoteSourceIdentity(db, kind, account, root)`, `libraryFolderUid(sourceUid, folderKey)`, `trackUid(sourceUid, locator)`, `excludedFolderUid(sourceUid, folderKey)`, `favoriteEntryUid(playlistUid, trackUid)`, `savedItemUid(sourceUid, kind, remoteId)` |
 | ids and order (pure, `lib/src/foundation/`) | `stableHashHex(parts, length)`, `stableUid(prefix, parts)`, `newUlid({nowMs, random})`, `isUlid`, `generateKeyBetween(a, b)`, `generateNKeysBetween(a, b, n)` |
 | writes | `upsertTrackSnapshot(db, tracks, companion)`, `upsertTrackSnapshots(db, tracks, companions)` (batched twin, import `track_snapshot_batch.dart` directly, not in the barrel: one source, multi-row statements under 999 variables, same rules, ids in input order), `insertOrRevive(db, table, row, now:, reviveColumns:)` |
 | folders | `folderLocatorRange(folderKey)`, `applyFolderExclusion(db, {sourceId, folderKey, displayPath, now})`, `removeFolderExclusion(db, {sourceId, folderKey, now})`, `excludedFolderKeys(db, sourceId)` |

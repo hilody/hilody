@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../media/domain/play_context.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
-import '../../domain/music_folder.dart';
+import '../../domain/browse/folder_tree.dart';
 import '../browse/play_actions.dart';
 
 /// Play context of a folder, shared by the folder page's Play, the folder
@@ -23,7 +23,7 @@ SongScope folderPlayScope(int sourceId, String key, {bool flat = false}) =>
 Future<void> playFolder(
   WidgetRef ref,
   BuildContext context, {
-  required MusicFolder folder,
+  required FolderRootSource folder,
   required String key,
   required String name,
   bool flat = false,

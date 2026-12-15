@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/library/ui/folders/folder_locations.dart';
+import 'package:kanaru/src/library/domain/browse/folder_tree.dart';
 import 'package:kanaru/src/library/ui/menus/folder_menu.dart';
 import 'package:kanaru/src/library/ui/menus/menu_model.dart';
 import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
@@ -18,7 +19,7 @@ MenuSpec _menu({
   int durationMs = 5400000,
 }) => buildFolderMenu(
   FolderMenuData(
-    folder: musicFolder,
+    folder: LocalFolderRoot(musicFolder),
     key: key,
     name: key.isEmpty ? 'Music' : key.split('/').last,
     ids: trackIds(flat ? direct : 8),

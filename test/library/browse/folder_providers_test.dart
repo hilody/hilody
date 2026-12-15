@@ -191,7 +191,7 @@ void main() {
         ),
       ]);
       await pumpEventQueue();
-      int loads() => counter.loads('SELECT t.source_id, t.locator');
+      int loads() => counter.loads('SELECT t.source_id, t.rel_path');
       final before = loads();
       await add('a/2.flac');
       await afterLoad(loads, after: before);

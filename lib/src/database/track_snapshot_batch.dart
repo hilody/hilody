@@ -29,13 +29,14 @@ const _firstWins = {'uid', 'source_id', 'locator', 'added_at'};
 ///
 /// A repeated locator is merged before writing, as the sequential loop would
 /// leave the row, and every position gets its id. Ids of new rows follow
-/// statement order (rows grouped by the columns they carry), not input
-/// order; no reader orders `remote` rows by `tracks.id`.
+/// statement order for both local and remote scans. Grouping by column set
+/// can assign ids in a different order from the input rows.
 Future<List<int>> upsertTrackSnapshots(
   DatabaseConnectionUser db,
   $TracksTable tracks,
-  List<TracksCompanion> rows,
-) async {
+  List<TracksCompanion> rows, {
+  SnapshotStatusPolicy statusPolicy = SnapshotStatusPolicy.derived,
+}) async {
   if (rows.isEmpty) return const [];
   final merged = <String, Map<String, Variable>>{};
   final locators = <String>[];
@@ -81,9 +82,10 @@ Future<List<int>> upsertTrackSnapshots(
       throw ArgumentError.value(sourceId, 'source_id', 'unknown source');
     }
     final plugin = kind == SourceKind.plugin;
+    final probe = !plugin && statusPolicy == SnapshotStatusPolicy.derived;
     for (final group in groups.values) {
       final names = group.first.keys.toList()..sort();
-      final perRow = names.length + (plugin ? 0 : 3);
+      final perRow = names.length + (probe ? 3 : 0);
       final maxRows = snapshotBatchMaxVariables ~/ perRow;
       // Equal chunk sizes, so the SQL text repeats from call to call.
       final chunks = (group.length + maxRows - 1) ~/ maxRows;
@@ -94,11 +96,11 @@ Future<List<int>> upsertTrackSnapshots(
           from + size > group.length ? group.length : from + size,
         );
         final result = await db.customWriteReturning(
-          _batchSql(names, chunk.length, plugin),
+          _batchSql(names, chunk.length, plugin, statusPolicy),
           variables: [
             for (final cols in chunk) ...[
               for (final n in names) cols[n]!,
-              if (!plugin) ...[
+              if (probe) ...[
                 cols['source_id']!,
                 cols['locator']!,
                 cols['locator']!,
@@ -126,19 +128,28 @@ Future<List<int>> upsertTrackSnapshots(
 /// One `INSERT … VALUES (…), … ON CONFLICT … RETURNING id, locator` of
 /// [count] rows with the columns [names]; the same status rules as
 /// [upsertTrackSnapshot] once the source kind is known.
-String _batchSql(List<String> names, int count, bool plugin) {
+String _batchSql(
+  List<String> names,
+  int count,
+  bool plugin,
+  SnapshotStatusPolicy policy,
+) {
   const stays = "tracks.status = '${TrackStatus.hidden}'";
   final marks = List.filled(names.length, '?').join(', ');
-  final status = plugin
-      ? "'${TrackStatus.remote}'"
-      : "CASE WHEN ${liveExclusionCovers('?', '?')} "
-            "THEN '${TrackStatus.hidden}' ELSE '${TrackStatus.present}' END";
+  final status =
+      policy.insertSql ??
+      (plugin
+          ? "'${TrackStatus.remote}'"
+          : "CASE WHEN ${liveExclusionCovers('?', '?')} "
+                "THEN '${TrackStatus.hidden}' ELSE '${TrackStatus.present}' END");
   final updates = [
     for (final n in names)
       if (trackSnapshotColumns.contains(n) || trackScanColumns.contains(n))
         '$n = excluded.$n',
     'updated_at = excluded.updated_at',
-    if (plugin) ...[
+    if (policy.conflictSql case final assignments?)
+      ...assignments
+    else if (plugin) ...[
       "status = '${TrackStatus.remote}'",
       'missing_since = NULL',
     ] else ...[

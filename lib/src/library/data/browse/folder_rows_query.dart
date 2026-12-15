@@ -5,8 +5,44 @@ import '../../domain/browse/folder_tree.dart';
 
 const _chunk = 500;
 
+Future<List<CloudFolderRoot>> cloudFolderRoots(AppDatabase db) async {
+  final roots = await db
+      .customSelect(
+        """
+ SELECT s.id,s.uid,s.kind,s.name,f.folder_key,f.display_path
+ FROM remote_library_folders f JOIN sources s ON s.id=f.source_id
+ WHERE s.kind='webdav' AND s.deleted_at IS NULL AND f.deleted_at IS NULL
+ """,
+        readsFrom: {db.sources, db.remoteLibraryFolders},
+      )
+      .map(
+        (r) => CloudFolderRoot(
+          sourceId: r.read<int>('id'),
+          sourceUid: r.read<String>('uid'),
+          kind: r.read<String>('kind'),
+          accountName: r.read<String>('name'),
+          folderKey: r.read<String>('folder_key'),
+          displayPath: r.read<String>('display_path'),
+        ),
+      )
+      .get();
+  roots.sort((a, b) {
+    final account = a.accountName.compareTo(b.accountName);
+    if (account != 0) {
+      return account;
+    }
+    final name = a.folderName.compareTo(b.folderName);
+    if (name != 0) {
+      return name;
+    }
+    final source = a.sourceId.compareTo(b.sourceId);
+    return source != 0 ? source : a.folderKey.compareTo(b.folderKey);
+  });
+  return roots;
+}
+
 /// The visible files of [sourceIds] as tree input. Excluded folders are
-/// absent because their tracks are hidden. Local files only: the `status`
+/// absent because their tracks are hidden. Path-based files only: the `status`
 /// term keeps `tracks_status (status, source_id)` as the access path.
 Future<List<FolderRow>> folderRows(AppDatabase db, List<int> sourceIds) async {
   final out = <FolderRow>[];
@@ -17,8 +53,9 @@ Future<List<FolderRow>> folderRows(AppDatabase db, List<int> sourceIds) async {
     );
     final rows = await db
         .customSelect(
-          'SELECT t.source_id, t.locator, t.cover_key FROM tracks t '
+          'SELECT t.source_id, t.rel_path, t.cover_key FROM tracks t '
           'WHERE ${localFileWhere('t')} '
+          "AND t.rel_path <> '' "
           'AND t.source_id IN (${List.filled(ids.length, '?').join(',')})',
           variables: [for (final id in ids) Variable.withInt(id)],
           readsFrom: {db.tracks},
@@ -27,7 +64,7 @@ Future<List<FolderRow>> folderRows(AppDatabase db, List<int> sourceIds) async {
     for (final r in rows) {
       out.add((
         sourceId: r.read<int>('source_id'),
-        locator: r.read<String>('locator'),
+        locator: r.read<String>('rel_path'),
         coverKey: r.readNullable<String>('cover_key'),
       ));
     }

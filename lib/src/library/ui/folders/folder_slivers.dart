@@ -79,7 +79,7 @@ Widget levelFoldersSliver(
         onPlay: () => playFolder(
           ref,
           context,
-          folder: place.root.folder,
+          folder: place.root.source,
           key: target.key,
           // The folder's own name, as its page's Play sends (a merged chain
           // shows "A › B" but plays as B).
@@ -87,7 +87,7 @@ Widget levelFoldersSliver(
         ),
         onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
           context,
-          folder: place.root.folder,
+          folder: place.root.source,
           key: target.key,
           name: row.label,
           subfolders: target.subfolders,
@@ -120,26 +120,32 @@ Widget rootsSliver(
       final root = roots[i];
       return FolderTile(
         title: root.node.name,
-        dimLine: folderLocationLabel(l10n, root.folder, mobile: mobile),
+        dimLine: root.folder == null
+            ? root.source.accountName
+            : folderLocationLabel(l10n, root.folder!, mobile: mobile),
         countLine: folderCounts(l10n, root.node),
-        leading: RootIcon(volume: root.folder.volume),
+        leading: root.folder == null
+            ? const Icon(KIcons.folders)
+            : RootIcon(volume: root.folder!.volume),
         onPlay: () => playFolder(
           ref,
           context,
-          folder: root.folder,
-          key: '',
+          folder: root.source,
+          key: root.node.key,
           name: root.node.name,
         ),
         playEnabled: root.node.deepSongs > 0,
         onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
           context,
-          folder: root.folder,
-          key: '',
+          folder: root.source,
+          key: root.node.key,
           name: root.node.name,
           subfolders: root.node.subfolders,
           viaKeyboard: viaKeyboard,
         ),
-        onTap: () => open(FolderLocation(sourceUid: root.folder.sourceUid)),
+        onTap: () => open(
+          FolderLocation(sourceUid: root.source.sourceUid, key: root.node.key),
+        ),
       );
     },
   );
@@ -171,14 +177,14 @@ Widget flatFoldersSliver(
         onPlay: () => playFolder(
           ref,
           context,
-          folder: folder.root.folder,
+          folder: folder.root.source,
           key: folder.node.key,
           name: folder.node.key.isEmpty ? folder.root.node.name : folder.name,
           flat: true,
         ),
         onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
           context,
-          folder: folder.root.folder,
+          folder: folder.root.source,
           key: folder.node.key,
           name: folder.node.key.isEmpty ? folder.root.node.name : folder.name,
           subfolders: 0,
@@ -187,7 +193,7 @@ Widget flatFoldersSliver(
         ),
         onTap: () => open(
           FolderLocation(
-            sourceUid: folder.root.folder.sourceUid,
+            sourceUid: folder.root.source.sourceUid,
             key: folder.node.key,
             flat: true,
           ),

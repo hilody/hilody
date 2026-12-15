@@ -1,12 +1,14 @@
 import 'package:drift/drift.dart';
 
 import 'exclusion_sql.dart';
+import 'remote_library_folders.dart';
 import 'tables.dart';
 
 /// Streams over these tables re-emit after every lifecycle change.
 final _touched = {
   const TableUpdate('tracks'),
   const TableUpdate('sources'),
+  const TableUpdate('remote_scan_nodes'),
   const TableUpdate('source_mounts'),
 };
 
@@ -29,12 +31,28 @@ Future<void> _hideTracks(
   [now, sourceId],
 );
 
-Future<void> _setMount(DatabaseConnectionUser db, int sourceId, bool enabled) =>
-    db.customStatement(
-      'UPDATE source_mounts SET enabled = ?, scan_cursor = NULL, '
-      'last_scan_at = NULL WHERE source_id = ?',
-      [enabled ? 1 : 0, sourceId],
-    );
+Future<void> _setMount(
+  DatabaseConnectionUser db,
+  int sourceId,
+  bool enabled,
+) async {
+  await db.customStatement('DELETE FROM remote_scan_nodes WHERE source_id=?', [
+    sourceId,
+  ]);
+  await db.customStatement(
+    'UPDATE source_mounts SET enabled = ?, scan_cursor = NULL, '
+    'last_scan_at = NULL WHERE source_id = ?',
+    [enabled ? 1 : 0, sourceId],
+  );
+}
+
+Future<String?> _kind(DatabaseConnectionUser db, int sourceId) => db
+    .customSelect(
+      'SELECT kind FROM sources WHERE id=?',
+      variables: [Variable(sourceId)],
+    )
+    .map((r) => r.read<String>('kind'))
+    .getSingleOrNull();
 
 Future<void> _requireLive(DatabaseConnectionUser db, int sourceId) async {
   final rows = await db
@@ -77,7 +95,7 @@ Future<void> _unhide(
 }
 
 /// Removes a source: tombstones it, disables its mount (cursor reset) and
-/// hides its `present` and `missing` tracks. `remote` rows are untouched.
+/// hides its files, keeping saved cloud songs as references. `remote` rows are untouched.
 Future<void> removeSource(DatabaseConnectionUser db, int sourceId, int now) =>
     _atomically(db, () async {
       await db.customStatement(
@@ -85,7 +103,12 @@ Future<void> removeSource(DatabaseConnectionUser db, int sourceId, int now) =>
         [now, now, sourceId],
       );
       await _setMount(db, sourceId, false);
-      await _hideTracks(db, sourceId, now);
+      final kind = await _kind(db, sourceId);
+      if (kind == SourceKind.webdav || kind == SourceKind.subsonic) {
+        await retireCloudTracks(db, sourceId, '', now);
+      } else {
+        await _hideTracks(db, sourceId, now);
+      }
     });
 
 /// Enables or disables the mount of a live source. Disabling hides its
@@ -127,6 +150,9 @@ Future<void> reviveSource(
   );
   await _setMount(db, sourceId, true);
   await _unhide(db, sourceId, now, null, null);
+  if (await _kind(db, sourceId) == SourceKind.webdav) {
+    await rehideOutsideLibraryFolders(db, sourceId, now);
+  }
 });
 
 /// Turns `hidden` tracks of [sourceId] into `missing` with

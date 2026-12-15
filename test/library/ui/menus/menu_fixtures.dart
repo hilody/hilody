@@ -75,14 +75,14 @@ TrackLinks trackLinks({
   List<String> artists = const ['Miles'],
   List<String> albumArtists = const [],
   String? album = 'Blue',
-  String folder = 'Blue',
+  String? folder = 'Blue',
   String? sourceName,
 }) => TrackLinks(
   albumKey: album == null ? null : albumKeyOf(album, 'Miles'),
   albumTitle: album,
   artists: [for (final a in artists) artistRef(a)],
   albumArtists: [for (final a in albumArtists) artistRef(a)],
-  folder: folderRef(folder, songs: 5),
+  folder: folder == null ? null : folderRef(folder, songs: 5),
   filePath: '/home/u/Music/Blue/1.flac',
   sourceName: sourceName,
 );

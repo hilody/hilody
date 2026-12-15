@@ -57,10 +57,10 @@ void main() {
       expect(l.artists.map((a) => a.name), ['Zed', 'Abe']);
       expect(l.artists.first.key, ArtistKey('zed'));
       expect(l.albumArtists, isEmpty);
-      expect(l.folder.folderKey, 'Lossless/Hi-Res');
-      expect(l.folder.name, 'Hi-Res');
-      expect(l.folder.songCount, 2);
-      expect(l.folder.sourceId, src);
+      expect(l.folder!.folderKey, 'Lossless/Hi-Res');
+      expect(l.folder!.name, 'Hi-Res');
+      expect(l.folder!.songCount, 2);
+      expect(l.folder!.sourceId, src);
     });
 
     test('album artist shows only when no track artist is it', () async {
@@ -108,8 +108,8 @@ void main() {
       final l = (await trackLinks(db, TrackId(id)))!;
       expect(l.albumKey, isNull);
       expect(l.albumTitle, isNull);
-      expect(l.folder.folderKey, '');
-      expect(l.folder.name, 'My Music');
+      expect(l.folder!.folderKey, '');
+      expect(l.folder!.name, 'My Music');
     });
 
     test('gone or hidden track gives null', () async {

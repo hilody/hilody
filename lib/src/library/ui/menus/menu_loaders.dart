@@ -18,6 +18,7 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/music_folder.dart';
+import '../../domain/browse/folder_tree.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/favorites_providers.dart';
@@ -303,7 +304,7 @@ Future<MenuSpec> languageMenuSpec(
 Future<MenuSpec> folderMenuSpec(
   ProviderContainer container,
   MenuEnv env, {
-  required MusicFolder folder,
+  required FolderRootSource folder,
   required String key,
   required String name,
   required int subfolders,

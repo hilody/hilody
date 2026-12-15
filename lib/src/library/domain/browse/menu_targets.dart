@@ -73,7 +73,7 @@ class TrackLinks {
 
   /// Album artists that are not among [artists]; empty when all are.
   final List<ArtistRef> albumArtists;
-  final FolderRef folder;
+  final FolderRef? folder;
 
   /// Absolute path of the file (no CUE `#n`); null for a source without a
   /// local root. "Show in file manager" on the song's own folder page.

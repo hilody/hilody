@@ -42,6 +42,8 @@ void configureConnection(CommonDatabase db) {
     Sources,
     SourceMounts,
     ExcludedFolders,
+    RemoteScanNodes,
+    RemoteLibraryFolders,
     Tracks,
     TrackDetails,
     TrackArtists,

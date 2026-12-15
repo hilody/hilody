@@ -28,7 +28,7 @@ String _marks(int n) => List.filled(n, '?').join(', ');
 /// Recomputes which present tracks are hidden as duplicates, in one
 /// transaction. When [enabled], hides all but one present copy per `name_key`
 /// (written with the row by the scanner): lossless first, then higher
-/// bitrate (unknown last), then the music folder listed first (`m.root`, then
+/// bitrate (unknown last), then the mounted folders first (`m.root`, then
 /// source id, as the scan lists them), then the lower track id. Rows with no
 /// key never merge. When disabled, every hidden row is shown again.
 ///
@@ -58,7 +58,7 @@ Future<void> applyDuplicateHiding(
         'ORDER BY '
         'CASE WHEN t.codec IS NOT NULL THEN lower(t.codec) IN (${_marks(codecs.length)}) '
         'ELSE $_extension IN (${_marks(extensions.length)}) END DESC, '
-        't.bitrate DESC NULLS LAST, m.root, t.source_id, t.id) AS rn '
+        't.bitrate DESC NULLS LAST, m.root IS NULL, m.root, t.source_id, t.id) AS rn '
         'FROM tracks t LEFT JOIN source_mounts m ON m.source_id = t.source_id '
         "WHERE t.status = '${TrackStatus.present}' AND t.name_key IN ("
         // Only keys held by two or more present rows need ranking; the

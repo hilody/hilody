@@ -915,8 +915,8 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   `folderLocatorRange`; `direct` = no further `/`, so `Live` never matches
   `Live Albums`). `addScope` in `scope_sql.dart` turns a scope into `WHERE`
   clauses on `tracks t`; every value is a bound variable. A folder scope, the
-  folder tree input (`folderRows`) and the folders of a scope read local files
-  only (`localFileWhere`: `lib = 1 AND status = 'present'`); the folder tree
+  folder tree input (`folderRows`) and the folders of a scope read local and WebDAV files
+  with `rel_path <> ''`, `lib = 1` and `status = 'present'`; the folder tree
   uses `tracks_status`, a folder's songs the `(source_id, locator)` index. `scopeTables(db,
   scope)` names the child table a scope reads (`track_artists`, `track_genres`,
   `track_composers`, `track_album_artists`): every scoped query lists it in `readsFrom` and its
@@ -1125,10 +1125,15 @@ album, artist, genre, language and playlist pages are covered too (below).
 `lib/src/library/state/browse/folder_providers.dart`.
 
 - Input: the visible files as `FolderRow` records `(sourceId, locator,
-  coverKey)`; locators are `/`-separated paths relative to the music folder.
-  `buildFolderTrees(musicFolders, rows)` returns one `FolderRoot` per music
-  folder: `folder`, `node`, `ambiguous` (another root has the same name).
-- `FolderNode`: `key` (`''` = root), `name`, `directSongs`, `deepSongs`,
+  coverKey)`. The locator field carries `rel_path` for display. `buildSourceTrees`
+  accepts sealed `FolderRootSource` values. Local folders come first, followed by
+  live WebDAV selections ordered by account and folder name. Removed accounts
+  and Subsonic contribute no roots. Each cloud root uses the last display path
+  segment or the account name and includes only its display path subtree.
+  Identity is (sourceId, folderKey). Links retain the source uid and full key.
+  Navigation and reveal choose the longest matching folder prefix at a slash
+  boundary. Back from a root returns to the root list when several exist.
+- `FolderNode`: `key` (the root starts at its folder key), `name`, `directSongs`, `deepSongs`,
   `subfolders`, `children` in `naturalCompare` order, `directCoverKey` (the
   cover of most direct files, ties to the smaller key), `coverKey` (direct,
   else the subfolder with most files that has one, ties to the first).
@@ -1142,9 +1147,9 @@ album, artist, genre, language and playlist pages are covered too (below).
   of the rows (folder refresh interval, 3 s). From `folderIsolateThreshold`
   (5000) rows the tree is built with `Isolate.run`, decided on the row count.
   The provider is autoDispose, so nothing reloads once the page is gone, and
-  a paused subscription does not reload either. It depends on the music
-  folders by value: a rewrite of `sources` or `source_mounts` that leaves
-  the folders equal (scan cursor, timestamps) does not rebuild the stream.
+  a paused subscription does not reload either. It compares local folders by
+  value so a mount cursor update alone keeps the stream. Source and remote
+  folder writes refresh cloud selections with the tree.
 
 ## Detail data
 
@@ -1195,10 +1200,12 @@ provider), never live: a menu acts on what it showed.
   artists in tag order, the album artist when its stored key is not among
   theirs (name = display artist if any; empty otherwise), and the folder as a `FolderRef` (`sourceId`, `sourceUid`,
   `folderKey`, `name`, direct file count; the music folder itself is named
-  after its source). Null for a gone or hidden track.
+  after its source). Null for a gone or hidden track. An empty `rel_path`
+  leaves both `TrackLinks.folder` and `SongDetails.folder` null. Folder actions
+  are omitted and the remaining links stay available.
 - `foldersOf(db, scope)`: the distinct folders holding the scope's tracks with
   how many sit directly in each, most first.
-- `TrackLinks.filePath`: absolute path of the song's file (mount root + locator
+- `TrackLinks.filePath`: absolute path of the song's file (mount root + `rel_path`
   without a CUE `#n`; null without a local root), for "Show in file manager"
   on the song's own folder page. `data/track_path_sql.dart` holds the SQL
   (`trackDirSql`) and the path rule (`trackFilePath`) that `trackLinks` and the

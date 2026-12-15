@@ -140,6 +140,34 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
   return cols;
 }
 
+enum SnapshotStatusPolicy {
+  derived,
+  scanInScope,
+  remoteRef,
+  promotePresent,
+  promoteRemote;
+
+  static SnapshotStatusPolicy promoteHidden(String target) => switch (target) {
+    TrackStatus.present => promotePresent,
+    TrackStatus.remote => promoteRemote,
+    _ => throw ArgumentError.value(target, 'target'),
+  };
+  String? get insertSql => switch (this) {
+    derived => null,
+    scanInScope || promotePresent => "'present'",
+    remoteRef || promoteRemote => "'remote'",
+  };
+  List<String>? get conflictSql => switch (this) {
+    derived => null,
+    remoteRef => const [],
+    scanInScope => const ["status = 'present'", 'missing_since = NULL'],
+    promotePresent || promoteRemote => const [
+      "status = CASE WHEN tracks.status IN ('hidden','missing') THEN excluded.status ELSE tracks.status END",
+      'missing_since = NULL',
+    ],
+  };
+}
+
 /// Inserts or refreshes the snapshot of one track in a single statement and
 /// returns `tracks.id`. [tracks] is the table instance of [db] (any database
 /// on the shared connection, also inside its transaction).
@@ -153,7 +181,7 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
 ///
 /// [row] needs `sourceId`, `locator`, `uid`, `title`, `relPath`, `addedAt`
 /// and `updatedAt`. Any other column (`id`, user columns, `status`,
-/// `missing_since`) throws [ArgumentError]; the status comes from the
+/// `missing_since`) throws [ArgumentError]; by default the status comes from the
 /// source kind (`plugin` gives `remote`; otherwise a new row is `present`
 /// (`hidden` inside a live folder exclusion of its source) and a conflict keeps `hidden` and turns everything else `present`).
 /// `missing_since` clears unless the row stays `hidden`. On conflict on
@@ -163,8 +191,9 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
 Future<int> upsertTrackSnapshot(
   DatabaseConnectionUser db,
   $TracksTable tracks,
-  TracksCompanion row,
-) async {
+  TracksCompanion row, {
+  SnapshotStatusPolicy statusPolicy = SnapshotStatusPolicy.derived,
+}) async {
   final cols = snapshotColumnsOf(row);
   final names = cols.keys.toList();
   final sourceId = cols['source_id']!;
@@ -178,18 +207,23 @@ Future<int> upsertTrackSnapshot(
       if (trackSnapshotColumns.contains(n) || trackScanColumns.contains(n))
         '$n = excluded.$n',
     'updated_at = excluded.updated_at',
-    "status = CASE WHEN $isPlugin THEN '${TrackStatus.remote}' "
-        "WHEN $stays THEN '${TrackStatus.hidden}' "
-        "ELSE '${TrackStatus.present}' END",
-    'missing_since = CASE WHEN NOT ($isPlugin) AND $stays '
-        'THEN tracks.missing_since ELSE NULL END',
+    if (statusPolicy.conflictSql case final assignments?)
+      ...assignments
+    else ...[
+      "status = CASE WHEN $isPlugin THEN '${TrackStatus.remote}' "
+          "WHEN $stays THEN '${TrackStatus.hidden}' "
+          "ELSE '${TrackStatus.present}' END",
+      'missing_since = CASE WHEN NOT ($isPlugin) AND $stays '
+          'THEN tracks.missing_since ELSE NULL END',
+    ],
   ];
+  final insertStatus =
+      statusPolicy.insertSql ??
+      "CASE WHEN $isPlugin THEN '${TrackStatus.remote}' WHEN ${liveExclusionCovers('?', '?')} THEN '${TrackStatus.hidden}' ELSE '${TrackStatus.present}' END";
   final sql =
       'INSERT INTO tracks (${names.join(', ')}, status) '
       "VALUES (${List.filled(names.length, '?').join(', ')}, "
-      "CASE WHEN $isPlugin THEN '${TrackStatus.remote}' "
-      "WHEN ${liveExclusionCovers('?', '?')} THEN '${TrackStatus.hidden}' "
-      "ELSE '${TrackStatus.present}' END) "
+      "$insertStatus) "
       'ON CONFLICT (source_id, locator) DO UPDATE SET ${updates.join(', ')} '
       'RETURNING id';
   // Placeholders appear in this order: values, insert status (plugin check),
@@ -199,12 +233,14 @@ Future<int> upsertTrackSnapshot(
     sql,
     variables: [
       for (final n in names) cols[n]! as Variable,
-      sourceId as Variable,
-      sourceId,
-      cols['locator']! as Variable,
-      cols['locator']! as Variable,
-      sourceId,
-      sourceId,
+      if (statusPolicy == SnapshotStatusPolicy.derived) ...[
+        sourceId as Variable,
+        sourceId,
+        cols['locator']! as Variable,
+        cols['locator']! as Variable,
+        sourceId,
+        sourceId,
+      ],
     ],
     updates: {tracks},
   );

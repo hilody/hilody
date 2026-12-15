@@ -56,31 +56,40 @@ FolderHeaderModel? folderHeaderModel(
       return FolderHeaderModel(title: allFolders, canJump: false);
     case FlatOpenPlace(:final root, :final node):
       return FolderHeaderModel(
-        title: node.key.isEmpty ? root.node.name : node.name,
+        title: node.key == root.node.key ? root.node.name : node.name,
         parents: [allFolders],
         up: place.parent,
       );
     case LevelPlace(:final root, :final node, :final multiRoot):
       final rootName = root.ambiguous
-          ? '${locationOf(root.folder)} · ${root.node.name}'
+          ? '${root.folder == null ? root.source.accountName : locationOf(root.folder!)} · ${root.node.name}'
           : root.node.name;
-      if (node.key.isEmpty) {
+      if (node.key == root.node.key) {
         return FolderHeaderModel(
           title: rootName,
           parents: multiRoot
               ? [allFolders]
-              : [?_locationLine(root.folder, locationOf)],
-          kind: _kindOf(root.folder.volume),
+              : [
+                  ?(root.folder == null
+                      ? root.source.accountName
+                      : _locationLine(root.folder!, locationOf)),
+                ],
+          kind: root.folder == null
+              ? KFolderKind.folder
+              : _kindOf(root.folder!.volume),
           up: place.parent,
         );
       }
-      final parts = node.key.split('/');
+      final parts = root.relativeKey(node.key).split('/');
       return FolderHeaderModel(
         title: node.name,
         parents: [
           rootName,
           for (var i = 0; i < parts.length - 1; i++)
-            root.nodeAt(parts.sublist(0, i + 1).join('/'))?.name ?? parts[i],
+            root
+                    .nodeAt(root.fullKey(parts.sublist(0, i + 1).join('/')))
+                    ?.name ??
+                parts[i],
         ],
         up: place.parent,
       );

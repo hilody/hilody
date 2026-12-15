@@ -35,13 +35,18 @@ final folderIsolateRunnerProvider = Provider<IsolateRunner>(
 Future<List<FolderRoot>> buildFolderTreesOffIsolate(
   List<MusicFolder> roots,
   List<FolderRow> rows, {
+  List<CloudFolderRoot> cloud = const [],
   required int threshold,
   required IsolateRunner run,
 }) {
+  final sources = <FolderRootSource>[
+    ...roots.map(LocalFolderRoot.new),
+    ...cloud,
+  ];
   if (rows.length < threshold) {
-    return Future.value(buildFolderTrees(roots, rows));
+    return Future.value(buildSourceTrees(sources, rows));
   }
-  return run(() => buildFolderTrees(roots, rows));
+  return run(() => buildSourceTrees(sources, rows));
 }
 
 /// The music folders by value: a rewrite of `sources` or `source_mounts`
@@ -78,17 +83,28 @@ final folderTreesProvider = StreamProvider.autoDispose<List<FolderRoot>>((ref) {
       .watch(musicFoldersProvider.select(_Roots.new))
       .value
       .when(
-        data: (roots) => throttledQuery(db, {db.tracks}, () async {
-          final rows = await folderRows(db, [
-            for (final r in roots) r.sourceId,
-          ]);
-          return buildFolderTreesOffIsolate(
-            roots,
-            rows,
-            threshold: threshold,
-            run: run,
-          );
-        }, interval: interval),
+        data: (roots) => throttledQuery(
+          db,
+          {db.tracks, db.remoteLibraryFolders, db.sources},
+          () async {
+            final cloud = await cloudFolderRoots(db);
+            final rows = await folderRows(
+              db,
+              {
+                for (final r in roots) r.sourceId,
+                for (final c in cloud) c.sourceId,
+              }.toList(),
+            );
+            return buildFolderTreesOffIsolate(
+              roots,
+              rows,
+              cloud: cloud,
+              threshold: threshold,
+              run: run,
+            );
+          },
+          interval: interval,
+        ),
         loading: () => const Stream.empty(),
         error: (e, s) => Stream.error(e, s),
       );

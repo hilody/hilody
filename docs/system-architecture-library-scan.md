@@ -226,8 +226,12 @@ The consumer side (scan status as shown, folder exclusions, the lists) is in
    minimum), and a stored present row becomes a missing candidate. A read file that
    is kept is forgotten. Both count in `filteredOut`. Relaxing the minimum in the same
    session reads the file again and revives it.
-6. Rows are written 64 per transaction (`writeBatchRows`) through the frozen helpers
-   only (`upsertTrackSnapshot`, `replaceTrackArtists`, `upsertTrackDetails`), with
+6. Local `buildTrackRow` supplies path, revision and file metadata to the shared pure
+   `buildSnapshotRow` builder. Each transaction holds up to 64 items. `writeBatch`
+   calls `upsertTrackSnapshots` once, matches returned ids to input positions including
+   repeated locators, writes details in order and uses `writeTrackNamesBatch` for names.
+   Optional `afterWrite` commits listing nodes and cursor with the rows. An exception
+   rolls the whole batch back. Local scans use the default status policy, with
    the source checked live and its mount enabled inside the same transaction. If it
    is gone the folder stops with no more writes and no marks. A failing batch is
    retried one item at a time, so one bad row costs one row (`writeFailed`, logged).
@@ -620,8 +624,12 @@ to an `Io` error of kind `Other`.
   `source_id`, `locator`), user columns and `added_at` are never rewritten.
 - Only the snapshot and scan fields present in the companion are rewritten. An
   absent field keeps the stored value; an explicit null writes null.
-- `status` comes from the source kind and the stored row. A new row inside a
-  live folder exclusion is inserted `hidden`.
+- Local scans use the default derived status. A new row inside a live folder
+  exclusion is inserted `hidden`. WebDAV scans use `scanInScope` only within
+  live library folders and preserve `excluded_at`. Subsonic uses `remoteRef`.
+  The optional batch callback writes scan nodes and cursor in the same
+  transaction. Folder selection changes invalidate affected nodes while
+  retaining the cursor for other roots.
 - `title` and `title_search`, `album` and its keys go
   together, else `ArgumentError` (see [system-architecture-library.md](./system-architecture-library.md#stored-column-rule)).
 

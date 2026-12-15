@@ -47,11 +47,13 @@ final class LevelPlace extends FolderPlace {
   final FolderNode node;
   final bool multiRoot;
 
-  String get sourceUid => root.folder.sourceUid;
+  String get sourceUid => root.source.sourceUid;
 
   @override
   FolderLocation? get parent {
-    if (node.key.isEmpty) return multiRoot ? FolderLocation.top : null;
+    if (node.key == root.node.key) {
+      return multiRoot ? FolderLocation.top : null;
+    }
     return FolderLocation(sourceUid: sourceUid, key: folderKeyOf(node.key));
   }
 }
@@ -89,7 +91,10 @@ FolderPlace resolveFolderPlace(
   if (roots.isEmpty) return const NoFoldersPlace();
   final uid = location.sourceUid;
   if (uid != null) {
-    final root = roots.where((r) => r.folder.sourceUid == uid).firstOrNull;
+    final root = rootForKey(
+      roots.where((r) => r.source.sourceUid == uid),
+      location.key,
+    );
     if (root != null) {
       var key = location.key;
       var node = root.nodeAt(key);

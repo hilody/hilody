@@ -102,22 +102,19 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
           chipsOnly: true,
         ).item;
 
+  final folder = links.folder;
   final ownFolder =
+      folder != null &&
       origin is FolderOrigin &&
-      origin.sourceId == links.folder.sourceId &&
-      origin.folderKey == links.folder.folderKey;
-  final folderPath = env.pathOf(links.folder);
-  final MenuItemSpec folderRow;
+      origin.sourceId == folder.sourceId &&
+      origin.folderKey == folder.folderKey;
+  MenuItemSpec? folderRow;
   if (ownFolder) {
+    final folderPath = env.pathOf(folder);
     // Show the file itself when its path is known, else its folder.
     folderRow = revealRow(env, links.filePath ?? folderPath);
-  } else {
-    folderRow = folderLinks(
-      env,
-      [links.folder],
-      intro: '',
-      pageTitle: '',
-    )!.item;
+  } else if (folder != null) {
+    folderRow = folderLinks(env, [folder], intro: '', pageTitle: '')!.item;
   }
 
   final advanced = <List<MenuItemSpec>>[removeRows(env, 1)];
@@ -137,7 +134,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     groups: withAdvanced(
       [
-        [?goAlbum, artistRow, ?albumArtistRow, folderRow],
+        [?goAlbum, artistRow, ?albumArtistRow, ?folderRow],
         [lyricsSourceRow(l10n, data.lyricsLabel, data.openLyrics)],
         [
           addToPlaylistRow(

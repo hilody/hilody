@@ -1,0 +1,411 @@
+import 'package:drift/drift.dart';
+
+import 'folder_range.dart';
+import 'row_uids.dart';
+import 'tables.dart';
+
+typedef FolderReceipt = ({
+  int folderId,
+  List<String> absorbedChildKeys,
+  bool revivedTombstone,
+});
+
+sealed class AddFolderResult {
+  const AddFolderResult();
+}
+
+final class FolderAdded extends AddFolderResult {
+  const FolderAdded(this.receipt);
+  final FolderReceipt receipt;
+}
+
+final class AlreadyCovered extends AddFolderResult {
+  const AlreadyCovered(this.byKey);
+  final String byKey;
+}
+
+typedef FolderCondition = ({String sql, List<Object> args});
+
+/// Membership predicate on tracks. ID-based providers will replace the
+/// path range here while retaining the same interface.
+FolderCondition libraryFolderTracks(int sourceId, String folderKey) {
+  final range = folderLocatorRange(folderKey);
+  if (range == null) {
+    return (sql: 'source_id = ?', args: [sourceId]);
+  }
+  return (
+    sql: 'source_id = ? AND locator >= ? AND locator < ?',
+    args: [sourceId, range.from, range.to],
+  );
+}
+
+bool _covers(String parent, String key) =>
+    parent.isEmpty || key == parent || key.startsWith('$parent/');
+
+Future<List<RemoteLibraryFolder>> liveRemoteLibraryFolders(
+  DatabaseConnectionUser db,
+  int sourceId,
+) {
+  return db
+      .customSelect(
+        'SELECT * FROM remote_library_folders WHERE source_id=? AND deleted_at IS NULL ORDER BY folder_key',
+        variables: [Variable(sourceId)],
+      )
+      .map(
+        (row) => RemoteLibraryFolder(
+          id: row.read<int>('id'),
+          uid: row.read<String>('uid'),
+          sourceId: sourceId,
+          folderKey: row.read<String>('folder_key'),
+          displayPath: row.read<String>('display_path'),
+          addedAt: row.read<int>('added_at'),
+          updatedAt: row.read<int>('updated_at'),
+          deletedAt: null,
+        ),
+      )
+      .get();
+}
+
+Future<void> _clearNodes(DatabaseConnectionUser db, int id, String key) async {
+  final range = folderLocatorRange(key);
+  await db.customStatement(
+    'DELETE FROM remote_scan_nodes WHERE source_id=? ${range == null ? '' : 'AND (node_key=? OR (node_key>=? AND node_key<?))'}',
+    [
+      id,
+      if (range != null) ...[key, range.from, range.to],
+    ],
+  );
+  db.notifyUpdates({const TableUpdate('remote_scan_nodes')});
+}
+
+Future<void> _tombstone(
+  DatabaseConnectionUser db,
+  int id,
+  String key,
+  int now,
+) async {
+  await db.customStatement(
+    'UPDATE remote_library_folders SET deleted_at=?,updated_at=? WHERE source_id=? AND folder_key=? AND deleted_at IS NULL',
+    [now, now, id, key],
+  );
+  db.notifyUpdates({const TableUpdate('remote_library_folders')});
+}
+
+Future<({int id, bool revived})> _activate(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String key,
+  String path,
+  int now,
+) async {
+  final source = await db
+      .customSelect(
+        'SELECT uid FROM sources WHERE id=?',
+        variables: [Variable(sourceId)],
+      )
+      .getSingle();
+  final uid = libraryFolderUid(source.read<String>('uid'), key);
+  final existing = await db
+      .customSelect(
+        'SELECT id FROM remote_library_folders WHERE source_id=? AND folder_key=?',
+        variables: [Variable(sourceId), Variable(key)],
+      )
+      .getSingleOrNull();
+  final int id;
+  if (existing != null) {
+    id = existing.read<int>('id');
+    await db.customStatement(
+      'UPDATE remote_library_folders SET deleted_at=NULL,display_path=?,updated_at=? WHERE id=?',
+      [path, now, id],
+    );
+  } else {
+    id = await db.customInsert(
+      'INSERT INTO remote_library_folders(uid,source_id,folder_key,display_path,added_at,updated_at) VALUES(?,?,?,?,?,?)',
+      variables: [
+        Variable(uid),
+        Variable(sourceId),
+        Variable(key),
+        Variable(path),
+        Variable(now),
+        Variable(now),
+      ],
+    );
+  }
+  db.notifyUpdates({const TableUpdate('remote_library_folders')});
+  return (id: id, revived: existing != null);
+}
+
+Future<AddFolderResult> addRemoteLibraryFolder(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String folderKey,
+  String displayPath,
+  int now,
+) => db.transaction(() async {
+  final live = await liveRemoteLibraryFolders(db, sourceId);
+  final children = <String>[];
+  for (final f in live) {
+    if (_covers(f.folderKey, folderKey)) {
+      return AlreadyCovered(f.folderKey);
+    }
+    if (_covers(folderKey, f.folderKey)) {
+      children.add(f.folderKey);
+    }
+  }
+  for (final key in children) {
+    await _tombstone(db, sourceId, key, now);
+  }
+  final added = await _activate(db, sourceId, folderKey, displayPath, now);
+  final scope = libraryFolderTracks(sourceId, folderKey);
+  await db.customStatement(
+    "UPDATE tracks SET status='missing',lib=0,missing_since=?,updated_at=? WHERE ${scope.sql} AND +status='hidden'",
+    [now, now, ...scope.args],
+  );
+  db.notifyUpdates({const TableUpdate('tracks')});
+  await _clearNodes(db, sourceId, folderKey);
+  return FolderAdded((
+    folderId: added.id,
+    absorbedChildKeys: List.unmodifiable(children),
+    revivedTombstone: added.revived,
+  ));
+});
+
+/// Keep saved files as remote references. Never change an existing reference.
+Future<void> retireCloudTracks(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String key,
+  int now, {
+  Iterable<String> except = const [],
+}) async {
+  final scope = libraryFolderTracks(sourceId, key);
+  final keep = [
+    for (final child in except)
+      // Rebasing can leave references above the current account root.
+      if (child.isEmpty)
+        (sql: "locator NOT GLOB '../*'", args: const <Object>[])
+      else
+        libraryFolderTracks(sourceId, child),
+  ];
+  final exclusions = keep.map((c) => ' AND NOT (${c.sql})').join();
+  await db.customStatement(
+    // added_at is required and retains the original scan or save date.
+    """
+    UPDATE tracks SET (status, in_library, lib) = (
+      SELECT CASE WHEN saved THEN 'remote' ELSE 'hidden' END,
+             saved, saved AND dup_hidden=0
+      FROM (
+        SELECT in_library=1 OR EXISTS (
+          SELECT 1 FROM playlist_entries e JOIN playlists p ON p.id=e.playlist_id
+          WHERE e.track_id=tracks.id AND e.deleted_at IS NULL
+            AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind='favorites')
+        ) AS saved
+      )
+    ), missing_since=NULL, updated_at=?
+    WHERE ${scope.sql}$exclusions AND +status IN ('present','missing')
+    """,
+    [now, ...scope.args, for (final c in keep) ...c.args],
+  );
+  db.notifyUpdates({const TableUpdate('tracks')});
+}
+
+Future<void> removeRemoteLibraryFolder(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String folderKey,
+  int now,
+) => db.transaction(() async {
+  final live = await liveRemoteLibraryFolders(db, sourceId);
+  if (!live.any((f) => f.folderKey == folderKey)) {
+    return;
+  }
+  await _tombstone(db, sourceId, folderKey, now);
+  await retireCloudTracks(db, sourceId, folderKey, now);
+  await _clearNodes(db, sourceId, folderKey);
+});
+
+/// Returns false for a stale receipt. Undo restores absorbed folders but
+/// their device scan nodes were cleared on add. The next scan relists them.
+Future<bool> revertAdd(
+  DatabaseConnectionUser db,
+  int sourceId,
+  FolderReceipt receipt,
+  int now,
+) => db.transaction(() async {
+  final row = await db
+      .customSelect(
+        'SELECT folder_key FROM remote_library_folders WHERE id=? AND source_id=? AND deleted_at IS NULL',
+        variables: [Variable(receipt.folderId), Variable(sourceId)],
+      )
+      .getSingleOrNull();
+  if (row == null) return false;
+  final key = row.read<String>('folder_key');
+  await _tombstone(db, sourceId, key, now);
+  for (final child in receipt.absorbedChildKeys) {
+    await db.customStatement(
+      'UPDATE remote_library_folders SET deleted_at=NULL,updated_at=? WHERE source_id=? AND folder_key=?',
+      [now, sourceId, child],
+    );
+  }
+  await retireCloudTracks(
+    db,
+    sourceId,
+    key,
+    now,
+    except: receipt.absorbedChildKeys,
+  );
+  await _clearNodes(db, sourceId, key);
+  return true;
+});
+
+Future<void> rehideOutsideLibraryFolders(
+  DatabaseConnectionUser db,
+  int sourceId,
+  int now,
+) => db.transaction(() async {
+  final live = await liveRemoteLibraryFolders(db, sourceId);
+  await retireCloudTracks(
+    db,
+    sourceId,
+    '',
+    now,
+    except: live.map((f) => f.folderKey),
+  );
+});
+
+/// Ordered longest prefix first. For a narrower root remove the common
+/// directories and walk up the remaining levels. For a wider root cancel
+/// any leading ../ components against the newly exposed directories.
+class _Rewrite {
+  _Rewrite(String oldRoot, String newRoot) {
+    final old = Uri.parse(oldRoot), next = Uri.parse(newRoot);
+    final a = old.pathSegments.where((s) => s.isNotEmpty).toList();
+    final b = next.pathSegments.where((s) => s.isNotEmpty).toList();
+    var common = 0;
+    while (common < a.length && common < b.length && a[common] == b[common]) {
+      common++;
+    }
+    if (old.scheme != next.scheme ||
+        old.authority != next.authority ||
+        (common < a.length && common < b.length)) {
+      throw ArgumentError('Roots must be related');
+    }
+    final down = b.skip(common).toList(), up = a.skip(common).toList();
+    final depth = down.length + up.length;
+    for (var n = depth; n >= 0; n--) {
+      prefixes.add(
+        down.isNotEmpty
+            ? (down.take(n).join('/'), List.filled(depth - n, '..').join('/'))
+            : (List.filled(n, '..').join('/'), up.take(depth - n).join('/')),
+      );
+    }
+  }
+  final prefixes = <(String, String)>[];
+  String key(String path) {
+    for (final (from, to) in prefixes) {
+      if (!_covers(from, path)) {
+        continue;
+      }
+      final rest = path.substring(from.length);
+      final rewritten = [
+        to,
+        rest.startsWith('/') ? rest.substring(1) : rest,
+      ].where((p) => p.isNotEmpty).join('/');
+      // A folder containing the new root now covers the whole account.
+      return rewritten.split('/').every((part) => part == '..')
+          ? ''
+          : rewritten;
+    }
+    throw StateError('Missing fallback');
+  }
+
+  String fileSql(String column, List<Object> args) {
+    final cases = StringBuffer('CASE ');
+    for (final (from, to) in prefixes) {
+      final replacement = to.isEmpty ? '' : '$to/';
+      if (from.isEmpty) {
+        cases.write('ELSE ? || $column END');
+        args.add(replacement);
+      } else {
+        final prefix = '$from/';
+        final count = prefix.runes.length;
+        cases.write(
+          'WHEN substr($column,1,$count)=? THEN ? || substr($column,${count + 1}) ',
+        );
+        args.addAll([prefix, replacement]);
+      }
+    }
+    return cases.toString();
+  }
+}
+
+/// Uses the same encoded URL roots and decoded keys as [rebaseSourcePaths].
+Set<String> outsideKeys(
+  String oldRoot,
+  String newRoot,
+  Iterable<String> liveKeys,
+) {
+  final rewrite = _Rewrite(oldRoot, newRoot);
+  return {
+    for (final k in liveKeys)
+      if (_covers('..', rewrite.key(k))) k,
+  };
+}
+
+/// Rebase all paths, including hidden files and saved references outside the
+/// new root. Source settings are updated by the enclosing account transaction.
+/// Roots must be normalized, percent-encoded URLs with the same scheme and
+/// authority, one containing the other. Locators and keys are decoded paths.
+Future<void> rebaseSourcePaths(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String oldRoot,
+  String newRoot,
+  Set<String> dropKeys,
+  int now,
+) => db.transaction(() async {
+  final rewrite = _Rewrite(oldRoot, newRoot);
+  if (rewrite.prefixes.length == 1) {
+    return;
+  }
+  final live = await liveRemoteLibraryFolders(db, sourceId);
+  final outside = outsideKeys(oldRoot, newRoot, live.map((f) => f.folderKey));
+  if (!dropKeys.containsAll(outside)) {
+    throw StateError('Unconfirmed folder removal');
+  }
+  for (final f in live) {
+    await _tombstone(db, sourceId, f.folderKey, now);
+  }
+  for (final f in live) {
+    if (outside.contains(f.folderKey)) {
+      continue;
+    }
+    final next = rewrite.key(f.folderKey);
+    await _activate(db, sourceId, next, next, now);
+  }
+  // A leading slash is impossible for a canonical relative locator. SQLite
+  // enforces uniqueness per row, so vacate every old key before assigning any.
+  await db.customStatement(
+    "UPDATE tracks SET locator='/'||locator WHERE source_id=?",
+    [sourceId],
+  );
+  final args = <Object>[];
+  final locator = rewrite.fileSql('substr(locator,2)', args);
+  final display = rewrite.fileSql('rel_path', args);
+  await db.customStatement(
+    "UPDATE tracks SET locator=$locator,rel_path=CASE WHEN rel_path='' THEN '' ELSE $display END,updated_at=? WHERE source_id=?",
+    [...args, now, sourceId],
+  );
+  await rehideOutsideLibraryFolders(db, sourceId, now);
+  final lyricsArgs = <Object>[];
+  final lyrics = rewrite.fileSql('lrc_locator', lyricsArgs);
+  await db.customStatement(
+    'UPDATE track_details SET lrc_locator=$lyrics WHERE lrc_locator IS NOT NULL AND track_id IN (SELECT id FROM tracks WHERE source_id=?)',
+    [...lyricsArgs, sourceId],
+  );
+  await _clearNodes(db, sourceId, '');
+  db.notifyUpdates({
+    const TableUpdate('tracks'),
+    const TableUpdate('track_details'),
+  });
+});

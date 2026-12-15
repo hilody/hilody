@@ -307,3 +307,7 @@ Future<ChainMeasure> measureChain(
     problems: problems,
   );
 }
+
+/// Drain a captured statement with the same cursor as paired reads.
+void drainRead(raw.Database db, DumpStatement statement) =>
+    _drain(db, statement, null);
