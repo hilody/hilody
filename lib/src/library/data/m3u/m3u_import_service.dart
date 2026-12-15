@@ -81,7 +81,7 @@ class M3uImportService {
     final parent = read.baseDir;
     final external =
         documents != null &&
-        (parent == null || !isPathInside(parent, documents));
+        (parent == null || !folders.any((f) => isPathInside(parent, f.root)));
     final resolved = await resolveM3uLines(
       read.parse.entries,
       baseDir: external ? documents : parent,

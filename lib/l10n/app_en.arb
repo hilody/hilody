@@ -208,6 +208,7 @@
   "scanSetupNextBusy": "Finishing…",
   "scanSetupLoadFailed": "Could not load this section.",
   "scanSetupRetry": "Try again",
+  "scanVolumeICloudDrive": "iCloud Drive",
   "scanVolumeInternal": "Internal storage",
   "scanVolumeSdCard": "SD card",
   "scanVolumeUsb": "USB drive",

@@ -27,6 +27,14 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   private var reply: FlutterResult?
   private var resolvingKey: String?
   private var temporaryDirectory: URL?
+  private var persistFolder: Bool?
+  // Main queue only. Each stored URL owns one successful startAccessing call.
+  // A close or a fresh pick invalidates earlier in-flight resolutions for the id.
+  private var pending: [String: URL] = [:]
+  private var open: [Int: URL] = [:]
+  // A renewal may arrive after the batch reply. Deliver it with the next path.
+  private var renewals: [Int: Data] = [:]
+  private var generation: [Int: Int] = [:]
   private var handles: [(key: String, url: URL)] = []
 
   private init(registrar: FlutterPluginRegistrar) {
@@ -46,6 +54,32 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
+    case "pickFolder":
+      guard reply == nil else { return result(failure("busy")) }
+      reply = result
+      persistFolder = args["persist"] as? Bool ?? false
+      let controller = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+      controller.directoryURL = (args["initialDirectory"] as? String).map {
+        URL(fileURLWithPath: $0, isDirectory: true)
+      } ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+      present(controller)
+    case "openAccess":
+      guard let rows = call.arguments as? [[String: Any]] else { return result(failure("io")) }
+      openAccess(rows, result)
+    case "adoptAccess":
+      guard let id = args["id"] as? Int, let path = args["path"] as? String,
+        let url = pending.removeValue(forKey: path)
+      else { return result(failure("not_found")) }
+      generation[id, default: 0] += 1
+      renewals[id] = nil
+      open.updateValue(url, forKey: id)?.stopAccessingSecurityScopedResource()
+      result(nil)
+    case "closeAccess":
+      guard let id = args["id"] as? Int else { return result(failure("io")) }
+      generation[id, default: 0] += 1
+      renewals[id] = nil
+      open.removeValue(forKey: id)?.stopAccessingSecurityScopedResource()
+      result(nil)
     case "read":
       guard let key = args["uri"] as? String, let limit = args["max"] as? Int,
         limit >= 0, let url = handles.first(where: { $0.key == key })?.url
@@ -65,6 +99,162 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
     case "write": result(failure("unsupported"))
     case "discard": result(nil)
     default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func resolveFolder(_ url: URL, persist: Bool) {
+    let key = UUID().uuidString
+    resolvingKey = key
+    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+      if self?.resolvingKey == key { self?.finish(failure("io")) }
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let scoped = url.startAccessingSecurityScopedResource()
+      var retainScope = false
+      defer { if scoped && !retainScope { url.stopAccessingSecurityScopedResource() } }
+      do {
+        guard url.isFileURL, let path = resolvedPath(url),
+          let home = resolvedPath(URL(fileURLWithPath: NSHomeDirectory()))
+        else { throw CocoaError(.fileReadUnknown) }
+        let external = path != home && !path.hasPrefix(home + "/")
+        var bookmark: Data?
+        if persist && external {
+          guard scoped else { throw CocoaError(.fileReadNoPermission) }
+          bookmark = try url.bookmarkData()
+          retainScope = true
+        }
+        let data = bookmark
+        DispatchQueue.main.async {
+          guard self.resolvingKey == key else {
+            if data != nil { url.stopAccessingSecurityScopedResource() }
+            return
+          }
+          var response: [String: Any] = ["path": path]
+          if let bytes = data {
+            self.pending.updateValue(url, forKey: path)?.stopAccessingSecurityScopedResource()
+            response["bookmark"] = FlutterStandardTypedData(bytes: bytes)
+          }
+          self.finish(response)
+        }
+      } catch {
+        DispatchQueue.main.async {
+          if self.resolvingKey == key { self.finish(failure("folder_access")) }
+        }
+      }
+    }
+  }
+
+  // Only read and written on the main queue.
+  private final class AccessRow {
+    let id: Int
+    let version: Int
+    var path: String?
+
+    init(id: Int, version: Int) {
+      self.id = id
+      self.version = version
+    }
+  }
+
+  private func openAccess(_ rows: [[String: Any]], _ result: @escaping FlutterResult) {
+    // All batch state and scope ownership stay on the main queue. Return ready
+    // rows before Dart's five-second deadline, but keep late grants for retries.
+    let group = DispatchGroup()
+    var response: [AccessRow] = []
+    for row in rows {
+      guard let id = row["id"] as? Int, let root = row["root"] as? String,
+        let bytes = row["bookmark"] as? FlutterStandardTypedData
+      else { continue }
+      let output = AccessRow(id: id, version: generation[id, default: 0])
+      response.append(output)
+      let current = open[id]
+      let data = bytes.data
+      group.enter()
+      DispatchQueue.global(qos: .userInitiated).async {
+        if let url = current {
+          let path = resolvedPath(url)
+          DispatchQueue.main.async {
+            defer { group.leave() }
+            if let path = path, !path.split(separator: "/").contains(".Trash") {
+              output.path = path
+            }
+          }
+          return
+        }
+        let folder = Self.resolveBookmark(data, root: root)
+        DispatchQueue.main.async {
+          defer { group.leave() }
+          guard let folder = folder else { return }
+          guard self.generation[id, default: 0] == output.version else {
+            folder.url.stopAccessingSecurityScopedResource()
+            return
+          }
+          // Overlapping retries may finish in either order.
+          if let existing = self.open[id] {
+            folder.url.stopAccessingSecurityScopedResource()
+            guard existing == folder.url else { return }
+          } else {
+            self.open[id] = folder.url
+            self.renewals[id] = folder.bookmark
+          }
+          output.path = folder.path
+        }
+      }
+    }
+    var reply: FlutterResult? = result
+    let finish = {
+      guard let send = reply else { return }
+      reply = nil
+      send(response.map { row -> [String: Any] in
+        guard self.generation[row.id, default: 0] == row.version, let path = row.path else {
+          return ["id": row.id, "ok": false]
+        }
+        var entry: [String: Any] = ["id": row.id, "ok": true, "path": path]
+        if let bytes = self.renewals.removeValue(forKey: row.id) {
+          entry["bookmark"] = FlutterStandardTypedData(bytes: bytes)
+        }
+        return entry
+      })
+    }
+    group.notify(queue: .main, execute: finish)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: finish)
+  }
+
+  private static func resolveBookmark(
+    _ data: Data, root: String
+  ) -> (url: URL, path: String, bookmark: Data?)? {
+    do {
+      var stale = false
+      let url = try URL(
+        resolvingBookmarkData: data, options: [.withoutUI, .withoutMounting],
+        relativeTo: nil, bookmarkDataIsStale: &stale)
+      guard !url.pathComponents.contains(".Trash"), url.startAccessingSecurityScopedResource() else {
+        logger.error("folder access failed: stale=\(stale, privacy: .public)")
+        return nil
+      }
+      guard let path = resolvedPath(url), !path.split(separator: "/").contains(".Trash") else {
+        url.stopAccessingSecurityScopedResource()
+        logger.error("folder path unavailable")
+        return nil
+      }
+      var directory: ObjCBool = false
+      let manager = FileManager.default
+      guard manager.fileExists(atPath: path, isDirectory: &directory), directory.boolValue,
+        manager.isReadableFile(atPath: path)
+      else {
+        url.stopAccessingSecurityScopedResource()
+        logger.error("folder is unreadable or not a directory")
+        return nil
+      }
+      var renewed: Data?
+      if stale || (path != root && path != "/private" + root && root != "/private" + path) {
+        do { renewed = try url.bookmarkData() }
+        catch { logger.error("bookmark renewal failed: \((error as NSError).code, privacy: .public)") }
+      }
+      return (url, path, renewed)
+    } catch {
+      logger.error("bookmark resolution failed: \((error as NSError).code, privacy: .public)")
+      return nil
     }
   }
 
@@ -96,6 +286,7 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
       host.presentedViewController == nil, !host.isBeingDismissed
     else {
       logger.error("present refused: host=\(self.registrar.viewController != nil, privacy: .public)")
+      if persistFolder != nil { return finish(nil) }
       return finish(failure("unavailable"))
     }
     picker = controller
@@ -127,6 +318,11 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
     close(controller)
     guard controller === picker else { return }
     guard let url = urls.first else { return finish(nil) }
+    if let persist = persistFolder {
+      picker = nil
+      resolveFolder(url, persist: persist)
+      return
+    }
     if temporaryDirectory != nil {
       return finish(["name": url.lastPathComponent])
     }
@@ -164,6 +360,7 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
     }
     let result = reply
     reply = nil
+    persistFolder = nil
     resolvingKey = nil
     picker = nil
     if let directory = temporaryDirectory {

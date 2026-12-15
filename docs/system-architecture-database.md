@@ -186,6 +186,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 - CUE track: `'<cue path>#NN'` (two-digit track number).
 - Id-based remotes (Google Drive, OneDrive, Subsonic): the locator is the provider file id. `rel_path` holds the display path if available. Subsonic uses `''` and has no folder tree.
 - Path-based folder filter: `folderLocatorRange` (`database/folder_range.dart`) returns `[key/, key0)` (`locator >= key || '/' AND locator < key || '0'`), and null for the root (every row). The exclusion and unhide helpers use it. Folder keys come from the same listing API.
+- `source_mounts.bookmark` stores the device-local iOS security-scoped bookmark for an external folder. It remains on removal and never syncs. Other platforms and roots inside the app container use NULL.
 - Mount roots are canonicalized (real path, no trailing `/`) by the caller before they are saved (the database only enforces the unique `source_mounts_root`). One mount per chosen folder. An SD card volume root is just a path.
 
 ### Sources and secrets

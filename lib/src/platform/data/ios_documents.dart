@@ -27,20 +27,17 @@ final RegExp _documents = RegExp(
   '^/.*/Data/Application/[0-9A-Fa-f-]{36}/Documents(?=/|\$)',
 );
 
-/// The `Documents` folder that holds [path] (or is it), of this or an earlier
-/// install; null for any other path.
+/// The `Documents` folder that holds [path] (or is it), including other apps.
+/// Only a candidate for resolving playlist entries, never proof of ownership.
 String? iosDocumentsOf(String path) => _documents.firstMatch(path)?.group(0);
 
 /// The app's `Documents` folder with links resolved: the form music folders
-/// are stored in. It is the only folder on iOS the user can copy music into.
+/// are stored in.
 Future<String> iosDocumentsPath() async {
   final dir = await getApplicationDocumentsDirectory();
   await dir.create(recursive: true);
   return dir.resolveSymbolicLinks();
 }
-
-/// The app id in [path], a `Documents` folder found by [iosDocumentsOf].
-String iosContainerId(String path) => p.basename(p.dirname(path));
 
 /// Puts a short note into the `Documents` folder when it shows nothing: the Files app
 /// hides the folder of an app until it holds a file, so without it there is

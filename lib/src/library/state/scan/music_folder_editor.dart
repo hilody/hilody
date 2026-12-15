@@ -77,14 +77,16 @@ class MusicFolderEditor {
     try {
       final normal = normalizeRootPath(path.trim());
       final root = fromCatalog ? normal : await catalog.canonicalize(normal);
+      var duplicate = false;
       final live = [for (final f in await liveScanFolders(db)) f.root];
       switch (checkNewRoot(root, live)) {
         case RootTooBroad():
           return const FolderTooBroad();
         case RootInsideExisting(root: final existing):
-          return normalizeRootPath(existing) == normalizeRootPath(root)
-              ? const FolderAlreadyChosen()
-              : FolderInsideExisting(existing);
+          if (normalizeRootPath(existing) != normalizeRootPath(root)) {
+            return FolderInsideExisting(existing);
+          }
+          duplicate = true;
         case RootContainsExisting(root: final existing):
           return FolderContainsExisting(existing);
         case RootOk():
@@ -93,14 +95,27 @@ class MusicFolderEditor {
       if (!fromCatalog && !await isDirectory(root)) {
         return const FolderNotADirectory();
       }
+      final bookmark = catalog.takeBookmark(path);
+      if (duplicate && bookmark == null) return const FolderAlreadyChosen();
       final written = await addLocalSource(
         db,
         root: normalizeRootPath(root),
         name: folderBaseName(normalizeRootPath(root)),
         now: _now(),
+        bookmark: bookmark,
       );
+      if (bookmark != null) {
+        try {
+          await catalog.adoptAccess(written.sourceId, path);
+        } on Object catch (e, st) {
+          _log.warning('could not adopt folder access', e, st);
+        }
+      }
       onChanged();
-      return switch (written) {
+      return switch (written.write) {
+        SourceWrite.alreadyLive when bookmark != null => const FolderAdded(
+          revived: false,
+        ),
         SourceWrite.alreadyLive => const FolderAlreadyChosen(),
         SourceWrite.added => const FolderAdded(revived: false),
         SourceWrite.revived => const FolderAdded(revived: true),

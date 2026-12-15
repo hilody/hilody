@@ -7,14 +7,16 @@ class VolumeLabels {
     required this.internal,
     required this.sdCard,
     required this.usb,
+    required this.iCloudDrive,
   });
 
   VolumeLabels.of(AppLocalizations l10n)
     : internal = l10n.scanVolumeInternal,
       sdCard = l10n.scanVolumeSdCard,
-      usb = l10n.scanVolumeUsb;
+      usb = l10n.scanVolumeUsb,
+      iCloudDrive = l10n.scanVolumeICloudDrive;
 
-  final String internal, sdCard, usb;
+  final String internal, sdCard, usb, iCloudDrive;
 }
 
 /// How a folder path is shown: `Internal storage › Music › Rock` on
@@ -25,6 +27,13 @@ String folderDisplayPath(
   StorageVolume volume,
   VolumeLabels labels,
 ) {
+  if (volume.kind == StorageVolumeKind.other) {
+    final cloud = RegExp(r'/Mobile Documents/com~apple~CloudDocs(?=/|$)')
+        .firstMatch(path);
+    if (cloud != null) {
+      return '${labels.iCloudDrive}${path.substring(cloud.end)}';
+    }
+  }
   final root = volume.root.endsWith('/') && volume.root.length > 1
       ? volume.root.substring(0, volume.root.length - 1)
       : volume.root;

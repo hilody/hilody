@@ -1,20 +1,20 @@
+import '../../foundation/path/posix_path.dart';
 import '../domain/storage_volumes.dart';
-import 'ios_documents.dart';
 
-/// iOS: the app's `Documents` folder is the one volume, shown as the internal
-/// storage. It is recognised by its path, so no lookup has to run first.
+/// iOS: the app's `Documents` folder is internal storage.
 class IosStorageVolumes implements StorageVolumes {
-  const IosStorageVolumes({this.documentsPath = iosDocumentsPath});
+  const IosStorageVolumes(this.currentDocuments);
 
-  final Future<String> Function() documentsPath;
+  final String currentDocuments;
 
   @override
-  Future<List<StorageVolume>> list() async => [_volume(await documentsPath())];
+  Future<List<StorageVolume>> list() async => [_volume(currentDocuments)];
 
   @override
   StorageVolume volumeOf(String path) {
-    final root = iosDocumentsOf(path);
-    return root == null ? otherVolume : _volume(root);
+    return isPathInside(path, currentDocuments)
+        ? _volume(currentDocuments)
+        : otherVolume;
   }
 
   static StorageVolume _volume(String root) =>

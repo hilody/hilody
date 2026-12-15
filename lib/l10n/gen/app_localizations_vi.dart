@@ -384,6 +384,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scanSetupRetry => 'Thử lại';
 
   @override
+  String get scanVolumeICloudDrive => 'iCloud Drive';
+
+  @override
   String get scanVolumeInternal => 'Bộ nhớ trong';
 
   @override

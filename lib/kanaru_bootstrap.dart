@@ -44,7 +44,8 @@ Future<BootstrapResult> bootstrap({
   required AppDatabase Function(AppPaths paths) openDatabase,
   Future<bool> Function(Object error, AppPaths paths, SettingsStore settings)?
   recoverDatabase,
-  Future<void> Function(AppDatabase database)? repairDatabase,
+  Future<void> Function(AppDatabase database, SettingsStore settings)?
+  repairDatabase,
 }) async {
   final nativeVersions = await loadNative();
   final paths = await createPaths();
@@ -62,7 +63,7 @@ Future<BootstrapResult> bootstrap({
       database = openDatabase(paths);
       await database.doWhenOpened((_) async {});
     }
-    await repairDatabase?.call(database);
+    await repairDatabase?.call(database, settings);
     final registry = ExtensionRegistry()..install(extensions);
     // After the public database is open, so extensions can migrate their tables.
     final hooks = registry.startupHooks;

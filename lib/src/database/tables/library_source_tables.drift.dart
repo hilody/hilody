@@ -5,7 +5,10 @@ import 'package:kanaru/src/database/tables/library_source_tables.drift.dart'
     as i1;
 import 'package:kanaru/src/database/tables/library_source_tables.dart' as i2;
 import 'package:drift/src/runtime/query_builder/query_builder.dart' as i3;
-import 'package:drift/internal/modular.dart' as i4;
+
+import 'dart:typed_data' as i4;
+
+import 'package:drift/internal/modular.dart' as i5;
 
 typedef $$SourcesTableCreateCompanionBuilder = i1.SourcesCompanion Function({
   i0.Value<int> id,
@@ -42,7 +45,7 @@ final class $$SourcesTableReferences
   static i0.MultiTypedResultKey<i1.$SourceMountsTable, List<i1.SourceMount>>
   _sourceMountsRefsTable(i0.GeneratedDatabase db) =>
       i0.MultiTypedResultKey.fromTable(
-        i4.ReadDatabaseContainer(db)
+        i5.ReadDatabaseContainer(db)
             .resultSet<i1.$SourceMountsTable>('source_mounts'),
         aliasName: 'sources__id__source_mounts__source_id',
       );
@@ -51,7 +54,7 @@ final class $$SourcesTableReferences
     final manager = i1
         .$$SourceMountsTableTableManager(
           $_db,
-          i4.ReadDatabaseContainer($_db)
+          i5.ReadDatabaseContainer($_db)
               .resultSet<i1.$SourceMountsTable>('source_mounts'),
         )
         .filter((f) => f.sourceId.id.sqlEquals($_itemColumn<int>('id')!));
@@ -68,7 +71,7 @@ final class $$SourcesTableReferences
   >
   _excludedFoldersRefsTable(i0.GeneratedDatabase db) =>
       i0.MultiTypedResultKey.fromTable(
-        i4.ReadDatabaseContainer(db)
+        i5.ReadDatabaseContainer(db)
             .resultSet<i1.$ExcludedFoldersTable>('excluded_folders'),
         aliasName: 'sources__id__excluded_folders__source_id',
       );
@@ -77,7 +80,7 @@ final class $$SourcesTableReferences
     final manager = i1
         .$$ExcludedFoldersTableTableManager(
           $_db,
-          i4.ReadDatabaseContainer($_db)
+          i5.ReadDatabaseContainer($_db)
               .resultSet<i1.$ExcludedFoldersTable>('excluded_folders'),
         )
         .filter((f) => f.sourceId.id.sqlEquals($_itemColumn<int>('id')!));
@@ -161,7 +164,7 @@ class $$SourcesTableFilterComposer
     final i1.$$SourceMountsTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourceMountsTable>('source_mounts'),
       getReferencedColumn: (t) => t.sourceId,
       builder:
@@ -171,7 +174,7 @@ class $$SourcesTableFilterComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourceMountsTableFilterComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourceMountsTable>('source_mounts'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -188,7 +191,7 @@ class $$SourcesTableFilterComposer
     final i1.$$ExcludedFoldersTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$ExcludedFoldersTable>('excluded_folders'),
       getReferencedColumn: (t) => t.sourceId,
       builder:
@@ -198,7 +201,7 @@ class $$SourcesTableFilterComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$ExcludedFoldersTableFilterComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$ExcludedFoldersTable>('excluded_folders'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -327,7 +330,7 @@ class $$SourcesTableAnnotationComposer
     final i1.$$SourceMountsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourceMountsTable>('source_mounts'),
       getReferencedColumn: (t) => t.sourceId,
       builder:
@@ -337,7 +340,7 @@ class $$SourcesTableAnnotationComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourceMountsTableAnnotationComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourceMountsTable>('source_mounts'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -355,7 +358,7 @@ class $$SourcesTableAnnotationComposer
         $composerBuilder(
           composer: this,
           getCurrentColumn: (t) => t.id,
-          referencedTable: i4.ReadDatabaseContainer($db)
+          referencedTable: i5.ReadDatabaseContainer($db)
               .resultSet<i1.$ExcludedFoldersTable>('excluded_folders'),
           getReferencedColumn: (t) => t.sourceId,
           builder:
@@ -365,7 +368,7 @@ class $$SourcesTableAnnotationComposer
                 $removeJoinBuilderFromRootComposer,
               }) => i1.$$ExcludedFoldersTableAnnotationComposer(
                 $db: $db,
-                $table: i4.ReadDatabaseContainer($db)
+                $table: i5.ReadDatabaseContainer($db)
                     .resultSet<i1.$ExcludedFoldersTable>('excluded_folders'),
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
@@ -472,10 +475,10 @@ class $$SourcesTableTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (sourceMountsRefs)
-                      i4.ReadDatabaseContainer(db)
+                      i5.ReadDatabaseContainer(db)
                           .resultSet<i1.$SourceMountsTable>('source_mounts'),
                     if (excludedFoldersRefs)
-                      i4.ReadDatabaseContainer(
+                      i5.ReadDatabaseContainer(
                         db,
                       ).resultSet<i1.$ExcludedFoldersTable>('excluded_folders'),
                   ],
@@ -545,6 +548,7 @@ typedef $$SourceMountsTableCreateCompanionBuilder =
     i1.SourceMountsCompanion Function({
       i0.Value<int> sourceId,
       i0.Value<String?> root,
+      i0.Value<i4.Uint8List?> bookmark,
       i0.Value<bool> enabled,
       i0.Value<String?> scanCursor,
       i0.Value<int?> lastScanAt,
@@ -554,6 +558,7 @@ typedef $$SourceMountsTableUpdateCompanionBuilder =
     i1.SourceMountsCompanion Function({
       i0.Value<int> sourceId,
       i0.Value<String?> root,
+      i0.Value<i4.Uint8List?> bookmark,
       i0.Value<bool> enabled,
       i0.Value<String?> scanCursor,
       i0.Value<int?> lastScanAt,
@@ -570,7 +575,7 @@ final class $$SourceMountsTableReferences
   $$SourceMountsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static i1.$SourcesTable _sourceIdTable(i0.GeneratedDatabase db) =>
-      i4.ReadDatabaseContainer(db)
+      i5.ReadDatabaseContainer(db)
           .resultSet<i1.$SourcesTable>('sources')
           .createAlias('source_mounts__source_id__sources__id');
 
@@ -580,7 +585,7 @@ final class $$SourceMountsTableReferences
     final manager = i1
         .$$SourcesTableTableManager(
           $_db,
-          i4.ReadDatabaseContainer($_db).resultSet<i1.$SourcesTable>('sources'),
+          i5.ReadDatabaseContainer($_db).resultSet<i1.$SourcesTable>('sources'),
         )
         .filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_sourceIdTable($_db));
@@ -602,6 +607,11 @@ class $$SourceMountsTableFilterComposer
   });
   i0.ColumnFilters<String> get root => $composableBuilder(
     column: $table.root,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<i4.Uint8List> get bookmark => $composableBuilder(
+    column: $table.bookmark,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -629,7 +639,7 @@ class $$SourceMountsTableFilterComposer
     final i1.$$SourcesTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.sourceId,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourcesTable>('sources'),
       getReferencedColumn: (t) => t.id,
       builder:
@@ -639,7 +649,7 @@ class $$SourceMountsTableFilterComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourcesTableFilterComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourcesTable>('sources'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -662,6 +672,11 @@ class $$SourceMountsTableOrderingComposer
   });
   i0.ColumnOrderings<String> get root => $composableBuilder(
     column: $table.root,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<i4.Uint8List> get bookmark => $composableBuilder(
+    column: $table.bookmark,
     builder: (column) => i0.ColumnOrderings(column),
   );
 
@@ -689,7 +704,7 @@ class $$SourceMountsTableOrderingComposer
     final i1.$$SourcesTableOrderingComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.sourceId,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourcesTable>('sources'),
       getReferencedColumn: (t) => t.id,
       builder:
@@ -699,7 +714,7 @@ class $$SourceMountsTableOrderingComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourcesTableOrderingComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourcesTable>('sources'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -723,6 +738,9 @@ class $$SourceMountsTableAnnotationComposer
   i0.GeneratedColumn<String> get root =>
       $composableBuilder(column: $table.root, builder: (column) => column);
 
+  i0.GeneratedColumn<i4.Uint8List> get bookmark =>
+      $composableBuilder(column: $table.bookmark, builder: (column) => column);
+
   i0.GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
 
@@ -743,7 +761,7 @@ class $$SourceMountsTableAnnotationComposer
     final i1.$$SourcesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.sourceId,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourcesTable>('sources'),
       getReferencedColumn: (t) => t.id,
       builder:
@@ -753,7 +771,7 @@ class $$SourceMountsTableAnnotationComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourcesTableAnnotationComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourcesTable>('sources'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -797,6 +815,7 @@ class $$SourceMountsTableTableManager
               ({
                 i0.Value<int> sourceId = const i0.Value.absent(),
                 i0.Value<String?> root = const i0.Value.absent(),
+                i0.Value<i4.Uint8List?> bookmark = const i0.Value.absent(),
                 i0.Value<bool> enabled = const i0.Value.absent(),
                 i0.Value<String?> scanCursor = const i0.Value.absent(),
                 i0.Value<int?> lastScanAt = const i0.Value.absent(),
@@ -804,6 +823,7 @@ class $$SourceMountsTableTableManager
               }) => i1.SourceMountsCompanion(
                 sourceId: sourceId,
                 root: root,
+                bookmark: bookmark,
                 enabled: enabled,
                 scanCursor: scanCursor,
                 lastScanAt: lastScanAt,
@@ -813,6 +833,7 @@ class $$SourceMountsTableTableManager
               ({
                 i0.Value<int> sourceId = const i0.Value.absent(),
                 i0.Value<String?> root = const i0.Value.absent(),
+                i0.Value<i4.Uint8List?> bookmark = const i0.Value.absent(),
                 i0.Value<bool> enabled = const i0.Value.absent(),
                 i0.Value<String?> scanCursor = const i0.Value.absent(),
                 i0.Value<int?> lastScanAt = const i0.Value.absent(),
@@ -820,6 +841,7 @@ class $$SourceMountsTableTableManager
               }) => i1.SourceMountsCompanion.insert(
                 sourceId: sourceId,
                 root: root,
+                bookmark: bookmark,
                 enabled: enabled,
                 scanCursor: scanCursor,
                 lastScanAt: lastScanAt,
@@ -927,7 +949,7 @@ final class $$ExcludedFoldersTableReferences
   );
 
   static i1.$SourcesTable _sourceIdTable(i0.GeneratedDatabase db) =>
-      i4.ReadDatabaseContainer(db)
+      i5.ReadDatabaseContainer(db)
           .resultSet<i1.$SourcesTable>('sources')
           .createAlias('excluded_folders__source_id__sources__id');
 
@@ -937,7 +959,7 @@ final class $$ExcludedFoldersTableReferences
     final manager = i1
         .$$SourcesTableTableManager(
           $_db,
-          i4.ReadDatabaseContainer($_db).resultSet<i1.$SourcesTable>('sources'),
+          i5.ReadDatabaseContainer($_db).resultSet<i1.$SourcesTable>('sources'),
         )
         .filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_sourceIdTable($_db));
@@ -996,7 +1018,7 @@ class $$ExcludedFoldersTableFilterComposer
     final i1.$$SourcesTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.sourceId,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourcesTable>('sources'),
       getReferencedColumn: (t) => t.id,
       builder:
@@ -1006,7 +1028,7 @@ class $$ExcludedFoldersTableFilterComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourcesTableFilterComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourcesTable>('sources'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -1066,7 +1088,7 @@ class $$ExcludedFoldersTableOrderingComposer
     final i1.$$SourcesTableOrderingComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.sourceId,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourcesTable>('sources'),
       getReferencedColumn: (t) => t.id,
       builder:
@@ -1076,7 +1098,7 @@ class $$ExcludedFoldersTableOrderingComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourcesTableOrderingComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourcesTable>('sources'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -1124,7 +1146,7 @@ class $$ExcludedFoldersTableAnnotationComposer
     final i1.$$SourcesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.sourceId,
-      referencedTable: i4.ReadDatabaseContainer($db)
+      referencedTable: i5.ReadDatabaseContainer($db)
           .resultSet<i1.$SourcesTable>('sources'),
       getReferencedColumn: (t) => t.id,
       builder:
@@ -1134,7 +1156,7 @@ class $$ExcludedFoldersTableAnnotationComposer
             $removeJoinBuilderFromRootComposer,
           }) => i1.$$SourcesTableAnnotationComposer(
             $db: $db,
-            $table: i4.ReadDatabaseContainer($db)
+            $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$SourcesTable>('sources'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
@@ -1982,6 +2004,18 @@ class $SourceMountsTable extends i2.SourceMounts
     type: i0.DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _bookmarkMeta = const i0.VerificationMeta(
+    'bookmark',
+  );
+  @override
+  late final i0.GeneratedColumn<i4.Uint8List> bookmark =
+      i0.GeneratedColumn<i4.Uint8List>(
+        'bookmark',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.blob,
+        requiredDuringInsert: false,
+      );
   static const i0.VerificationMeta _enabledMeta = const i0.VerificationMeta(
     'enabled',
   );
@@ -2034,6 +2068,7 @@ class $SourceMountsTable extends i2.SourceMounts
   List<i0.GeneratedColumn> get $columns => [
     sourceId,
     root,
+    bookmark,
     enabled,
     scanCursor,
     lastScanAt,
@@ -2061,6 +2096,12 @@ class $SourceMountsTable extends i2.SourceMounts
       context.handle(
         _rootMeta,
         root.isAcceptableOrUnknown(data['root']!, _rootMeta),
+      );
+    }
+    if (data.containsKey('bookmark')) {
+      context.handle(
+        _bookmarkMeta,
+        bookmark.isAcceptableOrUnknown(data['bookmark']!, _bookmarkMeta),
       );
     }
     if (data.containsKey('enabled')) {
@@ -2109,6 +2150,10 @@ class $SourceMountsTable extends i2.SourceMounts
         i0.DriftSqlType.string,
         data['${effectivePrefix}root'],
       ),
+      bookmark: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.blob,
+        data['${effectivePrefix}bookmark'],
+      ),
       enabled: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.bool,
         data['${effectivePrefix}enabled'],
@@ -2141,6 +2186,10 @@ class SourceMount extends i0.DataClass
   /// Canonical local path; null for remote sources.
   final String? root;
 
+  /// Device-only iOS security-scoped bookmark for an external root.
+  /// Null inside the app container and on other platforms. Never synced.
+  final i4.Uint8List? bookmark;
+
   /// False = disabled; its tracks are hidden.
   final bool enabled;
 
@@ -2151,6 +2200,7 @@ class SourceMount extends i0.DataClass
   const SourceMount({
     required this.sourceId,
     this.root,
+    this.bookmark,
     required this.enabled,
     this.scanCursor,
     this.lastScanAt,
@@ -2162,6 +2212,9 @@ class SourceMount extends i0.DataClass
     map['source_id'] = i0.Variable<int>(sourceId);
     if (!nullToAbsent || root != null) {
       map['root'] = i0.Variable<String>(root);
+    }
+    if (!nullToAbsent || bookmark != null) {
+      map['bookmark'] = i0.Variable<i4.Uint8List>(bookmark);
     }
     map['enabled'] = i0.Variable<bool>(enabled);
     if (!nullToAbsent || scanCursor != null) {
@@ -2180,6 +2233,9 @@ class SourceMount extends i0.DataClass
       root: root == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(root),
+      bookmark: bookmark == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(bookmark),
       enabled: i0.Value(enabled),
       scanCursor: scanCursor == null && nullToAbsent
           ? const i0.Value.absent()
@@ -2199,6 +2255,7 @@ class SourceMount extends i0.DataClass
     return SourceMount(
       sourceId: serializer.fromJson<int>(json['sourceId']),
       root: serializer.fromJson<String?>(json['root']),
+      bookmark: serializer.fromJson<i4.Uint8List?>(json['bookmark']),
       enabled: serializer.fromJson<bool>(json['enabled']),
       scanCursor: serializer.fromJson<String?>(json['scanCursor']),
       lastScanAt: serializer.fromJson<int?>(json['lastScanAt']),
@@ -2211,6 +2268,7 @@ class SourceMount extends i0.DataClass
     return <String, dynamic>{
       'sourceId': serializer.toJson<int>(sourceId),
       'root': serializer.toJson<String?>(root),
+      'bookmark': serializer.toJson<i4.Uint8List?>(bookmark),
       'enabled': serializer.toJson<bool>(enabled),
       'scanCursor': serializer.toJson<String?>(scanCursor),
       'lastScanAt': serializer.toJson<int?>(lastScanAt),
@@ -2221,6 +2279,7 @@ class SourceMount extends i0.DataClass
   i1.SourceMount copyWith({
     int? sourceId,
     i0.Value<String?> root = const i0.Value.absent(),
+    i0.Value<i4.Uint8List?> bookmark = const i0.Value.absent(),
     bool? enabled,
     i0.Value<String?> scanCursor = const i0.Value.absent(),
     i0.Value<int?> lastScanAt = const i0.Value.absent(),
@@ -2228,6 +2287,7 @@ class SourceMount extends i0.DataClass
   }) => i1.SourceMount(
     sourceId: sourceId ?? this.sourceId,
     root: root.present ? root.value : this.root,
+    bookmark: bookmark.present ? bookmark.value : this.bookmark,
     enabled: enabled ?? this.enabled,
     scanCursor: scanCursor.present ? scanCursor.value : this.scanCursor,
     lastScanAt: lastScanAt.present ? lastScanAt.value : this.lastScanAt,
@@ -2237,6 +2297,7 @@ class SourceMount extends i0.DataClass
     return SourceMount(
       sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
       root: data.root.present ? data.root.value : this.root,
+      bookmark: data.bookmark.present ? data.bookmark.value : this.bookmark,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
       scanCursor: data.scanCursor.present
           ? data.scanCursor.value
@@ -2253,6 +2314,7 @@ class SourceMount extends i0.DataClass
     return (StringBuffer('SourceMount(')
           ..write('sourceId: $sourceId, ')
           ..write('root: $root, ')
+          ..write('bookmark: $bookmark, ')
           ..write('enabled: $enabled, ')
           ..write('scanCursor: $scanCursor, ')
           ..write('lastScanAt: $lastScanAt, ')
@@ -2262,14 +2324,22 @@ class SourceMount extends i0.DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(sourceId, root, enabled, scanCursor, lastScanAt, addedAt);
+  int get hashCode => Object.hash(
+    sourceId,
+    root,
+    i0.$driftBlobEquality.hash(bookmark),
+    enabled,
+    scanCursor,
+    lastScanAt,
+    addedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is i1.SourceMount &&
           other.sourceId == this.sourceId &&
           other.root == this.root &&
+          i0.$driftBlobEquality.equals(other.bookmark, this.bookmark) &&
           other.enabled == this.enabled &&
           other.scanCursor == this.scanCursor &&
           other.lastScanAt == this.lastScanAt &&
@@ -2279,6 +2349,7 @@ class SourceMount extends i0.DataClass
 class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
   final i0.Value<int> sourceId;
   final i0.Value<String?> root;
+  final i0.Value<i4.Uint8List?> bookmark;
   final i0.Value<bool> enabled;
   final i0.Value<String?> scanCursor;
   final i0.Value<int?> lastScanAt;
@@ -2286,6 +2357,7 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
   const SourceMountsCompanion({
     this.sourceId = const i0.Value.absent(),
     this.root = const i0.Value.absent(),
+    this.bookmark = const i0.Value.absent(),
     this.enabled = const i0.Value.absent(),
     this.scanCursor = const i0.Value.absent(),
     this.lastScanAt = const i0.Value.absent(),
@@ -2294,6 +2366,7 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
   SourceMountsCompanion.insert({
     this.sourceId = const i0.Value.absent(),
     this.root = const i0.Value.absent(),
+    this.bookmark = const i0.Value.absent(),
     this.enabled = const i0.Value.absent(),
     this.scanCursor = const i0.Value.absent(),
     this.lastScanAt = const i0.Value.absent(),
@@ -2302,6 +2375,7 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
   static i0.Insertable<i1.SourceMount> custom({
     i0.Expression<int>? sourceId,
     i0.Expression<String>? root,
+    i0.Expression<i4.Uint8List>? bookmark,
     i0.Expression<bool>? enabled,
     i0.Expression<String>? scanCursor,
     i0.Expression<int>? lastScanAt,
@@ -2310,6 +2384,7 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
     return i0.RawValuesInsertable({
       if (sourceId != null) 'source_id': sourceId,
       if (root != null) 'root': root,
+      if (bookmark != null) 'bookmark': bookmark,
       if (enabled != null) 'enabled': enabled,
       if (scanCursor != null) 'scan_cursor': scanCursor,
       if (lastScanAt != null) 'last_scan_at': lastScanAt,
@@ -2320,6 +2395,7 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
   i1.SourceMountsCompanion copyWith({
     i0.Value<int>? sourceId,
     i0.Value<String?>? root,
+    i0.Value<i4.Uint8List?>? bookmark,
     i0.Value<bool>? enabled,
     i0.Value<String?>? scanCursor,
     i0.Value<int?>? lastScanAt,
@@ -2328,6 +2404,7 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
     return i1.SourceMountsCompanion(
       sourceId: sourceId ?? this.sourceId,
       root: root ?? this.root,
+      bookmark: bookmark ?? this.bookmark,
       enabled: enabled ?? this.enabled,
       scanCursor: scanCursor ?? this.scanCursor,
       lastScanAt: lastScanAt ?? this.lastScanAt,
@@ -2343,6 +2420,9 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
     }
     if (root.present) {
       map['root'] = i0.Variable<String>(root.value);
+    }
+    if (bookmark.present) {
+      map['bookmark'] = i0.Variable<i4.Uint8List>(bookmark.value);
     }
     if (enabled.present) {
       map['enabled'] = i0.Variable<bool>(enabled.value);
@@ -2364,6 +2444,7 @@ class SourceMountsCompanion extends i0.UpdateCompanion<i1.SourceMount> {
     return (StringBuffer('SourceMountsCompanion(')
           ..write('sourceId: $sourceId, ')
           ..write('root: $root, ')
+          ..write('bookmark: $bookmark, ')
           ..write('enabled: $enabled, ')
           ..write('scanCursor: $scanCursor, ')
           ..write('lastScanAt: $lastScanAt, ')

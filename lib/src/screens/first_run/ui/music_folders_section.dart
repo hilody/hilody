@@ -111,8 +111,8 @@ class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection>
   }) {
     final folders = ref.watch(musicFoldersProvider);
     final dialog =
-        ref.watch(localAudioCatalogProvider).folderChoice ==
-        FolderChoice.systemDialog;
+        ref.watch(localAudioCatalogProvider).folderChoice !=
+        FolderChoice.mediaStoreSheet;
     // Android is indexing: the card and the sheet share one run.
     final scanning =
         android && ref.watch(mediaIndexRefreshProvider) is IndexRefreshRunning;

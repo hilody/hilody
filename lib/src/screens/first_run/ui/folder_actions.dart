@@ -67,7 +67,7 @@ String? excludeRefusal(
 
 /// Adds a music folder the way the platform chooses it: the system folder
 /// dialog (Linux), the step-by-step picker over the folders MediaStore found
-/// (Android, one folder per opening) or the one possible folder (iOS). A
+/// (Android, one folder per opening) or Files (iOS). A
 /// refusal is a snackbar naming the folder. In [SetupMode.settings] a folder
 /// that was added starts a background rescan and says so (from the step
 /// picker the snackbar names the folder; there is no Undo for an add).
@@ -257,12 +257,11 @@ Future<void> _pickAndApply(
         );
         paths = const [];
       case FolderChoice.systemDialog:
-        paths = [?await catalog.pickFolder(initialDirectory: initialDirectory)];
-      case FolderChoice.fixedFolder when kind == FolderSheetKind.add:
-        // Brings the one music folder back after it was removed.
-        paths = [?await catalog.suggestedMusicFolder()];
-      case FolderChoice.fixedFolder:
-        throw UnsupportedError('no way to pick a sub-folder here');
+      case FolderChoice.filesDialog:
+        final pick = kind == FolderSheetKind.add
+            ? catalog.pickMusicFolder
+            : catalog.pickFolder;
+        paths = [?await pick(initialDirectory: initialDirectory)];
     }
   } on Object catch (e, st) {
     _log.warning(logLabel, e, st);

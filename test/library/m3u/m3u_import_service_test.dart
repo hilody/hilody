@@ -51,6 +51,32 @@ void main() {
   M3uImportError err(Result<M3uImportResult, M3uImportError> r) =>
       (r as Err<M3uImportResult, M3uImportError>).error;
 
+  test('iOS playlist in an external live folder uses its own parent and Documents fallback', () async {
+    final root = '${env.tmp}/external';
+    final source = await addSource(env.db, uid: 'external', root: root);
+    await addMount(env.db, source, root: root);
+    env.file('sub/x.mp3', under: root);
+    env.file('y.mp3', under: root);
+    env.file('fallback.mp3');
+    final ids = [
+      await addTrack(env.db, source, locator: 'sub/x.mp3'),
+      await addTrack(env.db, source, locator: 'y.mp3'),
+      await addTrack(env.db, env.source, locator: 'fallback.mp3'),
+    ];
+    final path = '$root/sub/list.m3u';
+    env.picker.put(path, 'x.mp3\n../y.mp3\nfallback.mp3');
+    final result = ok(
+      await env
+          .service(ios: true)
+          .importDocument(
+            PickedDocument(name: 'list.m3u', handle: path, localPath: path),
+            fallbackName: 'Imported',
+          ),
+    );
+    final playlist = (await env.repo.loadPlaylist(result.playlistUid))!;
+    expect(playlist.entries.map((e) => e.info.id.value), ids);
+  });
+
   test('iOS outside lists clamp parent segments and relocate old containers', () async {
     env.file('Album/x.mp3');
     await addTrack(env.db, env.source, locator: 'Album/x.mp3');

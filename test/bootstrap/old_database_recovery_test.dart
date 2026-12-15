@@ -27,7 +27,7 @@ void main() {
 
   Future<BootstrapResult> start({
     Future<bool> Function(Object, AppPaths, SettingsStore)? recover,
-    Future<void> Function(AppDatabase db)? repair,
+    Future<void> Function(AppDatabase db, SettingsStore settings)? repair,
     List<KanaruExtension> extensions = const [],
   }) => bootstrap(
     extensions: extensions,
@@ -154,7 +154,7 @@ void main() {
   test('the repair runs before the startup hooks', () async {
     final log = <String>[];
     final result = await start(
-      repair: (_) async => log.add('repair'),
+      repair: (_, _) async => log.add('repair'),
       extensions: [_Hook(() => log.add('hook'))],
     );
     addTearDown(result.database.close);

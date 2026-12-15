@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor;
 import 'package:drift/native.dart';
@@ -19,9 +21,27 @@ import '../../database/support/test_db.dart';
 import '../../support/fake_scan_commands.dart';
 import 'support/pipeline_fixtures.dart';
 
-class _Catalog implements LocalAudioCatalog {
+class _Catalog with NoFolderAccess implements LocalAudioCatalog {
   _Catalog({this.android = false});
 
+  Uint8List? bookmark;
+  final events = <String>[];
+  Future<void> Function(int)? onAdopt;
+
+  @override
+  Uint8List? takeBookmark(String path) {
+    events.add('take $path');
+    return bookmark;
+  }
+
+  @override
+  Future<void> adoptAccess(int id, String path) async {
+    events.add('adopt $path');
+    await onAdopt?.call(id);
+  }
+
+  @override
+  Future<void> closeAccess(int id) async => events.add('close');
   final bool android;
   String? suggestion;
   List<AudioFolderSummary> folders = [];
@@ -109,9 +129,15 @@ void main() {
       exclusions: FolderExclusionRepository(db, FakeScanCommands()),
       defaultsApplied: () => applied,
       markDefaultsApplied: () async => applied = true,
-      onChanged: () => changes++,
+      onChanged: () {
+        changes++;
+        catalog.events.add('changed');
+      },
       now: () => 1000,
-      isDirectory: (p) async => directories.contains(p),
+      isDirectory: (p) async {
+        catalog.events.add('check $p');
+        return directories.contains(p);
+      },
       applyDuplicateHiding: () =>
           applyDuplicateHiding(db, enabled: true, rules: libraryDuplicateRules),
     );
@@ -139,6 +165,38 @@ void main() {
   }
 
   group('addFolder', () {
+    test(
+      'commit before adoption, including repair and failed adoption',
+      () async {
+        catalog.links['/picked'] = '/music';
+        final seen = <int>[];
+        catalog.onAdopt = (id) async {
+          final row = await (db.select(
+            db.sourceMounts,
+          )..where((m) => m.sourceId.equals(id))).getSingle();
+          seen.add(row.bookmark!.single);
+          if (seen.length == 2) throw StateError('adoption failed');
+        };
+        for (final n in [1, 2]) {
+          catalog.events.clear();
+          catalog.bookmark = Uint8List.fromList([n]);
+          expect(await editor.addFolder('/picked'), isA<FolderAdded>());
+          expect(catalog.events, [
+            'check /music',
+            'take /picked',
+            'adopt /picked',
+            'changed',
+          ]);
+        }
+        expect(seen, [1, 2]);
+        expect(
+          await editor.addFolder('/picked/sub'),
+          isA<FolderInsideExisting>(),
+        );
+        expect(await editor.removeFolder(await chosen('/music')), isTrue);
+        expect(catalog.events, isNot(contains('close')));
+      },
+    );
     test('adds a folder and tells the listeners', () async {
       final r = await editor.addFolder('/music/');
       expect(r, isA<FolderAdded>());
@@ -207,7 +265,10 @@ void main() {
         exclusions: FolderExclusionRepository(broken, FakeScanCommands()),
         defaultsApplied: () => false,
         markDefaultsApplied: () async {},
-        onChanged: () => changes++,
+        onChanged: () {
+          changes++;
+          catalog.events.add('changed');
+        },
         isDirectory: (_) async => true,
       );
       expect(await editor.addFolder('/music'), isA<FolderWriteFailed>());

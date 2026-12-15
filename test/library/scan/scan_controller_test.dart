@@ -64,6 +64,33 @@ void main() {
 
   List<ScanStatus> afterIdle() => seen.skip(1).toList();
 
+  test('each queued pass awaits preparation even after a failure', () async {
+    final events = <String>[];
+    final gate = Completer<void>();
+    final scanner = ScanController(
+      beforePass: () async {
+        events.add('prepare');
+        await gate.future;
+        if (events.length == 1) throw StateError('unavailable');
+      },
+      runPass: (_, _, {required full}) async {
+        events.add('scan');
+        return _done();
+      },
+      runCoverMisses: (_, _, _) async => _done(),
+      isSetupDone: () => true,
+      collectGarbage: () async {},
+      collectCoverFiles: () async {},
+    );
+    addTearDown(scanner.dispose);
+    await scanner.rescan();
+    await scanner.rescan();
+    expect(events, ['prepare']);
+    gate.complete();
+    await timers.settle();
+    expect(events, ['prepare', 'scan', 'prepare', 'scan']);
+  });
+
   test('creating the controller starts no timer and no scan', () async {
     await timers.settle();
     expect(timers.created, 0);

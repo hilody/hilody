@@ -117,30 +117,32 @@ void main() {
     });
   });
 
-  group('with one fixed folder (iOS)', () {
+  group('with Files (iOS)', () {
     const documents = '/home/u/Documents';
 
     testWidgets('a removed folder comes back with Add folder', (tester) async {
-      final catalog = FakeCatalog(fixed: true)..suggestion = documents;
+      final catalog = FakeCatalog(ios: true)..suggestion = documents;
       await pumpFirstRun(tester, catalog: catalog, width: 400);
       expect(find.text('~/Documents'), findsOneWidget);
       await tester.tap(byIconButton('Remove Documents'));
       await tester.pumpAndSettle();
       expect(find.text('~/Documents'), findsNothing);
-      await tester.tap(find.text('Add folder'));
+      catalog.picks.add(documents);
+      await tester.tap(find.text('Add folder…'));
       await tester.pumpAndSettle();
       expect(find.text('~/Documents'), findsOneWidget);
-      expect(catalog.pickStarts, isEmpty);
+      expect(catalog.musicPicks, 1);
     });
 
-    testWidgets('Add excluded folder says it cannot', (tester) async {
-      final catalog = FakeCatalog(fixed: true)..suggestion = documents;
+    testWidgets('Add excluded folder picks without persisting', (tester) async {
+      final catalog = FakeCatalog(ios: true)..suggestion = documents;
       await pumpFirstRun(tester, catalog: catalog, width: 400);
-      await tester.tap(find.text('Add excluded folder'));
-      await tester.pump();
-      expect(find.text('Could not load this section.'), findsOneWidget);
-      expect(catalog.pickStarts, isEmpty);
+      catalog.picks.add('$documents/Live');
+      await tester.tap(find.text('Add excluded folder…'));
       await tester.pumpAndSettle();
+      expect(find.text('~/Documents/Live'), findsOneWidget);
+      expect(catalog.musicPicks, 0);
+      expect(catalog.pickStarts, hasLength(1));
     });
   });
 

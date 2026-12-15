@@ -5,11 +5,11 @@ import 'package:logging/logging.dart';
 import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 import 'package:kanaru/src/storage/data/root_presence.dart';
 
-class _Catalog implements LocalAudioCatalog {
-  _Catalog({this.android = false, this.fixed = false, this.reachable = true});
+class _Catalog with NoFolderAccess implements LocalAudioCatalog {
+  _Catalog({this.android = false, this.documents, this.reachable = true});
 
   final bool android;
-  final bool fixed;
+  final String? documents;
   final bool reachable;
 
   @override
@@ -31,12 +31,12 @@ class _Catalog implements LocalAudioCatalog {
     required List<String> folders,
   }) async => MediaIndexRefresh.done;
   @override
-  Future<String?> suggestedMusicFolder() async => null;
+  Future<String?> suggestedMusicFolder() async => documents;
   @override
   Future<String> canonicalize(String path) async => path;
   @override
-  FolderChoice get folderChoice => fixed
-      ? FolderChoice.fixedFolder
+  FolderChoice get folderChoice => documents != null
+      ? FolderChoice.filesDialog
       : android
       ? FolderChoice.mediaStoreSheet
       : FolderChoice.systemDialog;
@@ -56,21 +56,37 @@ void main() {
 
   void addFile() => File('$root/a.mp3').writeAsStringSync('x');
 
-  test('the fixed folder of iOS needs no mounts and may be empty', () async {
-    final warnings = <String>[];
+  test('another app Documents must have an entry', () async {
+    final other =
+        '${tmp.path}/Data/Application/11111111-AAAA-4AAA-8AAA-111111111111/Documents';
+    Directory(other).createSync(recursive: true);
     final check = rootPresenceCheck(
-      catalog: _Catalog(fixed: true),
-      root: root,
-      readMounts: () => const {},
-      warn: warnings.add,
+      catalog: _Catalog(documents: root),
+      root: other,
     );
-    final empty = await check();
-    expect(empty.present, isTrue);
-    expect(empty.mountsUnreadable, isFalse);
-    expect(warnings, isEmpty);
-    Directory(root).deleteSync();
     expect((await check()).present, isFalse);
+    File('$other/a').createSync();
+    expect((await check()).present, isTrue);
   });
+
+  test(
+    'our Documents folder on iOS needs no mounts and may be empty',
+    () async {
+      final warnings = <String>[];
+      final check = rootPresenceCheck(
+        catalog: _Catalog(documents: root),
+        root: root,
+        readMounts: () => const {},
+        warn: warnings.add,
+      );
+      final empty = await check();
+      expect(empty.present, isTrue);
+      expect(empty.mountsUnreadable, isFalse);
+      expect(warnings, isEmpty);
+      Directory(root).deleteSync();
+      expect((await check()).present, isFalse);
+    },
+  );
 
   test('a folder with content and unchanged mounts is present', () async {
     addFile();

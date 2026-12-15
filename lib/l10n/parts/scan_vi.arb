@@ -176,6 +176,7 @@
   "scanSetupNextBusy": "Đang hoàn tất…",
   "scanSetupLoadFailed": "Không tải được mục này.",
   "scanSetupRetry": "Thử lại",
+  "scanVolumeICloudDrive": "iCloud Drive",
   "scanVolumeInternal": "Bộ nhớ trong",
   "scanVolumeSdCard": "Thẻ nhớ",
   "scanVolumeUsb": "USB",

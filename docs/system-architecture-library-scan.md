@@ -860,7 +860,7 @@ dialog or MediaStore sheet from `LocalAudioCatalog.folderChoice`.
   at mount); an older `finished` is never news. The exclusion picker has no
   Quét lại.
 - **Step folder pickers** (Android, both `SetupMode`s; Linux keeps the system
-  dialog, iOS the one fixed folder): `showFolderPickerSheet`
+  dialog, iOS uses Files): `showFolderPickerSheet`
   (`folder_picker_sheet.dart`) shows `KFolderPickerBody` (`kanaru_ui`) in the
   sheet frame of `showKFolderPickerFrame` (the frame `showKFolderPicker` uses
   too), because the notice, banner, rescan row and open-at change while the
