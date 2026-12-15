@@ -134,6 +134,45 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets(
+    'album-only header uses the newest year, title key and first track id',
+    (tester) async {
+      final h = await _pump(tester, album: false, owner: 'Various');
+      final plugin = await addSource(h.db, kind: 'plugin', root: 'second');
+      for (final (album, locator, year) in [
+        ('Alpha', 'old', 2020),
+        ('Zulu', 'other', 2024),
+        ('Moon', 'winner', 2024),
+        ('Moon', 'another', 2024),
+      ]) {
+        final id = await addLibraryTrack(
+          h.db,
+          source: plugin,
+          locator: locator,
+          albumArtist: 'Various',
+          artists: ['The Weeknd'],
+          album: album,
+          year: year,
+        );
+        await h.db.customUpdate(
+          "UPDATE tracks SET status = 'remote', in_library = 1, cover_url = ? WHERE id = ?",
+          variables: [
+            Variable.withString('https://example.org/$locator'),
+            Variable.withInt(id),
+          ],
+          updates: {h.db.tracks},
+        );
+      }
+      await h.settle(tester);
+      h.router.push(LibraryLocations.artist(ArtistKey('various')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle(tester);
+      expect(_art(tester, ArtistCover).remote?.itemId, 'winner');
+      await unmountApp(tester);
+    },
+  );
+
   testWidgets('a custom album cover takes precedence over the plugin track', (
     tester,
   ) async {

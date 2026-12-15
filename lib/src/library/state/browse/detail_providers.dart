@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/remote_covers.dart';
 import '../../data/browse/album_artist_queries.dart';
 import '../../data/browse/detail_queries.dart';
 import '../../data/browse/scope_sql.dart';
@@ -125,6 +126,27 @@ final composerDetailProvider = StreamProvider.family<ArtistSummary?, ArtistKey>(
 final composerNameProvider = Provider.autoDispose
     .family<AsyncValue<String?>, ArtistKey>((ref, key) {
       return ref.watch(composerDetailProvider(key)).whenData((d) => d?.name);
+    });
+
+/// Album summaries pick the minimum URL, so they cannot supply the artist
+/// tile's track-id tie-break for an owner with no artist detail.
+final albumArtistPhotoProvider = StreamProvider.autoDispose
+    .family<RemoteCoverRef?, ArtistKey>((ref, key) {
+      final db = ref.watch(appDatabaseProvider);
+      return throttledQuery(
+        db,
+        {db.tracks, db.trackAlbumArtists, db.sources},
+        () async {
+          final owners = await artistSummaries(
+            db,
+            scope: SongScope.albumArtist(key),
+            role: ArtistRole.albumArtist,
+          );
+          final encoded = key.encode();
+          return owners.where((a) => a.key == encoded).firstOrNull?.remoteCover;
+        },
+        interval: ref.watch(browseRefreshIntervalProvider),
+      );
     });
 
 /// Name an owner row spells for an album artist key; null when it owns none.
