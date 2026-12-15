@@ -259,6 +259,55 @@ void main() {
     },
   );
   test(
+    'reusing a moved path keeps playlist and history with the moved track',
+    () async {
+      for (final key in ['a', 'b']) {
+        await f.repo.addLibraryFolder(uid, key);
+      }
+      f.files['b'] = [];
+      await runner.run(uid, CancelToken());
+      final original = (await tracks()).single;
+      final playlist = await f.db.customInsert(
+        "INSERT INTO playlists(uid,name,created_at,updated_at) VALUES('list','List',1,1)",
+      );
+      await f.db.customStatement(
+        "INSERT INTO playlist_entries(uid,playlist_id,track_id,sort_key,added_at,updated_at) VALUES('entry',?,?,'a',1,1)",
+        [playlist, original.id],
+      );
+      await f.db.customStatement(
+        "INSERT INTO play_log(uid,track_id,played_at,device_id,updated_at) VALUES('play',?,1,'device',1)",
+        [original.id],
+      );
+      f.files['a'] = [];
+      f.files['b'] = [
+        const RemoteEntry(locator: 'b/song.mp3', name: 'song', fileId: '1'),
+      ];
+      await runner.run(uid, CancelToken(), full: true);
+      f.files['a'] = [
+        const RemoteEntry(locator: 'a/song.mp3', name: 'new', fileId: '2'),
+      ];
+      await runner.run(uid, CancelToken(), full: true);
+      final rows = await tracks();
+      expect(rows, hasLength(2));
+      expect(rows.map((t) => t.status), everyElement('present'));
+      final moved = rows.singleWhere((t) => t.locator == 'b/song.mp3');
+      expect(moved.id, original.id);
+      expect(moved.uid, original.uid);
+      for (final table in ['playlist_entries', 'play_log']) {
+        final link = await f.db
+            .customSelect(
+              'SELECT track_id FROM $table WHERE deleted_at IS NULL',
+            )
+            .getSingle();
+        expect(link.read<int>('track_id'), moved.id);
+      }
+      expect(
+        rows.singleWhere((t) => t.locator == song.locator).uid,
+        isNot(original.uid),
+      );
+    },
+  );
+  test(
     'incremental move defers both checkpoints and preserves saved identity',
     () async {
       for (final key in ['a', 'b']) {
