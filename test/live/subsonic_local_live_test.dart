@@ -84,6 +84,7 @@ void main() {
               return;
             }
           }
+          // reuse-ok: test-real-sleep: external-poll: waits for a real server scan in a live-only test
           await Future<void>.delayed(const Duration(milliseconds: 250));
         }
         fail('Scan did not converge. Found ${songs.keys}');
