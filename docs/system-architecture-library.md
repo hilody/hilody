@@ -123,6 +123,35 @@ these functions and never build the paths themselves.
 | `playlists` | `/playlists` |
 | `playlist(String uid)` | `/playlists/<uid>`; Favorites is `/playlists/favorites` (`PlaylistUids.favorites`) |
 
+## Library membership
+
+`libraryMembershipProvider` exposes `LibraryMembership`. The repository uses
+track IDs and status for all sources. `addRemote(ids, now)` counts distinct
+new members, existing members and non-remote or unknown IDs. Only new members
+get a new `added_at`, so sorting an album by date added uses the time its
+latest member joined. `inLibraryOf` returns the remote members of a selection.
+`kindsOf` counts visible local and remote songs in a scope.
+
+`impactOf` reports local and remote IDs, current remote members, their hearts
+and the distinct live user playlists affected per song. Both the read and
+`removeRemote` use the writable playlist predicate. Removing a remote member
+clears its heart and tombstones every occurrence in those playlists. Saved
+queues, mood playlists and deleted playlists keep their entries. Removal
+refreshes `updated_at` so orphan collection leaves time for undo.
+
+The in-memory `RemoteRemoval` receipt holds original add dates and one
+`PlaylistRemoval` per affected playlist. Undo restores membership first,
+then revives the same entries in place. A newer add or heart keeps its date.
+Commit purges the receipt's tombstones. If the process exits, removal stands
+and normal playlist cleanup can purge the tombstones later.
+
+`exclude` timestamps non-remote tracks and leaves their playlists intact.
+An `Exclusion` records only changed IDs and the timestamp checked by undo.
+`restore` and `restoreAll` also clear exclusions on unavailable files.
+`excludedSongsProvider` and `excludedCountProvider` show only present
+excluded tracks, newest first. `excludeOrRemove` and `undoExcludeOrRemove`
+each use a single transaction for both parts of a mixed selection.
+
 ## Favorites
 
 `lib/src/library/domain/favorites.dart` (interface), `lib/src/library/data/favorites_repository.dart` (implementation), `lib/src/library/state/favorites_providers.dart`.
