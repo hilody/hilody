@@ -6,6 +6,7 @@ import 'tables.dart';
 
 typedef FolderReceipt = ({
   int folderId,
+  int updatedAt,
   List<String> absorbedChildKeys,
   bool revivedTombstone,
 });
@@ -89,13 +90,13 @@ Future<void> _tombstone(
   int now,
 ) async {
   await db.customStatement(
-    'UPDATE remote_library_folders SET deleted_at=?,updated_at=? WHERE source_id=? AND folder_key=? AND deleted_at IS NULL',
+    'UPDATE remote_library_folders SET deleted_at=?,updated_at=max(updated_at+1,?) WHERE source_id=? AND folder_key=? AND deleted_at IS NULL',
     [now, now, id, key],
   );
   db.notifyUpdates({const TableUpdate('remote_library_folders')});
 }
 
-Future<({int id, bool revived})> _activate(
+Future<({int id, bool revived, int updatedAt})> _activate(
   DatabaseConnectionUser db,
   int sourceId,
   String key,
@@ -111,13 +112,16 @@ Future<({int id, bool revived})> _activate(
   final uid = libraryFolderUid(source.read<String>('uid'), key);
   final existing = await db
       .customSelect(
-        'SELECT id FROM remote_library_folders WHERE source_id=? AND folder_key=?',
+        'SELECT id,updated_at FROM remote_library_folders WHERE source_id=? AND folder_key=?',
         variables: [Variable(sourceId), Variable(key)],
       )
       .getSingleOrNull();
   final int id;
   if (existing != null) {
     id = existing.read<int>('id');
+    // Keep add receipts distinct even if the clock stalls or goes backwards.
+    final last = existing.read<int>('updated_at');
+    if (now <= last) now = last + 1;
     await db.customStatement(
       'UPDATE remote_library_folders SET deleted_at=NULL,display_path=?,updated_at=? WHERE id=?',
       [path, now, id],
@@ -136,7 +140,7 @@ Future<({int id, bool revived})> _activate(
     );
   }
   db.notifyUpdates({const TableUpdate('remote_library_folders')});
-  return (id: id, revived: existing != null);
+  return (id: id, revived: existing != null, updatedAt: now);
 }
 
 Future<AddFolderResult> addRemoteLibraryFolder(
@@ -169,6 +173,7 @@ Future<AddFolderResult> addRemoteLibraryFolder(
   await clearRemoteScanNodes(db, sourceId, folderKey);
   return FolderAdded((
     folderId: added.id,
+    updatedAt: added.updatedAt,
     absorbedChildKeys: List.unmodifiable(children),
     revivedTombstone: added.revived,
   ));
@@ -238,8 +243,12 @@ Future<bool> revertAdd(
 ) => db.transaction(() async {
   final row = await db
       .customSelect(
-        'SELECT folder_key FROM remote_library_folders WHERE id=? AND source_id=? AND deleted_at IS NULL',
-        variables: [Variable(receipt.folderId), Variable(sourceId)],
+        'SELECT folder_key FROM remote_library_folders WHERE id=? AND source_id=? AND updated_at=? AND deleted_at IS NULL',
+        variables: [
+          Variable(receipt.folderId),
+          Variable(sourceId),
+          Variable(receipt.updatedAt),
+        ],
       )
       .getSingleOrNull();
   if (row == null) return false;
@@ -247,7 +256,7 @@ Future<bool> revertAdd(
   await _tombstone(db, sourceId, key, now);
   for (final child in receipt.absorbedChildKeys) {
     await db.customStatement(
-      'UPDATE remote_library_folders SET deleted_at=NULL,updated_at=? WHERE source_id=? AND folder_key=?',
+      'UPDATE remote_library_folders SET deleted_at=NULL,updated_at=max(updated_at+1,?) WHERE source_id=? AND folder_key=?',
       [now, sourceId, child],
     );
   }

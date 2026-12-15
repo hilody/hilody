@@ -41,6 +41,27 @@ void main() {
     expect(f.scans, 4);
     expect(f.stops, 6);
   });
+  test('undo from an earlier add cannot remove a re-added folder', () async {
+    final f = Fixture();
+    addTearDown(f.db.close);
+    final uid = await f.add();
+    final id = (await f.repo.accounts.live(uid)).source.id;
+    // The device clock can return the same millisecond for all three writes.
+    Future<FolderReceipt> add() async => (await addRemoteLibraryFolder(
+      f.db,
+      id,
+      'a',
+      'a',
+      42,
+    ) as FolderAdded).receipt;
+    final first = await add();
+    await removeRemoteLibraryFolder(f.db, id, 'a', 42);
+    final second = await add();
+    expect(second.folderId, first.folderId);
+    expect(await revertAdd(f.db, id, first, 42), isFalse);
+    expect((await liveRemoteLibraryFolders(f.db, id)).single.folderKey, 'a');
+    expect(await revertAdd(f.db, id, second, 42), isTrue);
+  });
   test('Subsonic rejects folder operations', () async {
     final f = Fixture();
     addTearDown(f.db.close);
