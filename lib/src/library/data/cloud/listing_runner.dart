@@ -1,0 +1,304 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../../database/database.dart';
+import '../../../database/remote_library_folders.dart';
+import '../../../database/track_relocate.dart';
+import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/result.dart';
+import '../../../storage/domain/cloud/remote_entry.dart';
+import '../../../storage/domain/cloud/remote_scan_provider.dart';
+import '../../../storage/domain/cloud/scan_capabilities.dart';
+import '../../../storage/domain/cloud/scan_cursor.dart';
+import '../../../storage/domain/cloud/scan_scope.dart';
+import '../../../storage/domain/cloud/scan_state_reader.dart';
+import '../../../storage/domain/cloud/source_error.dart';
+import '../../domain/cloud/listing_scope.dart';
+import '../../domain/cloud/move_match.dart';
+import '../../domain/cloud/paged_listing.dart';
+import '../../domain/cloud/remote_revision.dart';
+import '../../domain/cloud/revision_diff.dart';
+import '../../domain/scan/tag_read.dart';
+import '../scan/scan_writer.dart';
+import '../scan/track_row_builder.dart';
+import 'cloud_accounts_query.dart';
+import 'scan_state_reader_impl.dart';
+
+typedef _Stored = ({
+  int id,
+  String? revision,
+  String status,
+  String key,
+  String locator,
+});
+typedef ListingProgress = void Function(int listed, int written);
+
+class ListingRunner {
+  ListingRunner(
+    this.db,
+    this.provider, {
+    this.maxEntries = 250000,
+    this.maxNodes = 100000,
+  });
+  final AppDatabase db;
+  final RemoteScanProvider provider;
+  final int maxEntries, maxNodes;
+
+  Future<int> run(
+    String uid,
+    CancelToken cancel, {
+    bool full = false,
+    Set<String>? keys,
+    ListingProgress? progress,
+  }) async {
+    final account = await CloudAccountsQuery(db).live(uid);
+    final source = account.source;
+    if (source.kind != SourceKind.webdav) {
+      throw StateError('Cannot scan this source');
+    }
+    final id = source.id;
+    final live = LibraryFolders(
+      (await liveRemoteLibraryFolders(db, id)).map((f) => f.folderKey),
+    );
+    final requested = live.keys
+        .where((k) => keys == null || keys.contains(k))
+        .toSet();
+    if (requested.isEmpty) return 0;
+    final cursor = readCursor(account.mount.scanCursor, live);
+    final state = ScanStateReaderImpl(db, id);
+    final checkpoints = {...?cursor?.folders};
+    final previous = <String, _Stored>{};
+    final seen = <String>{};
+    final complete = <String>{};
+    final deferred = <RemoteEntry>[];
+    final oldMoves = MoveIndex<_Stored>();
+    final newMoves = MoveIndex<String>();
+    final signals = <String, String?>{};
+    final heldNodes = <ScanNode>[];
+    var listed = 0, written = 0, nodes = 0;
+    ScanCapabilities? caps;
+    void check() {
+      if (cancel.isCancelled) {
+        throw const SourceError(SourceErrorKind.cancelled);
+      }
+    }
+
+    Future<void> save({required bool finished}) async {
+      check();
+      final value = ScanCursor(caps: caps!, folders: checkpoints);
+      await (db.update(
+        db.sourceMounts,
+      )..where((m) => m.sourceId.equals(id))).write(
+        SourceMountsCompanion(
+          scanCursor: Value(
+            jsonEncode({
+              ...value.toJson(),
+              if (!finished) 'partial': requested.toList(),
+            }),
+          ),
+          lastScanAt: finished
+              ? Value(DateTime.now().millisecondsSinceEpoch)
+              : const Value.absent(),
+        ),
+      );
+    }
+
+    final active = <String>{};
+    for (final key in requested) {
+      check();
+      final result = await provider.probe(key, cancel: cancel);
+      switch (result) {
+        case Err(:final error):
+          throw error;
+        case Ok(:final value):
+          caps = value.caps;
+          final before = cursor?.folders[key];
+          if (!full &&
+              before != null &&
+              value.unchangedSince(before.rootEtag)) {
+            continue;
+          }
+          active.add(key);
+      }
+    }
+    if (active.isEmpty) return 0;
+    final moveKey = caps!.moveKey;
+    for (final key in active) {
+      final scope = libraryFolderTracks(id, key);
+      final rows = await db
+          .customSelect(
+            'SELECT id,locator,revision,status FROM tracks WHERE ${scope.sql}',
+            variables: [for (final arg in scope.args) Variable(arg)],
+          )
+          .get();
+      for (final r in rows) {
+        final old = (
+          id: r.read<int>('id'),
+          locator: r.read<String>('locator'),
+          revision: r.readNullable<String>('revision'),
+          status: r.read<String>('status'),
+          key: key,
+        );
+        previous[old.locator] = old;
+        if (old.status == 'present' || old.status == 'missing') {
+          oldMoves.add(moveSignal(moveKey, old.revision), old);
+        }
+      }
+    }
+    final scope = LibraryFolders(active);
+    final stream =
+        full || cursor == null || !active.any(cursor.folders.containsKey)
+        ? provider.listAll(scope, state: state, cancel: cancel)
+        : provider.listChanges(scope, cursor, state: state, cancel: cancel);
+    await for (final page in stream) {
+      check();
+      listed += page.entries.length;
+      nodes += page.nodes.length;
+      if (listed > maxEntries || nodes > maxNodes) {
+        throw const SourceError(SourceErrorKind.protocol);
+      }
+      final ready = <RemoteEntry>[];
+      for (final entry in page.entries) {
+        final path = entry.locator;
+        if (!active.any((k) => inListing(k, path))) {
+          throw const SourceError(SourceErrorKind.protocol);
+        }
+        if (!seen.add(path)) continue;
+        final revision = remoteRevision(entry);
+        final signal = moveSignal(moveKey, revision);
+        newMoves.add(signal, path);
+        final old = previous[path];
+        if (old == null && oldMoves.unique(signal) != null) {
+          deferred.add(entry);
+          signals[path] = signal;
+        } else if (revisionDiff(old?.revision, old?.status, revision) !=
+            RevisionDiff.unchanged) {
+          ready.add(entry);
+        }
+      }
+      complete.addAll(
+        page.completeScope?.keys.where(active.contains) ?? const <String>[],
+      );
+      if (page.cursor case final next?) {
+        caps = next.caps;
+        checkpoints.addAll(
+          Map.fromEntries(
+            next.folders.entries.where((e) => active.contains(e.key)),
+          ),
+        );
+      }
+      for (final node in page.nodes) {
+        if (!active.any((k) => node.key == k || inListing(k, node.key))) {
+          throw const SourceError(SourceErrorKind.protocol);
+        }
+        heldNodes.add(node);
+      }
+      await db.transaction(() async {
+        await _write(source, ready, previous, check);
+        // A possible move cannot be claimed until both sides are unique.
+        // Hold its checkpoint and every following one until reconciliation.
+        if (deferred.isEmpty) {
+          await state.save(heldNodes);
+          heldNodes.clear();
+          await save(finished: false);
+        }
+        check();
+      });
+      written += ready.length;
+      progress?.call(listed, written);
+    }
+    check();
+    await db.transaction(() async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final entry in deferred) {
+        final path = entry.locator;
+        final signal = signals[path];
+        final old = oldMoves.unique(signal);
+        if (old == null ||
+            seen.contains(old.locator) ||
+            !complete.contains(old.key) ||
+            newMoves.unique(signal) != path) {
+          continue;
+        }
+        if (await relocateTrack(db, id, old.id, path, path, now) is Relocated) {
+          previous[path] = old;
+          seen.add(old.locator);
+        }
+      }
+      await _write(source, deferred, previous, check);
+      await markTracksMissing(db, [
+        for (final old in previous.values)
+          if (old.status == 'present' &&
+              complete.contains(old.key) &&
+              !seen.contains(old.locator))
+            old.id,
+      ], now);
+      await state.save(heldNodes);
+      await save(finished: true);
+    });
+    written += deferred.length;
+    progress?.call(listed, written);
+    return written;
+  }
+
+  Future<void> _write(
+    Source source,
+    List<RemoteEntry> entries,
+    Map<String, _Stored> previous,
+    void Function() check,
+  ) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final items = <WriteItem>[];
+    Future<void> flush() async {
+      check();
+      if (items.isEmpty) return;
+      final out = await writeBatch(
+        db,
+        source.id,
+        items,
+        statusPolicy: SnapshotStatusPolicy.scanInScope,
+      );
+      if (out.sourceGone) throw const SourceError(SourceErrorKind.cancelled);
+      items.clear();
+    }
+
+    for (final e in entries) {
+      final path = e.locator;
+      final old = previous[path];
+      final revision = remoteRevision(e);
+      if (old != null && old.revision == revision) {
+        // Restore visibility without erasing tags from the same revision.
+        if (old.status != 'present') {
+          await db.customUpdate(
+            "UPDATE tracks SET status='present',missing_since=NULL,lib=(dup_hidden=0),updated_at=? WHERE id=?",
+            variables: [Variable(now), Variable(old.id)],
+            updates: {db.tracks},
+          );
+        }
+        continue;
+      }
+      final built = buildSnapshotRow(
+        sourceId: source.id,
+        sourceUid: source.uid,
+        locator: path,
+        relPath: path,
+        mtimeMs: e.modifiedAt?.millisecondsSinceEpoch,
+        sizeBytes: e.size,
+        revision: revision,
+        read: TagRead(path: path),
+        now: now,
+      );
+      items.add(
+        SnapshotWrite(
+          BuiltTrack(
+            row: built.row.copyWith(tagsVersion: const Value(0)),
+            names: built.names,
+          ),
+        ),
+      );
+      if (items.length == writeBatchRows) await flush();
+    }
+    await flush();
+  }
+}
