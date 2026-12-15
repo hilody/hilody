@@ -16,9 +16,16 @@ Future<OnlineResult<DetailRead>> detailRun(
   OnlineCardKind kind,
   String id, {
   String? next,
+  String? albumTitle,
   required RunCancel cancel,
 }) => switch (kind) {
-  OnlineCardKind.album => client.album(scripts, id, next: next, cancel: cancel),
+  OnlineCardKind.album => client.album(
+    scripts,
+    id,
+    next: next,
+    albumTitle: albumTitle,
+    cancel: cancel,
+  ),
   OnlineCardKind.playlist => client.playlist(
     scripts,
     id,

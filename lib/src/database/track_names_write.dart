@@ -61,6 +61,7 @@ List<TrackName> _dedupe(TrackNameTable table, List<TrackName> list) {
 /// One track of a [writeTrackNamesBatch] call.
 typedef TrackNamesEntry = ({int trackId, TrackNames names, bool fresh});
 
+/// Only [tables] are compared and written, leaving all other lists intact.
 /// [writeTrackNames] for many tracks at once, with the same result as
 /// calling it for each entry in order (a track listed twice keeps its last
 /// names; it is fresh only when its first entry is).
@@ -72,8 +73,9 @@ typedef TrackNamesEntry = ({int trackId, TrackNames names, bool fresh});
 /// rewritten tracks of a table share multi-row statements.
 Future<void> writeTrackNamesBatch(
   DatabaseConnectionUser db,
-  List<TrackNamesEntry> entries,
-) async {
+  List<TrackNamesEntry> entries, {
+  List<TrackNameTable> tables = TrackNameTable.values,
+}) async {
   if (entries.isEmpty) return;
   final names = <int, TrackNames>{};
   final fresh = <int, bool>{};
@@ -85,7 +87,7 @@ Future<void> writeTrackNamesBatch(
     for (final id in names.keys)
       if (!fresh[id]!) id,
   ];
-  for (final table in TrackNameTable.values) {
+  for (final table in tables) {
     final wanted = {
       for (final e in names.entries)
         e.key: _dedupe(table, e.value.lists[table] ?? const []),

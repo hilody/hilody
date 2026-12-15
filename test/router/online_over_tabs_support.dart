@@ -58,6 +58,7 @@ class _InstantBrowse extends FakeDetailBrowse {
     DeclaredScripts scripts,
     String id, {
     String? next,
+    String? albumTitle,
     required RunCancel cancel,
   }) async => detailOk(tracks: ['1']);
 

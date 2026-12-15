@@ -319,6 +319,7 @@ class AlbumDown extends FakeDetailBrowse {
     DeclaredScripts scripts,
     String id, {
     String? next,
+    String? albumTitle,
     required RunCancel cancel,
   }) async => const OnlineFailed(OnlineFailure(OnlineFailureKind.gone));
 }

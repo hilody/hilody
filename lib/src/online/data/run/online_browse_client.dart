@@ -30,7 +30,8 @@ class OnlineBrowseClient {
     InstallRunQueue queue,
     Future<Set<String>> Function() lockedIds, {
     IsolateRunner run = runInIsolate,
-  }) : _run = BrowseRunner(runner, queue, lockedIds),
+    RefreshAlbums? refreshAlbums,
+  }) : _run = BrowseRunner(runner, queue, lockedIds, refreshAlbums),
        _isolate = run;
 
   final BrowseRunner _run;
@@ -95,8 +96,9 @@ class OnlineBrowseClient {
     DeclaredScripts scripts,
     String id, {
     String? next,
+    String? albumTitle,
     required RunCancel cancel,
-  }) => _detail(scripts, 'album', id, next, cancel);
+  }) => _detail(scripts, 'album', id, next, cancel, albumTitle: albumTitle);
 
   Future<OnlineResult<DetailRead>> playlist(
     DeclaredScripts scripts,
@@ -175,12 +177,20 @@ class OnlineBrowseClient {
     String script,
     String id,
     String? next,
-    RunCancel cancel,
-  ) => _run<DetailRead>(
+    RunCancel cancel, {
+    String? albumTitle,
+  }) => _run<DetailRead>(
     scripts,
     script,
     {'id': _checked(id), 'next': ?next},
-    (json) => readDetailIn(_isolate, json, scripts, next),
+    (json) => readDetailIn(
+      _isolate,
+      json,
+      scripts,
+      next,
+      albumId: script == 'album' ? id : null,
+      albumTitle: albumTitle,
+    ),
     cancel,
     isEmpty: (r) => r.detail.isEmpty,
     notes: (r) => r.rejectionSummary,

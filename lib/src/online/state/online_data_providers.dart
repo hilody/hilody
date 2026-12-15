@@ -23,6 +23,7 @@ final streamingRunClientProvider = Provider<StreamingRunClient>(
   (ref) => StreamingRunClient(
     ref.watch(pluginRunnerProvider),
     queue: ref.watch(onlineRunQueueProvider),
+    refreshAlbums: ref.watch(onlineTrackWriterProvider).refreshAlbums,
   ),
 );
 

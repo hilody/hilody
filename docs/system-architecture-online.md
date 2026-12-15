@@ -114,7 +114,11 @@ State of the streaming plugins as the list of online sources, and the sheet that
 
 ## Track writer
 
-Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCards` (play from a list), `addToLibrary` and `saveAsNewPlaylist`. The proxy and search never write; the garbage collector keeps referenced rows, and `updated_at` is set on every write so its grace period restarts.
+Only user actions create tracks through `OnlineTrackWriter.upsertCards`, `addToLibrary` or `saveAsNewPlaylist`. These writes restart the garbage collector's grace period through `updated_at`. The proxy never writes.
+
+Album tracks without an album inherit the page title and id, including on continuation pages. An explicit track album takes precedence. Recommendations keep their own metadata.
+
+Successful browse, resolve and search results call `refreshAlbums` once per page. It updates only existing remote Library members of the live source. The latest non-empty album wins. A changed title updates search text, grouping keys, ownership and album references together using saved artist credits. An unchanged page writes nothing. Browsing leaves membership and `updated_at` untouched, and a refresh failure still returns the page.
 
 - **Transaction.** Plugin row, manifest and stored config are read before it; inside it `ensurePluginSource` and one `upsertTrackSnapshots` call for the whole window (multi-row, a repeated card id is merged like the old per-card loop, later present field wins). `saveAsNewPlaylist` also calls `PlaylistRepository(db).createPlaylist` inside the same transaction (a nested savepoint on the same database object), so the playlist and its tracks are one undo unit and any throw (a bad name, a URL-shaped id) leaves nothing. `OnlineWriteRefused` when the plugin is missing, removed, not streaming or its manifest does not parse. Inside the transaction the plugin row is read again: when it is gone, reinstalled (`installed_at`) or updated (package hash) since the first read, the write is refused with nothing written.
 - **Caps.** `upsertCards` 1..200 cards, tracks only; `saveAsNewPlaylist` 1..1000, repeated ids dropped (first wins); else `ArgumentError`. `playWindow(items, tapped)` picks at most 200 around the tapped card.

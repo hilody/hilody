@@ -15,6 +15,7 @@ final onlineBrowseClientProvider = Provider<OnlineBrowseClient>(
     ref.watch(pluginRunnerProvider),
     ref.watch(onlineRunQueueProvider),
     ref.watch(onlineStreamingLocksProvider),
+    refreshAlbums: ref.watch(onlineTrackWriterProvider).refreshAlbums,
   ),
 );
 

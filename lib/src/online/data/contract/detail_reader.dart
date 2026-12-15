@@ -19,6 +19,8 @@ DetailRead readDetailOutput(
   String json, {
   required DeclaredScripts scripts,
   String? inputNext,
+  String? albumId,
+  String? albumTitle,
 }) {
   final data = decodeOutput(json);
   if (data is! Map) {
@@ -46,7 +48,14 @@ DetailRead readDetailOutput(
     throw const OnlineOutputException('next must be a string or null');
   }
 
-  final tracks = _readTracks((rawTracks as List?) ?? const [], notes);
+  // Only the album's own tracks belong to it. Sections can recommend
+  // other releases, and continuation pages have no header.
+  final title = header?.title ?? albumTitle;
+  final tracks = _readTracks(
+    (rawTracks as List?) ?? const [],
+    notes,
+    albumId != null && title != null ? CardRef(id: albumId, name: title) : null,
+  );
   final sections = readSections(
     ((rawSections as List?) ?? const []).cast<Object?>(),
     scripts: scripts,
@@ -74,14 +83,18 @@ DetailRead readDetailOutput(
   );
 }
 
-List<OnlineCard> _readTracks(List<Object?> raw, ReadNotes notes) {
+List<OnlineCard> _readTracks(
+  List<Object?> raw,
+  ReadNotes notes,
+  CardRef? album,
+) {
   final tracks = <OnlineCard>[];
   final seen = <String>{};
   const cap = maxDetailTracks * maxRawWalk;
   final walk = raw.length < cap ? raw.length : cap;
   var over = 0;
   for (var i = 0; i < walk; i++) {
-    final (card, problem) = readCard(raw[i]);
+    final (card, problem) = readCard(raw[i], fallbackAlbum: album);
     if (card == null) {
       notes.add('track #${i + 1}: $problem');
     } else if (card.kind != OnlineCardKind.track) {

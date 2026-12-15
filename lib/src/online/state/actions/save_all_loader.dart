@@ -33,6 +33,7 @@ class SaveAllLoader {
     required this.key,
     required List<OnlineCard> cards,
     required this.next,
+    this.albumTitle,
     this.seenNext = const {},
     this.pages = 1,
     required this.isCurrent,
@@ -43,6 +44,7 @@ class SaveAllLoader {
   final DeclaredScripts scripts;
   final DetailKey key;
   final String? next;
+  final String? albumTitle;
   final Set<String> seenNext;
   final int pages;
   final bool Function() isCurrent;
@@ -187,5 +189,13 @@ class SaveAllLoader {
   }
 
   Future<OnlineResult<DetailRead>> _page(String token, RunCancel run) =>
-      detailRun(client, scripts, key.kind, key.id, next: token, cancel: run);
+      detailRun(
+        client,
+        scripts,
+        key.kind,
+        key.id,
+        next: token,
+        albumTitle: albumTitle,
+        cancel: run,
+      );
 }

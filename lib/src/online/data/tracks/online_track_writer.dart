@@ -1,8 +1,11 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
+import 'package:drift/drift.dart';
 
 import '../../../database/app_database.dart';
+import '../../../database/row_uids.dart';
+import '../../../database/tables.dart';
+import '../../../database/track_visibility.dart';
 import '../../../database/track_names_write.dart';
 import '../../../database/track_snapshot_batch.dart';
 import '../../../library/data/membership/membership_writes.dart';
@@ -13,6 +16,7 @@ import '../../../library/domain/scan/read_rules.dart';
 import '../../../library/domain/scan/title_language.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../plugins/data/store/plugin_config_store.dart';
+import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
 import '../../../plugins/data/store/plugin_storage_store.dart';
 import '../../../plugins/domain/logs/log_redaction.dart';
@@ -53,9 +57,8 @@ class SavedOnlinePlaylist {
   final int trackCount;
 }
 
-/// Writes online tracks to the library, only when the user refers to them
-/// (plays a list, saves it as a playlist). Every call is one transaction: a
-/// failure leaves no row behind.
+/// Creates tracks only on user actions. Browsing can refresh albums of
+/// existing Library songs. Each page or action is one transaction.
 class OnlineTrackWriter {
   OnlineTrackWriter(
     this._db,
@@ -74,6 +77,89 @@ class OnlineTrackWriter {
   final int Function() _now;
   final TitleLanguageDetector _detector;
   final LibraryReadRules Function()? _readRules;
+
+  /// Only touch existing members of this live install. A sparse card
+  /// preserves the saved artist credits and all unrelated snapshot fields.
+  Future<void> refreshAlbums(
+    String installId,
+    Iterable<OnlineCard> cards,
+  ) async {
+    final albums = <String, CardRef>{
+      for (final c in cards)
+        if (c.kind == OnlineCardKind.track &&
+            c.album != null &&
+            c.album!.name.trim().isNotEmpty)
+          c.id: c.album!,
+    };
+    if (albums.isEmpty) return;
+    final rules = _readRules?.call().artistSplit;
+    var changed = false;
+    var wroteRefs = false;
+    await _db.transaction(() async {
+      final live = await _plugins.liveById(installId);
+      if (live == null || live.kind != PluginKind.streaming.wire) return;
+      final uid = sourceUidForRemote(
+        SourceKind.plugin,
+        pluginSourceAccount(live),
+        installId,
+      );
+      final source =
+          await (_db.select(_db.sources)
+                ..where((s) => s.uid.equals(uid) & s.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (source == null) return;
+      final (states, previous, ids) = await _readRefStates(
+        source.id,
+        albums.keys.toList(),
+        libraryOnly: true,
+      );
+      final updates = <int, TracksCompanion>{};
+      final names = <TrackNamesEntry>[];
+      for (final MapEntry(key: locator, value: state) in states.entries) {
+        final album = albums[locator]!;
+        if (state.album == album.name) continue;
+        final id = ids[locator]!;
+        final card = OnlineCard(
+          kind: OnlineCardKind.track,
+          id: locator,
+          title: '',
+          album: album,
+        );
+        final credits = cardLibraryNames(
+          card,
+          previous: previous[card.id]!,
+          storedArtist: state.artist,
+          rules: rules,
+        );
+        state.apply(card);
+        updates[id] = cardAlbumColumns(state.album, credits.albumKey);
+        names.add((
+          trackId: id,
+          fresh: false,
+          names: TrackNames({TrackNameTable.albumArtists: credits.owners}),
+        ));
+      }
+      if (updates.isEmpty) return;
+      await _db.batch((batch) {
+        for (final e in updates.entries) {
+          batch.update(_db.tracks, e.value, where: (t) => t.id.equals(e.key));
+        }
+      });
+      await writeTrackNamesBatch(
+        _db,
+        names,
+        tables: const [TrackNameTable.albumArtists],
+      );
+      wroteRefs = await _writeRefs(states, ids);
+      changed = true;
+    });
+    if (changed) {
+      _db.notifyUpdates({
+        const TableUpdate('track_album_artists'),
+        if (wroteRefs) const TableUpdate('track_details'),
+      });
+    }
+  }
 
   /// Save the snapshots and add the distinct remote rows atomically.
   Future<RemoteAdd> addToLibrary(
@@ -187,7 +273,10 @@ class OnlineTrackWriter {
       final source = await ensurePluginSource(_db, live, now: stamp);
       // The stored text and blobs must be read before the upsert replaces
       // the text they are compared with.
-      final (states, previous) = await _readRefStates(source.sourceId, cards);
+      final (states, previous, _) = await _readRefStates(
+        source.sourceId,
+        {for (final card in cards) card.id}.toList(),
+      );
       final names = <String, CardLibraryNames>{};
       for (final card in cards) {
         final state = states.putIfAbsent(card.id, SongRefsState.new);
@@ -271,11 +360,18 @@ class OnlineTrackWriter {
 
   /// Stored references and ordered credits, keyed by existing locator.
   /// An empty list distinguishes a creditless row from a fresh insert.
-  Future<(Map<String, SongRefsState>, Map<String, List<TrackName>>)>
-  _readRefStates(int sourceId, List<OnlineCard> cards) async {
+  Future<
+    (Map<String, SongRefsState>, Map<String, List<TrackName>>, Map<String, int>)
+  >
+  _readRefStates(
+    int sourceId,
+    List<String> locators, {
+    bool libraryOnly = false,
+  }) async {
+    final ids = <String, int>{};
+    final membership = libraryOnly ? "AND ${onlineLibraryWhere('t')} " : '';
     final states = <String, SongRefsState>{};
     final previous = <String, List<TrackName>>{};
-    final locators = {for (final card in cards) card.id}.toList();
     const chunk = 500;
     for (var from = 0; from < locators.length; from += chunk) {
       final part = locators.sublist(
@@ -284,11 +380,11 @@ class OnlineTrackWriter {
       );
       final found = await _db
           .customSelect(
-            'SELECT t.locator AS locator, t.artist AS artist, '
+            'SELECT t.id, t.locator AS locator, t.artist AS artist, '
             't.album AS album, d.extra_tags AS extra_tags, a.artist_key, a.artist_name '
             'FROM tracks t LEFT JOIN track_details d ON d.track_id = t.id '
             'LEFT JOIN track_artists a ON a.track_id = t.id '
-            'WHERE t.source_id = ? '
+            'WHERE t.source_id = ? $membership'
             'AND t.locator IN (${List.filled(part.length, '?').join(', ')}) ORDER BY a.position',
             variables: [
               Variable<int>(sourceId),
@@ -299,6 +395,7 @@ class OnlineTrackWriter {
           .get();
       for (final r in found) {
         final locator = r.read<String>('locator');
+        if (libraryOnly) ids[locator] = r.read<int>('id');
         final names = previous[locator] ??= <TrackName>[];
         if (r.readNullable<String>('artist_key') case final key?) {
           names.add((key: key, name: r.read<String>('artist_name')));
@@ -310,7 +407,7 @@ class OnlineTrackWriter {
         );
       }
     }
-    return (states, previous);
+    return (states, previous, ids);
   }
 
   /// Writes the blobs that changed (one multi-row upsert per chunk; the

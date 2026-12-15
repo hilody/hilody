@@ -80,6 +80,7 @@ Future<void> _saveAsNewPlaylist(
       key: snapshot.key,
       cards: snapshot.cards,
       next: snapshot.next,
+      albumTitle: snapshot.title,
       seenNext: snapshot.seenNext,
       pages: snapshot.pages,
       isCurrent: () => guard.current,
