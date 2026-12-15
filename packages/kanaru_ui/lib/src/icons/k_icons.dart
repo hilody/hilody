@@ -187,6 +187,9 @@ abstract final class KIcons {
   static const IconData artistsMany = FluentIcons.people_24_regular;
   static const IconData deselect = FluentIcons.select_all_off_24_regular;
   static const IconData advanced = FluentIcons.wrench_24_regular;
+  static const IconData addToLibrary = FluentIcons.collections_add_24_regular;
+  static const IconData removeFromLibrary =
+      FluentIcons.collections_empty_24_regular;
   static const IconData hideFromLibrary = FluentIcons.eye_off_24_regular;
   static const IconData eyeOff = FluentIcons.eye_off_24_regular;
   static const IconData variable = FluentIcons.braces_variable_24_regular;
