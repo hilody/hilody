@@ -127,17 +127,6 @@ class Tracks extends Table {
   /// extension of `rel_path`.
   TextColumn get codec => text().nullable()();
 
-  /// Compilation flag from file tags (`TCMP`, `cpil`, `COMPILATION`); NULL
-  /// when absent or unrecognized.
-  BoolColumn get compilation => boolean().nullable()();
-
-  /// Normalized release type (`album`, `single`, `ep`, `compilation`, `live`,
-  /// `soundtrack`, `remix`, `broadcast`, `other`); NULL when untagged.
-  TextColumn get releaseType => text().nullable()();
-
-  /// MusicBrainz release (album) identifier; NULL when untagged.
-  TextColumn get mbAlbumId => text().nullable()();
-
   // Scan state (written by the scanner passes)
   /// Tag pass that produced the snapshot.
   IntColumn get tagsVersion => integer().withDefault(const Constant(0))();
@@ -234,6 +223,22 @@ class Tracks extends Table {
     'CONSTRAINT tracks_missing_since CHECK '
         "(status <> 'missing' OR missing_since IS NOT NULL)",
   ];
+
+  // Columns added after this point go at the end: SQLite tracks only the
+  // first 63 columns one by one, and the partial indexes (`tracks_visible`,
+  // `tracks_online_library`) stay covering only while `lib`, `status` and
+  // `in_library` sit below that line.
+
+  /// Compilation flag from file tags (`TCMP`, `cpil`, `COMPILATION`); NULL
+  /// when absent or unrecognized.
+  BoolColumn get compilation => boolean().nullable()();
+
+  /// Normalized release type (`album`, `single`, `ep`, `compilation`, `live`,
+  /// `soundtrack`, `remix`, `broadcast`, `other`); NULL when untagged.
+  TextColumn get releaseType => text().nullable()();
+
+  /// MusicBrainz release (album) identifier; NULL when untagged.
+  TextColumn get mbAlbumId => text().nullable()();
 }
 
 /// Rarely read per-track data, split off the hot `tracks` rows. Owned
