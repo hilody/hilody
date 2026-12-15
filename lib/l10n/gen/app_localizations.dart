@@ -7504,12 +7504,6 @@ abstract class AppLocalizations {
   /// **'Restore all'**
   String get settingsLibraryRemovedRestoreAll;
 
-  /// No description provided for @settingsLibraryRemovedRestoreAllNote.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 song back to the library} other{{count} songs back to the library}}'**
-  String settingsLibraryRemovedRestoreAllNote(int count);
-
   /// No description provided for @settingsLibraryRemovedRestored.
   ///
   /// In en, this message translates to:

@@ -5491,21 +5491,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLibraryRemovedRestoreAll => 'Restore all';
 
   @override
-  String settingsLibraryRemovedRestoreAllNote(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString songs back to the library',
-      one: '1 song back to the library',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String settingsLibraryRemovedRestored(String title) {
     return '“$title” is back in the library';
   }

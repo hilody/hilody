@@ -5037,15 +5037,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsLibraryRemovedRestoreAll => 'Đưa lại tất cả';
 
   @override
-  String settingsLibraryRemovedRestoreAllNote(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString bài về lại thư viện';
-  }
-
-  @override
   String settingsLibraryRemovedRestored(String title) {
     return '“$title” đã về lại thư viện';
   }

@@ -131,9 +131,6 @@ class RemovedSongsPage extends ConsumerWidget {
                 KListRow(
                   leading: const Icon(KIcons.reset),
                   title: Text(l10n.settingsLibraryRemovedRestoreAll),
-                  subtitle: Text(
-                    l10n.settingsLibraryRemovedRestoreAllNote(songs.length),
-                  ),
                   onTap: () => unawaited(_restoreAll(context, ref)),
                 ),
               ],
@@ -188,6 +185,8 @@ class _RemovedSongRow extends ConsumerWidget {
         button: true,
         label: l10n.settingsLibraryRemovedRestoreLabel(song.title),
         excludeSemantics: true,
+        // The wrapper hides the button's own node, so it carries the action.
+        onTap: onRestore,
         child: TextButton(
           onPressed: onRestore,
           child: Text(l10n.settingsLibraryRemovedRestore),

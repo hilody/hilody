@@ -93,14 +93,14 @@ void main() {
       expect(find.text('Yellow'), findsOneWidget);
       expect(find.text('Fix You'), findsOneWidget);
       expect(find.text('Restore all'), findsOneWidget);
-      expect(find.text('2 songs back to the library'), findsOneWidget);
 
       // Semantics label on each Restore button includes the song title.
       final restoreYellow = find.bySemanticsLabel('Restore “Yellow”');
       expect(restoreYellow, findsOneWidget);
       expect(find.bySemanticsLabel('Restore “Fix You”'), findsOneWidget);
 
-      await tester.tap(restoreYellow);
+      // Restore through the accessibility action, as a screen reader does.
+      tester.semantics.tap(find.semantics.byLabel('Restore “Yellow”'));
       await tester.pumpAndSettle();
 
       expect(find.text('“Yellow” is back in the library'), findsOneWidget);
