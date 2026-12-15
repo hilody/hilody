@@ -116,32 +116,30 @@ class _ArtistsLeadingState extends ConsumerState<_ArtistsLeading> {
       ),
     };
     final label = _roleLabel(l10n, role);
-    return Row(
-      children: [
-        ListSortChip(
-          chipKey: _chipKey,
-          label: label,
-          semanticLabel: l10n.libraryArtistRoleLabel(label),
-          tooltip: l10n.libraryArtistRoleTooltip,
-          maxWidth: 160,
-          minHeight: KListSortFilterBar.chipHeight,
-          trailingIcon: KIcons.collapse,
-          onTap: () => _openRoleMenu(context, role),
-        ),
-        const KGap(KSpace.x1),
-        Flexible(
-          child: CollectionBarLeading(
-            text: collectionCountText(
-              shown: shown,
-              total: total,
-              filtering: widget.input.filter.isNotEmpty,
-              plain: plain,
-              unit: unit,
-              l10n: l10n,
-            ),
-          ),
-        ),
-      ],
+    final count = collectionCountText(
+      shown: shown,
+      total: total,
+      filtering: widget.input.filter.isNotEmpty,
+      plain: plain,
+      unit: unit,
+      l10n: l10n,
+    );
+    // One chip like Namida: the count already names the role ("608 nghệ sĩ").
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ListSortChip(
+        chipKey: _chipKey,
+        label: count.isEmpty ? label : count,
+        semanticLabel: count.isEmpty
+            ? l10n.libraryArtistRoleLabel(label)
+            : '${l10n.libraryArtistRoleLabel(label)}, $count',
+        tooltip: l10n.libraryArtistRoleTooltip,
+        maxWidth: 240,
+        minHeight: KListSortFilterBar.chipHeight,
+        leadingIcon: _roleIcon(role),
+        trailingIcon: KIcons.collapse,
+        onTap: () => _openRoleMenu(context, role),
+      ),
     );
   }
 }
