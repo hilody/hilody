@@ -13,13 +13,16 @@ import '../../../domain/cloud/range_tags/tag_budget.dart';
 import 'folder_cover_pass.dart';
 import 'range_mirror.dart';
 
+bool _serverError(SourceError error) {
+  final status = error.statusCode;
+  return status != null && status >= 500 && status < 600;
+}
+
 bool fileScoped(SourceError error) =>
     error.kind == SourceErrorKind.notFound ||
     error.kind == SourceErrorKind.protocol ||
     error.statusCode == 403 ||
-    (error.statusCode != null &&
-        error.statusCode! >= 500 &&
-        error.statusCode! < 600);
+    _serverError(error);
 
 enum RangeTagFailure implements Exception {
   budget,
@@ -132,11 +135,27 @@ final class RangeTagReader<T> {
       }
     }
 
-    for (var i = 0; i < entries.length; i += 16) {
+    const batchSize = 16;
+    for (var i = 0; i < entries.length; i += batchSize) {
       check();
       final mirror = await RangeMirror.create(cache, uid);
       try {
-        final batch = entries.skip(i).take(16);
+        final batch = entries.skip(i).take(batchSize);
+        var serverFailures = 0;
+        void recordFailure(String path, SourceError error) {
+          failures[path] = RangeTagFailure.source;
+          if (_serverError(error)) {
+            serverFailures++;
+            // A whole batch failed. Use the controller's source backoff.
+            if (serverFailures == batchSize) {
+              throw SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: error.statusCode,
+              );
+            }
+          }
+        }
+
         final prepared = await Future.wait(
           batch.map((entry) async {
             try {
@@ -148,7 +167,7 @@ final class RangeTagReader<T> {
                   (entries.length == 1 && !isolateSingleFailure)) {
                 rethrow;
               }
-              failures[entry.locator] = RangeTagFailure.source;
+              recordFailure(entry.locator, e);
             } on TagBudgetExceeded {
               failures[entry.locator] = RangeTagFailure.budget;
             } on FormatException {
@@ -184,7 +203,7 @@ final class RangeTagReader<T> {
             );
           } on SourceError catch (e) {
             if (!fileScoped(e)) rethrow;
-            failures[key] = RangeTagFailure.source;
+            recordFailure(key, e);
           }
           check();
         }

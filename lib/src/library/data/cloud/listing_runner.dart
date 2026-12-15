@@ -108,7 +108,8 @@ class ListingRunner {
     final newMoves = MoveIndex<String>();
     final signals = <String, String?>{};
     final heldNodes = <ScanNode>[];
-    var listed = 0, written = 0, nodes = 0;
+    var listed = 0, written = 0;
+    final seenNodes = <String>{};
     ScanCapabilities? caps;
     void check() {
       if (cancel.isCancelled) {
@@ -187,7 +188,7 @@ class ListingRunner {
           key: key,
         );
         previous[old.locator] = old;
-        if (old.status != 'present') state.revisitParents(old.locator);
+        if (old.status == 'missing') state.revisitParents(old.locator);
         if (old.status == 'present' || old.status == 'missing') {
           oldMoves.add(moveSignal(moveKey, old.revision), old);
         }
@@ -206,9 +207,9 @@ class ListingRunner {
         : provider.listChanges(scope, cursor, state: state, cancel: cancel);
     await for (final page in stream) {
       check();
-      listed += page.entries.length;
-      nodes += page.nodes.length;
-      if (listed > maxEntries || nodes > maxNodes) {
+      // Depth one may replay a prefix already streamed at infinity.
+      seenNodes.addAll(page.nodes.map((node) => node.key));
+      if (seenNodes.length > maxNodes) {
         throw const SourceError(SourceErrorKind.protocol);
       }
       final ready = <RemoteEntry>[];
@@ -218,6 +219,9 @@ class ListingRunner {
           throw const SourceError(SourceErrorKind.protocol);
         }
         if (!seen.add(path)) continue;
+        if (++listed > maxEntries) {
+          throw const SourceError(SourceErrorKind.protocol);
+        }
         final revision = remoteRevision(entry);
         final signal = moveSignal(moveKey, revision);
         newMoves.add(signal, path);

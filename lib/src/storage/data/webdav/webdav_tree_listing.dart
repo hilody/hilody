@@ -74,7 +74,9 @@ Stream<ScanBatch> davBreadthFirst(
     for (final (i, page) in pages.indexed) {
       if (!page.complete) {
         if (!loggedLimit) logDavLimit();
-        return;
+        loggedLimit = true;
+        complete = false;
+        continue;
       }
       final entries = <RemoteEntry>[];
       for (final item in page.children) {

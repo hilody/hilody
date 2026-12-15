@@ -13,6 +13,7 @@ import 'package:kanaru/src/library/domain/scan/tag_read.dart';
 import 'package:kanaru/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/storage/data/webdav/webdav_provider.dart';
+import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
 
 import '../../../storage/webdav/server.dart';
 import '../../../support/test_app_paths.dart';
@@ -26,6 +27,7 @@ void main() {
   final calls = <String>[];
   final files = <String, String>{};
   final gone = <String>{};
+  var overflow = false, lateLimit = false, unsave = false;
   var tree = false;
   var revision = 'first';
   var range = true;
@@ -52,6 +54,9 @@ void main() {
     cache,
     decode: (paths) async {
       decodes++;
+      if (unsave) {
+        await fixture.db.customStatement("UPDATE tracks SET in_library=0");
+      }
       for (final p in paths) {
         final file = File(p);
         expect(await file.length(), 100000);
@@ -81,6 +86,7 @@ void main() {
     cache = await Directory.systemTemp.createTemp();
     addTearDown(() => cache.delete(recursive: true));
     artKey = 'art';
+    overflow = lateLimit = unsave = false;
     tree = false;
     revision = 'first';
     range = true;
@@ -115,6 +121,14 @@ void main() {
                 xml.write(item('sample.flac'));
               } else {
                 if (tree && key == 'a') xml.write(item('a/sub/', extra: extra));
+                if (overflow && key == 'b') {
+                  xml.write(item('b/large/') + item('b/later/'));
+                }
+                if (key == 'b/large') {
+                  for (var i = 0; i < 20001; i++) {
+                    xml.write(item('b/large/$i'));
+                  }
+                }
                 for (final e in files.entries) {
                   if (!e.key.startsWith(prefix) ||
                       e.key.substring(prefix.length).contains('/')) {
@@ -131,11 +145,18 @@ void main() {
                 }
               }
             }
+            if (lateLimit && depth == 'infinity' && key == 'a') {
+              xml.write(item('a/too-long', etag: 'x' * 70000));
+            }
             res.write(multi(xml.toString()));
           }
         } else if (key.endsWith('.jpg')) {
           calls.add('cover $key');
-          res.add([1, 2, 3]);
+          if (failures.contains(key)) {
+            res.statusCode = 500;
+          } else {
+            res.add([1, 2, 3]);
+          }
         } else {
           final header = req.headers.value('range');
           calls.add('$header $key');
@@ -166,6 +187,113 @@ void main() {
       }),
     );
   });
+  test('second absent probe waits for other roots while an oversized sibling is skipped', () async {
+    tree = true;
+    await fixture.repo.addLibraryFolder(uid, 'b');
+    files['a/song.flac'] = '1';
+    await list();
+    gone.add('a');
+    await list();
+    overflow = true;
+    revision = 'second';
+    files['b/later/song.flac'] = '2';
+    await list();
+    expect(
+      {for (final t in await rows()) t.locator: t.status},
+      {'a/song.flac': 'present', 'b/later/song.flac': 'present'},
+    );
+    overflow = false;
+    revision = 'third';
+    await list();
+    expect(
+      (await rows()).singleWhere((t) => t.locator == 'a/song.flac').status,
+      'missing',
+    );
+  });
+
+  test(
+    'hidden duplicates do not force an unchanged subtree to reopen',
+    () async {
+      tree = true;
+      files['a/sub/song.flac'] = '1';
+      await list();
+      await fixture.db.customStatement("UPDATE tracks SET status='hidden'");
+      calls.clear();
+      revision = 'changed';
+      await list();
+      expect(calls, ['0 a', '1 a']);
+    },
+  );
+
+  test('late infinity fallback counts unique tracks and nodes once', () async {
+    for (var i = 0; i < 255; i++) {
+      files['a/$i.flac'] = '$i';
+    }
+    lateLimit = true;
+    await ListingRunner(
+      fixture.db,
+      provider,
+      maxEntries: 255,
+      maxNodes: 1,
+    ).run(uid, CancelToken());
+    expect(calls, contains('1 a'));
+    expect(await rows(), hasLength(255));
+  });
+
+  test('a failed cover fetch leaves only its folder pending', () async {
+    await fixture.repo.addLibraryFolder(uid, 'b');
+    files.addAll({
+      'a/song.flac': '1',
+      'a/song2.flac': '2',
+      'a/cover.jpg': '3',
+      'b/song.flac': '4',
+    });
+    failures.add('a/cover.jpg');
+    await list();
+    expect(await enrich().run(uid, CancelToken()), 1);
+    expect(
+      {for (final t in await rows()) t.locator: t.tagsVersion},
+      {'a/song.flac': 0, 'a/song2.flac': 0, 'b/song.flac': cloudTagsVersion},
+    );
+  });
+
+  test(
+    'removing a saved remote track during decode prevents tag writes',
+    () async {
+      files['a/song.flac'] = '1';
+      await list();
+      await favorite((await rows()).single.id);
+      await fixture.repo.removeLibraryFolder(uid, 'a');
+      unsave = true;
+      await enrich().run(uid, CancelToken());
+      expect(decodes, 1);
+      expect((await rows()).single.tagsVersion, 0);
+    },
+  );
+
+  test(
+    'a whole batch of server failures backs off before the next batch',
+    () async {
+      for (var i = 0; i < 40; i++) {
+        files['a/$i.flac'] = '$i';
+      }
+      failures.addAll(files.keys);
+      await list();
+      calls.clear();
+      await expectLater(
+        enrich().run(uid, CancelToken()),
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.rateLimited,
+          ),
+        ),
+      );
+      expect(calls, hasLength(16));
+    },
+  );
+
   test(
     'cover replacement at the same path and deletion invalidate cached artwork',
     () async {
