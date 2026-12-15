@@ -31,7 +31,7 @@ String? cleanedText(Object? value, int max) {
 
 /// The card, or the fixed reason it is dropped. Optional fields that break a
 /// rule read as absent; they never drop the card.
-(OnlineCard?, String?) readCard(Object? raw) {
+(OnlineCard?, String?) readCard(Object? raw, {CardRef? fallbackAlbum}) {
   if (raw is! Map) return (null, 'card must be an object');
   final OnlineCardKind kind;
   final rawKind = raw['kind'];
@@ -49,6 +49,7 @@ String? cleanedText(Object? value, int max) {
   if (title == null) {
     return (null, 'title must be 1 to $maxTitleRunes characters');
   }
+  final album = _readAlbum(raw);
   final ms = positiveInt(raw['durationMs']);
   return (
     OnlineCard(
@@ -58,7 +59,8 @@ String? cleanedText(Object? value, int max) {
       subtitle: cleanedText(raw['subtitle'], maxSubtitleRunes),
       artist: cleanedText(raw['artist'], maxArtistRunes),
       artists: readCardArtists(raw['artists']),
-      album: _readAlbum(raw),
+      album: album ?? fallbackAlbum,
+      albumInferred: album == null && fallbackAlbum != null,
       duration: ms == null || ms > maxDurationMs
           ? null
           : Duration(milliseconds: ms),

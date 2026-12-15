@@ -39,6 +39,7 @@ TracksCompanion cardTrackRow(
   final album = card.album?.name ?? storedAlbum;
   final key = (libraryNames ?? cardLibraryNames(card, storedAlbum: storedAlbum))
       .albumKey;
+  final columns = cardAlbumColumns(album, key);
   final language = detectedLanguage.present
       ? languageKey(detectedLanguage.value)
       : null;
@@ -54,14 +55,10 @@ TracksCompanion cardTrackRow(
     artistSearch: Value.absentIfNull(
       artist == null ? null : searchForm(artist),
     ),
-    album: album == null ? const Value.absent() : Value(album),
-    albumSearch: album == null
-        ? const Value.absent()
-        : Value(searchForm(album)),
-    albumTitleKey: album == null ? const Value.absent() : Value(key?.titleKey),
-    albumArtistKey: album == null
-        ? const Value.absent()
-        : Value(key?.artistKey),
+    album: columns.album,
+    albumSearch: columns.albumSearch,
+    albumTitleKey: columns.albumTitleKey,
+    albumArtistKey: columns.albumArtistKey,
     language: detectedLanguage.present ? Value(language) : const Value.absent(),
     languageDetected: detectedLanguage.present
         ? Value(language == null ? 0 : 1)
@@ -73,3 +70,13 @@ TracksCompanion cardTrackRow(
     updatedAt: now,
   );
 }
+
+/// Album text, search and grouping always move together.
+TracksCompanion cardAlbumColumns(String? album, AlbumKey? key) => album == null
+    ? const TracksCompanion()
+    : TracksCompanion(
+        album: Value(album),
+        albumSearch: Value(searchForm(album)),
+        albumTitleKey: Value(key?.titleKey),
+        albumArtistKey: Value(key?.artistKey),
+      );

@@ -18,7 +18,14 @@ const _ownCalls = {'search', 'stream', 'autocomplete', 'lyrics'};
 /// runs when the install is locked or the lock state cannot be read (fail
 /// closed).
 class BrowseRunner {
-  const BrowseRunner(this._runner, this._queue, this._lockedIds);
+  const BrowseRunner(
+    this._runner,
+    this._queue,
+    this._lockedIds,
+    this._refreshAlbums,
+  );
+
+  final RefreshAlbums? _refreshAlbums;
 
   final PluginRunner _runner;
   final InstallRunQueue _queue;
@@ -81,6 +88,7 @@ class BrowseRunner {
         isEmpty: isEmpty,
         notes: notes,
         readerErrorUsesSticky: true,
+        refreshAlbums: _refreshAlbums,
       ),
     );
   }

@@ -89,6 +89,7 @@ class FakeDetailBrowse extends FakeBrowse {
     DeclaredScripts scripts,
     String id, {
     String? next,
+    String? albumTitle,
     required RunCancel cancel,
   }) => _add('album', id, next, cancel).future;
 

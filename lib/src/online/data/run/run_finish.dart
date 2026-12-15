@@ -1,13 +1,39 @@
+import 'dart:async';
+
+import 'package:logging/logging.dart';
+
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../../domain/contract/contract_limits.dart';
 import '../../domain/contract/home_answer.dart';
 import '../../domain/contract/genre_list.dart';
+import '../../domain/contract/online_card.dart';
+import '../../domain/contract/online_detail.dart';
 import '../../domain/contract/online_output_exception.dart';
 import '../../domain/contract/online_page.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../domain/failure/run_outcome_failures.dart';
 import 'install_run_queue.dart';
+
+typedef RefreshAlbums = Future<void> Function(
+  String installId,
+  Iterable<OnlineCard> cards,
+);
+
+Iterable<OnlineCard> _pageCards(Object? answer) sync* {
+  final sections = switch (answer) {
+    PageRead(:final page) ||
+    HomeRead(answer: HomePage(:final page)) => page.sections,
+    DetailRead(:final detail) => detail.sections,
+    _ => const <PageSection>[],
+  };
+  for (final section in sections) {
+    yield* section.cards;
+  }
+  // Prefer the primary track list over any repeated recommendations.
+  if (answer is DetailRead) yield* answer.detail.tracks;
+  if (answer is OnlineCard) yield answer;
+}
 
 /// True for a run the caller's cancel ended. A queue cut ends the run this
 /// way too, so a cut preemptible call uses it to tell "cut, run again" from
@@ -60,6 +86,7 @@ Future<OnlineResult<T>> finishOnlineRun<T>(
   Future<T> Function(String json) read, {
   bool Function(T value)? isEmpty,
   String? Function(T value)? notes,
+  RefreshAlbums? refreshAlbums,
   bool report = true,
   bool readerErrorUsesSticky = false,
 }) async {
@@ -89,6 +116,15 @@ Future<OnlineResult<T>> finishOnlineRun<T>(
       }
       if (sticky != null && (isEmpty?.call(value) ?? false)) {
         return OnlineFailed<T>(sticky);
+      }
+      if (refreshAlbums != null) {
+        unawaited(
+          Future<void>.sync(() => refreshAlbums(installId, _pageCards(value)))
+              .catchError((Object e) {
+                Logger('online.albums')
+                    .warning('album refresh failed: ${e.runtimeType}');
+              }),
+        );
       }
       return OnlineOk<T>(value);
   }

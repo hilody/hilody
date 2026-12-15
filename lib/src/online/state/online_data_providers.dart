@@ -23,6 +23,9 @@ final streamingRunClientProvider = Provider<StreamingRunClient>(
   (ref) => StreamingRunClient(
     ref.watch(pluginRunnerProvider),
     queue: ref.watch(onlineRunQueueProvider),
+    // Read on use: building a client must not open the database.
+    refreshAlbums: (installId, cards) =>
+        ref.read(onlineTrackWriterProvider).refreshAlbums(installId, cards),
   ),
 );
 

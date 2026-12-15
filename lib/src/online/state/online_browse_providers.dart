@@ -15,6 +15,9 @@ final onlineBrowseClientProvider = Provider<OnlineBrowseClient>(
     ref.watch(pluginRunnerProvider),
     ref.watch(onlineRunQueueProvider),
     ref.watch(onlineStreamingLocksProvider),
+    // Read on use: building a client must not open the database.
+    refreshAlbums: (installId, cards) =>
+        ref.read(onlineTrackWriterProvider).refreshAlbums(installId, cards),
   ),
 );
 

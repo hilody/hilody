@@ -72,7 +72,18 @@ class DetailLoader {
   }
 
   Future<OnlineResult<DetailRead>> _call(String? next, RunCancel cancel) =>
-      detailRun(client, scripts, key.kind, key.id, next: next, cancel: cancel);
+      detailRun(
+        client,
+        scripts,
+        key.kind,
+        key.id,
+        next: next,
+        albumTitle: switch (readState()) {
+          DetailLoaded(:final header) => header.title,
+          _ => null,
+        },
+        cancel: cancel,
+      );
 
   void _apply(PagedLoad kind, OnlineResult<DetailRead> result) {
     final now = DateTime.now();

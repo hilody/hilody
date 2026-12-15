@@ -73,10 +73,21 @@ Future<DetailRead> readDetailIn(
   IsolateRunner run,
   String json,
   DeclaredScripts scripts,
-  String? next,
-) => json.length > onlineIsolateThreshold
-    ? run(() => readDetailOutput(json, scripts: scripts, inputNext: next))
-    : Future.value(readDetailOutput(json, scripts: scripts, inputNext: next));
+  String? next, {
+  String? albumId,
+  String? albumTitle,
+}) {
+  DetailRead read() => readDetailOutput(
+    json,
+    scripts: scripts,
+    inputNext: next,
+    albumId: albumId,
+    albumTitle: albumTitle,
+  );
+  return json.length > onlineIsolateThreshold
+      ? run(read)
+      : Future.value(read());
+}
 
 Future<OnlineCard> readResolveIn(IsolateRunner run, String json) =>
     json.length > onlineIsolateThreshold

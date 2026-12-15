@@ -37,11 +37,13 @@ class StreamingRunClient {
     this._runner, {
     IsolateRunner run = runInIsolate,
     InstallRunQueue? queue,
+    this._refreshAlbums,
     Duration streamWait = streamQueueWait,
   }) : _isolate = run,
        _queueWait = streamWait,
        _queue = queue ?? InstallRunQueue();
 
+  final RefreshAlbums? _refreshAlbums;
   final PluginRunner _runner;
   final IsolateRunner _isolate;
   final InstallRunQueue _queue;
@@ -75,6 +77,7 @@ class StreamingRunClient {
         OnlineScriptRole.page,
         (json) => readSearchIn(_isolate, json, next),
         isEmpty: pageReadIsEmpty,
+        refreshAlbums: _refreshAlbums,
         notes: (read) => read.rejectionSummary,
       ),
     );

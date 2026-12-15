@@ -32,6 +32,7 @@ class OnlineCard {
     this.artist,
     this.artists = const [],
     this.album,
+    this.albumInferred = false,
     this.duration,
     this.artworkUrl,
     this.webUrl,
@@ -48,6 +49,9 @@ class OnlineCard {
   final String? artist;
   final List<CardRef> artists;
   final CardRef? album;
+
+  /// True only when the album came from the page header.
+  final bool albumInferred;
   final Duration? duration;
   final String? artworkUrl;
   final String? webUrl;
@@ -64,6 +68,7 @@ class OnlineCard {
       other.artist == artist &&
       const ListEquality<CardRef>().equals(other.artists, artists) &&
       other.album == album &&
+      other.albumInferred == albumInferred &&
       other.duration == duration &&
       other.artworkUrl == artworkUrl &&
       other.webUrl == webUrl &&
@@ -79,11 +84,26 @@ class OnlineCard {
     artist,
     Object.hashAll(artists),
     album,
+    albumInferred,
     duration,
     artworkUrl,
     webUrl,
     plays,
     hasLyrics,
+  );
+
+  OnlineCard withoutAlbum() => OnlineCard(
+    kind: kind,
+    id: id,
+    title: title,
+    subtitle: subtitle,
+    artist: artist,
+    artists: artists,
+    duration: duration,
+    artworkUrl: artworkUrl,
+    webUrl: webUrl,
+    plays: plays,
+    hasLyrics: hasLyrics,
   );
 
   /// No titles or URLs: cards end up in logs.
