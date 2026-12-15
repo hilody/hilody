@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
@@ -291,5 +292,154 @@ void main() {
     final r = await f.fetch(1, cancel: CancelToken(), takeRequest: () => false);
     expect(r, isA<SegmentCut>());
     expect((r as SegmentCut).failure, isNotNull);
+  });
+
+  group('AES-128 encrypted segments', () {
+    final key = Uint8List.fromList([
+      0x10,
+      0x21,
+      0x32,
+      0x43,
+      0x54,
+      0x65,
+      0x76,
+      0x87,
+      0x98,
+      0xa9,
+      0xba,
+      0xcb,
+      0xdc,
+      0xed,
+      0xfe,
+      0x0f,
+    ]);
+    final explicitIv = Uint8List.fromList([
+      0x00,
+      0x11,
+      0x22,
+      0x33,
+      0x44,
+      0x55,
+      0x66,
+      0x77,
+      0x88,
+      0x99,
+      0xaa,
+      0xbb,
+      0xcc,
+      0xdd,
+      0xee,
+      0xff,
+    ]);
+    const domandCookie = 'domand_bid=niconico-test';
+
+    Future<SegmentFetcher> openEncrypted({
+      Uint8List? iv,
+      int mediaSequence = 0,
+      String keyPath = '/key',
+    }) async {
+      mountEncryptedWorld(
+        up,
+        key: key,
+        init: buildInit(),
+        plainSegment: (k) => segmentBytes(k),
+        segments: 4,
+        mediaSequence: mediaSequence,
+        cookie: domandCookie,
+        keyPath: keyPath,
+        explicitIv: iv,
+      );
+      flat = okValue(
+        await openFlat(const ProxyLimits(), '/master.m3u8', domandCookie),
+      );
+      gen = 1;
+      site = testView.site;
+      return SegmentFetcher(
+        current: () => (flat: flat, gen: gen, site: site),
+        refusal: (why) => failureOfRefusal(
+          why,
+          installId: testView.installId,
+          sourceName: testView.name,
+        ),
+        client: up.client,
+        limits: const ProxyLimits(),
+        clock: const SystemOpenClock(),
+      );
+    }
+
+    test(
+      'explicit IV decrypts, sends cookie to key host only, caches key on seek',
+      () async {
+        final f = await openEncrypted(iv: explicitIv);
+        final first = await f.fetch(0, cancel: CancelToken());
+        expect(first, isA<SegmentOk>());
+        expect((first as SegmentOk).bytes, segmentBytes(0, strip: true));
+
+        // Key request went to answer host with cookie; segment went to cdn host without cookie.
+        final keyReq = up.requests.firstWhere((r) => r.path == '/key');
+        expect(keyReq.headers['cookie'], domandCookie);
+        final segReq = up.requests.firstWhere((r) => r.path == '/seg/0.m4s');
+        expect(segReq.headers['cookie'], isNull);
+
+        // Seek to middle segment: key is reused, no second key request.
+        final mid = await f.fetch(2, cancel: CancelToken());
+        expect(mid, isA<SegmentOk>());
+        expect((mid as SegmentOk).bytes, segmentBytes(2, strip: true));
+        expect(up.hits('/key'), 1);
+      },
+    );
+
+    test('derived IV (mediaSequence + k) decrypts correctly', () async {
+      final f = await openEncrypted(mediaSequence: 7);
+      final r0 = await f.fetch(0, cancel: CancelToken());
+      expect((r0 as SegmentOk).bytes, segmentBytes(0, strip: true));
+      final r3 = await f.fetch(3, cancel: CancelToken());
+      expect((r3 as SegmentOk).bytes, segmentBytes(3, strip: true));
+      expect(up.hits('/key'), 1);
+    });
+
+    test('a wrong key produces a bad-answer cut', () async {
+      final f = await openEncrypted(iv: explicitIv);
+      // Serve 16 different bytes as the key.
+      up.put('/key', Uint8List.fromList(List.filled(16, 0x55)));
+      final r = await f.fetch(0, cancel: CancelToken());
+      expect(codeOf(r), 'bad-answer');
+    });
+
+    test('a key 403 produces an http-403 cut', () async {
+      final f = await openEncrypted(iv: explicitIv);
+      up.answer('/key', 403);
+      final r = await f.fetch(0, cancel: CancelToken());
+      expect(codeOf(r), 'http-403');
+    });
+
+    test(
+      'after a refresh with a new key URI, the new key is fetched',
+      () async {
+        final f = await openEncrypted(iv: explicitIv, keyPath: '/key-v1');
+        expect(await f.fetch(0, cancel: CancelToken()), isA<SegmentOk>());
+        expect(up.hits('/key-v1'), 1);
+
+        final key2 = Uint8List.fromList(List.generate(16, (i) => 0xA0 + i));
+        mountEncryptedWorld(
+          up,
+          key: key2,
+          init: buildInit(),
+          plainSegment: (k) => segmentBytes(k),
+          segments: 4,
+          cookie: domandCookie,
+          keyPath: '/key-v2',
+          explicitIv: explicitIv,
+        );
+        flat = okValue(
+          await openFlat(const ProxyLimits(), '/master.m3u8', domandCookie),
+        );
+        gen = 2;
+
+        final r = await f.fetch(1, cancel: CancelToken());
+        expect((r as SegmentOk).bytes, segmentBytes(1, strip: true));
+        expect(up.hits('/key-v2'), 1);
+      },
+    );
   });
 }

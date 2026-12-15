@@ -12,8 +12,10 @@ import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
 import '../upstream_judge.dart';
 import 'flat_refusal.dart';
 import 'fmp4_segment_check.dart';
+import 'hls_aes.dart';
 import 'hls_failure.dart';
 import 'hls_fetch.dart';
+import 'hls_key_store.dart';
 import 'hls_open.dart' show HlsFlat;
 
 final _log = Logger('online.proxy');
@@ -76,6 +78,7 @@ class SegmentFetcher {
     required this.client,
     required this.limits,
     required this.clock,
+    this.decrypt = decryptAes128Cbc,
   });
 
   /// Read once, synchronously, at the start of a fetch: a swap in the middle
@@ -88,8 +91,14 @@ class SegmentFetcher {
   final PluginHttpClient client;
   final ProxyLimits limits;
   final OpenClock clock;
+  final SegmentDecryptor decrypt;
 
   late final Int32List _served = Int32List(current().flat.layout.segmentCount);
+  late final HlsKeyStore _keys = HlsKeyStore(
+    client: client,
+    limits: limits,
+    clock: clock,
+  );
 
   /// What a fetch that threw becomes: a segment that cannot be served.
   SegmentCut thrown() =>
@@ -110,7 +119,9 @@ class SegmentFetcher {
     if (site == null) {
       return SegmentCut(refusal(ProxyRefusal.sourceRemoved), gen: snap.gen);
     }
+    final key = flat.key;
     final cap = math.min(layout.slotSizeOf(k) - 8, limits.maxSegmentBytes);
+    final fetchCap = key == null ? cap : cap + 16;
     final got = await fetchWhole(
       flat.segmentUris[k],
       flat.origin.headers,
@@ -118,7 +129,7 @@ class SegmentFetcher {
       site: site,
       client: client,
       limits: limits,
-      cap: cap,
+      cap: fetchCap,
       deadline: limits.demandBudget,
       headDeadline: limits.chunkHeadDeadline,
       cancel: cancel,
@@ -127,7 +138,40 @@ class SegmentFetcher {
     if (cancel.isCancelled) return const SegmentCut.cancelled();
     switch (got) {
       case WholeOk(:final bytes):
-        return _checked(snap, site, k, bytes, cap);
+        var plain = bytes;
+        if (key != null) {
+          final keyRead = await _keys.get(
+            key.uri,
+            headers: flat.origin.headers,
+            originHost: flat.originHost,
+            site: site,
+            cancel: cancel,
+            takeRequest: takeRequest,
+          );
+          if (cancel.isCancelled) return const SegmentCut.cancelled();
+          final Uint8List keyBytes;
+          switch (keyRead) {
+            case KeyCancelled():
+              return const SegmentCut.cancelled();
+            case KeyFailed(:final failure):
+              return SegmentCut(failure, gen: snap.gen);
+            case KeyOk(:final bytes):
+              keyBytes = bytes;
+          }
+          try {
+            final iv = key.iv ?? hlsIv(flat.mediaSequence + k);
+            plain = decrypt(keyBytes, iv, bytes);
+          } on FlatRefusal catch (e) {
+            _log.info(
+              'hls segment decrypt refused ${e.kind.name} (${site.installId})',
+            );
+            return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
+          } on Object catch (e) {
+            _log.warning('hls segment decrypt failed (${e.runtimeType})');
+            return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
+          }
+        }
+        return _checked(snap, site, k, plain, cap);
       case WholeTooLarge():
         _log.info('hls segment too large (${site.installId})');
         return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);

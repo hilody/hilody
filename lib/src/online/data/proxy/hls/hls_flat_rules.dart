@@ -6,38 +6,39 @@ import '../../../domain/hls/hls_refusal.dart';
 const flatMaxSegmentDuration = Duration(seconds: 60);
 
 /// Checks that [media] can be flattened into one fMP4 body and returns its
-/// one `EXT-X-MAP` section. [hasGap]: the playlist holds `EXT-X-GAP`.
+/// one `EXT-X-MAP` section and its optional single `AES-128` key. [hasGap]:
+/// the playlist holds `EXT-X-GAP`.
 ///
-/// 1 to [hlsMaxSegments] segments; no key (any cipher is `protected` for
-/// now); no byte range, discontinuity or gap; every segment under the same
-/// whole-resource init section; every duration in (0, 60 s]. Throws
-/// [HlsRefusal]. Liveness and the 24 h total are the parser's.
-HlsInitSection checkFlatRules(HlsMediaPlaylist media, {required bool hasGap}) {
+/// 1 to [hlsMaxSegments] segments; no byte range, discontinuity or gap; every
+/// segment under the same unencrypted whole-resource init section and the same
+/// key state (all clear or all under one `HlsKey`); every duration in
+/// (0, 60 s]. Throws [HlsRefusal]. Liveness, non-AES ciphers (`protected`),
+/// and the 24 h total are the parser's.
+({HlsInitSection init, HlsKey? key}) checkFlatRules(
+  HlsMediaPlaylist media, {
+  required bool hasGap,
+}) {
   final segments = media.segments;
   if (segments.isEmpty) throw const HlsRefusal(HlsRefusalKind.invalid);
   if (segments.length > hlsMaxSegments) {
     throw const HlsRefusal(HlsRefusalKind.tooLarge);
   }
-  // A key anywhere means protected, before any other finding.
-  for (final s in segments) {
-    if (s.key != null || s.init?.key != null) {
-      throw const HlsRefusal(HlsRefusalKind.protected);
-    }
-  }
   if (hasGap) throw const HlsRefusal(HlsRefusalKind.invalid);
   final init = segments.first.init;
-  if (init == null || init.byteRange != null) {
+  if (init == null || init.byteRange != null || init.key != null) {
     throw const HlsRefusal(HlsRefusalKind.invalid);
   }
+  final key = segments.first.key;
   for (final s in segments) {
     final d = s.duration;
     if (s.byteRange != null ||
         s.discontinuity ||
         s.init != init ||
+        s.key != key ||
         d <= Duration.zero ||
         d > flatMaxSegmentDuration) {
       throw const HlsRefusal(HlsRefusalKind.invalid);
     }
   }
-  return init;
+  return (init: init, key: key);
 }
