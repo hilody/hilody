@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/cloud_account_states.dart';
+import 'package:kanaru/src/playback/ui/track_block.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
@@ -27,6 +29,7 @@ const _context = PlayContext(PlayContextKind.home, ref: 'recent');
 Future<(LibraryHarness, FakePlaybackCommands)> _pump(
   WidgetTester tester,
   TrackInfo Function(int localId) info, {
+  void Function(String)? reAdd,
   required bool selectable,
 }) async {
   final playback = FakePlaybackCommands();
@@ -34,7 +37,20 @@ Future<(LibraryHarness, FakePlaybackCommands)> _pump(
     tester,
     initial: '/library/songs',
     playback: playback,
-    overrides: blockedSourceOverrides(),
+    overrides: [
+      ...blockedSourceOverrides(),
+      if (reAdd != null) ...[
+        cloudAccountStatesProvider.overrideWith(
+          (_, _) => (
+            uid: 'old',
+            kind: 'webdav',
+            name: 'NAS',
+            availability: CloudAvailability.removed,
+          ),
+        ),
+        openCloudAccountReAddProvider.overrideWithValue((_, uid) => reAdd(uid)),
+      ],
+    ],
   );
   final id = await addLibraryTrack(
     h.db,
@@ -88,6 +104,23 @@ TrackInfo _local(int id) => TrackInfo(
 );
 
 void main() {
+  testWidgets('deleted cloud account offers re-add instead of playing', (
+    t,
+  ) async {
+    String? opened;
+    await _pump(
+      t,
+      (id) => localSong(id: id),
+      selectable: true,
+      reAdd: (id) => opened = id,
+    );
+    await t.tap(find.text('Blinding Lights').first);
+    await t.pumpAndSettle();
+    expect(find.text('NAS was deleted'), findsOneWidget);
+    await t.tap(find.text('Add again'));
+    expect(opened, 'old');
+  });
+
   group('not selectable (a Home shelf)', () {
     testWidgets('long press opens the song menu and selects nothing', (
       tester,

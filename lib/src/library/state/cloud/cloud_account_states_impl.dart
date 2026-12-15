@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import '../../../database/state/database_providers.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
+import '../../../media/domain/cloud_account_states.dart';
+import '../../../media/domain/track_info.dart';
+import '../../../playback/ui/track_block.dart' show cloudAccountStatesProvider;
 import '../../../storage/data/net/host_limiter.dart';
 import '../../../storage/data/net/source_http_client.dart';
 import '../../../storage/data/subsonic/subsonic_client.dart';
@@ -113,21 +116,30 @@ final cloudFoldersProvider = StreamProvider.autoDispose
     );
 
 final cloudStorageProvider = FutureProvider.autoDispose
-    .family<StorageProvider, String>((ref, uid) async {
-      final repo = ref.watch(cloudAccountRepositoryProvider);
-      final row = await repo.accounts.live(uid);
-      return repo.factory(
-        row.source.kind,
-        cloudAddressOf(row.source, row.mount),
-        row.source.account!,
-        storedAuth: cloudAuth(row.source.configJson),
-      );
-    });
+    .family<StorageProvider, String>(
+      (ref, uid) => _restore(ref.watch(cloudAccountRepositoryProvider), uid),
+    );
+
+Future<StorageProvider> _restore(
+  CloudAccountRepository repo,
+  String uid,
+) async {
+  final row = await repo.accounts.live(uid);
+  return repo.factory(
+    row.source.kind,
+    cloudAddressOf(row.source, row.mount),
+    row.source.account!,
+    storedAuth: cloudAuth(row.source.configJson),
+  );
+}
 
 Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   final sync = ref.read(cloudSyncProvider);
   try {
-    final provider = await ref.read(cloudStorageProvider(uid).future);
+    final provider = await _restore(
+      ref.read(cloudAccountRepositoryProvider),
+      uid,
+    );
     switch (await provider.connect(cancel: CancelToken())) {
       case Err(:final error):
         sync.reportError(uid, error);
@@ -192,3 +204,45 @@ class _AccountCheck implements StorageProvider, RemoteScanProvider {
   Never noSuchMethod(Invocation invocation) =>
       throw UnsupportedError('Account check only');
 }
+
+final _names = StreamProvider.autoDispose((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return (db.select(
+    db.sources,
+  )..where((s) => s.kind.isIn(['webdav', 'subsonic']))).watch().map(
+    (rows) => {
+      for (final row in rows)
+        row.uid: (
+          kind: row.kind,
+          name: row.name,
+          removed: row.deletedAt != null,
+        ),
+    },
+  );
+});
+
+/// The composition root supplies the track mapping once cloud identity is
+/// available on TrackInfo. No per-song database query is needed when scrolling.
+Override cloudAccountStatesOverride(
+  CloudTrackIdentity? Function(TrackInfo) identify,
+) => cloudAccountStatesProvider.overrideWith((ref, track) {
+  final identity = identify(track);
+  if (identity == null) return null;
+  final uid = identity.uid;
+  final row = ref.watch(_names.select((async) => async.value?[uid]));
+  if (row == null) return null;
+  final status = row.removed ? null : ref.watch(cloudStatusProvider(uid)).value;
+  final availability = row.removed
+      ? CloudAvailability.removed
+      : identity.gone
+      ? CloudAvailability.gone
+      : switch (status?.phase) {
+          SyncPhase.needsLogin => CloudAvailability.needsLogin,
+          SyncPhase.failed =>
+            status?.error?.kind == SourceErrorKind.offline
+                ? CloudAvailability.offline
+                : CloudAvailability.unreachable,
+          _ => CloudAvailability.available,
+        };
+  return (uid: uid, kind: row.kind, name: row.name, availability: availability);
+});

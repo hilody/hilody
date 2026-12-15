@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/cloud_account_states.dart';
+import 'package:kanaru/src/playback/ui/track_block.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
@@ -35,6 +37,7 @@ Future<_Host> _pump(
   List<TrackInfo> songs, {
   RemoteSources? sources,
   SongTile Function(TrackInfo info, int index, List<TrackInfo> all)? tile,
+  void Function(String)? reAdd,
   Locale locale = const Locale('vi'),
 }) async {
   tester.view.physicalSize = const Size(400, 900);
@@ -50,6 +53,19 @@ Future<_Host> _pump(
         isCurrentTrackProvider.overrideWith((ref, id) => false),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         ...blockedSourceOverrides(),
+        if (reAdd != null) ...[
+          cloudAccountStatesProvider.overrideWith(
+            (_, _) => (
+              uid: 'old',
+              kind: 'webdav',
+              name: 'NAS',
+              availability: CloudAvailability.removed,
+            ),
+          ),
+          openCloudAccountReAddProvider.overrideWithValue(
+            (_, uid) => reAdd(uid),
+          ),
+        ],
       ],
       child: Builder(
         builder: (context) {
@@ -93,6 +109,18 @@ KMediaCard _cardOf(WidgetTester tester, String title) => tester
     .firstWhere((c) => c.title == title);
 
 void main() {
+  testWidgets('deleted cloud account offers re-add instead of playing', (
+    t,
+  ) async {
+    String? opened;
+    await _pump(t, [localSong()], reAdd: (id) => opened = id);
+    await t.tap(find.text('Blinding Lights').first);
+    await t.pumpAndSettle();
+    expect(find.text('NAS đã bị xoá'), findsOneWidget);
+    await t.tap(find.text('Thêm lại'));
+    expect(opened, 'old');
+  });
+
   final online = onlineSong();
   final local = localSong();
 

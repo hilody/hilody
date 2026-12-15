@@ -53,6 +53,9 @@ class SongDetails {
     this.remote,
     this.sourceName,
     this.sourceRoot,
+    this.cloudKind,
+    this.cloudSongId,
+    this.cloudTagsPending = false,
     this.sizeBytes,
     this.mtimeMs,
     this.missingSince,
@@ -123,6 +126,8 @@ class SongDetails {
   final FolderRef? folder;
   final String? sourceName;
   final String? sourceRoot;
+  final String? cloudKind, cloudSongId;
+  final bool cloudTagsPending;
   final int? sizeBytes;
   final int? mtimeMs;
   final int addedAt;
@@ -175,6 +180,9 @@ class SongDetails {
     folder,
     sourceName,
     sourceRoot,
+    cloudKind,
+    cloudSongId,
+    cloudTagsPending,
     sizeBytes,
     mtimeMs,
     addedAt,

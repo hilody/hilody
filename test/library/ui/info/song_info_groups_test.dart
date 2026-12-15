@@ -42,6 +42,37 @@ void main() {
     await initializeDateFormatting('vi');
   });
 
+  for (final dav in [true, false]) {
+    test(
+      'cloud file group uses a copyable source and ${dav ? 'relative path' : 'server song ID'}',
+      () {
+        final song = SongDetails(
+          id: fullDetails().id,
+          title: 'Song',
+          status: dav ? SongFileStatus.present : SongFileStatus.remote,
+          addedAt: 1,
+          folder: dav ? fullDetails().folder : null,
+          cloudKind: dav ? 'webdav' : 'subsonic',
+          cloudSongId: dav ? null : 'abc',
+          sourceName: 'Home',
+          path: dav ? 'a/song.mp3' : null,
+        );
+        final rows = _rows(_groups(song));
+        expect(
+          rows[InfoRowId.plugin]?.copyText,
+          dav ? 'Home · WebDAV' : 'Home · Subsonic',
+        );
+        expect(rows.containsKey(InfoRowId.musicFolder), false);
+        if (dav) {
+          expect(rows[InfoRowId.path]?.value, 'a/song.mp3');
+          expect(rows[InfoRowId.path]?.canReveal, false);
+        } else {
+          expect(rows[InfoRowId.locator]?.copyText, 'abc');
+          expect(rows.containsKey(InfoRowId.path), false);
+        }
+      },
+    );
+  }
   group('a full song', () {
     late List<InfoGroupSpec> groups;
     late Map<InfoRowId, InfoRowSpec> rows;

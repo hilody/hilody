@@ -88,7 +88,7 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       case SongClick.play:
         if (widget.role == QueueRowRole.current) return;
         if (block != null) {
-          showAppSnackBar(context, block.message);
+          showTrackBlock(context, block);
           return;
         }
         ref.read(playerControllerProvider).playEntry(item.entryId);
@@ -113,7 +113,9 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       queueRowInfosProvider.select((m) => m[item.trackId]),
     );
     final source = watchTrackSource(ref, info);
-    final block = info == null ? null : trackBlockOf(l10n, info, source);
+    final block = info == null
+        ? null
+        : watchTrackBlock(ref, l10n, info, source);
     final selecting = sel != null && ref.watch(sel.selecting);
     final duration = info?.durationMs;
     final handle = KDragHandle(
