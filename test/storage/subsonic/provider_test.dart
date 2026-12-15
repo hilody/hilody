@@ -1,15 +1,40 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/storage/data/net/source_http_client.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:kanaru/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:kanaru/src/storage/domain/cloud/remote_scan_provider.dart';
 import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
+import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
 import 'package:kanaru/src/storage/state/subsonic_provider_factory.dart';
 
 import 'server.dart';
 
 T value<T>(Result<T, SourceError> result) =>
     result.fold((v) => v, (e) => throw e);
+
+class _RangeClient extends Fake implements SourceHttpClient {
+  late SourceRequest request;
+
+  @override
+  Future<Result<SourceStreamResponse, SourceNetError>> openRange(
+    SourceRequest request, {
+    CancelToken? cancel,
+    Duration? deadline,
+  }) async {
+    this.request = request;
+    return Ok(
+      SourceStreamResponse(
+        status: 206,
+        headers: const {},
+        body: const Stream.empty(),
+        close: () {},
+      ),
+    );
+  }
+}
 
 void main() {
   late Server s;
@@ -31,6 +56,74 @@ void main() {
     expect(s.requests, isEmpty);
     final result = await p.connect(cancel: cancel);
     expect(result.fold((_) => null, (e) => e.kind), SourceErrorKind.authFailed);
+  });
+  test(
+    'adapter requests identity encoding before transport defaults',
+    () async {
+      await s.start((r) => fail('Unexpected network request'));
+      final http = _RangeClient();
+      final client = SubsonicClient.login(http, s.address, 'u', 'password');
+      value(
+        await SubsonicProvider(client).openRange('i', start: 0, cancel: cancel),
+      ).close();
+      expect(http.request.headers['Accept-Encoding'], 'identity');
+    },
+  );
+  for (final (code, kind) in [
+    (70, SourceErrorKind.notFound),
+    (40, SourceErrorKind.authFailed),
+    (41, SourceErrorKind.authUnsupported),
+  ]) {
+    test('stream maps JSON error $code at HTTP 200', () async {
+      await s.start((r) {
+        r.response.headers.set(
+          'content-type',
+          'application/json; charset=utf-8',
+        );
+        respond(r, code: code);
+      });
+      final result = await SubsonicProvider(s.client)
+          .openRange('i', start: 0, cancel: cancel);
+      expect(result.fold((_) => null, (e) => (e.kind, e.statusCode)), (
+        kind,
+        code,
+      ));
+    });
+  }
+  test('stream maps XML errors at HTTP 200', () async {
+    await s.start((r) {
+      r.response.headers.set('content-type', 'text/xml');
+      r.response.write(
+        '<subsonic-response xmlns="http://subsonic.org/restapi" status="failed"><error code="41"/></subsonic-response>',
+      );
+    });
+    final result = await SubsonicProvider(s.client)
+        .openRange('i', start: 0, cancel: cancel);
+    expect(
+      result.fold((_) => null, (e) => e.kind),
+      SourceErrorKind.authUnsupported,
+    );
+  });
+  test('stream rejects oversized JSON errors', () async {
+    await s.start((r) {
+      r.response.headers.set('content-type', 'application/json');
+      r.response.write(' ' * (64 * 1024));
+      respond(r, code: 70);
+    });
+    final result = await SubsonicProvider(s.client)
+        .openRange('i', start: 0, cancel: cancel);
+    expect(result.fold((_) => null, (e) => e.kind), SourceErrorKind.protocol);
+  });
+  test('getSong accepts a matching numeric id', () async {
+    await s.start(
+      (r) => respond(
+        r,
+        data: {
+          'song': {'id': 123},
+        },
+      ),
+    );
+    expect((await s.client.getSong('123', cancel))['id'], 123);
   });
   for (final status in [200, 206]) {
     test('raw range preserves status $status and byte encoding', () async {

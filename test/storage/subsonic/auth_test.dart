@@ -57,6 +57,29 @@ void main() {
     );
     expect(s.params.last, {...base, 'id': 'a +&'});
   });
+  test('separate logins use different salts', () async {
+    await s.start((r) => respond(r));
+    await s.client.connect(cancel);
+    final first = s.params.first['s']!;
+    final second = SubsonicClient.login(s.http, s.address, 'A+B', 'päss');
+    await second.connect(cancel);
+    expect(s.params.last['s']!, isNot(first));
+  });
+  test('ping error 40 never retries with an encoded password', () async {
+    await s.start((r) => respond(r, code: s.requests.length == 1 ? 40 : null));
+    await expectLater(
+      s.client.connect(cancel),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.authFailed,
+        ),
+      ),
+    );
+    expect(s.params, hasLength(1));
+    expect(s.params.single, isNot(contains('p')));
+  });
   test('only LDAP rejection retries with encoded UTF-8 password', () async {
     await s.start((r) => respond(r, code: s.requests.length == 1 ? 41 : null));
     await s.client.connect(cancel);

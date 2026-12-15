@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
+import 'package:xml/xml.dart';
 
 import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
@@ -60,9 +61,7 @@ final class SubsonicClient {
       ping = await api('ping', cancel: cancel);
     } on SourceError catch (e) {
       final fallback = _fallback;
-      if (e.kind != SourceErrorKind.authUnsupported ||
-          e.statusCode != 41 ||
-          fallback == null) {
+      if (e.statusCode != 41 || fallback == null) {
         rethrow;
       }
       _auth = fallback;
@@ -172,18 +171,20 @@ final class SubsonicClient {
   }
 }
 
+SourceError _apiError(int code) => SourceError(switch (code) {
+  40 || 50 => SourceErrorKind.authFailed,
+  41 => SourceErrorKind.authUnsupported,
+  70 => SourceErrorKind.notFound,
+  _ => SourceErrorKind.protocol,
+}, statusCode: code);
+
 SubsonicJson decodeResponse(Uint8List bytes) {
   try {
     final body = jsonDecode(utf8.decode(bytes));
     if (body case {'subsonic-response': SubsonicJson response}) {
       if (response['status'] == 'ok') return response;
       if (response['error'] case {'code': int code}) {
-        throw SourceError(switch (code) {
-          40 || 50 => SourceErrorKind.authFailed,
-          41 => SourceErrorKind.authUnsupported,
-          70 => SourceErrorKind.notFound,
-          _ => SourceErrorKind.protocol,
-        }, statusCode: code);
+        throw _apiError(code);
       }
     }
   } on FormatException {
@@ -201,7 +202,8 @@ extension SubsonicMedia on SubsonicClient {
       deadline: const Duration(seconds: 10),
       cancel: cancel,
     );
-    if (response['song'] case SubsonicJson song when song['id'] == id) {
+    if (response['song'] case SubsonicJson song
+        when song['id']?.toString() == id) {
       return song;
     }
     throw const SourceError(SourceErrorKind.protocol);
@@ -218,6 +220,8 @@ extension SubsonicMedia on SubsonicClient {
         maxBytes: 32 * 1024 * 1024,
       ),
     );
+    // Artwork is optional. A Subsonic error envelope means no usable cover,
+    // but HTTP failures such as 429 and 5xx must surface so callers can retry.
     if (r.status == 404) {
       return null;
     }
@@ -263,12 +267,51 @@ extension SubsonicMedia on SubsonicClient {
       throw SourceError.fromStatus(r.status);
     }
     final type = r.headers['content-type']?.toLowerCase() ?? '';
-    if (type.contains('json') ||
-        type.contains('xml') ||
-        type.startsWith('text/')) {
+    final xml = type.contains('xml');
+    final structured = xml || type.contains('json');
+    if (r.status == 200 && structured) {
+      return _throwStreamError(r, xml: xml);
+    }
+    if (structured || type.startsWith('text/')) {
       r.close();
       throw const SourceError(SourceErrorKind.protocol);
     }
     return r;
   }
+}
+
+Future<Never> _throwStreamError(
+  SourceStreamResponse response, {
+  required bool xml,
+}) async {
+  const protocol = SourceError(SourceErrorKind.protocol);
+  final bytes = BytesBuilder(copy: false);
+  try {
+    await for (final chunk in response.body) {
+      if (bytes.length + chunk.length > 64 * 1024) throw protocol;
+      bytes.add(chunk);
+    }
+    if (xml) {
+      final root = XmlDocument.parse(utf8.decode(bytes.takeBytes()))
+          .rootElement;
+      if (root.name.local == 'subsonic-response' &&
+          root.getAttribute('status') == 'failed') {
+        final code = root.getElement('error')?.getAttribute('code');
+        if (code != null) throw _apiError(int.parse(code));
+      }
+    } else {
+      decodeResponse(bytes.takeBytes());
+    }
+  } on SourceNetError catch (e) {
+    throw SourceError.fromNetwork(e);
+  } on SourceError catch (e) {
+    if (e.kind != SourceErrorKind.notThisProtocol) rethrow;
+  } on XmlException {
+    throw protocol;
+  } on FormatException {
+    throw protocol;
+  } finally {
+    response.close();
+  }
+  throw protocol;
 }
