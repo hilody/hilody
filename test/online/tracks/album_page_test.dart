@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
@@ -9,7 +11,10 @@ import 'package:kanaru/src/online/data/tracks/card_refs.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
 import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/domain/contract/online_detail.dart';
+import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/actions/online_favorite.dart';
+import 'package:kanaru/src/online/state/actions/save_all_loader.dart';
 import 'package:kanaru/src/online/state/detail/detail_loader.dart';
 import 'package:kanaru/src/online/state/detail/detail_state.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
@@ -35,6 +40,169 @@ void main() {
     writer = OnlineTrackWriter(db, rows, configOf(db, rows), storageOf(db));
   });
 
+  const page = RunOk('{"title":"Mix","tracks":[{"id":"a","title":"Song"}]}');
+  final scripts = DeclaredScripts(id, {
+    'album': 'album.js',
+    'playlist': 'playlist.js',
+    'artist': 'artist.js',
+  });
+
+  Future<OnlineCard> albumTrack() async {
+    final runner = FakePluginRunner()..on(id, 'album', (_, _) => page);
+    final client = OnlineBrowseClient(
+      runner,
+      InstallRunQueue(),
+      () async => {},
+    );
+    final result = await client.album(scripts, 'mix', cancel: RunCancel());
+    return (result as OnlineOk<DetailRead>).value.detail.tracks.single;
+  }
+
+  Future<String?> albumLink() async => decodeCardRefs(
+    (await db.select(db.trackDetails).getSingleOrNull())?.extraTags,
+  ).album?.id;
+
+  test('page titles only fill gaps during refresh and user writes', () async {
+    final inferred = await albumTrack();
+    await writer.addToLibrary(id, [track('a')]);
+    await writer.upsertCards(id, [inferred]);
+    expect((await db.select(db.tracks).getSingle()).album, 'Mix');
+    await writer.upsertCards(id, [
+      track(
+        'a',
+        album: const CardRef(name: 'Real', id: 'real'),
+      ),
+    ]);
+    expect((await db.select(db.tracks).getSingle()).album, 'Real');
+    await writer.refreshAlbums(id, [inferred]);
+    expect((await db.select(db.tracks).getSingle()).album, 'Real');
+    expect(await albumLink(), 'real');
+    await writer.upsertCards(id, [inferred]);
+    expect((await db.select(db.tracks).getSingle()).album, 'Real');
+    expect(await albumLink(), 'real');
+  });
+
+  test(
+    'same album title gains a missing link and keeps it on another page',
+    () async {
+      await writer.addToLibrary(id, [
+        track('a', album: const CardRef(name: 'Mix')),
+      ]);
+      await writer.refreshAlbums(id, [await albumTrack()]);
+      expect(await albumLink(), 'mix');
+      await writer.refreshAlbums(id, [
+        track(
+          'a',
+          album: const CardRef(name: 'Mix', id: 'explicit'),
+        ),
+      ]);
+      expect(await albumLink(), 'explicit');
+      await writer.refreshAlbums(id, [await albumTrack()]);
+      expect(await albumLink(), 'explicit');
+    },
+  );
+
+  test('refresh skips removed, hidden and playlist-only songs', () async {
+    await writer.addToLibrary(id, [track('removed'), track('hidden')]);
+    await writer.saveAsNewPlaylist(id, name: 'List', cards: [track('list')]);
+    await db.customStatement(
+      "UPDATE tracks SET in_library = 0 WHERE locator IN ('removed', 'list')",
+    );
+    await db.customStatement(
+      "UPDATE tracks SET status = 'hidden' WHERE locator = 'hidden'",
+    );
+    await writer.refreshAlbums(id, [
+      for (final key in ['removed', 'hidden', 'list'])
+        track(key, album: const CardRef(name: 'Record')),
+    ]);
+    expect((await db.select(db.tracks).get()).map((r) => r.album), [
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  test(
+    'save all carries the album title onto a headerless next page',
+    () async {
+      final runner = FakePluginRunner()
+        ..on(
+          id,
+          'album',
+          (_, _) => const RunOk('{"tracks":[{"id":"b","title":"More"}]}'),
+        );
+      final loader = SaveAllLoader(
+        client: OnlineBrowseClient(runner, InstallRunQueue(), () async => {}),
+        scripts: scripts,
+        key: albumKey,
+        cards: [track('a')],
+        next: 'more',
+        albumTitle: 'Record',
+        isCurrent: () => true,
+      );
+      addTearDown(loader.dispose);
+      await loader.start();
+      final card = (loader.state.value as SaveDone).cards.last;
+      expect(card.id, 'b');
+      expect(card.album, CardRef(name: 'Record', id: albumKey.id));
+    },
+  );
+
+  for (final script in ['playlist', 'artist']) {
+    test('$script titles never become track albums', () async {
+      final runner = FakePluginRunner()..on(id, script, (_, _) => page);
+      final client = OnlineBrowseClient(
+        runner,
+        InstallRunQueue(),
+        () async => {},
+      );
+      final load = script == 'playlist' ? client.playlist : client.artist;
+      final result = await load(scripts, 'mix', cancel: RunCancel());
+      expect(
+        (result as OnlineOk<DetailRead>).value.detail.tracks.single.album,
+        isNull,
+      );
+    });
+  }
+
+  test('a blocked refresh cannot hold up a successful page', () async {
+    final gate = Completer<void>();
+    addTearDown(gate.complete);
+    var started = false;
+    final runner = FakePluginRunner()..on(id, 'album', (_, _) => page);
+    final client = OnlineBrowseClient(
+      runner,
+      InstallRunQueue(),
+      () async => {},
+      refreshAlbums: (_, _) {
+        started = true;
+        return gate.future;
+      },
+    );
+    final result = await client
+        .album(scripts, 'mix', cancel: RunCancel())
+        .timeout(const Duration(seconds: 2));
+    expect(started, isTrue);
+    expect(result, isA<OnlineOk<DetailRead>>());
+  });
+
+  test('refresh errors leave the page successful', () async {
+    final runner = FakePluginRunner()..on(id, 'album', (_, _) => page);
+    var started = false;
+    final client = OnlineBrowseClient(
+      runner,
+      InstallRunQueue(),
+      () async => {},
+      refreshAlbums: (_, _) async {
+        started = true;
+        throw StateError('write failed');
+      },
+    );
+    final result = await client.album(scripts, 'mix', cancel: RunCancel());
+    expect(started, isTrue);
+    expect(result, isA<OnlineOk<DetailRead>>());
+  });
+
   test(
     'browsing fills only saved songs and skips unchanged or empty albums',
     () async {
@@ -51,11 +219,13 @@ void main() {
             '{"title":"Record","tracks":[{"id":"a","title":"Song"},{"id":"b","title":"Other","album":"Original","albums":[{"id":"one","title":"Original"}]},{"id":"queue","title":"Queued"},{"id":"new","title":"New"}]}',
           ),
         );
+      late Future<void> refreshed;
       final client = OnlineBrowseClient(
         runner,
         InstallRunQueue(),
         () async => {},
-        refreshAlbums: writer.refreshAlbums,
+        refreshAlbums: (install, cards) =>
+            refreshed = writer.refreshAlbums(install, cards),
       );
       Future<void> browse() async {
         await client.album(
@@ -63,6 +233,7 @@ void main() {
           'record',
           cancel: RunCancel(),
         );
+        await refreshed;
       }
 
       await browse();
@@ -109,10 +280,13 @@ void main() {
         (_, _) =>
             const RunOk('{"items":[{"id":"a","title":"Song","album":"New"}]}'),
       );
+    late Future<void> refreshed;
     await StreamingRunClient(
       runner,
-      refreshAlbums: writer.refreshAlbums,
+      refreshAlbums: (install, cards) =>
+          refreshed = writer.refreshAlbums(install, cards),
     ).search(id, 'Song');
+    await refreshed;
     expect((await db.select(db.tracks).getSingle()).album, 'New');
     expect(
       decodeCardRefs((await db.select(db.trackDetails).getSingle()).extraTags)

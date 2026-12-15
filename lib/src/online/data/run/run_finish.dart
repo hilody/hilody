@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:logging/logging.dart';
 
 import '../../../plugins/data/run/plugin_runner.dart';
@@ -116,13 +118,13 @@ Future<OnlineResult<T>> finishOnlineRun<T>(
         return OnlineFailed<T>(sticky);
       }
       if (refreshAlbums != null) {
-        try {
-          await refreshAlbums(installId, _pageCards(value));
-        } on Object catch (e) {
-          // A local metadata failure must never hide a successful page.
-          Logger('online.albums')
-              .warning('album refresh failed: ${e.runtimeType}');
-        }
+        unawaited(
+          Future<void>.sync(() => refreshAlbums(installId, _pageCards(value)))
+              .catchError((Object e) {
+                Logger('online.albums')
+                    .warning('album refresh failed: ${e.runtimeType}');
+              }),
+        );
       }
       return OnlineOk<T>(value);
   }

@@ -49,6 +49,7 @@ String? cleanedText(Object? value, int max) {
   if (title == null) {
     return (null, 'title must be 1 to $maxTitleRunes characters');
   }
+  final album = _readAlbum(raw);
   final ms = positiveInt(raw['durationMs']);
   return (
     OnlineCard(
@@ -58,7 +59,8 @@ String? cleanedText(Object? value, int max) {
       subtitle: cleanedText(raw['subtitle'], maxSubtitleRunes),
       artist: cleanedText(raw['artist'], maxArtistRunes),
       artists: readCardArtists(raw['artists']),
-      album: _readAlbum(raw) ?? fallbackAlbum,
+      album: album ?? fallbackAlbum,
+      albumInferred: album == null && fallbackAlbum != null,
       duration: ms == null || ms > maxDurationMs
           ? null
           : Duration(milliseconds: ms),

@@ -57,6 +57,19 @@ class SavedOnlinePlaylist {
   final int trackCount;
 }
 
+// A page title can fill a gap, but cannot rename or relink a saved album.
+OnlineCard _forWrite(OnlineCard card, SongRefsState state) {
+  final album = card.album;
+  if (album == null) return card;
+  if (album.name.trim().isEmpty) return card.withoutAlbum();
+  if (card.albumInferred && (state.album?.trim().isNotEmpty ?? false)) {
+    if (state.album != album.name || state.refs.album != null) {
+      return card.withoutAlbum();
+    }
+  }
+  return card;
+}
+
 /// Creates tracks only on user actions. Browsing can refresh albums of
 /// existing Library songs. Each page or action is one transaction.
 class OnlineTrackWriter {
@@ -84,13 +97,15 @@ class OnlineTrackWriter {
     String installId,
     Iterable<OnlineCard> cards,
   ) async {
-    final albums = <String, CardRef>{
-      for (final c in cards)
-        if (c.kind == OnlineCardKind.track &&
-            c.album != null &&
-            c.album!.name.trim().isNotEmpty)
-          c.id: c.album!,
-    };
+    final albums = <String, OnlineCard>{};
+    for (final c in cards) {
+      if (c.kind != OnlineCardKind.track ||
+          c.album == null ||
+          c.album!.name.trim().isEmpty) {
+        continue;
+      }
+      if (!c.albumInferred || !albums.containsKey(c.id)) albums[c.id] = c;
+    }
     if (albums.isEmpty) return;
     final rules = _readRules?.call().artistSplit;
     var changed = false;
@@ -116,8 +131,12 @@ class OnlineTrackWriter {
       final updates = <int, TracksCompanion>{};
       final names = <TrackNamesEntry>[];
       for (final MapEntry(key: locator, value: state) in states.entries) {
-        final album = albums[locator]!;
-        if (state.album == album.name) continue;
+        final album = _forWrite(albums[locator]!, state).album;
+        if (album == null) continue;
+        if (state.album == album.name &&
+            (album.id == null || state.refs.album?.id == album.id)) {
+          continue;
+        }
         final id = ids[locator]!;
         final card = OnlineCard(
           kind: OnlineCardKind.track,
@@ -278,8 +297,11 @@ class OnlineTrackWriter {
         {for (final card in cards) card.id}.toList(),
       );
       final names = <String, CardLibraryNames>{};
-      for (final card in cards) {
-        final state = states.putIfAbsent(card.id, SongRefsState.new);
+      final snapshots = <OnlineCard>[];
+      for (final incoming in cards) {
+        final state = states.putIfAbsent(incoming.id, SongRefsState.new);
+        final card = _forWrite(incoming, state);
+        snapshots.add(card);
         names[card.id] = cardLibraryNames(
           card,
           rules: rules.artistSplit,
@@ -293,7 +315,7 @@ class OnlineTrackWriter {
       // merged by the helper like the old per-card loop did.
       final ids = [
         for (final id in await upsertTrackSnapshots(_db, _db.tracks, [
-          for (final (i, card) in cards.indexed)
+          for (final (i, card) in snapshots.indexed)
             cardTrackRow(
               card,
               libraryNames: names[card.id],
