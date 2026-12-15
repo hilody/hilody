@@ -337,21 +337,21 @@ void main() {
       Uint8List? iv,
       int mediaSequence = 0,
       String keyPath = '/key',
+      ProxyLimits limits = const ProxyLimits(),
+      List<int> Function(int k)? plainSegment,
     }) async {
       mountEncryptedWorld(
         up,
         key: key,
         init: buildInit(),
-        plainSegment: (k) => segmentBytes(k),
+        plainSegment: plainSegment ?? (k) => segmentBytes(k, strip: true),
         segments: 4,
         mediaSequence: mediaSequence,
         cookie: domandCookie,
         keyPath: keyPath,
         explicitIv: iv,
       );
-      flat = okValue(
-        await openFlat(const ProxyLimits(), '/master.m3u8', domandCookie),
-      );
+      flat = okValue(await openFlat(limits, '/master.m3u8', domandCookie));
       gen = 1;
       site = testView.site;
       return SegmentFetcher(
@@ -362,7 +362,7 @@ void main() {
           sourceName: testView.name,
         ),
         client: up.client,
-        limits: const ProxyLimits(),
+        limits: limits,
         clock: const SystemOpenClock(),
       );
     }
@@ -391,11 +391,91 @@ void main() {
 
     test('derived IV (mediaSequence + k) decrypts correctly', () async {
       final f = await openEncrypted(mediaSequence: 7);
+      // Encrypt segment 3 with literal big-endian IV bytes for 7 + 3 = 10 (0x0a)
+      // instead of relying on the fixture's own IV loop.
+      final literalIv = Uint8List.fromList([
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0x0a,
+      ]);
+      up.put(
+        '/seg/3.m4s',
+        encryptAes128Cbc(key, literalIv, segmentBytes(3, strip: true)),
+      );
       final r0 = await f.fetch(0, cancel: CancelToken());
       expect((r0 as SegmentOk).bytes, segmentBytes(0, strip: true));
       final r3 = await f.fetch(3, cancel: CancelToken());
       expect((r3 as SegmentOk).bytes, segmentBytes(3, strip: true));
       expect(up.hits('/key'), 1);
+    });
+
+    test('keyed segment fetch allows +16 bytes for PKCS7 padding over maxSegmentBytes', () async {
+      // Stripped 1-frame segment with 1509-byte frame has a length that is a
+      // multiple of 16, so PKCS7 adds a full 16-byte block and ciphertext is
+      // exactly cap + 16.
+      Uint8List alignedSegment(int k, {int frameBytes = 1509}) => buildSegment(
+        tfdt: k * 441000,
+        frames: 1,
+        frameBytes: frameBytes,
+        styp: false,
+        sidx: false,
+      );
+      final plain = alignedSegment(0);
+      expect(plain.length % 16, 0);
+
+      final f = await openEncrypted(
+        iv: explicitIv,
+        limits: ProxyLimits(maxSegmentBytes: plain.length),
+        plainSegment: alignedSegment,
+      );
+      expect(up.bodies['/seg/0.m4s']!.length, plain.length + 16);
+      final ok = await f.fetch(0, cancel: CancelToken());
+      expect(ok, isA<SegmentOk>());
+      expect((ok as SegmentOk).bytes, plain);
+
+      // Opposite case: ciphertext of cap + 32 exceeds fetchCap (cap + 16) -> bad-answer.
+      final tooBig = alignedSegment(1, frameBytes: 1509 + 16);
+      final tooBigCipher = encryptAes128Cbc(key, explicitIv, tooBig);
+      expect(tooBigCipher.length, plain.length + 32);
+      up.put('/seg/1.m4s', tooBigCipher);
+      expect(codeOf(await f.fetch(1, cancel: CancelToken())), 'bad-answer');
+    });
+
+    test('rotated key under the same URI is evicted on decrypt failure and refetched', () async {
+      final f = await openEncrypted(iv: explicitIv);
+      expect(await f.fetch(0, cancel: CancelToken()), isA<SegmentOk>());
+      expect(up.hits('/key'), 1);
+
+      // Server rotates the key under the same URI and encrypts segment 1 with key B.
+      final keyB = Uint8List.fromList(List.generate(16, (i) => 0xB0 + i));
+      up.put('/key', keyB);
+      up.put(
+        '/seg/1.m4s',
+        encryptAes128Cbc(keyB, explicitIv, segmentBytes(1, strip: true)),
+      );
+
+      // First demand uses cached key A -> bad-answer and drops cached key.
+      expect(codeOf(await f.fetch(1, cancel: CancelToken())), 'bad-answer');
+      expect(up.hits('/key'), 1);
+
+      // Next demand refetches /key (now key B) and succeeds.
+      final retried = await f.fetch(1, cancel: CancelToken());
+      expect(retried, isA<SegmentOk>());
+      expect((retried as SegmentOk).bytes, segmentBytes(1, strip: true));
+      expect(up.hits('/key'), 2);
     });
 
     test('a wrong key produces a bad-answer cut', () async {

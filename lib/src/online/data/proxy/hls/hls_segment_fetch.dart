@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -160,18 +161,25 @@ class SegmentFetcher {
           }
           try {
             final iv = key.iv ?? hlsIv(flat.mediaSequence + k);
-            plain = decrypt(keyBytes, iv, bytes);
+            plain = await _decryptOffThread(decrypt, keyBytes, iv, bytes);
           } on FlatRefusal catch (e) {
+            _keys.forget(key.uri);
             _log.info(
               'hls segment decrypt refused ${e.kind.name} (${site.installId})',
             );
             return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
           } on Object catch (e) {
+            _keys.forget(key.uri);
             _log.warning('hls segment decrypt failed (${e.runtimeType})');
             return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
           }
+          if (cancel.isCancelled) return const SegmentCut.cancelled();
         }
-        return _checked(snap, site, k, plain, cap);
+        final checked = _checked(snap, site, k, plain, cap);
+        if (key != null && checked is! SegmentOk) {
+          _keys.forget(key.uri);
+        }
+        return checked;
       case WholeTooLarge():
         _log.info('hls segment too large (${site.installId})');
         return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
@@ -226,3 +234,11 @@ class SegmentFetcher {
     return SegmentOk(checked.bytes);
   }
 }
+
+/// Runs [decrypt] on a short-lived isolate without capturing [SegmentFetcher].
+Future<Uint8List> _decryptOffThread(
+  SegmentDecryptor decrypt,
+  Uint8List key,
+  Uint8List iv,
+  Uint8List bytes,
+) => Isolate.run(() => decrypt(key, iv, bytes));

@@ -7,6 +7,7 @@ import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_key_store.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
 import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
 import 'package:logging/logging.dart';
 
 import '../../../support/async_settle.dart';
@@ -15,6 +16,13 @@ import 'support/hls_upstream.dart';
 
 String _toHex(Uint8List bytes) =>
     bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+class _ThrowingHttpClient extends PluginHttpClient {
+  @override
+  PluginHttpSession newSession(PluginHttpRequest request) {
+    throw StateError('boom');
+  }
+}
 
 void main() {
   late HlsUpstream up;
@@ -211,5 +219,17 @@ void main() {
       expect(text, isNot(contains('forbid-key-path')));
       expect(text, isNot(contains('stream.example.test')));
     }
+  });
+
+  test('an unexpected throw in the key fetch completes with error instead of hanging', () async {
+    final store = HlsKeyStore(
+      client: _ThrowingHttpClient(),
+      limits: const ProxyLimits(),
+      clock: const SystemOpenClock(),
+    );
+    await expectLater(
+      fetch(store).timeout(const Duration(seconds: 2)),
+      throwsA(isA<StateError>()),
+    );
   });
 }

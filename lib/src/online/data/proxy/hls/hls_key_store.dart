@@ -101,6 +101,11 @@ class HlsKeyStore {
     }
   }
 
+  /// Drops any cached key for [uri] so the next demand refetches it.
+  void forget(Uri uri) {
+    _keys.remove(uri);
+  }
+
   Future<KeyRead> _fetch(
     Uri uri, {
     required Map<String, String> headers,
@@ -165,10 +170,16 @@ class HlsKeyStore {
     final off = cancel.listen(() {
       if (!done.isCompleted) done.complete(const KeyCancelled());
     });
-    flight.then((value) {
-      off();
-      if (!done.isCompleted) done.complete(value);
-    });
+    flight.then(
+      (value) {
+        off();
+        if (!done.isCompleted) done.complete(value);
+      },
+      onError: (Object e, StackTrace s) {
+        off();
+        if (!done.isCompleted) done.completeError(e, s);
+      },
+    );
     return done.future;
   }
 

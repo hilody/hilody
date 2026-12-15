@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -136,20 +137,28 @@ void main() {
     expect(() => hlsIv(-1), _refusedInvalid());
   });
 
-  test('benchmark: decrypt 168 x 200 KB segments', () {
-    final key = _hex('06a9214036b8a15b512e03d534120006');
-    final iv = _hex('3dafba429d9eb430b422da802c9fac41');
-    final plain = Uint8List(200 * 1024);
-    for (var i = 0; i < plain.length; i++) {
-      plain[i] = i & 0xFF;
-    }
-    final encrypted = _encryptPkcs7(key, iv, plain);
-    final watch = Stopwatch()..start();
-    for (var i = 0; i < 168; i++) {
-      decryptAes128Cbc(key, iv, encrypted);
-    }
-    watch.stop();
-    // ignore: avoid_print
-    print('hls_aes benchmark: 168 x 200 KB in ${watch.elapsedMilliseconds} ms');
-  });
+  test(
+    'benchmark: decrypt 168 x 200 KB segments',
+    () {
+      final key = _hex('06a9214036b8a15b512e03d534120006');
+      final iv = _hex('3dafba429d9eb430b422da802c9fac41');
+      final plain = Uint8List(200 * 1024);
+      for (var i = 0; i < plain.length; i++) {
+        plain[i] = i & 0xFF;
+      }
+      final encrypted = _encryptPkcs7(key, iv, plain);
+      final watch = Stopwatch()..start();
+      for (var i = 0; i < 168; i++) {
+        decryptAes128Cbc(key, iv, encrypted);
+      }
+      watch.stop();
+      // ignore: avoid_print
+      print(
+        'hls_aes benchmark: 168 x 200 KB in ${watch.elapsedMilliseconds} ms',
+      );
+    },
+    skip: Platform.environment['HLS_AES_BENCH'] == null
+        ? 'HLS_AES_BENCH not set'
+        : null,
+  );
 }
