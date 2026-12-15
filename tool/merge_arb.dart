@@ -36,6 +36,7 @@ const Map<String, String?> arbParts = {
   'aichat': 'aiChat',
   'aiset': 'aiSet',
   'online': 'online',
+  'cloud': 'cloud',
 };
 
 /// Locale whose key set every other locale must match.

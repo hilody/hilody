@@ -183,7 +183,7 @@ class SongTile extends ConsumerWidget {
     final edit = this.edit;
     // An online song whose source cannot play it. A missing file wins.
     final source = watchTrackSource(ref, info);
-    final block = unavailable ? null : trackBlockOf(l10n, info, source);
+    final block = unavailable ? null : watchTrackBlock(ref, l10n, info, source);
     final selecting = ref.watch(
       librarySelectionProvider.select((s) => !s.isEmpty),
     );
@@ -372,7 +372,7 @@ class SongTile extends ConsumerWidget {
         // A blocked song queues nothing: the swipe says why.
         onTrigger: block == null
             ? () => _playNext(context)
-            : () => showAppSnackBar(context, block.message),
+            : () => showTrackBlock(context, block),
       ),
       start: KSwipeAction(
         icon: KIcons.info,
@@ -395,7 +395,7 @@ class SongTile extends ConsumerWidget {
         selection.toggle(info.id);
       case SongClick.play:
         if (block != null) {
-          showAppSnackBar(context, block.message);
+          showTrackBlock(context, block);
           return;
         }
         playFrom(ref, context, ids, index, playContext);

@@ -78,6 +78,8 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
 }
 
 SongDetails _build(QueryRow r, List<ArtistRef> artists) {
+  final sourceKind = r.read<String>('source_kind');
+  final dav = sourceKind == 'webdav', subsonic = sourceKind == 'subsonic';
   final locator = r.read<String>('locator');
   final path = r.read<String>('rel_path');
   final root = r.readNullable<String>('mount_root');
@@ -133,9 +135,16 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
     sampleRate: r.readNullable<int>('sample_rate'),
     bitDepth: r.readNullable<int>('bit_depth'),
     channels: r.readNullable<int>('channels'),
-    path: path.isEmpty ? null : trackFilePath(root, path),
+    cloudKind: dav || subsonic ? sourceKind : null,
+    cloudSongId: subsonic ? locator : null,
+    cloudTagsPending: dav && r.read<int>('tags_version') == 0,
+    path: path.isEmpty || subsonic
+        ? null
+        : dav
+        ? path
+        : trackFilePath(root, path),
     // The page only links to the folder; it never shows a song count.
-    folder: path.isEmpty
+    folder: path.isEmpty || subsonic
         ? null
         : FolderRef(
             sourceId: r.read<int>('source_id'),

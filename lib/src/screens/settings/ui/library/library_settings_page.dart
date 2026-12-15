@@ -11,6 +11,7 @@ import '../../../first_run/ui/permissions_section.dart';
 import '../../../first_run/ui/setup_mode.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
+import 'cloud_settings_section.dart';
 import 'library_overview_card.dart';
 import 'organise_block.dart';
 import 'scan_rules_block.dart';
@@ -42,6 +43,7 @@ class LibrarySettingsPage extends ConsumerWidget {
           child: MusicFoldersSection(mode: SetupMode.settings),
         ),
         const ExclusionsSection(mode: SetupMode.settings),
+        const CloudSettingsSection(),
         const ScanRulesBlock(),
         const OrganiseBlock(),
         const RemovedBlock(),

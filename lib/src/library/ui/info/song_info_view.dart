@@ -230,7 +230,15 @@ class _LoadedState extends ConsumerState<_Loaded> {
           SongInfoHero(info: info, details: details),
           const KGap(KSpace.x2),
         ],
-        SongInfoNotice(details: details, online: online),
+        if (details.cloudTagsPending &&
+            details.status != SongFileStatus.missing)
+          KInlineNotice(
+            icon: KIcons.tag,
+            title: l10n.cloudTags,
+            message: l10n.cloudTagsHint(details.sourceName ?? 'WebDAV'),
+          )
+        else
+          SongInfoNotice(details: details, online: online),
         for (final g in groups) ...[
           KInfoGroup(
             key: g.id == group && g.rows.isNotEmpty ? _groupKey : null,

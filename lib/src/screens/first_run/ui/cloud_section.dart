@@ -1,0 +1,51 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/state/cloud/cloud_accounts_providers.dart';
+import '../../../online/ui/cloud/accounts/account_form_page.dart';
+import '../../../online/ui/cloud/accounts/account_row.dart';
+import '../../../online/ui/cloud/cloud_kind_sheet.dart';
+import '../state/first_run_gate.dart';
+
+class CloudSection extends ConsumerStatefulWidget {
+  const CloudSection({super.key});
+  @override
+  ConsumerState<CloudSection> createState() => _CloudSectionState();
+}
+
+class _CloudSectionState extends ConsumerState<CloudSection> {
+  final anchor = GlobalKey();
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final rows = ref.watch(cloudAccountsProvider).value;
+    return SetupSection(
+      title: Text(l.cloudTitle),
+      subtitle: Text(l.cloudSetupHint),
+      children: [
+        if (rows != null)
+          for (final a in rows) CloudAccountRow(account: a),
+        SetupRowFrame(
+          key: anchor,
+          leading: const Icon(KIcons.cloudAdd),
+          title: Text(l.cloudConnect),
+          onTap: () async {
+            final kind = await showCloudKindSheet(context, anchor);
+            if (kind != null && context.mounted) {
+              context.push(
+                firstRunPath,
+                extra: CloudAccountFormPage(
+                  kind: kind,
+                  setupPath: firstRunPath,
+                ),
+              );
+            }
+          },
+        ),
+      ],
+    );
+  }
+}

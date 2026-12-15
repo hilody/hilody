@@ -50,7 +50,30 @@ Future<bool> confirmAction(
   String? cancelLabel,
   bool destructive = false,
 }) async {
-  final result = await showKDialog<bool>(
+  return await chooseAction(
+        context,
+        title: title,
+        message: message,
+        details: details,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        destructive: destructive,
+      ) ??
+      false;
+}
+
+/// Like [confirmAction], but Back and scrim dismissal return null so that
+/// both buttons can represent explicit choices.
+Future<bool?> chooseAction(
+  BuildContext context, {
+  required String title,
+  String? message,
+  Widget? details,
+  required String confirmLabel,
+  String? cancelLabel,
+  bool destructive = false,
+}) {
+  return showKDialog<bool>(
     context,
     builder: (context) {
       void confirm() => Navigator.of(context).pop(true);
@@ -81,7 +104,6 @@ Future<bool> confirmAction(
       );
     },
   );
-  return result ?? false;
 }
 
 /// Full-screen dialog on the root navigator, for forms on the mobile shell.

@@ -65,6 +65,51 @@ List<InfoRowSpec> fileRows(
   final root = infoText(d.sourceRoot);
   final size = d.sizeBytes;
   final mtime = d.mtimeMs;
+  if (d.cloudKind case final kind?) {
+    final dav = kind == 'webdav';
+    final origin = [?source, dav ? 'WebDAV' : 'Subsonic'].join(' · ');
+    return [
+      textRow(
+        InfoRowId.plugin,
+        l10n.libraryInfoGroupSource,
+        origin,
+        copy: origin,
+      ),
+      if (dav)
+        InfoRowSpec(
+          InfoRowId.path,
+          l10n.libraryInfoPath,
+          kind: d.folder == null ? InfoRowKind.text : InfoRowKind.path,
+          value: path,
+          copyText: path,
+          empty: path == null,
+          missing: gone,
+        )
+      else
+        textRow(
+          InfoRowId.locator,
+          l10n.cloudTrackId,
+          d.cloudSongId,
+          copy: d.cloudSongId,
+        ),
+      textRow(
+        InfoRowId.size,
+        l10n.libraryInfoSize,
+        size == null ? null : formatBytes(size, locale),
+      ),
+      if (dav)
+        textRow(
+          InfoRowId.modified,
+          l10n.libraryInfoModified,
+          mtime == null ? null : formatInfoDate(mtime, locale),
+        ),
+      textRow(
+        InfoRowId.added,
+        l10n.libraryInfoAdded,
+        formatInfoDate(d.addedAt, locale),
+      ),
+    ];
+  }
   // An online song has no file: only the time it was added is known.
   if (d.status == SongFileStatus.remote) {
     return [
@@ -83,6 +128,7 @@ List<InfoRowSpec> fileRows(
       value: path,
       empty: path == null,
       missing: gone && path != null,
+      canGoFolder: true,
       canReveal: canReveal && path != null,
     ),
     textRow(

@@ -470,7 +470,7 @@ void main() {
       await _finish(tester, catalog, MediaIndexRefresh.failed);
       await tester.scrollUntilVisible(
         find.text('Could not rescan.'),
-        300,
+        -300,
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Could not rescan.'), findsOneWidget);
@@ -480,7 +480,7 @@ void main() {
       await _finish(tester, catalog, MediaIndexRefresh.done, result: _listed);
       await tester.scrollUntilVisible(
         find.text(_foundLine),
-        300,
+        -300,
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text(_foundLine), findsOneWidget);

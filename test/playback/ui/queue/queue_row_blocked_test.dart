@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/cloud_account_states.dart';
+import 'package:kanaru/src/playback/ui/track_block.dart';
 import 'package:kanaru/src/media/domain/remote_sources.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
@@ -49,6 +51,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     RemoteSources? sources,
+    void Function(String)? reAdd,
     QueueRowSelection? selection,
   }) async {
     player = _Player();
@@ -59,6 +62,19 @@ void main() {
       loader: _Infos(),
       overrides: [
         ...blockedSourceOverrides(),
+        if (reAdd != null) ...[
+          cloudAccountResolverProvider.overrideWithValue(
+            (_, _) => (
+              uid: 'old',
+              kind: 'webdav',
+              name: 'NAS',
+              availability: CloudAvailability.removed,
+            ),
+          ),
+          openCloudAccountReAddProvider.overrideWithValue(
+            (_, uid) => reAdd(uid),
+          ),
+        ],
         playerControllerProvider.overrideWithValue(player),
       ],
     );
@@ -68,6 +84,18 @@ void main() {
     }
   }
 
+  testWidgets('deleted cloud account offers re-add instead of playing', (
+    t,
+  ) async {
+    String? opened;
+    await pump(t, reAdd: (id) => opened = id);
+    await t.tap(find.text('Song 5').first);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('NAS was deleted'), findsOneWidget);
+    await t.tap(find.text('Add again'));
+    expect(opened, 'old');
+  });
   RemoteSources both() => RemoteSources({
     'inst-1': sourceEntry('Audius', live: false),
     'inst-2': sourceEntry('ZingMP3', locked: true),

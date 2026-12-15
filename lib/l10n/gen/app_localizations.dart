@@ -17216,6 +17216,690 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source} · {link}'**
   String onlineFromLinkLine(String source, String link);
+
+  /// No description provided for @cloudTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get cloudTitle;
+
+  /// No description provided for @cloudConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to a server'**
+  String get cloudConnect;
+
+  /// No description provided for @cloudChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your server type.'**
+  String get cloudChoose;
+
+  /// No description provided for @cloudAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts · {n}'**
+  String cloudAccounts(Object n);
+
+  /// No description provided for @cloudEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No {kind} accounts yet.'**
+  String cloudEmpty(Object kind);
+
+  /// No description provided for @cloudAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get cloudAdd;
+
+  /// No description provided for @cloudEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit account'**
+  String get cloudEdit;
+
+  /// No description provided for @cloudOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get cloudOnline;
+
+  /// No description provided for @cloudOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t connect'**
+  String get cloudOffline;
+
+  /// No description provided for @cloudLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get cloudLogin;
+
+  /// No description provided for @cloudLoginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected the saved password. Enter your new password below and select Check and save.'**
+  String get cloudLoginHint;
+
+  /// No description provided for @cloudRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected the saved password. Enter a new password.'**
+  String get cloudRejected;
+
+  /// No description provided for @cloudReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.'**
+  String get cloudReconnect;
+
+  /// No description provided for @cloudSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} songs'**
+  String cloudSongs(Object n);
+
+  /// No description provided for @cloudSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {time}'**
+  String cloudSynced(Object time);
+
+  /// No description provided for @cloudMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} minutes ago'**
+  String cloudMinutes(Object n);
+
+  /// No description provided for @cloudHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} hours ago'**
+  String cloudHours(Object n);
+
+  /// No description provided for @cloudDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} days ago'**
+  String cloudDays(Object n);
+
+  /// No description provided for @cloudNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get cloudNow;
+
+  /// No description provided for @cloudListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing files'**
+  String get cloudListing;
+
+  /// No description provided for @cloudReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading tags'**
+  String get cloudReading;
+
+  /// No description provided for @cloudPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag reading paused'**
+  String get cloudPaused;
+
+  /// No description provided for @cloudStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get cloudStop;
+
+  /// No description provided for @cloudResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get cloudResume;
+
+  /// No description provided for @cloudWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi to read tags ({songs})'**
+  String cloudWait(Object songs);
+
+  /// No description provided for @cloudBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Server busy, try again later'**
+  String get cloudBusy;
+
+  /// No description provided for @cloudNoFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders in the library yet'**
+  String get cloudNoFolders;
+
+  /// No description provided for @cloudSubIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the address and account you use to open Navidrome or another Subsonic server in your browser. Hilody only reads data on the server.'**
+  String get cloudSubIntro;
+
+  /// No description provided for @cloudDavIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your WebDAV address and server account. Hilody only reads data on the server.'**
+  String get cloudDavIntro;
+
+  /// No description provided for @cloudAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get cloudAddress;
+
+  /// No description provided for @cloudSubHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'http://192.168.1.10:4533 or https://…'**
+  String get cloudSubHelp;
+
+  /// No description provided for @cloudDavHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Nextcloud: https://…/remote.php/dav/files/<name>'**
+  String get cloudDavHelp;
+
+  /// No description provided for @cloudHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Unencrypted connection. Use HTTPS outside your home network.'**
+  String get cloudHttp;
+
+  /// No description provided for @cloudUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get cloudUser;
+
+  /// No description provided for @cloudPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get cloudPassword;
+
+  /// No description provided for @cloudShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get cloudShow;
+
+  /// No description provided for @cloudHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get cloudHide;
+
+  /// No description provided for @cloudKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to keep your saved password.'**
+  String get cloudKeep;
+
+  /// No description provided for @cloudAppPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.'**
+  String get cloudAppPassword;
+
+  /// No description provided for @cloudName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get cloudName;
+
+  /// No description provided for @cloudAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in from the address. You can change it later.'**
+  String get cloudAuto;
+
+  /// No description provided for @cloudCheckAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Check and add'**
+  String get cloudCheckAdd;
+
+  /// No description provided for @cloudCheckSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Check and save'**
+  String get cloudCheckSave;
+
+  /// No description provided for @cloudChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get cloudChecking;
+
+  /// No description provided for @cloudInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid address. Example: http://192.168.1.10:4533'**
+  String get cloudInvalid;
+
+  /// No description provided for @cloudBadPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect username or password'**
+  String get cloudBadPassword;
+
+  /// No description provided for @cloudFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t connect to {host}'**
+  String cloudFailed(Object host);
+
+  /// No description provided for @cloudCheckNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that the server is running and on the same network as this device (same Wi-Fi or Tailscale enabled).'**
+  String get cloudCheckNetwork;
+
+  /// No description provided for @cloudNotSub.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t a Subsonic server'**
+  String get cloudNotSub;
+
+  /// No description provided for @cloudNotDav.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t a WebDAV folder'**
+  String get cloudNotDav;
+
+  /// No description provided for @cloudSubDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The server didn’t respond using Subsonic. Navidrome usually uses port 4533. Nextcloud Music uses …/index.php/apps/music/subsonic.'**
+  String get cloudSubDetail;
+
+  /// No description provided for @cloudDavDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'For Nextcloud use …/remote.php/dav/files/<username>. For Synology enable WebDAV Server in DSM.'**
+  String get cloudDavDetail;
+
+  /// No description provided for @cloudDigest.
+  ///
+  /// In en, this message translates to:
+  /// **'Server requires Digest authentication'**
+  String get cloudDigest;
+
+  /// No description provided for @cloudDigestDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody doesn’t support Digest yet. Enable Basic authentication over HTTPS on the server and try again.'**
+  String get cloudDigestDetail;
+
+  /// No description provided for @cloudDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'This path points to a different folder without this account’s music.'**
+  String get cloudDifferent;
+
+  /// No description provided for @cloudAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Add as a new account'**
+  String get cloudAsNew;
+
+  /// No description provided for @cloudAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{name}”'**
+  String cloudAdded(Object name);
+
+  /// No description provided for @cloudAddedDav.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{name}” · choose a folder for your library'**
+  String cloudAddedDav(Object name);
+
+  /// No description provided for @cloudSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved “{name}”'**
+  String cloudSaved(Object name);
+
+  /// No description provided for @cloudDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Account already added: {name}'**
+  String cloudDuplicate(Object name);
+
+  /// No description provided for @cloudDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {n} folders from the library?'**
+  String cloudDrop(Object n);
+
+  /// No description provided for @cloudDropDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The new address ({path}) doesn’t include “{folders}”. Songs leave the library. History keeps song titles. Liked songs and songs in playlists stay in the library.'**
+  String cloudDropDetail(Object folders, Object path);
+
+  /// No description provided for @cloudRebase.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders under the new address keep their paths relative to the new root. Files on {name} are untouched.'**
+  String cloudRebase(Object name);
+
+  /// No description provided for @cloudDropSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove and save'**
+  String get cloudDropSave;
+
+  /// No description provided for @cloudRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Full rescan'**
+  String get cloudRescan;
+
+  /// No description provided for @cloudRescanDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this when Hilody misses music copied directly to the server drive.'**
+  String get cloudRescanDetail;
+
+  /// No description provided for @cloudCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan using mobile data?'**
+  String get cloudCell;
+
+  /// No description provided for @cloudCellDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody will list all library folders on {name} (about {n} files). No music will be downloaded.'**
+  String cloudCellDetail(Object n, Object name);
+
+  /// No description provided for @cloudWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for Wi-Fi'**
+  String get cloudWifi;
+
+  /// No description provided for @cloudScanNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan now'**
+  String get cloudScanNow;
+
+  /// No description provided for @cloudDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get cloudDelete;
+
+  /// No description provided for @cloudDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account “{name}”?'**
+  String cloudDeleteTitle(Object name);
+
+  /// No description provided for @cloudLeaving.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} songs leave the library'**
+  String cloudLeaving(Object n);
+
+  /// No description provided for @cloudSubLeaving.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} songs added to the library will be removed'**
+  String cloudSubLeaving(Object n);
+
+  /// No description provided for @cloudRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked songs and songs in playlists stay dimmed until you add this account again. History keeps song titles.'**
+  String get cloudRetained;
+
+  /// No description provided for @cloudNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no songs from this account in the library.'**
+  String get cloudNone;
+
+  /// No description provided for @cloudSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Data on the server won’t be deleted.'**
+  String get cloudSafe;
+
+  /// No description provided for @cloudDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted “{name}”'**
+  String cloudDeleted(Object name);
+
+  /// No description provided for @cloudPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a music folder'**
+  String get cloudPick;
+
+  /// No description provided for @cloudCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody scans this folder and all its subfolders on {name} into your library.'**
+  String cloudCaption(Object name);
+
+  /// No description provided for @cloudSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get cloudSkip;
+
+  /// No description provided for @cloudUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this folder'**
+  String get cloudUse;
+
+  /// No description provided for @cloudLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get cloudLoading;
+
+  /// No description provided for @cloudLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load this folder.'**
+  String get cloudLoadError;
+
+  /// No description provided for @cloudLoadDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The server didn’t respond. Check your connection and try again.'**
+  String get cloudLoadDetail;
+
+  /// No description provided for @cloudNoChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'No subfolders. You can still use this folder if it contains music.'**
+  String get cloudNoChildren;
+
+  /// No description provided for @cloudIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in library'**
+  String get cloudIncluded;
+
+  /// No description provided for @cloudVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in library (via {name})'**
+  String cloudVia(Object name);
+
+  /// No description provided for @cloudAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in library (whole account)'**
+  String get cloudAll;
+
+  /// No description provided for @cloudFolderAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{name}” to library · listing files'**
+  String cloudFolderAdded(Object name);
+
+  /// No description provided for @cloudSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders added to the library · browse them on the WebDAV page'**
+  String get cloudSkipped;
+
+  /// No description provided for @cloudHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to all WebDAV accounts. Add and edit accounts under Online › Cloud.'**
+  String get cloudHint;
+
+  /// No description provided for @cloudMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Use mobile data'**
+  String get cloudMobile;
+
+  /// No description provided for @cloudMobileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, tag reading and automatic rescans wait for Wi-Fi.'**
+  String get cloudMobileHint;
+
+  /// No description provided for @cloudInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Periodic full rescan'**
+  String get cloudInterval;
+
+  /// No description provided for @cloudIntervalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody checks every WebDAV account for deleted or moved songs. Between full scans it only checks for changes.'**
+  String get cloudIntervalHint;
+
+  /// No description provided for @cloudIntervalWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Scans wait for Wi-Fi unless Use mobile data is on.'**
+  String get cloudIntervalWifi;
+
+  /// No description provided for @cloudLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Every app launch'**
+  String get cloudLaunch;
+
+  /// No description provided for @cloudQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'15 minutes'**
+  String get cloudQuarter;
+
+  /// No description provided for @cloudHour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour'**
+  String get cloudHour;
+
+  /// No description provided for @cloudSix.
+  ///
+  /// In en, this message translates to:
+  /// **'6 hours'**
+  String get cloudSix;
+
+  /// No description provided for @cloudDay.
+  ///
+  /// In en, this message translates to:
+  /// **'1 day'**
+  String get cloudDay;
+
+  /// No description provided for @cloudWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get cloudWeek;
+
+  /// No description provided for @cloudDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get cloudDefault;
+
+  /// No description provided for @cloudRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deleted · {name}'**
+  String cloudRemoved(Object name);
+
+  /// No description provided for @cloudRemovedTap.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was deleted'**
+  String cloudRemovedTap(Object name);
+
+  /// No description provided for @cloudReAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add again'**
+  String get cloudReAdd;
+
+  /// No description provided for @cloudSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get cloudSignIn;
+
+  /// No description provided for @cloudNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network required'**
+  String get cloudNetwork;
+
+  /// No description provided for @cloudGone.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer on {name}'**
+  String cloudGone(Object name);
+
+  /// No description provided for @cloudTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags not read yet'**
+  String get cloudTags;
+
+  /// No description provided for @cloudTrackId.
+  ///
+  /// In en, this message translates to:
+  /// **'Song ID'**
+  String get cloudTrackId;
+
+  /// No description provided for @cloudTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The title comes from the file name. Artist, album, cover and duration appear after Hilody reads the file tags on {name}.'**
+  String cloudTagsHint(Object name);
+
+  /// No description provided for @cloudSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).'**
+  String get cloudSetupHint;
 }
 
 class _AppLocalizationsDelegate

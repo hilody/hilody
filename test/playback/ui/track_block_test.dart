@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
+import 'package:kanaru/src/media/domain/cloud_account_states.dart';
 import 'package:kanaru/src/media/domain/remote_sources.dart';
 import 'package:kanaru/src/playback/ui/track_block.dart';
 
@@ -14,6 +15,34 @@ void main() {
   TrackSource source(TrackSourceState state, [String? name = 'Audius']) =>
       (state: state, name: name);
 
+  for (final (state, text, broken) in [
+    (CloudAvailability.needsLogin, 'Cần đăng nhập lại · Nhà', true),
+    (CloudAvailability.offline, 'Cần mạng · Nhà', false),
+    (CloudAvailability.unreachable, 'Không kết nối được · Nhà', false),
+    (CloudAvailability.gone, 'Không còn trên Nhà', true),
+    (CloudAvailability.removed, 'Đã xoá tài khoản · Nhà', false),
+  ]) {
+    test('cloud line for ${state.name}', () {
+      final block = trackBlockOf(
+        vi,
+        localSong(),
+        null,
+        cloud: (uid: 'u', kind: 'subsonic', name: 'Nhà', availability: state),
+        open: (_, _, _) {},
+        reAdd: (_, _) {},
+      )!;
+      expect(block.line, text);
+      expect(block.broken, broken);
+      expect(
+        block.actionLabel,
+        state == CloudAvailability.needsLogin
+            ? 'Đăng nhập'
+            : state == CloudAvailability.removed
+            ? 'Thêm lại'
+            : null,
+      );
+    });
+  }
   group('trackBlockOf', () {
     test('a song that plays has no block', () {
       expect(

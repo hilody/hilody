@@ -1,10 +1,16 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../media/domain/cloud_account_states.dart';
 import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_info.dart';
 import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
+
+import '../state/cloud_account_resolver.dart';
+export '../state/cloud_account_resolver.dart';
 
 /// What a row knows about the source of one online song: whether it can play
 /// now and the plugin's name (null when no plugin row of that id exists).
@@ -36,6 +42,8 @@ class TrackBlock {
     required this.line,
     required this.broken,
     required this.message,
+    this.actionLabel,
+    this.action,
   });
 
   /// For the third line: the state with the source name when known, or the
@@ -48,6 +56,8 @@ class TrackBlock {
 
   /// What a tap says, in place of playing.
   final String message;
+  final String? actionLabel;
+  final void Function(BuildContext)? action;
 }
 
 /// The one place that turns the state of a song's source into words. Null
@@ -55,8 +65,12 @@ class TrackBlock {
 TrackBlock? trackBlockOf(
   AppLocalizations l10n,
   TrackInfo info,
-  TrackSource? source,
-) {
+  TrackSource? source, {
+  CloudAccountState? cloud,
+  CloudAccountOpener? open,
+  CloudReAdd? reAdd,
+}) {
+  if (cloud != null) return _cloudBlock(l10n, cloud, open, reAdd);
   if (info.remote == null || source == null) return null;
   final name = _nameOf(source);
   return switch (source.state) {
@@ -103,3 +117,73 @@ String? _nameOf(TrackSource source) {
 /// Third line of a blocked row: [prefix] (a time, a count) then the state.
 String blockedLine(TrackBlock block, String? prefix) =>
     prefix == null || prefix.isEmpty ? block.line : '$prefix · ${block.line}';
+
+TrackBlock? watchTrackBlock(
+  WidgetRef ref,
+  AppLocalizations l,
+  TrackInfo info,
+  TrackSource? source,
+) {
+  final cloud = info.remote == null
+      ? ref.watch(cloudAccountResolverProvider)?.call(ref, info)
+      : null;
+  return trackBlockOf(
+    l,
+    info,
+    source,
+    cloud: cloud,
+    open: cloud == null ? null : ref.watch(openCloudAccountProvider),
+    reAdd: cloud == null ? null : ref.watch(openCloudAccountReAddProvider),
+  );
+}
+
+TrackBlock? _cloudBlock(
+  AppLocalizations l,
+  CloudAccountState account,
+  CloudAccountOpener? open,
+  CloudReAdd? reAdd,
+) {
+  final (:uid, :kind, :name, :availability) = account;
+  if (availability == CloudAvailability.available) return null;
+  final line = switch (availability) {
+    CloudAvailability.removed => l.cloudRemoved(name),
+    CloudAvailability.gone => l.cloudGone(name),
+    CloudAvailability.needsLogin => '${l.cloudLogin} · $name',
+    CloudAvailability.offline => '${l.cloudNetwork} · $name',
+    _ => '${l.cloudOffline} · $name',
+  };
+  final removed = availability == CloudAvailability.removed;
+  final login = availability == CloudAvailability.needsLogin;
+  return TrackBlock(
+    line: line,
+    broken: login || availability == CloudAvailability.gone,
+    message: removed ? l.cloudRemovedTap(name) : line,
+    actionLabel: removed && reAdd != null
+        ? l.cloudReAdd
+        : login && open != null
+        ? l.cloudSignIn
+        : null,
+    action: removed && reAdd != null
+        ? (context) => reAdd(context, uid)
+        : login && open != null
+        ? (context) => open(context, kind, uid)
+        : null,
+  );
+}
+
+void showTrackBlock(BuildContext context, TrackBlock block) {
+  final action = block.action;
+  final anchor = Navigator.of(context).context;
+  showAppSnackBar(
+    context,
+    block.message,
+    actionLabel: block.actionLabel,
+    onAction: action == null
+        ? null
+        : () {
+            if (anchor.mounted) {
+              action(anchor);
+            }
+          },
+  );
+}

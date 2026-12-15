@@ -2,7 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart'
+    show cloudServicesOverride;
 import 'package:kanaru/src/library/state/cloud/cloud_accounts_providers.dart';
+import 'package:kanaru/src/platform/data/network_cost/network_cost_holder.dart';
+import 'package:kanaru/src/platform/domain/network_cost.dart';
+import 'package:kanaru/src/platform/state/network_cost_provider.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru/src/storage/data/net/host_limiter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/library/data/cloud/cloud_account_repository.dart';
@@ -19,7 +26,34 @@ import 'package:kanaru/src/storage/domain/cloud/scan_scope.dart';
 import 'package:kanaru/src/storage/domain/cloud/scan_state_reader.dart';
 import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
 
+import '../../support/memory_settings_store.dart';
 import 'fixture.dart';
+
+class _Cost extends NetworkCostHolder {
+  @override
+  Future<void> stopWatching() async {}
+}
+
+class CountingFixture extends Fixture {
+  int listings = 0;
+  @override
+  Stream<ScanBatch> listAll(
+    LibraryFolders scope, {
+    ScanCursor? resume,
+    required ScanStateReader state,
+    required CancelToken cancel,
+  }) async* {
+    listings++;
+    yield ScanBatch(
+      entries: files['']!,
+      completeScope: scope,
+      cursor: ScanCursor(
+        caps: caps,
+        folders: {'': FolderCursor(gen: listings, fullAt: DateTime.now())},
+      ),
+    );
+  }
+}
 
 class Slow extends Fixture {
   final entered = Completer<void>();
@@ -81,6 +115,28 @@ void main() {
     repo = CloudAccountRepository(f.db, sync.factory, sync, f);
     addTearDown(sync.dispose);
   }
+
+  test('cloud services follow platform network cost without a UI override', () {
+    final cost = _Cost();
+    addTearDown(cost.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        networkCostProvider.overrideWithValue(cost),
+        cloudServicesOverride(
+          limiter: HostLimiter(),
+          decode: (_, _) => throw UnimplementedError(),
+          saveCover: (_) => throw UnimplementedError(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final services = container.read(cloudServicesProvider);
+    expect(services.metered(), isTrue);
+    cost.update(NetworkCostLevel.unmetered);
+    expect(services.metered(), isFalse);
+    cost.update(NetworkCostLevel.metered);
+    expect(services.metered(), isTrue);
+  });
 
   test(
     'rebuilding services preserves the account controller and queue',
@@ -279,6 +335,128 @@ void main() {
       expect(f.checks, 1);
     },
   );
+  test(
+    'metered full request survives until one unmetered scheduled pass',
+    () async {
+      final fixture = CountingFixture();
+      await setup(fixture);
+      await f.repo.addLibraryFolder(uid, '');
+      await sync.trigger(uid);
+      expect(fixture.listings, 1);
+      metered = true;
+      await sync.fullRescan(uid);
+      await sync.scheduled();
+      expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+      expect(fixture.listings, 1);
+      metered = false;
+      await sync.scheduled();
+      expect(fixture.listings, 2);
+      await sync.scheduled();
+      expect(fixture.listings, 2);
+    },
+  );
+  CloudSyncController startProvider(_Cost cost) {
+    addTearDown(cost.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        networkCostProvider.overrideWithValue(cost),
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(
+          MemorySettingsStore()..write('cloud.fullRescanInterval', 'launch'),
+        ),
+        cloudServicesProvider.overrideWithValue((
+          factory: sync.factory,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => 'key',
+          metered: () => cost.current != NetworkCostLevel.unmetered,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container.read(cloudSyncProvider);
+  }
+
+  Future<void> waitFor(CloudSyncController controller, SyncPhase phase) async {
+    await controller
+        .watch(uid)
+        .firstWhere((s) => s.phase == phase)
+        .timeout(const Duration(seconds: 3));
+  }
+
+  test('Wi-Fi resumes startup and deferred scans only while waiting', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    f.files[''] = [];
+    await f.repo.addLibraryFolder(uid, '');
+    final cost = _Cost();
+    final controller = startProvider(cost);
+    await waitFor(controller, SyncPhase.waitingUnmetered);
+    cost.update(NetworkCostLevel.unmetered);
+    await waitFor(controller, SyncPhase.checking);
+    await waitFor(controller, SyncPhase.idle);
+    expect(fixture.listings, 1);
+    cost.update(NetworkCostLevel.metered);
+    await controller.fullRescan(uid);
+    expect(controller.status(uid).phase, SyncPhase.waitingUnmetered);
+    cost.update(NetworkCostLevel.unmetered);
+    await waitFor(controller, SyncPhase.checking);
+    await waitFor(controller, SyncPhase.idle);
+    expect(fixture.listings, 2);
+    final before = created;
+    cost.update(NetworkCostLevel.metered);
+    cost.update(NetworkCostLevel.unmetered);
+    await pumpEventQueue();
+    expect(created, before);
+  });
+
+  test(
+    'launch interval refreshes a recent cursor once per container',
+    () async {
+      final fixture = CountingFixture();
+      await setup(fixture);
+      f.files[''] = [];
+      await f.repo.addLibraryFolder(uid, '');
+      await sync.trigger(uid);
+      expect(fixture.listings, 1);
+      final controller = startProvider(
+        _Cost()..update(NetworkCostLevel.unmetered),
+      );
+      await waitFor(controller, SyncPhase.checking);
+      await waitFor(controller, SyncPhase.idle);
+      expect(fixture.listings, 2);
+      await controller.scheduled();
+      expect(fixture.listings, 2);
+    },
+  );
+
+  test('scheduler wakes more often than the shortest interval', () async {
+    await setup(Fixture());
+    Duration? period;
+    runZoned(
+      sync.startSchedule,
+      zoneSpecification: ZoneSpecification(
+        createPeriodicTimer: (self, parent, zone, duration, callback) {
+          period = duration;
+          return parent.createPeriodicTimer(zone, duration, callback);
+        },
+      ),
+    );
+    expect(period, const Duration(minutes: 5));
+    await pumpEventQueue();
+  });
+  test('scan settings map to elapsed time including the current launch', () {
+    final start = DateTime.utc(2026);
+    final now = start.add(const Duration(hours: 2));
+    expect(
+      fullScanInterval('launch', launchedAt: start, now: now),
+      const Duration(hours: 2),
+    );
+    expect(fullScanInterval('15m'), const Duration(minutes: 15));
+    expect(fullScanInterval('1h'), const Duration(hours: 1));
+    expect(fullScanInterval('6h'), const Duration(hours: 6));
+    expect(fullScanInterval('1d'), const Duration(days: 1));
+    expect(fullScanInterval('7d'), const Duration(days: 7));
+  });
   test('busy backs off without blocking other accounts', () async {
     await setup(Fixture());
     await f.repo.addLibraryFolder(uid, '');

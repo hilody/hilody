@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../platform/domain/network_cost.dart';
+import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
@@ -35,6 +37,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   CloudServices services() => ref.read(cloudServicesProvider);
   final db = ref.watch(appDatabaseProvider);
   final duplicates = ref.watch(duplicateHidingProvider);
+  final launchedAt = DateTime.now();
   final controller = CloudSyncController(
     db,
     (kind, address, user, {password, storedAuth}) => services().factory(
@@ -55,13 +58,24 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       metered: services().metered(),
       useMeteredData: ref.read(cloudUseMeteredDataProvider),
     ),
-    interval: () => fullScanInterval(ref.read(cloudFullRescanIntervalProvider)),
+    interval: () => fullScanInterval(
+      ref.read(cloudFullRescanIntervalProvider),
+      launchedAt: launchedAt,
+    ),
     maintenance: () async {
       await duplicates.apply();
       await collectOrphanTracks(db, now: DateTime.now().millisecondsSinceEpoch);
     },
   );
   ref.onDispose(controller.dispose);
+  final cost = ref.watch(networkCostProvider);
+  var previous = cost.current;
+  final subscription = cost.changes.listen((level) {
+    if (level == previous) return;
+    previous = level;
+    if (level == NetworkCostLevel.unmetered) controller.resumeWaiting();
+  });
+  ref.onDispose(subscription.cancel);
   controller.startSchedule();
   return controller;
 });

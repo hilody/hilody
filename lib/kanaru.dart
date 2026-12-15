@@ -25,8 +25,10 @@ import 'src/fonts/data/font_storage.dart';
 import 'src/fonts/data/startup_font.dart';
 import 'src/fonts/state/font_providers.dart';
 import 'src/foundation/app_logger.dart';
+import 'src/library/data/cloud/native_cloud_media.dart';
 import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
+import 'src/library/state/cloud/cloud_account_states_impl.dart';
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/ui/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
@@ -64,6 +66,7 @@ import 'src/screens/screens_extension.dart';
 import 'src/screens/settings/state/appearance_settings.dart';
 import 'src/shell/ui/ask_ai_entry_shell.dart';
 import 'src/shell/ui/chat_host_shell.dart';
+import 'src/storage/data/net/host_limiter.dart';
 
 export 'src/database/database.dart';
 export 'src/extension/domain/license.dart';
@@ -205,6 +208,8 @@ Future<void> runKanaru({
     registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);
   });
 
+  final cloudMedia = NativeCloudMedia(started.paths.cacheDir);
+  final limiter = HostLimiter();
   runApp(
     ProviderScope(
       overrides: [
@@ -232,11 +237,23 @@ Future<void> runKanaru({
         pluginRemotePlaybackOverride,
         remotePlaybackOverride,
         sourceLyricsOverride,
+        cloudServicesOverride(
+          limiter: limiter,
+          decode: cloudMedia.decode,
+          saveCover: cloudMedia.saveCover,
+        ),
         remoteCoversOverride,
         remoteCoverColorsOverride,
         ...overrides,
       ],
-      child: const KanaruApp(),
+      child: Consumer(
+        builder: (_, ref, child) {
+          // Start the schedule even when no account page is opened.
+          ref.watch(cloudSyncProvider);
+          return child!;
+        },
+        child: const KanaruApp(),
+      ),
     ),
   );
 }

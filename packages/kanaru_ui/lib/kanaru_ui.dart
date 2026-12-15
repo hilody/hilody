@@ -44,7 +44,8 @@ export 'src/widgets/k_confirm_check.dart';
 export 'src/widgets/k_cover_mosaic.dart';
 export 'src/widgets/back_swipe/k_back_swipe_host.dart';
 export 'src/widgets/k_detail_page.dart';
-export 'src/widgets/k_detail_title.dart' show KDetailCardName, KDetailTitleHost;
+export 'src/widgets/k_detail_title.dart'
+    show KDetailCardName, KDetailTitle, KDetailTitleHost;
 export 'src/widgets/k_destructive_button.dart';
 export 'src/widgets/k_dialog.dart';
 export 'src/widgets/k_drag_handle.dart';

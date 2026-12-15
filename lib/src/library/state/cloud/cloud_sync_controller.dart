@@ -56,6 +56,7 @@ class _Session {
   final retry = EnrichRetry();
   CancelToken? running;
   bool blocked = false, paused = false;
+  bool pendingFull = false;
   int epoch = 0;
   DateTime? retryAt;
   CloudSyncStatus status = const CloudSyncStatus(SyncPhase.idle);
@@ -253,16 +254,20 @@ class CloudSyncController implements AccountSync {
           _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
           return;
         }
-        final net = network();
+        var net = network();
         if (!net.allowed(allowMetered: allowMetered)) {
-          _set(
-            uid,
-            CloudSyncStatus(
-              SyncPhase.waitingUnmetered,
-              pending: (await _counts(src.id)).pending,
-            ),
-          );
-          return;
+          final pending = (await _counts(src.id)).pending;
+          if (stopped()) return;
+          // Wi-Fi may have arrived before this session was marked waiting.
+          net = network();
+          if (!net.allowed(allowMetered: allowMetered)) {
+            if (full) s.pendingFull = true;
+            _set(
+              uid,
+              CloudSyncStatus(SyncPhase.waitingUnmetered, pending: pending),
+            );
+            return;
+          }
         }
         final provider = factory(
           src.kind,
@@ -281,8 +286,8 @@ class CloudSyncController implements AccountSync {
           await ListingRunner(db, provider as RemoteScanProvider).run(
             uid,
             cancel,
-            full: full || due,
-            keys: keys,
+            full: full || due || s.pendingFull,
+            keys: s.pendingFull ? null : keys,
             progress: (listed, written) {
               _set(
                 uid,
@@ -294,6 +299,7 @@ class CloudSyncController implements AccountSync {
               );
             },
           );
+          if (!stopped()) s.pendingFull = false;
         }
         if (stopped()) return;
         final before = await _counts(src.id);
@@ -353,6 +359,17 @@ class CloudSyncController implements AccountSync {
     });
   }
 
+  void resumeWaiting() {
+    if (_disposed) return;
+    for (final entry in _sessions.entries) {
+      final session = entry.value;
+      if (session.running == null &&
+          session.status.phase == SyncPhase.waitingUnmetered) {
+        unawaited(_start(entry.key, background: true));
+      }
+    }
+  }
+
   Future<void> scheduled() async {
     for (final row in await accounts.watch().first) {
       if (_disposed) return;
@@ -362,7 +379,7 @@ class CloudSyncController implements AccountSync {
     }
   }
 
-  void startSchedule({Duration every = const Duration(minutes: 30)}) {
+  void startSchedule({Duration every = const Duration(minutes: 5)}) {
     _timer?.cancel();
     _timer = Timer.periodic(every, (_) => unawaited(scheduled()));
     unawaited(scheduled());

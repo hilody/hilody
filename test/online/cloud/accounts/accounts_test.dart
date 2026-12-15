@@ -1,0 +1,668 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/database/remote_library_folders.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
+import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:kanaru/src/online/ui/cloud/accounts/account_form_states.dart';
+import 'package:kanaru/src/online/ui/cloud/cloud_routes.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru/src/storage/data/net/host_limiter.dart';
+import 'package:kanaru/src/storage/domain/cloud/cloud_folder.dart';
+import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
+import 'package:kanaru/src/storage/domain/cloud/connection_result.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../database/support/test_db.dart' show addTrack;
+import '../../../library/cloud/fixture.dart';
+import '../../../support/memory_settings_store.dart';
+
+class _Server extends Fixture {
+  SourceErrorKind? failure;
+  Completer<void>? delay;
+  Completer<void>? scan;
+  bool queued = false;
+
+  @override
+  Future<T> exclusive<T>(String uid, Future<T> Function() change) async {
+    if (scan != null) {
+      queued = true;
+      await scan!.future;
+    }
+    return super.exclusive(uid, change);
+  }
+
+  Future<void> _slowRequest() =>
+      // reuse-ok: test-real-sleep: _Server: the shared Stopwatch measures real elapsed time across both requests
+      Future<void>.delayed(const Duration(seconds: 6));
+
+  bool slow = false;
+  bool probed = false;
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) async {
+    probed = true;
+    if (slow) await _slowRequest();
+    return super.probe(folderKey, cancel: cancel);
+  }
+
+  CancelToken? token;
+  @override
+  Future<Result<CloudFolderPage, SourceError>> browseFolders(
+    String? folderId, {
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(CloudFolderPage(folders: []));
+  @override
+  Future<Result<ConnectionResult, SourceError>> connect({
+    required CancelToken cancel,
+  }) async {
+    token = cancel;
+    if (slow) await _slowRequest();
+    await delay?.future;
+    if (failure case final e?) return Err(SourceError(e));
+    return super.connect(cancel: cancel);
+  }
+}
+
+void main() {
+  late _Server f;
+  late GoRouter router;
+  setUp(() {
+    f = _Server();
+    addTearDown(f.db.close);
+  });
+  Future<void> start(
+    WidgetTester t, {
+    String kind = 'subsonic',
+    String? target = 'add',
+    SyncPhase phase = SyncPhase.idle,
+    double scale = 1,
+    double width = 420,
+    bool realServices = false,
+    bool noServices = false,
+    bool metered = false,
+    bool scaffold = true,
+    bool realSongCount = false,
+  }) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = Size(width, 1000);
+    addTearDown(t.view.reset);
+    router = GoRouter(
+      initialLocation: '/online',
+      routes: [
+        GoRoute(
+          path: '/online',
+          builder: (_, _) => const Scaffold(body: Text('home')),
+          routes: cloudRoutes(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        if (realServices || metered)
+          cloudServicesOverride(
+            limiter: HostLimiter(),
+            metered: () => metered,
+            decode: (_, _) => throw UnsupportedError('No tags'),
+            saveCover: (_) => throw UnsupportedError('No covers'),
+          ),
+        if (!realServices && !noServices)
+          cloudAccountRepositoryProvider.overrideWithValue(f.repo),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        if (!realServices)
+          cloudStatusProvider.overrideWith(
+            (ref, uid) => Stream.value(
+              CloudSyncStatus(phase, done: 4, pending: 5, listed: 8),
+            ),
+          ),
+        if (!realSongCount)
+          cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(0)),
+      ],
+    );
+    addTearDown(container.dispose);
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: buildKanaruTheme(brightness: Brightness.light),
+          locale: const Locale('vi'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: scaffold ? Scaffold(body: child) : child!,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    router.push(
+      '/online/cloud/$kind/accounts${target == null ? '' : '/${Uri.encodeComponent(target)}'}',
+    );
+    if (phase == SyncPhase.listing) {
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+    } else {
+      await t.pumpAndSettle();
+    }
+  }
+
+  Finder field(int i) => find.byType(EditableText).at(i);
+  String value(WidgetTester t, int i) =>
+      t.widget<EditableText>(field(i)).controller.text;
+  Future<void> enter(WidgetTester t, int i, String text) async {
+    await t.ensureVisible(field(i));
+    await t.enterText(field(i), text);
+    await t.pump();
+  }
+
+  Future<void> tap(WidgetTester t, String label, {bool settle = true}) async {
+    final item = find.text(label).last;
+    await t.ensureVisible(item);
+    await t.pump();
+    await t.tap(item);
+    if (settle) {
+      await t.pumpAndSettle();
+    } else {
+      await t.pump();
+    }
+  }
+
+  Future<void> fill(WidgetTester t) async {
+    await enter(t, 0, 'music.example.org');
+    await enter(t, 1, 'an');
+    await enter(t, 2, 'password');
+  }
+
+  test('HTTP warning excludes private addresses and loopback', () {
+    for (final host in [
+      '192.168.1.1',
+      '10.0.0.2',
+      '172.30.0.1',
+      '100.64.2.1',
+      '127.0.0.1',
+      'nas.local',
+      '[::1]',
+      'https://music.example.org',
+    ]) {
+      expect(warnHttp(parseServer(host)), false, reason: host);
+    }
+    expect(warnHttp(parseServer('100.128.1.2')), true);
+    expect(parseServer('ftp://example.org'), isNull);
+  });
+  testWidgets(
+    'empty list opens add, invalid address stays inline, credentials select new account',
+    (t) async {
+      await start(t, target: null);
+      expect(find.text('Chưa có tài khoản Subsonic.'), findsOneWidget);
+      await tap(t, 'Thêm tài khoản');
+      expect(
+        t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await fill(t);
+      expect(value(t, 3), 'music.example.org');
+      expect(find.textContaining('Kết nối không mã hoá'), findsOneWidget);
+      await enter(t, 3, 'Nhà');
+      await enter(t, 0, 'bad address');
+      await tap(t, 'Kiểm tra và thêm');
+      expect(find.textContaining('Địa chỉ chưa đúng'), findsOneWidget);
+      expect(f.connects, 0);
+      await enter(t, 0, 'nas.local');
+      expect(value(t, 3), 'Nhà');
+      await tap(t, 'Kiểm tra và thêm');
+      expect(f.selected, isNotNull);
+      expect(find.text('http://nas.local'), findsOneWidget);
+      expect(find.text('Kết nối được'), findsOneWidget);
+    },
+  );
+  for (final (failure, label) in [
+    (SourceErrorKind.authFailed, 'Sai tên đăng nhập hoặc mật khẩu'),
+    (SourceErrorKind.unreachable, 'Không kết nối được music.example.org'),
+    (SourceErrorKind.authUnsupported, 'Server chỉ nhận đăng nhập Digest'),
+    (SourceErrorKind.notThisProtocol, 'Đây không phải thư mục WebDAV'),
+    (SourceErrorKind.protocol, 'Đây không phải server Subsonic'),
+  ]) {
+    testWidgets('connection feedback for ${failure.name}', (t) async {
+      f.failure = failure;
+      await start(
+        t,
+        kind: failure == SourceErrorKind.protocol ? 'subsonic' : 'webdav',
+      );
+      await fill(t);
+      await tap(t, 'Kiểm tra và thêm');
+      expect(find.text(label), findsOneWidget);
+      expect(f.selected, isNull);
+    });
+  }
+  testWidgets('missing accounts show a lookup error', (t) async {
+    await start(t, target: 'missing');
+    expect(find.text('Không tải được mục này.'), findsOneWidget);
+    expect(find.textContaining('Không kết nối được'), findsNothing);
+  });
+
+  testWidgets('failed deletion keeps the account and reports the error', (
+    t,
+  ) async {
+    final uid = await f.add('subsonic');
+    await start(t, target: uid);
+    f.scan = Completer();
+    await tap(t, 'Xoá tài khoản');
+    await t.tap(find.byType(KDestructiveButton));
+    await t.pumpAndSettle();
+    expect(f.queued, isTrue);
+    f.scan!.completeError(StateError('failed write'));
+    await t.pumpAndSettle();
+    expect(find.text('Không thực hiện được thao tác'), findsOneWidget);
+    expect((await f.repo.accounts.live(uid)).source.deletedAt, isNull);
+  });
+
+  testWidgets('repository initialization failure unlocks the form', (t) async {
+    await start(t, noServices: true);
+    await fill(t);
+    await tap(t, 'Kiểm tra và thêm', settle: false);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Đang kiểm tra…'), findsNothing);
+    expect(find.text('Không thực hiện được thao tác'), findsOneWidget);
+    expect(t.widget<TextField>(find.byType(TextField).first).enabled, true);
+  });
+  test('connect and root probe share ten seconds', () async {
+    final uid = await f.add();
+    await f.repo.addLibraryFolder(uid, 'Music/Albums');
+    f.slow = true;
+    final repository = checkingRepository(f.repo, CancelToken());
+    await expectLater(
+      repository.edit(
+        uid,
+        address: 'https://host/dav/Music',
+        username: 'an',
+        password: 'password',
+        displayName: 'NAS',
+        dropFolderKeys: {},
+      ),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.timeout,
+        ),
+      ),
+    );
+    expect(f.probed, isTrue);
+  });
+
+  testWidgets('repository cancellation silently unlocks the form', (t) async {
+    f.failure = SourceErrorKind.cancelled;
+    await start(t);
+    await fill(t);
+    await tap(t, 'Kiểm tra và thêm');
+    expect(find.byType(FormNotice), findsNothing);
+    expect(t.widget<TextField>(find.byType(TextField).first).enabled, true);
+  });
+
+  testWidgets('save queued behind a scan outlives the connection deadline', (
+    t,
+  ) async {
+    final uid = await f.add();
+    await start(t, target: uid, kind: 'webdav');
+    f.scan = Completer();
+    await enter(t, 2, 'updated');
+    await enter(t, 3, 'Renamed');
+    await tap(t, 'Kiểm tra và lưu', settle: false);
+    await t.pump();
+    expect(f.queued, isTrue);
+    await t.pump(const Duration(seconds: 11));
+    expect(find.textContaining('Không kết nối được'), findsNothing);
+    f.scan!.complete();
+    await t.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
+    expect((await f.repo.accounts.live(uid)).source.name, 'Renamed');
+  });
+
+  testWidgets('address and login use Latin keyboards without suggestions', (
+    t,
+  ) async {
+    await start(t);
+    for (final i in [0, 1, 2]) {
+      final input = t.widget<EditableText>(field(i));
+      expect(
+        input.keyboardType,
+        i == 0 ? TextInputType.url : TextInputType.visiblePassword,
+      );
+      expect(input.autocorrect, isFalse);
+      expect(input.enableSuggestions, isFalse);
+    }
+  });
+
+  for (final cancel in [true, false]) {
+    testWidgets(
+      'checking locks fields and ignores late success after ${cancel ? 'cancel' : 'timeout'}',
+      (t) async {
+        f.delay = Completer();
+        await start(t, scaffold: false);
+        await fill(t);
+        await tap(t, 'Kiểm tra và thêm', settle: false);
+        expect(find.text('Đang kiểm tra…'), findsOneWidget);
+        final label = t.element(find.text('Đang kiểm tra…'));
+        final style = t
+            .widget<RichText>(
+              find.descendant(
+                of: find.text('Đang kiểm tra…'),
+                matching: find.byType(RichText),
+              ),
+            )
+            .text
+            .style!;
+        expect(style.fontSize, Theme.of(label).textTheme.bodyMedium!.fontSize);
+        expect(style.decoration, isNot(TextDecoration.underline));
+        expect(
+          t.widget<TextField>(find.byType(TextField).first).enabled,
+          false,
+        );
+        if (cancel) {
+          await tap(t, 'Huỷ');
+        } else {
+          await t.pump(const Duration(seconds: 11));
+          await t.pumpAndSettle();
+          expect(find.textContaining('Không kết nối được'), findsOneWidget);
+        }
+        expect(f.token!.isCancelled, true);
+        f.delay!.complete();
+        await t.pumpAndSettle();
+        expect(f.selected, isNull);
+        expect(t.widget<TextField>(find.byType(TextField).first).enabled, true);
+      },
+    );
+  }
+  testWidgets(
+    'login required edit keeps saved password and has no Subsonic scan',
+    (t) async {
+      final uid = await f.add('subsonic');
+      await start(t, target: uid, phase: SyncPhase.needsLogin);
+      expect(f.touched, uid);
+      expect(find.text('Cần đăng nhập lại'), findsOneWidget);
+      expect(find.textContaining('Nhập mật khẩu mới.'), findsOneWidget);
+      expect(value(t, 2), isEmpty);
+      expect(find.text('Quét lại toàn bộ'), findsNothing);
+      expect(
+        t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await enter(t, 0, 'https://new.host');
+      await tap(t, 'Kiểm tra và lưu');
+      expect(f.restored, containsPair('mode', 'token'));
+      expect(find.text('home'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'different root pushes masked prefill only in route extra and preserves edit',
+    (t) async {
+      final uid = await f.add();
+      await f.repo.addLibraryFolder(uid, 'Albums');
+      await start(t, target: uid, kind: 'webdav');
+      await enter(t, 0, 'https://other/new');
+      await tap(t, 'Kiểm tra và lưu');
+      expect(find.textContaining('Đường này là thư mục khác'), findsOneWidget);
+      await tap(t, 'Thêm thành tài khoản mới');
+      expect(router.state.uri.toString(), '/online/cloud/webdav/accounts/add');
+      expect(value(t, 0), 'https://other/new');
+      expect(value(t, 1), 'u');
+      expect(value(t, 2), 'secret');
+      expect(value(t, 3), 'other');
+      expect(t.widget<EditableText>(field(2)).obscureText, true);
+      await t.tap(find.bySemanticsLabel('Hiện mật khẩu'));
+      await t.pump();
+      expect(t.widget<EditableText>(field(2)).obscureText, false);
+      router.pop();
+      await t.pumpAndSettle();
+      expect(value(t, 0), 'https://other/new');
+      expect(value(t, 2), isEmpty);
+      await enter(t, 0, 'https://host/dav');
+      expect(find.text('Thêm thành tài khoản mới'), findsNothing);
+      expect((await f.repo.accounts.live(uid)).source.root, 'https://host/dav');
+    },
+  );
+  for (final skip in [false, true]) {
+    testWidgets(
+      'adding WebDAV returns to origin after ${skip ? 'skip' : 'choosing root'}',
+      (t) async {
+        await start(t, kind: 'webdav');
+        await fill(t);
+        await tap(t, 'Kiểm tra và thêm');
+        expect(f.selected, isNotNull);
+        expect(find.text('Chọn thư mục nhạc'), findsOneWidget);
+        await tap(t, skip ? 'Bỏ qua' : 'Dùng thư mục này');
+        expect(find.text('home'), findsOneWidget);
+        expect(f.scans, skip ? 0 : 1);
+      },
+    );
+  }
+  for (final action in ['wait', 'back', 'outside']) {
+    testWidgets('metered rescan prompt: $action', (t) async {
+      final uid = await f.add();
+      await start(t, target: uid, kind: 'webdav', metered: true);
+      final container = ProviderScope.containerOf(
+        t.element(field(0)),
+        listen: false,
+      );
+      final sync = container.read(cloudSyncProvider);
+      await sync.trigger(uid);
+      expect(sync.status(uid).phase, SyncPhase.noLibraryFolders);
+      await f.repo.addLibraryFolder(uid, '');
+      await tap(t, 'Quét lại toàn bộ');
+      expect(
+        find.text('Quét lại toàn bộ bằng dữ liệu di động?'),
+        findsOneWidget,
+      );
+      expect(find.text('Quét ngay'), findsOneWidget);
+      if (action == 'wait') {
+        await tap(t, 'Chờ Wi-Fi');
+        expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+      } else {
+        if (action == 'back') {
+          await t.binding.handlePopRoute();
+        } else {
+          await t.tapAt(const Offset(5, 5));
+        }
+        await t.pumpAndSettle();
+        expect(sync.status(uid).phase, SyncPhase.noLibraryFolders);
+      }
+      expect(find.text('Quét ngay'), findsNothing);
+      expect(find.text('Quét lại toàn bộ'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      container.invalidate(cloudSyncProvider);
+      await t.pump();
+    });
+  }
+  testWidgets('a nested root keeps contained folders without asking', (
+    t,
+  ) async {
+    final uid = await f.add();
+    await f.repo.addLibraryFolder(uid, 'Music/Albums');
+    await start(t, target: uid, kind: 'webdav');
+    await enter(t, 0, 'https://host/dav/Music');
+    await tap(t, 'Kiểm tra và lưu');
+    expect(find.text('home'), findsOneWidget);
+    final account = await f.repo.accounts.live(uid);
+    final folders = await liveRemoteLibraryFolders(f.db, account.source.id);
+    expect(folders.single.folderKey, 'Albums');
+  });
+  testWidgets('outside folders require drop confirmation before save', (
+    t,
+  ) async {
+    final uid = await f.add();
+    await f.repo.addLibraryFolder(uid, 'Other/Albums');
+    await start(t, target: uid, kind: 'webdav');
+    await enter(t, 0, 'https://host/dav/FLAC');
+    await tap(t, 'Kiểm tra và lưu');
+    expect(find.textContaining('không chứa “Albums”'), findsOneWidget);
+    expect(find.text('Bỏ 1 thư mục khỏi Thư viện?'), findsOneWidget);
+    expect(
+      find.textContaining('Lịch sử giữ tên bài. Bài đã ♥'),
+      findsOneWidget,
+    );
+    await tap(t, 'Huỷ');
+    expect(f.stops, 1);
+    await tap(t, 'Kiểm tra và lưu');
+    await tap(t, 'Bỏ và lưu');
+    expect(
+      (await f.repo.accounts.live(uid)).source.root,
+      'https://host/dav/FLAC',
+    );
+  });
+  testWidgets(
+    'restoring an invalid Subsonic credential reports login failure to sync',
+    (t) async {
+      final uid = await f.add('subsonic');
+      await start(t, target: uid, realServices: true);
+      final container = ProviderScope.containerOf(
+        t.element(field(0)),
+        listen: false,
+      );
+      final sync = container.read(cloudSyncProvider);
+      sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+      await t.pumpAndSettle();
+      await tap(t, 'Thử lại');
+      expect(sync.status(uid).phase, SyncPhase.needsLogin);
+      expect(find.text('Cần đăng nhập lại'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      container.invalidate(cloudSyncProvider);
+      await t.pump();
+    },
+  );
+  testWidgets(
+    'WebDAV delete counts scanned songs only in this library account',
+    (t) async {
+      final uid = await f.add();
+      f.probes['Music'] = const ScanProbe(caps: caps);
+      f.files['Music'] = const [
+        RemoteEntry(locator: 'Music/a.mp3', name: 'a'),
+        RemoteEntry(locator: 'Music/b.mp3', name: 'b'),
+      ];
+      await f.repo.addLibraryFolder(uid, 'Music');
+      await ListingRunner(f.db, f).run(uid, CancelToken());
+      final other = await f.add('webdav', 'https://other');
+      await addTrack(
+        f.db,
+        (await f.repo.accounts.live(other)).source.id,
+        locator: 'other.mp3',
+      );
+      await start(t, kind: 'webdav', target: uid, realSongCount: true);
+      await tap(t, 'Xoá tài khoản');
+      expect(find.textContaining('2 bài rời thư viện'), findsOneWidget);
+    },
+  );
+
+  testWidgets('delete confirms retained songs and re-add omits password', (
+    t,
+  ) async {
+    final uid = await f.add('subsonic');
+    final source = (await f.repo.accounts.live(uid)).source;
+    for (var i = 0; i < 48; i++) {
+      await addTrack(f.db, source.id, locator: 'song-$i', status: 'remote');
+    }
+    await addTrack(f.db, source.id, locator: 'hidden', status: 'hidden');
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=1 WHERE source_id=?',
+      [source.id],
+    );
+    await addTrack(f.db, source.id, locator: 'unsaved', status: 'remote');
+    await start(t, target: uid, realSongCount: true);
+    await tap(t, 'Xoá tài khoản');
+    expect(find.textContaining('48 bài đã thêm'), findsOneWidget);
+    expect(
+      find.textContaining('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ'),
+      findsOneWidget,
+    );
+    await t.tap(
+      find.descendant(
+        of: find.byType(KDestructiveButton),
+        matching: find.text('Xoá tài khoản'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect((await f.repo.accounts.find(uid))!.source.deletedAt, isNotNull);
+    expect(router.state.uri.path, '/online');
+    await openCloudAccountReAdd(t.element(find.text('home')), uid);
+    await t.pumpAndSettle();
+    expect(value(t, 0), 'https://host/dav');
+    expect(value(t, 1), 'u');
+    expect(value(t, 2), isEmpty);
+  });
+  for (final width in [390.0, 1280.0]) {
+    testWidgets('long Vietnamese account name at 200 percent width $width', (
+      t,
+    ) async {
+      final name = 'Tài khoản âm nhạc của gia đình ' * 4;
+      await f.repo.add('subsonic', 'https://host.example', 'u', 'pass', name);
+      await start(t, target: null, width: width, scale: 2);
+      expect(find.text(name), findsOneWidget);
+      await tap(t, name);
+      expect(value(t, 3), name);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final editing in [true, false]) {
+    testWidgets(
+      'duplicate ${editing ? 'edit' : 'add'} redirects to existing account',
+      (t) async {
+        final original = await f.add('subsonic');
+        final target = editing
+            ? await f.add('subsonic', 'https://other')
+            : 'add';
+        await start(t, target: target);
+        await enter(t, 0, 'https://host/dav');
+        if (!editing) {
+          await enter(t, 1, 'u');
+          await enter(t, 2, 'pass');
+        }
+        await tap(t, editing ? 'Kiểm tra và lưu' : 'Kiểm tra và thêm');
+        expect(router.state.pathParameters['uid'], original);
+        expect(find.textContaining('Tài khoản này đã có'), findsOneWidget);
+        expect(value(t, 2), isEmpty);
+      },
+    );
+  }
+  for (final (phase, text) in [
+    (SyncPhase.listing, 'Đang liệt kê · 8 bài'),
+    (SyncPhase.enriching, 'Đang đọc tag · 4 / 9'),
+    (SyncPhase.enrichPaused, 'Đã dừng đọc tag · 4 / 9'),
+    (SyncPhase.waitingUnmetered, 'Chờ Wi-Fi để đọc tag (5 bài)'),
+    (SyncPhase.rateLimited, 'Server bận, thử lại sau'),
+    (SyncPhase.failed, 'Không kết nối được'),
+  ]) {
+    testWidgets('WebDAV band ${phase.name}', (t) async {
+      final uid = await f.add();
+      await start(t, target: uid, kind: 'webdav', phase: phase);
+      expect(find.text(text), findsOneWidget);
+      if (phase == SyncPhase.enriching) {
+        expect(find.text('Dừng'), findsOneWidget);
+      }
+      if (phase == SyncPhase.enrichPaused) {
+        expect(find.text('Tiếp tục'), findsOneWidget);
+      }
+      if (phase == SyncPhase.failed) {
+        expect(find.text('Thử lại'), findsOneWidget);
+      }
+      expect(find.text('Quét lại toàn bộ'), findsOneWidget);
+    });
+  }
+}
