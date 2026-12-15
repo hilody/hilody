@@ -313,4 +313,50 @@ class CloudAccountRepository {
     }
     return result;
   }
+
+  Future<int> _webdavId(String uid) async {
+    final src = (await accounts.live(uid)).source;
+    if (src.kind != SourceKind.webdav) {
+      throw StateError('Account has no library folders');
+    }
+    return src.id;
+  }
+
+  Stream<List<RemoteLibraryFolder>> libraryFolders(String uid) async* {
+    final id = await _webdavId(uid);
+    yield* (db.select(db.remoteLibraryFolders)
+          ..where((f) => f.sourceId.equals(id) & f.deletedAt.isNull())
+          ..orderBy([(f) => OrderingTerm.asc(f.folderKey)]))
+        .watch();
+  }
+
+  Future<AddFolderResult> addLibraryFolder(String uid, String key) async {
+    final id = await _webdavId(uid);
+    final result = await sync.exclusive(
+      uid,
+      () => addRemoteLibraryFolder(db, id, key, key, _now),
+    );
+    if (result is FolderAdded) sync.requestFull(uid, keys: {key});
+    return result;
+  }
+
+  Future<void> removeLibraryFolder(String uid, String key) async {
+    final id = await _webdavId(uid);
+    await sync.exclusive(
+      uid,
+      () => removeRemoteLibraryFolder(db, id, key, _now),
+    );
+  }
+
+  Future<bool> undoAdd(String uid, FolderReceipt receipt) async {
+    final id = await _webdavId(uid);
+    final restored = await sync.exclusive(
+      uid,
+      () => revertAdd(db, id, receipt, _now),
+    );
+    if (restored && receipt.absorbedChildKeys.isNotEmpty) {
+      sync.requestFull(uid, keys: receipt.absorbedChildKeys.toSet());
+    }
+    return restored;
+  }
 }
