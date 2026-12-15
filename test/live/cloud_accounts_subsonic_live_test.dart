@@ -244,6 +244,11 @@ void main() {
             expect(view.toString().contains(secret), isFalse);
           }
           expect((await f.add(s) as AlreadyAdded).uid, uid);
+          expect(
+            await f.db.select(f.db.sources).get(),
+            hasLength(1),
+            reason: 'a duplicate add must not create a second account',
+          );
           final count = f.http.paths.length;
           expect(
             await f.repo.edit(uid, password: '', displayName: 'Renamed'),
