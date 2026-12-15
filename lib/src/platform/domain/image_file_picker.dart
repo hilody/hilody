@@ -29,7 +29,8 @@ class PickedImage {
 /// Lets the user choose one image from the device.
 abstract interface class ImageFilePicker {
   /// Opens the platform picker; null when the user cancels. No permission is
-  /// requested. Bytes are returned as chosen (no resize, no re-encode).
+  /// requested. Android and Linux preserve the original bytes. iOS re-encodes
+  /// the image with a maximum long edge of 4096 pixels.
   /// [label] names the image filter of a desktop file dialog (localized by
   /// the caller); platforms without such a dialog ignore it.
   Future<PickedImage?> pick({String? label});
