@@ -30,7 +30,7 @@ class _Access extends MapCatalog {
 
   @override
   Future<List<FolderAccess>> openAccess(
-    List<({int id, Uint8List bookmark})> folders,
+    List<({int id, Uint8List bookmark, String root})> folders,
   ) {
     requests.addAll(folders.map((f) => f.id));
     return resolve();
@@ -308,6 +308,28 @@ void main() {
     expect((await mount(a)).root, '/a');
     expect((await mount(a)).bookmark, [1]);
   });
+
+  test(
+    'a scan retries a failed startup grant and saves the new location',
+    () async {
+      final id = await external('/old');
+      catalog.resolve = () async => [FolderAccess(id: id, ok: false)];
+      await prepare();
+      expect((await mount(id)).bookmark, [1]);
+      catalog.resolve = () async => [
+        FolderAccess(
+          id: id,
+          ok: true,
+          path: '/new',
+          bookmark: Uint8List.fromList([2]),
+        ),
+      ];
+      await reopenIosFolders(db, current, catalog);
+      expect(catalog.requests, [id, id]);
+      expect(await live(), [(id, '/new')]);
+      expect((await mount(id)).bookmark, [2]);
+    },
+  );
 
   test('channel failure and timeout preserve a single external root', () async {
     final id = await external('/external');

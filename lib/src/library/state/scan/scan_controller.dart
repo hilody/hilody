@@ -36,6 +36,7 @@ class ScanController
     implements LibraryScanCommands, ScanStartupWork, ScanOrigin {
   ScanController({
     required this.runPass,
+    this.beforePass,
     required this.runCoverMisses,
     required this.isSetupDone,
     required this.collectGarbage,
@@ -71,6 +72,7 @@ class ScanController
 
   /// Runs one pass over the enabled folders (reads its ports when called).
   final ScanPassRunner runPass;
+  final Future<void> Function()? beforePass;
   final CoverMissRunner runCoverMisses;
 
   /// Reads `library.setup_done` from the store at call time.
@@ -204,6 +206,15 @@ class ScanController
           _callerScan = false;
           // The pass that runs now is the resume the count waited for.
           _keptForResume = false;
+          final prepare = beforePass;
+          if (prepare != null) {
+            try {
+              await prepare();
+            } on Object catch (e, st) {
+              _log.warning('scan preparation failed', e, st);
+            }
+            if (_disposed) break;
+          }
           final out = await _guarded(
             () => runPass(_session, _hooks, full: full),
           );

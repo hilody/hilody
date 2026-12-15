@@ -53,12 +53,13 @@ class DocumentsAudioCatalog extends FileTreeAudioCatalog {
 
   @override
   Future<List<FolderAccess>> openAccess(
-    List<({int id, Uint8List bookmark})> folders,
+    List<({int id, Uint8List bookmark, String root})> folders,
   ) async {
     final rows = await _channel.invokeListMethod<Map<Object?, Object?>>(
       'openAccess',
       [
-        for (final f in folders) {'id': f.id, 'bookmark': f.bookmark},
+        for (final f in folders)
+          {'id': f.id, 'bookmark': f.bookmark, 'root': f.root},
       ],
     );
     return [

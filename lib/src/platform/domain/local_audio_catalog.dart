@@ -281,7 +281,7 @@ abstract interface class LocalAudioCatalog {
   Future<String?> pickMusicFolder({String? initialDirectory});
   Uint8List? takeBookmark(String path);
   Future<List<FolderAccess>> openAccess(
-    List<({int id, Uint8List bookmark})> folders,
+    List<({int id, Uint8List bookmark, String root})> folders,
   );
   Future<void> adoptAccess(int id, String path);
   Future<void> closeAccess(int id);
@@ -301,7 +301,7 @@ class FolderAccess {
   final bool ok;
   final String? path;
 
-  /// Replacement for a stale bookmark.
+  /// Replacement when a bookmark is stale or its folder moved.
   final Uint8List? bookmark;
 }
 
@@ -312,7 +312,7 @@ mixin NoFolderAccess {
       pickFolder(initialDirectory: initialDirectory);
   Uint8List? takeBookmark(String path) => null;
   Future<List<FolderAccess>> openAccess(
-    List<({int id, Uint8List bookmark})> folders,
+    List<({int id, Uint8List bookmark, String root})> folders,
   ) async => const [];
   Future<void> adoptAccess(int id, String path) async {}
   Future<void> closeAccess(int id) async {}

@@ -59,10 +59,19 @@ Future<void> prepareIosFolders(
   } on Object catch (e, st) {
     _log.warning('could not update Documents', e, st);
   }
+  await reopenIosFolders(db, documents, catalog);
+}
+
+/// Retry unavailable providers before each scan, outside the restore transaction.
+Future<void> reopenIosFolders(
+  AppDatabase db,
+  String documents,
+  LocalAudioCatalog catalog,
+) async {
   try {
     final rows = await db
         .customSelect(
-          'SELECT m.source_id, m.bookmark FROM source_mounts m JOIN sources s ON s.id = m.source_id '
+          'SELECT m.source_id, m.root, m.bookmark FROM source_mounts m JOIN sources s ON s.id = m.source_id '
           "WHERE s.kind = '${SourceKind.local}' AND s.deleted_at IS NULL AND m.enabled = 1 "
           'AND m.root IS NOT NULL AND m.bookmark IS NOT NULL',
         )
@@ -73,6 +82,7 @@ Future<void> prepareIosFolders(
           for (final row in rows)
             (
               id: row.read<int>('source_id'),
+              root: row.read<String>('root'),
               bookmark: row.read<Uint8List>('bookmark'),
             ),
         ])

@@ -32,6 +32,8 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   // A close or a fresh pick invalidates earlier in-flight resolutions for the id.
   private var pending: [String: URL] = [:]
   private var open: [Int: URL] = [:]
+  // A renewal may arrive after the batch reply. Deliver it with the next path.
+  private var renewals: [Int: Data] = [:]
   private var generation: [Int: Int] = [:]
   private var handles: [(key: String, url: URL)] = []
 
@@ -69,11 +71,13 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
         let url = pending.removeValue(forKey: path)
       else { return result(failure("not_found")) }
       generation[id, default: 0] += 1
+      renewals[id] = nil
       open.updateValue(url, forKey: id)?.stopAccessingSecurityScopedResource()
       result(nil)
     case "closeAccess":
       guard let id = args["id"] as? Int else { return result(failure("io")) }
       generation[id, default: 0] += 1
+      renewals[id] = nil
       open.removeValue(forKey: id)?.stopAccessingSecurityScopedResource()
       result(nil)
     case "read":
@@ -140,37 +144,85 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
     }
   }
 
-  private func openAccess(_ rows: [[String: Any]], _ result: @escaping FlutterResult) {
-    let requests = rows.compactMap { row -> (Int, Data, Int)? in
-      guard let id = row["id"] as? Int, let bytes = row["bookmark"] as? FlutterStandardTypedData
-      else { return nil }
-      generation[id, default: 0] += 1
-      return (id, bytes.data, generation[id, default: 0])
-    }
-    DispatchQueue.global(qos: .userInitiated).async {
-      let opened = requests.map { request in
-        let (id, data, version) = request
-        return (id, version, Self.resolveBookmark(data))
-      }
-      DispatchQueue.main.async {
-        let response = opened.map { entry -> [String: Any] in
-          let (id, version, folder) = entry
-          guard let folder = folder else { return ["id": id, "ok": false] }
-          guard self.generation[id] == version else {
-            folder.url.stopAccessingSecurityScopedResource()
-            return ["id": id, "ok": false]
-          }
-          self.open.updateValue(folder.url, forKey: id)?.stopAccessingSecurityScopedResource()
-          var row: [String: Any] = ["id": id, "ok": true, "path": folder.path]
-          if let bytes = folder.bookmark { row["bookmark"] = FlutterStandardTypedData(bytes: bytes) }
-          return row
-        }
-        result(response)
-      }
+  // Only read and written on the main queue.
+  private final class AccessRow {
+    let id: Int
+    let version: Int
+    var path: String?
+
+    init(id: Int, version: Int) {
+      self.id = id
+      self.version = version
     }
   }
 
-  private static func resolveBookmark(_ data: Data) -> (url: URL, path: String, bookmark: Data?)? {
+  private func openAccess(_ rows: [[String: Any]], _ result: @escaping FlutterResult) {
+    // All batch state and scope ownership stay on the main queue. Return ready
+    // rows before Dart's five-second deadline, but keep late grants for retries.
+    let group = DispatchGroup()
+    var response: [AccessRow] = []
+    for row in rows {
+      guard let id = row["id"] as? Int, let root = row["root"] as? String,
+        let bytes = row["bookmark"] as? FlutterStandardTypedData
+      else { continue }
+      let output = AccessRow(id: id, version: generation[id, default: 0])
+      response.append(output)
+      let current = open[id]
+      let data = bytes.data
+      group.enter()
+      DispatchQueue.global(qos: .userInitiated).async {
+        if let url = current {
+          let path = resolvedPath(url)
+          DispatchQueue.main.async {
+            defer { group.leave() }
+            if let path = path, !path.split(separator: "/").contains(".Trash") {
+              output.path = path
+            }
+          }
+          return
+        }
+        let folder = Self.resolveBookmark(data, root: root)
+        DispatchQueue.main.async {
+          defer { group.leave() }
+          guard let folder = folder else { return }
+          guard self.generation[id, default: 0] == output.version else {
+            folder.url.stopAccessingSecurityScopedResource()
+            return
+          }
+          // Overlapping retries may finish in either order.
+          if let existing = self.open[id] {
+            folder.url.stopAccessingSecurityScopedResource()
+            guard existing == folder.url else { return }
+          } else {
+            self.open[id] = folder.url
+            self.renewals[id] = folder.bookmark
+          }
+          output.path = folder.path
+        }
+      }
+    }
+    var reply: FlutterResult? = result
+    let finish = {
+      guard let send = reply else { return }
+      reply = nil
+      send(response.map { row -> [String: Any] in
+        guard self.generation[row.id, default: 0] == row.version, let path = row.path else {
+          return ["id": row.id, "ok": false]
+        }
+        var entry: [String: Any] = ["id": row.id, "ok": true, "path": path]
+        if let bytes = self.renewals.removeValue(forKey: row.id) {
+          entry["bookmark"] = FlutterStandardTypedData(bytes: bytes)
+        }
+        return entry
+      })
+    }
+    group.notify(queue: .main, execute: finish)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: finish)
+  }
+
+  private static func resolveBookmark(
+    _ data: Data, root: String
+  ) -> (url: URL, path: String, bookmark: Data?)? {
     do {
       var stale = false
       let url = try URL(
@@ -185,8 +237,17 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
         logger.error("folder path unavailable")
         return nil
       }
+      var directory: ObjCBool = false
+      let manager = FileManager.default
+      guard manager.fileExists(atPath: path, isDirectory: &directory), directory.boolValue,
+        manager.isReadableFile(atPath: path)
+      else {
+        url.stopAccessingSecurityScopedResource()
+        logger.error("folder is unreadable or not a directory")
+        return nil
+      }
       var renewed: Data?
-      if stale {
+      if stale || (path != root && path != "/private" + root && root != "/private" + path) {
         do { renewed = try url.bookmarkData() }
         catch { logger.error("bookmark renewal failed: \((error as NSError).code, privacy: .public)") }
       }

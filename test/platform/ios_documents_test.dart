@@ -59,8 +59,14 @@ void main() {
       final bytes = catalog.takeBookmark('/music')!;
       expect(bytes, [1]);
       expect(catalog.takeBookmark('/music'), isNull);
-      final access = (await catalog.openAccess([(id: 7, bookmark: bytes)]))
-          .single;
+      final access = (await catalog.openAccess([
+        (id: 7, bookmark: bytes, root: '/music'),
+        (id: 8, bookmark: bytes, root: '/other'),
+      ])).single;
+      expect(calls.last.arguments, [
+        {'id': 7, 'bookmark': bytes, 'root': '/music'},
+        {'id': 8, 'bookmark': bytes, 'root': '/other'},
+      ]);
       expect(access.bookmark, [2]);
       expect(access.path, '/new');
       await catalog.adoptAccess(7, '/music');
