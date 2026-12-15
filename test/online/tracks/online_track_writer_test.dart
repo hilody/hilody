@@ -378,6 +378,55 @@ void main() {
       expect(r['album_artist_key'], 'ed sheeran');
     });
 
+    test(
+      'a library track keeps the latest album across sparse cards',
+      () async {
+        await installStreaming(rows);
+        final sparse = track('a1', artist: 'Ed Sheeran');
+        await writer.addToLibrary(id, [sparse]);
+        final initial = await db.select(db.tracks).getSingle();
+        expect(initial.album, isNull);
+        expect(initial.albumSearch, isNull);
+        expect(initial.albumTitleKey, isNull);
+        expect(initial.albumArtistKey, isNull);
+        expect(await albumSummaries(db), isEmpty);
+
+        Future<void> expectAlbum(
+          String title,
+          String search,
+          String key,
+        ) async {
+          final row = await trackRow(initial.id);
+          expect(row['in_library'], 1);
+          expect(row['album'], title);
+          expect(row['album_search'], search);
+          expect(row['album_title_key'], key);
+          expect(row['album_artist_key'], 'ed sheeran');
+          final owner = await db.select(db.trackAlbumArtists).getSingle();
+          expect(owner.artistName, 'Ed Sheeran');
+          final summary = (await albumSummaries(
+            db,
+            ownedBy: 'ed sheeran',
+          )).single;
+          expect(summary.title, title);
+          expect(summary.trackCount, 1);
+        }
+
+        await writer.upsertCards(id, [
+          track('a1', album: const CardRef(name: 'Café Live')),
+        ]);
+        await expectAlbum('Café Live', 'cafe live', 'café live');
+
+        await writer.upsertCards(id, [sparse]);
+        await expectAlbum('Café Live', 'cafe live', 'café live');
+
+        await writer.upsertCards(id, [
+          track('a1', album: const CardRef(name: 'Divide')),
+        ]);
+        await expectAlbum('Divide', 'divide', 'divide');
+      },
+    );
+
     test('caps and bad cards write nothing', () async {
       await installStreaming(rows);
       final before = await counts(db);
