@@ -1,0 +1,61 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "searchResult3": {
+      "song": [
+        {
+          "id": "3X0gdmC6oE4uYO0kivIkdZ",
+          "parent": "4OKniy9NV6vmnD0Kzb2FAu",
+          "isDir": false,
+          "title": "Song 1-1-1",
+          "album": "Starboy 1",
+          "artist": "The Weeknd",
+          "track": 1,
+          "year": 2017,
+          "size": 2484,
+          "contentType": "audio/mpeg",
+          "suffix": "mp3",
+          "duration": 1,
+          "bitRate": 17,
+          "path": "The Weeknd/Starboy 1/01 - Song 1-1-1.mp3",
+          "created": "2026-12-11T22:16:59.484546911+07:00",
+          "albumId": "4OKniy9NV6vmnD0Kzb2FAu",
+          "artistId": "2snkbLOjkOUEcn0YbgiAdF",
+          "type": "music",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "song 1-1-1",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 22050,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "2snkbLOjkOUEcn0YbgiAdF",
+              "name": "The Weeknd"
+            }
+          ],
+          "displayArtist": "The Weeknd",
+          "albumArtists": [
+            {
+              "id": "2snkbLOjkOUEcn0YbgiAdF",
+              "name": "The Weeknd"
+            }
+          ],
+          "displayAlbumArtist": "The Weeknd",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      ]
+    }
+  }
+}
