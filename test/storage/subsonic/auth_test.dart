@@ -120,4 +120,18 @@ void main() {
       },
     );
   }
+  test("classic server without extension endpoint keeps GET", () async {
+    await s.start((r) {
+      if (r.uri.path.endsWith("Extensions.view")) {
+        r.response.statusCode = 404;
+      } else {
+        respond(r);
+      }
+    });
+    await s.client.connect(cancel);
+    await s.client.api("getAlbum", cancel: cancel);
+    expect(s.requests.last.method, "GET");
+    expect(s.client.openSubsonic, false);
+    expect(s.client.songLyrics, false);
+  });
 }

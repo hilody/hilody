@@ -73,10 +73,9 @@ final class SubsonicSongRefresh {
   Future<void> refresh(int trackId, {CancelToken? cancel}) =>
       _pending.putIfAbsent(
         trackId,
-        () => _refresh(
-          trackId,
-          cancel ?? CancelToken(),
-        ).whenComplete(() { _pending.remove(trackId); }),
+        () => _refresh(trackId, cancel ?? CancelToken()).whenComplete(() {
+          _pending.remove(trackId);
+        }),
       );
 
   Future<_Target?> _target(int id) async {
@@ -137,7 +136,8 @@ final class SubsonicSongRefresh {
       return;
     }
     if (!current() || song.revision == old.revision && old.error == null) {
-      return; }
+      return;
+    }
     final changed = old.coverRef != song.coverRef;
     final written = await db.transaction(() async {
       if (await _target(id) != old || !current()) return false;

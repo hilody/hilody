@@ -28,6 +28,12 @@ void main() {
       );
       final album = SubsonicSong.fromJson(fixture(server, 'getAlbum'));
       expect(album.revision, isNotNull);
+      expect(
+        song.revision,
+        server == 'gonic'
+            ? '7b5c9e194c2139f135f20f82c8c1f3ff14368e41'
+            : '97bd149bc696776d0e2356cd67e8b0ce8dce4262',
+      );
       expect(song.revision, album.revision);
       expect(
         song.locator,

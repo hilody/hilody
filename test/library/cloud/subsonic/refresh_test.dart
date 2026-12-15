@@ -239,4 +239,16 @@ void main() {
     );
     expect(server.requests, isEmpty);
   });
+  test("concurrent artwork imports share one download per account", () async {
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(trackId: Value(id), coverSrc: const Value("album")),
+    );
+    await Future.wait([
+      for (var i = 0; i < 2; i++)
+        refresh.covers.load(source, "album", client!, CancelToken()),
+    ]);
+    expect(server.requests, hasLength(1));
+    expect((await track(id)).coverKey, "new-key");
+  });
 }

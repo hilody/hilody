@@ -29,12 +29,9 @@ final class SubsonicCoverImport {
     final key = (sourceId, ref);
     return _pending.putIfAbsent(
       key,
-      () => _load(
-        sourceId,
-        ref,
-        client,
-        cancel,
-      ).whenComplete(() { _pending.remove(key); }),
+      () => _load(sourceId, ref, client, cancel).whenComplete(() {
+        _pending.remove(key);
+      }),
     );
   }
 
