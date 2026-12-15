@@ -15,9 +15,10 @@ import 'cloud_credentials.dart';
 typedef CloudFactory = StorageProvider Function(
   String kind,
   SourceAddress address,
-  String username,
-  String password,
-);
+  String username, {
+  String? password,
+  Map<String, Object?>? storedAuth,
+});
 
 abstract interface class AccountEvents {
   Future<void> select(String kind, String uid);
@@ -76,20 +77,27 @@ class CloudAccountRepository {
   final CloudAccountsQuery accounts;
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
-  Future<StorageProvider> _connect(
+  Future<({StorageProvider provider, Map<String, Object?> auth})> _connect(
     String kind,
     SourceAddress address,
-    String user,
-    String password,
-  ) async {
+    String user, {
+    String? password,
+    Map<String, Object?>? storedAuth,
+  }) async {
     if (kind != SourceKind.webdav && kind != SourceKind.subsonic) {
       throw ArgumentError('Unsupported account');
     }
-    final provider = factory(kind, address, user, password);
-    if (await provider.connect(cancel: CancelToken()) case Err(:final error)) {
-      throw error;
-    }
-    return provider;
+    final provider = factory(
+      kind,
+      address,
+      user,
+      password: password,
+      storedAuth: storedAuth,
+    );
+    return switch (await provider.connect(cancel: CancelToken())) {
+      Err(:final error) => throw error,
+      Ok(:final value) => (provider: provider, auth: value.auth),
+    };
   }
 
   Future<AccountResult> add(
@@ -100,7 +108,7 @@ class CloudAccountRepository {
     String displayName,
   ) async {
     final url = normalizeCloudAddress(address);
-    await _connect(kind, url, username, password);
+    final connection = await _connect(kind, url, username, password: password);
     final root = url.toString();
     final result = await db.transaction<AccountResult>(() async {
       final identity = await remoteSourceIdentity(db, kind, username, root);
@@ -115,7 +123,7 @@ class CloudAccountRepository {
           now,
           name: displayName,
           account: username,
-          configJson: cloudConfig(old.configJson, password),
+          configJson: cloudConfig(old.configJson, connection.auth),
           credentialRef: null,
         );
       } else {
@@ -128,7 +136,7 @@ class CloudAccountRepository {
                 name: displayName,
                 account: Value(username),
                 root: Value(root),
-                configJson: Value(cloudConfig('{}', password)),
+                configJson: Value(cloudConfig('{}', connection.auth)),
                 addedAt: now,
                 updatedAt: now,
               ),
@@ -184,7 +192,7 @@ class CloudAccountRepository {
       }),
     );
     await events.prune(
-      (await accounts.watch().first).map((a) => a.source.uid).toSet(),
+      (await accounts.watch().first).map((a) => a.uid).toSet(),
     );
   }
 
@@ -224,8 +232,13 @@ class CloudAccountRepository {
       await events.touch(uid);
       return Edited();
     }
-    final secret = keep ? cloudPassword(src.configJson) : password;
-    final provider = await _connect(src.kind, url, user, secret);
+    final (:provider, :auth) = await _connect(
+      src.kind,
+      url,
+      user,
+      password: keep ? null : password,
+      storedAuth: keep ? cloudAuth(src.configJson) : null,
+    );
     Future<DuplicateOf?> duplicate() async {
       final match = await remoteSourceIdentity(db, src.kind, user, root);
       if (match.sourceId != null &&
@@ -257,7 +270,9 @@ class CloudAccountRepository {
         try {
           outside = outsideKeys(old, root, keys);
         } on ArgumentError {
-          return DifferentRoot(AccountPrefill(src.kind, root, user, secret));
+          return DifferentRoot(
+            AccountPrefill(src.kind, root, user, webDavPrefillPassword(auth)),
+          );
         }
         if (!(dropFolderKeys ?? const <String>{}).containsAll(outside)) {
           return NeedsFolderDecision(outside);
@@ -288,7 +303,7 @@ class CloudAccountRepository {
             root: Value(root),
             account: Value(user),
             name: Value(displayName ?? src.name),
-            configJson: Value(cloudConfig(src.configJson, secret)),
+            configJson: Value(cloudConfig(src.configJson, auth)),
             updatedAt: Value(now),
           ),
         );

@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/library/data/cloud/cloud_account_repository.dart';
@@ -56,8 +59,10 @@ void main() {
     reader = (t, _) async => TagRead(path: t.locator);
     sync = CloudSyncController(
       f.db,
-      (kind, address, user, secret) {
+      (kind, address, user, {password, storedAuth}) {
         created++;
+        expect(password, isNull);
+        expect(storedAuth, {'password': 'secret'});
         return f;
       },
       (p) {
@@ -77,6 +82,64 @@ void main() {
     addTearDown(sync.dispose);
   }
 
+  test(
+    'rebuilding services preserves the account controller and queue',
+    () async {
+      final fixture = Fixture();
+      addTearDown(fixture.db.close);
+      CloudServices services() => (
+        factory: fixture.repo.factory,
+        decode: (locator, _) async => TagRead(path: locator),
+        saveCover: (_) async => 'key',
+        metered: () => false,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(fixture.db),
+          cloudServicesProvider.overrideWithValue(services()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final first = container.read(cloudSyncProvider);
+      first.reportAuthFailed('account');
+      container.updateOverrides([
+        appDatabaseProvider.overrideWithValue(fixture.db),
+        cloudServicesProvider.overrideWithValue(services()),
+      ]);
+      expect(container.read(cloudSyncProvider), same(first));
+      expect(
+        container.read(cloudSyncProvider).status('account').phase,
+        SyncPhase.needsLogin,
+      );
+      await pumpEventQueue();
+    },
+  );
+  test('scheduled errors leave other accounts running', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    final bad = await f.add('webdav', 'https://bad');
+    await f.repo.addLibraryFolder(bad, '');
+    await f.db.customStatement(
+      "UPDATE sources SET root='invalid' WHERE uid=?",
+      [bad],
+    );
+    await sync.scheduled();
+    expect(sync.status(bad).phase, SyncPhase.failed);
+    expect(sync.status(uid).count, 8);
+  });
+  test('manual exceptions publish failure before rethrowing', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    reader = (_, _) async => throw Exception('decoder');
+    await expectLater(sync.trigger(uid), throwsException);
+    expect(sync.status(uid).phase, SyncPhase.failed);
+  });
+  test('removed accounts lose their blocked session', () async {
+    await setup(Fixture());
+    sync.reportAuthFailed(uid);
+    await repo.remove(uid);
+    expect(sync.status(uid).phase, SyncPhase.idle);
+  });
   test('Subsonic never constructs a runner', () async {
     await setup(Fixture(), kind: 'subsonic');
     await sync.scheduled();
@@ -86,6 +149,39 @@ void main() {
     expect(created, 0);
     expect(made, 0);
     expect(sync.status(uid).count, isNull);
+  });
+  test(
+    'file denial never blocks the account and retries follow new tracks',
+    () async {
+      await setup(Fixture());
+      await f.repo.addLibraryFolder(uid, '');
+      final calls = <String>[];
+      reader = (t, _) async {
+        calls.add(t.locator);
+        if (t.locator == 'song0') throw SourceError.fromStatus(403);
+        return TagRead(path: t.locator);
+      };
+      await sync.trigger(uid);
+      expect(sync.status(uid).phase, SyncPhase.idle);
+      expect(calls, hasLength(8));
+      calls.clear();
+      f.files['']!.add(const RemoteEntry(locator: 'new', name: 'new'));
+      await sync.trigger(uid);
+      expect(calls, ['new', 'song0']);
+    },
+  );
+  test('listing authentication failure blocks retries until cleared', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    f.probeError = SourceError.fromStatus(401);
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+    f.probeError = null;
+    await sync.scheduled();
+    expect(created, 1);
+    sync.clearAuthFailed(uid);
+    await sync.trigger(uid);
+    expect(read, 8);
   });
   test('four workers stop at first 401 and remain blocked across scheduled and manual work', () async {
     await setup(Fixture());
@@ -97,7 +193,8 @@ void main() {
       if (t.locator == 'song0') {
         await started.future;
         denied++;
-        throw SourceError.fromStatus(401);
+        sync.reportError(uid, SourceError.fromStatus(401));
+        return TagRead(path: t.locator);
       }
       final stopped = Completer<void>();
       c.listen(stopped.complete);
@@ -127,8 +224,11 @@ void main() {
       await f.repo.addLibraryFolder(uid, '');
       final scan = sync.trigger(uid);
       await slow.entered.future;
-      final removed = repo.removeLibraryFolder(uid, '');
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      var removedDone = false;
+      final removed = repo.removeLibraryFolder(uid, '')
+        ..then((_) => removedDone = true);
+      await pumpEventQueue();
+      expect(removedDone, isFalse);
       expect(await repo.libraryFolders(uid).first, hasLength(1));
       slow.released.complete();
       await Future.wait([scan, removed]);

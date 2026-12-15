@@ -4,6 +4,16 @@ import '../../../database/database.dart';
 
 typedef CloudAccount = ({Source source, SourceMount mount});
 
+typedef CloudAccountView = ({
+  String uid,
+  String kind,
+  String name,
+  String? account,
+  String? root,
+  int addedAt,
+  int? lastScanAt,
+});
+
 class CloudAccountsQuery {
   CloudAccountsQuery(this.db);
   final AppDatabase db;
@@ -34,13 +44,24 @@ class CloudAccountsQuery {
     return row;
   }
 
-  Stream<List<CloudAccount>> watch() =>
+  Stream<List<CloudAccountView>> watch() =>
       (_query()
             ..where(db.sources.deletedAt.isNull())
             ..orderBy([
               OrderingTerm.desc(db.sources.addedAt),
               OrderingTerm.desc(db.sources.id),
             ]))
-          .map(_read)
+          .map((row) {
+            final (:source, :mount) = _read(row);
+            return (
+              uid: source.uid,
+              kind: source.kind,
+              name: source.name,
+              account: source.account,
+              root: source.root,
+              addedAt: source.addedAt,
+              lastScanAt: mount.lastScanAt,
+            );
+          })
           .watch();
 }

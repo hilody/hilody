@@ -24,14 +24,26 @@ class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
   final db = AppDatabase(NativeDatabase.memory());
   late final repo = CloudAccountRepository(
     db,
-    (kind, address, user, password) {
-      secrets.add(password);
+    (kind, address, user, {password, storedAuth}) {
+      if ((password == null) == (storedAuth == null)) throw ArgumentError();
+      restored = storedAuth;
+      auth =
+          storedAuth ??
+          (kind == 'subsonic'
+              ? {
+                  'mode': 'token',
+                  't': password == 'fresh' ? 'new-token' : 'token-value',
+                  's': 'salt',
+                }
+              : {'password': password});
       return this;
     },
     this,
     this,
   );
-  final secrets = <String>[];
+  late Map<String, Object?> auth;
+  Map<String, Object?>? restored;
+  SourceError? probeError;
   int connects = 0, stops = 0, scans = 0, checks = 0;
   String? selected, touched;
   Set<String>? remaining;
@@ -40,7 +52,7 @@ class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
     required CancelToken cancel,
   }) async {
     connects++;
-    return Ok(const ConnectionResult());
+    return Ok(ConnectionResult(auth: auth));
   }
 
   @override
@@ -49,6 +61,7 @@ class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
     required CancelToken cancel,
   }) {
     checks++;
+    if (probeError case final error?) return Future.value(Err(error));
     return super.probe(folderKey, cancel: cancel);
   }
 

@@ -13,6 +13,55 @@ void main() {
     f = Fixture();
     addTearDown(f.db.close);
   });
+  test('live account views omit credentials', () async {
+    final uid = await f.add();
+    final view = (await f.repo.accounts.watch().first).single;
+    expect(view.toString(), contains(uid));
+    expect(view.toString(), isNot(contains('secret')));
+    expect(view.toString(), isNot(contains('auth')));
+  });
+  test(
+    'Subsonic stores token auth and restores it on empty password edit',
+    () async {
+      final uid = await f.add('subsonic');
+      const expected = {'mode': 'token', 't': 'token-value', 's': 'salt'};
+      Future<void> check() async {
+        final json = (await f.repo.accounts.live(uid)).source.configJson;
+        expect(json, isNot(contains('secret')));
+        expect(cloudAuth(json), expected);
+      }
+
+      await check();
+      await f.repo.edit(uid, address: 'https://other', password: '');
+      expect(f.restored, expected);
+      await check();
+    },
+  );
+  test(
+    'WebDAV persists the connected password and replaces it on edit',
+    () async {
+      final uid = await f.add();
+      Future<Map<String, Object?>> auth() async =>
+          cloudAuth((await f.repo.accounts.live(uid)).source.configJson);
+      expect(await auth(), {'password': 'secret'});
+      await f.repo.edit(uid, password: 'changed');
+      expect(await auth(), {'password': 'changed'});
+      expect(f.restored, isNull);
+    },
+  );
+  test('a probe failure aborts the root edit before any writes', () async {
+    final uid = await f.add();
+    final before = await f.repo.accounts.live(uid);
+    await addRemoteLibraryFolder(f.db, before.source.id, 'music', 'music', 1);
+    f.probeError = SourceError.fromStatus(500);
+    await expectLater(
+      f.repo.edit(uid, address: 'https://other', password: 'changed'),
+      throwsA(same(f.probeError)),
+    );
+    expect(await f.repo.accounts.live(uid), before);
+    expect(f.stops, 0);
+    expect(f.scans, 0);
+  });
   test('Subsonic lifecycle only connects and keeps identity', () async {
     final uid = await f.add('subsonic');
     expect(f.selected, uid);
@@ -36,7 +85,7 @@ void main() {
       username: 'other',
       password: '',
     );
-    expect(f.secrets.last, 'secret');
+    expect(f.restored, {'mode': 'token', 't': 'token-value', 's': 'salt'});
     expect(f.touched, uid);
     await f.repo.remove(uid);
     expect(f.remaining, isEmpty);
@@ -59,7 +108,11 @@ void main() {
     );
     final revived = await f.repo.accounts.live(uid);
     expect(revived.mount.enabled, isTrue);
-    expect(cloudPassword(revived.source.configJson), 'fresh');
+    expect(cloudAuth(revived.source.configJson), {
+      'mode': 'token',
+      't': 'new-token',
+      's': 'salt',
+    });
     expect(f.connects, 4);
     expect(f.scans, 0);
     expect(f.checks, 0);
@@ -155,12 +208,13 @@ void main() {
     },
   );
   test('credential decoding fails closed and options omit credentials', () {
-    expect(cloudOptions(cloudConfig('{"path_style":"a"}', 'secret')), {
-      'path_style': 'a',
-    });
-    for (final json in ['{', '{}', '{"auth":{"password":4}}']) {
+    expect(
+      cloudOptions(cloudConfig('{"path_style":"a"}', {'password': 'secret'})),
+      {'path_style': 'a'},
+    );
+    for (final json in ['{', '{}', '{"auth":4}', '{"auth":{}}']) {
       expect(
-        () => cloudPassword(json),
+        () => cloudAuth(json),
         throwsA(
           isA<SourceError>().having(
             (e) => e.kind,

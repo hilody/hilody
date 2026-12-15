@@ -17,11 +17,17 @@ import 'fixture.dart';
 
 class Covers extends Fixture {
   int requests = 0;
+  final errors = <String, SourceError>{};
+  final fetched = <String>[];
   @override
   Future<Result<Uint8List?, SourceError>> fetchCover(
     String locator, {
     required CancelToken cancel,
-  }) async => Ok(Uint8List.fromList([++requests]));
+  }) async {
+    fetched.add(locator);
+    if (errors[locator] case final error?) return Err(error);
+    return Ok(Uint8List.fromList([++requests]));
+  }
 }
 
 void main() {
@@ -37,6 +43,55 @@ void main() {
     f.files[''] = [const RemoteEntry(locator: 'song.mp3', name: 'song')];
     await ListingRunner(f.db, f).run(uid, CancelToken());
   });
+  for (final cover in [false, true]) {
+    test(
+      '${cover ? "cover" : "tag"} errors skip files and leave retries behind new work',
+      () async {
+        final errors = {
+          'song.mp3': SourceError.fromStatus(403),
+          'gone': SourceError.fromStatus(404),
+          'bad': SourceError.fromStatus(500),
+        };
+        if (cover) f.errors.addAll(errors);
+        f.files['']!.addAll([
+          for (final name in ['gone', 'bad', 'good'])
+            RemoteEntry(locator: name, name: name),
+        ]);
+        await ListingRunner(f.db, f).run(uid, CancelToken());
+        final reads = <String>[];
+        final runner = EnrichRunner(f.db, (track, _) async {
+          reads.add(track.locator);
+          if (!cover && errors.containsKey(track.locator)) {
+            throw errors[track.locator]!;
+          }
+          return TagRead(path: track.locator);
+        }, covers: cover ? CloudCoverRedo(f.db, f, (_) async => 'key') : null);
+        expect(await runner.run(uid, CancelToken(), workers: 1), 1);
+        for (final track in await f.db.select(f.db.tracks).get()) {
+          expect(
+            cover ? track.coverScanVersion : track.tagsVersion,
+            track.locator == 'good' ? greaterThan(0) : equals(0),
+          );
+        }
+        f.files['']!.add(const RemoteEntry(locator: 'new', name: 'new'));
+        await ListingRunner(f.db, f).run(uid, CancelToken());
+        final calls = cover ? f.fetched : reads;
+        calls.clear();
+        await runner.run(uid, CancelToken(), workers: 1);
+        expect(calls.first, 'new');
+        expect(calls.skip(1), unorderedEquals(errors.keys));
+      },
+    );
+  }
+  for (final kind in [SourceErrorKind.cancelled, SourceErrorKind.rateLimited]) {
+    test('a file request stops the pass on $kind', () async {
+      final error = SourceError(kind);
+      final runner = EnrichRunner(f.db, (_, _) async => throw error);
+      final cancel = CancelToken();
+      await expectLater(runner.run(uid, cancel), throwsA(same(error)));
+      expect(cancel.isCancelled, isTrue);
+    });
+  }
   test('revision changed during read discards obsolete tags', () async {
     final runner = EnrichRunner(f.db, (track, _) async {
       await f.db.customStatement("UPDATE tracks SET revision='new'");

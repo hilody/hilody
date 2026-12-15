@@ -21,26 +21,34 @@ typedef CloudServices = ({
   bool Function() metered,
 });
 
-final cloudAccountsProvider = StreamProvider<List<CloudAccount>>(
+final cloudServicesProvider = Provider<CloudServices>(
+  (_) => throw UnimplementedError('Override at the app root'),
+);
+
+final cloudAccountsProvider = StreamProvider<List<CloudAccountView>>(
   (ref) => CloudAccountsQuery(ref.watch(appDatabaseProvider)).watch(),
 );
 
-final cloudSyncProvider = Provider.family<CloudSyncController, CloudServices>((
-  ref,
-  services,
-) {
+final cloudSyncProvider = Provider<CloudSyncController>((ref) {
+  CloudServices services() => ref.read(cloudServicesProvider);
   final db = ref.watch(appDatabaseProvider);
   final duplicates = ref.watch(duplicateHidingProvider);
   final controller = CloudSyncController(
     db,
-    services.factory,
+    (kind, address, user, {password, storedAuth}) => services().factory(
+      kind,
+      address,
+      user,
+      password: password,
+      storedAuth: storedAuth,
+    ),
     (provider) => EnrichRunner(
       db,
-      rangeTagReader(provider, services.decode),
-      covers: CloudCoverRedo(db, provider, services.saveCover),
+      rangeTagReader(provider, services().decode),
+      covers: CloudCoverRedo(db, provider, services().saveCover),
     ),
     network: () => CloudNetwork(
-      metered: services.metered(),
+      metered: services().metered(),
       useMeteredData: ref.read(cloudUseMeteredDataProvider),
     ),
     interval: () => fullScanInterval(ref.read(cloudFullRescanIntervalProvider)),
@@ -54,12 +62,11 @@ final cloudSyncProvider = Provider.family<CloudSyncController, CloudServices>((
   return controller;
 });
 
-final cloudAccountRepositoryProvider =
-    Provider.family<CloudAccountRepository, CloudServices>(
-      (ref, services) => CloudAccountRepository(
-        ref.watch(appDatabaseProvider),
-        services.factory,
-        ref.watch(cloudSyncProvider(services)),
-        ref.watch(cloudAccountPrefsProvider.notifier),
-      ),
-    );
+final cloudAccountRepositoryProvider = Provider<CloudAccountRepository>(
+  (ref) => CloudAccountRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(cloudServicesProvider).factory,
+    ref.watch(cloudSyncProvider),
+    ref.watch(cloudAccountPrefsProvider.notifier),
+  ),
+);

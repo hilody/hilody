@@ -15,15 +15,14 @@ Map<String, dynamic> _decode(String json) {
   return {};
 }
 
-String cloudPassword(String json) {
+Map<String, Object?> cloudAuth(String json) {
   final auth = _decode(json)['auth'];
-  if (auth is Map && auth['password'] is String) {
-    return auth['password'] as String;
-  }
+  if (auth is Map<String, Object?> && auth.isNotEmpty) return auth;
   throw const SourceError(SourceErrorKind.authFailed);
 }
 
-String cloudConfig(String json, String? password) => jsonEncode({
-  ...cloudOptions(json),
-  if (password != null) 'auth': {'password': password},
-});
+String? webDavPrefillPassword(Map<String, Object?> auth) =>
+    auth['password'] as String?;
+
+String cloudConfig(String json, Map<String, Object?>? auth) =>
+    jsonEncode({...cloudOptions(json), 'auth': ?auth});

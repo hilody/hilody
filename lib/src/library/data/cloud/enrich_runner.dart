@@ -69,6 +69,7 @@ Future<List<Track>> pendingTracks(
   int id, {
   int after = 0,
   int limit = 128,
+  int? through,
   bool covers = true,
 }) async {
   final predicate = db.tracks.tagsVersion.isSmallerThanValue(cloudTagsVersion);
@@ -78,6 +79,9 @@ Future<List<Track>> pendingTracks(
               t.sourceId.equals(id) &
               t.status.equals('present') &
               t.id.isBiggerThanValue(after) &
+              (through == null
+                  ? const Constant(true)
+                  : t.id.isSmallerOrEqualValue(through)) &
               (covers
                   ? predicate |
                         t.coverScanVersion.isSmallerThanValue(cloudCoverVersion)
@@ -88,16 +92,23 @@ Future<List<Track>> pendingTracks(
       .get();
 }
 
+/// Start beyond the last failed file, then wrap once to retry older work.
+class EnrichRetry {
+  int _lastFailure = 0;
+}
+
 class EnrichRunner {
   EnrichRunner(this.db, this.read, {this.covers});
   final AppDatabase db;
   final ReadCloudTags read;
   final CloudCoverRedo? covers;
+  final _retry = EnrichRetry();
 
   Future<int> run(
     String uid,
     CancelToken cancel, {
     int workers = 4,
+    EnrichRetry? retry,
     void Function(int done)? progress,
   }) async {
     final source = (await CloudAccountsQuery(db).live(uid)).source;
@@ -105,15 +116,25 @@ class EnrichRunner {
       throw StateError('Cannot enrich this source');
     }
     if ((await liveRemoteLibraryFolders(db, source.id)).isEmpty) return 0;
-    var after = 0, done = 0;
+    final position = retry ?? _retry;
+    final start = position._lastFailure;
+    position._lastFailure = 0;
+    var after = start, done = 0;
+    int? through;
     while (!cancel.isCancelled) {
       final page = await pendingTracks(
         db,
         source.id,
         after: after,
+        through: through,
         covers: covers != null,
       );
-      if (page.isEmpty) break;
+      if (page.isEmpty) {
+        if (through != null || start == 0) break;
+        through = start;
+        after = 0;
+        continue;
+      }
       after = page.last.id;
       var next = 0;
       Object? failure;
@@ -138,6 +159,15 @@ class EnrichRunner {
               progress?.call(done);
             }
           } catch (e, st) {
+            // A file ACL failure says nothing about account access.
+            if (e is SourceError &&
+                e.kind != SourceErrorKind.rateLimited &&
+                e.kind != SourceErrorKind.cancelled) {
+              if (track.id > position._lastFailure) {
+                position._lastFailure = track.id;
+              }
+              continue;
+            }
             failure ??= e;
             trace ??= st;
             cancel.cancel();

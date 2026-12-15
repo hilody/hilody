@@ -53,6 +53,7 @@ class CloudSyncStatus {
 
 class _Session {
   final queue = SerialChain();
+  final retry = EnrichRetry();
   CancelToken? running;
   bool blocked = false, paused = false;
   int epoch = 0;
@@ -82,7 +83,8 @@ class CloudSyncController implements AccountSync {
   bool _disposed = false;
 
   _Session _session(String uid) => _sessions.putIfAbsent(uid, _Session.new);
-  CloudSyncStatus status(String uid) => _session(uid).status;
+  CloudSyncStatus status(String uid) =>
+      _sessions[uid]?.status ?? const CloudSyncStatus(SyncPhase.idle);
   Stream<CloudSyncStatus> watch(String uid) async* {
     yield status(uid);
     await for (final changed in _changes.stream) {
@@ -124,7 +126,7 @@ class CloudSyncController implements AccountSync {
         );
         _set(uid, CloudSyncStatus(SyncPhase.rateLimited, error: error));
       case SourceErrorKind.cancelled:
-        break;
+        _set(uid, const CloudSyncStatus(SyncPhase.idle));
       default:
         _set(uid, CloudSyncStatus(SyncPhase.failed, error: error));
     }
@@ -138,9 +140,11 @@ class CloudSyncController implements AccountSync {
     return s.queue.run(() async {
       final result = await change();
       final account = await accounts.find(uid);
-      if (account != null &&
-          account.source.deletedAt == null &&
-          account.source.kind == SourceKind.webdav) {
+      if (account == null || account.source.deletedAt != null) {
+        s.epoch++;
+        _sessions.remove(uid);
+        if (!_disposed) _changes.add(uid);
+      } else if (account.source.kind == SourceKind.webdav) {
         final folders = await liveRemoteLibraryFolders(db, account.source.id);
         if (folders.isEmpty) {
           _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
@@ -228,15 +232,16 @@ class CloudSyncController implements AccountSync {
     bool stopped() => _disposed || s.blocked || epoch != s.epoch;
     return s.queue.run(() async {
       if (stopped()) return;
-      if (background && (await accounts.find(uid))?.source.deletedAt != null) {
-        return;
-      }
-      final account = await _webdav(uid);
-      if (s.retryAt?.isAfter(DateTime.now()) == true) return;
-      if (stopped()) return;
-      final cancel = CancelToken();
-      s.running = cancel;
       try {
+        if (background &&
+            (await accounts.find(uid))?.source.deletedAt != null) {
+          return;
+        }
+        final account = await _webdav(uid);
+        if (s.retryAt?.isAfter(DateTime.now()) == true) return;
+        if (stopped()) return;
+        final cancel = CancelToken();
+        s.running = cancel;
         final src = account.source;
         final roots = LibraryFolders(
           (await liveRemoteLibraryFolders(db, src.id)).map((r) => r.folderKey),
@@ -261,7 +266,7 @@ class CloudSyncController implements AccountSync {
           src.kind,
           cloudAddressOf(src, account.mount),
           src.account!,
-          cloudPassword(src.configJson),
+          storedAuth: cloudAuth(src.configJson),
         );
         if (!enrichOnly) {
           _set(uid, const CloudSyncStatus(SyncPhase.checking));
@@ -308,8 +313,13 @@ class CloudSyncController implements AccountSync {
             ),
           );
           progress(0);
-          await enrich(provider)
-              .run(uid, cancel, workers: net.workers, progress: progress);
+          await enrich(provider).run(
+            uid,
+            cancel,
+            workers: net.workers,
+            retry: s.retry,
+            progress: progress,
+          );
         }
         if (stopped() || cancel.isCancelled) return;
         await maintenance();
@@ -328,13 +338,13 @@ class CloudSyncController implements AccountSync {
         }
       } on SourceError catch (error) {
         if (!stopped()) reportError(uid, error);
-      } on Exception {
+      } catch (_) {
         // Background scans have no awaiting caller. Publish a safe error
         // without leaking addresses or raw server messages.
-        if (!background) rethrow;
         if (!stopped()) {
           reportError(uid, const SourceError(SourceErrorKind.protocol));
         }
+        if (!background) rethrow;
       } finally {
         s.running = null;
       }
@@ -344,9 +354,8 @@ class CloudSyncController implements AccountSync {
   Future<void> scheduled() async {
     for (final row in await accounts.watch().first) {
       if (_disposed) return;
-      if (row.source.kind == SourceKind.webdav &&
-          _session(row.source.uid).running == null) {
-        await _start(row.source.uid, background: true);
+      if (row.kind == SourceKind.webdav && _session(row.uid).running == null) {
+        await _start(row.uid, background: true);
       }
     }
   }
