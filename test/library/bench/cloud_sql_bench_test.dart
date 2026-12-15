@@ -12,6 +12,9 @@ import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/library/domain/browse/sort_order.dart';
 import 'package:kanaru/src/library/domain/scan/scan_folder.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
+import 'package:kanaru/src/library/domain/scan/tag_read.dart';
 import 'package:sqlite3/sqlite3.dart' as raw;
 
 import 'bench_config.dart';
@@ -23,14 +26,6 @@ import 'paired_format.dart';
 import 'paired_replay.dart';
 import 'query_capture.dart';
 import 'thread_clock.dart';
-
-// Keep direct sibling bounds on locator, as in scope_sql.
-String folderSql(String sql) {
-  final projected = sql.contains('t.locator >=')
-      ? sql
-      : sql.replaceAll('t.locator', 't.rel_path');
-  return projected.replaceFirst('WHERE t.', "WHERE t.rel_path <> '' AND t.");
-}
 
 void main() {
   test(
@@ -46,28 +41,93 @@ void main() {
       final db = bench.db;
       final (:dav, :sub) = await seedCloud(db);
       final reads = <String, List<DumpStatement>>{};
-      Future<void> capture(
-        String name,
-        Future<dynamic> Function() run, {
-        bool path = false,
-      }) async {
+      Future<void> capture(String name, Future<dynamic> Function() run) async {
         final got = await cap.capture(run);
         reads[name] = [
-          for (final s in got.statements)
-            DumpStatement(true, path ? folderSql(s.sql) : s.sql, s.args),
+          for (final s in got.statements) DumpStatement(true, s.sql, s.args),
         ];
       }
 
       const all = SongScope.all();
       final order = SortOrder.by(SortCriterion.title);
-      await capture('tree', () => folderRows(db, [dav]), path: true);
+      await capture('tree', () => folderRows(db, [dav]));
       await capture(
         'scope',
         () => songIds(db, SongScope.folder(dav, folder), order, ''),
-        path: true,
       );
-      await capture('links', () => trackLinks(db, TrackId(45001)), path: true);
-      await capture('folders', () => foldersOf(db, all), path: true);
+      await capture('links', () => trackLinks(db, TrackId(45001)));
+      await capture('folders', () => foldersOf(db, all));
+      // Reconstruct the former projection on the same database so the
+      // comparison shares paths, cardinalities and connection settings.
+      final local =
+          (await db
+                  .customSelect("SELECT id FROM sources WHERE kind='local'")
+                  .getSingle())
+              .read<int>('id');
+      await capture('folderRows.local', () => folderRows(db, [local]));
+      await capture(
+        'folderRows.allSources',
+        () => folderRows(db, [local, dav, sub]),
+      );
+      await capture('trackLinks.local', () => trackLinks(db, TrackId(1)));
+      await capture('trackLinks.remote', () => trackLinks(db, TrackId(95001)));
+      Future<String> bigKey(String table, String key) async =>
+          (await db
+                  .customSelect(
+                    'SELECT $key FROM $table GROUP BY $key ORDER BY count(*) DESC LIMIT 1',
+                  )
+                  .getSingle())
+              .read<String>(key);
+      final album = await db
+          .customSelect(
+            'SELECT album_artist_key,album_title_key FROM tracks WHERE album_artist_key IS NOT NULL GROUP BY album_artist_key,album_title_key ORDER BY count(*) LIMIT 1',
+          )
+          .getSingle();
+      final scopes = {
+        'genre': SongScope.genre(await bigKey('track_genres', 'genre_key')),
+        'artist.big': SongScope.artist(
+          ArtistKey(await bigKey('track_artists', 'artist_key')),
+        ),
+        'album.small': SongScope.album(
+          AlbumKey(
+            album.read<String>('album_artist_key'),
+            album.read<String>('album_title_key'),
+          ),
+        ),
+        'albumArtist.big': SongScope.albumArtist(
+          ArtistKey(await bigKey('track_album_artists', 'artist_key')),
+        ),
+        'language.en': const SongScope.language('en'),
+      };
+      for (final e in scopes.entries) {
+        await capture('foldersOf.${e.key}', () => foldersOf(db, e.value));
+      }
+      for (final name in reads.keys.toList()) {
+        if (!name.contains('.') && name != 'folders') {
+          continue;
+        }
+        final previous = [
+          for (final stmt in reads[name]!)
+            DumpStatement(
+              true,
+              stmt.sql
+                  .replaceAll(" AND t.rel_path <> ''", '')
+                  .replaceAll('t.rel_path', 't.locator'),
+              stmt.args,
+            ),
+        ];
+        if (name == 'trackLinks.remote') {
+          // Formerly a pathless reference triggered a root sibling count.
+          previous.add(
+            DumpStatement(
+              true,
+              "SELECT COUNT(*) AS n FROM tracks t WHERE t.lib = 1 AND t.status = 'present' AND t.source_id = ? AND instr(t.locator, '/') = 0",
+              [sub],
+            ),
+          );
+        }
+        reads['before.$name'] = previous;
+      }
       await capture('count', () => songCount(db, all));
       await capture('list', () => songIds(db, all, order, ''));
       reads['state'] = [
@@ -123,7 +183,10 @@ void main() {
 
       reads.forEach(read);
       final indexes = <String>[];
-      for (final name in ['folders', 'list', 'simple']) {
+      for (final name
+          in const bool.fromEnvironment('compareIndexes')
+              ? ['folders', 'list', 'simple']
+              : <String>[]) {
         final original = reads[name == 'simple' ? 'folders' : name]!.single;
         // Paths are canonical. Remove the filename once, then the trailing slash.
         final s = name == 'simple'
@@ -190,7 +253,10 @@ void main() {
         }
       }
 
-      for (final variant in ['', '.index', '.simple']) {
+      for (final variant in [
+        '',
+        if (indexes.isNotEmpty) ...['.index', '.simple'],
+      ]) {
         final candidate = switch (variant) {
           '.index' => [indexes[0], indexes[1]],
           '.simple' => [indexes[2], indexes[1]],
@@ -289,27 +355,27 @@ Map<String, ChainStep> writes(int dav, int sub) {
             'SELECT folder_key FROM remote_library_folders WHERE source_id=$sub AND deleted_at IS NULL',
           )
           .get();
-      final ids = <int>[];
-      for (var start = 0; start < 500; start += 100) {
-        final args = [
-          for (var i = start; i < start + 100; i++) ...[
-            'song-$i',
-            'Title $i',
-            'Artist $i',
-            'Album ${i ~/ 12}',
-            'rev-$i',
-          ],
-        ];
-        final values = List.filled(100, "(?,?,?,?,?)").join(',');
-        final r = await db.customSelect(
-          """WITH batch(k,title,artist,album,rev) AS (VALUES $values)
- INSERT INTO tracks(uid,source_id,locator,rel_path,title,title_sort,title_search,artist,album,revision,status,added_at,updated_at)
- SELECT 'sub-'||k,$sub,k,'',title,lower(title),lower(title),artist,album,rev,'remote',4,4 FROM batch WHERE true
- ON CONFLICT(source_id,locator) DO UPDATE SET scan_error=CASE WHEN scan_error='cloud_gone' THEN NULL ELSE scan_error END RETURNING id""",
-          variables: variablesOf(args),
-        ).get();
-        ids.addAll(r.map((x) => x.read<int>('id')));
-      }
+      final ids = await upsertTrackSnapshots(db, db.tracks, [
+        for (var i = 0; i < 500; i++)
+          buildSnapshotRow(
+            sourceId: sub,
+            sourceUid: 'sub',
+            locator: 'song-$i',
+            relPath: '',
+            mtimeMs: null,
+            sizeBytes: null,
+            revision: 'rev-$i',
+            read: TagRead(
+              path: '',
+              fields: TagFields(
+                title: 'Title $i',
+                artists: ['Artist $i'],
+                album: 'Album ${i ~/ 12}',
+              ),
+            ),
+            now: 4,
+          ).row,
+      ], statusPolicy: SnapshotStatusPolicy.remoteRef);
       await db.customStatement(
         "UPDATE tracks SET in_library=1,added_at=5 WHERE id IN (${List.filled(500, '?').join(',')}) AND +status='remote' AND in_library=0",
         ids,
@@ -322,7 +388,12 @@ Map<String, ChainStep> writes(int dav, int sub) {
     ),
     'write.single': (db) => db.transaction(() async {
       for (final row in rows) {
-        await upsertTrackSnapshot(db, db.tracks, row);
+        await upsertTrackSnapshot(
+          db,
+          db.tracks,
+          row,
+          statusPolicy: SnapshotStatusPolicy.scanInScope,
+        );
       }
     }),
     'setup.reset': (db) async {
@@ -332,7 +403,12 @@ Map<String, ChainStep> writes(int dav, int sub) {
       );
     },
     'write.batch': (db) => db.transaction(() async {
-      await upsertTrackSnapshots(db, db.tracks, rows);
+      await upsertTrackSnapshots(
+        db,
+        db.tracks,
+        rows,
+        statusPolicy: SnapshotStatusPolicy.scanInScope,
+      );
     }),
     'setup.end': (db) => check(db, 'source_id=$dav', 50064),
   };
