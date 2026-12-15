@@ -46,6 +46,9 @@ pub struct TagFieldsDto {
     pub bit_depth: Option<i32>,
     pub channels: Option<i32>,
     pub codec: Option<String>,
+    pub compilation: Option<bool>,
+    pub release_types: Vec<String>,
+    pub mb_album_id: Option<String>,
 }
 
 /// Result for one path: `fields` on success, `error` otherwise (never both).
@@ -85,6 +88,9 @@ impl From<TrackTags> for TagFieldsDto {
             bit_depth: t.bit_depth,
             channels: t.channels,
             codec: t.codec,
+            compilation: t.compilation,
+            release_types: t.release_types,
+            mb_album_id: t.mb_album_id,
         }
     }
 }

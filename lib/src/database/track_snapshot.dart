@@ -54,6 +54,9 @@ const trackSnapshotColumns = {
   'bit_depth',
   'channels',
   'codec',
+  'compilation',
+  'release_type',
+  'mb_album_id',
 };
 
 /// Columns the scanner passes own: pass versions and the last error. An

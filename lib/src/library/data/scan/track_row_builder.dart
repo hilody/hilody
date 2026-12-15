@@ -7,6 +7,7 @@ import '../../domain/scan/artist_split.dart';
 import '../../domain/scan/lrc_match.dart';
 import '../../domain/scan/native_failure.dart';
 import '../../domain/scan/read_rules.dart';
+import '../../domain/scan/release_type.dart';
 import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/scan_folder.dart';
 import '../../domain/scan/scan_versions.dart';
@@ -215,6 +216,9 @@ BuiltTrack buildSnapshotRow({
     bitDepth: Value(f?.bitDepth),
     channels: Value(f?.channels),
     codec: Value(_blank(f?.codec)),
+    compilation: Value(f?.compilation),
+    releaseType: Value(f == null ? null : normalizeReleaseType(f.releaseTypes)),
+    mbAlbumId: Value(_blank(f?.mbAlbumId)),
     tagsVersion: Value(transientNew ? 0 : tagsPassVersion),
     keysVersion: const Value(libraryKeysVersion),
     scanError: Value(error?.kind),

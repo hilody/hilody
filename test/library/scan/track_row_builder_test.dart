@@ -554,4 +554,41 @@ void main() {
     expect(_v(b.row.composer), isNull);
     expect(_v(b.row.composerSearch), isNull);
   });
+
+  group('release tags', () {
+    test('writes compilation, normalized release_type, and mb_album_id', () {
+      final b = _build(
+        _ok(
+          const TagFields(
+            title: 'T',
+            compilation: true,
+            releaseTypes: ['album/compilation'],
+            mbAlbumId: ' 12345678-1234-1234-1234-1234567890ab ',
+          ),
+        ),
+      );
+      expect(_v(b.row.compilation), isTrue);
+      expect(_v(b.row.releaseType), 'compilation');
+      expect(_v(b.row.mbAlbumId), '12345678-1234-1234-1234-1234567890ab');
+    });
+
+    test('empty or blank release tags write explicit NULL', () {
+      final b = _build(
+        _ok(
+          const TagFields(
+            title: 'T',
+            compilation: false,
+            releaseTypes: [''],
+            mbAlbumId: '   ',
+          ),
+        ),
+      );
+      expect(b.row.compilation.present, isTrue);
+      expect(_v(b.row.compilation), isFalse);
+      expect(b.row.releaseType.present, isTrue);
+      expect(_v(b.row.releaseType), isNull);
+      expect(b.row.mbAlbumId.present, isTrue);
+      expect(_v(b.row.mbAlbumId), isNull);
+    });
+  });
 }

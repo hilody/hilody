@@ -127,6 +127,17 @@ class Tracks extends Table {
   /// extension of `rel_path`.
   TextColumn get codec => text().nullable()();
 
+  /// Compilation flag from file tags (`TCMP`, `cpil`, `COMPILATION`); NULL
+  /// when absent or unrecognized.
+  BoolColumn get compilation => boolean().nullable()();
+
+  /// Normalized release type (`album`, `single`, `ep`, `compilation`, `live`,
+  /// `soundtrack`, `remix`, `broadcast`, `other`); NULL when untagged.
+  TextColumn get releaseType => text().nullable()();
+
+  /// MusicBrainz release (album) identifier; NULL when untagged.
+  TextColumn get mbAlbumId => text().nullable()();
+
   // Scan state (written by the scanner passes)
   /// Tag pass that produced the snapshot.
   IntColumn get tagsVersion => integer().withDefault(const Constant(0))();

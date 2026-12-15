@@ -703,3 +703,73 @@ fn an_ascii_aifc_compression_name_reads() {
     assert_eq!(tags.title.as_deref(), Some("Healthy"));
     assert!(tags.duration_ms.is_some());
 }
+
+#[test]
+fn flac_reads_release_tags_and_album_artists() {
+    let dir = TempDir::new();
+    let path = dir.write("release.flac", &flac_bytes());
+    let tag = tag_with(
+        TagType::VorbisComments,
+        &[
+            (ItemKey::TrackTitle, "Song"),
+            (ItemKey::FlagCompilation, "1"),
+            (ItemKey::MusicBrainzReleaseType, "single"),
+            (
+                ItemKey::MusicBrainzReleaseId,
+                "11111111-2222-3333-4444-555555555555",
+            ),
+            (ItemKey::AlbumArtist, "Fallback"),
+            (ItemKey::AlbumArtists, "Artist One"),
+            (ItemKey::AlbumArtists, "Artist Two"),
+        ],
+    );
+    save(&tag, &path);
+    let tags = read(&path).expect("read");
+    assert_eq!(tags.compilation, Some(true));
+    assert_eq!(tags.release_types, ["single"]);
+    assert_eq!(
+        tags.mb_album_id.as_deref(),
+        Some("11111111-2222-3333-4444-555555555555")
+    );
+    assert_eq!(tags.album_artists, ["Artist One", "Artist Two"]);
+}
+
+#[test]
+fn mp3_reads_tcmp_and_musicbrainz_txxx_frames() {
+    let dir = TempDir::new();
+    let frames = vec![
+        text(4, "TIT2", "Song"),
+        text(4, "TCMP", "1"),
+        text(
+            4,
+            "TXXX",
+            "MusicBrainz Album Id\0aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        ),
+        text(4, "TXXX", "MusicBrainz Album Type\0album/compilation"),
+    ];
+    let bytes = with_tag("mp3", &versioned_id3v2_tag(4, &frames));
+    let tags = read_bytes(&dir, "release.mp3", &bytes, true);
+    assert_eq!(tags.compilation, Some(true));
+    assert_eq!(tags.release_types, ["album/compilation"]);
+    assert_eq!(
+        tags.mb_album_id.as_deref(),
+        Some("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
+    );
+}
+
+#[test]
+fn m4a_reads_cpil_compilation_flag() {
+    let dir = TempDir::new();
+    let base = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/waveform_fixtures/tone.aac.m4a"),
+    )
+    .expect("read m4a fixture");
+
+    for (raw, expected) in [("1", Some(true)), ("0", Some(false))] {
+        let path = dir.write(&format!("cpil_{raw}.m4a"), &base);
+        let tag = tag_with(TagType::Mp4Ilst, &[(ItemKey::FlagCompilation, raw)]);
+        save(&tag, &path);
+        let tags = read(&path).expect("read m4a");
+        assert_eq!(tags.compilation, expected, "cpil={raw}");
+    }
+}

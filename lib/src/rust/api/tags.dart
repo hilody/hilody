@@ -56,6 +56,9 @@ class TagFieldsDto {
   final int? bitDepth;
   final int? channels;
   final String? codec;
+  final bool? compilation;
+  final List<String> releaseTypes;
+  final String? mbAlbumId;
 
   const TagFieldsDto({
     this.title,
@@ -83,6 +86,9 @@ class TagFieldsDto {
     this.bitDepth,
     this.channels,
     this.codec,
+    this.compilation,
+    required this.releaseTypes,
+    this.mbAlbumId,
   });
 
   @override
@@ -111,7 +117,10 @@ class TagFieldsDto {
       sampleRate.hashCode ^
       bitDepth.hashCode ^
       channels.hashCode ^
-      codec.hashCode;
+      codec.hashCode ^
+      compilation.hashCode ^
+      releaseTypes.hashCode ^
+      mbAlbumId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -142,7 +151,10 @@ class TagFieldsDto {
           sampleRate == other.sampleRate &&
           bitDepth == other.bitDepth &&
           channels == other.channels &&
-          codec == other.codec;
+          codec == other.codec &&
+          compilation == other.compilation &&
+          releaseTypes == other.releaseTypes &&
+          mbAlbumId == other.mbAlbumId;
 }
 
 /// Result for one path: `fields` on success, `error` otherwise (never both).

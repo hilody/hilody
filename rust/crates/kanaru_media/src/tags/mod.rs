@@ -71,6 +71,13 @@ pub struct TrackTags {
     /// `FLAC`, `MP3`, ...: the format lofty recognised. An MP4 file gives the
     /// codec inside it (`AAC`, `ALAC`, `MP3`, `FLAC`), `MP4` when unknown.
     pub codec: Option<String>,
+    /// Compilation flag (`TCMP`, MP4 `cpil`, Vorbis `COMPILATION`, APE
+    /// `Compilation`). `None` when absent or unrecognized.
+    pub compilation: Option<bool>,
+    /// Raw release type values (`RELEASETYPE`, `MusicBrainz Album Type`, ...).
+    pub release_types: Vec<String>,
+    /// MusicBrainz release (album) identifier.
+    pub mb_album_id: Option<String>,
 }
 
 /// Reads the tags of `path` through `open`, without pictures. The extension

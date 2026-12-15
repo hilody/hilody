@@ -55,6 +55,9 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int?> bitDepth,
   i0.Value<int?> channels,
   i0.Value<String?> codec,
+  i0.Value<bool?> compilation,
+  i0.Value<String?> releaseType,
+  i0.Value<String?> mbAlbumId,
   i0.Value<int> tagsVersion,
   i0.Value<int> keysVersion,
   i0.Value<int> coverScanVersion,
@@ -121,6 +124,9 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int?> bitDepth,
   i0.Value<int?> channels,
   i0.Value<String?> codec,
+  i0.Value<bool?> compilation,
+  i0.Value<String?> releaseType,
+  i0.Value<String?> mbAlbumId,
   i0.Value<int> tagsVersion,
   i0.Value<int> keysVersion,
   i0.Value<int> coverScanVersion,
@@ -514,6 +520,21 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<String> get codec => $composableBuilder(
     column: $table.codec,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get compilation => $composableBuilder(
+    column: $table.compilation,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get releaseType => $composableBuilder(
+    column: $table.releaseType,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get mbAlbumId => $composableBuilder(
+    column: $table.mbAlbumId,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -1002,6 +1023,21 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<bool> get compilation => $composableBuilder(
+    column: $table.compilation,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get releaseType => $composableBuilder(
+    column: $table.releaseType,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get mbAlbumId => $composableBuilder(
+    column: $table.mbAlbumId,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i0.ColumnOrderings<int> get tagsVersion => $composableBuilder(
     column: $table.tagsVersion,
     builder: (column) => i0.ColumnOrderings(column),
@@ -1293,6 +1329,19 @@ class $$TracksTableAnnotationComposer
 
   i0.GeneratedColumn<String> get codec =>
       $composableBuilder(column: $table.codec, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get compilation => $composableBuilder(
+    column: $table.compilation,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get releaseType => $composableBuilder(
+    column: $table.releaseType,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get mbAlbumId =>
+      $composableBuilder(column: $table.mbAlbumId, builder: (column) => column);
 
   i0.GeneratedColumn<int> get tagsVersion => $composableBuilder(
     column: $table.tagsVersion,
@@ -1616,6 +1665,9 @@ class $$TracksTableTableManager
                 i0.Value<int?> bitDepth = const i0.Value.absent(),
                 i0.Value<int?> channels = const i0.Value.absent(),
                 i0.Value<String?> codec = const i0.Value.absent(),
+                i0.Value<bool?> compilation = const i0.Value.absent(),
+                i0.Value<String?> releaseType = const i0.Value.absent(),
+                i0.Value<String?> mbAlbumId = const i0.Value.absent(),
                 i0.Value<int> tagsVersion = const i0.Value.absent(),
                 i0.Value<int> keysVersion = const i0.Value.absent(),
                 i0.Value<int> coverScanVersion = const i0.Value.absent(),
@@ -1681,6 +1733,9 @@ class $$TracksTableTableManager
                 bitDepth: bitDepth,
                 channels: channels,
                 codec: codec,
+                compilation: compilation,
+                releaseType: releaseType,
+                mbAlbumId: mbAlbumId,
                 tagsVersion: tagsVersion,
                 keysVersion: keysVersion,
                 coverScanVersion: coverScanVersion,
@@ -1748,6 +1803,9 @@ class $$TracksTableTableManager
                 i0.Value<int?> bitDepth = const i0.Value.absent(),
                 i0.Value<int?> channels = const i0.Value.absent(),
                 i0.Value<String?> codec = const i0.Value.absent(),
+                i0.Value<bool?> compilation = const i0.Value.absent(),
+                i0.Value<String?> releaseType = const i0.Value.absent(),
+                i0.Value<String?> mbAlbumId = const i0.Value.absent(),
                 i0.Value<int> tagsVersion = const i0.Value.absent(),
                 i0.Value<int> keysVersion = const i0.Value.absent(),
                 i0.Value<int> coverScanVersion = const i0.Value.absent(),
@@ -1813,6 +1871,9 @@ class $$TracksTableTableManager
                 bitDepth: bitDepth,
                 channels: channels,
                 codec: codec,
+                compilation: compilation,
+                releaseType: releaseType,
+                mbAlbumId: mbAlbumId,
                 tagsVersion: tagsVersion,
                 keysVersion: keysVersion,
                 coverScanVersion: coverScanVersion,
@@ -4150,6 +4211,43 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     type: i0.DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _compilationMeta = const i0.VerificationMeta(
+    'compilation',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> compilation = i0.GeneratedColumn<bool>(
+    'compilation',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("compilation" IN (0, 1))',
+    ),
+  );
+  static const i0.VerificationMeta _releaseTypeMeta = const i0.VerificationMeta(
+    'releaseType',
+  );
+  @override
+  late final i0.GeneratedColumn<String> releaseType =
+      i0.GeneratedColumn<String>(
+        'release_type',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _mbAlbumIdMeta = const i0.VerificationMeta(
+    'mbAlbumId',
+  );
+  @override
+  late final i0.GeneratedColumn<String> mbAlbumId = i0.GeneratedColumn<String>(
+    'mb_album_id',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const i0.VerificationMeta _tagsVersionMeta = const i0.VerificationMeta(
     'tagsVersion',
   );
@@ -4415,6 +4513,9 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     bitDepth,
     channels,
     codec,
+    compilation,
+    releaseType,
+    mbAlbumId,
     tagsVersion,
     keysVersion,
     coverScanVersion,
@@ -4757,6 +4858,30 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         codec.isAcceptableOrUnknown(data['codec']!, _codecMeta),
       );
     }
+    if (data.containsKey('compilation')) {
+      context.handle(
+        _compilationMeta,
+        compilation.isAcceptableOrUnknown(
+          data['compilation']!,
+          _compilationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('release_type')) {
+      context.handle(
+        _releaseTypeMeta,
+        releaseType.isAcceptableOrUnknown(
+          data['release_type']!,
+          _releaseTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('mb_album_id')) {
+      context.handle(
+        _mbAlbumIdMeta,
+        mbAlbumId.isAcceptableOrUnknown(data['mb_album_id']!, _mbAlbumIdMeta),
+      );
+    }
     if (data.containsKey('tags_version')) {
       context.handle(
         _tagsVersionMeta,
@@ -5092,6 +5217,18 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.string,
         data['${effectivePrefix}codec'],
       ),
+      compilation: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}compilation'],
+      ),
+      releaseType: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}release_type'],
+      ),
+      mbAlbumId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}mb_album_id'],
+      ),
       tagsVersion: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}tags_version'],
@@ -5239,6 +5376,17 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   /// extension of `rel_path`.
   final String? codec;
 
+  /// Compilation flag from file tags (`TCMP`, `cpil`, `COMPILATION`); NULL
+  /// when absent or unrecognized.
+  final bool? compilation;
+
+  /// Normalized release type (`album`, `single`, `ep`, `compilation`, `live`,
+  /// `soundtrack`, `remix`, `broadcast`, `other`); NULL when untagged.
+  final String? releaseType;
+
+  /// MusicBrainz release (album) identifier; NULL when untagged.
+  final String? mbAlbumId;
+
   /// Tag pass that produced the snapshot.
   final int tagsVersion;
 
@@ -5342,6 +5490,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     this.bitDepth,
     this.channels,
     this.codec,
+    this.compilation,
+    this.releaseType,
+    this.mbAlbumId,
     required this.tagsVersion,
     required this.keysVersion,
     required this.coverScanVersion,
@@ -5481,6 +5632,15 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     }
     if (!nullToAbsent || codec != null) {
       map['codec'] = i0.Variable<String>(codec);
+    }
+    if (!nullToAbsent || compilation != null) {
+      map['compilation'] = i0.Variable<bool>(compilation);
+    }
+    if (!nullToAbsent || releaseType != null) {
+      map['release_type'] = i0.Variable<String>(releaseType);
+    }
+    if (!nullToAbsent || mbAlbumId != null) {
+      map['mb_album_id'] = i0.Variable<String>(mbAlbumId);
     }
     map['tags_version'] = i0.Variable<int>(tagsVersion);
     map['keys_version'] = i0.Variable<int>(keysVersion);
@@ -5639,6 +5799,15 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       codec: codec == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(codec),
+      compilation: compilation == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(compilation),
+      releaseType: releaseType == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(releaseType),
+      mbAlbumId: mbAlbumId == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(mbAlbumId),
       tagsVersion: i0.Value(tagsVersion),
       keysVersion: i0.Value(keysVersion),
       coverScanVersion: i0.Value(coverScanVersion),
@@ -5732,6 +5901,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       bitDepth: serializer.fromJson<int?>(json['bitDepth']),
       channels: serializer.fromJson<int?>(json['channels']),
       codec: serializer.fromJson<String?>(json['codec']),
+      compilation: serializer.fromJson<bool?>(json['compilation']),
+      releaseType: serializer.fromJson<String?>(json['releaseType']),
+      mbAlbumId: serializer.fromJson<String?>(json['mbAlbumId']),
       tagsVersion: serializer.fromJson<int>(json['tagsVersion']),
       keysVersion: serializer.fromJson<int>(json['keysVersion']),
       coverScanVersion: serializer.fromJson<int>(json['coverScanVersion']),
@@ -5804,6 +5976,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'bitDepth': serializer.toJson<int?>(bitDepth),
       'channels': serializer.toJson<int?>(channels),
       'codec': serializer.toJson<String?>(codec),
+      'compilation': serializer.toJson<bool?>(compilation),
+      'releaseType': serializer.toJson<String?>(releaseType),
+      'mbAlbumId': serializer.toJson<String?>(mbAlbumId),
       'tagsVersion': serializer.toJson<int>(tagsVersion),
       'keysVersion': serializer.toJson<int>(keysVersion),
       'coverScanVersion': serializer.toJson<int>(coverScanVersion),
@@ -5872,6 +6047,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     i0.Value<int?> bitDepth = const i0.Value.absent(),
     i0.Value<int?> channels = const i0.Value.absent(),
     i0.Value<String?> codec = const i0.Value.absent(),
+    i0.Value<bool?> compilation = const i0.Value.absent(),
+    i0.Value<String?> releaseType = const i0.Value.absent(),
+    i0.Value<String?> mbAlbumId = const i0.Value.absent(),
     int? tagsVersion,
     int? keysVersion,
     int? coverScanVersion,
@@ -5947,6 +6125,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     bitDepth: bitDepth.present ? bitDepth.value : this.bitDepth,
     channels: channels.present ? channels.value : this.channels,
     codec: codec.present ? codec.value : this.codec,
+    compilation: compilation.present ? compilation.value : this.compilation,
+    releaseType: releaseType.present ? releaseType.value : this.releaseType,
+    mbAlbumId: mbAlbumId.present ? mbAlbumId.value : this.mbAlbumId,
     tagsVersion: tagsVersion ?? this.tagsVersion,
     keysVersion: keysVersion ?? this.keysVersion,
     coverScanVersion: coverScanVersion ?? this.coverScanVersion,
@@ -6048,6 +6229,13 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       bitDepth: data.bitDepth.present ? data.bitDepth.value : this.bitDepth,
       channels: data.channels.present ? data.channels.value : this.channels,
       codec: data.codec.present ? data.codec.value : this.codec,
+      compilation: data.compilation.present
+          ? data.compilation.value
+          : this.compilation,
+      releaseType: data.releaseType.present
+          ? data.releaseType.value
+          : this.releaseType,
+      mbAlbumId: data.mbAlbumId.present ? data.mbAlbumId.value : this.mbAlbumId,
       tagsVersion: data.tagsVersion.present
           ? data.tagsVersion.value
           : this.tagsVersion,
@@ -6138,6 +6326,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('bitDepth: $bitDepth, ')
           ..write('channels: $channels, ')
           ..write('codec: $codec, ')
+          ..write('compilation: $compilation, ')
+          ..write('releaseType: $releaseType, ')
+          ..write('mbAlbumId: $mbAlbumId, ')
           ..write('tagsVersion: $tagsVersion, ')
           ..write('keysVersion: $keysVersion, ')
           ..write('coverScanVersion: $coverScanVersion, ')
@@ -6208,6 +6399,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     bitDepth,
     channels,
     codec,
+    compilation,
+    releaseType,
+    mbAlbumId,
     tagsVersion,
     keysVersion,
     coverScanVersion,
@@ -6277,6 +6471,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.bitDepth == this.bitDepth &&
           other.channels == this.channels &&
           other.codec == this.codec &&
+          other.compilation == this.compilation &&
+          other.releaseType == this.releaseType &&
+          other.mbAlbumId == this.mbAlbumId &&
           other.tagsVersion == this.tagsVersion &&
           other.keysVersion == this.keysVersion &&
           other.coverScanVersion == this.coverScanVersion &&
@@ -6344,6 +6541,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<int?> bitDepth;
   final i0.Value<int?> channels;
   final i0.Value<String?> codec;
+  final i0.Value<bool?> compilation;
+  final i0.Value<String?> releaseType;
+  final i0.Value<String?> mbAlbumId;
   final i0.Value<int> tagsVersion;
   final i0.Value<int> keysVersion;
   final i0.Value<int> coverScanVersion;
@@ -6409,6 +6609,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.bitDepth = const i0.Value.absent(),
     this.channels = const i0.Value.absent(),
     this.codec = const i0.Value.absent(),
+    this.compilation = const i0.Value.absent(),
+    this.releaseType = const i0.Value.absent(),
+    this.mbAlbumId = const i0.Value.absent(),
     this.tagsVersion = const i0.Value.absent(),
     this.keysVersion = const i0.Value.absent(),
     this.coverScanVersion = const i0.Value.absent(),
@@ -6475,6 +6678,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.bitDepth = const i0.Value.absent(),
     this.channels = const i0.Value.absent(),
     this.codec = const i0.Value.absent(),
+    this.compilation = const i0.Value.absent(),
+    this.releaseType = const i0.Value.absent(),
+    this.mbAlbumId = const i0.Value.absent(),
     this.tagsVersion = const i0.Value.absent(),
     this.keysVersion = const i0.Value.absent(),
     this.coverScanVersion = const i0.Value.absent(),
@@ -6547,6 +6753,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<int>? bitDepth,
     i0.Expression<int>? channels,
     i0.Expression<String>? codec,
+    i0.Expression<bool>? compilation,
+    i0.Expression<String>? releaseType,
+    i0.Expression<String>? mbAlbumId,
     i0.Expression<int>? tagsVersion,
     i0.Expression<int>? keysVersion,
     i0.Expression<int>? coverScanVersion,
@@ -6614,6 +6823,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (bitDepth != null) 'bit_depth': bitDepth,
       if (channels != null) 'channels': channels,
       if (codec != null) 'codec': codec,
+      if (compilation != null) 'compilation': compilation,
+      if (releaseType != null) 'release_type': releaseType,
+      if (mbAlbumId != null) 'mb_album_id': mbAlbumId,
       if (tagsVersion != null) 'tags_version': tagsVersion,
       if (keysVersion != null) 'keys_version': keysVersion,
       if (coverScanVersion != null) 'cover_scan_version': coverScanVersion,
@@ -6683,6 +6895,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<int?>? bitDepth,
     i0.Value<int?>? channels,
     i0.Value<String?>? codec,
+    i0.Value<bool?>? compilation,
+    i0.Value<String?>? releaseType,
+    i0.Value<String?>? mbAlbumId,
     i0.Value<int>? tagsVersion,
     i0.Value<int>? keysVersion,
     i0.Value<int>? coverScanVersion,
@@ -6749,6 +6964,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       bitDepth: bitDepth ?? this.bitDepth,
       channels: channels ?? this.channels,
       codec: codec ?? this.codec,
+      compilation: compilation ?? this.compilation,
+      releaseType: releaseType ?? this.releaseType,
+      mbAlbumId: mbAlbumId ?? this.mbAlbumId,
       tagsVersion: tagsVersion ?? this.tagsVersion,
       keysVersion: keysVersion ?? this.keysVersion,
       coverScanVersion: coverScanVersion ?? this.coverScanVersion,
@@ -6912,6 +7130,15 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     if (codec.present) {
       map['codec'] = i0.Variable<String>(codec.value);
     }
+    if (compilation.present) {
+      map['compilation'] = i0.Variable<bool>(compilation.value);
+    }
+    if (releaseType.present) {
+      map['release_type'] = i0.Variable<String>(releaseType.value);
+    }
+    if (mbAlbumId.present) {
+      map['mb_album_id'] = i0.Variable<String>(mbAlbumId.value);
+    }
     if (tagsVersion.present) {
       map['tags_version'] = i0.Variable<int>(tagsVersion.value);
     }
@@ -7022,6 +7249,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('bitDepth: $bitDepth, ')
           ..write('channels: $channels, ')
           ..write('codec: $codec, ')
+          ..write('compilation: $compilation, ')
+          ..write('releaseType: $releaseType, ')
+          ..write('mbAlbumId: $mbAlbumId, ')
           ..write('tagsVersion: $tagsVersion, ')
           ..write('keysVersion: $keysVersion, ')
           ..write('coverScanVersion: $coverScanVersion, ')
