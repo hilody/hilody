@@ -95,9 +95,8 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
     controller.delegate = self
     host.present(controller, animated: true)
     controller.presentationController?.delegate = self
-    if controller.presentingViewController == nil && picker === controller {
-      finish(failure("unavailable"))
-    }
+    // presentingViewController is not set yet right after an animated
+    // present, so it cannot tell a failed presentation apart.
   }
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
