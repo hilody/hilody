@@ -1,0 +1,60 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "album": {
+      "song": [
+        {
+          "id": "3wb9tpUgeZGpZ2dQCTkiCD",
+          "parent": "7BxHsTx0Q2QGX0OtcoULXK",
+          "isDir": false,
+          "title": "Song 0-0-4",
+          "album": "Divide 0",
+          "artist": "Ed Sheeran",
+          "year": 2017,
+          "size": 2470,
+          "contentType": "audio/mpeg",
+          "suffix": "mp3",
+          "duration": 1,
+          "bitRate": 17,
+          "path": "Ed Sheeran/Divide 0/Song 0-0-4.mp3",
+          "created": "2026-12-11T22:16:47.672826339+07:00",
+          "albumId": "7BxHsTx0Q2QGX0OtcoULXK",
+          "artistId": "7dB07x8Q2P9jPvGeDHxIFa",
+          "type": "music",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "song 0-0-4",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 22050,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "7dB07x8Q2P9jPvGeDHxIFa",
+              "name": "Ed Sheeran"
+            }
+          ],
+          "displayArtist": "Ed Sheeran",
+          "albumArtists": [
+            {
+              "id": "7dB07x8Q2P9jPvGeDHxIFa",
+              "name": "Ed Sheeran"
+            }
+          ],
+          "displayAlbumArtist": "Ed Sheeran",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      ]
+    }
+  }
+}
