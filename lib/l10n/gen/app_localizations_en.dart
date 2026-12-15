@@ -4793,7 +4793,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Folders tab: go straight into the only subfolder.';
 
   @override
-  String get settingsLibraryAlbumGrouping => 'Group albums by';
+  String get settingsLibraryAlbumGrouping => 'Album grouping';
 
   @override
   String get settingsLibraryRemoved => 'Removed from library';
@@ -4892,7 +4892,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsArtistSplitExampleNote =>
-      'The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.';
+      'Adding , or & splits every name that contains it — remember to add group names (e.g. “Earth, Wind & Fire”) to Keep whole.';
 
   @override
   String get settingsArtistSplitSeparators => 'Separators';
@@ -4913,7 +4913,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsArtistSplitKeepInput =>
-      'Artist name, e.g. “Hồ Ngọc Hà / Noo”';
+      'Group name to keep whole, e.g. “Earth, Wind & Fire”';
 
   @override
   String get settingsArtistSplitAdd => 'Add';
@@ -4987,6 +4987,122 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsArtistSplitRestored => 'Defaults restored';
+
+  @override
+  String get settingsLibraryGenreSplit => 'Split genres';
+
+  @override
+  String get settingsGenreSplitIntro =>
+      'One song, several genres: Hilody splits them at these marks.';
+
+  @override
+  String get settingsGenreSplitExampleNote =>
+      'Adding & splits every genre that contains it — remember to add compound names (e.g. “R&B/Soul”, “Drum & Bass”) to Keep whole.';
+
+  @override
+  String get settingsGenreSplitKeepHint =>
+      'Genres that stay one tag even when they contain a separator.';
+
+  @override
+  String get settingsGenreSplitSeparatorInput => 'Add a separator, e.g. “ · ”';
+
+  @override
+  String get settingsGenreSplitKeepInput =>
+      'Genre to keep whole, e.g. “R&B/Soul”';
+
+  @override
+  String get settingsGenreSplitNoSeparators =>
+      'No separators: genres stay as they are.';
+
+  @override
+  String settingsGenreSplitResetTo(int separators, int keep) {
+    String _temp0 = intl.Intl.pluralLogic(
+      separators,
+      locale: localeName,
+      other: '$separators separators',
+      one: '1 separator',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keep,
+      locale: localeName,
+      other: '$keep kept genres',
+      one: '1 kept genre',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String get settingsGenreSplitResetTitle =>
+      'Restore the default genre split rules?';
+
+  @override
+  String get settingsGenreSplitResetBody =>
+      'The separators and kept genres go back to how they were at install. The library updates in the background.';
+
+  @override
+  String settingsGenreSplitAddedGroup(String value) {
+    return 'Added “$value” · add compound genres that contain it to Keep whole';
+  }
+
+  @override
+  String settingsSplitShowMore(int count) {
+    return 'Show more ($count more)';
+  }
+
+  @override
+  String get settingsSplitShowLess => 'Show less';
+
+  @override
+  String get settingsAlbumGroupingValueArtist => 'Album artist';
+
+  @override
+  String get settingsAlbumGroupingValueYear => 'Year';
+
+  @override
+  String get settingsAlbumGroupingValueArtistYear => 'Album artist · Year';
+
+  @override
+  String get settingsAlbumGroupingValueTitleOnly => 'Album title only';
+
+  @override
+  String get settingsAlbumGroupingIntro =>
+      'Songs with the same album title form one album. Turn on extra rules below to separate releases that share a title.';
+
+  @override
+  String get settingsAlbumGroupingSection => 'Split by';
+
+  @override
+  String get settingsAlbumGroupingSectionHint =>
+      'MusicBrainz release IDs in tags are always used automatically when present. Changes apply in the background without re-reading tags from files.';
+
+  @override
+  String get settingsAlbumGroupingByArtist => 'Split by album artist';
+
+  @override
+  String get settingsAlbumGroupingByArtistDesc =>
+      'Separate albums with the same title and different album artists. Albums missing album artist with multiple artists in one folder still group as Various Artists.';
+
+  @override
+  String get settingsAlbumGroupingByYear => 'Split by year';
+
+  @override
+  String get settingsAlbumGroupingByYearDesc =>
+      'Separate albums with the same title released in different years (e.g. original and reissue).';
+
+  @override
+  String get settingsAlbumGroupingRegroup => 'Regroup albums';
+
+  @override
+  String get settingsAlbumGroupingRegroupDesc =>
+      'Rebuild album groups from stored data without re-reading tags';
+
+  @override
+  String get settingsAlbumGroupingUpdated =>
+      'Album grouping updated · library updating in the background';
+
+  @override
+  String get settingsAlbumGroupingRegrouping =>
+      'Updating album grouping in the background (without re-reading tags)';
 
   @override
   String get settingsLibraryLanguageSource => 'Language source';

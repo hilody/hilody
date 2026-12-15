@@ -13,7 +13,9 @@ import 'ui/ai/prompt_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
 import 'ui/appearance/seek_bar_style_page.dart';
+import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
+import 'ui/library/genre_split_page.dart';
 import 'ui/library/library_settings_page.dart';
 import 'ui/lyrics/lyrics_settings_page.dart';
 import '../../playback/ui/playback_settings_link.dart';
@@ -30,6 +32,8 @@ abstract final class SettingsPaths {
   static const seekBar = '/settings/appearance/seek-bar';
   static const library = '/settings/library';
   static const artistSplit = '/settings/library/artist-split';
+  static const genreSplit = '/settings/library/genre-split';
+  static const albumGrouping = '/settings/library/album-grouping';
   static const playback = playbackSettingsLocation;
   static const lyrics = lyricsSettingsLocation;
   static const ai = aiSettingsLocation;
@@ -66,6 +70,14 @@ GoRoute buildSettingsRoute() => GoRoute(
         GoRoute(
           path: 'artist-split',
           pageBuilder: (_, s) => _page(s, const ArtistSplitPage()),
+        ),
+        GoRoute(
+          path: 'genre-split',
+          pageBuilder: (_, s) => _page(s, const GenreSplitPage()),
+        ),
+        GoRoute(
+          path: 'album-grouping',
+          pageBuilder: (_, s) => _page(s, const AlbumGroupingPage()),
         ),
       ],
     ),

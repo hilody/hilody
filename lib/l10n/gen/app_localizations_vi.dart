@@ -4394,7 +4394,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tab Thư mục: đi thẳng xuống thư mục con duy nhất.';
 
   @override
-  String get settingsLibraryAlbumGrouping => 'Nhóm album theo';
+  String get settingsLibraryAlbumGrouping => 'Gom nhóm album';
 
   @override
   String get settingsLibraryRemoved => 'Đã loại khỏi thư viện';
@@ -4475,7 +4475,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsArtistSplitExampleNote =>
-      'Danh sách mặc định không có , và & vì nhiều tên nhóm chứa chúng. Muốn tách theo chúng thì thêm vào đây, rồi thêm các tên nhóm đó vào Không tách.';
+      'Thêm , hoặc & thì mọi tên có dấu đó sẽ bị tách — nhớ đưa tên nhóm (vd. “Earth, Wind & Fire”) vào Không tách.';
 
   @override
   String get settingsArtistSplitSeparators => 'Dấu tách';
@@ -4496,7 +4496,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsArtistSplitKeepInput =>
-      'Tên nghệ sĩ, vd. “Hồ Ngọc Hà / Noo”';
+      'Tên nhóm giữ nguyên, vd. “Earth, Wind & Fire”';
 
   @override
   String get settingsArtistSplitAdd => 'Thêm';
@@ -4564,6 +4564,110 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsArtistSplitRestored => 'Đã khôi phục mặc định';
+
+  @override
+  String get settingsLibraryGenreSplit => 'Tách thể loại';
+
+  @override
+  String get settingsGenreSplitIntro =>
+      'Một bài nhiều thể loại: Hilody tách theo các dấu này.';
+
+  @override
+  String get settingsGenreSplitExampleNote =>
+      'Thêm & thì mọi thể loại có dấu đó sẽ bị tách — nhớ đưa tên ghép (vd. “R&B/Soul”, “Drum & Bass”) vào Không tách.';
+
+  @override
+  String get settingsGenreSplitKeepHint =>
+      'Thể loại giữ nguyên dù có chứa dấu tách.';
+
+  @override
+  String get settingsGenreSplitSeparatorInput => 'Thêm dấu tách, vd. “ · ”';
+
+  @override
+  String get settingsGenreSplitKeepInput =>
+      'Thể loại giữ nguyên, vd. “R&B/Soul”';
+
+  @override
+  String get settingsGenreSplitNoSeparators =>
+      'Không có dấu tách nào: thể loại giữ nguyên.';
+
+  @override
+  String settingsGenreSplitResetTo(int separators, int keep) {
+    return '$separators dấu tách, $keep thể loại giữ nguyên';
+  }
+
+  @override
+  String get settingsGenreSplitResetTitle =>
+      'Khôi phục luật tách thể loại mặc định?';
+
+  @override
+  String get settingsGenreSplitResetBody =>
+      'Danh sách dấu tách và thể loại giữ nguyên về như lúc cài. Thư viện cập nhật ở nền.';
+
+  @override
+  String settingsGenreSplitAddedGroup(String value) {
+    return 'Đã thêm “$value” · thêm tên thể loại ghép có dấu này vào Không tách';
+  }
+
+  @override
+  String settingsSplitShowMore(int count) {
+    return 'Xem thêm (còn $count mục)';
+  }
+
+  @override
+  String get settingsSplitShowLess => 'Thu gọn';
+
+  @override
+  String get settingsAlbumGroupingValueArtist => 'Nghệ sĩ album';
+
+  @override
+  String get settingsAlbumGroupingValueYear => 'Năm';
+
+  @override
+  String get settingsAlbumGroupingValueArtistYear => 'Nghệ sĩ album · Năm';
+
+  @override
+  String get settingsAlbumGroupingValueTitleOnly => 'Chỉ tên album';
+
+  @override
+  String get settingsAlbumGroupingIntro =>
+      'Bài cùng tên album là một album. Bật thêm điều kiện bên dưới để tách các bản phát hành cùng tên.';
+
+  @override
+  String get settingsAlbumGroupingSection => 'Điều kiện tách';
+
+  @override
+  String get settingsAlbumGroupingSectionHint =>
+      'Mã nhận diện MusicBrainz trong tag luôn được dùng tự động nếu có. Đổi cài đặt áp dụng ngay ở nền — không cần đọc lại tag từ tệp.';
+
+  @override
+  String get settingsAlbumGroupingByArtist => 'Tách theo nghệ sĩ album';
+
+  @override
+  String get settingsAlbumGroupingByArtistDesc =>
+      'Tách album cùng tên nhưng khác nghệ sĩ album. Album thiếu nghệ sĩ album mà có nhiều ca sĩ cùng thư mục vẫn gom thành Nhiều nghệ sĩ.';
+
+  @override
+  String get settingsAlbumGroupingByYear => 'Tách theo năm';
+
+  @override
+  String get settingsAlbumGroupingByYearDesc =>
+      'Tách album cùng tên phát hành vào các năm khác nhau (vd. bản gốc và bản tái bản).';
+
+  @override
+  String get settingsAlbumGroupingRegroup => 'Cập nhật lại nhóm album';
+
+  @override
+  String get settingsAlbumGroupingRegroupDesc =>
+      'Gom lại album từ dữ liệu đã có, không đọc lại tag';
+
+  @override
+  String get settingsAlbumGroupingUpdated =>
+      'Đã đổi cách nhóm album · thư viện cập nhật ở nền';
+
+  @override
+  String get settingsAlbumGroupingRegrouping =>
+      'Đang cập nhật lại nhóm album ở nền (không đọc lại tag)';
 
   @override
   String get settingsLibraryLanguageSource => 'Nguồn ngôn ngữ';

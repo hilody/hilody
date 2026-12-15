@@ -3168,7 +3168,7 @@
   "settingsLibraryRescanning": "Đang quét lại thư viện ở nền",
   "settingsLibraryMergeFolders": "Gộp thư mục chỉ có một thư mục con",
   "settingsLibraryMergeFoldersDesc": "Tab Thư mục: đi thẳng xuống thư mục con duy nhất.",
-  "settingsLibraryAlbumGrouping": "Nhóm album theo",
+  "settingsLibraryAlbumGrouping": "Gom nhóm album",
   "settingsLibraryRemoved": "Đã loại khỏi thư viện",
   "settingsLibraryTabsHintMobile": "Bật tab muốn hiện, kéo để sắp xếp. Ít nhất 1 tab. Tab là hàng tab con ở đầu Thư viện.",
   "settingsLibraryTabsHintDesktop": "Bật tab muốn hiện, kéo để sắp xếp. Ít nhất 1 tab. Tab là các mục Thư viện ở thanh bên.",
@@ -3240,13 +3240,13 @@
   },
   "settingsArtistSplitIntro": "Một bài nhiều nghệ sĩ: Hilody tách tên theo các dấu này.",
   "settingsArtistSplitExample": "Ví dụ",
-  "settingsArtistSplitExampleNote": "Danh sách mặc định không có , và & vì nhiều tên nhóm chứa chúng. Muốn tách theo chúng thì thêm vào đây, rồi thêm các tên nhóm đó vào Không tách.",
+  "settingsArtistSplitExampleNote": "Thêm , hoặc & thì mọi tên có dấu đó sẽ bị tách — nhớ đưa tên nhóm (vd. “Earth, Wind & Fire”) vào Không tách.",
   "settingsArtistSplitSeparators": "Dấu tách",
   "settingsArtistSplitSeparatorsHint": "Dấu cách hiện là ␣. Thay đổi áp dụng ngay, thư viện cập nhật ở nền.",
   "settingsArtistSplitKeep": "Không tách",
   "settingsArtistSplitKeepHint": "Tên giữ nguyên là một nghệ sĩ dù có chứa dấu tách.",
   "settingsArtistSplitSeparatorInput": "Thêm dấu tách, vd. “ x ”",
-  "settingsArtistSplitKeepInput": "Tên nghệ sĩ, vd. “Hồ Ngọc Hà / Noo”",
+  "settingsArtistSplitKeepInput": "Tên nhóm giữ nguyên, vd. “Earth, Wind & Fire”",
   "settingsArtistSplitAdd": "Thêm",
   "settingsArtistSplitRemove": "Bỏ {value}",
   "@settingsArtistSplitRemove": {
@@ -3316,6 +3316,58 @@
     }
   },
   "settingsArtistSplitRestored": "Đã khôi phục mặc định",
+  "settingsLibraryGenreSplit": "Tách thể loại",
+  "settingsGenreSplitIntro": "Một bài nhiều thể loại: Hilody tách theo các dấu này.",
+  "settingsGenreSplitExampleNote": "Thêm & thì mọi thể loại có dấu đó sẽ bị tách — nhớ đưa tên ghép (vd. “R&B/Soul”, “Drum & Bass”) vào Không tách.",
+  "settingsGenreSplitKeepHint": "Thể loại giữ nguyên dù có chứa dấu tách.",
+  "settingsGenreSplitSeparatorInput": "Thêm dấu tách, vd. “ · ”",
+  "settingsGenreSplitKeepInput": "Thể loại giữ nguyên, vd. “R&B/Soul”",
+  "settingsGenreSplitNoSeparators": "Không có dấu tách nào: thể loại giữ nguyên.",
+  "settingsGenreSplitResetTo": "{separators} dấu tách, {keep} thể loại giữ nguyên",
+  "@settingsGenreSplitResetTo": {
+    "placeholders": {
+      "separators": {
+        "type": "int"
+      },
+      "keep": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsGenreSplitResetTitle": "Khôi phục luật tách thể loại mặc định?",
+  "settingsGenreSplitResetBody": "Danh sách dấu tách và thể loại giữ nguyên về như lúc cài. Thư viện cập nhật ở nền.",
+  "settingsGenreSplitAddedGroup": "Đã thêm “{value}” · thêm tên thể loại ghép có dấu này vào Không tách",
+  "@settingsGenreSplitAddedGroup": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitShowMore": "Xem thêm (còn {count} mục)",
+  "@settingsSplitShowMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitShowLess": "Thu gọn",
+  "settingsAlbumGroupingValueArtist": "Nghệ sĩ album",
+  "settingsAlbumGroupingValueYear": "Năm",
+  "settingsAlbumGroupingValueArtistYear": "Nghệ sĩ album · Năm",
+  "settingsAlbumGroupingValueTitleOnly": "Chỉ tên album",
+  "settingsAlbumGroupingIntro": "Bài cùng tên album là một album. Bật thêm điều kiện bên dưới để tách các bản phát hành cùng tên.",
+  "settingsAlbumGroupingSection": "Điều kiện tách",
+  "settingsAlbumGroupingSectionHint": "Mã nhận diện MusicBrainz trong tag luôn được dùng tự động nếu có. Đổi cài đặt áp dụng ngay ở nền — không cần đọc lại tag từ tệp.",
+  "settingsAlbumGroupingByArtist": "Tách theo nghệ sĩ album",
+  "settingsAlbumGroupingByArtistDesc": "Tách album cùng tên nhưng khác nghệ sĩ album. Album thiếu nghệ sĩ album mà có nhiều ca sĩ cùng thư mục vẫn gom thành Nhiều nghệ sĩ.",
+  "settingsAlbumGroupingByYear": "Tách theo năm",
+  "settingsAlbumGroupingByYearDesc": "Tách album cùng tên phát hành vào các năm khác nhau (vd. bản gốc và bản tái bản).",
+  "settingsAlbumGroupingRegroup": "Cập nhật lại nhóm album",
+  "settingsAlbumGroupingRegroupDesc": "Gom lại album từ dữ liệu đã có, không đọc lại tag",
+  "settingsAlbumGroupingUpdated": "Đã đổi cách nhóm album · thư viện cập nhật ở nền",
+  "settingsAlbumGroupingRegrouping": "Đang cập nhật lại nhóm album ở nền (không đọc lại tag)",
   "settingsLibraryLanguageSource": "Nguồn ngôn ngữ",
   "settingsLibraryLanguageSourceCaption": "Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).",
   "settingsLibraryNumberStyle": "Kiểu số thứ tự",

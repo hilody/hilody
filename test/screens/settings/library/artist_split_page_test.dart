@@ -25,8 +25,12 @@ void main() {
     expect(find.text('␣featuring␣'), findsOneWidget);
     expect(find.text('AC/DC'), findsOneWidget);
     expect(find.text('+ ␣with␣'), findsOneWidget);
+    expect(find.text('+ ,'), findsOneWidget);
+    expect(find.text('+ &'), findsOneWidget);
     // The example is split by the rules as they are.
-    expect(find.text('Chi Pu'), findsOneWidget);
+    expect(find.text('Daft Punk'), findsOneWidget);
+    expect(find.text('Pharrell Williams'), findsOneWidget);
+    expect(find.text('Nile Rodgers'), findsOneWidget);
     expect(find.text('Already the default'), findsOneWidget);
     final semantics = tester.ensureSemantics();
     expect(
@@ -137,6 +141,34 @@ void main() {
     await h.settings.store.write('library.artist_separators', ['ok', 3]);
     await tester.pumpAndSettle();
     expect(find.text('␣feat.␣'), findsOneWidget);
+  });
+
+  testWidgets('keep whole collapses above 50 chips and expands on tap', (
+    tester,
+  ) async {
+    final h = await open(tester);
+    final many = [for (var i = 1; i <= 55; i++) 'Band $i'];
+    await h.settings.store.write('library.artist_keep_whole', many);
+    await tester.pumpAndSettle();
+    expect(find.text('Band 1'), findsOneWidget);
+    expect(find.text('Band 50'), findsOneWidget);
+    expect(find.text('Band 51'), findsNothing);
+    expect(find.text('Show more (5 more)'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Show more (5 more)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show more (5 more)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Band 51'), findsOneWidget);
+    expect(find.text('Band 55'), findsOneWidget);
+    expect(find.text('Show less'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Show less'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show less'));
+    await tester.pumpAndSettle();
+    expect(find.text('Band 51'), findsNothing);
+    expect(find.text('Show more (5 more)'), findsOneWidget);
   });
 
   testWidgets('the back arrow leads to Library', (tester) async {

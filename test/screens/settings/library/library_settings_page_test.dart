@@ -283,7 +283,7 @@ void main() {
     testWidgets('watching folders is coming soon', (tester) async {
       await openLibrary(tester);
       expect(find.text('Update when folders change'), findsOneWidget);
-      expect(find.text('Coming soon'), findsNWidgets(3));
+      expect(find.text('Coming soon'), findsNWidgets(2));
     });
   });
 
@@ -296,13 +296,17 @@ void main() {
       expect(h.settings.store.read('library.compact_folders'), false);
     });
 
-    testWidgets('album grouping and removed tracks are coming soon', (
-      tester,
-    ) async {
-      await openLibrary(tester);
-      expect(find.text('Group albums by'), findsOneWidget);
-      expect(find.text('Removed from library'), findsOneWidget);
-    });
+    testWidgets(
+      'album grouping and genre split open their pages; removed is coming soon',
+      (tester) async {
+        await openLibrary(tester);
+        expect(find.text('Split genres'), findsOneWidget);
+        expect(find.text('3 separators'), findsOneWidget);
+        expect(find.text('Album grouping'), findsOneWidget);
+        expect(find.text('Album artist'), findsOneWidget);
+        expect(find.text('Removed from library'), findsOneWidget);
+      },
+    );
   });
 
   group('first-run blocks in Settings', () {

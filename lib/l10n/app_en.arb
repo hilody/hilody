@@ -3181,7 +3181,7 @@
   "settingsLibraryRescanning": "Rescanning the library in the background",
   "settingsLibraryMergeFolders": "Merge folders with a single subfolder",
   "settingsLibraryMergeFoldersDesc": "Folders tab: go straight into the only subfolder.",
-  "settingsLibraryAlbumGrouping": "Group albums by",
+  "settingsLibraryAlbumGrouping": "Album grouping",
   "settingsLibraryRemoved": "Removed from library",
   "settingsLibraryTabsHintMobile": "Turn on the tabs you want, drag to reorder. At least one tab stays on. Tabs are the sub-tab row at the top of Library.",
   "settingsLibraryTabsHintDesktop": "Turn on the tabs you want, drag to reorder. At least one tab stays on. Tabs are the Library items in the sidebar.",
@@ -3253,13 +3253,13 @@
   },
   "settingsArtistSplitIntro": "One song, several artists: Hilody splits the names at these marks.",
   "settingsArtistSplitExample": "Example",
-  "settingsArtistSplitExampleNote": "The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.",
+  "settingsArtistSplitExampleNote": "Adding , or & splits every name that contains it — remember to add group names (e.g. “Earth, Wind & Fire”) to Keep whole.",
   "settingsArtistSplitSeparators": "Separators",
   "settingsArtistSplitSeparatorsHint": "A space shows as ␣. Changes apply now; the library updates in the background.",
   "settingsArtistSplitKeep": "Keep whole",
   "settingsArtistSplitKeepHint": "Names that stay one artist even when they contain a separator.",
   "settingsArtistSplitSeparatorInput": "Add a separator, e.g. “ x ”",
-  "settingsArtistSplitKeepInput": "Artist name, e.g. “Hồ Ngọc Hà / Noo”",
+  "settingsArtistSplitKeepInput": "Group name to keep whole, e.g. “Earth, Wind & Fire”",
   "settingsArtistSplitAdd": "Add",
   "settingsArtistSplitRemove": "Remove {value}",
   "@settingsArtistSplitRemove": {
@@ -3329,6 +3329,58 @@
     }
   },
   "settingsArtistSplitRestored": "Defaults restored",
+  "settingsLibraryGenreSplit": "Split genres",
+  "settingsGenreSplitIntro": "One song, several genres: Hilody splits them at these marks.",
+  "settingsGenreSplitExampleNote": "Adding & splits every genre that contains it — remember to add compound names (e.g. “R&B/Soul”, “Drum & Bass”) to Keep whole.",
+  "settingsGenreSplitKeepHint": "Genres that stay one tag even when they contain a separator.",
+  "settingsGenreSplitSeparatorInput": "Add a separator, e.g. “ · ”",
+  "settingsGenreSplitKeepInput": "Genre to keep whole, e.g. “R&B/Soul”",
+  "settingsGenreSplitNoSeparators": "No separators: genres stay as they are.",
+  "settingsGenreSplitResetTo": "{separators, plural, =1{1 separator} other{{separators} separators}}, {keep, plural, =1{1 kept genre} other{{keep} kept genres}}",
+  "@settingsGenreSplitResetTo": {
+    "placeholders": {
+      "separators": {
+        "type": "int"
+      },
+      "keep": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsGenreSplitResetTitle": "Restore the default genre split rules?",
+  "settingsGenreSplitResetBody": "The separators and kept genres go back to how they were at install. The library updates in the background.",
+  "settingsGenreSplitAddedGroup": "Added “{value}” · add compound genres that contain it to Keep whole",
+  "@settingsGenreSplitAddedGroup": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitShowMore": "Show more ({count} more)",
+  "@settingsSplitShowMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitShowLess": "Show less",
+  "settingsAlbumGroupingValueArtist": "Album artist",
+  "settingsAlbumGroupingValueYear": "Year",
+  "settingsAlbumGroupingValueArtistYear": "Album artist · Year",
+  "settingsAlbumGroupingValueTitleOnly": "Album title only",
+  "settingsAlbumGroupingIntro": "Songs with the same album title form one album. Turn on extra rules below to separate releases that share a title.",
+  "settingsAlbumGroupingSection": "Split by",
+  "settingsAlbumGroupingSectionHint": "MusicBrainz release IDs in tags are always used automatically when present. Changes apply in the background without re-reading tags from files.",
+  "settingsAlbumGroupingByArtist": "Split by album artist",
+  "settingsAlbumGroupingByArtistDesc": "Separate albums with the same title and different album artists. Albums missing album artist with multiple artists in one folder still group as Various Artists.",
+  "settingsAlbumGroupingByYear": "Split by year",
+  "settingsAlbumGroupingByYearDesc": "Separate albums with the same title released in different years (e.g. original and reissue).",
+  "settingsAlbumGroupingRegroup": "Regroup albums",
+  "settingsAlbumGroupingRegroupDesc": "Rebuild album groups from stored data without re-reading tags",
+  "settingsAlbumGroupingUpdated": "Album grouping updated · library updating in the background",
+  "settingsAlbumGroupingRegrouping": "Updating album grouping in the background (without re-reading tags)",
   "settingsLibraryLanguageSource": "Language source",
   "settingsLibraryLanguageSourceCaption": "How Hilody decides which language a song is in (Language tab).",
   "settingsLibraryNumberStyle": "Number style",

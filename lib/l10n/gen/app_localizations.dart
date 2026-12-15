@@ -6499,7 +6499,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLibraryAlbumGrouping.
   ///
   /// In en, this message translates to:
-  /// **'Group albums by'**
+  /// **'Album grouping'**
   String get settingsLibraryAlbumGrouping;
 
   /// No description provided for @settingsLibraryRemoved.
@@ -6607,7 +6607,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsArtistSplitExampleNote.
   ///
   /// In en, this message translates to:
-  /// **'The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.'**
+  /// **'Adding , or & splits every name that contains it — remember to add group names (e.g. “Earth, Wind & Fire”) to Keep whole.'**
   String get settingsArtistSplitExampleNote;
 
   /// No description provided for @settingsArtistSplitSeparators.
@@ -6643,7 +6643,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsArtistSplitKeepInput.
   ///
   /// In en, this message translates to:
-  /// **'Artist name, e.g. “Hồ Ngọc Hà / Noo”'**
+  /// **'Group name to keep whole, e.g. “Earth, Wind & Fire”'**
   String get settingsArtistSplitKeepInput;
 
   /// No description provided for @settingsArtistSplitAdd.
@@ -6747,6 +6747,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Defaults restored'**
   String get settingsArtistSplitRestored;
+
+  /// No description provided for @settingsLibraryGenreSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split genres'**
+  String get settingsLibraryGenreSplit;
+
+  /// No description provided for @settingsGenreSplitIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'One song, several genres: Hilody splits them at these marks.'**
+  String get settingsGenreSplitIntro;
+
+  /// No description provided for @settingsGenreSplitExampleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding & splits every genre that contains it — remember to add compound names (e.g. “R&B/Soul”, “Drum & Bass”) to Keep whole.'**
+  String get settingsGenreSplitExampleNote;
+
+  /// No description provided for @settingsGenreSplitKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres that stay one tag even when they contain a separator.'**
+  String get settingsGenreSplitKeepHint;
+
+  /// No description provided for @settingsGenreSplitSeparatorInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a separator, e.g. “ · ”'**
+  String get settingsGenreSplitSeparatorInput;
+
+  /// No description provided for @settingsGenreSplitKeepInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre to keep whole, e.g. “R&B/Soul”'**
+  String get settingsGenreSplitKeepInput;
+
+  /// No description provided for @settingsGenreSplitNoSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'No separators: genres stay as they are.'**
+  String get settingsGenreSplitNoSeparators;
+
+  /// No description provided for @settingsGenreSplitResetTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{separators, plural, =1{1 separator} other{{separators} separators}}, {keep, plural, =1{1 kept genre} other{{keep} kept genres}}'**
+  String settingsGenreSplitResetTo(int separators, int keep);
+
+  /// No description provided for @settingsGenreSplitResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the default genre split rules?'**
+  String get settingsGenreSplitResetTitle;
+
+  /// No description provided for @settingsGenreSplitResetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The separators and kept genres go back to how they were at install. The library updates in the background.'**
+  String get settingsGenreSplitResetBody;
+
+  /// No description provided for @settingsGenreSplitAddedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{value}” · add compound genres that contain it to Keep whole'**
+  String settingsGenreSplitAddedGroup(String value);
+
+  /// No description provided for @settingsSplitShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more ({count} more)'**
+  String settingsSplitShowMore(int count);
+
+  /// No description provided for @settingsSplitShowLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get settingsSplitShowLess;
+
+  /// No description provided for @settingsAlbumGroupingValueArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artist'**
+  String get settingsAlbumGroupingValueArtist;
+
+  /// No description provided for @settingsAlbumGroupingValueYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get settingsAlbumGroupingValueYear;
+
+  /// No description provided for @settingsAlbumGroupingValueArtistYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artist · Year'**
+  String get settingsAlbumGroupingValueArtistYear;
+
+  /// No description provided for @settingsAlbumGroupingValueTitleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Album title only'**
+  String get settingsAlbumGroupingValueTitleOnly;
+
+  /// No description provided for @settingsAlbumGroupingIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs with the same album title form one album. Turn on extra rules below to separate releases that share a title.'**
+  String get settingsAlbumGroupingIntro;
+
+  /// No description provided for @settingsAlbumGroupingSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by'**
+  String get settingsAlbumGroupingSection;
+
+  /// No description provided for @settingsAlbumGroupingSectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'MusicBrainz release IDs in tags are always used automatically when present. Changes apply in the background without re-reading tags from files.'**
+  String get settingsAlbumGroupingSectionHint;
+
+  /// No description provided for @settingsAlbumGroupingByArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by album artist'**
+  String get settingsAlbumGroupingByArtist;
+
+  /// No description provided for @settingsAlbumGroupingByArtistDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate albums with the same title and different album artists. Albums missing album artist with multiple artists in one folder still group as Various Artists.'**
+  String get settingsAlbumGroupingByArtistDesc;
+
+  /// No description provided for @settingsAlbumGroupingByYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by year'**
+  String get settingsAlbumGroupingByYear;
+
+  /// No description provided for @settingsAlbumGroupingByYearDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate albums with the same title released in different years (e.g. original and reissue).'**
+  String get settingsAlbumGroupingByYearDesc;
+
+  /// No description provided for @settingsAlbumGroupingRegroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Regroup albums'**
+  String get settingsAlbumGroupingRegroup;
+
+  /// No description provided for @settingsAlbumGroupingRegroupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild album groups from stored data without re-reading tags'**
+  String get settingsAlbumGroupingRegroupDesc;
+
+  /// No description provided for @settingsAlbumGroupingUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Album grouping updated · library updating in the background'**
+  String get settingsAlbumGroupingUpdated;
+
+  /// No description provided for @settingsAlbumGroupingRegrouping.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating album grouping in the background (without re-reading tags)'**
+  String get settingsAlbumGroupingRegrouping;
 
   /// No description provided for @settingsLibraryLanguageSource.
   ///
