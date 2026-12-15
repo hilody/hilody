@@ -13,6 +13,7 @@ import '../data/start_guard.dart';
 import '../domain/audio_engine.dart';
 import '../domain/cleanup_kind.dart';
 import '../domain/remote_duration_store.dart';
+import '../domain/remote_origin.dart';
 import '../domain/remote_playback.dart';
 import '../domain/removed_queue_entry.dart';
 import '../domain/replaced_queue.dart';
@@ -286,11 +287,11 @@ class PlayerController implements PlaybackCommands {
   // loaded and handed-over tokens only; [_blocks] the paused installs, keyed
   // by install id, and [_offline] the pause that covers every remote entry.
   final Map<EngineToken, _RemoteInfo> _remoteUri = {};
-  final Map<String, _Block> _blocks = {};
+  final Map<RemoteOrigin, _Block> _blocks = {};
   _Block? _offline;
   int _blockEpisode = 0;
   (int, int)? _lastBlockNotice;
-  ({String installId, int count})? _trackFails;
+  ({RemoteOrigin origin, int count})? _trackFails;
   int? _reresolveEntry;
 
   /// Furthest position the loaded file reported since it loaded, seeked or
@@ -299,7 +300,7 @@ class PlayerController implements PlaybackCommands {
   /// a row; a natural end, a user jump or a user play (Retry) resets it.
   Duration _furthest = Duration.zero;
   bool _cutChecking = false;
-  ({String installId, int count})? _cutsInRow;
+  ({RemoteOrigin origin, int count})? _cutsInRow;
 
   /// Length the source gave for the current entry while its file is not open
   /// (restore, paused browse, a load under way).

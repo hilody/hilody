@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import '../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
 import '../../../playback/domain/playable.dart';
+import '../../../playback/domain/remote_origin.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../platform/domain/network_cost.dart';
@@ -116,6 +117,8 @@ class OnlineRemotePlayback implements RemotePlayback {
   @override
   Future<Playable> urlFor(RemoteTrackRef ref) async {
     const remote = Unplayable(UnplayableReason.remote);
+    final origin = ref.origin;
+    if (origin is! PluginOrigin) return remote;
     final locator = ref.locator;
     if (locator.isEmpty ||
         locator == '.' ||
@@ -124,11 +127,11 @@ class OnlineRemotePlayback implements RemotePlayback {
       return remote;
     }
     if (!await _ready() || _closed) return remote;
-    final view = watcher.view(ref.installId);
+    final view = watcher.view(origin.installId);
     if (view == null || ref.account != view.account) {
       return const Unplayable(UnplayableReason.sourceRemoved);
     }
-    if (gate.recent(ref.installId) == GateAnswer.locked) {
+    if (gate.recent(origin.installId) == GateAnswer.locked) {
       return const Unplayable(UnplayableReason.proLocked);
     }
     return RemoteStream(
@@ -136,13 +139,13 @@ class OnlineRemotePlayback implements RemotePlayback {
         buildProxyUrl(
           listener.port!,
           token.value,
-          ref.installId,
+          origin.installId,
           view.installedAt,
           locator,
         ),
       ),
       ref.durationMs,
-      installId: ref.installId,
+      origin: origin,
       sourceName: view.name,
     );
   }

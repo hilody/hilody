@@ -114,8 +114,8 @@ class LocalPlayableResolver implements PlayableResolver {
   /// The port may only hand out a stream of this ref's own install, or say why
   /// it cannot; anything else (a local file, another install) fails closed.
   static bool _acceptable(Playable got, RemoteTrackRef ref) => switch (got) {
-    RemoteStream(:final installId, :final uri) =>
-      installId == ref.installId && _isLoopbackStream(uri),
+    RemoteStream(:final origin, :final uri) =>
+      origin == ref.origin && _isLoopbackStream(uri),
     Unplayable(:final reason) =>
       reason == UnplayableReason.remote ||
           reason == UnplayableReason.sourceRemoved ||

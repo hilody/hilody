@@ -178,7 +178,7 @@ extension _Stall on PlayerController {
         token,
         RemoteFailure(
           RemoteFailureKind.busy,
-          installId: info.installId,
+          origin: info.origin,
           sourceName: info.sourceName,
         ),
       );

@@ -138,17 +138,15 @@ extension _Cut on PlayerController {
         kind == RemoteFailureKind.proLocked) {
       return _actOnRemoteFailure(c, info, f, null);
     }
-    final count = _cutsInRow?.installId == info.installId
-        ? _cutsInRow!.count + 1
-        : 1;
-    _cutsInRow = (installId: info.installId, count: count);
+    final count = _cutsInRow?.origin == info.origin ? _cutsInRow!.count + 1 : 1;
+    _cutsInRow = (origin: info.origin, count: count);
     if (count >= _cutsBeforePause) {
       _cutsInRow = null;
       await _pauseAt(
         c,
         RemoteFailure(
           RemoteFailureKind.busy,
-          installId: info.installId,
+          origin: info.origin,
           sourceName: info.sourceName,
         ),
       );

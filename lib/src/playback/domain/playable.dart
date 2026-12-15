@@ -1,4 +1,5 @@
 import '../../media/domain/track_id.dart';
+import 'remote_origin.dart';
 
 /// Why a track cannot be played from this device.
 enum UnplayableReason {
@@ -55,19 +56,26 @@ class LocalFile extends Playable {
   String toString() => 'LocalFile($path)';
 }
 
-/// A stream the app's own loopback proxy serves; [installId] names the plugin
+/// A stream the app's own loopback proxy serves; [origin] identifies the source
 /// and [sourceName] is its display name (the only name a notice may show).
 class RemoteStream extends Playable {
   const RemoteStream(
     this.uri,
     this.durationMs, {
-    required this.installId,
+    String? installId,
+    RemoteOrigin? origin,
     required this.sourceName,
-  });
+  }) : assert((origin == null) != (installId == null)),
+       _origin = origin,
+       _installId = installId;
 
   final Uri uri;
   final int? durationMs;
-  final String installId;
+  // Keep const construction for callers that already have a plugin id.
+  final String? _installId;
+  final RemoteOrigin? _origin;
+  RemoteOrigin get origin => _origin ?? PluginOrigin(_installId!);
+  String get installId => (origin as PluginOrigin).installId;
   final String sourceName;
 
   @override
@@ -75,15 +83,15 @@ class RemoteStream extends Playable {
       other is RemoteStream &&
       other.uri == uri &&
       other.durationMs == durationMs &&
-      other.installId == installId &&
+      other.origin == origin &&
       other.sourceName == sourceName;
 
   @override
-  int get hashCode => Object.hash(uri, durationMs, installId, sourceName);
+  int get hashCode => Object.hash(uri, durationMs, origin, sourceName);
 
   // The uri holds a token: never print it.
   @override
-  String toString() => 'RemoteStream($installId)';
+  String toString() => 'RemoteStream($origin)';
 }
 
 class Unplayable extends Playable {
