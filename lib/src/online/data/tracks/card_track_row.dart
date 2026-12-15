@@ -5,13 +5,13 @@ import '../../../database/tables.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/contract/item_ref.dart';
 import '../../domain/contract/online_card.dart';
+import 'card_library_names.dart';
 
 /// The snapshot row of a track card. `locator` and `rel_path` are the
 /// plugin's id as it came (no format is derived from it). Optional fields
 /// are left absent when the card has none, so a later write never erases
 /// what an earlier one stored; [webUrl] is decided by the caller (absent,
-/// null to clear, or the link). Never sets codec, status or user columns, and
-/// no artist rows are written.
+/// null to clear, or the link). Never sets codec, status or user columns.
 ///
 /// Throws [ArgumentError] for a card that is not a track or whose id looks
 /// like a URL or is not valid UTF-16.
@@ -22,6 +22,9 @@ TracksCompanion cardTrackRow(
   required String? coverUrl,
   required Value<String?> webUrl,
   required int now,
+  CardLibraryNames? libraryNames,
+  String? storedAlbum,
+  String? detectedLanguage,
 }) {
   if (card.kind != OnlineCardKind.track) {
     throw ArgumentError.value(card.kind.name, 'card', 'only tracks are saved');
@@ -33,10 +36,10 @@ TracksCompanion cardTrackRow(
     throw ArgumentError.value('<id>', 'card.id', 'is not valid text');
   }
   final artist = card.artist;
-  final album = card.album?.name;
-  final key = album == null
-      ? null
-      : albumKeyFor(album: album, artists: [artist ?? '']);
+  final album = card.album?.name ?? storedAlbum;
+  final key = (libraryNames ?? cardLibraryNames(card, storedAlbum: storedAlbum))
+      .albumKey;
+  final language = languageKey(detectedLanguage);
   return TracksCompanion.insert(
     uid: trackUid(sourceUid, card.id),
     sourceId: sourceId,
@@ -57,6 +60,8 @@ TracksCompanion cardTrackRow(
     albumArtistKey: album == null
         ? const Value.absent()
         : Value(key?.artistKey),
+    language: Value(language),
+    languageDetected: Value(language == null ? 0 : 1),
     durationMs: Value.absentIfNull(card.duration?.inMilliseconds),
     coverUrl: Value.absentIfNull(coverUrl),
     webUrl: webUrl,
