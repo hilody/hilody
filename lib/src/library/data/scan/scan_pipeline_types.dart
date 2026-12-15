@@ -1,6 +1,7 @@
 import '../../../database/database.dart';
 import '../../../platform/domain/media_permissions.dart';
 import '../../../storage/data/local_folder_source.dart';
+import '../../domain/scan/album_grouping.dart';
 import '../../domain/scan/read_rules.dart';
 import '../../domain/scan/scan_rules.dart';
 import '../../domain/scan_status.dart';
@@ -29,8 +30,11 @@ class ScanPipelineDeps {
     this.readRulesApplied = const {},
     this.onReadRulesApplied,
     this.applyDuplicateHiding,
+    AlbumGrouping? albumGrouping,
+    this.runLibraryPasses,
   }) : yielder = yielder ?? ScanYield(),
-       readRules = readRules ?? LibraryReadRules.defaults;
+       readRules = readRules ?? LibraryReadRules.defaults,
+       albumGrouping = albumGrouping ?? AlbumGrouping.defaults;
 
   final AppDatabase db;
   final LocalFolderSource source;
@@ -63,6 +67,14 @@ class ScanPipelineDeps {
   /// end of every pass that touched folders, completed or stopped, before the
   /// library counts. A failure is logged and does not fail the pass.
   final Future<void> Function()? applyDuplicateHiding;
+
+  /// Album grouping rules read once when the pass starts.
+  final AlbumGrouping albumGrouping;
+
+  /// Runs post-scan library passes (album resolution) for the given affected
+  /// `album_base_title_key`s. When null, [runScanPass] calls
+  /// `runLibraryPasses` directly with [albumGrouping].
+  final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
 
   /// Milliseconds since the epoch.
   final int Function() now;

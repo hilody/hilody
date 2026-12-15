@@ -30,6 +30,7 @@ abstract final class TrackStatus {
   name: 'tracks_album_key',
   columns: {#albumArtistKey, #albumTitleKey},
 )
+@TableIndex(name: 'tracks_album_base_title', columns: {#albumBaseTitleKey})
 @TableIndex(name: 'tracks_language', columns: {#language})
 @TableIndex.sql(
   'CREATE INDEX tracks_cover_version ON tracks (cover_scan_version) '
@@ -211,6 +212,27 @@ class Tracks extends Table {
   IntColumn get missingSince => integer().nullable()();
   IntColumn get addedAt => integer()();
   IntColumn get updatedAt => integer()();
+
+  // Extended release & album-identity columns. Appended at the end so `lib`
+  // and `status` stay within SQLite's first 63 columns (required for partial
+  // covering indexes `tracks_visible` and `tracks_online_library`).
+
+  /// Compilation flag from file tags (`TCMP`, `cpil`, `COMPILATION`); NULL
+  /// when absent or unrecognized.
+  BoolColumn get compilation => boolean().nullable()();
+
+  /// Normalized release type (`album`, `single`, `ep`, `compilation`, `live`,
+  /// `soundtrack`, `remix`, `broadcast`, `other`); NULL when untagged.
+  TextColumn get releaseType => text().nullable()();
+
+  /// MusicBrainz release (album) identifier; NULL when untagged.
+  TextColumn get mbAlbumId => text().nullable()();
+
+  /// Base album keys written by the row builder, independent of library
+  /// grouping rules and other tracks. `albumResolvePass` derives
+  /// `album_artist_key` and `album_title_key` from these.
+  TextColumn get albumBaseArtistKey => text().nullable()();
+  TextColumn get albumBaseTitleKey => text().nullable()();
 
   @override
   List<Set<Column>> get uniqueKeys => [

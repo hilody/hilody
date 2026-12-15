@@ -67,6 +67,14 @@ Future<FolderTagResult> _runTagPass(
   final db = deps.db;
 
   final stored = await storedRowsOf(db, folder.sourceId, yielder: deps.yielder);
+  final baseTitleById = <int, String>{
+    for (final r in stored)
+      if (r.albumBaseTitleKey != null) r.id: r.albumBaseTitleKey!,
+  };
+  final baseTitleByLocator = <String, String>{
+    for (final r in stored)
+      if (r.albumBaseTitleKey != null) r.locator: r.albumBaseTitleKey!,
+  };
   final diff = stored.length > deps.isolateDiffAbove
       ? await diffAgainstStoredInIsolate(
           listing,
@@ -120,9 +128,21 @@ Future<FolderTagResult> _runTagPass(
           ..stopped = true;
         return false;
       }
-      for (final id in out.ids) {
+      var snapIdx = 0;
+      for (final item in chunk) {
+        if (item is! SnapshotWrite) continue;
+        final id = out.ids[snapIdx++];
         if (id == null) continue;
         if (id <= maxBefore) report.updated++;
+        final row = item.built.row;
+        final newTitle = row.albumBaseTitleKey.present
+            ? row.albumBaseTitleKey.value
+            : null;
+        if (newTitle != null) result.affectedAlbumBaseTitles.add(newTitle);
+        final oldTitle = row.locator.present
+            ? baseTitleByLocator[row.locator.value]
+            : null;
+        if (oldTitle != null) result.affectedAlbumBaseTitles.add(oldTitle);
       }
       await deps.yielder.tick();
     }
@@ -202,6 +222,16 @@ Future<FolderTagResult> _runTagPass(
   if (deps.shouldStop()) return result..stopped = true;
   switch (await markMissingRows(folder, deps, report, candidates, notFound)) {
     case MarkOutcome.done:
+      if (report.missingMarked > 0) {
+        for (final id in candidates) {
+          final t = baseTitleById[id];
+          if (t != null) result.affectedAlbumBaseTitles.add(t);
+        }
+        for (final id in notFound.keys) {
+          final t = baseTitleById[id];
+          if (t != null) result.affectedAlbumBaseTitles.add(t);
+        }
+      }
       break;
     case MarkOutcome.rootVanished:
       return result

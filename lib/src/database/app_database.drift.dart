@@ -113,6 +113,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i3.tracksStatus,
     i3.tracksAddedAt,
     i3.tracksAlbumKey,
+    i3.tracksAlbumBaseTitle,
     i3.tracksLanguage,
     i3.tracksCoverVersion,
     i3.tracksNameKey,

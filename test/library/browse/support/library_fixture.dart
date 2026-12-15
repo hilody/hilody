@@ -62,6 +62,8 @@ Future<int> addLibraryTrack(
       albumDisplayArtist: Value(albumDisplayArtist),
       albumArtistKey: Value(albumKey?.artistKey),
       albumTitleKey: Value(albumKey?.titleKey),
+      albumBaseArtistKey: Value(albumKey?.artistKey),
+      albumBaseTitleKey: Value(albumKey?.titleKey),
       genre: Value(genre),
       genreSearch: Value(genre == null ? null : searchForm(genre)),
       language: Value(languageKey(language)),
@@ -84,7 +86,7 @@ Future<int> addLibraryTrack(
           for (final a in artists) (key: groupKey(a), name: a),
         ],
         TrackNameTable.albumArtists: [
-          if (albumKey != null)
+          if (albumKey != null && (!albumKey.isVa || owners != null))
             for (final o in owners ?? _owners(albumArtist, artists))
               (key: groupKey(o), name: o),
         ],

@@ -104,6 +104,26 @@ void main() {
       expect(await albumSummaries(db), isEmpty);
     });
 
+    test('VA album has isVa = true and artist = null (M9)', () async {
+      await add(
+        'va/1.flac',
+        album: 'Top Hits',
+        albumArtist: 'Various Artists',
+        artists: ['Singer A'],
+      );
+      await add(
+        'solo/1.flac',
+        album: 'Solo',
+        albumArtist: 'Singer A',
+        artists: ['Singer A'],
+      );
+      final byTitle = {for (final a in await albumSummaries(db)) a.title: a};
+      expect(byTitle['Top Hits']!.isVa, isTrue);
+      expect(byTitle['Top Hits']!.artist, isNull);
+      expect(byTitle['Solo']!.isVa, isFalse);
+      expect(byTitle['Solo']!.artist, 'Singer A');
+    });
+
     test(
       'display artist: display tag, album artist, then first artist',
       () async {

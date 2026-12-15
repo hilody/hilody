@@ -51,20 +51,24 @@ Future<List<AlbumSummary>> albumSummaries(
   return [for (final r in rows) _albumFromRow(r)];
 }
 
-AlbumSummary _albumFromRow(QueryRow r) => AlbumSummary(
-  key: AlbumKey(
+AlbumSummary _albumFromRow(QueryRow r) {
+  final key = AlbumKey(
     r.read<String>('artist_key'),
     r.read<String>('title_key'),
-  ).encode(),
-  title: r.read<String>('title'),
-  artist: r.readNullable<String>('artist'),
-  year: r.readNullable<int>('year'),
-  trackCount: r.read<int>('tracks'),
-  durationMs: r.read<int>('duration'),
-  coverKey: r.readNullable<String>('cover'),
-  addedAt: r.read<int>('added'),
-  maxTrackNo: r.readNullable<int>('max_track_no'),
-);
+  );
+  return AlbumSummary(
+    key: key.encode(),
+    title: r.read<String>('title'),
+    artist: key.isVa ? null : r.readNullable<String>('artist'),
+    isVa: key.isVa,
+    year: r.readNullable<int>('year'),
+    trackCount: r.read<int>('tracks'),
+    durationMs: r.read<int>('duration'),
+    coverKey: r.readNullable<String>('cover'),
+    addedAt: r.read<int>('added'),
+    maxTrackNo: r.readNullable<int>('max_track_no'),
+  );
+}
 
 /// The albums of [keys] (encoded `AlbumKey`s), in no particular order, with
 /// the numbers of [albumSummaries]. A key that is not a visible album, or does
@@ -152,12 +156,14 @@ List<List<String>> _albumPairs(List<String> keys) => [
     sql:
         'SELECT t.album_artist_key AS artist_key, '
         't.album_title_key AS title_key, MIN(t.album) AS title, '
+        "CASE WHEN t.album_artist_key LIKE char(31)||'va'||char(31)||'%' "
+        'THEN NULL ELSE '
         'coalesce(MIN(t.album_display_artist), MIN(t.album_artist), '
         '(SELECT ta.artist_name FROM track_artists ta WHERE ta.position = 0 '
         'AND ta.track_id = (SELECT MIN(t2.id) FROM tracks t2 '
         'WHERE t2.album_artist_key = t.album_artist_key '
         'AND t2.album_title_key = t.album_title_key '
-        "AND ${visibleTrackWhere('t2')}))) AS artist, "
+        "AND ${visibleTrackWhere('t2')}))) END AS artist, "
         'MAX(t.year) AS year, COUNT(*) AS tracks, '
         'SUM(coalesce(t.duration_ms, 0)) AS duration, '
         'MIN(t.cover_key) AS cover, MAX(t.added_at) AS added, '

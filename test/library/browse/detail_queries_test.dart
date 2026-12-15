@@ -115,6 +115,27 @@ void main() {
   });
 
   test(
+    'VA album appears in appears-on, never in own, and has no owner key',
+    () async {
+      await add(
+        'comp/1.flac',
+        artists: ['Mia'],
+        album: 'Comp',
+        albumArtist: 'Various Artists',
+      );
+      final r = await artistAlbums(db, ArtistKey('mia'));
+      expect(r.own, isEmpty);
+      expect(r.appears.map((a) => a.title), ['Comp']);
+      expect(r.appears.single.isVa, isTrue);
+      expect(r.appears.single.artist, isNull);
+      expect(
+        await albumOwnerKey(db, AlbumKey.decode(r.appears.single.key)!),
+        isNull,
+      );
+    },
+  );
+
+  test(
     'multi-owner album is in own of both owners, never appears-on',
     () async {
       await add(

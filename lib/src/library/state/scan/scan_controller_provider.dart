@@ -16,6 +16,7 @@ import '../../data/scan/native_cover_maker.dart';
 import '../../data/scan/native_tag_reader.dart';
 import '../../data/scan/scan_pipeline.dart';
 import '../../data/scan/track_gc_runner.dart';
+import 'album_grouping_settings.dart';
 import 'duplicate_hiding.dart';
 import 'scan_controller.dart';
 import 'read_rules_settings.dart';
@@ -31,6 +32,8 @@ final scanControllerProvider = Provider<ScanController>((ref) {
   int now() => DateTime.now().millisecondsSinceEpoch;
   final hiding = ref.watch(duplicateHidingProvider);
   listenDuplicateHiding(ref, hiding);
+  final albumGroupingRunner = ref.watch(albumGroupingRunnerProvider);
+  listenAlbumGrouping(ref, albumGroupingRunner);
   ScanPipelineDeps deps() => ScanPipelineDeps(
     db: db,
     source: ref.read(localFolderSourceProvider),
@@ -43,6 +46,8 @@ final scanControllerProvider = Provider<ScanController>((ref) {
     readRules: ref.read(currentReadRulesProvider),
     readRulesApplied: readAppliedFingerprints(ref.read(settingsStoreProvider)),
     applyDuplicateHiding: hiding.apply,
+    albumGrouping: ref.read(currentAlbumGroupingProvider),
+    runLibraryPasses: (keys) => albumGroupingRunner.run(baseTitleKeys: keys),
     onReadRulesApplied: (uid, fingerprint) => recordReadRulesApplied(
       ref.read(settingsStoreProvider),
       uid,

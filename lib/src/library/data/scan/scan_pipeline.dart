@@ -5,6 +5,7 @@ import '../../domain/scan/read_rules.dart';
 import '../../domain/scan/scan_folder.dart';
 import '../../domain/scan_status.dart';
 import 'library_counts.dart';
+import 'library_passes.dart';
 import 'scan_cover_phase.dart';
 import 'scan_folders.dart';
 import 'scan_pipeline_types.dart';
@@ -38,57 +39,65 @@ Future<ScanOutcome> runScanPass(
       return out..failureKind = 'permission';
     }
     final finished = <int>{};
+    final affectedBaseTitles = <String>{};
     var doneBefore = 0;
     var totalBefore = 0;
-    for (final folder in await liveScanFolders(d.db)) {
-      if (hooks.shouldStop()) break;
-      if (session.stuck.contains(folder.root)) {
-        _log.warning('${folder.root}: skipped, a native call is still stuck');
-        out.failureKind ??= 'native_timeout';
-        continue;
-      }
-      var folderTotal = 0;
-      try {
-        final result = await _scanFolder(d, session, hooks, folder, full, (
-          done,
-          total,
-        ) {
-          folderTotal = total;
-          hooks.onStatus(
-            ScanRunning(
-              phase: ScanPhase.tags,
-              done: doneBefore + done,
-              total: totalBefore + total,
-            ),
-          );
-        });
-        out.added += result.report.added;
-        final r = result.report;
-        if (r.added + r.updated + r.missingMarked > 0) {
-          // A copy that went missing may have been the shown one.
-          await _applyDuplicateHiding(d, hooks);
-        }
-        if (result.nativeStuck) {
-          session.stuck.add(folder.root);
-          final pending = result.pendingNative;
-          if (pending != null) {
-            out.pending.add((key: folder.root, future: pending));
-          }
+    try {
+      for (final folder in await liveScanFolders(d.db)) {
+        if (hooks.shouldStop()) break;
+        if (session.stuck.contains(folder.root)) {
+          _log.warning('${folder.root}: skipped, a native call is still stuck');
           out.failureKind ??= 'native_timeout';
+          continue;
         }
-        out.failureKind ??= result.failureKind;
-        if (result.readEveryRow) await _noteReadRulesApplied(d, folder);
-        if (result.finished) {
-          finished.add(folder.sourceId);
-          doneBefore += folderTotal;
-          totalBefore += folderTotal;
+        var folderTotal = 0;
+        try {
+          final result = await _scanFolder(d, session, hooks, folder, full, (
+            done,
+            total,
+          ) {
+            folderTotal = total;
+            hooks.onStatus(
+              ScanRunning(
+                phase: ScanPhase.tags,
+                done: doneBefore + done,
+                total: totalBefore + total,
+              ),
+            );
+          });
+          out.added += result.report.added;
+          affectedBaseTitles.addAll(result.affectedAlbumBaseTitles);
+          final r = result.report;
+          if (r.added + r.updated + r.missingMarked > 0) {
+            // A copy that went missing may have been the shown one.
+            await _applyDuplicateHiding(d, hooks);
+          }
+          if (result.nativeStuck) {
+            session.stuck.add(folder.root);
+            final pending = result.pendingNative;
+            if (pending != null) {
+              out.pending.add((key: folder.root, future: pending));
+            }
+            out.failureKind ??= 'native_timeout';
+          }
+          out.failureKind ??= result.failureKind;
+          if (result.readEveryRow) await _noteReadRulesApplied(d, folder);
+          if (result.finished) {
+            finished.add(folder.sourceId);
+            doneBefore += folderTotal;
+            totalBefore += folderTotal;
+          }
+        } on Object catch (e, st) {
+          _log.severe('${folder.root}: scan failed', e, st);
+          out.failureKind ??= 'io';
         }
-      } on Object catch (e, st) {
-        _log.severe('${folder.root}: scan failed', e, st);
-        out.failureKind ??= 'io';
+      }
+      await _applyDuplicateHiding(d, hooks);
+    } finally {
+      if (affectedBaseTitles.isNotEmpty) {
+        await _runLibraryPasses(d, affectedBaseTitles);
       }
     }
-    await _applyDuplicateHiding(d, hooks);
     if (hooks.shouldStop()) return out..stopped = true;
     if (finished.isNotEmpty) {
       await runCoverPhase(d, session, hooks, out, perms, finished);
@@ -111,6 +120,29 @@ Future<void> _applyDuplicateHiding(ScanPipelineDeps d, ScanHooks hooks) async {
     await apply();
   } on Object catch (e, st) {
     _log.warning('duplicate hiding failed', e, st);
+  }
+}
+
+/// Runs post-scan library passes (album resolution) over [baseTitleKeys], even
+/// when the scan stopped mid-way, before `countsForFinished`.
+Future<void> _runLibraryPasses(
+  ScanPipelineDeps d,
+  Set<String> baseTitleKeys,
+) async {
+  try {
+    final runner = d.runLibraryPasses;
+    if (runner != null) {
+      await runner(baseTitleKeys);
+    } else {
+      await runLibraryPasses(
+        d.db,
+        grouping: d.albumGrouping,
+        baseTitleKeys: baseTitleKeys,
+        yielder: d.yielder,
+      );
+    }
+  } on Object catch (e, st) {
+    _log.warning('library passes failed', e, st);
   }
 }
 

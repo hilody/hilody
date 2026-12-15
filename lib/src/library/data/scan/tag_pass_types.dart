@@ -131,6 +131,10 @@ class FolderTagResult {
   /// `io` when the database failed for every row of a batch.
   String? failureKind;
 
+  /// `album_base_title_key` values touched by written or missing-marked rows
+  /// during this folder pass, for `albumResolvePass`.
+  final Set<String> affectedAlbumBaseTitles = {};
+
   /// Every row of the folder was read with this pass's rules: the pass
   /// finished and kept no row unread (suspect or unlistable folders, lost
   /// mounts, transient read errors, failed writes). Only then may the read

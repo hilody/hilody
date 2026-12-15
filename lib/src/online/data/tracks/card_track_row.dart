@@ -59,6 +59,8 @@ TracksCompanion cardTrackRow(
     albumSearch: columns.albumSearch,
     albumTitleKey: columns.albumTitleKey,
     albumArtistKey: columns.albumArtistKey,
+    albumBaseTitleKey: columns.albumBaseTitleKey,
+    albumBaseArtistKey: columns.albumBaseArtistKey,
     language: detectedLanguage.present ? Value(language) : const Value.absent(),
     languageDetected: detectedLanguage.present
         ? Value(language == null ? 0 : 1)
@@ -79,4 +81,6 @@ TracksCompanion cardAlbumColumns(String? album, AlbumKey? key) => album == null
         albumSearch: Value(searchForm(album)),
         albumTitleKey: Value(key?.titleKey),
         albumArtistKey: Value(key?.artistKey),
+        albumBaseTitleKey: Value(key?.titleKey),
+        albumBaseArtistKey: Value(key?.artistKey),
       );

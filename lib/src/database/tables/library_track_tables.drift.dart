@@ -77,6 +77,8 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<bool?> compilation,
   i0.Value<String?> releaseType,
   i0.Value<String?> mbAlbumId,
+  i0.Value<String?> albumBaseArtistKey,
+  i0.Value<String?> albumBaseTitleKey,
 });
 typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int> id,
@@ -146,6 +148,8 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<bool?> compilation,
   i0.Value<String?> releaseType,
   i0.Value<String?> mbAlbumId,
+  i0.Value<String?> albumBaseArtistKey,
+  i0.Value<String?> albumBaseTitleKey,
 });
 
 final class $$TracksTableReferences
@@ -630,6 +634,16 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<String> get mbAlbumId => $composableBuilder(
     column: $table.mbAlbumId,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get albumBaseArtistKey => $composableBuilder(
+    column: $table.albumBaseArtistKey,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get albumBaseTitleKey => $composableBuilder(
+    column: $table.albumBaseTitleKey,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -1133,6 +1147,16 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<String> get albumBaseArtistKey => $composableBuilder(
+    column: $table.albumBaseArtistKey,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get albumBaseTitleKey => $composableBuilder(
+    column: $table.albumBaseTitleKey,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i4.$$SourcesTableOrderingComposer get sourceId {
     final i4.$$SourcesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -1420,6 +1444,16 @@ class $$TracksTableAnnotationComposer
   i0.GeneratedColumn<String> get mbAlbumId =>
       $composableBuilder(column: $table.mbAlbumId, builder: (column) => column);
 
+  i0.GeneratedColumn<String> get albumBaseArtistKey => $composableBuilder(
+    column: $table.albumBaseArtistKey,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get albumBaseTitleKey => $composableBuilder(
+    column: $table.albumBaseTitleKey,
+    builder: (column) => column,
+  );
+
   i4.$$SourcesTableAnnotationComposer get sourceId {
     final i4.$$SourcesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -1687,6 +1721,8 @@ class $$TracksTableTableManager
                 i0.Value<bool?> compilation = const i0.Value.absent(),
                 i0.Value<String?> releaseType = const i0.Value.absent(),
                 i0.Value<String?> mbAlbumId = const i0.Value.absent(),
+                i0.Value<String?> albumBaseArtistKey = const i0.Value.absent(),
+                i0.Value<String?> albumBaseTitleKey = const i0.Value.absent(),
               }) => i1.TracksCompanion(
                 id: id,
                 uid: uid,
@@ -1755,6 +1791,8 @@ class $$TracksTableTableManager
                 compilation: compilation,
                 releaseType: releaseType,
                 mbAlbumId: mbAlbumId,
+                albumBaseArtistKey: albumBaseArtistKey,
+                albumBaseTitleKey: albumBaseTitleKey,
               ),
           createCompanionCallback:
               ({
@@ -1825,6 +1863,8 @@ class $$TracksTableTableManager
                 i0.Value<bool?> compilation = const i0.Value.absent(),
                 i0.Value<String?> releaseType = const i0.Value.absent(),
                 i0.Value<String?> mbAlbumId = const i0.Value.absent(),
+                i0.Value<String?> albumBaseArtistKey = const i0.Value.absent(),
+                i0.Value<String?> albumBaseTitleKey = const i0.Value.absent(),
               }) => i1.TracksCompanion.insert(
                 id: id,
                 uid: uid,
@@ -1893,6 +1933,8 @@ class $$TracksTableTableManager
                 compilation: compilation,
                 releaseType: releaseType,
                 mbAlbumId: mbAlbumId,
+                albumBaseArtistKey: albumBaseArtistKey,
+                albumBaseTitleKey: albumBaseTitleKey,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4466,6 +4508,28 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     type: i0.DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _albumBaseArtistKeyMeta =
+      const i0.VerificationMeta('albumBaseArtistKey');
+  @override
+  late final i0.GeneratedColumn<String> albumBaseArtistKey =
+      i0.GeneratedColumn<String>(
+        'album_base_artist_key',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _albumBaseTitleKeyMeta =
+      const i0.VerificationMeta('albumBaseTitleKey');
+  @override
+  late final i0.GeneratedColumn<String> albumBaseTitleKey =
+      i0.GeneratedColumn<String>(
+        'album_base_title_key',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<i0.GeneratedColumn> get $columns => [
     id,
@@ -4535,6 +4599,8 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     compilation,
     releaseType,
     mbAlbumId,
+    albumBaseArtistKey,
+    albumBaseTitleKey,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5024,6 +5090,24 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         mbAlbumId.isAcceptableOrUnknown(data['mb_album_id']!, _mbAlbumIdMeta),
       );
     }
+    if (data.containsKey('album_base_artist_key')) {
+      context.handle(
+        _albumBaseArtistKeyMeta,
+        albumBaseArtistKey.isAcceptableOrUnknown(
+          data['album_base_artist_key']!,
+          _albumBaseArtistKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('album_base_title_key')) {
+      context.handle(
+        _albumBaseTitleKeyMeta,
+        albumBaseTitleKey.isAcceptableOrUnknown(
+          data['album_base_title_key']!,
+          _albumBaseTitleKeyMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5305,6 +5389,14 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.string,
         data['${effectivePrefix}mb_album_id'],
       ),
+      albumBaseArtistKey: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}album_base_artist_key'],
+      ),
+      albumBaseTitleKey: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}album_base_title_key'],
+      ),
     );
   }
 
@@ -5444,6 +5536,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
 
   /// MusicBrainz release (album) identifier; NULL when untagged.
   final String? mbAlbumId;
+
+  /// Base album keys written by the row builder, independent of library
+  /// grouping rules and other tracks. `albumResolvePass` derives
+  /// `album_artist_key` and `album_title_key` from these.
+  final String? albumBaseArtistKey;
+  final String? albumBaseTitleKey;
   const Track({
     required this.id,
     required this.uid,
@@ -5512,6 +5610,8 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     this.compilation,
     this.releaseType,
     this.mbAlbumId,
+    this.albumBaseArtistKey,
+    this.albumBaseTitleKey,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -5676,6 +5776,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     }
     if (!nullToAbsent || mbAlbumId != null) {
       map['mb_album_id'] = i0.Variable<String>(mbAlbumId);
+    }
+    if (!nullToAbsent || albumBaseArtistKey != null) {
+      map['album_base_artist_key'] = i0.Variable<String>(albumBaseArtistKey);
+    }
+    if (!nullToAbsent || albumBaseTitleKey != null) {
+      map['album_base_title_key'] = i0.Variable<String>(albumBaseTitleKey);
     }
     return map;
   }
@@ -5843,6 +5949,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       mbAlbumId: mbAlbumId == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(mbAlbumId),
+      albumBaseArtistKey: albumBaseArtistKey == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(albumBaseArtistKey),
+      albumBaseTitleKey: albumBaseTitleKey == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(albumBaseTitleKey),
     );
   }
 
@@ -5925,6 +6037,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       compilation: serializer.fromJson<bool?>(json['compilation']),
       releaseType: serializer.fromJson<String?>(json['releaseType']),
       mbAlbumId: serializer.fromJson<String?>(json['mbAlbumId']),
+      albumBaseArtistKey: serializer.fromJson<String?>(
+        json['albumBaseArtistKey'],
+      ),
+      albumBaseTitleKey: serializer.fromJson<String?>(
+        json['albumBaseTitleKey'],
+      ),
     );
   }
   @override
@@ -5998,6 +6116,8 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'compilation': serializer.toJson<bool?>(compilation),
       'releaseType': serializer.toJson<String?>(releaseType),
       'mbAlbumId': serializer.toJson<String?>(mbAlbumId),
+      'albumBaseArtistKey': serializer.toJson<String?>(albumBaseArtistKey),
+      'albumBaseTitleKey': serializer.toJson<String?>(albumBaseTitleKey),
     };
   }
 
@@ -6069,6 +6189,8 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     i0.Value<bool?> compilation = const i0.Value.absent(),
     i0.Value<String?> releaseType = const i0.Value.absent(),
     i0.Value<String?> mbAlbumId = const i0.Value.absent(),
+    i0.Value<String?> albumBaseArtistKey = const i0.Value.absent(),
+    i0.Value<String?> albumBaseTitleKey = const i0.Value.absent(),
   }) => i1.Track(
     id: id ?? this.id,
     uid: uid ?? this.uid,
@@ -6151,6 +6273,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     compilation: compilation.present ? compilation.value : this.compilation,
     releaseType: releaseType.present ? releaseType.value : this.releaseType,
     mbAlbumId: mbAlbumId.present ? mbAlbumId.value : this.mbAlbumId,
+    albumBaseArtistKey: albumBaseArtistKey.present
+        ? albumBaseArtistKey.value
+        : this.albumBaseArtistKey,
+    albumBaseTitleKey: albumBaseTitleKey.present
+        ? albumBaseTitleKey.value
+        : this.albumBaseTitleKey,
   );
   Track copyWithCompanion(i1.TracksCompanion data) {
     return Track(
@@ -6275,6 +6403,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ? data.releaseType.value
           : this.releaseType,
       mbAlbumId: data.mbAlbumId.present ? data.mbAlbumId.value : this.mbAlbumId,
+      albumBaseArtistKey: data.albumBaseArtistKey.present
+          ? data.albumBaseArtistKey.value
+          : this.albumBaseArtistKey,
+      albumBaseTitleKey: data.albumBaseTitleKey.present
+          ? data.albumBaseTitleKey.value
+          : this.albumBaseTitleKey,
     );
   }
 
@@ -6347,7 +6481,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('updatedAt: $updatedAt, ')
           ..write('compilation: $compilation, ')
           ..write('releaseType: $releaseType, ')
-          ..write('mbAlbumId: $mbAlbumId')
+          ..write('mbAlbumId: $mbAlbumId, ')
+          ..write('albumBaseArtistKey: $albumBaseArtistKey, ')
+          ..write('albumBaseTitleKey: $albumBaseTitleKey')
           ..write(')'))
         .toString();
   }
@@ -6421,6 +6557,8 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     compilation,
     releaseType,
     mbAlbumId,
+    albumBaseArtistKey,
+    albumBaseTitleKey,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -6492,7 +6630,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.updatedAt == this.updatedAt &&
           other.compilation == this.compilation &&
           other.releaseType == this.releaseType &&
-          other.mbAlbumId == this.mbAlbumId);
+          other.mbAlbumId == this.mbAlbumId &&
+          other.albumBaseArtistKey == this.albumBaseArtistKey &&
+          other.albumBaseTitleKey == this.albumBaseTitleKey);
 }
 
 class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
@@ -6563,6 +6703,8 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<bool?> compilation;
   final i0.Value<String?> releaseType;
   final i0.Value<String?> mbAlbumId;
+  final i0.Value<String?> albumBaseArtistKey;
+  final i0.Value<String?> albumBaseTitleKey;
   const TracksCompanion({
     this.id = const i0.Value.absent(),
     this.uid = const i0.Value.absent(),
@@ -6631,6 +6773,8 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.compilation = const i0.Value.absent(),
     this.releaseType = const i0.Value.absent(),
     this.mbAlbumId = const i0.Value.absent(),
+    this.albumBaseArtistKey = const i0.Value.absent(),
+    this.albumBaseTitleKey = const i0.Value.absent(),
   });
   TracksCompanion.insert({
     this.id = const i0.Value.absent(),
@@ -6700,6 +6844,8 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.compilation = const i0.Value.absent(),
     this.releaseType = const i0.Value.absent(),
     this.mbAlbumId = const i0.Value.absent(),
+    this.albumBaseArtistKey = const i0.Value.absent(),
+    this.albumBaseTitleKey = const i0.Value.absent(),
   }) : uid = i0.Value(uid),
        sourceId = i0.Value(sourceId),
        locator = i0.Value(locator),
@@ -6775,6 +6921,8 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<bool>? compilation,
     i0.Expression<String>? releaseType,
     i0.Expression<String>? mbAlbumId,
+    i0.Expression<String>? albumBaseArtistKey,
+    i0.Expression<String>? albumBaseTitleKey,
   }) {
     return i0.RawValuesInsertable({
       if (id != null) 'id': id,
@@ -6846,6 +6994,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (compilation != null) 'compilation': compilation,
       if (releaseType != null) 'release_type': releaseType,
       if (mbAlbumId != null) 'mb_album_id': mbAlbumId,
+      if (albumBaseArtistKey != null)
+        'album_base_artist_key': albumBaseArtistKey,
+      if (albumBaseTitleKey != null) 'album_base_title_key': albumBaseTitleKey,
     });
   }
 
@@ -6917,6 +7068,8 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<bool?>? compilation,
     i0.Value<String?>? releaseType,
     i0.Value<String?>? mbAlbumId,
+    i0.Value<String?>? albumBaseArtistKey,
+    i0.Value<String?>? albumBaseTitleKey,
   }) {
     return i1.TracksCompanion(
       id: id ?? this.id,
@@ -6987,6 +7140,8 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       compilation: compilation ?? this.compilation,
       releaseType: releaseType ?? this.releaseType,
       mbAlbumId: mbAlbumId ?? this.mbAlbumId,
+      albumBaseArtistKey: albumBaseArtistKey ?? this.albumBaseArtistKey,
+      albumBaseTitleKey: albumBaseTitleKey ?? this.albumBaseTitleKey,
     );
   }
 
@@ -7198,6 +7353,16 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     if (mbAlbumId.present) {
       map['mb_album_id'] = i0.Variable<String>(mbAlbumId.value);
     }
+    if (albumBaseArtistKey.present) {
+      map['album_base_artist_key'] = i0.Variable<String>(
+        albumBaseArtistKey.value,
+      );
+    }
+    if (albumBaseTitleKey.present) {
+      map['album_base_title_key'] = i0.Variable<String>(
+        albumBaseTitleKey.value,
+      );
+    }
     return map;
   }
 
@@ -7270,7 +7435,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('updatedAt: $updatedAt, ')
           ..write('compilation: $compilation, ')
           ..write('releaseType: $releaseType, ')
-          ..write('mbAlbumId: $mbAlbumId')
+          ..write('mbAlbumId: $mbAlbumId, ')
+          ..write('albumBaseArtistKey: $albumBaseArtistKey, ')
+          ..write('albumBaseTitleKey: $albumBaseTitleKey')
           ..write(')'))
         .toString();
   }
@@ -7283,6 +7450,10 @@ i0.Index get tracksAddedAt => i0.Index(
 i0.Index get tracksAlbumKey => i0.Index(
   'tracks_album_key',
   'CREATE INDEX tracks_album_key ON tracks (album_artist_key, album_title_key)',
+);
+i0.Index get tracksAlbumBaseTitle => i0.Index(
+  'tracks_album_base_title',
+  'CREATE INDEX tracks_album_base_title ON tracks (album_base_title_key)',
 );
 i0.Index get tracksLanguage => i0.Index(
   'tracks_language',

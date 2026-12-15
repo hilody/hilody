@@ -55,9 +55,11 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   // display artist when the album has one.
   final albumArtist = row.readNullable<String>('album_artist')?.trim();
   final aKey = row.readNullable<String>('album_artist_key');
+  final isVa = aKey != null && isVaArtistKey(aKey);
   final ownerKey = row.readNullable<String>('owner_key');
   final albumArtists = [
-    if (albumArtist != null &&
+    if (!isVa &&
+        albumArtist != null &&
         albumArtist.isNotEmpty &&
         ownerKey != null &&
         !artists.any((a) => a.key.key == ownerKey))

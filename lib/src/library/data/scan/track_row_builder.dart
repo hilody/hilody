@@ -129,17 +129,22 @@ BuiltTrack buildSnapshotRow({
     for (final a in f?.albumArtists ?? const <String>[]) ?_blank(a),
   ];
   final albumArtist = _joined(rawAlbumArtists);
+  final taggedOwners = artistsForRow(rawAlbumArtists, rules: splitRules);
   final albumText = _blank(f?.album);
   final albumKey = albumText == null
       ? null
-      : albumKeyFor(album: albumText, albumArtist: albumArtist, artists: names);
+      : albumKeyFor(
+          album: albumText,
+          albumArtists: [for (final o in taggedOwners) o.name],
+          artists: names,
+          compilation: f?.compilation,
+        );
   final album = albumKey == null ? null : albumText;
-  // Owners of the album (membership only; the album key above is unchanged):
-  // the album-artist tag split with the artist rules, else (also when the
-  // tag splits to nothing) the first track artist. Only tracks that have an
-  // album key.
-  final taggedOwners = artistsForRow(rawAlbumArtists, rules: splitRules);
-  final albumOwners = albumKey == null
+  // Owners of the album (membership only): the album-artist tag split with the
+  // artist rules, else (also when the tag splits to nothing) the first track
+  // artist. VA albums have no owner rows (D8). Only tracks that have an album
+  // key.
+  final albumOwners = albumKey == null || albumKey.isVa
       ? const <TrackName>[]
       : taggedOwners.isNotEmpty
       ? taggedOwners
@@ -205,6 +210,8 @@ BuiltTrack buildSnapshotRow({
     languageDetected: Value(!languageFromTag && language != null ? 1 : 0),
     albumArtistKey: Value(albumKey?.artistKey),
     albumTitleKey: Value(albumKey?.titleKey),
+    albumBaseArtistKey: Value(albumKey?.artistKey),
+    albumBaseTitleKey: Value(albumKey?.titleKey),
     trackNo: Value(f?.trackNo),
     trackTotal: Value(f?.trackTotal),
     discNo: Value(f?.discNo),
