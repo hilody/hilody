@@ -7,13 +7,13 @@ import 'hls/hls_adopt.dart';
 import 'hls/hls_play_open.dart';
 import 'hls/hls_timing.dart';
 import 'install_view.dart';
-import 'network_wake.dart';
+import '../../../playback/data/stream_proxy/network_wake.dart';
 import 'answer_validity.dart';
 import 'open_retry.dart';
-import 'playthrough.dart';
-import 'proxy_limits.dart';
-import 'proxy_refusal.dart';
-import 'playthrough_sniff.dart';
+import 'plugin_playthrough.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/playthrough_sniff.dart';
 import 'stream_refresh.dart';
 import 'stream_resolve.dart';
 import 'upstream_chunk.dart';
@@ -159,7 +159,7 @@ Future<OpenOutcome> _openOnce(
   }
   try {
     if (p.token.isCancelled) return _cancelled;
-    final out = await sniffPlaythrough(p, view, open, limits, left);
+    final out = await sniffPlaythrough(p, view.name, open, limits, left);
     if (out is OpenDone) arm(adoptProgressive(p));
     return out;
   } finally {

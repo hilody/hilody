@@ -2,7 +2,7 @@ import 'package:logging/logging.dart';
 
 import '../../../domain/hls/hls_refusal.dart';
 import '../../../../playback/domain/remote_playback.dart';
-import '../proxy_refusal.dart';
+import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
 import '../remote_failure_map.dart';
 import '../upstream_judge.dart';
 import 'flat_refusal.dart';

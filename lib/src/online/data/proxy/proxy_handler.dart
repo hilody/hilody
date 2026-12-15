@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:shelf/shelf.dart';
 
-import 'body_pump.dart';
-import 'body_stream.dart';
+import '../../../playback/data/stream_proxy/body_pump.dart';
+import '../../../playback/data/stream_proxy/body_stream.dart';
 import 'hls/hls_body_pump.dart';
 import 'playthroughs.dart';
-import 'proxy_answer.dart';
+import '../../../playback/data/stream_proxy/proxy_answer.dart';
 import 'proxy_paths.dart';
-import 'proxy_token.dart';
-import 'range_request.dart';
+import '../../../playback/data/stream_proxy/proxy_token.dart';
+import '../../../playback/data/stream_proxy/range_request.dart';
 
 final _log = Logger('online.proxy');
 
@@ -33,8 +33,14 @@ class ProxyHandler {
   int get openBodies => _bodies;
 
   /// Never throws: a failure is a `502` and its type in the log.
-  Future<Response> call(Request request, ProxyTarget target) async {
+  Future<Response> call(Request request, Uri uri) async {
     try {
+      final target = matchProxyPath(
+        uri.pathSegments,
+        uri.path,
+        token: token.value,
+      );
+      if (target == null) return emptyAnswer(HttpStatus.notFound);
       return await _serve(request, target);
     } on Object catch (e) {
       _log.warning('handler failed (${e.runtimeType})');

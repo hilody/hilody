@@ -7,7 +7,7 @@ import '../../domain/contract/stream_answer.dart';
 import '../../domain/failure/online_failure.dart';
 import '../run/streaming_run_client.dart';
 import 'install_view.dart';
-import 'proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import 'remote_failure_map.dart';
 import 'upstream_judge.dart';
 

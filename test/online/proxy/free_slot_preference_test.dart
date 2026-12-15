@@ -7,7 +7,7 @@ import 'package:kanaru/src/extension/domain/license.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/online/data/playback/remote_playback_impl.dart';
 import 'package:kanaru/src/online/data/proxy/lock_gate.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/state/online_playback_providers.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';

@@ -4,7 +4,8 @@ import 'package:logging/logging.dart';
 
 import '../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
-import 'proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 
 final _log = Logger('online.proxy');
 
@@ -93,3 +94,10 @@ class LockGate {
     _finishFlight?.call(null);
   }
 }
+
+/// Why the lock gate's [answer] refuses; null when the source is free.
+ProxyRefusal? gateRefusal(GateAnswer answer) => switch (answer) {
+  GateAnswer.free => null,
+  GateAnswer.locked => ProxyRefusal.proLocked,
+  GateAnswer.unknown => ProxyRefusal.gateUnavailable,
+};

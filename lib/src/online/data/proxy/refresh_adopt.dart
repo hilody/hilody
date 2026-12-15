@@ -1,7 +1,7 @@
 import '../../../foundation/result.dart';
 import '../../domain/contract/stream_answer.dart';
-import 'playthrough.dart';
-import 'proxy_refusal.dart';
+import 'plugin_playthrough.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import 'refresh_result.dart';
 
 /// The progressive adopt: the new answer's url is followed from the origin

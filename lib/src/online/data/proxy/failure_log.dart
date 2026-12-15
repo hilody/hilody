@@ -3,7 +3,7 @@ import '../../../playback/domain/playback_notice.dart' show RemoteFailureCause;
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/domain/logs/run_log_event.dart';
 import '../run/streaming_run_client.dart';
-import 'playthrough.dart';
+import 'plugin_playthrough.dart';
 import 'remote_failure_map.dart' show isScriptFailure;
 
 /// How long a written (code, host) pair stays in a URL's window.

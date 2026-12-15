@@ -9,9 +9,9 @@ import '../../../plugins/data/run/run_cancel.dart';
 import '../run/streaming_run_client.dart';
 import 'answer_validity.dart';
 import 'install_view.dart';
-import 'playthrough.dart';
-import 'proxy_limits.dart';
-import 'proxy_refusal.dart';
+import 'plugin_playthrough.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import 'refresh_bounded.dart';
 import 'refresh_result.dart';
 import 'stream_resolve.dart';
@@ -24,7 +24,7 @@ final _log = Logger('online.proxy');
 /// Re-resolves the stream of one playthrough with `fresh`. Single flight:
 /// callers share a run, each bounded by its own deadline. Every run has its
 /// own [RunCancel], linked to the playthrough while it runs.
-class StreamRefresh {
+class StreamRefresh implements StreamRenewal {
   StreamRefresh(
     this._p, {
     required this._runs,
@@ -52,6 +52,7 @@ class StreamRefresh {
   int _earlyGen = -1;
 
   /// Starts or joins the run; `noTime` at [deadline] (the run goes on).
+  @override
   Future<RefreshResult> refresh(
     RefreshCause cause, {
     required DateTime deadline,

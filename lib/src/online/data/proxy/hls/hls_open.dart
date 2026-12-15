@@ -7,7 +7,7 @@ import '../../../domain/contract/stream_answer.dart';
 import '../../../domain/hls/hls_models.dart' show HlsInitSection;
 import '../../../domain/hls/hls_refusal.dart';
 import '../install_view.dart';
-import '../proxy_limits.dart';
+import '../../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../upstream_chunk.dart' show UpstreamTarget;
 import '../upstream_fetch.dart' show UpstreamResult;
 import 'flat_layout.dart';

@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_segment_store.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_timing.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
 import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import '../../../support/async_settle.dart';

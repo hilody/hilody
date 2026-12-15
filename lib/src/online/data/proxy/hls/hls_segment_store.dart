@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 
 import '../../../../foundation/async/cancel_token.dart';
-import '../proxy_limits.dart';
+import '../../../../playback/data/stream_proxy/proxy_limits.dart';
 import 'hls_segment_fetch.dart';
 import 'hls_timing.dart' show HlsStartKind;
 

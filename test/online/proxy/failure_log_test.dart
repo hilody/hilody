@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/failure_log.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
 import 'package:kanaru/src/online/data/proxy/remote_failure_map.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';

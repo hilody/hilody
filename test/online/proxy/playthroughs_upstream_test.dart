@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 

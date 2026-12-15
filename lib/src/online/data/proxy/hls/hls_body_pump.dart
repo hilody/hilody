@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../attempt.dart';
-import '../body_stream.dart';
-import '../proxy_refusal.dart';
-import '../pump_budget.dart';
-import '../pump_source.dart';
-import '../recover_action.dart';
+import '../../../../playback/data/stream_proxy/attempt.dart';
+import '../../../../playback/data/stream_proxy/body_stream.dart';
+import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
+import '../../../../playback/data/stream_proxy/pump_budget.dart';
+import '../../../../playback/data/stream_proxy/pump_source.dart';
+import '../../../../playback/data/stream_proxy/recover_action.dart';
+import '../plugin_playthrough.dart' show HlsPlayback;
 import 'flat_layout.dart';
 import 'hls_segment_store.dart';
 import 'hls_timing.dart';

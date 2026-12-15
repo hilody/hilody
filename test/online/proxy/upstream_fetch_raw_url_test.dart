@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
 import 'package:kanaru/src/online/domain/hls/hls_values.dart';
 import 'package:kanaru/src/foundation/async/cancel_token.dart';

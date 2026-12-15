@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_chunk.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';

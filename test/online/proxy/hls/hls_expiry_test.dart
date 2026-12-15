@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/online/data/proxy/playthrough.dart';
+import 'package:kanaru/src/online/data/proxy/plugin_playthrough.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
 import '../../../playback/support/manual_open_clock.dart';

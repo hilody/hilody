@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_body_pump.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_segment_store.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
 import '../../../support/async_settle.dart';

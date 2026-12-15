@@ -10,7 +10,7 @@ import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/remote_covers.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../proxy/install_view.dart';
-import '../proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
 import 'cover_failures.dart';
 import 'cover_fetch.dart';
 import 'cover_job.dart';

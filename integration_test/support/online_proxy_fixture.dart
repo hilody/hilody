@@ -10,7 +10,7 @@ import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/online/data/playback/remote_playback_impl.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/state/online_playback_providers.dart';

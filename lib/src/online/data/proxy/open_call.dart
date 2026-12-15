@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
-import 'proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
 
 /// One `openOptionsFor` call: its sequence number, its absolute open
 /// deadline (a timer on the [OpenClock], started at entry) and whether the
