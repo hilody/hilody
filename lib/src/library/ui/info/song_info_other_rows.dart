@@ -128,6 +128,7 @@ List<InfoRowSpec> fileRows(
       value: path,
       empty: path == null,
       missing: gone && path != null,
+      canGoFolder: true,
       canReveal: canReveal && path != null,
     ),
     textRow(

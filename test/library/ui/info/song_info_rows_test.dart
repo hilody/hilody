@@ -190,6 +190,27 @@ void main() {
   });
 
   group('desktop path buttons', () {
+    testWidgets('WebDAV path keeps copy without local folder actions', (
+      tester,
+    ) async {
+      await pumpInfo(
+        tester,
+        initial: SongDetails(
+          id: fullDetails().id,
+          title: 'Song',
+          status: SongFileStatus.present,
+          addedAt: 1,
+          folder: fullDetails().folder,
+          cloudKind: 'webdav',
+          path: 'Music/song.mp3',
+        ),
+        size: const Size(1300, 2600),
+      );
+      expect(byIconButton('Copy path'), findsOneWidget);
+      expect(byIconButton('Go to folder'), findsNothing);
+      expect(byIconButton('Show in file manager'), findsNothing);
+    });
+
     testWidgets('copy, folder and reveal sit at the end of the row', (
       tester,
     ) async {

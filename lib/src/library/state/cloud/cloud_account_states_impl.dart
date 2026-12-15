@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../../../database/state/database_providers.dart';
+import '../../../database/track_visibility.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../../media/domain/cloud_account_states.dart';
@@ -104,7 +105,8 @@ final cloudSongCountProvider = StreamProvider.autoDispose.family<int, String>((
   final db = ref.watch(appDatabaseProvider);
   return db
       .customSelect(
-        'SELECT COUNT(*) AS n FROM tracks t JOIN sources s ON s.id=t.source_id WHERE s.uid=? AND t.in_library=1',
+        'SELECT COUNT(*) AS n FROM tracks t JOIN sources s ON s.id=t.source_id '
+        "WHERE s.uid=? AND ${visibleTrackWhere('t')}",
         variables: [Variable(uid)],
         readsFrom: {db.tracks, db.sources},
       )

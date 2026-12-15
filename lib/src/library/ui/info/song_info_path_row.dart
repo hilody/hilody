@@ -43,11 +43,12 @@ class SongInfoPathRow extends StatelessWidget {
     );
     final buttons = [
       button(l10n.libraryMenuCopyPath, KIcons.copy, actions.copyPath),
-      button(
-        l10n.libraryMenuGoFolder,
-        KIcons.folders,
-        gone ? null : actions.goFolder,
-      ),
+      if (spec.canGoFolder)
+        button(
+          l10n.libraryMenuGoFolder,
+          KIcons.folders,
+          gone ? null : actions.goFolder,
+        ),
       if (spec.canReveal)
         button(
           l10n.libraryMenuReveal,

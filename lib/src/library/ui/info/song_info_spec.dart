@@ -102,6 +102,7 @@ class InfoRowSpec {
     this.soon = false,
     this.empty = false,
     this.missing = false,
+    this.canGoFolder = false,
     this.canReveal = false,
     this.muted = false,
     this.gone = false,
@@ -141,8 +142,10 @@ class InfoRowSpec {
   /// The file is gone: the path is struck through in `error`.
   final bool missing;
 
-  /// Path row: show "open in the file manager" (the folder button is
-  /// always there).
+  /// Path row: offer folder navigation only for local files.
+  final bool canGoFolder;
+
+  /// Path row: show "open in the file manager".
   final bool canReveal;
 
   /// A value that is a note, not data ("Chưa nghe lần nào"): quiet text.

@@ -406,16 +406,15 @@ class _FormState extends ConsumerState<_AccountForm> {
         ),
         const KGap(KSpace.x4),
         if (busy)
-          Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             spacing: KSpace.x3,
             children: [
-              const SizedBox.square(
-                dimension: 24,
-                child: CircularProgressIndicator(),
+              Expanded(
+                child: KStatusLine(
+                  leading: const CircularProgressIndicator(strokeWidth: 2),
+                  text: l.cloudChecking,
+                ),
               ),
-              Text(l.cloudChecking),
               TextButton(
                 onPressed: () {
                   checking?.cancel();

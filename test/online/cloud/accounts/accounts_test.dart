@@ -6,17 +6,20 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/database/remote_library_folders.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
 import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:kanaru/src/online/ui/cloud/accounts/account_form_states.dart';
 import 'package:kanaru/src/online/ui/cloud/cloud_routes.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/storage/data/net/host_limiter.dart';
 import 'package:kanaru/src/storage/domain/cloud/cloud_folder.dart';
+import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
 import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
 import 'package:kanaru/src/storage/domain/cloud/connection_result.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart' show addTrack;
 import '../../../library/cloud/fixture.dart';
 import '../../../support/memory_settings_store.dart';
 
@@ -84,10 +87,11 @@ void main() {
     SyncPhase phase = SyncPhase.idle,
     double scale = 1,
     double width = 420,
-    int count = 0,
     bool realServices = false,
     bool noServices = false,
     bool metered = false,
+    bool scaffold = true,
+    bool realSongCount = false,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -122,7 +126,8 @@ void main() {
               CloudSyncStatus(phase, done: 4, pending: 5, listed: 8),
             ),
           ),
-        cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(count)),
+        if (!realSongCount)
+          cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(0)),
       ],
     );
     addTearDown(container.dispose);
@@ -141,7 +146,7 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(scale)),
-            child: Scaffold(body: child),
+            child: scaffold ? Scaffold(body: child) : child!,
           ),
         ),
       ),
@@ -351,10 +356,22 @@ void main() {
       'checking locks fields and ignores late success after ${cancel ? 'cancel' : 'timeout'}',
       (t) async {
         f.delay = Completer();
-        await start(t);
+        await start(t, scaffold: false);
         await fill(t);
         await tap(t, 'Kiểm tra và thêm', settle: false);
         expect(find.text('Đang kiểm tra…'), findsOneWidget);
+        final label = t.element(find.text('Đang kiểm tra…'));
+        final style = t
+            .widget<RichText>(
+              find.descendant(
+                of: find.text('Đang kiểm tra…'),
+                matching: find.byType(RichText),
+              ),
+            )
+            .text
+            .style!;
+        expect(style.fontSize, Theme.of(label).textTheme.bodyMedium!.fontSize);
+        expect(style.decoration, isNot(TextDecoration.underline));
         expect(
           t.widget<TextField>(find.byType(TextField).first).enabled,
           false,
@@ -530,11 +547,44 @@ void main() {
       await t.pump();
     },
   );
+  testWidgets(
+    'WebDAV delete counts scanned songs only in this library account',
+    (t) async {
+      final uid = await f.add();
+      f.probes['Music'] = const ScanProbe(caps: caps);
+      f.files['Music'] = const [
+        RemoteEntry(locator: 'Music/a.mp3', name: 'a'),
+        RemoteEntry(locator: 'Music/b.mp3', name: 'b'),
+      ];
+      await f.repo.addLibraryFolder(uid, 'Music');
+      await ListingRunner(f.db, f).run(uid, CancelToken());
+      final other = await f.add('webdav', 'https://other');
+      await addTrack(
+        f.db,
+        (await f.repo.accounts.live(other)).source.id,
+        locator: 'other.mp3',
+      );
+      await start(t, kind: 'webdav', target: uid, realSongCount: true);
+      await tap(t, 'Xoá tài khoản');
+      expect(find.textContaining('2 bài rời thư viện'), findsOneWidget);
+    },
+  );
+
   testWidgets('delete confirms retained songs and re-add omits password', (
     t,
   ) async {
     final uid = await f.add('subsonic');
-    await start(t, target: uid, count: 48);
+    final source = (await f.repo.accounts.live(uid)).source;
+    for (var i = 0; i < 48; i++) {
+      await addTrack(f.db, source.id, locator: 'song-$i', status: 'remote');
+    }
+    await addTrack(f.db, source.id, locator: 'hidden', status: 'hidden');
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=1 WHERE source_id=?',
+      [source.id],
+    );
+    await addTrack(f.db, source.id, locator: 'unsaved', status: 'remote');
+    await start(t, target: uid, realSongCount: true);
     await tap(t, 'Xoá tài khoản');
     expect(find.textContaining('48 bài đã thêm'), findsOneWidget);
     expect(
