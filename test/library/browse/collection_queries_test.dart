@@ -96,6 +96,21 @@ void main() {
       expect(card.remoteCover, isNull);
     });
 
+    test('album and artist skip covers from a missing plugin source', () async {
+      await online('missing', 'https://art/a', year: 2024);
+      await db.customStatement("UPDATE sources SET root = NULL WHERE id = ?", [
+        plugin,
+      ]);
+      plugin = await addSource(db, kind: 'plugin', root: 'other');
+      await online('usable', 'https://art/b');
+      final album = (await albumSummaries(db)).single;
+      final artist = (await artistSummaries(db)).single;
+      for (final cover in [album.remoteCover, artist.remoteCover]) {
+        expect(cover?.itemId, 'usable');
+        expect(cover?.installId, 'other');
+      }
+    });
+
     test('album minimum URL keeps its track identity and artist uses newest visible own cover', () async {
       await online('first', 'https://art/ab');
       await online('second', 'https://art/a');

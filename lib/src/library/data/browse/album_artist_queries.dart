@@ -10,6 +10,13 @@ import '../playlists/playlist_sql.dart' show jsonEach, jsonList;
 import 'scope_sql.dart';
 import 'section_rank_sql.dart';
 
+// Reject missing plugin origins before choosing a winner. SQLite probes the
+// source primary key only for remote candidates, keeping one batch of winners.
+String _remoteCandidate(String alias) =>
+    "$alias.status = 'remote' AND $alias.cover_url IS NOT NULL "
+    'AND EXISTS (SELECT 1 FROM sources s WHERE s.id = $alias.source_id '
+    "AND s.kind = 'plugin' AND s.root IS NOT NULL)";
+
 /// Albums of visible tracks that have an album tag, ordered by the stored
 /// album sort key (then key), so a title sort needs no folding.
 ///
@@ -197,8 +204,8 @@ List<List<String>> _albumPairs(List<String> keys) => [
         'SUM(coalesce(t.duration_ms, 0)) AS duration, '
         // Hex preserves binary URL order. '/' sorts before every hex digit,
         // so a URL sorts before its extensions. Keep its id in the same MIN.
-        "coalesce(MIN(t.cover_key), CAST(substr(MIN(CASE WHEN t.status = 'remote' "
-        "AND t.cover_url IS NOT NULL THEN hex(t.cover_url) || '/' || "
+        "coalesce(MIN(t.cover_key), CAST(substr(MIN(CASE WHEN ${_remoteCandidate('t')} "
+        "THEN hex(t.cover_url) || '/' || "
         "printf('%020d', t.id) END), -20) AS INTEGER)) AS cover, "
         'MAX(t.added_at) AS added, '
         'MAX(t.track_no) AS max_track_no '
@@ -332,7 +339,7 @@ String _artistCoverSql(String keyCol, {bool localOnly = false}) {
   final cover = localOnly ? 'c.cover_key' : 'coalesce(c.cover_key, c.id)';
   final candidate = localOnly
       ? 'c.cover_key IS NOT NULL'
-      : "(c.cover_key IS NOT NULL OR (c.status = 'remote' AND c.cover_url IS NOT NULL))";
+      : "(c.cover_key IS NOT NULL OR (${_remoteCandidate('c')}))";
   final priority = localOnly ? '' : '(c.cover_key IS NULL), ';
   return '(SELECT $cover FROM track_album_artists ca '
       'CROSS JOIN tracks c ON c.id = ca.track_id '
