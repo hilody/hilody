@@ -1,0 +1,55 @@
+import 'package:flutter/services.dart';
+
+import '../../foundation/result.dart';
+import '../domain/document_picker.dart';
+import 'document_channel.dart';
+
+class IosDocumentPicker implements DocumentPicker {
+  IosDocumentPicker({MethodChannel? channel})
+    : _documents = DocumentChannel(channel);
+
+  final DocumentChannel _documents;
+
+  @override
+  Future<PickedDocument?> openDocument(DocumentFilter filter) async {
+    final map = await _documents.pick('open', {
+      'extensions': filter.extensions,
+    });
+    if (map == null) return null;
+    return PickedDocument(
+      name: map['name'] as String,
+      handle: map['uri'] as String,
+      localPath: map['localPath'] as String?,
+    );
+  }
+
+  @override
+  Future<Result<Uint8List, DocumentError>> read(
+    PickedDocument doc, {
+    required int maxBytes,
+  }) => _documents.read(doc, maxBytes: maxBytes);
+
+  @override
+  DocumentExport get exportDocument => _export;
+
+  Future<String?> _export(String name, Uint8List bytes) async {
+    final map = await _documents.pick('export', {'name': name, 'bytes': bytes});
+    return map?['name'] as String?;
+  }
+
+  @override
+  Future<SaveTarget?> createDocument({
+    required String suggestedName,
+    DocumentFilter? filter,
+  }) async =>
+      throw const DocumentPickerException(DocumentPickerFailure.unavailable);
+
+  @override
+  Future<Result<void, DocumentError>> write(
+    SaveTarget target,
+    Uint8List bytes,
+  ) async => const Err(DocumentError.unsupported);
+
+  @override
+  Future<void> discard(SaveTarget target) async {}
+}

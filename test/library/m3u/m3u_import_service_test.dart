@@ -6,6 +6,7 @@ import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/data/m3u/m3u_import_service.dart';
 import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
 import 'package:kanaru/src/library/data/m3u/m3u_scan_rules.dart';
+import 'package:kanaru/src/platform/domain/document_picker.dart';
 import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
 import 'package:kanaru/src/library/data/playlists/playlist_repository.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_import.dart';
@@ -49,6 +50,84 @@ void main() {
       (r as Ok<M3uImportResult, M3uImportError>).value;
   M3uImportError err(Result<M3uImportResult, M3uImportError> r) =>
       (r as Err<M3uImportResult, M3uImportError>).error;
+
+  test('iOS outside lists clamp parent segments and relocate old containers', () async {
+    env.file('Album/x.mp3');
+    await addTrack(env.db, env.source, locator: 'Album/x.mp3');
+    const old =
+        '/var/mobile/Containers/Data/Application/11111111-2222-3333-4444-555555555555/Documents';
+    final doc = env.list(
+      [
+        'Album/x.mp3',
+        '../../Album/x.mp3',
+        './../Album/x.mp3',
+        r'..\Album\x.mp3',
+        '$old/Album/x.mp3',
+        '/private$old/Album/x.mp3',
+        '/elsewhere/Album/x.mp3',
+      ].join('\n'),
+    );
+    final result = ok(
+      await env
+          .service(ios: true)
+          .importDocument(doc, fallbackName: 'Imported'),
+    );
+    expect(result.added, 6);
+    expect(result.notInLibrary, 0);
+    expect(result.problems.single.text, '/elsewhere/Album/x.mp3');
+  });
+
+  test(
+    'iOS prefers siblings, falls back to Documents only for existing files',
+    () async {
+      final ids = <int>[];
+      for (final path in ['sub/x.mp3', 'x.mp3', 'y.mp3']) {
+        env.file(path);
+        ids.add(await addTrack(env.db, env.source, locator: path));
+      }
+      final path = '${env.music}/sub/list.m3u';
+      env.picker.put(path, 'x.mp3\ny.mp3\nz.mp3');
+      final result = ok(
+        await env
+            .service(ios: true)
+            .importDocument(
+              PickedDocument(name: 'list.m3u', handle: path, localPath: path),
+              fallbackName: 'Imported',
+            ),
+      );
+      expect(result.problems.single.text, 'z.mp3');
+      final playlist = (await env.repo.loadPlaylist(result.playlistUid))!;
+      expect(playlist.entries.map((e) => e.info.id.value), [
+        ids.first,
+        ids.last,
+      ]);
+    },
+  );
+
+  const nfc = 'á.mp3', nfd = 'a\u0301.mp3';
+  for (final (line, disk) in [(nfc, nfd), (nfd, nfc)]) {
+    test(
+      'iOS resolves the file spelling of $line before matching $disk',
+      () async {
+        env.file(line);
+        await addTrack(env.db, env.source, locator: disk);
+        final service = env.service(
+          ios: true,
+          canonicalize: (path) async => path == '${env.music}/$line'
+              ? '${env.music}/$disk'
+              : realPath(path),
+        );
+        final result = ok(
+          await service.importDocument(
+            env.list(line),
+            fallbackName: 'Imported',
+          ),
+        );
+        expect(result.notInLibrary, 0);
+        expect(env.scans.rescans, 0);
+      },
+    );
+  }
 
   test('all lines matched: clean result, no rescan', () async {
     final a = await addTrack(env.db, env.source, locator: 'a.mp3');

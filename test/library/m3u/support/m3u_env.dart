@@ -64,14 +64,17 @@ class M3uEnv {
     PlaylistStore? store,
     ShortTrackRule short = const ShortTrackRule.off(),
     bool androidStorage = false,
+    bool ios = false,
+    Future<String> Function(String) canonicalize = realPath,
     M3uIndexCheck? indexCheck,
   }) => M3uImportService(
     db,
     store ?? repo,
     picker,
-    realPath,
+    canonicalize,
     scans,
     short,
+    iosDocuments: ios ? () async => music : null,
     androidStorage: androidStorage,
     indexCheck: indexCheck,
   );

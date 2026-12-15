@@ -100,6 +100,9 @@ class FakeDocumentPicker implements DocumentPicker {
   }
 
   @override
+  DocumentExport? get exportDocument => null;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async {
     final handler = onOpen ?? _strict('openDocument');
     opens++;

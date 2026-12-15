@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
+import '../../../platform/data/ios_documents.dart';
 import '../../../platform/state/document_picker_provider.dart';
 import '../../../platform/state/local_audio_catalog_provider.dart';
 import '../../data/m3u/m3u_export_service.dart';
@@ -24,6 +25,7 @@ final m3uImportServiceProvider = Provider<M3uImportService>((ref) {
     catalog.canonicalize,
     ref.watch(libraryScanCommandsProvider),
     short,
+    iosDocuments: Platform.isIOS ? iosDocumentsPath : null,
     androidStorage: Platform.isAndroid,
     indexCheck: Platform.isAndroid
         ? catalogIndexCheck(catalog, short: short)
@@ -37,6 +39,7 @@ final m3uExportServiceProvider = Provider<M3uExportService>(
     ref.watch(appDatabaseProvider),
     ref.watch(documentPickerProvider),
     ref.watch(localAudioCatalogProvider).canonicalize,
+    iosDocuments: Platform.isIOS ? iosDocumentsPath : null,
   ),
 );
 

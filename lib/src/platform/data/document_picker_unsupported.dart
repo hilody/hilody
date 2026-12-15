@@ -8,6 +8,9 @@ class UnsupportedDocumentPicker implements DocumentPicker {
   const UnsupportedDocumentPicker();
 
   @override
+  DocumentExport? get exportDocument => null;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async => null;
 
   @override

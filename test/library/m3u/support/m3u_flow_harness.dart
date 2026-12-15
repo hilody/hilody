@@ -48,6 +48,9 @@ class FlowPicker implements DocumentPicker {
   String? suggestedName;
 
   @override
+  DocumentExport? exportDocument;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) {
     opens++;
     openFilter = filter;
@@ -162,7 +165,12 @@ class M3uFlowHarness {
               ),
         ),
         m3uExportServiceProvider.overrideWithValue(
-          M3uExportService(env.db, picker, realPath),
+          M3uExportService(
+            env.db,
+            picker,
+            realPath,
+            iosDocuments: () async => env.music,
+          ),
         ),
         ...overrides,
       ],

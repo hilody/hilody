@@ -2,7 +2,6 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
-import '../../../foundation/path/posix_path.dart';
 import '../../../platform/data/ios_documents.dart';
 import '../../domain/scan/folder_paths.dart';
 import 'music_folder_writer.dart';
@@ -58,12 +57,6 @@ Future<void> prepareIosMusicFolder(
   }
 }
 
-String _moved(String path, String documents) {
-  if (isPathInside(path, documents)) return path;
-  final old = iosDocumentsOf(path);
-  return old == null ? path : '$documents${path.substring(old.length)}';
-}
-
 Future<List<_Mount>> _mounts(AppDatabase db, String documents) async {
   final rows = await db
       .customSelect(
@@ -80,7 +73,7 @@ Future<List<_Mount>> _mounts(AppDatabase db, String documents) async {
       (
         sourceId: r.read<int>('source_id'),
         root: r.read<String>('root'),
-        target: _moved(r.read<String>('root'), documents),
+        target: relocateIosDocument(r.read<String>('root'), documents),
         live: r.read<int?>('deleted_at') == null,
       ),
   ];
@@ -117,7 +110,7 @@ Future<void> _moveExclusionLabels(AppDatabase db, String documents) async {
       .get();
   for (final r in rows) {
     final path = r.read<String>('display_path');
-    final moved = _moved(path, documents);
+    final moved = relocateIosDocument(path, documents);
     if (moved == path) continue;
     await db.customUpdate(
       'UPDATE excluded_folders SET display_path = ? WHERE id = ?',

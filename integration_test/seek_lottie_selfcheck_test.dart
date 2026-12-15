@@ -67,6 +67,9 @@ const _p = 'C3-CHECK';
 /// Reads a package from a plain file path (stands in for the system dialog).
 class _FilePicker implements DocumentPicker {
   @override
+  DocumentExport? get exportDocument => null;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async => null;
 
   @override

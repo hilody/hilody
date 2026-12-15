@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
+import '../../../platform/data/ios_documents.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../../storage/data/m3u/m3u_line_resolver.dart';
 import '../../../storage/data/m3u/m3u_reader.dart';
@@ -35,8 +37,10 @@ class M3uImportService {
     this.parseFile = parseM3u,
     required this.androidStorage,
     this.indexCheck,
+    this.iosDocuments,
   });
 
+  final Future<String> Function()? iosDocuments;
   final AppDatabase _db;
   final PlaylistStore _store;
   final DocumentPicker _picker;
@@ -73,9 +77,20 @@ class M3uImportService {
     }
     read as M3uReadOk;
     final folders = await liveScanFolders(_db);
+    final documents = await iosDocuments?.call();
+    final parent = read.baseDir;
+    final external =
+        documents != null &&
+        (parent == null || !isPathInside(parent, documents));
     final resolved = await resolveM3uLines(
       read.parse.entries,
-      baseDir: read.baseDir,
+      baseDir: external ? documents : parent,
+      clampToBase: external,
+      fallbackDir: external || parent == documents ? null : documents,
+      resolveFileName: documents != null,
+      relocate: documents == null
+          ? null
+          : (path) => relocateIosDocument(path, documents),
       liveRoots: [for (final f in folders) f.root],
       canonicalize: _canonicalize,
       onProgress: report,

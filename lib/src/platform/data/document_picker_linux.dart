@@ -48,6 +48,9 @@ class LinuxDocumentPicker implements DocumentPicker {
   final SaveFileDialog _save;
 
   @override
+  DocumentExport? get exportDocument => null;
+
+  @override
   Future<PickedDocument?> openDocument(DocumentFilter filter) async {
     final path = await _dialog(() => _open(filter));
     if (path == null) return null;
