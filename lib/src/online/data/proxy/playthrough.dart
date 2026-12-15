@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/run/run_cancel.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../domain/contract/stream_answer.dart';
 import 'hls/hls_open.dart' show HlsFlat;
 import 'hls/hls_segment_store.dart';

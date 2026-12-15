@@ -8,7 +8,7 @@ import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/plugins/data/net/plugin_http_stream.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import 'proxy_harness.dart';
 

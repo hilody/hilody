@@ -6,7 +6,7 @@ import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
 import 'package:kanaru/src/online/domain/hls/hls_values.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import 'support/proxy_cert.dart';
 import 'support/proxy_harness.dart' show testSite;

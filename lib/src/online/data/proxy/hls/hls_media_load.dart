@@ -5,7 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../../../foundation/result.dart';
 import '../../../../plugins/data/net/plugin_http.dart';
-import '../../../../plugins/domain/net/cancel_token.dart';
+import '../../../../foundation/async/cancel_token.dart';
 import '../../../domain/contract/stream_answer.dart';
 import '../../../../playback/domain/remote_playback.dart';
 import '../../../domain/hls/hls_lines.dart';

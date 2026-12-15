@@ -9,7 +9,7 @@ import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';

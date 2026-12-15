@@ -4,7 +4,7 @@ import '../../../foundation/result.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/data/net/plugin_http_stream.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import 'proxy_limits.dart';
 import 'proxy_refusal.dart';
 import 'remote_failure_map.dart';

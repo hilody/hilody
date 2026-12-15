@@ -6,7 +6,7 @@ import 'package:logging/logging.dart';
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../../playback/domain/remote_playback.dart';
 import '../../../../plugins/data/net/plugin_http.dart';
-import '../../../../plugins/domain/net/cancel_token.dart';
+import '../../../../foundation/async/cancel_token.dart';
 import '../proxy_limits.dart';
 import '../proxy_refusal.dart';
 import '../upstream_judge.dart';

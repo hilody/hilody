@@ -7,7 +7,7 @@ import 'package:logging/logging.dart';
 import '../../../foundation/result.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http_stream.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import 'answer_validity.dart';
 import 'attempt.dart';
 import 'playthrough.dart';

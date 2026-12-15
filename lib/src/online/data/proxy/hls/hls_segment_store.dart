@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 
-import '../../../../plugins/domain/net/cancel_token.dart';
+import '../../../../foundation/async/cancel_token.dart';
 import '../proxy_limits.dart';
 import 'hls_segment_fetch.dart';
 import 'hls_timing.dart' show HlsStartKind;
