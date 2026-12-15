@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,31 +31,51 @@ void main() {
     ),
   );
 
-  testWidgets('a trailing control can reveal a masked value', (tester) async {
-    var masked = true;
+  Widget secret({String? helper, double scale = 1}) => host(
+    KTextFieldRow(
+      label: 'Password',
+      controller: controller,
+      obscure: true,
+      visibilityLabels: (show: 'Reveal', hide: 'Hide'),
+      helper: helper,
+    ),
+    textScale: scale,
+  );
+
+  testWidgets('secret field reveals and masks without losing the value', (
+    tester,
+  ) async {
     controller.text = 'secret';
-    await tester.pumpWidget(
-      host(
-        StatefulBuilder(
-          builder: (_, update) => KTextFieldRow(
-            label: 'Password',
-            controller: controller,
-            obscure: masked,
-            trailing: KIconButton(
-              icon: KIcons.eye,
-              tooltip: 'Reveal',
-              onPressed: () => update(() => masked = false),
-            ),
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(secret());
     EditableText input() => tester.widget(find.byType(EditableText));
     expect(input().obscureText, isTrue);
-    await tester.tap(find.byType(KIconButton));
+    final button = find.byType(KIconButton);
+    final bounds = tester.getRect(find.byType(TextField));
+    final hit = tester.getRect(button);
+    expect(hit.right, lessThan(bounds.right));
+    expect(bounds.contains(hit.topLeft), isTrue);
+    expect(bounds.contains(hit.bottomRight), isTrue);
+    await tester.tap(button);
     await tester.pump();
     expect(input().obscureText, isFalse);
     expect(input().controller.text, 'secret');
+    expect(input().enableSuggestions, isFalse);
+    expect(tester.widget<KIconButton>(button).tooltip, 'Hide');
+    await tester.tap(button);
+    await tester.pump();
+    expect(input().obscureText, isTrue);
+  });
+
+  testWidgets('secret helper fits at 200 percent on a narrow phone', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(360, 900));
+    const helper =
+        'Dùng mật khẩu ứng dụng nếu máy chủ của bạn yêu cầu. '
+        'Để trống nếu bạn muốn tiếp tục sử dụng mật khẩu hiện tại cho tài khoản này.';
+    await tester.pumpWidget(secret(helper: helper, scale: 2));
+    final paragraph = tester.renderObject<RenderParagraph>(find.text(helper));
+    expect(paragraph.didExceedMaxLines, isFalse);
   });
 
   testWidgets('helper shows without an error', (tester) async {

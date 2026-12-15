@@ -86,9 +86,9 @@ class _FormState extends ConsumerState<_AccountForm> {
       password = TextEditingController(),
       name = TextEditingController();
   final notice = GlobalKey();
-  bool visible = false, customName = false, invalid = false;
+  bool customName = false, invalid = false;
   CancelToken? checking;
-  SourceErrorKind? error;
+  ({SourceErrorKind? kind})? failure;
   AccountPrefill? different;
   bool get busy => checking != null;
   bool get dav => widget.kind == CloudKind.webdav;
@@ -135,7 +135,7 @@ class _FormState extends ConsumerState<_AccountForm> {
   }
 
   void _changed(String _) => setState(() {
-    error = null;
+    failure = null;
     if (different != null) {
       different = AccountPrefill(
         widget.kind.name,
@@ -146,7 +146,7 @@ class _FormState extends ConsumerState<_AccountForm> {
     }
   });
   void _addressChanged(String value) => setState(() {
-    error = null;
+    failure = null;
     invalid = false;
     different = null;
     if (!customName) name.text = parseServer(value)?.host ?? '';
@@ -180,7 +180,7 @@ class _FormState extends ConsumerState<_AccountForm> {
     final token = CancelToken();
     setState(() {
       checking = token;
-      error = null;
+      failure = null;
       different = null;
       address.text = url.toString();
     });
@@ -259,7 +259,11 @@ class _FormState extends ConsumerState<_AccountForm> {
     } catch (e) {
       if (!mounted || token.isCancelled) return;
       token.cancel();
-      final kind = e is SourceError ? e.kind : SourceErrorKind.cancelled;
+      final kind = e is SourceError ? e.kind : null;
+      if (kind == SourceErrorKind.cancelled) {
+        setState(() => checking = null);
+        return;
+      }
       if (a != null &&
           password.text.isEmpty &&
           kind == SourceErrorKind.authFailed) {
@@ -267,7 +271,7 @@ class _FormState extends ConsumerState<_AccountForm> {
       }
       setState(() {
         checking = null;
-        error = kind;
+        failure = (kind: kind);
       });
       _reveal();
     }
@@ -301,7 +305,7 @@ class _FormState extends ConsumerState<_AccountForm> {
     final theme = Theme.of(context);
     final url = parseServer(address.text);
     final warning = warnHttp(url);
-    final bad = error == SourceErrorKind.authFailed;
+    final bad = failure?.kind == SourceErrorKind.authFailed;
     final rejected =
         status.phase == SyncPhase.needsLogin && password.text.isEmpty;
     final helper = [
@@ -327,9 +331,9 @@ class _FormState extends ConsumerState<_AccountForm> {
         else
           AccountStatusBand(account: a, status: status),
         KGap(key: notice, KSpace.x4),
-        if (different != null || error != null && !bad) ...[
+        if (different != null || failure != null && !bad) ...[
           FormNotice(
-            error: error,
+            error: failure?.kind,
             dav: dav,
             host: url?.host ?? '',
             addNew: different == null ? null : _addNew,
@@ -373,8 +377,8 @@ class _FormState extends ConsumerState<_AccountForm> {
                     label: l.cloudPassword,
                     controller: password,
                     enabled: !busy,
-                    obscure: !visible,
-                    latin: KLatinInput.code,
+                    obscure: true,
+                    visibilityLabels: (show: l.cloudShow, hide: l.cloudHide),
                     onSubmitted: submit,
                     onChanged: _changed,
                     helper: helper.isEmpty ? null : helper,
@@ -383,13 +387,6 @@ class _FormState extends ConsumerState<_AccountForm> {
                         : rejected
                         ? l.cloudRejected
                         : null,
-                    trailing: KIconButton(
-                      icon: visible ? KIcons.eyeOff : KIcons.eye,
-                      tooltip: visible ? l.cloudHide : l.cloudShow,
-                      onPressed: busy
-                          ? null
-                          : () => setState(() => visible = !visible),
-                    ),
                   ),
                   KTextFieldRow(
                     label: l.cloudName,

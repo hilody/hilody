@@ -46,14 +46,15 @@ class RescanActions extends ConsumerWidget {
                       cloudSongCountProvider(account.uid).future,
                     );
                     if (!context.mounted) return;
-                    allowMetered = await confirmAction(
+                    final choice = await chooseAction(
                       context,
                       title: l.cloudCell,
                       message: l.cloudCellDetail(n, account.name),
                       cancelLabel: l.cloudWifi,
                       confirmLabel: l.cloudScanNow,
                     );
-                    if (!context.mounted) return;
+                    if (!context.mounted || choice == null) return;
+                    allowMetered = choice;
                   }
                   await ref
                       .read(cloudSyncProvider)

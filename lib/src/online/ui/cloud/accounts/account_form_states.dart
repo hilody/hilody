@@ -61,7 +61,7 @@ class FormNotice extends StatelessWidget {
         dav
             ? (l.cloudNotDav, l.cloudDavDetail)
             : (l.cloudNotSub, l.cloudSubDetail),
-      SourceErrorKind.cancelled => (null, l.libraryActionFailed),
+      null => (null, l.libraryActionFailed),
       SourceErrorKind.rateLimited => (l.libraryActionFailed, l.cloudBusy),
       _ => (l.cloudFailed(host), l.cloudCheckNetwork),
     };

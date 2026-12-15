@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../platform/domain/network_cost.dart';
+import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
@@ -66,6 +68,14 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
     },
   );
   ref.onDispose(controller.dispose);
+  final cost = ref.watch(networkCostProvider);
+  var previous = cost.current;
+  final subscription = cost.changes.listen((level) {
+    if (level == previous) return;
+    previous = level;
+    if (level == NetworkCostLevel.unmetered) controller.resumeWaiting();
+  });
+  ref.onDispose(subscription.cancel);
   controller.startSchedule();
   return controller;
 });

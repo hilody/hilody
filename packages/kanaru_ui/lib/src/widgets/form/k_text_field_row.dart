@@ -45,7 +45,7 @@ class KTextFieldRow extends StatelessWidget {
     this.enabled = true,
     this.latin,
     this.obscure = false,
-    this.trailing,
+    this.visibilityLabels,
     this.onSubmitted,
     this.onChanged,
     this.focusNode,
@@ -59,7 +59,7 @@ class KTextFieldRow extends StatelessWidget {
     this.warning,
   }) : assert(label != null || hint != null, 'needs a label or a hint'),
        assert(!obscure || rows == null && number == null),
-       assert(trailing == null || number == null),
+       assert(!obscure || visibilityLabels != null),
        assert(rows == null || rows >= 1, 'rows is at least 1'),
        assert(rows == null || number == null, 'a number field is one line'),
        assert(maxLength == null || maxLength > 0, 'maxLength is positive');
@@ -77,9 +77,9 @@ class KTextFieldRow extends StatelessWidget {
   /// Ignored by a multi-line ([rows]) field.
   final KLatinInput? latin;
 
-  /// Mask a single-line secret. Use [trailing] for a visibility toggle.
+  /// Mask a single-line secret. Supply [visibilityLabels] for the toggle.
   final bool obscure;
-  final Widget? trailing;
+  final ({String show, String hide})? visibilityLabels;
   final ValueChanged<String>? onSubmitted;
 
   /// Typing only. A [number] step does not call it: it reports through
@@ -116,6 +116,7 @@ class KTextFieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (obscure) return _SecretField(this, key: ObjectKey(controller));
     final spec = number;
     if (spec == null) return _field(context, null);
     // The − / + dimming follows the text, whoever changes it.
@@ -153,7 +154,12 @@ class KTextFieldRow extends StatelessWidget {
     spec.onStepped(text);
   }
 
-  Widget _field(BuildContext context, KNumberSpec? spec) {
+  Widget _field(
+    BuildContext context,
+    KNumberSpec? spec, {
+    VoidCallback? toggle,
+    bool visible = false,
+  }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final hasError = error != null && error!.isNotEmpty;
@@ -176,7 +182,7 @@ class KTextFieldRow extends StatelessWidget {
         maxLength != null || (warning != null && warning!.isNotEmpty);
     return TextField(
       controller: controller,
-      obscureText: obscure,
+      obscureText: obscure && !visible,
       focusNode: focusNode,
       autofocus: autofocus,
       enabled: enabled,
@@ -229,7 +235,7 @@ class KTextFieldRow extends StatelessWidget {
                 helper: helper,
                 warning: warning,
               ),
-        helperMaxLines: 6,
+        helperMaxLines: obscure ? 24 : 6,
         // Our own counter lives in the footer; hide the framework's.
         counterText: '',
         errorText: hasError ? error : null,
@@ -243,7 +249,20 @@ class KTextFieldRow extends StatelessWidget {
                 vertical: KSpace.x3,
               )
             : null,
-        suffixIcon: spec == null ? trailing : _stepButtons(spec),
+        suffixIcon: spec != null
+            ? _stepButtons(spec)
+            : !obscure
+            ? null
+            : Padding(
+                padding: const EdgeInsetsDirectional.only(end: KSpace.x1),
+                child: KIconButton(
+                  icon: visible ? KIcons.eyeOff : KIcons.eye,
+                  tooltip: visible
+                      ? visibilityLabels!.hide
+                      : visibilityLabels!.show,
+                  onPressed: enabled ? toggle : null,
+                ),
+              ),
         suffixIconConstraints: const BoxConstraints(),
         border: border(scheme.outline),
         enabledBorder: border(
@@ -288,4 +307,24 @@ class KTextFieldRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SecretField extends StatefulWidget {
+  const _SecretField(this.row, {super.key});
+  final KTextFieldRow row;
+
+  @override
+  State<_SecretField> createState() => _SecretFieldState();
+}
+
+class _SecretFieldState extends State<_SecretField> {
+  bool visible = false;
+
+  @override
+  Widget build(BuildContext context) => widget.row._field(
+    context,
+    null,
+    visible: visible,
+    toggle: () => setState(() => visible = !visible),
+  );
 }

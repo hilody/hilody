@@ -12,6 +12,7 @@ import 'package:kanaru/src/online/ui/cloud/cloud_routes.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/storage/data/net/host_limiter.dart';
 import 'package:kanaru/src/storage/domain/cloud/cloud_folder.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
 import 'package:kanaru/src/storage/domain/cloud/connection_result.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,22 @@ class _Server extends Fixture {
     return super.exclusive(uid, change);
   }
 
+  Future<void> _slowRequest() =>
+      // reuse-ok: test-real-sleep: _Server: the shared Stopwatch measures real elapsed time across both requests
+      Future<void>.delayed(const Duration(seconds: 6));
+
+  bool slow = false;
+  bool probed = false;
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) async {
+    probed = true;
+    if (slow) await _slowRequest();
+    return super.probe(folderKey, cancel: cancel);
+  }
+
   CancelToken? token;
   @override
   Future<Result<CloudFolderPage, SourceError>> browseFolders(
@@ -46,6 +63,7 @@ class _Server extends Fixture {
     required CancelToken cancel,
   }) async {
     token = cancel;
+    if (slow) await _slowRequest();
     await delay?.future;
     if (failure case final e?) return Err(SourceError(e));
     return super.connect(cancel: cancel);
@@ -260,6 +278,40 @@ void main() {
     expect(find.text('Không thực hiện được thao tác'), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField).first).enabled, true);
   });
+  test('connect and root probe share ten seconds', () async {
+    final uid = await f.add();
+    await f.repo.addLibraryFolder(uid, 'Music/Albums');
+    f.slow = true;
+    final repository = checkingRepository(f.repo, CancelToken());
+    await expectLater(
+      repository.edit(
+        uid,
+        address: 'https://host/dav/Music',
+        username: 'an',
+        password: 'password',
+        displayName: 'NAS',
+        dropFolderKeys: {},
+      ),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.timeout,
+        ),
+      ),
+    );
+    expect(f.probed, isTrue);
+  });
+
+  testWidgets('repository cancellation silently unlocks the form', (t) async {
+    f.failure = SourceErrorKind.cancelled;
+    await start(t);
+    await fill(t);
+    await tap(t, 'Kiểm tra và thêm');
+    expect(find.byType(FormNotice), findsNothing);
+    expect(t.widget<TextField>(find.byType(TextField).first).enabled, true);
+  });
+
   testWidgets('save queued behind a scan outlives the connection deadline', (
     t,
   ) async {
@@ -385,28 +437,43 @@ void main() {
       },
     );
   }
-  testWidgets('metered rescan prompt lets the user wait for Wi-Fi', (t) async {
-    final uid = await f.add();
-    await start(t, target: uid, kind: 'webdav', metered: true);
-    final container = ProviderScope.containerOf(
-      t.element(field(0)),
-      listen: false,
-    );
-    final sync = container.read(cloudSyncProvider);
-    await sync.trigger(uid);
-    expect(sync.status(uid).phase, SyncPhase.noLibraryFolders);
-    await f.repo.addLibraryFolder(uid, '');
-    await tap(t, 'Quét lại toàn bộ');
-    expect(find.text('Quét lại toàn bộ bằng dữ liệu di động?'), findsOneWidget);
-    expect(find.text('Quét ngay'), findsOneWidget);
-    await tap(t, 'Chờ Wi-Fi');
-    expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
-    expect(find.text('Quét ngay'), findsNothing);
-    expect(find.text('Quét lại toàn bộ'), findsOneWidget);
-    await t.pumpWidget(const SizedBox());
-    container.invalidate(cloudSyncProvider);
-    await t.pump();
-  });
+  for (final action in ['wait', 'back', 'outside']) {
+    testWidgets('metered rescan prompt: $action', (t) async {
+      final uid = await f.add();
+      await start(t, target: uid, kind: 'webdav', metered: true);
+      final container = ProviderScope.containerOf(
+        t.element(field(0)),
+        listen: false,
+      );
+      final sync = container.read(cloudSyncProvider);
+      await sync.trigger(uid);
+      expect(sync.status(uid).phase, SyncPhase.noLibraryFolders);
+      await f.repo.addLibraryFolder(uid, '');
+      await tap(t, 'Quét lại toàn bộ');
+      expect(
+        find.text('Quét lại toàn bộ bằng dữ liệu di động?'),
+        findsOneWidget,
+      );
+      expect(find.text('Quét ngay'), findsOneWidget);
+      if (action == 'wait') {
+        await tap(t, 'Chờ Wi-Fi');
+        expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+      } else {
+        if (action == 'back') {
+          await t.binding.handlePopRoute();
+        } else {
+          await t.tapAt(const Offset(5, 5));
+        }
+        await t.pumpAndSettle();
+        expect(sync.status(uid).phase, SyncPhase.noLibraryFolders);
+      }
+      expect(find.text('Quét ngay'), findsNothing);
+      expect(find.text('Quét lại toàn bộ'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      container.invalidate(cloudSyncProvider);
+      await t.pump();
+    });
+  }
   testWidgets('a nested root keeps contained folders without asking', (
     t,
   ) async {

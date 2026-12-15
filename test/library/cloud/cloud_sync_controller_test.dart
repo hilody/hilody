@@ -8,6 +8,7 @@ import 'package:kanaru/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:kanaru/src/platform/data/network_cost/network_cost_holder.dart';
 import 'package:kanaru/src/platform/domain/network_cost.dart';
 import 'package:kanaru/src/platform/state/network_cost_provider.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/storage/data/net/host_limiter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/async/cancel_token.dart';
@@ -25,6 +26,7 @@ import 'package:kanaru/src/storage/domain/cloud/scan_scope.dart';
 import 'package:kanaru/src/storage/domain/cloud/scan_state_reader.dart';
 import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
 
+import '../../support/memory_settings_store.dart';
 import 'fixture.dart';
 
 class _Cost extends NetworkCostHolder {
@@ -353,7 +355,81 @@ void main() {
       expect(fixture.listings, 2);
     },
   );
-  test('scheduler wakes for the shortest interval', () async {
+  CloudSyncController startProvider(_Cost cost) {
+    addTearDown(cost.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        networkCostProvider.overrideWithValue(cost),
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(
+          MemorySettingsStore()..write('cloud.fullRescanInterval', 'launch'),
+        ),
+        cloudServicesProvider.overrideWithValue((
+          factory: sync.factory,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => 'key',
+          metered: () => cost.current != NetworkCostLevel.unmetered,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container.read(cloudSyncProvider);
+  }
+
+  Future<void> waitFor(CloudSyncController controller, SyncPhase phase) async {
+    await controller
+        .watch(uid)
+        .firstWhere((s) => s.phase == phase)
+        .timeout(const Duration(seconds: 3));
+  }
+
+  test('Wi-Fi resumes startup and deferred scans only while waiting', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    f.files[''] = [];
+    await f.repo.addLibraryFolder(uid, '');
+    final cost = _Cost();
+    final controller = startProvider(cost);
+    await waitFor(controller, SyncPhase.waitingUnmetered);
+    cost.update(NetworkCostLevel.unmetered);
+    await waitFor(controller, SyncPhase.checking);
+    await waitFor(controller, SyncPhase.idle);
+    expect(fixture.listings, 1);
+    cost.update(NetworkCostLevel.metered);
+    await controller.fullRescan(uid);
+    expect(controller.status(uid).phase, SyncPhase.waitingUnmetered);
+    cost.update(NetworkCostLevel.unmetered);
+    await waitFor(controller, SyncPhase.checking);
+    await waitFor(controller, SyncPhase.idle);
+    expect(fixture.listings, 2);
+    final before = created;
+    cost.update(NetworkCostLevel.metered);
+    cost.update(NetworkCostLevel.unmetered);
+    await pumpEventQueue();
+    expect(created, before);
+  });
+
+  test(
+    'launch interval refreshes a recent cursor once per container',
+    () async {
+      final fixture = CountingFixture();
+      await setup(fixture);
+      f.files[''] = [];
+      await f.repo.addLibraryFolder(uid, '');
+      await sync.trigger(uid);
+      expect(fixture.listings, 1);
+      final controller = startProvider(
+        _Cost()..update(NetworkCostLevel.unmetered),
+      );
+      await waitFor(controller, SyncPhase.checking);
+      await waitFor(controller, SyncPhase.idle);
+      expect(fixture.listings, 2);
+      await controller.scheduled();
+      expect(fixture.listings, 2);
+    },
+  );
+
+  test('scheduler wakes more often than the shortest interval', () async {
     await setup(Fixture());
     Duration? period;
     runZoned(
@@ -365,7 +441,7 @@ void main() {
         },
       ),
     );
-    expect(period, const Duration(minutes: 15));
+    expect(period, const Duration(minutes: 5));
     await pumpEventQueue();
   });
   test('scan settings map to elapsed time including the current launch', () {
