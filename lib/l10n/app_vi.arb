@@ -3316,6 +3316,133 @@
     }
   },
   "settingsArtistSplitRestored": "Đã khôi phục mặc định",
+  "settingsLibraryLanguageSource": "Nguồn ngôn ngữ",
+  "settingsLibraryLanguageSourceCaption": "Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).",
+  "settingsLibraryNumberStyle": "Kiểu số thứ tự",
+  "settingsLibraryNumberStyleCaption": "Áp dụng cho trang album, playlist và bảng xếp hạng.",
+  "settingsLibraryNumberStyleOnCover": "Trên bìa",
+  "settingsLibraryNumberStyleColumn": "Cột số, không bìa",
+  "settingsLibraryLanguageBoth": "Tag, rồi tự nhận diện",
+  "settingsLibraryLanguageBothDesc": "Dùng tag ngôn ngữ nếu tệp có, không có thì đoán từ tên bài và lời",
+  "settingsLibraryLanguageTag": "Chỉ tag",
+  "settingsLibraryLanguageTagDesc": "Bài không có tag vào “Chưa rõ”",
+  "settingsLibraryLanguageDetected": "Chỉ tự nhận diện",
+  "settingsLibraryLanguageDetectedDesc": "Bỏ qua tag ngôn ngữ của tệp",
+  "settingsSeekBarGroupBuiltin": "Có sẵn",
+  "settingsSeekBarGroupPlugin": "Từ plugin",
+  "settingsSeekBarPluginEmpty": "Chưa có kiểu thanh tua nào từ plugin.",
+  "settingsSeekBarOpenStore": "Mở Kho plugin",
+  "settingsSeekBarAllPlugins": "Tất cả kiểu từ plugin ({count})",
+  "@settingsSeekBarAllPlugins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSeekBarAllPluginsTitle": "Kiểu từ plugin ({count})",
+  "@settingsSeekBarAllPluginsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSeekBarAllPluginsCaption": "Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.",
+  "settingsSeekBarUnreadableCaption": "Không đọc được",
+  "settingsSeekBarUnreadableWaiting": "Không đọc được · đang chờ",
+  "settingsSeekBarNoticeUnreadable": "{plugin} không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về {plugin}.",
+  "@settingsSeekBarNoticeUnreadable": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackRowValueBroken": "Dùng ★ {style} ({plugin} không đọc được)",
+  "@settingsSeekBarFallbackRowValueBroken": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      },
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackPluginSub": "Plugin · nền {base}",
+  "@settingsSeekBarFallbackPluginSub": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSublinePlugin": "Kiểu từ plugin · nền {base}",
+  "@settingsSeekBarSublinePlugin": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSublinePluginBy": "Kiểu từ plugin · nền {base} · {author}",
+  "@settingsSeekBarSublinePluginBy": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSheetColourRow": "Màu",
+  "settingsSeekBarColourOwn": "Của plugin",
+  "settingsSeekBarColourMine": "Màu của tôi",
+  "settingsSeekBarColourOwnDesc": "Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
+  "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
+  "settingsSeekBarColourRoleOnly": "Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
+  "settingsSeekBarRemovePlugin": "Gỡ plugin",
+  "settingsSeekBarLockedOff": "Tắt",
+  "settingsSeekBarLockedImage": "Ảnh của plugin",
+  "settingsSeekBarLockedLottie": "Lottie của plugin",
+  "settingsSeekBarLockedWaveEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.",
+  "settingsSeekBarLockedFlatEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.",
+  "settingsSeekBarLockedImageReason": "Plugin dùng con trỏ ảnh riêng.",
+  "settingsSeekBarLockedLottieReason": "Plugin dùng con trỏ Lottie riêng.",
+  "settingsSeekBarUnreadableTitle": "Không đọc được plugin.",
+  "settingsSeekBarUnreadableBroken": "plugin.json không đọc được.",
+  "settingsSeekBarUnreadablePackageMissing": "Gói của plugin không còn trên máy. Cài lại từ Kho plugin.",
+  "settingsSeekBarUnreadableReinstall": "Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.",
+  "settingsSeekBarUnreadableHeld": "Thanh tua đang dùng Vạch thay thế. Lựa chọn {plugin} vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.",
+  "@settingsSeekBarUnreadableHeld": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được.",
+  "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
+  "@settingsLibraryExcludedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryAddedRescanning": "Đã thêm “{name}” · đang quét lại",
+  "@settingsLibraryAddedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryExcludedUndo": "Hoàn tác",
+  "settingsPlaybackOwnVolume": "Âm lượng riêng cho Hilody",
+  "settingsPlaybackOwnVolumeDesc": "Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống.",
   "settingsLibraryGenreSplit": "Tách thể loại",
   "settingsGenreSplitIntro": "Một bài nhiều thể loại: Hilody tách theo các dấu này.",
   "settingsGenreSplitExampleNote": "Thêm & thì mọi thể loại có dấu đó sẽ bị tách — nhớ đưa tên ghép (vd. “R&B/Soul”, “Drum & Bass”) vào Không tách.",
@@ -3457,133 +3584,6 @@
   "settingsAlbumGroupingRegroupDesc": "Gom lại album từ dữ liệu đã có, không đọc lại tag",
   "settingsAlbumGroupingUpdated": "Đã đổi cách nhóm album · thư viện cập nhật ở nền",
   "settingsAlbumGroupingRegrouping": "Đang cập nhật lại nhóm album ở nền (không đọc lại tag)",
-  "settingsLibraryLanguageSource": "Nguồn ngôn ngữ",
-  "settingsLibraryLanguageSourceCaption": "Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).",
-  "settingsLibraryNumberStyle": "Kiểu số thứ tự",
-  "settingsLibraryNumberStyleCaption": "Áp dụng cho trang album, playlist và bảng xếp hạng.",
-  "settingsLibraryNumberStyleOnCover": "Trên bìa",
-  "settingsLibraryNumberStyleColumn": "Cột số, không bìa",
-  "settingsLibraryLanguageBoth": "Tag, rồi tự nhận diện",
-  "settingsLibraryLanguageBothDesc": "Dùng tag ngôn ngữ nếu tệp có, không có thì đoán từ tên bài và lời",
-  "settingsLibraryLanguageTag": "Chỉ tag",
-  "settingsLibraryLanguageTagDesc": "Bài không có tag vào “Chưa rõ”",
-  "settingsLibraryLanguageDetected": "Chỉ tự nhận diện",
-  "settingsLibraryLanguageDetectedDesc": "Bỏ qua tag ngôn ngữ của tệp",
-  "settingsSeekBarGroupBuiltin": "Có sẵn",
-  "settingsSeekBarGroupPlugin": "Từ plugin",
-  "settingsSeekBarPluginEmpty": "Chưa có kiểu thanh tua nào từ plugin.",
-  "settingsSeekBarOpenStore": "Mở Kho plugin",
-  "settingsSeekBarAllPlugins": "Tất cả kiểu từ plugin ({count})",
-  "@settingsSeekBarAllPlugins": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsSeekBarAllPluginsTitle": "Kiểu từ plugin ({count})",
-  "@settingsSeekBarAllPluginsTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsSeekBarAllPluginsCaption": "Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.",
-  "settingsSeekBarUnreadableCaption": "Không đọc được",
-  "settingsSeekBarUnreadableWaiting": "Không đọc được · đang chờ",
-  "settingsSeekBarNoticeUnreadable": "{plugin} không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về {plugin}.",
-  "@settingsSeekBarNoticeUnreadable": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarFallbackRowValueBroken": "Dùng ★ {style} ({plugin} không đọc được)",
-  "@settingsSeekBarFallbackRowValueBroken": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      },
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarFallbackPluginSub": "Plugin · nền {base}",
-  "@settingsSeekBarFallbackPluginSub": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarSublinePlugin": "Kiểu từ plugin · nền {base}",
-  "@settingsSeekBarSublinePlugin": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarSublinePluginBy": "Kiểu từ plugin · nền {base} · {author}",
-  "@settingsSeekBarSublinePluginBy": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      },
-      "author": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarSheetColourRow": "Màu",
-  "settingsSeekBarColourOwn": "Của plugin",
-  "settingsSeekBarColourMine": "Màu của tôi",
-  "settingsSeekBarColourOwnDesc": "Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
-  "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
-  "settingsSeekBarColourRoleOnly": "Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
-  "settingsSeekBarRemovePlugin": "Gỡ plugin",
-  "settingsSeekBarLockedOff": "Tắt",
-  "settingsSeekBarLockedImage": "Ảnh của plugin",
-  "settingsSeekBarLockedLottie": "Lottie của plugin",
-  "settingsSeekBarLockedWaveEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.",
-  "settingsSeekBarLockedFlatEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.",
-  "settingsSeekBarLockedImageReason": "Plugin dùng con trỏ ảnh riêng.",
-  "settingsSeekBarLockedLottieReason": "Plugin dùng con trỏ Lottie riêng.",
-  "settingsSeekBarUnreadableTitle": "Không đọc được plugin.",
-  "settingsSeekBarUnreadableBroken": "plugin.json không đọc được.",
-  "settingsSeekBarUnreadablePackageMissing": "Gói của plugin không còn trên máy. Cài lại từ Kho plugin.",
-  "settingsSeekBarUnreadableReinstall": "Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.",
-  "settingsSeekBarUnreadableHeld": "Thanh tua đang dùng Vạch thay thế. Lựa chọn {plugin} vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.",
-  "@settingsSeekBarUnreadableHeld": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được.",
-  "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
-  "@settingsLibraryExcludedRescanning": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsLibraryAddedRescanning": "Đã thêm “{name}” · đang quét lại",
-  "@settingsLibraryAddedRescanning": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsLibraryExcludedUndo": "Hoàn tác",
-  "settingsPlaybackOwnVolume": "Âm lượng riêng cho Hilody",
-  "settingsPlaybackOwnVolumeDesc": "Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống.",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",

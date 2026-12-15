@@ -4566,6 +4566,196 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsArtistSplitRestored => 'Đã khôi phục mặc định';
 
   @override
+  String get settingsLibraryLanguageSource => 'Nguồn ngôn ngữ';
+
+  @override
+  String get settingsLibraryLanguageSourceCaption =>
+      'Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).';
+
+  @override
+  String get settingsLibraryNumberStyle => 'Kiểu số thứ tự';
+
+  @override
+  String get settingsLibraryNumberStyleCaption =>
+      'Áp dụng cho trang album, playlist và bảng xếp hạng.';
+
+  @override
+  String get settingsLibraryNumberStyleOnCover => 'Trên bìa';
+
+  @override
+  String get settingsLibraryNumberStyleColumn => 'Cột số, không bìa';
+
+  @override
+  String get settingsLibraryLanguageBoth => 'Tag, rồi tự nhận diện';
+
+  @override
+  String get settingsLibraryLanguageBothDesc =>
+      'Dùng tag ngôn ngữ nếu tệp có, không có thì đoán từ tên bài và lời';
+
+  @override
+  String get settingsLibraryLanguageTag => 'Chỉ tag';
+
+  @override
+  String get settingsLibraryLanguageTagDesc => 'Bài không có tag vào “Chưa rõ”';
+
+  @override
+  String get settingsLibraryLanguageDetected => 'Chỉ tự nhận diện';
+
+  @override
+  String get settingsLibraryLanguageDetectedDesc =>
+      'Bỏ qua tag ngôn ngữ của tệp';
+
+  @override
+  String get settingsSeekBarGroupBuiltin => 'Có sẵn';
+
+  @override
+  String get settingsSeekBarGroupPlugin => 'Từ plugin';
+
+  @override
+  String get settingsSeekBarPluginEmpty =>
+      'Chưa có kiểu thanh tua nào từ plugin.';
+
+  @override
+  String get settingsSeekBarOpenStore => 'Mở Kho plugin';
+
+  @override
+  String settingsSeekBarAllPlugins(int count) {
+    return 'Tất cả kiểu từ plugin ($count)';
+  }
+
+  @override
+  String settingsSeekBarAllPluginsTitle(int count) {
+    return 'Kiểu từ plugin ($count)';
+  }
+
+  @override
+  String get settingsSeekBarAllPluginsCaption =>
+      'Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.';
+
+  @override
+  String get settingsSeekBarUnreadableCaption => 'Không đọc được';
+
+  @override
+  String get settingsSeekBarUnreadableWaiting => 'Không đọc được · đang chờ';
+
+  @override
+  String settingsSeekBarNoticeUnreadable(String plugin) {
+    return '$plugin không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về $plugin.';
+  }
+
+  @override
+  String settingsSeekBarFallbackRowValueBroken(String style, String plugin) {
+    return 'Dùng ★ $style ($plugin không đọc được)';
+  }
+
+  @override
+  String settingsSeekBarFallbackPluginSub(String base) {
+    return 'Plugin · nền $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePlugin(String base) {
+    return 'Kiểu từ plugin · nền $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePluginBy(String base, String author) {
+    return 'Kiểu từ plugin · nền $base · $author';
+  }
+
+  @override
+  String get settingsSeekBarSheetColourRow => 'Màu';
+
+  @override
+  String get settingsSeekBarColourOwn => 'Của plugin';
+
+  @override
+  String get settingsSeekBarColourMine => 'Màu của tôi';
+
+  @override
+  String get settingsSeekBarColourOwnDesc =>
+      'Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
+
+  @override
+  String get settingsSeekBarColourMineDesc =>
+      'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
+
+  @override
+  String get settingsSeekBarColourRoleOnly =>
+      'Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
+
+  @override
+  String get settingsSeekBarRemovePlugin => 'Gỡ plugin';
+
+  @override
+  String get settingsSeekBarLockedOff => 'Tắt';
+
+  @override
+  String get settingsSeekBarLockedImage => 'Ảnh của plugin';
+
+  @override
+  String get settingsSeekBarLockedLottie => 'Lottie của plugin';
+
+  @override
+  String get settingsSeekBarLockedWaveEffect =>
+      'Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.';
+
+  @override
+  String get settingsSeekBarLockedFlatEffect =>
+      'Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.';
+
+  @override
+  String get settingsSeekBarLockedImageReason =>
+      'Plugin dùng con trỏ ảnh riêng.';
+
+  @override
+  String get settingsSeekBarLockedLottieReason =>
+      'Plugin dùng con trỏ Lottie riêng.';
+
+  @override
+  String get settingsSeekBarUnreadableTitle => 'Không đọc được plugin.';
+
+  @override
+  String get settingsSeekBarUnreadableBroken => 'plugin.json không đọc được.';
+
+  @override
+  String get settingsSeekBarUnreadablePackageMissing =>
+      'Gói của plugin không còn trên máy. Cài lại từ Kho plugin.';
+
+  @override
+  String get settingsSeekBarUnreadableReinstall =>
+      'Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.';
+
+  @override
+  String settingsSeekBarUnreadableHeld(String plugin) {
+    return 'Thanh tua đang dùng Vạch thay thế. Lựa chọn $plugin vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.';
+  }
+
+  @override
+  String get settingsSeekBarUnreadableNotUsable =>
+      'Kiểu này chưa dùng được cho tới khi plugin đọc lại được.';
+
+  @override
+  String settingsLibraryExcludedRescanning(String name) {
+    return 'Đã loại trừ “$name” · đang quét lại';
+  }
+
+  @override
+  String settingsLibraryAddedRescanning(String name) {
+    return 'Đã thêm “$name” · đang quét lại';
+  }
+
+  @override
+  String get settingsLibraryExcludedUndo => 'Hoàn tác';
+
+  @override
+  String get settingsPlaybackOwnVolume => 'Âm lượng riêng cho Hilody';
+
+  @override
+  String get settingsPlaybackOwnVolumeDesc =>
+      'Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống.';
+
+  @override
   String get settingsLibraryGenreSplit => 'Tách thể loại';
 
   @override
@@ -4806,196 +4996,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsAlbumGroupingRegrouping =>
       'Đang cập nhật lại nhóm album ở nền (không đọc lại tag)';
-
-  @override
-  String get settingsLibraryLanguageSource => 'Nguồn ngôn ngữ';
-
-  @override
-  String get settingsLibraryLanguageSourceCaption =>
-      'Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).';
-
-  @override
-  String get settingsLibraryNumberStyle => 'Kiểu số thứ tự';
-
-  @override
-  String get settingsLibraryNumberStyleCaption =>
-      'Áp dụng cho trang album, playlist và bảng xếp hạng.';
-
-  @override
-  String get settingsLibraryNumberStyleOnCover => 'Trên bìa';
-
-  @override
-  String get settingsLibraryNumberStyleColumn => 'Cột số, không bìa';
-
-  @override
-  String get settingsLibraryLanguageBoth => 'Tag, rồi tự nhận diện';
-
-  @override
-  String get settingsLibraryLanguageBothDesc =>
-      'Dùng tag ngôn ngữ nếu tệp có, không có thì đoán từ tên bài và lời';
-
-  @override
-  String get settingsLibraryLanguageTag => 'Chỉ tag';
-
-  @override
-  String get settingsLibraryLanguageTagDesc => 'Bài không có tag vào “Chưa rõ”';
-
-  @override
-  String get settingsLibraryLanguageDetected => 'Chỉ tự nhận diện';
-
-  @override
-  String get settingsLibraryLanguageDetectedDesc =>
-      'Bỏ qua tag ngôn ngữ của tệp';
-
-  @override
-  String get settingsSeekBarGroupBuiltin => 'Có sẵn';
-
-  @override
-  String get settingsSeekBarGroupPlugin => 'Từ plugin';
-
-  @override
-  String get settingsSeekBarPluginEmpty =>
-      'Chưa có kiểu thanh tua nào từ plugin.';
-
-  @override
-  String get settingsSeekBarOpenStore => 'Mở Kho plugin';
-
-  @override
-  String settingsSeekBarAllPlugins(int count) {
-    return 'Tất cả kiểu từ plugin ($count)';
-  }
-
-  @override
-  String settingsSeekBarAllPluginsTitle(int count) {
-    return 'Kiểu từ plugin ($count)';
-  }
-
-  @override
-  String get settingsSeekBarAllPluginsCaption =>
-      'Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.';
-
-  @override
-  String get settingsSeekBarUnreadableCaption => 'Không đọc được';
-
-  @override
-  String get settingsSeekBarUnreadableWaiting => 'Không đọc được · đang chờ';
-
-  @override
-  String settingsSeekBarNoticeUnreadable(String plugin) {
-    return '$plugin không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về $plugin.';
-  }
-
-  @override
-  String settingsSeekBarFallbackRowValueBroken(String style, String plugin) {
-    return 'Dùng ★ $style ($plugin không đọc được)';
-  }
-
-  @override
-  String settingsSeekBarFallbackPluginSub(String base) {
-    return 'Plugin · nền $base';
-  }
-
-  @override
-  String settingsSeekBarSublinePlugin(String base) {
-    return 'Kiểu từ plugin · nền $base';
-  }
-
-  @override
-  String settingsSeekBarSublinePluginBy(String base, String author) {
-    return 'Kiểu từ plugin · nền $base · $author';
-  }
-
-  @override
-  String get settingsSeekBarSheetColourRow => 'Màu';
-
-  @override
-  String get settingsSeekBarColourOwn => 'Của plugin';
-
-  @override
-  String get settingsSeekBarColourMine => 'Màu của tôi';
-
-  @override
-  String get settingsSeekBarColourOwnDesc =>
-      'Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
-
-  @override
-  String get settingsSeekBarColourMineDesc =>
-      'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
-
-  @override
-  String get settingsSeekBarColourRoleOnly =>
-      'Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
-
-  @override
-  String get settingsSeekBarRemovePlugin => 'Gỡ plugin';
-
-  @override
-  String get settingsSeekBarLockedOff => 'Tắt';
-
-  @override
-  String get settingsSeekBarLockedImage => 'Ảnh của plugin';
-
-  @override
-  String get settingsSeekBarLockedLottie => 'Lottie của plugin';
-
-  @override
-  String get settingsSeekBarLockedWaveEffect =>
-      'Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.';
-
-  @override
-  String get settingsSeekBarLockedFlatEffect =>
-      'Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.';
-
-  @override
-  String get settingsSeekBarLockedImageReason =>
-      'Plugin dùng con trỏ ảnh riêng.';
-
-  @override
-  String get settingsSeekBarLockedLottieReason =>
-      'Plugin dùng con trỏ Lottie riêng.';
-
-  @override
-  String get settingsSeekBarUnreadableTitle => 'Không đọc được plugin.';
-
-  @override
-  String get settingsSeekBarUnreadableBroken => 'plugin.json không đọc được.';
-
-  @override
-  String get settingsSeekBarUnreadablePackageMissing =>
-      'Gói của plugin không còn trên máy. Cài lại từ Kho plugin.';
-
-  @override
-  String get settingsSeekBarUnreadableReinstall =>
-      'Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.';
-
-  @override
-  String settingsSeekBarUnreadableHeld(String plugin) {
-    return 'Thanh tua đang dùng Vạch thay thế. Lựa chọn $plugin vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.';
-  }
-
-  @override
-  String get settingsSeekBarUnreadableNotUsable =>
-      'Kiểu này chưa dùng được cho tới khi plugin đọc lại được.';
-
-  @override
-  String settingsLibraryExcludedRescanning(String name) {
-    return 'Đã loại trừ “$name” · đang quét lại';
-  }
-
-  @override
-  String settingsLibraryAddedRescanning(String name) {
-    return 'Đã thêm “$name” · đang quét lại';
-  }
-
-  @override
-  String get settingsLibraryExcludedUndo => 'Hoàn tác';
-
-  @override
-  String get settingsPlaybackOwnVolume => 'Âm lượng riêng cho Hilody';
-
-  @override
-  String get settingsPlaybackOwnVolumeDesc =>
-      'Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống.';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';

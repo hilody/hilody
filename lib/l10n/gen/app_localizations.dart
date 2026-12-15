@@ -6748,6 +6748,312 @@ abstract class AppLocalizations {
   /// **'Defaults restored'**
   String get settingsArtistSplitRestored;
 
+  /// No description provided for @settingsLibraryLanguageSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Language source'**
+  String get settingsLibraryLanguageSource;
+
+  /// No description provided for @settingsLibraryLanguageSourceCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'How Hilody decides which language a song is in (Language tab).'**
+  String get settingsLibraryLanguageSourceCaption;
+
+  /// No description provided for @settingsLibraryNumberStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Number style'**
+  String get settingsLibraryNumberStyle;
+
+  /// No description provided for @settingsLibraryNumberStyleCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to album and playlist pages and charts.'**
+  String get settingsLibraryNumberStyleCaption;
+
+  /// No description provided for @settingsLibraryNumberStyleOnCover.
+  ///
+  /// In en, this message translates to:
+  /// **'On the cover'**
+  String get settingsLibraryNumberStyleOnCover;
+
+  /// No description provided for @settingsLibraryNumberStyleColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Number column, no cover'**
+  String get settingsLibraryNumberStyleColumn;
+
+  /// No description provided for @settingsLibraryLanguageBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag, then detection'**
+  String get settingsLibraryLanguageBoth;
+
+  /// No description provided for @settingsLibraryLanguageBothDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the file\'s language tag, else guess from the title and lyrics'**
+  String get settingsLibraryLanguageBothDesc;
+
+  /// No description provided for @settingsLibraryLanguageTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag only'**
+  String get settingsLibraryLanguageTag;
+
+  /// No description provided for @settingsLibraryLanguageTagDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs with no tag go to “Unknown”'**
+  String get settingsLibraryLanguageTagDesc;
+
+  /// No description provided for @settingsLibraryLanguageDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Detection only'**
+  String get settingsLibraryLanguageDetected;
+
+  /// No description provided for @settingsLibraryLanguageDetectedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore the file\'s language tag'**
+  String get settingsLibraryLanguageDetectedDesc;
+
+  /// No description provided for @settingsSeekBarGroupBuiltin.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get settingsSeekBarGroupBuiltin;
+
+  /// No description provided for @settingsSeekBarGroupPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'From plugins'**
+  String get settingsSeekBarGroupPlugin;
+
+  /// No description provided for @settingsSeekBarPluginEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No seek bar styles from plugins yet.'**
+  String get settingsSeekBarPluginEmpty;
+
+  /// No description provided for @settingsSeekBarOpenStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the plugin store'**
+  String get settingsSeekBarOpenStore;
+
+  /// No description provided for @settingsSeekBarAllPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'All styles from plugins ({count})'**
+  String settingsSeekBarAllPlugins(int count);
+
+  /// No description provided for @settingsSeekBarAllPluginsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Styles from plugins ({count})'**
+  String settingsSeekBarAllPluginsTitle(int count);
+
+  /// No description provided for @settingsSeekBarAllPluginsCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to use now. Tap the style in use again or long-press any style to customise it.'**
+  String get settingsSeekBarAllPluginsCaption;
+
+  /// No description provided for @settingsSeekBarUnreadableCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be read'**
+  String get settingsSeekBarUnreadableCaption;
+
+  /// No description provided for @settingsSeekBarUnreadableWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be read · waiting'**
+  String get settingsSeekBarUnreadableWaiting;
+
+  /// No description provided for @settingsSeekBarNoticeUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to {plugin}.'**
+  String settingsSeekBarNoticeUnreadable(String plugin);
+
+  /// No description provided for @settingsSeekBarFallbackRowValueBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'Use ★ {style} ({plugin} cannot be read)'**
+  String settingsSeekBarFallbackRowValueBroken(String style, String plugin);
+
+  /// No description provided for @settingsSeekBarFallbackPluginSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin · based on {base}'**
+  String settingsSeekBarFallbackPluginSub(String base);
+
+  /// No description provided for @settingsSeekBarSublinePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Style from a plugin · based on {base}'**
+  String settingsSeekBarSublinePlugin(String base);
+
+  /// No description provided for @settingsSeekBarSublinePluginBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Style from a plugin · based on {base} · {author}'**
+  String settingsSeekBarSublinePluginBy(String base, String author);
+
+  /// No description provided for @settingsSeekBarSheetColourRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get settingsSeekBarSheetColourRow;
+
+  /// No description provided for @settingsSeekBarColourOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin\'s'**
+  String get settingsSeekBarColourOwn;
+
+  /// No description provided for @settingsSeekBarColourMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My colour'**
+  String get settingsSeekBarColourMine;
+
+  /// No description provided for @settingsSeekBarColourOwnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.'**
+  String get settingsSeekBarColourOwnDesc;
+
+  /// No description provided for @settingsSeekBarColourMineDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the Colour section of the Seek bar page. The options below do not change.'**
+  String get settingsSeekBarColourMineDesc;
+
+  /// No description provided for @settingsSeekBarColourRoleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.'**
+  String get settingsSeekBarColourRoleOnly;
+
+  /// No description provided for @settingsSeekBarRemovePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove plugin'**
+  String get settingsSeekBarRemovePlugin;
+
+  /// No description provided for @settingsSeekBarLockedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsSeekBarLockedOff;
+
+  /// No description provided for @settingsSeekBarLockedImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin image'**
+  String get settingsSeekBarLockedImage;
+
+  /// No description provided for @settingsSeekBarLockedLottie.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin Lottie'**
+  String get settingsSeekBarLockedLottie;
+
+  /// No description provided for @settingsSeekBarLockedWaveEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Always off with a plugin style: the effect belongs to the plugin.'**
+  String get settingsSeekBarLockedWaveEffect;
+
+  /// No description provided for @settingsSeekBarLockedFlatEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Always off with a plugin style: the effect (thumb, particles, glow) belongs to the plugin.'**
+  String get settingsSeekBarLockedFlatEffect;
+
+  /// No description provided for @settingsSeekBarLockedImageReason.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin uses its own image thumb.'**
+  String get settingsSeekBarLockedImageReason;
+
+  /// No description provided for @settingsSeekBarLockedLottieReason.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin uses its own Lottie thumb.'**
+  String get settingsSeekBarLockedLottieReason;
+
+  /// No description provided for @settingsSeekBarUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin cannot be read.'**
+  String get settingsSeekBarUnreadableTitle;
+
+  /// No description provided for @settingsSeekBarUnreadableBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'plugin.json cannot be read.'**
+  String get settingsSeekBarUnreadableBroken;
+
+  /// No description provided for @settingsSeekBarUnreadablePackageMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin\'s package is no longer on this device. Install it again from the plugin store.'**
+  String get settingsSeekBarUnreadablePackageMissing;
+
+  /// No description provided for @settingsSeekBarUnreadableReinstall.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin\'s package is no longer on this device. Pick the package file again to install it.'**
+  String get settingsSeekBarUnreadableReinstall;
+
+  /// No description provided for @settingsSeekBarUnreadableHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'The seek bar is using Bars instead. Your choice of {plugin} is kept: when the plugin can be read again, the bar goes back to it.'**
+  String settingsSeekBarUnreadableHeld(String plugin);
+
+  /// No description provided for @settingsSeekBarUnreadableNotUsable.
+  ///
+  /// In en, this message translates to:
+  /// **'This style cannot be used until the plugin can be read again.'**
+  String get settingsSeekBarUnreadableNotUsable;
+
+  /// No description provided for @settingsLibraryExcludedRescanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded “{name}” · rescanning'**
+  String settingsLibraryExcludedRescanning(String name);
+
+  /// No description provided for @settingsLibraryAddedRescanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{name}” · rescanning'**
+  String settingsLibraryAddedRescanning(String name);
+
+  /// No description provided for @settingsLibraryExcludedUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get settingsLibraryExcludedUndo;
+
+  /// No description provided for @settingsPlaybackOwnVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody\'s own volume'**
+  String get settingsPlaybackOwnVolume;
+
+  /// No description provided for @settingsPlaybackOwnVolumeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Finer control, and other apps\' volume stays as it is. The phone\'s volume buttons still change the system volume.'**
+  String get settingsPlaybackOwnVolumeDesc;
+
   /// No description provided for @settingsLibraryGenreSplit.
   ///
   /// In en, this message translates to:
@@ -7143,312 +7449,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Updating album grouping in the background (without re-reading tags)'**
   String get settingsAlbumGroupingRegrouping;
-
-  /// No description provided for @settingsLibraryLanguageSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Language source'**
-  String get settingsLibraryLanguageSource;
-
-  /// No description provided for @settingsLibraryLanguageSourceCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'How Hilody decides which language a song is in (Language tab).'**
-  String get settingsLibraryLanguageSourceCaption;
-
-  /// No description provided for @settingsLibraryNumberStyle.
-  ///
-  /// In en, this message translates to:
-  /// **'Number style'**
-  String get settingsLibraryNumberStyle;
-
-  /// No description provided for @settingsLibraryNumberStyleCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Applies to album and playlist pages and charts.'**
-  String get settingsLibraryNumberStyleCaption;
-
-  /// No description provided for @settingsLibraryNumberStyleOnCover.
-  ///
-  /// In en, this message translates to:
-  /// **'On the cover'**
-  String get settingsLibraryNumberStyleOnCover;
-
-  /// No description provided for @settingsLibraryNumberStyleColumn.
-  ///
-  /// In en, this message translates to:
-  /// **'Number column, no cover'**
-  String get settingsLibraryNumberStyleColumn;
-
-  /// No description provided for @settingsLibraryLanguageBoth.
-  ///
-  /// In en, this message translates to:
-  /// **'Tag, then detection'**
-  String get settingsLibraryLanguageBoth;
-
-  /// No description provided for @settingsLibraryLanguageBothDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Use the file\'s language tag, else guess from the title and lyrics'**
-  String get settingsLibraryLanguageBothDesc;
-
-  /// No description provided for @settingsLibraryLanguageTag.
-  ///
-  /// In en, this message translates to:
-  /// **'Tag only'**
-  String get settingsLibraryLanguageTag;
-
-  /// No description provided for @settingsLibraryLanguageTagDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Songs with no tag go to “Unknown”'**
-  String get settingsLibraryLanguageTagDesc;
-
-  /// No description provided for @settingsLibraryLanguageDetected.
-  ///
-  /// In en, this message translates to:
-  /// **'Detection only'**
-  String get settingsLibraryLanguageDetected;
-
-  /// No description provided for @settingsLibraryLanguageDetectedDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Ignore the file\'s language tag'**
-  String get settingsLibraryLanguageDetectedDesc;
-
-  /// No description provided for @settingsSeekBarGroupBuiltin.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in'**
-  String get settingsSeekBarGroupBuiltin;
-
-  /// No description provided for @settingsSeekBarGroupPlugin.
-  ///
-  /// In en, this message translates to:
-  /// **'From plugins'**
-  String get settingsSeekBarGroupPlugin;
-
-  /// No description provided for @settingsSeekBarPluginEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No seek bar styles from plugins yet.'**
-  String get settingsSeekBarPluginEmpty;
-
-  /// No description provided for @settingsSeekBarOpenStore.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the plugin store'**
-  String get settingsSeekBarOpenStore;
-
-  /// No description provided for @settingsSeekBarAllPlugins.
-  ///
-  /// In en, this message translates to:
-  /// **'All styles from plugins ({count})'**
-  String settingsSeekBarAllPlugins(int count);
-
-  /// No description provided for @settingsSeekBarAllPluginsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Styles from plugins ({count})'**
-  String settingsSeekBarAllPluginsTitle(int count);
-
-  /// No description provided for @settingsSeekBarAllPluginsCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to use now. Tap the style in use again or long-press any style to customise it.'**
-  String get settingsSeekBarAllPluginsCaption;
-
-  /// No description provided for @settingsSeekBarUnreadableCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Cannot be read'**
-  String get settingsSeekBarUnreadableCaption;
-
-  /// No description provided for @settingsSeekBarUnreadableWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Cannot be read · waiting'**
-  String get settingsSeekBarUnreadableWaiting;
-
-  /// No description provided for @settingsSeekBarNoticeUnreadable.
-  ///
-  /// In en, this message translates to:
-  /// **'{plugin} cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to {plugin}.'**
-  String settingsSeekBarNoticeUnreadable(String plugin);
-
-  /// No description provided for @settingsSeekBarFallbackRowValueBroken.
-  ///
-  /// In en, this message translates to:
-  /// **'Use ★ {style} ({plugin} cannot be read)'**
-  String settingsSeekBarFallbackRowValueBroken(String style, String plugin);
-
-  /// No description provided for @settingsSeekBarFallbackPluginSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Plugin · based on {base}'**
-  String settingsSeekBarFallbackPluginSub(String base);
-
-  /// No description provided for @settingsSeekBarSublinePlugin.
-  ///
-  /// In en, this message translates to:
-  /// **'Style from a plugin · based on {base}'**
-  String settingsSeekBarSublinePlugin(String base);
-
-  /// No description provided for @settingsSeekBarSublinePluginBy.
-  ///
-  /// In en, this message translates to:
-  /// **'Style from a plugin · based on {base} · {author}'**
-  String settingsSeekBarSublinePluginBy(String base, String author);
-
-  /// No description provided for @settingsSeekBarSheetColourRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Colour'**
-  String get settingsSeekBarSheetColourRow;
-
-  /// No description provided for @settingsSeekBarColourOwn.
-  ///
-  /// In en, this message translates to:
-  /// **'The plugin\'s'**
-  String get settingsSeekBarColourOwn;
-
-  /// No description provided for @settingsSeekBarColourMine.
-  ///
-  /// In en, this message translates to:
-  /// **'My colour'**
-  String get settingsSeekBarColourMine;
-
-  /// No description provided for @settingsSeekBarColourOwnDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.'**
-  String get settingsSeekBarColourOwnDesc;
-
-  /// No description provided for @settingsSeekBarColourMineDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Uses the Colour section of the Seek bar page. The options below do not change.'**
-  String get settingsSeekBarColourMineDesc;
-
-  /// No description provided for @settingsSeekBarColourRoleOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.'**
-  String get settingsSeekBarColourRoleOnly;
-
-  /// No description provided for @settingsSeekBarRemovePlugin.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove plugin'**
-  String get settingsSeekBarRemovePlugin;
-
-  /// No description provided for @settingsSeekBarLockedOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get settingsSeekBarLockedOff;
-
-  /// No description provided for @settingsSeekBarLockedImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Plugin image'**
-  String get settingsSeekBarLockedImage;
-
-  /// No description provided for @settingsSeekBarLockedLottie.
-  ///
-  /// In en, this message translates to:
-  /// **'Plugin Lottie'**
-  String get settingsSeekBarLockedLottie;
-
-  /// No description provided for @settingsSeekBarLockedWaveEffect.
-  ///
-  /// In en, this message translates to:
-  /// **'Always off with a plugin style: the effect belongs to the plugin.'**
-  String get settingsSeekBarLockedWaveEffect;
-
-  /// No description provided for @settingsSeekBarLockedFlatEffect.
-  ///
-  /// In en, this message translates to:
-  /// **'Always off with a plugin style: the effect (thumb, particles, glow) belongs to the plugin.'**
-  String get settingsSeekBarLockedFlatEffect;
-
-  /// No description provided for @settingsSeekBarLockedImageReason.
-  ///
-  /// In en, this message translates to:
-  /// **'The plugin uses its own image thumb.'**
-  String get settingsSeekBarLockedImageReason;
-
-  /// No description provided for @settingsSeekBarLockedLottieReason.
-  ///
-  /// In en, this message translates to:
-  /// **'The plugin uses its own Lottie thumb.'**
-  String get settingsSeekBarLockedLottieReason;
-
-  /// No description provided for @settingsSeekBarUnreadableTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'The plugin cannot be read.'**
-  String get settingsSeekBarUnreadableTitle;
-
-  /// No description provided for @settingsSeekBarUnreadableBroken.
-  ///
-  /// In en, this message translates to:
-  /// **'plugin.json cannot be read.'**
-  String get settingsSeekBarUnreadableBroken;
-
-  /// No description provided for @settingsSeekBarUnreadablePackageMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'The plugin\'s package is no longer on this device. Install it again from the plugin store.'**
-  String get settingsSeekBarUnreadablePackageMissing;
-
-  /// No description provided for @settingsSeekBarUnreadableReinstall.
-  ///
-  /// In en, this message translates to:
-  /// **'The plugin\'s package is no longer on this device. Pick the package file again to install it.'**
-  String get settingsSeekBarUnreadableReinstall;
-
-  /// No description provided for @settingsSeekBarUnreadableHeld.
-  ///
-  /// In en, this message translates to:
-  /// **'The seek bar is using Bars instead. Your choice of {plugin} is kept: when the plugin can be read again, the bar goes back to it.'**
-  String settingsSeekBarUnreadableHeld(String plugin);
-
-  /// No description provided for @settingsSeekBarUnreadableNotUsable.
-  ///
-  /// In en, this message translates to:
-  /// **'This style cannot be used until the plugin can be read again.'**
-  String get settingsSeekBarUnreadableNotUsable;
-
-  /// No description provided for @settingsLibraryExcludedRescanning.
-  ///
-  /// In en, this message translates to:
-  /// **'Excluded “{name}” · rescanning'**
-  String settingsLibraryExcludedRescanning(String name);
-
-  /// No description provided for @settingsLibraryAddedRescanning.
-  ///
-  /// In en, this message translates to:
-  /// **'Added “{name}” · rescanning'**
-  String settingsLibraryAddedRescanning(String name);
-
-  /// No description provided for @settingsLibraryExcludedUndo.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get settingsLibraryExcludedUndo;
-
-  /// No description provided for @settingsPlaybackOwnVolume.
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody\'s own volume'**
-  String get settingsPlaybackOwnVolume;
-
-  /// No description provided for @settingsPlaybackOwnVolumeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Finer control, and other apps\' volume stays as it is. The phone\'s volume buttons still change the system volume.'**
-  String get settingsPlaybackOwnVolumeDesc;
 
   /// No description provided for @sleepTimerHint.
   ///

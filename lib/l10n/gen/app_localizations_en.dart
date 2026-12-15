@@ -4989,6 +4989,197 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsArtistSplitRestored => 'Defaults restored';
 
   @override
+  String get settingsLibraryLanguageSource => 'Language source';
+
+  @override
+  String get settingsLibraryLanguageSourceCaption =>
+      'How Hilody decides which language a song is in (Language tab).';
+
+  @override
+  String get settingsLibraryNumberStyle => 'Number style';
+
+  @override
+  String get settingsLibraryNumberStyleCaption =>
+      'Applies to album and playlist pages and charts.';
+
+  @override
+  String get settingsLibraryNumberStyleOnCover => 'On the cover';
+
+  @override
+  String get settingsLibraryNumberStyleColumn => 'Number column, no cover';
+
+  @override
+  String get settingsLibraryLanguageBoth => 'Tag, then detection';
+
+  @override
+  String get settingsLibraryLanguageBothDesc =>
+      'Use the file\'s language tag, else guess from the title and lyrics';
+
+  @override
+  String get settingsLibraryLanguageTag => 'Tag only';
+
+  @override
+  String get settingsLibraryLanguageTagDesc =>
+      'Songs with no tag go to “Unknown”';
+
+  @override
+  String get settingsLibraryLanguageDetected => 'Detection only';
+
+  @override
+  String get settingsLibraryLanguageDetectedDesc =>
+      'Ignore the file\'s language tag';
+
+  @override
+  String get settingsSeekBarGroupBuiltin => 'Built-in';
+
+  @override
+  String get settingsSeekBarGroupPlugin => 'From plugins';
+
+  @override
+  String get settingsSeekBarPluginEmpty =>
+      'No seek bar styles from plugins yet.';
+
+  @override
+  String get settingsSeekBarOpenStore => 'Open the plugin store';
+
+  @override
+  String settingsSeekBarAllPlugins(int count) {
+    return 'All styles from plugins ($count)';
+  }
+
+  @override
+  String settingsSeekBarAllPluginsTitle(int count) {
+    return 'Styles from plugins ($count)';
+  }
+
+  @override
+  String get settingsSeekBarAllPluginsCaption =>
+      'Tap to use now. Tap the style in use again or long-press any style to customise it.';
+
+  @override
+  String get settingsSeekBarUnreadableCaption => 'Cannot be read';
+
+  @override
+  String get settingsSeekBarUnreadableWaiting => 'Cannot be read · waiting';
+
+  @override
+  String settingsSeekBarNoticeUnreadable(String plugin) {
+    return '$plugin cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to $plugin.';
+  }
+
+  @override
+  String settingsSeekBarFallbackRowValueBroken(String style, String plugin) {
+    return 'Use ★ $style ($plugin cannot be read)';
+  }
+
+  @override
+  String settingsSeekBarFallbackPluginSub(String base) {
+    return 'Plugin · based on $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePlugin(String base) {
+    return 'Style from a plugin · based on $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePluginBy(String base, String author) {
+    return 'Style from a plugin · based on $base · $author';
+  }
+
+  @override
+  String get settingsSeekBarSheetColourRow => 'Colour';
+
+  @override
+  String get settingsSeekBarColourOwn => 'The plugin\'s';
+
+  @override
+  String get settingsSeekBarColourMine => 'My colour';
+
+  @override
+  String get settingsSeekBarColourOwnDesc =>
+      'Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.';
+
+  @override
+  String get settingsSeekBarColourMineDesc =>
+      'Uses the Colour section of the Seek bar page. The options below do not change.';
+
+  @override
+  String get settingsSeekBarColourRoleOnly =>
+      'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.';
+
+  @override
+  String get settingsSeekBarRemovePlugin => 'Remove plugin';
+
+  @override
+  String get settingsSeekBarLockedOff => 'Off';
+
+  @override
+  String get settingsSeekBarLockedImage => 'Plugin image';
+
+  @override
+  String get settingsSeekBarLockedLottie => 'Plugin Lottie';
+
+  @override
+  String get settingsSeekBarLockedWaveEffect =>
+      'Always off with a plugin style: the effect belongs to the plugin.';
+
+  @override
+  String get settingsSeekBarLockedFlatEffect =>
+      'Always off with a plugin style: the effect (thumb, particles, glow) belongs to the plugin.';
+
+  @override
+  String get settingsSeekBarLockedImageReason =>
+      'The plugin uses its own image thumb.';
+
+  @override
+  String get settingsSeekBarLockedLottieReason =>
+      'The plugin uses its own Lottie thumb.';
+
+  @override
+  String get settingsSeekBarUnreadableTitle => 'The plugin cannot be read.';
+
+  @override
+  String get settingsSeekBarUnreadableBroken => 'plugin.json cannot be read.';
+
+  @override
+  String get settingsSeekBarUnreadablePackageMissing =>
+      'The plugin\'s package is no longer on this device. Install it again from the plugin store.';
+
+  @override
+  String get settingsSeekBarUnreadableReinstall =>
+      'The plugin\'s package is no longer on this device. Pick the package file again to install it.';
+
+  @override
+  String settingsSeekBarUnreadableHeld(String plugin) {
+    return 'The seek bar is using Bars instead. Your choice of $plugin is kept: when the plugin can be read again, the bar goes back to it.';
+  }
+
+  @override
+  String get settingsSeekBarUnreadableNotUsable =>
+      'This style cannot be used until the plugin can be read again.';
+
+  @override
+  String settingsLibraryExcludedRescanning(String name) {
+    return 'Excluded “$name” · rescanning';
+  }
+
+  @override
+  String settingsLibraryAddedRescanning(String name) {
+    return 'Added “$name” · rescanning';
+  }
+
+  @override
+  String get settingsLibraryExcludedUndo => 'Undo';
+
+  @override
+  String get settingsPlaybackOwnVolume => 'Hilody\'s own volume';
+
+  @override
+  String get settingsPlaybackOwnVolumeDesc =>
+      'Finer control, and other apps\' volume stays as it is. The phone\'s volume buttons still change the system volume.';
+
+  @override
   String get settingsLibraryGenreSplit => 'Split genres';
 
   @override
@@ -5253,197 +5444,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAlbumGroupingRegrouping =>
       'Updating album grouping in the background (without re-reading tags)';
-
-  @override
-  String get settingsLibraryLanguageSource => 'Language source';
-
-  @override
-  String get settingsLibraryLanguageSourceCaption =>
-      'How Hilody decides which language a song is in (Language tab).';
-
-  @override
-  String get settingsLibraryNumberStyle => 'Number style';
-
-  @override
-  String get settingsLibraryNumberStyleCaption =>
-      'Applies to album and playlist pages and charts.';
-
-  @override
-  String get settingsLibraryNumberStyleOnCover => 'On the cover';
-
-  @override
-  String get settingsLibraryNumberStyleColumn => 'Number column, no cover';
-
-  @override
-  String get settingsLibraryLanguageBoth => 'Tag, then detection';
-
-  @override
-  String get settingsLibraryLanguageBothDesc =>
-      'Use the file\'s language tag, else guess from the title and lyrics';
-
-  @override
-  String get settingsLibraryLanguageTag => 'Tag only';
-
-  @override
-  String get settingsLibraryLanguageTagDesc =>
-      'Songs with no tag go to “Unknown”';
-
-  @override
-  String get settingsLibraryLanguageDetected => 'Detection only';
-
-  @override
-  String get settingsLibraryLanguageDetectedDesc =>
-      'Ignore the file\'s language tag';
-
-  @override
-  String get settingsSeekBarGroupBuiltin => 'Built-in';
-
-  @override
-  String get settingsSeekBarGroupPlugin => 'From plugins';
-
-  @override
-  String get settingsSeekBarPluginEmpty =>
-      'No seek bar styles from plugins yet.';
-
-  @override
-  String get settingsSeekBarOpenStore => 'Open the plugin store';
-
-  @override
-  String settingsSeekBarAllPlugins(int count) {
-    return 'All styles from plugins ($count)';
-  }
-
-  @override
-  String settingsSeekBarAllPluginsTitle(int count) {
-    return 'Styles from plugins ($count)';
-  }
-
-  @override
-  String get settingsSeekBarAllPluginsCaption =>
-      'Tap to use now. Tap the style in use again or long-press any style to customise it.';
-
-  @override
-  String get settingsSeekBarUnreadableCaption => 'Cannot be read';
-
-  @override
-  String get settingsSeekBarUnreadableWaiting => 'Cannot be read · waiting';
-
-  @override
-  String settingsSeekBarNoticeUnreadable(String plugin) {
-    return '$plugin cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to $plugin.';
-  }
-
-  @override
-  String settingsSeekBarFallbackRowValueBroken(String style, String plugin) {
-    return 'Use ★ $style ($plugin cannot be read)';
-  }
-
-  @override
-  String settingsSeekBarFallbackPluginSub(String base) {
-    return 'Plugin · based on $base';
-  }
-
-  @override
-  String settingsSeekBarSublinePlugin(String base) {
-    return 'Style from a plugin · based on $base';
-  }
-
-  @override
-  String settingsSeekBarSublinePluginBy(String base, String author) {
-    return 'Style from a plugin · based on $base · $author';
-  }
-
-  @override
-  String get settingsSeekBarSheetColourRow => 'Colour';
-
-  @override
-  String get settingsSeekBarColourOwn => 'The plugin\'s';
-
-  @override
-  String get settingsSeekBarColourMine => 'My colour';
-
-  @override
-  String get settingsSeekBarColourOwnDesc =>
-      'Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.';
-
-  @override
-  String get settingsSeekBarColourMineDesc =>
-      'Uses the Colour section of the Seek bar page. The options below do not change.';
-
-  @override
-  String get settingsSeekBarColourRoleOnly =>
-      'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.';
-
-  @override
-  String get settingsSeekBarRemovePlugin => 'Remove plugin';
-
-  @override
-  String get settingsSeekBarLockedOff => 'Off';
-
-  @override
-  String get settingsSeekBarLockedImage => 'Plugin image';
-
-  @override
-  String get settingsSeekBarLockedLottie => 'Plugin Lottie';
-
-  @override
-  String get settingsSeekBarLockedWaveEffect =>
-      'Always off with a plugin style: the effect belongs to the plugin.';
-
-  @override
-  String get settingsSeekBarLockedFlatEffect =>
-      'Always off with a plugin style: the effect (thumb, particles, glow) belongs to the plugin.';
-
-  @override
-  String get settingsSeekBarLockedImageReason =>
-      'The plugin uses its own image thumb.';
-
-  @override
-  String get settingsSeekBarLockedLottieReason =>
-      'The plugin uses its own Lottie thumb.';
-
-  @override
-  String get settingsSeekBarUnreadableTitle => 'The plugin cannot be read.';
-
-  @override
-  String get settingsSeekBarUnreadableBroken => 'plugin.json cannot be read.';
-
-  @override
-  String get settingsSeekBarUnreadablePackageMissing =>
-      'The plugin\'s package is no longer on this device. Install it again from the plugin store.';
-
-  @override
-  String get settingsSeekBarUnreadableReinstall =>
-      'The plugin\'s package is no longer on this device. Pick the package file again to install it.';
-
-  @override
-  String settingsSeekBarUnreadableHeld(String plugin) {
-    return 'The seek bar is using Bars instead. Your choice of $plugin is kept: when the plugin can be read again, the bar goes back to it.';
-  }
-
-  @override
-  String get settingsSeekBarUnreadableNotUsable =>
-      'This style cannot be used until the plugin can be read again.';
-
-  @override
-  String settingsLibraryExcludedRescanning(String name) {
-    return 'Excluded “$name” · rescanning';
-  }
-
-  @override
-  String settingsLibraryAddedRescanning(String name) {
-    return 'Added “$name” · rescanning';
-  }
-
-  @override
-  String get settingsLibraryExcludedUndo => 'Undo';
-
-  @override
-  String get settingsPlaybackOwnVolume => 'Hilody\'s own volume';
-
-  @override
-  String get settingsPlaybackOwnVolumeDesc =>
-      'Finer control, and other apps\' volume stays as it is. The phone\'s volume buttons still change the system volume.';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';
