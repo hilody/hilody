@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
 import 'package:kanaru/src/online/data/proxy/remote_failure_map.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';

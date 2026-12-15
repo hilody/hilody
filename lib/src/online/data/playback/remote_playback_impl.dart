@@ -6,24 +6,27 @@ import 'package:logging/logging.dart';
 import '../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
 import '../../../playback/domain/playable.dart';
+import '../../../playback/domain/remote_origin.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../platform/domain/network_cost.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
 import '../../domain/contract/item_ref.dart';
 import '../proxy/failure_log.dart';
-import '../proxy/failure_memory.dart';
+import '../../../playback/data/stream_proxy/failure_memory.dart';
 import '../proxy/install_watcher.dart';
 import '../proxy/lock_gate.dart';
-import '../proxy/loopback_listener.dart';
-import '../proxy/network_wake.dart';
+import '../../../playback/data/stream_proxy/loopback_listener.dart';
+import '../../../playback/data/stream_proxy/network_wake.dart';
 import '../proxy/playthroughs.dart';
 import '../proxy/prepare_flow.dart';
 import '../proxy/proxy_handler.dart';
-import '../proxy/proxy_limits.dart';
-import '../proxy/proxy_refusal.dart' show plainFailure;
+import '../../../playback/data/stream_proxy/proxy_routes.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart'
+    show plainFailure;
 import '../proxy/proxy_paths.dart';
-import '../proxy/proxy_token.dart';
+import '../../../playback/data/stream_proxy/proxy_token.dart';
 import '../run/streaming_run_client.dart';
 import 'remote_playback_ready.dart';
 
@@ -69,10 +72,11 @@ class OnlineRemotePlayback implements RemotePlayback {
       token: token,
       port: () => listener.port,
     );
+    routes.register('source-plugin', handler.call);
     listener = LoopbackListener(
       token: token,
       limits: limits,
-      handler: handler.call,
+      handler: routes.call,
       onDown: playthroughs.endAll,
       bind: bind ?? (address, port) => HttpServer.bind(address, port),
     );
@@ -82,6 +86,7 @@ class OnlineRemotePlayback implements RemotePlayback {
   final ProxyLimits limits;
   final OpenClock clock;
   final token = ProxyToken();
+  final routes = ProxyRoutes();
   late final LockGate gate;
   late final FailureMemory memory;
   late final InstallWatcher watcher;
@@ -116,6 +121,8 @@ class OnlineRemotePlayback implements RemotePlayback {
   @override
   Future<Playable> urlFor(RemoteTrackRef ref) async {
     const remote = Unplayable(UnplayableReason.remote);
+    final origin = ref.origin;
+    if (origin is! PluginOrigin) return remote;
     final locator = ref.locator;
     if (locator.isEmpty ||
         locator == '.' ||
@@ -124,11 +131,11 @@ class OnlineRemotePlayback implements RemotePlayback {
       return remote;
     }
     if (!await _ready() || _closed) return remote;
-    final view = watcher.view(ref.installId);
+    final view = watcher.view(origin.installId);
     if (view == null || ref.account != view.account) {
       return const Unplayable(UnplayableReason.sourceRemoved);
     }
-    if (gate.recent(ref.installId) == GateAnswer.locked) {
+    if (gate.recent(origin.installId) == GateAnswer.locked) {
       return const Unplayable(UnplayableReason.proLocked);
     }
     return RemoteStream(
@@ -136,13 +143,13 @@ class OnlineRemotePlayback implements RemotePlayback {
         buildProxyUrl(
           listener.port!,
           token.value,
-          ref.installId,
+          origin.installId,
           view.installedAt,
           locator,
         ),
       ),
       ref.durationMs,
-      installId: ref.installId,
+      origin: origin,
       sourceName: view.name,
     );
   }

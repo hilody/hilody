@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/media_sniff.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/media_sniff.dart';
 import 'package:kanaru/src/online/data/proxy/playthroughs.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 

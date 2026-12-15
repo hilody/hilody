@@ -11,7 +11,7 @@ import '../../plugins/domain/run/source_lyrics_port.dart';
 import '../data/lyrics/online_source_lyrics.dart';
 import '../data/playback/remote_playback_impl.dart';
 import '../data/proxy/install_watcher.dart';
-import '../data/proxy/proxy_limits.dart';
+import '../../playback/data/stream_proxy/proxy_limits.dart';
 import 'online_data_providers.dart';
 
 /// The ids of the streaming plugins the Free rule locks now. The proxy asks

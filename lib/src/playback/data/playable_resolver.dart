@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../database/tables.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/playable.dart';
+import '../domain/remote_origin.dart';
 import '../domain/remote_playback.dart';
 
 const _chunk = 500;
@@ -30,6 +31,7 @@ class PlayableRow {
     required this.sourceKind,
     required this.sourceDeleted,
     required this.sourceId,
+    this.sourceUid,
     this.sourceRoot,
     this.sourceAccount,
     required this.mountRoot,
@@ -42,6 +44,7 @@ class PlayableRow {
   final String sourceKind;
   final bool sourceDeleted;
   final int sourceId;
+  final String? sourceUid;
 
   /// `sources.root`: the install id of a plugin source.
   final String? sourceRoot;
@@ -84,19 +87,32 @@ Playable decidePlayable(PlayableRow? row) {
   );
 }
 
-/// What the remote port is asked for; null when the row is not a live
-/// plugin track.
+/// Live plugin rows and scanned cloud files can ask their own port.
 RemoteTrackRef? remoteRefOf(PlayableRow row) {
+  if (row.sourceDeleted) return null;
+  final uid = row.sourceUid;
+  if (row.status == TrackStatus.present &&
+      (row.sourceKind == SourceKind.webdav ||
+          row.sourceKind == SourceKind.subsonic) &&
+      uid != null &&
+      uid.isNotEmpty) {
+    return RemoteTrackRef(
+      sourceId: row.sourceId,
+      origin: CloudOrigin(uid, kind: row.sourceKind),
+      account: row.sourceAccount,
+      locator: row.locator,
+      durationMs: row.durationMs,
+    );
+  }
   final root = row.sourceRoot;
-  if (row.sourceDeleted ||
-      row.status != TrackStatus.remote ||
+  if (row.status != TrackStatus.remote ||
       row.sourceKind != SourceKind.plugin ||
       root == null) {
     return null;
   }
   return RemoteTrackRef(
     sourceId: row.sourceId,
-    installId: root,
+    origin: PluginOrigin(root),
     account: row.sourceAccount,
     locator: row.locator,
     durationMs: row.durationMs,
@@ -111,11 +127,11 @@ class LocalPlayableResolver implements PlayableResolver {
   final DatabaseConnectionUser _db;
   final RemotePlayback _remote;
 
-  /// The port may only hand out a stream of this ref's own install, or say why
-  /// it cannot; anything else (a local file, another install) fails closed.
+  /// The port may only hand out a stream of this ref's own origin, or say why
+  /// it cannot; anything else (a local file, another origin) fails closed.
   static bool _acceptable(Playable got, RemoteTrackRef ref) => switch (got) {
-    RemoteStream(:final installId, :final uri) =>
-      installId == ref.installId && _isLoopbackStream(uri),
+    RemoteStream(:final origin, :final uri) =>
+      origin == ref.origin && _isLoopbackStream(uri),
     Unplayable(:final reason) =>
       reason == UnplayableReason.remote ||
           reason == UnplayableReason.sourceRemoved ||
@@ -161,7 +177,7 @@ class LocalPlayableResolver implements PlayableResolver {
       final result = await _db
           .customSelect(
             'SELECT t.id, t.status, t.locator, t.duration_ms, s.kind, '
-            's.deleted_at, s.id AS source_id, s.root AS source_root, '
+            's.deleted_at, s.uid AS source_uid, s.id AS source_id, s.root AS source_root, '
             's.account AS source_account, m.root, m.enabled '
             'FROM tracks t JOIN sources s ON s.id = t.source_id '
             'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
@@ -177,6 +193,7 @@ class LocalPlayableResolver implements PlayableResolver {
           sourceKind: r.read<String>('kind'),
           sourceDeleted: r.readNullable<int>('deleted_at') != null,
           sourceId: r.read<int>('source_id'),
+          sourceUid: r.read<String>('source_uid'),
           sourceRoot: r.readNullable<String>('source_root'),
           sourceAccount: r.readNullable<String>('source_account'),
           mountRoot: r.readNullable<String>('root'),

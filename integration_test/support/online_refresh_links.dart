@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import '../../test/online/proxy/support/fixture_upstream.dart';

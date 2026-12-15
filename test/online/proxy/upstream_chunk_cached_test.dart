@@ -5,7 +5,7 @@ import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_chunk.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import '../../support/async_settle.dart';
 import 'support/chunk_rig.dart';

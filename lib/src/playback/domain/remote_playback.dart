@@ -1,20 +1,31 @@
 import 'playable.dart';
 import 'playback_notice.dart';
+import 'remote_origin.dart';
 
 /// The track a remote row points at (columns of `tracks` + `sources`).
 class RemoteTrackRef {
   const RemoteTrackRef({
     required this.sourceId,
-    required this.installId,
+    String? installId,
+    RemoteOrigin? origin,
     required this.account,
     required this.locator,
     required this.durationMs,
-  });
+  }) : assert((origin == null) != (installId == null)),
+       _origin = origin,
+       _installId = installId;
 
   final int sourceId;
 
-  /// Plugin install id (`sources.root`).
-  final String installId;
+  // Keep const construction for callers that already have a plugin id.
+  final String? _installId;
+  final RemoteOrigin? _origin;
+  RemoteOrigin get origin => _origin ?? PluginOrigin(_installId!);
+  String get installId => (origin as PluginOrigin).installId;
+  String get sourceKind => switch (origin) {
+    CloudOrigin(:final kind) => kind,
+    PluginOrigin() => 'plugin',
+  };
   final String? account;
   final String locator;
   final int? durationMs;
@@ -23,17 +34,17 @@ class RemoteTrackRef {
   bool operator ==(Object other) =>
       other is RemoteTrackRef &&
       other.sourceId == sourceId &&
-      other.installId == installId &&
+      other.origin == origin &&
       other.account == account &&
       other.locator == locator &&
       other.durationMs == durationMs;
 
   @override
   int get hashCode =>
-      Object.hash(sourceId, installId, account, locator, durationMs);
+      Object.hash(sourceId, origin, account, locator, durationMs);
 
   @override
-  String toString() => 'RemoteTrackRef($sourceId, $installId)';
+  String toString() => 'RemoteTrackRef($sourceId, $origin)';
 }
 
 /// Per-file options for a URL this app handed out. The engine adds the fixed
@@ -75,16 +86,23 @@ enum RemoteFailureKind {
 class RemoteFailure {
   const RemoteFailure(
     this.kind, {
-    required this.installId,
+    String? installId,
+    RemoteOrigin? origin,
     required this.sourceName,
     this.code,
     this.cause,
     this.until,
     this.pauseLength,
-  });
+  }) : assert((origin == null) != (installId == null)),
+       _origin = origin,
+       _installId = installId;
 
   final RemoteFailureKind kind;
-  final String installId;
+  // Keep const construction for callers that already have a plugin id.
+  final String? _installId;
+  final RemoteOrigin? _origin;
+  RemoteOrigin get origin => _origin ?? PluginOrigin(_installId!);
+  String get installId => (origin as PluginOrigin).installId;
   final String sourceName;
 
   /// Short code for a track failure notice (never a URL or host).

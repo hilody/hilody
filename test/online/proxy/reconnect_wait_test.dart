@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/network_wake.dart';
-import 'package:kanaru/src/online/data/proxy/reconnect_wait.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/network_wake.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/reconnect_wait.dart';
 
 import '../../playback/support/manual_open_clock.dart';
 import 'support/scripted_network_cost.dart';

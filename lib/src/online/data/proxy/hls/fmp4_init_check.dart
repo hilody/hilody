@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../media_sniff.dart';
+import '../../../../playback/data/stream_proxy/media_sniff.dart';
 import 'fmp4_aac_config.dart';
 import 'flat_refusal.dart';
 import 'mp4_boxes.dart';

@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
+import 'lock_gate.dart';
 import 'open_call.dart';
 import 'playthroughs.dart';
 import 'proxy_paths.dart';
-import 'proxy_refusal.dart';
 
 final _log = Logger('online.proxy');
 

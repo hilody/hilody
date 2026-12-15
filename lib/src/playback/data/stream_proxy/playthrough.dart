@@ -1,0 +1,264 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+
+import '../../../foundation/async/cancel_token.dart';
+import '../../domain/remote_origin.dart';
+import '../../domain/remote_playback.dart';
+import '../remote_open_coordinator.dart' show OpenClock;
+import 'proxy_limits.dart';
+import 'stream_cache.dart';
+import 'stream_renewal.dart';
+import 'upstream_opener.dart';
+
+/// How the shared open of a playthrough ended.
+sealed class OpenOutcome {
+  const OpenOutcome();
+}
+
+final class OpenDone extends OpenOutcome {
+  const OpenDone();
+}
+
+/// [failure] null = cancelled (the engine let go, or a drop that already
+/// recorded its own failure): nothing to record.
+final class OpenFailed extends OpenOutcome {
+  const OpenFailed(this.failure);
+
+  final RemoteFailure? failure;
+}
+
+/// What the proxy knows about one stream URL: one shared resolve, first
+/// chunk and sniff, and the counts that decide how long it is served.
+class Playthrough {
+  Playthrough({
+    required this.url,
+    required this.origin,
+    this.cache = const NoStreamCache(),
+    required this.gen,
+    required this.itemId,
+    required this.limits,
+    required this.clock,
+    required this.onCut,
+    required this._onEnded,
+  });
+
+  final String url;
+  final RemoteOrigin origin;
+  final StreamCache cache;
+  final Object cacheKey = Object();
+  final int gen;
+  final String itemId;
+  final ProxyLimits limits;
+  final OpenClock clock;
+
+  /// Called when a body of this playthrough is cut after [offset] bytes.
+  final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
+  final void Function(Playthrough) _onEnded;
+
+  /// The shared open; completes once.
+  final opened = Completer<OpenOutcome>();
+
+  /// Stops every upstream request of this URL; cancelled when it ends.
+  final token = CancelToken();
+
+  String? format;
+  int total = 0;
+
+  /// An opener returned a full body for a range. A new body reopens at zero.
+  bool sequential = false;
+
+  UpstreamTarget? target;
+
+  /// Which answer and [target] come from: 1 after the open, +1 on
+  /// every adopted refresh. A chunk open remembers it, so a 403 on an older
+  /// answer is told from one on the current answer.
+  int answerGen = 0;
+
+  /// Until when the answer is good, margin included; null = unknown.
+  DateTime? validUntil;
+
+  /// Set once the stream serves no more: no more upstream requests, and the
+  /// next open begins a new playthrough. The failure's kind says whether the
+  /// track is bad (a track failure) or only this stream is retired (busy).
+  RemoteFailure? dead;
+
+  /// Re-resolves the answer; null for a playthrough not opened yet.
+  StreamRenewal? get refresh => null;
+
+  void refreshEarly(DateTime now) {}
+  void disposeSource() {}
+
+  /// Calls waiting for the shared open, and completed calls not abandoned.
+  int waiters = 0;
+  int refs = 0;
+
+  bool ended = false;
+
+  /// Whether any body got a byte from upstream since the stream was last
+  /// started. A kept window or segment is not upstream.
+  bool fed = false;
+
+  /// Whether a body of an HLS stream was given a segment (from upstream or
+  /// from memory) since the last body that began at byte 0. False means the
+  /// song is not open yet: the engine opens the file only with segment 0 in
+  /// hand, so its own asking again is the retry and a body makes two tries.
+  bool delivered = false;
+
+  DateTime? _firstUnreachable;
+  DateTime? _lastUnreachable;
+
+  bool _played = false;
+
+  /// A segment arrived from upstream. It feeds the stream only once a body
+  /// has started: the segment fetched at open, before anything was played,
+  /// is not proof that the network works now.
+  void noteFetched() {
+    if (_played) noteFed();
+  }
+
+  /// A body read a byte from upstream: the stream is alive.
+  void noteFed() {
+    fed = true;
+    _firstUnreachable = _lastUnreachable = null;
+  }
+
+  /// A try failed because the network cannot be reached at all. Not counted
+  /// once the stream was fed: a gap in mid-song is ridden out.
+  void noteUnreachable() {
+    if (fed) return;
+    final now = clock.now();
+    _firstUnreachable ??= now;
+    _lastUnreachable = now;
+  }
+
+  /// A try failed some other way (refused, timeout, 5xx, a short read): the
+  /// run of unreachable tries is over.
+  void noteSetback() {
+    _firstUnreachable = _lastUnreachable = null;
+  }
+
+  /// A body starts at [from]. From byte 0 of a stream that was fed it is a
+  /// new play of the song (repeat): count from nothing again. A stream not
+  /// yet fed keeps its times, so mpv asking again does not restart the count.
+  void bodyStarted(int from) {
+    _played = true;
+    if (from == 0) delivered = false;
+    if (from == 0 && fed) {
+      fed = false;
+      _firstUnreachable = _lastUnreachable = null;
+    }
+  }
+
+  /// Not one byte came from upstream, and every try since the first was
+  /// unreachable for at least [ProxyLimits.startLostAfter].
+  bool get startLost {
+    final first = _firstUnreachable;
+    final last = _lastUnreachable;
+    return !ended &&
+        !fed &&
+        first != null &&
+        last != null &&
+        last.difference(first) >= limits.startLostAfter;
+  }
+
+  /// The byte offset of the last cut of a body of this stream; see the clear
+  /// rule in `BodyStream.emit`.
+  int? cutAt;
+
+  /// How many cuts bodies of this stream have recorded. A body remembers the
+  /// count of the last request upstream answered for it.
+  int cuts = 0;
+
+  /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
+  /// record and is never served. Cleared by the first counted call.
+  bool prepared = false;
+
+  /// Ends an unused prepared playthrough; cancelled by [end] and by the first
+  /// counted call.
+  Timer? keepTimer;
+
+  /// Prepared and nobody counts or waits for it.
+  bool get prepareOnly => prepared && refs == 0 && waiters == 0;
+
+  /// The newest call that counted: failures found while serving are recorded
+  /// in its episode, so a lock or removal is not replaced by a milder one.
+  int seq = 0;
+
+  /// Set before a deliberate cut: later read errors are ignored.
+  bool closing = false;
+
+  /// [end] cancelled the open before it finished (a drop, a close or the
+  /// last waiter leaving): the caller recorded what it needed to.
+  bool cancelledByUs = false;
+
+  Uint8List? _head;
+  Digest? _headDigest;
+  int headLength = 0;
+  Timer? _headTimer;
+  final _bodies = <void Function()>{};
+
+  /// The sniffed bytes, until released.
+  Uint8List? get head => _head;
+
+  /// Whether [bytes] are the bytes that were sniffed.
+  bool headMatches(Uint8List bytes) =>
+      _headDigest != null &&
+      bytes.length == headLength &&
+      sha256.convert(bytes) == _headDigest;
+
+  void setHead(Uint8List bytes) {
+    _head = bytes;
+    headLength = bytes.length;
+    _headDigest = sha256.convert(bytes);
+    _headTimer?.cancel();
+    _headTimer = clock.timer(limits.headKeep, releaseHead);
+  }
+
+  /// Frees the head bytes; the length and digest stay.
+  void releaseHead() {
+    _head = null;
+    _headTimer?.cancel();
+    _headTimer = null;
+  }
+
+  /// Registers a way to cut an open body; returns the unregister function.
+  void Function() trackBody(void Function() cut) {
+    _bodies.add(cut);
+    return () => _bodies.remove(cut);
+  }
+
+  int get openBodies => _bodies.length;
+
+  /// Stops the shared work without ending the playthrough.
+  void cancelWork() {
+    token.cancel();
+  }
+
+  /// Ends it: cuts bodies (nothing is recorded here), cancels every request,
+  /// frees the head and leaves the registry. Idempotent.
+  void end() {
+    if (ended) return;
+    ended = true;
+    closing = true;
+    keepTimer?.cancel();
+    keepTimer = null;
+    cancelWork();
+    if (!opened.isCompleted) {
+      cancelledByUs = true;
+      opened.complete(const OpenFailed(null));
+    }
+    final cuts = _bodies.toList();
+    _bodies.clear();
+    for (final cut in cuts) {
+      cut();
+    }
+    releaseHead();
+    disposeSource();
+    _onEnded(this);
+  }
+
+  @override
+  String toString() => 'Playthrough';
+}

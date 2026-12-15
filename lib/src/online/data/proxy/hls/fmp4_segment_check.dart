@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'flat_refusal.dart';
 import 'fmp4_traf_check.dart';
-import '../media_sniff.dart';
+import '../../../../playback/data/stream_proxy/media_sniff.dart';
 import 'mp4_boxes.dart';
 
 const _allowed = {'styp', 'sidx', 'prft', 'moof', 'mdat'};

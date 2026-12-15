@@ -1,50 +1,109 @@
+import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/upstream_opener.dart'
+    as core
+    show ChunkOpen;
+import '../../../playback/data/stream_proxy/upstream_opener.dart'
+    hide ChunkOpen;
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/data/net/plugin_http_stream.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
-import 'proxy_limits.dart';
-import 'proxy_refusal.dart';
 import 'remote_failure_map.dart';
 import 'upstream_fetch.dart';
 import 'upstream_headers.dart';
 import 'upstream_judge.dart';
 
-/// Where a chunk request starts: the stream URL with the plugin's headers
-/// (the first chunk), or the final URL of an earlier chunk with the headers
-/// it was reached with ([cached]). Never printed: it can carry credentials.
-class UpstreamTarget {
-  const UpstreamTarget(this.url, this.headers, {this.cached = false});
+export '../../../playback/data/stream_proxy/upstream_opener.dart'
+    show ChunkResult, ChunkPastEnd, UpstreamTarget;
 
-  final Uri url;
-  final Map<String, String> headers;
-  final bool cached;
+typedef ChunkOpen = OpenedChunk<PluginHttpStreamHandle>;
+
+class PluginUpstreamOpener implements UpstreamOpener {
+  PluginUpstreamOpener(
+    this.origin,
+    this.site,
+    this.client,
+    this.limits,
+    this.now,
+  );
+  final UpstreamTarget origin;
+  final UpstreamSite site;
+  final PluginHttpClient client;
+  final ProxyLimits limits;
+  final DateTime Function() now;
 
   @override
-  String toString() => 'UpstreamTarget';
+  Future<UpstreamResult<ChunkResult>> open(
+    UpstreamTarget target,
+    int start,
+    int? end, {
+    required CancelToken cancel,
+    required Duration deadline,
+    bool Function()? takeRequest,
+  }) async {
+    final result = await openChunk(
+      start,
+      end ?? start + limits.chunkBytes - 1,
+      start: target,
+      origin: origin,
+      site: site,
+      client: client,
+      limits: limits,
+      cancel: cancel,
+      deadline: deadline,
+      takeRequest: takeRequest,
+      now: now,
+    );
+    if (result case Ok(value: final ChunkOpen chunk)) {
+      return Ok(
+        core.ChunkOpen(
+          _PluginBody(chunk.handle, site, chunk.total),
+          chunk.start,
+          chunk.end,
+          chunk.total,
+          chunk.target,
+        ),
+      );
+    }
+    return result;
+  }
 }
 
-sealed class ChunkResult {
-  const ChunkResult();
-}
-
-/// A valid `206`: the body to read covers `start..end` of [total] bytes.
-/// [target] is where it came from, to start the next chunk with.
-class ChunkOpen extends ChunkResult {
-  const ChunkOpen(this.handle, this.start, this.end, this.total, this.target);
-
+class _PluginBody implements UpstreamBody {
+  _PluginBody(this.handle, this.site, this.totalLength);
   final PluginHttpStreamHandle handle;
-  final int start;
-  final int end;
-  final int total;
-  final UpstreamTarget target;
-}
-
-/// The range starts at or after the end of the body.
-class ChunkPastEnd extends ChunkResult {
-  const ChunkPastEnd(this.total);
-
-  final int total;
+  final UpstreamSite site;
+  @override
+  final int totalLength;
+  @override
+  int get status => handle.status;
+  @override
+  bool get rangeHonoured => true;
+  @override
+  Future<void> close() => handle.close();
+  @override
+  Future<UpstreamResult<UpstreamRead>> read({
+    required int maxBytes,
+    required Duration wait,
+  }) async {
+    final read = await handle.read(maxBytes: maxBytes, wait: wait);
+    return switch (read) {
+      Err(:final error) => Err(
+        failureOfHttp(
+          error,
+          installId: site.installId,
+          sourceName: site.sourceName,
+        ),
+      ),
+      Ok(:final value) => Ok((
+        bytes: value.bytes,
+        isIdle: value.isIdle,
+        done: value.done,
+      )),
+    };
+  }
 }
 
 /// Opens the closed range [from]..[to] (both included) of the stream.

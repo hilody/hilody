@@ -12,7 +12,7 @@ import '../../../playback/data/remote_open_coordinator.dart'
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
 import '../proxy/lock_gate.dart';
-import '../proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
 import 'cover_failures.dart';
 import 'cover_file_ops.dart';
 import 'cover_job.dart';

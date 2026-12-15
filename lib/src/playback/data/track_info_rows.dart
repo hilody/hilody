@@ -22,6 +22,7 @@ TrackInfo trackInfoFromRow(
   List<String> artists = const [],
   int playCount = 0,
   required ({String root, String? account})? pluginSource,
+  ({String uid, String kind})? cloudSource,
 }) {
   final isRemote = row.status == TrackStatus.remote;
   final titleKey = row.albumTitleKey;
@@ -52,6 +53,9 @@ TrackInfo trackInfoFromRow(
     bitrate: row.bitrate,
     bitDepth: row.bitDepth,
     playCount: playCount,
+    cloudSourceUid: cloudSource?.uid,
+    cloudSourceKind: cloudSource?.kind,
+    cloudGone: cloudSource != null && row.scanError == 'cloud_gone',
     remote: isRemote && pluginSource != null
         ? RemoteTrackInfo(
             sourceId: row.sourceId,
@@ -128,44 +132,44 @@ Future<Map<int, TrackInfo>> _loadChunk(AppDatabase db, List<int> chunk) async {
     for (final r in statRows)
       r.read<int>('track_id'): r.read<int>('play_count'),
   };
-  final plugins = await _pluginSources(db, trackRows);
+  final sources = await _trackSources(db, trackRows);
   return {
     for (final r in trackRows)
       r.id: trackInfoFromRow(
         r,
         artists: artists[r.id] ?? const [],
         playCount: plays[r.id] ?? 0,
-        pluginSource: plugins[r.sourceId],
+        pluginSource: sources[r.sourceId]?.plugin,
+        cloudSource: sources[r.sourceId]?.cloud,
       ),
   };
 }
 
-/// Install id and account of the plugin sources of the remote rows in [rows]
-/// (also a soft-deleted source), by source id. One query, and none when no
-/// row is remote. `kind`, `root` and `account` of a source never change, so
-/// the live watcher does not follow `sources`.
-Future<Map<int, ({String root, String? account})>> _pluginSources(
+typedef _TrackSource = ({
+  ({String root, String? account})? plugin,
+  ({String uid, String kind})? cloud,
+});
+
+/// Fetch immutable identities once per chunk, including soft-deleted accounts.
+Future<Map<int, _TrackSource>> _trackSources(
   AppDatabase db,
   List<Track> rows,
 ) async {
-  final ids = {
-    for (final r in rows)
-      if (r.status == TrackStatus.remote) r.sourceId,
-  }.toList();
-  if (ids.isEmpty) return const {};
-  final marks = List.filled(ids.length, '?').join(',');
-  final found = await db
-      .customSelect(
-        'SELECT id, root, account FROM sources '
-        "WHERE kind = 'plugin' AND root IS NOT NULL AND id IN ($marks)",
-        variables: [for (final id in ids) Variable.withInt(id)],
-      )
-      .get();
+  final ids = {for (final r in rows) r.sourceId};
+  final sources = await (db.select(
+    db.sources,
+  )..where((s) => s.id.isIn(ids))).get();
   return {
-    for (final r in found)
-      r.read<int>('id'): (
-        root: r.read<String>('root'),
-        account: r.read<String?>('account'),
+    for (final source in sources)
+      source.id: (
+        plugin: source.kind == SourceKind.plugin && source.root != null
+            ? (root: source.root!, account: source.account)
+            : null,
+        cloud:
+            source.kind == SourceKind.webdav ||
+                source.kind == SourceKind.subsonic
+            ? (uid: source.uid, kind: source.kind)
+            : null,
       ),
   };
 }

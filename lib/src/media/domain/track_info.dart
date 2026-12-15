@@ -45,6 +45,9 @@ class TrackInfo {
     this.bitDepth,
     this.playCount = 0,
     this.remote,
+    this.cloudSourceUid,
+    this.cloudSourceKind,
+    this.cloudGone = false,
   });
 
   final TrackId id;
@@ -80,6 +83,11 @@ class TrackInfo {
   /// Set for a row of a plugin source (status remote): where it came from.
   final RemoteTrackInfo? remote;
 
+  /// Account identity for a cloud row, independent of the browsed account.
+  final String? cloudSourceUid;
+  final String? cloudSourceKind;
+  final bool cloudGone;
+
   /// Seed of the placeholder cover when the track has no cover image: one value
   /// for every surface, so the same track never changes colour between them.
   String get coverSeed => albumKey?.encode() ?? title;
@@ -108,6 +116,9 @@ class TrackInfo {
         playCount == other.playCount &&
         status == other.status &&
         relPath == other.relPath &&
+        cloudSourceUid == other.cloudSourceUid &&
+        cloudSourceKind == other.cloudSourceKind &&
+        cloudGone == other.cloudGone &&
         remote == other.remote;
   }
 
@@ -135,6 +146,9 @@ class TrackInfo {
     status,
     relPath,
     remote,
+    cloudSourceUid,
+    cloudSourceKind,
+    cloudGone,
   ]);
 
   @override

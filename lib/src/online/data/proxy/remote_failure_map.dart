@@ -3,7 +3,7 @@ import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../domain/failure/online_failure.dart';
-import 'proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 
 final _scriptFailures = Expando<bool>('scriptFailure');
 

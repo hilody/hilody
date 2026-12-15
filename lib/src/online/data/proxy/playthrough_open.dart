@@ -1,22 +1,23 @@
 import '../../../foundation/result.dart';
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
+import '../../../playback/data/stream_proxy/network_wake.dart';
+import '../../../playback/data/stream_proxy/playthrough_sniff.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/upstream_opener.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../domain/contract/stream_answer.dart' show StreamContainer;
 import '../run/streaming_run_client.dart';
+import 'answer_validity.dart';
 import 'hls/hls_adopt.dart';
 import 'hls/hls_play_open.dart';
 import 'hls/hls_timing.dart';
 import 'install_view.dart';
-import 'network_wake.dart';
-import 'answer_validity.dart';
 import 'open_retry.dart';
-import 'playthrough.dart';
-import 'proxy_limits.dart';
-import 'proxy_refusal.dart';
-import 'playthrough_sniff.dart';
+import 'plugin_playthrough.dart';
 import 'stream_refresh.dart';
 import 'stream_resolve.dart';
-import 'upstream_chunk.dart';
+import 'upstream_chunk.dart' show PluginUpstreamOpener;
 
 const _cancelled = OpenFailed(null);
 
@@ -134,16 +135,18 @@ Future<OpenOutcome> _openOnce(
     return out;
   }
   final origin = UpstreamTarget(stream.answer.url, stream.answer.headers);
-  final chunk = await openChunk(
+  final opener = PluginUpstreamOpener(
+    origin,
+    view.site,
+    http,
+    limits,
+    clock.now,
+  );
+  final chunk = await opener.open(
+    origin,
     0,
     limits.chunkBytes - 1,
-    start: origin,
-    origin: origin,
-    site: view.site,
-    client: http,
-    limits: limits,
     cancel: p.token,
-    now: clock.now,
     deadline: left(),
   );
   final ChunkOpen open;
@@ -157,7 +160,7 @@ Future<OpenOutcome> _openOnce(
   }
   try {
     if (p.token.isCancelled) return _cancelled;
-    final out = await sniffPlaythrough(p, view, open, limits, left);
+    final out = await sniffPlaythrough(p, view.name, open, limits, left);
     if (out is OpenDone) arm(adoptProgressive(p));
     return out;
   } finally {

@@ -52,6 +52,7 @@ import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
+import 'src/playback/data/routed_remote_playback.dart';
 import 'src/playback/state/playback_data_providers.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
@@ -98,8 +99,15 @@ final askAiEntryOverride = askAiEntryProvider.overrideWith(
 
 /// Plugin streams play through the online module's loopback proxy. The player
 /// reads this provider once and keeps the instance (it is app-lifetime).
-final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
+final pluginRemotePlaybackOverride = pluginRemotePlaybackProvider.overrideWith(
   (ref) => ref.read(onlineRemotePlaybackProvider),
+);
+
+final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
+  (ref) => RoutedRemotePlayback(
+    plugin: ref.read(pluginRemotePlaybackProvider),
+    cloud: ref.read(cloudRemotePlaybackProvider),
+  ),
 );
 
 /// The `lyrics` script of streaming plugins runs in the online module's
@@ -207,6 +215,7 @@ Future<void> runKanaru({
         translationAppLanguageOverride,
         chatHostOverride,
         askAiEntryOverride,
+        pluginRemotePlaybackOverride,
         remotePlaybackOverride,
         sourceLyricsOverride,
         remoteCoversOverride,

@@ -8,7 +8,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/playback/data/media_kit_engine.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';

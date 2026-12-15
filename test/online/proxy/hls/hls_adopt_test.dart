@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_adopt.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
-import 'package:kanaru/src/online/data/proxy/playthrough.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/online/data/proxy/plugin_playthrough.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/domain/contract/stream_answer.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import '../../../playback/support/manual_open_clock.dart';
 import '../../../support/async_settle.dart';

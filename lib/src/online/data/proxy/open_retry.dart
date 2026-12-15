@@ -2,8 +2,8 @@ import 'package:logging/logging.dart';
 
 import '../../../playback/domain/remote_playback.dart';
 import 'install_view.dart';
-import 'playthrough.dart';
-import 'proxy_refusal.dart';
+import 'plugin_playthrough.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 
 final _log = Logger('online.proxy');
 

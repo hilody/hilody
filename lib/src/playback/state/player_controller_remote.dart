@@ -3,7 +3,7 @@ part of 'player_controller.dart';
 /// What the controller keeps about a remote token it handed to the engine.
 typedef _RemoteInfo = ({
   Uri uri,
-  String installId,
+  RemoteOrigin origin,
   String sourceName,
   int? durationMs,
 });
@@ -52,15 +52,15 @@ extension _Remote on PlayerController {
   Duration? get _heldDuration =>
       _heldDurationMs == null ? null : Duration(milliseconds: _heldDurationMs!);
 
-  /// The block that applies to a remote entry of [installId] now. An expired
+  /// The block that applies to a remote entry of [origin] now. An expired
   /// rate limit is dropped here; offline covers every install.
-  _Block? _blockFor(String installId) {
+  _Block? _blockFor(RemoteOrigin origin) {
     final offline = _offline;
     if (offline != null) return offline;
-    final block = _blocks[installId];
+    final block = _blocks[origin];
     if (block == null) return null;
     if (block.untilMs != null && block.remainingMs(_nowMs()) <= 0) {
-      _blocks.remove(installId);
+      _blocks.remove(origin);
       return null;
     }
     return block;
@@ -78,7 +78,7 @@ extension _Remote on PlayerController {
     if (p is RemoteStream) {
       _remoteUri[token] = (
         uri: p.uri,
-        installId: p.installId,
+        origin: p.origin,
         sourceName: p.sourceName,
         durationMs: p.durationMs,
       );
@@ -112,7 +112,7 @@ extension _Remote on PlayerController {
       _heldDurationMs = _lengthOf(playable);
       return false;
     }
-    final block = _blockFor(playable.installId);
+    final block = _blockFor(playable.origin);
     if (block != null) {
       _heldDurationMs = playable.durationMs;
       await _settleForStop();
@@ -155,7 +155,7 @@ extension _Remote on PlayerController {
     if (f == null && code == 'options-timeout') {
       f = RemoteFailure(
         RemoteFailureKind.busy,
-        installId: info.installId,
+        origin: info.origin,
         sourceName: info.sourceName,
       );
     }
@@ -187,17 +187,17 @@ extension _Remote on PlayerController {
       _forceReload = true;
       return;
     }
-    final count = _trackFails?.installId == info.installId
+    final count = _trackFails?.origin == info.origin
         ? _trackFails!.count + 1
         : 1;
-    _trackFails = (installId: info.installId, count: count);
+    _trackFails = (origin: info.origin, count: count);
     if (count >= 3) {
       // A plugin failing every track: stop spending runs on it.
       return _pauseAt(
         token,
         RemoteFailure(
           RemoteFailureKind.busy,
-          installId: info.installId,
+          origin: info.origin,
           sourceName: info.sourceName,
         ),
       );
@@ -276,7 +276,7 @@ extension _Remote on PlayerController {
         final announced = f.pauseLength?.inMilliseconds;
         if (announced != null && length > announced) length = announced;
         if (length < 0) length = 0;
-        block = _blocks[f.installId] = _Block(
+        block = _blocks[f.origin] = _Block(
           failure: f,
           episode: episode,
           untilMs: now + length,
@@ -284,7 +284,7 @@ extension _Remote on PlayerController {
           nowMs: now,
         );
       default:
-        block = _blocks[f.installId] = _Block(
+        block = _blocks[f.origin] = _Block(
           failure: f,
           episode: episode,
           untilMs: null,
@@ -307,7 +307,7 @@ extension _Remote on PlayerController {
         retry: _retry,
       ),
       RemoteFailureKind.needsConfig || RemoteFailureKind.authRequired =>
-        PausedNeedsConfig(sourceName: f.sourceName, installId: f.installId),
+        PausedNeedsConfig(sourceName: f.sourceName, origin: f.origin),
       _ => PausedSourceBusy(sourceName: f.sourceName, retry: _retry),
     };
   }

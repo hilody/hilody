@@ -320,7 +320,7 @@ Future<void> replaceQueue(DatabaseConnectionUser db, List<int> trackIds, int now
 
 ## Playable resolver
 
-`domain/playable.dart`: `Playable` is `LocalFile(path, durationMs)`, `RemoteStream(uri, durationMs, installId,
+`domain/playable.dart`: `Playable` is `LocalFile(path, durationMs)`, `RemoteStream(uri, durationMs, origin,
 sourceName)` or `Unplayable(reason)`; `UnplayableReason` is `missing | hidden | remote | cue | noMount |
 removedSource | unknownTrack | sourceRemoved | proLocked`. `PlayableResolver.resolve(ids)` returns one entry per
 distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy token).
@@ -337,29 +337,48 @@ distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy to
 7. else `LocalFile(join(root, locator segments))`. The locator is used byte for byte (no Unicode
    normalisation).
 
-**Remote rows.** A live plugin row (`remoteRefOf`: source not deleted, `status = remote`, source kind `plugin`,
-`sources.root` set) is not decided by the list above but handed to the port as a `RemoteTrackRef(sourceId,
-installId = sources.root, account = sources.account, locator, durationMs)`. The port is `RemotePlayback`
-(`domain/remote_playback.dart`, no Flutter import); the resolver is built with `ref.read(remotePlaybackProvider)`.
+**Remote rows.** Before the local decision, `remoteRefOf` selects live sources for the
+`RemotePlayback` port. A plugin row with status `remote` uses `PluginOrigin(sources.root)` and
+the row's account. A scanned cloud file with status `present` uses `CloudOrigin(sources.uid)`
+and the source kind. WebDAV has scanned files. Subsonic and unscanned cloud entries have status
+`remote` and stay unplayable. A deleted source never reaches either port. The start guard
+looks up locks only for remote plugin rows.
+
+`loadTrackInfos` reads cloud account identity in each chunk of tracks. `TrackInfo.cloudSourceUid`
+and `cloudSourceKind` identify the source independently of the active account in the browser.
+`cloudGone` marks a cloud row with `scan_error = 'cloud_gone'`. Plugin rows keep `RemoteTrackInfo`.
+
+**Shared stream proxy.** `data/stream_proxy/` owns the loopback listener, token pre-check,
+route registry, range parsing, media sniff, playthrough lifecycle, failure memory and body pump.
+`StreamHub` supplies admission, source names and a current `UpstreamOpener`. The opener returns
+a bounded pull stream and classifies transport errors. A normal response is read in closed
+ranges of up to 8 MiB. An opener that accepts a full GET for a range marks it
+`rangeHonoured = false`. The pump consumes one GET across chunk boundaries. A seek reopens
+and discards up to 32 MiB. Larger skips fail that body with `seek-unsupported`.
+
+`BodyPump` asks `StreamCache` for bytes at the current offset and offers each upstream read
+at its starting offset. The default `NoStreamCache` retains nothing. `NetworkWake` and
+`ReconnectWait` let every route resume retries on connectivity changes within its existing
+deadline. `PausedNeedsConfig` uses the origin to open plugin settings or invoke
+`openCloudAccountProvider`, which defaults to the Online tab.
 
 - **Port:** `urlFor(ref)` is an in-memory lookup: it never runs a script, never queries the database and never
   registers the URL. It may wait up to 1.5 s for the first plugin rows snapshot and the proxy's first bind, both
   started when the provider is built. The URL carries the install's generation (`installed_at`). It answers a
-  `RemoteStream` of the ref's own install, or `Unplayable(remote | sourceRemoved | proLocked)`. `openOptionsFor(uri, abandoned:)` resolves the stream, sniffs it
+  `RemoteStream` of the ref's own origin, or `Unplayable(remote | sourceRemoved | proLocked)`. `openOptionsFor(uri, abandoned:)` resolves the stream, sniffs it
   and re-checks installed, unlocked and install generation at that moment; null means refused, with the failure
   recorded first; it stops its work when `abandoned` completes. `failureOf(uri)` answers from memory. `prepare(uri)`
   warms a next stream (no caller yet; the online implementation does nothing until the prefetch exists). `RemoteOpenOptions(format)` carries only the demuxer format; the engine adds the
   whitelist.
-- **Implementation:** `online/data/playback/remote_playback_impl.dart` (`OnlineRemotePlayback`, the loopback proxy of
-  `system-architecture-online.md` § Playback proxy), overridden once in `lib/kanaru.dart` (`remotePlaybackOverride`
-  reads `onlineRemotePlaybackProvider`; `runKanaru(overrides:)` is additive, so a test overrides the inner provider,
-  never `remotePlaybackProvider`). After `on_load` pins the format, the GET starts with the head the proxy already
-  sniffed.
+- **Implementation.** `lib/kanaru.dart` installs `RoutedRemotePlayback` as `remotePlaybackProvider`.
+  The resolver selects a port by origin. Subsequent engine calls use the second path segment
+  (`source-plugin` or `source-cloud`). The app binds `pluginRemotePlaybackProvider` to
+  `onlineRemotePlaybackProvider`. The cloud provider defaults to `NoRemotePlayback`.
 - **Default:** `NoRemotePlayback` (a bare container, or a test) answers `Unplayable(remote)` for every ref, which is
   what `decidePlayable` returns for a remote row. The provider is
   app-lifetime (a plain `Provider`, never `autoDispose`, watches nothing); every reader uses `ref.read`.
 - **Isolation:** each `urlFor` call is bounded by 2 s and has its own catch; a throw, a hang or an answer that is not
-  its own install's `RemoteStream` (a local file, another install) leaves only that entry `Unplayable(remote)`. Other
+  its own origin's `RemoteStream` (a local file, another origin) leaves only that entry `Unplayable(remote)`. Other
   rows of the same window are unaffected.
 - **Lyrics and waveform:** `RemoteStream` gives lyrics `unavailable(remote)` and no waveform path (the seek bar uses
   its fallback).
@@ -541,7 +560,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   back from the end makes a second `Ended` possible.
 - **Remote entries** (`player_controller_remote.dart`, a `part` of the controller; every branch is gated on
   `RemoteStream` or a remote token, so local playback follows the code above unchanged). The controller holds the port
-  (`remotePlaybackProvider`, read once), `_blocks` (per install) and `_offline`.
+  (`remotePlaybackProvider`, read once), `_blocks` (per origin) and `_offline`.
   - **Failure classes** (`RemoteFailureKind` to `RemoteFailureClass`), from `failureOf(uri)` (bounded by 2 s):
 
     | Kind | Class | What happens |

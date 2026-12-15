@@ -1,5 +1,6 @@
 import 'playable.dart';
 import 'repeat_mode.dart';
+import 'remote_origin.dart';
 
 /// Something the player wants the user to hear about once (a toast).
 sealed class PlaybackNotice {
@@ -78,11 +79,21 @@ class PausedRateLimited extends PlaybackPaused {
 }
 
 /// The source's plugin needs a setting before it can play; the notice opens
-/// the page of the installed plugin [installId].
+/// the settings page of the affected source.
 class PausedNeedsConfig extends PlaybackPaused {
-  const PausedNeedsConfig({required this.sourceName, required this.installId});
+  const PausedNeedsConfig({
+    required this.sourceName,
+    String? installId,
+    RemoteOrigin? origin,
+  }) : assert((origin == null) != (installId == null)),
+       _origin = origin,
+       _installId = installId;
   final String sourceName;
-  final String installId;
+  // Keep const construction for callers that already have a plugin id.
+  final String? _installId;
+  final RemoteOrigin? _origin;
+  RemoteOrigin get origin => _origin ?? PluginOrigin(_installId!);
+  String get installId => (origin as PluginOrigin).installId;
 }
 
 /// The source did not answer (admission busy, stream timeout, run cancelled by

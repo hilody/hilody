@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';

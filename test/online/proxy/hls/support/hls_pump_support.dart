@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
-import 'package:kanaru/src/online/data/proxy/body_stream.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/body_stream.dart';
 import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_body_pump.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 
 import '../../../../playback/support/manual_open_clock.dart';
 import '../../../../support/async_settle.dart';

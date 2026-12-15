@@ -5,8 +5,8 @@ import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../proxy/hls/hls_fetch.dart';
-import '../proxy/proxy_limits.dart';
-import '../proxy/proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import '../proxy/upstream_judge.dart';
 
 /// Biggest cover download. Larger bodies are refused before they are read on.

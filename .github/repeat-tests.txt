@@ -12,7 +12,7 @@ test/ai/state/chat_session_settings_test.dart
 test/ai/state/chat_session_switch_test.dart
 test/ai/state/chat_session_test.dart
 test/ai/state/chat_session_title_test.dart
-test/online/proxy/body_pump_cancel_test.dart
+test/playback/stream_proxy/body_pump_cancel_test.dart
 test/online/proxy/early_resolve_guard_test.dart
 test/online/proxy/hls/hls_body_pump_cut_test.dart
 test/online/proxy/hls/hls_body_pump_test.dart
@@ -23,7 +23,7 @@ test/online/proxy/hls/hls_media_load_test.dart
 test/online/proxy/hls/hls_open_logs_test.dart
 test/online/proxy/hls/hls_open_test.dart
 test/online/proxy/hls/hls_segment_fetch_test.dart
-test/online/proxy/loopback_listener_test.dart
+test/playback/stream_proxy/loopback_listener_test.dart
 test/online/proxy/offline_acceptance_test.dart
 test/online/proxy/open_fresh_test.dart
 test/online/proxy/playthroughs_checks_test.dart
@@ -31,14 +31,14 @@ test/online/proxy/playthroughs_hold_test.dart
 test/online/proxy/playthroughs_test.dart
 test/online/proxy/playthroughs_upstream_test.dart
 test/online/proxy/prepare_priority_test.dart
-test/online/proxy/proxy_cut_record_test.dart
+test/playback/stream_proxy/proxy_cut_record_test.dart
 test/online/proxy/proxy_server_answers_test.dart
 test/online/proxy/proxy_server_lifecycle_test.dart
 test/online/proxy/proxy_server_test.dart
-test/online/proxy/pump_recover_test.dart
+test/playback/stream_proxy/pump_recover_test.dart
 test/online/proxy/remote_playback_impl_log_test.dart
 test/online/proxy/remote_playback_impl_open_test.dart
-test/online/proxy/silence_deadline_test.dart
+test/playback/stream_proxy/silence_deadline_test.dart
 test/online/proxy/upstream_chunk_test.dart
 test/online/proxy/upstream_fetch_raw_url_test.dart
 test/online/proxy/upstream_fetch_test.dart

@@ -3,11 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_media_load.dart';
 import 'package:kanaru/src/online/data/proxy/install_view.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart'
     show UpstreamResult;
 import 'package:kanaru/src/online/domain/hls/hls_playlist_parser.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import 'support/hls_fixtures.dart';
 import 'support/hls_upstream.dart';

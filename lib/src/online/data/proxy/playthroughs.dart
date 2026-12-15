@@ -4,22 +4,26 @@ import 'package:logging/logging.dart';
 
 import '../../../playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
+import '../../../playback/data/stream_proxy/failure_memory.dart';
+import '../../../playback/data/stream_proxy/network_wake.dart';
+import '../../../playback/data/stream_proxy/playthrough.dart' as core;
+import '../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
+import '../../../playback/data/stream_proxy/proxy_token.dart';
+import '../../../playback/data/stream_proxy/stream_hub.dart';
+import '../../../playback/domain/remote_origin.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../run/streaming_run_client.dart';
 import 'failure_log.dart';
-import 'failure_memory.dart';
 import 'install_view.dart';
 import 'lock_gate.dart';
-import 'network_wake.dart';
 import 'open_call.dart';
-import 'playthrough.dart';
-import 'playthrough_open.dart';
-import 'proxy_limits.dart';
-import 'proxy_paths.dart';
-import 'proxy_refusal.dart';
 import 'open_flow.dart';
-import 'proxy_token.dart';
+import 'playthrough_open.dart';
+import 'plugin_playthrough.dart';
+import 'proxy_paths.dart';
+import 'upstream_chunk.dart';
 
 part 'playthrough_checks.dart';
 
@@ -30,7 +34,27 @@ final _log = Logger('online.proxy');
 /// checks install, generation and lock again, and records every failure
 /// before it answers null. Nothing is evicted: a playthrough ends when its
 /// last call is gone, its install is dropped or the registry closes.
-class Playthroughs {
+class Playthroughs implements StreamHub {
+  @override
+  Future<bool> canServe(String url) => servableNow(url);
+
+  @override
+  String sourceName(RemoteOrigin origin) =>
+      installs.nameOf((origin as PluginOrigin).installId) ?? '';
+
+  @override
+  StreamConnection? connectionFor(core.Playthrough playthrough) {
+    final p = playthrough as Playthrough;
+    final view = installs.view(p.installId);
+    final answer = p.answer;
+    if (view == null || answer == null) return null;
+    final target = UpstreamTarget(answer.url, answer.headers);
+    return (
+      target: target,
+      opener: PluginUpstreamOpener(target, view.site, http, limits, clock.now),
+    );
+  }
+
   Playthroughs({
     required this.token,
     required this.installs,
@@ -50,8 +74,11 @@ class Playthroughs {
   final LockGate gate;
   final StreamingRunClient runs;
   final PluginHttpClient http;
+  @override
   final FailureMemory memory;
+  @override
   final OpenClock clock;
+  @override
   final ProxyLimits limits;
   final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
 
@@ -59,6 +86,7 @@ class Playthroughs {
   final ProxyFailureLog? failureLog;
 
   /// Wakes a waiting reconnect when the network is back; null = never.
+  @override
   final NetworkWake? wake;
 
   final _live = <String, Playthrough>{};
