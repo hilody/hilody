@@ -30,13 +30,19 @@ import '../../../support/fake_scan_commands.dart';
 import '../../../support/memory_settings_store.dart';
 
 /// A catalog the test scripts.
-class FakeCatalog implements LocalAudioCatalog {
-  FakeCatalog({this.android = false, this.fixed = false});
+class FakeCatalog with NoFolderAccess implements LocalAudioCatalog {
+  FakeCatalog({this.android = false, this.ios = false});
 
   final bool android;
 
-  /// iOS: the suggestion is the only folder.
-  final bool fixed;
+  final bool ios;
+  int musicPicks = 0;
+  @override
+  Future<String?> pickMusicFolder({String? initialDirectory}) {
+    musicPicks++;
+    return pickFolder(initialDirectory: initialDirectory);
+  }
+
   String? suggestion;
   List<AudioFolderSummary> folders = [];
 
@@ -85,8 +91,8 @@ class FakeCatalog implements LocalAudioCatalog {
   @override
   Future<String?> suggestedMusicFolder() async => suggestion;
   @override
-  FolderChoice get folderChoice => fixed
-      ? FolderChoice.fixedFolder
+  FolderChoice get folderChoice => ios
+      ? FolderChoice.filesDialog
       : android
       ? FolderChoice.mediaStoreSheet
       : FolderChoice.systemDialog;

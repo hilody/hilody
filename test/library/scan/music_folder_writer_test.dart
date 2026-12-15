@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/scan/music_folder_writer.dart';
@@ -11,6 +13,33 @@ void main() {
     db = openTestDb();
     addTearDown(db.close);
   });
+
+  test(
+    'bookmarks follow insert, refresh, disable, remove and revival',
+    () async {
+      Future<int> add(int value) async {
+        final write = await addLocalSource(
+          db,
+          root: '/a',
+          name: 'a',
+          now: value,
+          bookmark: Uint8List.fromList([value]),
+        );
+        expect((await db.select(db.sourceMounts).getSingle()).bookmark, [
+          value,
+        ]);
+        return write.sourceId;
+      }
+
+      final id = await add(1);
+      expect(await add(2), id);
+      await setMountEnabled(db, id, false, 3);
+      expect(await add(4), id);
+      await removeLocalSource(db, id, 5);
+      expect((await db.select(db.sourceMounts).getSingle()).bookmark, [4]);
+      expect(await add(6), id);
+    },
+  );
 
   Future<List<Map<String, Object?>>> sourceRows() async => [
     for (final r
@@ -31,7 +60,7 @@ void main() {
       name: 'Music',
       now: 100,
     );
-    expect(result, SourceWrite.added);
+    expect(result.write, SourceWrite.added);
     final rows = await sourceRows();
     expect(rows, hasLength(1));
     expect(rows.single['kind'], 'local');
@@ -44,7 +73,7 @@ void main() {
   test('adding the same live root changes nothing', () async {
     await addLocalSource(db, root: '/m', name: 'm', now: 100);
     final again = await addLocalSource(db, root: '/m', name: 'm', now: 200);
-    expect(again, SourceWrite.alreadyLive);
+    expect(again.write, SourceWrite.alreadyLive);
     expect(await sourceRows(), hasLength(1));
   });
 
@@ -96,7 +125,7 @@ void main() {
       name: 'Renamed',
       now: 300,
     );
-    expect(result, SourceWrite.revived);
+    expect(result.write, SourceWrite.revived);
     final rows = await sourceRows();
     expect(rows, hasLength(1));
     expect(rows.single['id'], id);
@@ -115,7 +144,7 @@ void main() {
     final id = (await sourceRows()).single['id']! as int;
     await setMountEnabled(db, id, false, 150);
     final result = await addLocalSource(db, root: '/m', name: 'm', now: 200);
-    expect(result, SourceWrite.revived);
+    expect(result.write, SourceWrite.revived);
     expect((await sourceRows()).single['enabled'], 1);
   });
 }

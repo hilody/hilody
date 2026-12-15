@@ -816,14 +816,15 @@ Linux and Android), `importM3u(context)` runs `runM3uImport`,
   that contains the path (by path segment), else `otherVolume`.
   `StorageVolume(root, kind)`, `kind` is `StorageVolumeKind` (`internal`,
   `sdCard`, `usb`, `home`, `other`).
-- iOS has one music folder, the app's `Documents` (`FolderChoice.fixedFolder`,
-  `DocumentsAudioCatalog`). "Add folder" brings it back after it was removed. It is
-  never a mount, so the presence check accepts an empty folder. The Files app shows it
-  only while it holds a file: `ensureDocumentsVisible` writes a note into an empty one.
-- iOS can move the app's files to a new path with an update.
-  `prepareIosMusicFolder` (`library/data/scan/ios_music_folder.dart`) runs right after
-  the database opens, before the queue is restored, and moves stored roots to the
-  current `Documents`.
+- iOS starts with the app's `Documents` when no local root is stored.
+  `ensureDocumentsVisible` adds a note to an empty folder so Files can show it.
+  Files chooses additional roots and exclusions (`FolderChoice.filesDialog`).
+  Only folders inside the current `Documents` may be empty during the presence check.
+- `prepareIosFolders` runs before queue restoration. After an app update, it
+  rebases unbookmarked roots and exclusion labels under `lastIosDocuments`.
+  It opens security-scoped bookmarks for enabled live roots and stores renamed
+  paths and refreshed bookmarks together. Removing a source keeps access for
+  the session so playback can finish. Exclusions never request a bookmark.
 
 ## Exclusions
 

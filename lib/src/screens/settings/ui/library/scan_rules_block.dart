@@ -142,10 +142,10 @@ class _ScanRulesBlockState extends ConsumerState<ScanRulesBlock> {
     final minSize = ref.watch(minSizeBytesProvider);
     final formats = ref.watch(formatGroupsProvider);
     final nomedia = ref.watch(respectNomediaProvider);
-    // `.nomedia` is a Linux scan rule: Android's media index already honours it.
-    final linux =
-        ref.watch(localAudioCatalogProvider).folderChoice ==
-        FolderChoice.systemDialog;
+    // `.nomedia` applies to file walks: Android's media index already honours it.
+    final fileTree =
+        ref.watch(localAudioCatalogProvider).folderChoice !=
+        FolderChoice.mediaStoreSheet;
     return SetupSection(
       title: Text(l10n.settingsLibraryBlockScan),
       children: [
@@ -186,7 +186,7 @@ class _ScanRulesBlockState extends ConsumerState<ScanRulesBlock> {
           value: ref.watch(dedupByFileNameProvider),
           onChanged: (v) => ref.read(dedupByFileNameProvider.notifier).set(v),
         ),
-        if (linux)
+        if (fileTree)
           KSwitchRow(
             leading: const Icon(KIcons.noMedia),
             title: Text(l10n.settingsLibraryNomedia),

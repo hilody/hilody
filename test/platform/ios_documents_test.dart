@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/platform/data/ios_app_paths.dart';
 import 'package:kanaru/src/platform/data/ios_documents.dart';
@@ -13,6 +14,61 @@ const _container =
     '12345678-ABCD-4ABC-8ABC-1234567890AB';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'Files retains only the music choice, keyed by the exact picker path',
+    () async {
+      const channel = MethodChannel('kanaru/documents');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        if (call.method == 'openAccess') {
+          return [
+            {
+              'id': 7,
+              'ok': true,
+              'path': '/new',
+              'bookmark': Uint8List.fromList([2]),
+            },
+          ];
+        }
+        if (call.method == 'pickFolder') {
+          return {
+            'path': '/music',
+            'bookmark': Uint8List.fromList([1]),
+          };
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final catalog = DocumentsAudioCatalog();
+      expect(await catalog.pickFolder(), '/music');
+      expect(calls.last.arguments, containsPair('persist', false));
+      expect(catalog.takeBookmark('/music'), isNull);
+      expect(
+        await catalog.pickMusicFolder(initialDirectory: '/start'),
+        '/music',
+      );
+      expect(calls.last.arguments, {
+        'initialDirectory': '/start',
+        'persist': true,
+      });
+      expect(catalog.takeBookmark('/other'), isNull);
+      final bytes = catalog.takeBookmark('/music')!;
+      expect(bytes, [1]);
+      expect(catalog.takeBookmark('/music'), isNull);
+      final access = (await catalog.openAccess([(id: 7, bookmark: bytes)]))
+          .single;
+      expect(access.bookmark, [2]);
+      expect(access.path, '/new');
+      await catalog.adoptAccess(7, '/music');
+      expect(calls.last.arguments, {'id': 7, 'path': '/music'});
+      await catalog.closeAccess(7);
+      expect(calls.last.arguments, {'id': 7});
+    },
+  );
   late Directory tmp;
   setUp(() => tmp = Directory.systemTemp.createTempSync('kanaru_ios_docs'));
   tearDown(() => tmp.deleteSync(recursive: true));
@@ -63,7 +119,7 @@ void main() {
     File('${tmp.path}/a.mp3').writeAsStringSync('x');
     File('${tmp.path}/$documentsNoteName').writeAsStringSync('x');
     final catalog = DocumentsAudioCatalog(documentsPath: () async => tmp.path);
-    expect(catalog.folderChoice, FolderChoice.fixedFolder);
+    expect(catalog.folderChoice, FolderChoice.filesDialog);
     expect(await catalog.suggestedMusicFolder(), tmp.path);
     final listing = await catalog.listAudio(
       root: tmp.path,
@@ -71,18 +127,21 @@ void main() {
     );
     expect(listing.reachable, isTrue);
     expect(listing.audio, hasLength(1));
-    expect(catalog.pickFolder, throwsUnsupportedError);
   });
 
   test('Documents is the internal storage', () async {
     const documents = '/private$_container/Documents';
-    final volumes = IosStorageVolumes(documentsPath: () async => documents);
+    const volumes = IosStorageVolumes(documents);
     const volume = StorageVolume(
       root: documents,
       kind: StorageVolumeKind.internal,
     );
     expect(await volumes.list(), [volume]);
     expect(volumes.volumeOf('$documents/Rock'), volume);
+    expect(
+      volumes.volumeOf(documents.replaceFirst('12345678', '87654321')),
+      otherVolume,
+    );
     expect(volumes.volumeOf('/elsewhere'), otherVolume);
   });
 

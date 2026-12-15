@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../database/database.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/domain/document_picker.dart';
@@ -93,7 +94,9 @@ class M3uExportService {
         continue;
       }
       final item = M3uWriteItem(
-        path: dir == null ? path : relativeM3uPath(dir, path),
+        path: dir == null || (target is ExportCopy && !isPathInside(path, dir))
+            ? path
+            : relativeM3uPath(dir, path),
         title: e.title,
         artist: e.artist,
         durationMs: e.durationMs,

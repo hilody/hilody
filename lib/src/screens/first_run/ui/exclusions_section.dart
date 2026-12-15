@@ -58,8 +58,8 @@ class _ExclusionsSectionState extends ConsumerState<ExclusionsSection>
     final permission = ref.watch(mediaPermissionStateProvider).value;
     final blocked = permission != null && permission.audioBlocked;
     final dialog =
-        ref.watch(localAudioCatalogProvider).folderChoice ==
-        FolderChoice.systemDialog;
+        ref.watch(localAudioCatalogProvider).folderChoice !=
+        FolderChoice.mediaStoreSheet;
     final folders = ref.watch(musicFoldersProvider).value ?? const [];
     final entries = ref.watch(exclusionEntriesProvider);
     return captionedSection(

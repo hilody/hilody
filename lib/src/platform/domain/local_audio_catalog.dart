@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../foundation/path/posix_path.dart';
 
 /// Lower-case extensions the library scans.
@@ -224,8 +226,8 @@ enum FolderChoice {
   /// The folders MediaStore found, in a sheet (Android).
   mediaStoreSheet,
 
-  /// No choice: the suggested folder is the only one (iOS).
-  fixedFolder,
+  /// The Files folder picker (iOS).
+  filesDialog,
 }
 
 /// Lists the audio of a folder and answers the platform questions around
@@ -234,7 +236,7 @@ enum FolderChoice {
 abstract interface class LocalAudioCatalog {
   /// Lists [root]. [excludedKeys] are folder keys relative to [root] (the
   /// root's own empty key is never passed). [skipShorterThanMs] is the
-  /// Android pre-filter (0 = off). [respectNomedia] makes the Linux walk skip
+  /// Android pre-filter (0 = off). [respectNomedia] makes the file walk skip
   /// a folder (and everything below it) that holds a file named `.nomedia`;
   /// Android ignores it because MediaStore already honours the file. Failures
   /// are reported in the result (`reachable` false with an
@@ -272,6 +274,49 @@ abstract interface class LocalAudioCatalog {
 
   FolderChoice get folderChoice;
 
-  /// Linux: the system folder dialog. Elsewhere: throws [UnsupportedError].
+  /// Picks an exclusion without retaining access. Unsupported on Android.
   Future<String?> pickFolder({String? initialDirectory});
+
+  /// Keeps access while the caller validates and stores the picked path.
+  Future<String?> pickMusicFolder({String? initialDirectory});
+  Uint8List? takeBookmark(String path);
+  Future<List<FolderAccess>> openAccess(
+    List<({int id, Uint8List bookmark})> folders,
+  );
+  Future<void> adoptAccess(int id, String path);
+  Future<void> closeAccess(int id);
+  Future<void> keepOffline(
+    List<({String root, List<String> excluded})> folders,
+  );
+}
+
+class FolderAccess {
+  const FolderAccess({
+    required this.id,
+    required this.ok,
+    this.path,
+    this.bookmark,
+  });
+  final int id;
+  final bool ok;
+  final String? path;
+
+  /// Replacement for a stale bookmark.
+  final Uint8List? bookmark;
+}
+
+/// Platforms whose folder picker needs no persistent grants.
+mixin NoFolderAccess {
+  Future<String?> pickFolder({String? initialDirectory});
+  Future<String?> pickMusicFolder({String? initialDirectory}) =>
+      pickFolder(initialDirectory: initialDirectory);
+  Uint8List? takeBookmark(String path) => null;
+  Future<List<FolderAccess>> openAccess(
+    List<({int id, Uint8List bookmark})> folders,
+  ) async => const [];
+  Future<void> adoptAccess(int id, String path) async {}
+  Future<void> closeAccess(int id) async {}
+  Future<void> keepOffline(
+    List<({String root, List<String> excluded})> folders,
+  ) async {}
 }

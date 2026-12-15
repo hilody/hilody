@@ -9,7 +9,9 @@ import 'walk_isolate.dart';
 
 /// The part of a [LocalAudioCatalog] that reads the file system itself: a
 /// `dart:io` walk on a killable isolate. There is no media index.
-abstract class FileTreeAudioCatalog implements LocalAudioCatalog {
+abstract class FileTreeAudioCatalog
+    with NoFolderAccess
+    implements LocalAudioCatalog {
   FileTreeAudioCatalog({WalkIsolateRunner? runner})
     : _runner = runner ?? WalkIsolateRunner();
 

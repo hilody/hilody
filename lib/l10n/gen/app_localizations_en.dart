@@ -402,6 +402,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanSetupRetry => 'Try again';
 
   @override
+  String get scanVolumeICloudDrive => 'iCloud Drive';
+
+  @override
   String get scanVolumeInternal => 'Internal storage';
 
   @override

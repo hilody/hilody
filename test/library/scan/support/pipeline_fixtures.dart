@@ -16,7 +16,7 @@ import 'cover_fixtures.dart';
 import 'scan_fixtures.dart';
 
 /// A catalog that lists from a table of roots.
-class MapCatalog implements LocalAudioCatalog {
+class MapCatalog with NoFolderAccess implements LocalAudioCatalog {
   MapCatalog(this.listings);
 
   final Map<String, AudioListing> listings;

@@ -45,7 +45,10 @@ import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/edge_to_edge.dart';
 import 'src/platform/data/file_device_id.dart';
 import 'src/platform/data/ios_documents.dart';
+import 'src/platform/data/ios_storage_volumes.dart';
 import 'src/platform/data/json_settings_store.dart';
+import 'src/platform/data/local_files/documents_audio_catalog.dart';
+import 'src/platform/state/storage_volumes_provider.dart';
 import 'src/platform/data/media_store/media_store_channel_client.dart';
 import 'src/platform/data/native_library.dart';
 import 'src/platform/state/device_id_provider.dart';
@@ -134,13 +137,15 @@ Future<void> runKanaru({
   setupLogging();
 
   final BootstrapResult started;
+  final String? documents;
   try {
     // The only place media_kit is initialised; modules never call it.
     MediaKit.ensureInitialized();
+    documents = Platform.isIOS ? await iosDocumentsPath() : null;
     started = await bootstrap(
       extensions: [...builtInExtensions, ...extensions],
       loadNative: loadNativeLibrary,
-      createPaths: createAppPaths,
+      createPaths: () => createAppPaths(documents: documents),
       openSettings: (paths) =>
           JsonSettingsStore.open(File('${paths.configDir.path}/settings.json')),
       loadDeviceId: (paths) =>
@@ -148,8 +153,13 @@ Future<void> runKanaru({
       openDatabase: (paths) =>
           AppDatabase.file(File('${paths.dataDir.path}/$databaseFileName')),
       recoverDatabase: Platform.isIOS ? recoverOldDatabase : null,
-      repairDatabase: Platform.isIOS
-          ? (db) => prepareIosMusicFolder(db, iosDocumentsPath)
+      repairDatabase: documents != null
+          ? (db, settings) => prepareIosFolders(
+              db,
+              documents!,
+              settings,
+              DocumentsAudioCatalog(),
+            )
           : null,
     );
   } on Object catch (e, st) {
@@ -190,6 +200,10 @@ Future<void> runKanaru({
   runApp(
     ProviderScope(
       overrides: [
+        if (documents != null)
+          storageVolumesProvider.overrideWithValue(
+            IosStorageVolumes(documents),
+          ),
         nativeVersionsProvider.overrideWithValue(started.nativeVersions),
         appPathsProvider.overrideWithValue(started.paths),
         settingsStoreProvider.overrideWithValue(started.settings),

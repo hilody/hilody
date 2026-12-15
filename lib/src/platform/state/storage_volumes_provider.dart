@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/android_storage_volumes.dart';
-import '../data/ios_storage_volumes.dart';
 import '../data/linux_storage_volumes.dart';
 import '../domain/storage_volumes.dart';
 
@@ -11,6 +10,6 @@ import '../domain/storage_volumes.dart';
 final storageVolumesProvider = Provider<StorageVolumes>((ref) {
   if (Platform.isAndroid) return AndroidStorageVolumes();
   if (Platform.isLinux) return LinuxStorageVolumes();
-  if (Platform.isIOS) return const IosStorageVolumes();
+  // iOS overrides this provider with the resolved Documents path at startup.
   throw UnsupportedError('Unsupported platform: ${Platform.operatingSystem}');
 });

@@ -27,8 +27,8 @@ final _log = Logger('storage.presence');
 ///   "lists at least one entry" rule; it is logged as a warning and flagged
 ///   in [RootPresence.mountsUnreadable] so the scan report shows it.
 /// - Android: the catalog still reaches the folder (MediaStore listing).
-/// - iOS: the folder can be listed. It is never a mount, so an empty one is
-///   really empty.
+/// - iOS: empty folders are trusted only inside our Documents. External
+///   providers can appear empty when unavailable.
 Future<RootPresence> Function() rootPresenceCheck({
   required LocalAudioCatalog catalog,
   required String root,
@@ -42,14 +42,18 @@ Future<RootPresence> Function() rootPresenceCheck({
       return RootPresence(present: listing.reachable);
     };
   }
-  if (catalog.folderChoice == FolderChoice.fixedFolder) {
+  if (catalog.folderChoice == FolderChoice.filesDialog) {
     return () async {
       try {
-        await Directory(root)
+        final empty = await Directory(root)
             .list(followLinks: false)
             .isEmpty
             .timeout(rootPresenceTimeout);
-        return const RootPresence(present: true);
+        if (!empty) return const RootPresence(present: true);
+        final documents = await catalog.suggestedMusicFolder();
+        return RootPresence(
+          present: documents != null && isPathInside(root, documents),
+        );
       } on Object {
         return const RootPresence(present: false);
       }

@@ -18,7 +18,7 @@ import '../../database/support/test_db.dart';
 import '../../support/fake_scan_commands.dart';
 import '../../support/memory_settings_store.dart';
 
-class _Catalog implements LocalAudioCatalog {
+class _Catalog with NoFolderAccess implements LocalAudioCatalog {
   Completer<MediaIndexRefresh>? gate;
   MediaIndexRefresh outcome = MediaIndexRefresh.done;
   Object? refreshError;

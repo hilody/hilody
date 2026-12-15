@@ -4,7 +4,7 @@ import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 import 'package:kanaru/src/storage/data/local_folder_source.dart';
 import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
 
-class _FakeCatalog implements LocalAudioCatalog {
+class _FakeCatalog with NoFolderAccess implements LocalAudioCatalog {
   _FakeCatalog(this.listing);
 
   AudioListing listing;

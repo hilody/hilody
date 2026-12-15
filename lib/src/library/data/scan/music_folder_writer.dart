@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show Value, Variable;
 
 import '../../../database/database.dart';
@@ -10,12 +12,13 @@ enum SourceWrite { added, revived, alreadyLive }
 /// one transaction. A root that was chosen before keeps its source (same id)
 /// and comes back through `reviveSource`: its tracks return as `missing`
 /// for the next scan, its removed exclusions stay removed. A root that is
-/// already chosen and enabled changes nothing.
-Future<SourceWrite> addLocalSource(
+/// already enabled can still receive a replacement bookmark.
+Future<({SourceWrite write, int sourceId})> addLocalSource(
   AppDatabase db, {
   required String root,
   required String name,
   required int now,
+  Uint8List? bookmark,
 }) => db.transaction(() async {
   final known = await db
       .customSelect(
@@ -29,6 +32,11 @@ Future<SourceWrite> addLocalSource(
     final row = known.single;
     final id = row.read<int>('source_id');
     final tombstoned = row.read<int?>('deleted_at') != null;
+    final enabled = row.read<bool>('enabled');
+    if (tombstoned || !enabled || bookmark != null) {
+      await (db.update(db.sourceMounts)..where((m) => m.sourceId.equals(id)))
+          .write(SourceMountsCompanion(bookmark: Value(bookmark)));
+    }
     if (tombstoned) {
       await reviveSource(
         db,
@@ -39,11 +47,11 @@ Future<SourceWrite> addLocalSource(
         configJson: '{}',
         credentialRef: null,
       );
-      return SourceWrite.revived;
+      return (write: SourceWrite.revived, sourceId: id);
     }
-    if (row.read<bool>('enabled')) return SourceWrite.alreadyLive;
+    if (enabled) return (write: SourceWrite.alreadyLive, sourceId: id);
     await setMountEnabled(db, id, true, now);
-    return SourceWrite.revived;
+    return (write: SourceWrite.revived, sourceId: id);
   }
   final id = await db
       .into(db.sources)
@@ -62,10 +70,11 @@ Future<SourceWrite> addLocalSource(
         SourceMountsCompanion.insert(
           sourceId: Value(id),
           root: Value(root),
+          bookmark: Value(bookmark),
           addedAt: now,
         ),
       );
-  return SourceWrite.added;
+  return (write: SourceWrite.added, sourceId: id);
 });
 
 /// Removes a music folder: its live exclusions are removed first (so adding

@@ -722,6 +722,12 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get scanSetupRetry;
 
+  /// No description provided for @scanVolumeICloudDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive'**
+  String get scanVolumeICloudDrive;
+
   /// No description provided for @scanVolumeInternal.
   ///
   /// In en, this message translates to:

@@ -72,6 +72,10 @@ class SourceMounts extends Table {
   /// Canonical local path; null for remote sources.
   TextColumn get root => text().nullable()();
 
+  /// Device-only iOS security-scoped bookmark for an external root.
+  /// Null inside the app container and on other platforms. Never synced.
+  BlobColumn get bookmark => blob().nullable()();
+
   /// False = disabled; its tracks are hidden.
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
 

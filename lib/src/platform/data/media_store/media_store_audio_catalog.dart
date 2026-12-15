@@ -22,7 +22,7 @@ final _volumeAppData = RegExp(
 ///
 /// Never throws for a platform failure: a refused or failed query, or one that
 /// runs past [timeout], comes back as an unreachable listing with its reason.
-class MediaStoreAudioCatalog implements LocalAudioCatalog {
+class MediaStoreAudioCatalog with NoFolderAccess implements LocalAudioCatalog {
   MediaStoreAudioCatalog(
     this._client, {
     Future<bool> Function(String path)? rootExists,

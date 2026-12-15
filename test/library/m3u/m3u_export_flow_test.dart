@@ -63,6 +63,33 @@ Future<void> _run(
 
 void main() {
   flowTest(
+    'iOS writes external tracks as absolute paths beside Documents tracks',
+    (t) async {
+      final h = await M3uFlowHarness.pump(t);
+      final env = h.env;
+      final root = '${env.tmp}/external';
+      final uid = (await t.runAsync(() async {
+        final source = await addSource(env.db, uid: 'external', root: root);
+        await addMount(env.db, source, root: root);
+        return env.repo.createPlaylist(
+          name: 'Mixed',
+          tracks: [
+            TrackId(await addTrack(env.db, env.source, locator: 'a.mp3')),
+            TrackId(await addTrack(env.db, source, locator: 'b.mp3')),
+          ],
+        );
+      }))!;
+      late String text;
+      h.picker.exportDocument = (name, bytes) async {
+        text = utf8.decode(bytes);
+        return name;
+      };
+      await _run(t, h, uid, relative: true);
+      expect(text.split('\n'), containsAll(['a.mp3', '$root/b.mp3']));
+    },
+  );
+
+  flowTest(
     'export copy uses Documents and the final name, then imports outside',
     (t) async {
       final h = await M3uFlowHarness.pump(t);
