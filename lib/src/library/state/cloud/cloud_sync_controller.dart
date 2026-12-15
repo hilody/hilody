@@ -1,0 +1,368 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Variable;
+
+import '../../../database/database.dart';
+import '../../../database/remote_library_folders.dart';
+import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/async/serial_chain.dart';
+import '../../../storage/domain/cloud/remote_scan_provider.dart';
+import '../../../storage/domain/cloud/scan_scope.dart';
+import '../../../storage/domain/cloud/source_error.dart';
+import '../../../storage/domain/cloud/storage_provider.dart';
+import '../../data/cloud/cloud_account_repository.dart';
+import '../../data/cloud/cloud_accounts_query.dart';
+import '../../data/cloud/cloud_address.dart';
+import '../../data/cloud/cloud_credentials.dart';
+import '../../data/cloud/enrich_runner.dart';
+import '../../data/cloud/listing_runner.dart';
+import '../../domain/cloud/cloud_versions.dart';
+import '../../domain/cloud/network_rules.dart';
+import '../../domain/cloud/paged_listing.dart';
+import '../../domain/cloud/sync_schedule.dart';
+
+enum SyncPhase {
+  idle,
+  checking,
+  listing,
+  enriching,
+  enrichPaused,
+  waitingUnmetered,
+  failed,
+  needsLogin,
+  rateLimited,
+  noLibraryFolders,
+}
+
+class CloudSyncStatus {
+  const CloudSyncStatus(
+    this.phase, {
+    this.error,
+    this.count,
+    this.pending,
+    this.lastSyncAt,
+    this.done = 0,
+    this.listed = 0,
+    this.written = 0,
+  });
+  final SyncPhase phase;
+  final SourceError? error;
+  final int? count, pending, lastSyncAt;
+  final int done, listed, written;
+}
+
+class _Session {
+  final queue = SerialChain();
+  CancelToken? running;
+  bool blocked = false, paused = false;
+  int epoch = 0;
+  DateTime? retryAt;
+  CloudSyncStatus status = const CloudSyncStatus(SyncPhase.idle);
+}
+
+class CloudSyncController implements AccountSync {
+  CloudSyncController(
+    this.db,
+    this.factory,
+    this.enrich, {
+    required this.network,
+    required this.interval,
+    required this.maintenance,
+  }) : accounts = CloudAccountsQuery(db);
+  final AppDatabase db;
+  final CloudAccountsQuery accounts;
+  final CloudFactory factory;
+  final EnrichRunner Function(StorageProvider provider) enrich;
+  final CloudNetwork Function() network;
+  final Duration Function() interval;
+  final Future<void> Function() maintenance;
+  final _sessions = <String, _Session>{};
+  final _changes = StreamController<String>.broadcast();
+  Timer? _timer;
+  bool _disposed = false;
+
+  _Session _session(String uid) => _sessions.putIfAbsent(uid, _Session.new);
+  CloudSyncStatus status(String uid) => _session(uid).status;
+  Stream<CloudSyncStatus> watch(String uid) async* {
+    yield status(uid);
+    await for (final changed in _changes.stream) {
+      if (changed == uid) yield status(uid);
+    }
+  }
+
+  void _set(String uid, CloudSyncStatus value) {
+    if (_disposed) return;
+    final s = _session(uid);
+    if (s.blocked && value.phase != SyncPhase.needsLogin) return;
+    s.status = value;
+    _changes.add(uid);
+  }
+
+  void reportAuthFailed(String uid) {
+    final s = _session(uid);
+    s.blocked = true;
+    s.epoch++;
+    s.running?.cancel();
+    _set(uid, const CloudSyncStatus(SyncPhase.needsLogin));
+  }
+
+  @override
+  void clearAuthFailed(String uid) {
+    final s = _session(uid);
+    s.blocked = false;
+    s.retryAt = null;
+    _set(uid, const CloudSyncStatus(SyncPhase.idle));
+  }
+
+  void reportError(String uid, SourceError error) {
+    switch (error.kind) {
+      case SourceErrorKind.authFailed:
+        reportAuthFailed(uid);
+      case SourceErrorKind.rateLimited:
+        _session(uid).retryAt = DateTime.now().add(
+          error.retryAfter ?? const Duration(minutes: 1),
+        );
+        _set(uid, CloudSyncStatus(SyncPhase.rateLimited, error: error));
+      case SourceErrorKind.cancelled:
+        break;
+      default:
+        _set(uid, CloudSyncStatus(SyncPhase.failed, error: error));
+    }
+  }
+
+  @override
+  Future<T> exclusive<T>(String uid, Future<T> Function() change) {
+    final s = _session(uid);
+    s.epoch++;
+    s.running?.cancel();
+    return s.queue.run(() async {
+      final result = await change();
+      final account = await accounts.find(uid);
+      if (account != null &&
+          account.source.deletedAt == null &&
+          account.source.kind == SourceKind.webdav) {
+        final folders = await liveRemoteLibraryFolders(db, account.source.id);
+        if (folders.isEmpty) {
+          _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
+        } else {
+          final counts = await _counts(account.source.id);
+          _set(
+            uid,
+            CloudSyncStatus(
+              SyncPhase.idle,
+              count: counts.count,
+              pending: counts.pending,
+              lastSyncAt: account.mount.lastScanAt,
+            ),
+          );
+        }
+      }
+      return result;
+    });
+  }
+
+  Future<CloudAccount> _webdav(String uid) async {
+    final row = await accounts.live(uid);
+    if (row.source.kind != SourceKind.webdav) {
+      throw StateError('Account has no scan runner');
+    }
+    return row;
+  }
+
+  @override
+  void requestFull(String uid, {Set<String>? keys}) {
+    unawaited(_start(uid, full: true, keys: keys, background: true));
+  }
+
+  Future<void> trigger(String uid) => _start(uid);
+  Future<void> fullRescan(String uid, {bool allowMetered = false}) =>
+      _start(uid, full: true, allowMetered: allowMetered);
+  Future<void> pauseEnrich(String uid) async {
+    await _webdav(uid);
+    final s = _session(uid);
+    s.paused = true;
+    final current = s.status;
+    if (current.phase == SyncPhase.enriching) {
+      s.running?.cancel();
+      _set(
+        uid,
+        CloudSyncStatus(
+          SyncPhase.enrichPaused,
+          pending: current.pending,
+          done: current.done,
+        ),
+      );
+      await s.queue.whenIdle();
+    }
+  }
+
+  Future<void> resumeEnrich(String uid) {
+    _session(uid).paused = false;
+    return _start(uid, enrichOnly: true);
+  }
+
+  Future<({int count, int pending})> _counts(int id) async {
+    final row = await db
+        .customSelect(
+          "SELECT count(*) AS n,count(*) FILTER (WHERE tags_version<? OR cover_scan_version<?) AS pending FROM tracks WHERE source_id=? AND status='present'",
+          variables: [
+            Variable(cloudTagsVersion),
+            Variable(cloudCoverVersion),
+            Variable(id),
+          ],
+        )
+        .getSingle();
+    return (count: row.read<int>('n'), pending: row.read<int>('pending'));
+  }
+
+  Future<void> _start(
+    String uid, {
+    bool full = false,
+    bool allowMetered = false,
+    bool background = false,
+    bool enrichOnly = false,
+    Set<String>? keys,
+  }) {
+    final s = _session(uid);
+    final epoch = s.epoch;
+    bool stopped() => _disposed || s.blocked || epoch != s.epoch;
+    return s.queue.run(() async {
+      if (stopped()) return;
+      if (background && (await accounts.find(uid))?.source.deletedAt != null) {
+        return;
+      }
+      final account = await _webdav(uid);
+      if (s.retryAt?.isAfter(DateTime.now()) == true) return;
+      if (stopped()) return;
+      final cancel = CancelToken();
+      s.running = cancel;
+      try {
+        final src = account.source;
+        final roots = LibraryFolders(
+          (await liveRemoteLibraryFolders(db, src.id)).map((r) => r.folderKey),
+        );
+        if (stopped()) return;
+        if (roots.keys.isEmpty) {
+          _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
+          return;
+        }
+        final net = network();
+        if (!net.allowed(allowMetered: allowMetered)) {
+          _set(
+            uid,
+            CloudSyncStatus(
+              SyncPhase.waitingUnmetered,
+              pending: (await _counts(src.id)).pending,
+            ),
+          );
+          return;
+        }
+        final provider = factory(
+          src.kind,
+          cloudAddressOf(src, account.mount),
+          src.account!,
+          cloudPassword(src.configJson),
+        );
+        if (!enrichOnly) {
+          _set(uid, const CloudSyncStatus(SyncPhase.checking));
+          final due = needsFullScan(
+            readCursor(account.mount.scanCursor, roots),
+            roots.keys,
+            DateTime.now(),
+            interval(),
+          );
+          await ListingRunner(db, provider as RemoteScanProvider).run(
+            uid,
+            cancel,
+            full: full || due,
+            keys: keys,
+            progress: (listed, written) {
+              _set(
+                uid,
+                CloudSyncStatus(
+                  SyncPhase.listing,
+                  listed: listed,
+                  written: written,
+                ),
+              );
+            },
+          );
+        }
+        if (stopped()) return;
+        final before = await _counts(src.id);
+        if (stopped()) return;
+        if (s.paused) {
+          _set(
+            uid,
+            CloudSyncStatus(SyncPhase.enrichPaused, pending: before.pending),
+          );
+          return;
+        }
+        if (before.pending > 0) {
+          void progress(int done) => _set(
+            uid,
+            CloudSyncStatus(
+              SyncPhase.enriching,
+              done: done,
+              pending: before.pending - done,
+            ),
+          );
+          progress(0);
+          await enrich(provider)
+              .run(uid, cancel, workers: net.workers, progress: progress);
+        }
+        if (stopped() || cancel.isCancelled) return;
+        await maintenance();
+        final counts = await _counts(src.id);
+        final latest = await accounts.live(uid);
+        if (!stopped()) {
+          _set(
+            uid,
+            CloudSyncStatus(
+              SyncPhase.idle,
+              count: counts.count,
+              pending: counts.pending,
+              lastSyncAt: latest.mount.lastScanAt,
+            ),
+          );
+        }
+      } on SourceError catch (error) {
+        if (!stopped()) reportError(uid, error);
+      } on Exception {
+        // Background scans have no awaiting caller. Publish a safe error
+        // without leaking addresses or raw server messages.
+        if (!background) rethrow;
+        if (!stopped()) {
+          reportError(uid, const SourceError(SourceErrorKind.protocol));
+        }
+      } finally {
+        s.running = null;
+      }
+    });
+  }
+
+  Future<void> scheduled() async {
+    for (final row in await accounts.watch().first) {
+      if (_disposed) return;
+      if (row.source.kind == SourceKind.webdav &&
+          _session(row.source.uid).running == null) {
+        await _start(row.source.uid, background: true);
+      }
+    }
+  }
+
+  void startSchedule({Duration every = const Duration(minutes: 30)}) {
+    _timer?.cancel();
+    _timer = Timer.periodic(every, (_) => unawaited(scheduled()));
+    unawaited(scheduled());
+  }
+
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    for (final s in _sessions.values) {
+      s.running?.cancel();
+    }
+    unawaited(_changes.close());
+  }
+}
