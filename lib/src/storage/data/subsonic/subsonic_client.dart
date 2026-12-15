@@ -1,0 +1,189 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:logging/logging.dart';
+
+import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/result.dart';
+import '../../domain/cloud/connection_result.dart';
+import '../../domain/cloud/source_error.dart';
+import '../../domain/net/source_address.dart';
+import '../../domain/net/source_http_types.dart';
+import '../../domain/net/source_net_error.dart';
+import '../../domain/net/source_priority.dart';
+import '../net/source_http_client.dart';
+import 'subsonic_auth.dart';
+
+typedef SubsonicJson = Map<String, dynamic>;
+final _log = Logger('Subsonic');
+
+T _unwrap<T>(Result<T, SourceNetError> result) =>
+    result.fold((v) => v, (e) => throw SourceError.fromNetwork(e));
+
+/// Account-scoped transport. The caller retains ownership of the HTTP client.
+final class SubsonicClient {
+  SubsonicClient.login(
+    this._http,
+    this._address,
+    this._username,
+    String password,
+  ) : _auth = SubsonicAuth.token(password),
+      _fallback = SubsonicAuth.ldap(password);
+
+  SubsonicClient.restore(
+    this._http,
+    this._address,
+    this._username,
+    SubsonicJson config,
+  ) : _auth = SubsonicAuth.fromJson(config['auth'] as SubsonicJson),
+      openSubsonic = config['open_subsonic'] == true,
+      formPost = config['form_post'] == true,
+      songLyrics = config['song_lyrics'] == true;
+
+  final SourceHttpClient _http;
+  final SourceAddress _address;
+  final String _username;
+  SubsonicAuth _auth;
+  SubsonicAuth? _fallback;
+  bool openSubsonic = false, formPost = false, songLyrics = false;
+
+  Map<String, Object> get config => {
+    'auth': _auth.toJson(),
+    'open_subsonic': openSubsonic,
+    'form_post': formPost,
+    'song_lyrics': songLyrics,
+  };
+
+  Future<ConnectionResult> connect(CancelToken cancel) async {
+    SubsonicJson ping;
+    try {
+      ping = await api('ping', cancel: cancel);
+    } on SourceError catch (e) {
+      final fallback = _fallback;
+      if (e.kind != SourceErrorKind.authUnsupported ||
+          e.statusCode != 41 ||
+          fallback == null)
+        rethrow;
+      _auth = fallback;
+      ping = await api('ping', cancel: cancel);
+    }
+    _fallback = null;
+    SubsonicJson extensions = {};
+    try {
+      extensions = await api('getOpenSubsonicExtensions', cancel: cancel);
+    } on SourceError catch (e) {
+      // Older servers may return a generic API error or an HTML 404.
+      if (!{
+        SourceErrorKind.protocol,
+        SourceErrorKind.notFound,
+        SourceErrorKind.notThisProtocol,
+      }.contains(e.kind))
+        rethrow;
+    }
+    final names = <String>{};
+    if (extensions['openSubsonicExtensions'] case List entries) {
+      for (final entry in entries) {
+        if (entry case {'name': String name}) names.add(name);
+      }
+    }
+    openSubsonic =
+        ping['openSubsonic'] == true ||
+        extensions['openSubsonic'] == true ||
+        names.isNotEmpty;
+    formPost = names.contains('formPost');
+    songLyrics = names.contains('songLyrics');
+    return ConnectionResult(
+      serverName: ping['type'] is String ? ping['type'] as String : null,
+      serverVersion: switch (ping) {
+        {'serverVersion': String v} => v,
+        {'version': String v} => v,
+        _ => null,
+      },
+    );
+  }
+
+  SourceRequest _request(
+    String endpoint,
+    Map<String, String> args,
+    SourcePriority priority, {
+    bool binary = false,
+    Map<String, String> headers = const {},
+  }) {
+    final post = formPost && !binary;
+    final params = {
+      ...args,
+      'u': _username,
+      ..._auth.parameters,
+      'v': '1.16.1',
+      'c': 'Hilody',
+      'f': 'json',
+    };
+    return SourceRequest(
+      url: _address.uri.replace(
+        path: '${_address.path}/rest/$endpoint.view',
+        queryParameters: post ? null : params,
+      ),
+      priority: priority,
+      method: post ? 'POST' : 'GET',
+      headers: {
+        if (post) 'Content-Type': 'application/x-www-form-urlencoded',
+        if (!binary) 'Accept-Encoding': 'gzip',
+        ...headers,
+      },
+      body: post ? utf8.encode(Uri(queryParameters: params).query) : null,
+    );
+  }
+
+  /// Returns the inner response or throws a sanitized SourceError.
+  Future<SubsonicJson> api(
+    String endpoint, {
+    Map<String, String> args = const {},
+    required CancelToken cancel,
+    SourcePriority priority = SourcePriority.interactive,
+    Duration? deadline,
+  }) async {
+    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9]*$').hasMatch(endpoint))
+      throw const SourceError(SourceErrorKind.protocol);
+    try {
+      final r = _unwrap(
+        await _http.send(
+          _request(endpoint, args, priority),
+          cancel: cancel,
+          deadline: deadline,
+        ),
+      );
+      if (r.status != 200) {
+        if (endpoint == 'ping' && r.status == 404)
+          throw const SourceError(
+            SourceErrorKind.notThisProtocol,
+            statusCode: 404,
+          );
+        throw SourceError.fromStatus(r.status);
+      }
+      return decodeResponse(r.body);
+    } on SourceError catch (e) {
+      _log.fine('$endpoint ${e.kind.name} ${e.statusCode ?? 0}');
+      rethrow;
+    }
+  }
+}
+
+SubsonicJson decodeResponse(Uint8List bytes) {
+  try {
+    final body = jsonDecode(utf8.decode(bytes));
+    if (body case {'subsonic-response': SubsonicJson response}) {
+      if (response['status'] == 'ok') return response;
+      if (response['error'] case {'code': int code}) {
+        throw SourceError(switch (code) {
+          40 || 50 => SourceErrorKind.authFailed,
+          41 => SourceErrorKind.authUnsupported,
+          70 => SourceErrorKind.notFound,
+          _ => SourceErrorKind.protocol,
+        }, statusCode: code);
+      }
+    }
+  } on FormatException {
+    // A parser exception can contain server-controlled text.
+  }
+  throw const SourceError(SourceErrorKind.notThisProtocol);
+}
