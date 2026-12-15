@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// kind, so collapsing "Albums" on one page collapses it on every page.
 abstract final class ShelfBlockKind {
   static const albums = 'albums';
+  static const singles = 'singles';
   static const appears = 'appears';
   static const artists = 'artists';
 }

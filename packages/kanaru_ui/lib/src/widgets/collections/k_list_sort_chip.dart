@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 
-/// The sort chip of `KListSortFilterBar`: no fill, only the criterion name
-/// (`"Nghệ sĩ +2"` when several are chosen), [minHeight] tall, padding 12.
+/// The sort (or role) chip of `KListSortFilterBar`: no fill, only the label
+/// (`"Nghệ sĩ +2"` when several are chosen), optional [trailingIcon] (e.g. a
+/// dropdown chevron), [minHeight] tall, padding 12.
 class ListSortChip extends StatelessWidget {
   const ListSortChip({
     super.key,
@@ -15,6 +17,7 @@ class ListSortChip extends StatelessWidget {
     required this.maxWidth,
     required this.minHeight,
     required this.onTap,
+    this.trailingIcon,
   });
 
   final GlobalKey chipKey;
@@ -24,6 +27,7 @@ class ListSortChip extends StatelessWidget {
   final double maxWidth;
   final double minHeight;
   final VoidCallback onTap;
+  final IconData? trailingIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +61,14 @@ class ListSortChip extends StatelessWidget {
                             ?.copyWith(color: scheme.onSurface),
                       ),
                     ),
+                    if (trailingIcon != null) ...[
+                      const SizedBox(width: KSpace.x1),
+                      Icon(
+                        trailingIcon,
+                        size: KIconSize.xs,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -2585,6 +2585,99 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get libraryVariousArtists => 'Various Artists';
+
+  @override
+  String get librarySinglesAndEps => 'Singles & EPs';
+
+  @override
+  String librarySinglesOf(String name) {
+    return 'Singles & EPs · $name';
+  }
+
+  @override
+  String librarySingleEpCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString singles & EPs',
+      one: '1 single or EP',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryReleaseSingle => 'Single';
+
+  @override
+  String get libraryReleaseEp => 'EP';
+
+  @override
+  String get libraryArtistRoleTooltip => 'Choose artist role';
+
+  @override
+  String libraryArtistRoleLabel(String role) {
+    return 'Role: $role';
+  }
+
+  @override
+  String get libraryRoleArtist => 'Artists';
+
+  @override
+  String get libraryRoleAlbumArtist => 'Album artists';
+
+  @override
+  String get libraryRoleComposer => 'Composers';
+
+  @override
+  String libraryAlbumArtistCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString album artists',
+      one: '1 album artist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryComposerCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString composers',
+      one: '1 composer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnitAlbumArtists => 'album artists';
+
+  @override
+  String get libraryUnitComposers => 'composers';
+
+  @override
+  String get libraryMenuGoComposer => 'Go to composer';
+
+  @override
+  String libraryInfoGoComposer(String name) {
+    return 'Open composer page $name';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -4700,7 +4793,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Folders tab: go straight into the only subfolder.';
 
   @override
-  String get settingsLibraryAlbumGrouping => 'Group albums by';
+  String get settingsLibraryAlbumGrouping => 'Album grouping';
 
   @override
   String get settingsLibraryRemoved => 'Removed from library';
@@ -4799,7 +4892,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsArtistSplitExampleNote =>
-      'The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.';
+      'Adding , or & splits every name that contains it — remember to add group names (e.g. “Earth, Wind & Fire”) to Keep whole.';
 
   @override
   String get settingsArtistSplitSeparators => 'Separators';
@@ -4820,7 +4913,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsArtistSplitKeepInput =>
-      'Artist name, e.g. “Hồ Ngọc Hà / Noo”';
+      'Group name to keep whole, e.g. “Earth, Wind & Fire”';
 
   @override
   String get settingsArtistSplitAdd => 'Add';
@@ -5085,6 +5178,272 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPlaybackOwnVolumeDesc =>
       'Finer control, and other apps\' volume stays as it is. The phone\'s volume buttons still change the system volume.';
+
+  @override
+  String get settingsLibraryGenreSplit => 'Split genres';
+
+  @override
+  String get settingsGenreSplitIntro =>
+      'One song, several genres: Hilody splits them at these marks.';
+
+  @override
+  String get settingsGenreSplitExampleNote =>
+      'Adding & splits every genre that contains it — remember to add compound names (e.g. “R&B/Soul”, “Drum & Bass”) to Keep whole.';
+
+  @override
+  String get settingsGenreSplitKeepHint =>
+      'Genres that stay one tag even when they contain a separator.';
+
+  @override
+  String get settingsGenreSplitSeparatorInput => 'Add a separator, e.g. “ · ”';
+
+  @override
+  String get settingsGenreSplitKeepInput =>
+      'Genre to keep whole, e.g. “R&B/Soul”';
+
+  @override
+  String get settingsGenreSplitNoSeparators =>
+      'No separators: genres stay as they are.';
+
+  @override
+  String settingsGenreSplitResetTo(int separators, int keep) {
+    String _temp0 = intl.Intl.pluralLogic(
+      separators,
+      locale: localeName,
+      other: '$separators separators',
+      one: '1 separator',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keep,
+      locale: localeName,
+      other: '$keep kept genres',
+      one: '1 kept genre',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String get settingsGenreSplitResetTitle =>
+      'Restore the default genre split rules?';
+
+  @override
+  String get settingsGenreSplitResetBody =>
+      'The separators and kept genres go back to how they were at install. The library updates in the background.';
+
+  @override
+  String settingsGenreSplitAddedGroup(String value) {
+    return 'Added “$value” · add compound genres that contain it to Keep whole';
+  }
+
+  @override
+  String settingsSplitShowMore(int count) {
+    return 'Show more ($count more)';
+  }
+
+  @override
+  String get settingsSplitShowLess => 'Show less';
+
+  @override
+  String get settingsSplitMenuTooltip => 'More options';
+
+  @override
+  String get settingsSplitMenuExport => 'Export to file';
+
+  @override
+  String get settingsSplitMenuExportDesc => 'Save list to a .json file';
+
+  @override
+  String get settingsSplitMenuImport => 'Import from file';
+
+  @override
+  String get settingsSplitMenuImportDesc =>
+      'Pick a .json file (Replace or Merge)';
+
+  @override
+  String get settingsSplitMenuRestoreDeleted => 'Restore deleted defaults';
+
+  @override
+  String get settingsSplitMenuRestoreDeletedDesc =>
+      'Re-add removed default entries, keeping yours';
+
+  @override
+  String get settingsSplitMenuClearAll => 'Clear all';
+
+  @override
+  String get settingsSplitMenuClearAllDesc =>
+      'Remove all separators and Keep whole entries';
+
+  @override
+  String get settingsSplitJsonFileTypes => 'JSON files';
+
+  @override
+  String settingsSplitExported(String fileName) {
+    return 'Exported $fileName';
+  }
+
+  @override
+  String get settingsSplitExportFailed => 'Could not export split rules';
+
+  @override
+  String get settingsSplitImportArtistTitle => 'Import artist split rules';
+
+  @override
+  String get settingsSplitImportGenreTitle => 'Import genre split rules';
+
+  @override
+  String settingsSplitImportFile(String fileName) {
+    return 'File: $fileName';
+  }
+
+  @override
+  String get settingsSplitImportMerge => 'Merge';
+
+  @override
+  String get settingsSplitImportMergeDesc =>
+      'Add new entries to the current list without removing existing ones';
+
+  @override
+  String get settingsSplitImportReplace => 'Replace all';
+
+  @override
+  String get settingsSplitImportReplaceDesc =>
+      'Clear the current list and replace it with the imported file';
+
+  @override
+  String settingsSplitImportPreviewMerge(int added, int existing, int dropped) {
+    return '+$added new · $existing existing · $dropped skipped';
+  }
+
+  @override
+  String settingsSplitImportPreviewReplace(int total, int dropped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Replace with $total entries',
+      one: 'Replace with 1 entry',
+    );
+    return '$_temp0 · $dropped skipped';
+  }
+
+  @override
+  String get settingsSplitImportLimitsNote =>
+      'Empty, too-long, or over-limit (64 / 1,000) entries are skipped.';
+
+  @override
+  String settingsSplitImportSingleCharWarning(String chars) {
+    return 'Warning: single-character separator ($chars) may split inside ordinary words.';
+  }
+
+  @override
+  String get settingsSplitImportApply => 'Apply';
+
+  @override
+  String get settingsSplitImported =>
+      'Imported split rules · library updating in the background';
+
+  @override
+  String get settingsSplitImportTooLarge => 'File is too large (maximum 1 MB)';
+
+  @override
+  String get settingsSplitImportInvalid =>
+      'Not a valid Hilody split-rules file';
+
+  @override
+  String get settingsSplitImportEmptySection =>
+      'File has no rules for this page';
+
+  @override
+  String get settingsSplitImportFailed => 'Could not read the selected file';
+
+  @override
+  String settingsSplitRestoredDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Restored $count deleted defaults',
+      one: 'Restored 1 deleted default',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSplitNoDeletedDefaults =>
+      'No default entries were deleted';
+
+  @override
+  String get settingsSplitClearArtistTitle => 'Clear all artist split rules?';
+
+  @override
+  String get settingsSplitClearArtistBody =>
+      'All separators and Keep whole entries will be removed. Without separators, artist names stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.';
+
+  @override
+  String get settingsSplitClearGenreTitle => 'Clear all genre split rules?';
+
+  @override
+  String get settingsSplitClearGenreBody =>
+      'All separators and Keep whole entries will be removed. Without separators, genres stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.';
+
+  @override
+  String get settingsSplitClearConfirm => 'Clear all';
+
+  @override
+  String get settingsSplitCleared => 'Cleared all split rules';
+
+  @override
+  String get settingsSplitUndo => 'Undo';
+
+  @override
+  String get settingsAlbumGroupingValueArtist => 'Album artist';
+
+  @override
+  String get settingsAlbumGroupingValueYear => 'Year';
+
+  @override
+  String get settingsAlbumGroupingValueArtistYear => 'Album artist · Year';
+
+  @override
+  String get settingsAlbumGroupingValueTitleOnly => 'Album title only';
+
+  @override
+  String get settingsAlbumGroupingIntro =>
+      'Songs with the same album title form one album. Turn on extra rules below to separate releases that share a title.';
+
+  @override
+  String get settingsAlbumGroupingSection => 'Split by';
+
+  @override
+  String get settingsAlbumGroupingSectionHint =>
+      'MusicBrainz release IDs in tags are always used automatically when present. Changes apply in the background without re-reading tags from files.';
+
+  @override
+  String get settingsAlbumGroupingByArtist => 'Split by album artist';
+
+  @override
+  String get settingsAlbumGroupingByArtistDesc =>
+      'Separate albums with the same title and different album artists. Albums missing album artist with multiple artists in one folder still group as Various Artists.';
+
+  @override
+  String get settingsAlbumGroupingByYear => 'Split by year';
+
+  @override
+  String get settingsAlbumGroupingByYearDesc =>
+      'Separate albums with the same title released in different years (e.g. original and reissue).';
+
+  @override
+  String get settingsAlbumGroupingRegroup => 'Regroup albums';
+
+  @override
+  String get settingsAlbumGroupingRegroupDesc =>
+      'Rebuild album groups from stored data without re-reading tags';
+
+  @override
+  String get settingsAlbumGroupingUpdated =>
+      'Album grouping updated · library updating in the background';
+
+  @override
+  String get settingsAlbumGroupingRegrouping =>
+      'Updating album grouping in the background (without re-reading tags)';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';

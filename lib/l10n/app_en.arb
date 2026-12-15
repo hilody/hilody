@@ -1757,6 +1757,68 @@
       }
     }
   },
+  "libraryVariousArtists": "Various Artists",
+  "librarySinglesAndEps": "Singles & EPs",
+  "librarySinglesOf": "Singles & EPs · {name}",
+  "@librarySinglesOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySingleEpCount": "{count, plural, =1{1 single or EP} other{{count} singles & EPs}}",
+  "@librarySingleEpCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryReleaseSingle": "Single",
+  "libraryReleaseEp": "EP",
+  "libraryArtistRoleTooltip": "Choose artist role",
+  "libraryArtistRoleLabel": "Role: {role}",
+  "@libraryArtistRoleLabel": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRoleArtist": "Artists",
+  "libraryRoleAlbumArtist": "Album artists",
+  "libraryRoleComposer": "Composers",
+  "libraryAlbumArtistCount": "{count, plural, =1{1 album artist} other{{count} album artists}}",
+  "@libraryAlbumArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryComposerCount": "{count, plural, =1{1 composer} other{{count} composers}}",
+  "@libraryComposerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnitAlbumArtists": "album artists",
+  "libraryUnitComposers": "composers",
+  "libraryMenuGoComposer": "Go to composer",
+  "libraryInfoGoComposer": "Open composer page {name}",
+  "@libraryInfoGoComposer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",
@@ -3119,7 +3181,7 @@
   "settingsLibraryRescanning": "Rescanning the library in the background",
   "settingsLibraryMergeFolders": "Merge folders with a single subfolder",
   "settingsLibraryMergeFoldersDesc": "Folders tab: go straight into the only subfolder.",
-  "settingsLibraryAlbumGrouping": "Group albums by",
+  "settingsLibraryAlbumGrouping": "Album grouping",
   "settingsLibraryRemoved": "Removed from library",
   "settingsLibraryTabsHintMobile": "Turn on the tabs you want, drag to reorder. At least one tab stays on. Tabs are the sub-tab row at the top of Library.",
   "settingsLibraryTabsHintDesktop": "Turn on the tabs you want, drag to reorder. At least one tab stays on. Tabs are the Library items in the sidebar.",
@@ -3191,13 +3253,13 @@
   },
   "settingsArtistSplitIntro": "One song, several artists: Hilody splits the names at these marks.",
   "settingsArtistSplitExample": "Example",
-  "settingsArtistSplitExampleNote": "The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.",
+  "settingsArtistSplitExampleNote": "Adding , or & splits every name that contains it — remember to add group names (e.g. “Earth, Wind & Fire”) to Keep whole.",
   "settingsArtistSplitSeparators": "Separators",
   "settingsArtistSplitSeparatorsHint": "A space shows as ␣. Changes apply now; the library updates in the background.",
   "settingsArtistSplitKeep": "Keep whole",
   "settingsArtistSplitKeepHint": "Names that stay one artist even when they contain a separator.",
   "settingsArtistSplitSeparatorInput": "Add a separator, e.g. “ x ”",
-  "settingsArtistSplitKeepInput": "Artist name, e.g. “Hồ Ngọc Hà / Noo”",
+  "settingsArtistSplitKeepInput": "Group name to keep whole, e.g. “Earth, Wind & Fire”",
   "settingsArtistSplitAdd": "Add",
   "settingsArtistSplitRemove": "Remove {value}",
   "@settingsArtistSplitRemove": {
@@ -3394,6 +3456,147 @@
   "settingsLibraryExcludedUndo": "Undo",
   "settingsPlaybackOwnVolume": "Hilody's own volume",
   "settingsPlaybackOwnVolumeDesc": "Finer control, and other apps' volume stays as it is. The phone's volume buttons still change the system volume.",
+  "settingsLibraryGenreSplit": "Split genres",
+  "settingsGenreSplitIntro": "One song, several genres: Hilody splits them at these marks.",
+  "settingsGenreSplitExampleNote": "Adding & splits every genre that contains it — remember to add compound names (e.g. “R&B/Soul”, “Drum & Bass”) to Keep whole.",
+  "settingsGenreSplitKeepHint": "Genres that stay one tag even when they contain a separator.",
+  "settingsGenreSplitSeparatorInput": "Add a separator, e.g. “ · ”",
+  "settingsGenreSplitKeepInput": "Genre to keep whole, e.g. “R&B/Soul”",
+  "settingsGenreSplitNoSeparators": "No separators: genres stay as they are.",
+  "settingsGenreSplitResetTo": "{separators, plural, =1{1 separator} other{{separators} separators}}, {keep, plural, =1{1 kept genre} other{{keep} kept genres}}",
+  "@settingsGenreSplitResetTo": {
+    "placeholders": {
+      "separators": {
+        "type": "int"
+      },
+      "keep": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsGenreSplitResetTitle": "Restore the default genre split rules?",
+  "settingsGenreSplitResetBody": "The separators and kept genres go back to how they were at install. The library updates in the background.",
+  "settingsGenreSplitAddedGroup": "Added “{value}” · add compound genres that contain it to Keep whole",
+  "@settingsGenreSplitAddedGroup": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitShowMore": "Show more ({count} more)",
+  "@settingsSplitShowMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitShowLess": "Show less",
+  "settingsSplitMenuTooltip": "More options",
+  "settingsSplitMenuExport": "Export to file",
+  "settingsSplitMenuExportDesc": "Save list to a .json file",
+  "settingsSplitMenuImport": "Import from file",
+  "settingsSplitMenuImportDesc": "Pick a .json file (Replace or Merge)",
+  "settingsSplitMenuRestoreDeleted": "Restore deleted defaults",
+  "settingsSplitMenuRestoreDeletedDesc": "Re-add removed default entries, keeping yours",
+  "settingsSplitMenuClearAll": "Clear all",
+  "settingsSplitMenuClearAllDesc": "Remove all separators and Keep whole entries",
+  "settingsSplitJsonFileTypes": "JSON files",
+  "settingsSplitExported": "Exported {fileName}",
+  "@settingsSplitExported": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitExportFailed": "Could not export split rules",
+  "settingsSplitImportArtistTitle": "Import artist split rules",
+  "settingsSplitImportGenreTitle": "Import genre split rules",
+  "settingsSplitImportFile": "File: {fileName}",
+  "@settingsSplitImportFile": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitImportMerge": "Merge",
+  "settingsSplitImportMergeDesc": "Add new entries to the current list without removing existing ones",
+  "settingsSplitImportReplace": "Replace all",
+  "settingsSplitImportReplaceDesc": "Clear the current list and replace it with the imported file",
+  "settingsSplitImportPreviewMerge": "+{added} new · {existing} existing · {dropped} skipped",
+  "@settingsSplitImportPreviewMerge": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "existing": {
+        "type": "int"
+      },
+      "dropped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitImportPreviewReplace": "{total, plural, =1{Replace with 1 entry} other{Replace with {total} entries}} · {dropped} skipped",
+  "@settingsSplitImportPreviewReplace": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "dropped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitImportLimitsNote": "Empty, too-long, or over-limit (64 / 1,000) entries are skipped.",
+  "settingsSplitImportSingleCharWarning": "Warning: single-character separator ({chars}) may split inside ordinary words.",
+  "@settingsSplitImportSingleCharWarning": {
+    "placeholders": {
+      "chars": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitImportApply": "Apply",
+  "settingsSplitImported": "Imported split rules · library updating in the background",
+  "settingsSplitImportTooLarge": "File is too large (maximum 1 MB)",
+  "settingsSplitImportInvalid": "Not a valid Hilody split-rules file",
+  "settingsSplitImportEmptySection": "File has no rules for this page",
+  "settingsSplitImportFailed": "Could not read the selected file",
+  "settingsSplitRestoredDeleted": "{count, plural, =1{Restored 1 deleted default} other{Restored {count} deleted defaults}}",
+  "@settingsSplitRestoredDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitNoDeletedDefaults": "No default entries were deleted",
+  "settingsSplitClearArtistTitle": "Clear all artist split rules?",
+  "settingsSplitClearArtistBody": "All separators and Keep whole entries will be removed. Without separators, artist names stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.",
+  "settingsSplitClearGenreTitle": "Clear all genre split rules?",
+  "settingsSplitClearGenreBody": "All separators and Keep whole entries will be removed. Without separators, genres stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.",
+  "settingsSplitClearConfirm": "Clear all",
+  "settingsSplitCleared": "Cleared all split rules",
+  "settingsSplitUndo": "Undo",
+  "settingsAlbumGroupingValueArtist": "Album artist",
+  "settingsAlbumGroupingValueYear": "Year",
+  "settingsAlbumGroupingValueArtistYear": "Album artist · Year",
+  "settingsAlbumGroupingValueTitleOnly": "Album title only",
+  "settingsAlbumGroupingIntro": "Songs with the same album title form one album. Turn on extra rules below to separate releases that share a title.",
+  "settingsAlbumGroupingSection": "Split by",
+  "settingsAlbumGroupingSectionHint": "MusicBrainz release IDs in tags are always used automatically when present. Changes apply in the background without re-reading tags from files.",
+  "settingsAlbumGroupingByArtist": "Split by album artist",
+  "settingsAlbumGroupingByArtistDesc": "Separate albums with the same title and different album artists. Albums missing album artist with multiple artists in one folder still group as Various Artists.",
+  "settingsAlbumGroupingByYear": "Split by year",
+  "settingsAlbumGroupingByYearDesc": "Separate albums with the same title released in different years (e.g. original and reissue).",
+  "settingsAlbumGroupingRegroup": "Regroup albums",
+  "settingsAlbumGroupingRegroupDesc": "Rebuild album groups from stored data without re-reading tags",
+  "settingsAlbumGroupingUpdated": "Album grouping updated · library updating in the background",
+  "settingsAlbumGroupingRegrouping": "Updating album grouping in the background (without re-reading tags)",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",

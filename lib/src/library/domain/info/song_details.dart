@@ -28,9 +28,13 @@ class SongDetails {
     this.albumArtist,
     this.albumArtistKey,
     this.albumArtistDisplay,
+    this.albumArtists = const [],
+    this.isVa = false,
     this.genre,
     this.genreKey,
+    this.genres = const [],
     this.composer,
+    this.composers = const [],
     this.year,
     this.releaseDate,
     this.trackNo,
@@ -88,9 +92,23 @@ class SongDetails {
   final ArtistKey? albumArtistKey;
 
   final String? albumArtistDisplay;
+
+  /// Distinct album artists in tag order (`track_album_artists`); empty for VA.
+  final List<ArtistRef> albumArtists;
+
+  /// Whether the track's album is a Various Artists album (`AlbumKey.isVa`).
+  final bool isVa;
+
   final String? genre;
   final String? genreKey;
+
+  /// Genres in tag order (`track_genres`).
+  final List<GenreRef> genres;
+
   final String? composer;
+
+  /// Composers in tag order (`track_composers`).
+  final List<ArtistRef> composers;
   final int? year;
 
   final ReleaseDate? releaseDate;
@@ -154,9 +172,13 @@ class SongDetails {
     albumArtist,
     albumArtistKey,
     albumArtistDisplay,
+    albumArtists,
+    isVa,
     genre,
     genreKey,
+    genres,
     composer,
+    composers,
     year,
     releaseDate,
     trackNo,

@@ -22,17 +22,47 @@ import '../menus/more_button.dart';
 import '../menus/open_menu.dart';
 
 /// `artist • year` (list) or `artist · year` (grid): whichever parts exist;
-/// [unknown] when neither does.
+/// [variousArtists] when [album.isVa]; [unknown] when neither artist nor year
+/// exists.
 String albumByLine(
   AlbumSummary album, {
   String separator = ' • ',
   String unknown = '',
+  String? variousArtists,
 }) {
+  final artist = album.isVa
+      ? variousArtists
+      : (album.artist != null && album.artist!.isNotEmpty
+            ? album.artist!
+            : null);
   final line = [
-    if (album.artist != null && album.artist!.isNotEmpty) album.artist!,
+    if (artist != null && artist.isNotEmpty) artist,
     if (album.year != null) '${album.year}',
   ].join(separator);
   return line.isEmpty ? unknown : line;
+}
+
+/// Subtitle for an album card in the Singles & EPs shelf: `Single · 2021` or
+/// `EP · 2018` (falls back to [albumByLine] when no single/ep tag is present).
+String albumReleaseTypeLine(
+  AppLocalizations l10n,
+  AlbumSummary album, {
+  String separator = ' · ',
+}) {
+  final label = switch (album.releaseType?.trim().toLowerCase()) {
+    'single' => l10n.libraryReleaseSingle,
+    'ep' => l10n.libraryReleaseEp,
+    _ => null,
+  };
+  if (label == null) {
+    return albumByLine(
+      album,
+      separator: separator,
+      unknown: l10n.libraryInfoUnknownArtist,
+      variousArtists: l10n.libraryVariousArtists,
+    );
+  }
+  return [label, if (album.year != null) '${album.year}'].join(separator);
 }
 
 final _log = Logger('library.album_tile');
@@ -81,7 +111,11 @@ class AlbumTile extends ConsumerWidget {
       onOpen: (at) => _menu(context, album, origin, viaKeyboard: at == null),
       child: KMediaCard(
         title: album.title,
-        line2: albumByLine(album, unknown: l10n.libraryInfoUnknownArtist),
+        line2: albumByLine(
+          album,
+          unknown: l10n.libraryInfoUnknownArtist,
+          variousArtists: l10n.libraryVariousArtists,
+        ),
         line3: l10n.libraryAlbumStats(
           album.trackCount,
           minutesOf(album.durationMs),
@@ -139,6 +173,7 @@ class AlbumGrid extends StatelessWidget {
     required this.padding,
     this.origin = const MenuOrigin.list(),
     this.fastScrollTarget,
+    this.showReleaseType = false,
   });
 
   final List<AlbumSummary> albums;
@@ -148,14 +183,20 @@ class AlbumGrid extends StatelessWidget {
   /// Set when a fast scroller covers the grid (the Albums tab).
   final KFastScrollTargetController? fastScrollTarget;
 
+  /// Show `Single · year` / `EP · year` instead of `artist · year` on cards.
+  final bool showReleaseType;
+
   @override
   Widget build(BuildContext context) {
     final footer = KGridCard.footerExtent(
       MediaQuery.textScalerOf(context),
       filled: true,
     );
-    Widget card(BuildContext context, int i) =>
-        AlbumCard(album: albums[i], origin: origin);
+    Widget card(BuildContext context, int i) => AlbumCard(
+      album: albums[i],
+      origin: origin,
+      showReleaseType: showReleaseType,
+    );
     final target = fastScrollTarget;
     if (target != null) {
       return fastScrollGrid(
@@ -179,12 +220,14 @@ class AlbumGrid extends StatelessWidget {
   }
 }
 
-/// Album card of the grid: filled card, square cover, title, `artist · year`.
+/// Album card of the grid: filled card, square cover, title, `artist · year`
+/// (or `Single · year` / `EP · year` when [showReleaseType] is true).
 class AlbumCard extends StatelessWidget {
   const AlbumCard({
     super.key,
     required this.album,
     this.origin = const MenuOrigin.list(),
+    this.showReleaseType = false,
   });
 
   final AlbumSummary album;
@@ -192,18 +235,25 @@ class AlbumCard extends StatelessWidget {
   /// The page the card is on, so its menu never links back to it.
   final MenuOrigin origin;
 
+  /// Show the release type (`Single` / `EP`) instead of the artist name.
+  final bool showReleaseType;
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return KContextRegion(
       onOpen: (at) => _menu(context, album, origin, viaKeyboard: at == null),
       child: KGridCard(
         filled: true,
         title: album.title,
-        subtitle: albumByLine(
-          album,
-          separator: ' · ',
-          unknown: AppLocalizations.of(context).libraryInfoUnknownArtist,
-        ),
+        subtitle: showReleaseType
+            ? albumReleaseTypeLine(l10n, album)
+            : albumByLine(
+                album,
+                separator: ' · ',
+                unknown: l10n.libraryInfoUnknownArtist,
+                variousArtists: l10n.libraryVariousArtists,
+              ),
         onTap: () => _open(context, album),
         menuLabel: AppLocalizations.of(context).libraryMenuMore,
         onMenu: () => _menu(context, album, origin, viaKeyboard: true),

@@ -25,6 +25,13 @@ class DocumentFilter {
   }
 }
 
+/// Filter for picking or saving a JSON file.
+DocumentFilter jsonDocumentFilter({String label = 'JSON'}) => DocumentFilter(
+  label: label,
+  extensions: const ['json'],
+  mimeTypes: const ['application/json'],
+);
+
 /// A document the user picked.
 class PickedDocument {
   const PickedDocument({

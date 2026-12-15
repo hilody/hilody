@@ -34,7 +34,14 @@ class KChipEditor extends StatefulWidget {
     this.suggestions = const [],
     this.display = _same,
     this.emptyNote,
-  });
+    this.collapseAt,
+    this.showMoreLabel,
+    this.showLessLabel,
+  }) : assert(
+         collapseAt == null ||
+             (collapseAt > 0 && showMoreLabel != null && showLessLabel != null),
+         'collapseAt requires positive count, showMoreLabel, and showLessLabel',
+       );
 
   final List<String> values;
 
@@ -54,6 +61,16 @@ class KChipEditor extends StatefulWidget {
   /// Shown instead of the chips while [values] is empty.
   final String? emptyNote;
 
+  /// When set and [values] has more than this many entries, only the first
+  /// [collapseAt] chips render until expanded.
+  final int? collapseAt;
+
+  /// Label for expanding a collapsed list, given the hidden count.
+  final String Function(int remaining)? showMoreLabel;
+
+  /// Label for collapsing an expanded list back to [collapseAt].
+  final String? showLessLabel;
+
   static String _same(String value) => value;
 
   @override
@@ -64,6 +81,16 @@ class _KChipEditorState extends State<KChipEditor> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
   String? _error;
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(KChipEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final cap = widget.collapseAt;
+    if (cap == null || widget.values.length <= cap) {
+      _expanded = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -99,6 +126,11 @@ class _KChipEditorState extends State<KChipEditor> {
       for (final s in widget.suggestions)
         if (!have.contains(s.toLowerCase())) s,
     ];
+    final cap = widget.collapseAt;
+    final canCollapse = cap != null && widget.values.length > cap;
+    final shownValues = canCollapse && !_expanded
+        ? widget.values.sublist(0, cap)
+        : widget.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -115,7 +147,7 @@ class _KChipEditorState extends State<KChipEditor> {
           spacing: KSpace.x2,
           runSpacing: KSpace.x2,
           children: [
-            for (final v in widget.values)
+            for (final v in shownValues)
               KChip.static(
                 label: Text(
                   widget.display(v),
@@ -128,6 +160,17 @@ class _KChipEditorState extends State<KChipEditor> {
                   tooltip: widget.removeTooltip(v),
                   onPressed: () => widget.onRemove(v),
                 ),
+              ),
+            if (canCollapse)
+              KChip(
+                label: Text(
+                  _expanded
+                      ? widget.showLessLabel!
+                      : widget.showMoreLabel!(widget.values.length - cap),
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: scheme.primary),
+                ),
+                onTap: () => setState(() => _expanded = !_expanded),
               ),
             for (final s in open)
               DashedOutline(

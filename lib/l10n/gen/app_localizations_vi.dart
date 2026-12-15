@@ -2393,6 +2393,96 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get libraryVariousArtists => 'Nhiều nghệ sĩ';
+
+  @override
+  String get librarySinglesAndEps => 'Đĩa đơn & EP';
+
+  @override
+  String librarySinglesOf(String name) {
+    return 'Đĩa đơn & EP · $name';
+  }
+
+  @override
+  String librarySingleEpCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString đĩa đơn & EP',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryReleaseSingle => 'Đĩa đơn';
+
+  @override
+  String get libraryReleaseEp => 'EP';
+
+  @override
+  String get libraryArtistRoleTooltip => 'Chọn vai trò nghệ sĩ';
+
+  @override
+  String libraryArtistRoleLabel(String role) {
+    return 'Vai trò: $role';
+  }
+
+  @override
+  String get libraryRoleArtist => 'Nghệ sĩ';
+
+  @override
+  String get libraryRoleAlbumArtist => 'Nghệ sĩ album';
+
+  @override
+  String get libraryRoleComposer => 'Nhà soạn nhạc';
+
+  @override
+  String libraryAlbumArtistCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString nghệ sĩ album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryComposerCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString nhà soạn nhạc',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnitAlbumArtists => 'nghệ sĩ album';
+
+  @override
+  String get libraryUnitComposers => 'nhà soạn nhạc';
+
+  @override
+  String get libraryMenuGoComposer => 'Đi tới nhà soạn nhạc';
+
+  @override
+  String libraryInfoGoComposer(String name) {
+    return 'Mở trang nhà soạn nhạc $name';
+  }
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -4304,7 +4394,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tab Thư mục: đi thẳng xuống thư mục con duy nhất.';
 
   @override
-  String get settingsLibraryAlbumGrouping => 'Nhóm album theo';
+  String get settingsLibraryAlbumGrouping => 'Gom nhóm album';
 
   @override
   String get settingsLibraryRemoved => 'Đã loại khỏi thư viện';
@@ -4385,7 +4475,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsArtistSplitExampleNote =>
-      'Danh sách mặc định không có , và & vì nhiều tên nhóm chứa chúng. Muốn tách theo chúng thì thêm vào đây, rồi thêm các tên nhóm đó vào Không tách.';
+      'Thêm , hoặc & thì mọi tên có dấu đó sẽ bị tách — nhớ đưa tên nhóm (vd. “Earth, Wind & Fire”) vào Không tách.';
 
   @override
   String get settingsArtistSplitSeparators => 'Dấu tách';
@@ -4406,7 +4496,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsArtistSplitKeepInput =>
-      'Tên nghệ sĩ, vd. “Hồ Ngọc Hà / Noo”';
+      'Tên nhóm giữ nguyên, vd. “Earth, Wind & Fire”';
 
   @override
   String get settingsArtistSplitAdd => 'Thêm';
@@ -4664,6 +4754,248 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsPlaybackOwnVolumeDesc =>
       'Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống.';
+
+  @override
+  String get settingsLibraryGenreSplit => 'Tách thể loại';
+
+  @override
+  String get settingsGenreSplitIntro =>
+      'Một bài nhiều thể loại: Hilody tách theo các dấu này.';
+
+  @override
+  String get settingsGenreSplitExampleNote =>
+      'Thêm & thì mọi thể loại có dấu đó sẽ bị tách — nhớ đưa tên ghép (vd. “R&B/Soul”, “Drum & Bass”) vào Không tách.';
+
+  @override
+  String get settingsGenreSplitKeepHint =>
+      'Thể loại giữ nguyên dù có chứa dấu tách.';
+
+  @override
+  String get settingsGenreSplitSeparatorInput => 'Thêm dấu tách, vd. “ · ”';
+
+  @override
+  String get settingsGenreSplitKeepInput =>
+      'Thể loại giữ nguyên, vd. “R&B/Soul”';
+
+  @override
+  String get settingsGenreSplitNoSeparators =>
+      'Không có dấu tách nào: thể loại giữ nguyên.';
+
+  @override
+  String settingsGenreSplitResetTo(int separators, int keep) {
+    return '$separators dấu tách, $keep thể loại giữ nguyên';
+  }
+
+  @override
+  String get settingsGenreSplitResetTitle =>
+      'Khôi phục luật tách thể loại mặc định?';
+
+  @override
+  String get settingsGenreSplitResetBody =>
+      'Danh sách dấu tách và thể loại giữ nguyên về như lúc cài. Thư viện cập nhật ở nền.';
+
+  @override
+  String settingsGenreSplitAddedGroup(String value) {
+    return 'Đã thêm “$value” · thêm tên thể loại ghép có dấu này vào Không tách';
+  }
+
+  @override
+  String settingsSplitShowMore(int count) {
+    return 'Xem thêm (còn $count mục)';
+  }
+
+  @override
+  String get settingsSplitShowLess => 'Thu gọn';
+
+  @override
+  String get settingsSplitMenuTooltip => 'Tùy chọn khác';
+
+  @override
+  String get settingsSplitMenuExport => 'Xuất ra file';
+
+  @override
+  String get settingsSplitMenuExportDesc => 'Lưu danh sách ra tệp .json';
+
+  @override
+  String get settingsSplitMenuImport => 'Nhập từ file';
+
+  @override
+  String get settingsSplitMenuImportDesc =>
+      'Chọn tệp .json (Thay thế hoặc Gộp)';
+
+  @override
+  String get settingsSplitMenuRestoreDeleted => 'Khôi phục mặc định đã xoá';
+
+  @override
+  String get settingsSplitMenuRestoreDeletedDesc =>
+      'Thêm lại mục mặc định bị xoá, giữ mục của bạn';
+
+  @override
+  String get settingsSplitMenuClearAll => 'Xoá hết';
+
+  @override
+  String get settingsSplitMenuClearAllDesc =>
+      'Xoá toàn bộ dấu tách và Không tách';
+
+  @override
+  String get settingsSplitJsonFileTypes => 'Tệp JSON';
+
+  @override
+  String settingsSplitExported(String fileName) {
+    return 'Đã xuất $fileName';
+  }
+
+  @override
+  String get settingsSplitExportFailed => 'Không xuất được luật tách';
+
+  @override
+  String get settingsSplitImportArtistTitle => 'Nhập luật tách nghệ sĩ';
+
+  @override
+  String get settingsSplitImportGenreTitle => 'Nhập luật tách thể loại';
+
+  @override
+  String settingsSplitImportFile(String fileName) {
+    return 'Tệp: $fileName';
+  }
+
+  @override
+  String get settingsSplitImportMerge => 'Gộp';
+
+  @override
+  String get settingsSplitImportMergeDesc =>
+      'Thêm mục mới vào danh sách hiện tại, không xoá mục đang có';
+
+  @override
+  String get settingsSplitImportReplace => 'Thay thế toàn bộ';
+
+  @override
+  String get settingsSplitImportReplaceDesc =>
+      'Xoá danh sách hiện tại rồi thay bằng tệp nhập';
+
+  @override
+  String settingsSplitImportPreviewMerge(int added, int existing, int dropped) {
+    return '+$added mới · $existing đã có · $dropped bị bỏ';
+  }
+
+  @override
+  String settingsSplitImportPreviewReplace(int total, int dropped) {
+    return 'Thay bằng $total mục · $dropped bị bỏ';
+  }
+
+  @override
+  String get settingsSplitImportLimitsNote =>
+      'Mục rỗng, quá dài hoặc vượt giới hạn (64 / 1.000) được bỏ qua.';
+
+  @override
+  String settingsSplitImportSingleCharWarning(String chars) {
+    return 'Cảnh báo: dấu tách một ký tự ($chars) có thể tách giữa từ.';
+  }
+
+  @override
+  String get settingsSplitImportApply => 'Áp dụng';
+
+  @override
+  String get settingsSplitImported =>
+      'Đã nhập luật tách · thư viện cập nhật ở nền';
+
+  @override
+  String get settingsSplitImportTooLarge => 'Tệp quá lớn (tối đa 1 MB)';
+
+  @override
+  String get settingsSplitImportInvalid =>
+      'Không phải tệp luật tách hợp lệ của Hilody';
+
+  @override
+  String get settingsSplitImportEmptySection =>
+      'Tệp không có luật nào cho trang này';
+
+  @override
+  String get settingsSplitImportFailed => 'Không đọc được tệp đã chọn';
+
+  @override
+  String settingsSplitRestoredDeleted(int count) {
+    return 'Đã khôi phục $count mục mặc định bị xoá';
+  }
+
+  @override
+  String get settingsSplitNoDeletedDefaults =>
+      'Không có mục mặc định nào bị xoá';
+
+  @override
+  String get settingsSplitClearArtistTitle => 'Xoá hết luật tách nghệ sĩ?';
+
+  @override
+  String get settingsSplitClearArtistBody =>
+      'Toàn bộ dấu tách và danh sách Không tách sẽ bị xoá. Khi không có dấu tách, tên nghệ sĩ sẽ giữ nguyên như trong tag.\n\nCó thể bấm Hoàn tác ngay sau đó; thư viện chỉ quét lại sau khi thanh thông báo đóng.';
+
+  @override
+  String get settingsSplitClearGenreTitle => 'Xoá hết luật tách thể loại?';
+
+  @override
+  String get settingsSplitClearGenreBody =>
+      'Toàn bộ dấu tách và danh sách Không tách sẽ bị xoá. Khi không có dấu tách, thể loại sẽ giữ nguyên như trong tag.\n\nCó thể bấm Hoàn tác ngay sau đó; thư viện chỉ quét lại sau khi thanh thông báo đóng.';
+
+  @override
+  String get settingsSplitClearConfirm => 'Xoá hết';
+
+  @override
+  String get settingsSplitCleared => 'Đã xoá hết luật tách';
+
+  @override
+  String get settingsSplitUndo => 'Hoàn tác';
+
+  @override
+  String get settingsAlbumGroupingValueArtist => 'Nghệ sĩ album';
+
+  @override
+  String get settingsAlbumGroupingValueYear => 'Năm';
+
+  @override
+  String get settingsAlbumGroupingValueArtistYear => 'Nghệ sĩ album · Năm';
+
+  @override
+  String get settingsAlbumGroupingValueTitleOnly => 'Chỉ tên album';
+
+  @override
+  String get settingsAlbumGroupingIntro =>
+      'Bài cùng tên album là một album. Bật thêm điều kiện bên dưới để tách các bản phát hành cùng tên.';
+
+  @override
+  String get settingsAlbumGroupingSection => 'Điều kiện tách';
+
+  @override
+  String get settingsAlbumGroupingSectionHint =>
+      'Mã nhận diện MusicBrainz trong tag luôn được dùng tự động nếu có. Đổi cài đặt áp dụng ngay ở nền — không cần đọc lại tag từ tệp.';
+
+  @override
+  String get settingsAlbumGroupingByArtist => 'Tách theo nghệ sĩ album';
+
+  @override
+  String get settingsAlbumGroupingByArtistDesc =>
+      'Tách album cùng tên nhưng khác nghệ sĩ album. Album thiếu nghệ sĩ album mà có nhiều ca sĩ cùng thư mục vẫn gom thành Nhiều nghệ sĩ.';
+
+  @override
+  String get settingsAlbumGroupingByYear => 'Tách theo năm';
+
+  @override
+  String get settingsAlbumGroupingByYearDesc =>
+      'Tách album cùng tên phát hành vào các năm khác nhau (vd. bản gốc và bản tái bản).';
+
+  @override
+  String get settingsAlbumGroupingRegroup => 'Cập nhật lại nhóm album';
+
+  @override
+  String get settingsAlbumGroupingRegroupDesc =>
+      'Gom lại album từ dữ liệu đã có, không đọc lại tag';
+
+  @override
+  String get settingsAlbumGroupingUpdated =>
+      'Đã đổi cách nhóm album · thư viện cập nhật ở nền';
+
+  @override
+  String get settingsAlbumGroupingRegrouping =>
+      'Đang cập nhật lại nhóm album ở nền (không đọc lại tag)';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';

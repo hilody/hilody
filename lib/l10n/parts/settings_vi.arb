@@ -496,7 +496,7 @@
   "settingsLibraryRescanning": "Đang quét lại thư viện ở nền",
   "settingsLibraryMergeFolders": "Gộp thư mục chỉ có một thư mục con",
   "settingsLibraryMergeFoldersDesc": "Tab Thư mục: đi thẳng xuống thư mục con duy nhất.",
-  "settingsLibraryAlbumGrouping": "Nhóm album theo",
+  "settingsLibraryAlbumGrouping": "Gom nhóm album",
   "settingsLibraryRemoved": "Đã loại khỏi thư viện",
   "settingsLibraryTabsHintMobile": "Bật tab muốn hiện, kéo để sắp xếp. Ít nhất 1 tab. Tab là hàng tab con ở đầu Thư viện.",
   "settingsLibraryTabsHintDesktop": "Bật tab muốn hiện, kéo để sắp xếp. Ít nhất 1 tab. Tab là các mục Thư viện ở thanh bên.",
@@ -568,13 +568,13 @@
   },
   "settingsArtistSplitIntro": "Một bài nhiều nghệ sĩ: Hilody tách tên theo các dấu này.",
   "settingsArtistSplitExample": "Ví dụ",
-  "settingsArtistSplitExampleNote": "Danh sách mặc định không có , và & vì nhiều tên nhóm chứa chúng. Muốn tách theo chúng thì thêm vào đây, rồi thêm các tên nhóm đó vào Không tách.",
+  "settingsArtistSplitExampleNote": "Thêm , hoặc & thì mọi tên có dấu đó sẽ bị tách — nhớ đưa tên nhóm (vd. “Earth, Wind & Fire”) vào Không tách.",
   "settingsArtistSplitSeparators": "Dấu tách",
   "settingsArtistSplitSeparatorsHint": "Dấu cách hiện là ␣. Thay đổi áp dụng ngay, thư viện cập nhật ở nền.",
   "settingsArtistSplitKeep": "Không tách",
   "settingsArtistSplitKeepHint": "Tên giữ nguyên là một nghệ sĩ dù có chứa dấu tách.",
   "settingsArtistSplitSeparatorInput": "Thêm dấu tách, vd. “ x ”",
-  "settingsArtistSplitKeepInput": "Tên nghệ sĩ, vd. “Hồ Ngọc Hà / Noo”",
+  "settingsArtistSplitKeepInput": "Tên nhóm giữ nguyên, vd. “Earth, Wind & Fire”",
   "settingsArtistSplitAdd": "Thêm",
   "settingsArtistSplitRemove": "Bỏ {value}",
   "@settingsArtistSplitRemove": {
@@ -770,5 +770,146 @@
   },
   "settingsLibraryExcludedUndo": "Hoàn tác",
   "settingsPlaybackOwnVolume": "Âm lượng riêng cho Hilody",
-  "settingsPlaybackOwnVolumeDesc": "Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống."
+  "settingsPlaybackOwnVolumeDesc": "Chỉnh mịn hơn và không đổi âm lượng của app khác. Nút âm lượng của máy vẫn chỉnh âm lượng hệ thống.",
+  "settingsLibraryGenreSplit": "Tách thể loại",
+  "settingsGenreSplitIntro": "Một bài nhiều thể loại: Hilody tách theo các dấu này.",
+  "settingsGenreSplitExampleNote": "Thêm & thì mọi thể loại có dấu đó sẽ bị tách — nhớ đưa tên ghép (vd. “R&B/Soul”, “Drum & Bass”) vào Không tách.",
+  "settingsGenreSplitKeepHint": "Thể loại giữ nguyên dù có chứa dấu tách.",
+  "settingsGenreSplitSeparatorInput": "Thêm dấu tách, vd. “ · ”",
+  "settingsGenreSplitKeepInput": "Thể loại giữ nguyên, vd. “R&B/Soul”",
+  "settingsGenreSplitNoSeparators": "Không có dấu tách nào: thể loại giữ nguyên.",
+  "settingsGenreSplitResetTo": "{separators} dấu tách, {keep} thể loại giữ nguyên",
+  "@settingsGenreSplitResetTo": {
+    "placeholders": {
+      "separators": {
+        "type": "int"
+      },
+      "keep": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsGenreSplitResetTitle": "Khôi phục luật tách thể loại mặc định?",
+  "settingsGenreSplitResetBody": "Danh sách dấu tách và thể loại giữ nguyên về như lúc cài. Thư viện cập nhật ở nền.",
+  "settingsGenreSplitAddedGroup": "Đã thêm “{value}” · thêm tên thể loại ghép có dấu này vào Không tách",
+  "@settingsGenreSplitAddedGroup": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitShowMore": "Xem thêm (còn {count} mục)",
+  "@settingsSplitShowMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitShowLess": "Thu gọn",
+  "settingsSplitMenuTooltip": "Tùy chọn khác",
+  "settingsSplitMenuExport": "Xuất ra file",
+  "settingsSplitMenuExportDesc": "Lưu danh sách ra tệp .json",
+  "settingsSplitMenuImport": "Nhập từ file",
+  "settingsSplitMenuImportDesc": "Chọn tệp .json (Thay thế hoặc Gộp)",
+  "settingsSplitMenuRestoreDeleted": "Khôi phục mặc định đã xoá",
+  "settingsSplitMenuRestoreDeletedDesc": "Thêm lại mục mặc định bị xoá, giữ mục của bạn",
+  "settingsSplitMenuClearAll": "Xoá hết",
+  "settingsSplitMenuClearAllDesc": "Xoá toàn bộ dấu tách và Không tách",
+  "settingsSplitJsonFileTypes": "Tệp JSON",
+  "settingsSplitExported": "Đã xuất {fileName}",
+  "@settingsSplitExported": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitExportFailed": "Không xuất được luật tách",
+  "settingsSplitImportArtistTitle": "Nhập luật tách nghệ sĩ",
+  "settingsSplitImportGenreTitle": "Nhập luật tách thể loại",
+  "settingsSplitImportFile": "Tệp: {fileName}",
+  "@settingsSplitImportFile": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitImportMerge": "Gộp",
+  "settingsSplitImportMergeDesc": "Thêm mục mới vào danh sách hiện tại, không xoá mục đang có",
+  "settingsSplitImportReplace": "Thay thế toàn bộ",
+  "settingsSplitImportReplaceDesc": "Xoá danh sách hiện tại rồi thay bằng tệp nhập",
+  "settingsSplitImportPreviewMerge": "+{added} mới · {existing} đã có · {dropped} bị bỏ",
+  "@settingsSplitImportPreviewMerge": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "existing": {
+        "type": "int"
+      },
+      "dropped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitImportPreviewReplace": "Thay bằng {total} mục · {dropped} bị bỏ",
+  "@settingsSplitImportPreviewReplace": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "dropped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitImportLimitsNote": "Mục rỗng, quá dài hoặc vượt giới hạn (64 / 1.000) được bỏ qua.",
+  "settingsSplitImportSingleCharWarning": "Cảnh báo: dấu tách một ký tự ({chars}) có thể tách giữa từ.",
+  "@settingsSplitImportSingleCharWarning": {
+    "placeholders": {
+      "chars": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSplitImportApply": "Áp dụng",
+  "settingsSplitImported": "Đã nhập luật tách · thư viện cập nhật ở nền",
+  "settingsSplitImportTooLarge": "Tệp quá lớn (tối đa 1 MB)",
+  "settingsSplitImportInvalid": "Không phải tệp luật tách hợp lệ của Hilody",
+  "settingsSplitImportEmptySection": "Tệp không có luật nào cho trang này",
+  "settingsSplitImportFailed": "Không đọc được tệp đã chọn",
+  "settingsSplitRestoredDeleted": "Đã khôi phục {count} mục mặc định bị xoá",
+  "@settingsSplitRestoredDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSplitNoDeletedDefaults": "Không có mục mặc định nào bị xoá",
+  "settingsSplitClearArtistTitle": "Xoá hết luật tách nghệ sĩ?",
+  "settingsSplitClearArtistBody": "Toàn bộ dấu tách và danh sách Không tách sẽ bị xoá. Khi không có dấu tách, tên nghệ sĩ sẽ giữ nguyên như trong tag.\n\nCó thể bấm Hoàn tác ngay sau đó; thư viện chỉ quét lại sau khi thanh thông báo đóng.",
+  "settingsSplitClearGenreTitle": "Xoá hết luật tách thể loại?",
+  "settingsSplitClearGenreBody": "Toàn bộ dấu tách và danh sách Không tách sẽ bị xoá. Khi không có dấu tách, thể loại sẽ giữ nguyên như trong tag.\n\nCó thể bấm Hoàn tác ngay sau đó; thư viện chỉ quét lại sau khi thanh thông báo đóng.",
+  "settingsSplitClearConfirm": "Xoá hết",
+  "settingsSplitCleared": "Đã xoá hết luật tách",
+  "settingsSplitUndo": "Hoàn tác",
+  "settingsAlbumGroupingValueArtist": "Nghệ sĩ album",
+  "settingsAlbumGroupingValueYear": "Năm",
+  "settingsAlbumGroupingValueArtistYear": "Nghệ sĩ album · Năm",
+  "settingsAlbumGroupingValueTitleOnly": "Chỉ tên album",
+  "settingsAlbumGroupingIntro": "Bài cùng tên album là một album. Bật thêm điều kiện bên dưới để tách các bản phát hành cùng tên.",
+  "settingsAlbumGroupingSection": "Điều kiện tách",
+  "settingsAlbumGroupingSectionHint": "Mã nhận diện MusicBrainz trong tag luôn được dùng tự động nếu có. Đổi cài đặt áp dụng ngay ở nền — không cần đọc lại tag từ tệp.",
+  "settingsAlbumGroupingByArtist": "Tách theo nghệ sĩ album",
+  "settingsAlbumGroupingByArtistDesc": "Tách album cùng tên nhưng khác nghệ sĩ album. Album thiếu nghệ sĩ album mà có nhiều ca sĩ cùng thư mục vẫn gom thành Nhiều nghệ sĩ.",
+  "settingsAlbumGroupingByYear": "Tách theo năm",
+  "settingsAlbumGroupingByYearDesc": "Tách album cùng tên phát hành vào các năm khác nhau (vd. bản gốc và bản tái bản).",
+  "settingsAlbumGroupingRegroup": "Cập nhật lại nhóm album",
+  "settingsAlbumGroupingRegroupDesc": "Gom lại album từ dữ liệu đã có, không đọc lại tag",
+  "settingsAlbumGroupingUpdated": "Đã đổi cách nhóm album · thư viện cập nhật ở nền",
+  "settingsAlbumGroupingRegrouping": "Đang cập nhật lại nhóm album ở nền (không đọc lại tag)"
 }

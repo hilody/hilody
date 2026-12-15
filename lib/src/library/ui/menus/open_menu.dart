@@ -118,6 +118,17 @@ Future<void> openArtistMenu(
   viaKeyboard: viaKeyboard,
 );
 
+Future<void> openComposerMenu(
+  BuildContext context,
+  ArtistKey key, {
+  MenuOrigin origin = const MenuOrigin.list(),
+  bool viaKeyboard = false,
+}) => presentMenu(
+  context,
+  (container, env) => composerMenuSpec(container, env, key, origin),
+  viaKeyboard: viaKeyboard,
+);
+
 /// [genreKey] is the `track_genres.genre_key`, [name] the genre as written.
 Future<void> openGenreMenu(
   BuildContext context, {

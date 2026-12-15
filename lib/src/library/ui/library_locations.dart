@@ -25,6 +25,8 @@ abstract final class LibraryLocations {
 
   static String artist(ArtistKey key) => '$root/artists/${key.encode()}';
 
+  static String composer(ArtistKey key) => '$root/composers/${key.encode()}';
+
   static String genre(String genreKey) => '$root/genres/${encodeKey(genreKey)}';
 
   /// A null [languageKey] is the "unknown" group.

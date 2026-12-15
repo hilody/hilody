@@ -12,10 +12,12 @@ import 'package:kanaru/src/library/state/browse/collection_providers.dart';
 import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
 import 'package:kanaru/src/library/state/browse/track_window.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/data/track_info_rows.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';
+import '../../support/memory_settings_store.dart';
 import 'support/library_fixture.dart';
 import 'support/query_counter.dart';
 import 'support/wait.dart';
@@ -37,6 +39,7 @@ void main() {
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         browseRefreshIntervalProvider.overrideWithValue(_tick),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       ],
     );
     addTearDown(c.dispose);

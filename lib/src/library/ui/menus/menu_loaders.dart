@@ -165,7 +165,7 @@ Future<MenuSpec> albumMenuSpec(
     AlbumMenuData(
       album: album,
       key: key,
-      ownerKey: await albumOwnerKey(db, key),
+      owners: await albumOwners(db, key),
       // Play takes the songs in the sort the album page shows.
       ids: await songIds(
         db,
@@ -198,18 +198,18 @@ Future<MenuSpec> artistMenuSpec(
   var artist = found;
   if (artist == null) {
     // Only an album artist: no track of its own, the albums name it.
-    if (albums.own.isEmpty && albums.appears.isEmpty) {
+    if (albums.isEmpty) {
       throw ItemGoneException('artist $encoded');
     }
-    final named =
-        await albumArtistName(db, key) ?? albums.own.firstOrNull?.artist;
+    final allOwn = albums.allOwn;
+    final named = await albumArtistName(db, key) ?? allOwn.firstOrNull?.artist;
     artist = ArtistSummary(
       key: encoded,
       name: named != null && named.isNotEmpty ? named : key.key,
       trackCount: 0,
-      albumCount: albums.own.length,
+      albumCount: allOwn.length,
       durationMs: 0,
-      coverKey: albums.own.map((a) => a.coverKey).nonNulls.firstOrNull,
+      coverKey: allOwn.map((a) => a.coverKey).nonNulls.firstOrNull,
     );
   }
   // An artist with no song of its own plays what its albums hold.
@@ -231,6 +231,42 @@ Future<MenuSpec> artistMenuSpec(
         '',
       ),
       folders: await foldersOf(db, scope),
+    ),
+    origin,
+    env,
+  );
+}
+
+Future<MenuSpec> composerMenuSpec(
+  ProviderContainer container,
+  MenuEnv env,
+  ArtistKey key,
+  MenuOrigin origin,
+) async {
+  final db = container.read(appDatabaseProvider);
+  final encoded = key.encode();
+  final scope = SongScope.composer(key);
+  final composer = (await artistSummaries(
+    db,
+    scope: scope,
+    role: ArtistRole.composer,
+  )).where((a) => a.key == encoded).firstOrNull;
+  if (composer == null) throw ItemGoneException('composer $encoded');
+  return buildComposerMenu(
+    ComposerMenuData(
+      composer: composer,
+      key: key,
+      ids: await songIds(
+        db,
+        scope,
+        container.read(
+          detailSortProvider((
+            list: BrowseList.detailSongs,
+            item: 'composer:$encoded',
+          )),
+        ),
+        '',
+      ),
     ),
     origin,
     env,

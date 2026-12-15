@@ -22,18 +22,24 @@ import '../menus/open_menu.dart';
 
 final _log = Logger('library.artist_tile');
 
-void _open(BuildContext context, ArtistSummary artist) {
+void _open(BuildContext context, ArtistSummary artist, ArtistRole role) {
   final key = ArtistKey.decode(artist.key);
   if (key == null) {
     _log.warning('undecodable artist key: ${artist.key}');
     return;
   }
-  openLibraryPage(context, LibraryLocations.artist(key));
+  openLibraryPage(
+    context,
+    role == ArtistRole.composer
+        ? LibraryLocations.composer(key)
+        : LibraryLocations.artist(key),
+  );
 }
 
 void _menu(
   BuildContext context,
   ArtistSummary artist,
+  ArtistRole role,
   MenuOrigin origin, {
   bool viaKeyboard = false,
 }) {
@@ -42,20 +48,27 @@ void _menu(
     _log.warning('undecodable artist key: ${artist.key}');
     return;
   }
-  openArtistMenu(context, key, origin: origin, viaKeyboard: viaKeyboard);
+  if (role == ArtistRole.composer) {
+    openComposerMenu(context, key, origin: origin, viaKeyboard: viaKeyboard);
+  } else {
+    openArtistMenu(context, key, origin: origin, viaKeyboard: viaKeyboard);
+  }
 }
 
-/// Artist row: round photo, name / `N albums` / `M songs • length`, ▶ plays
-/// every song of the artist. The photo is the cover of the artist's newest
-/// album that has one (the summary carries it), else a letter placeholder.
+/// Artist (or composer) row: round photo, name / `N albums` (or `Composer`) /
+/// `M songs • length`, ▶ plays every song. The photo is the cover of the
+/// artist's newest album that has one (the summary carries it), else a letter
+/// placeholder.
 class ArtistTile extends ConsumerWidget {
   const ArtistTile({
     super.key,
     required this.artist,
+    this.role = ArtistRole.artist,
     this.origin = const MenuOrigin.list(),
   });
 
   final ArtistSummary artist;
+  final ArtistRole role;
 
   /// The page the tile is on, so its menu never links back to it.
   final MenuOrigin origin;
@@ -64,10 +77,13 @@ class ArtistTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return KContextRegion(
-      onOpen: (at) => _menu(context, artist, origin, viaKeyboard: at == null),
+      onOpen: (at) =>
+          _menu(context, artist, role, origin, viaKeyboard: at == null),
       child: KMediaCard(
         title: artist.name,
-        line2: l10n.libraryAlbumCount(artist.albumCount),
+        line2: role == ArtistRole.composer
+            ? l10n.libraryInfoComposer
+            : l10n.libraryAlbumCount(artist.albumCount),
         line3:
             '${l10n.librarySongCount(artist.trackCount)} • '
             '${formatTotalDuration(l10n, artist.durationMs)}',
@@ -82,9 +98,9 @@ class ArtistTile extends ConsumerWidget {
         actionLabel: l10n.libraryPlayArtist,
         trailing: LibraryMoreButton(
           onPressed: ({required viaKeyboard}) =>
-              _menu(context, artist, origin, viaKeyboard: viaKeyboard),
+              _menu(context, artist, role, origin, viaKeyboard: viaKeyboard),
         ),
-        onTap: () => _open(context, artist),
+        onTap: () => _open(context, artist, role),
       ),
     );
   }
@@ -95,29 +111,34 @@ class ArtistTile extends ConsumerWidget {
       _log.warning('undecodable artist key: ${artist.key}');
       return;
     }
+    final isComposer = role == ArtistRole.composer;
+    final scope = isComposer ? SongScope.composer(key) : SongScope.artist(key);
+    final item = isComposer ? 'composer:${artist.key}' : artist.key;
     await playScope(
       ref,
       context,
-      SongScope.artist(key),
+      scope,
       BrowseList.detailSongs,
       PlayContext(PlayContextKind.artist, ref: artist.key, label: artist.name),
-      // The order the artist page shows.
+      // The order the detail page shows.
       sort: ref.read(
-        detailSortProvider((list: BrowseList.detailSongs, item: artist.key)),
+        detailSortProvider((list: BrowseList.detailSongs, item: item)),
       ),
     );
   }
 }
 
-/// Artist tile of the grid: round photo, name, `N songs`.
+/// Artist (or composer) tile of the grid: round photo, name, `N songs`.
 class ArtistCard extends StatelessWidget {
   const ArtistCard({
     super.key,
     required this.artist,
+    this.role = ArtistRole.artist,
     this.origin = const MenuOrigin.list(),
   });
 
   final ArtistSummary artist;
+  final ArtistRole role;
 
   /// The page the card is on, so its menu never links back to it.
   final MenuOrigin origin;
@@ -125,15 +146,16 @@ class ArtistCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return KContextRegion(
-      onOpen: (at) => _menu(context, artist, origin, viaKeyboard: at == null),
+      onOpen: (at) =>
+          _menu(context, artist, role, origin, viaKeyboard: at == null),
       child: KGridCard(
         circle: true,
         title: artist.name,
         subtitle: AppLocalizations.of(context)
             .librarySongCount(artist.trackCount),
-        onTap: () => _open(context, artist),
+        onTap: () => _open(context, artist, role),
         menuLabel: AppLocalizations.of(context).libraryMenuMore,
-        onMenu: () => _menu(context, artist, origin, viaKeyboard: true),
+        onMenu: () => _menu(context, artist, role, origin, viaKeyboard: true),
         coverBuilder: (context, side) => ArtistCover(
           itemKey: artist.key,
           name: artist.name,

@@ -3588,6 +3588,108 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String libraryItemCount(int count);
 
+  /// No description provided for @libraryVariousArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Various Artists'**
+  String get libraryVariousArtists;
+
+  /// No description provided for @librarySinglesAndEps.
+  ///
+  /// In en, this message translates to:
+  /// **'Singles & EPs'**
+  String get librarySinglesAndEps;
+
+  /// No description provided for @librarySinglesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Singles & EPs · {name}'**
+  String librarySinglesOf(String name);
+
+  /// No description provided for @librarySingleEpCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 single or EP} other{{count} singles & EPs}}'**
+  String librarySingleEpCount(int count);
+
+  /// No description provided for @libraryReleaseSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Single'**
+  String get libraryReleaseSingle;
+
+  /// No description provided for @libraryReleaseEp.
+  ///
+  /// In en, this message translates to:
+  /// **'EP'**
+  String get libraryReleaseEp;
+
+  /// No description provided for @libraryArtistRoleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose artist role'**
+  String get libraryArtistRoleTooltip;
+
+  /// No description provided for @libraryArtistRoleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Role: {role}'**
+  String libraryArtistRoleLabel(String role);
+
+  /// No description provided for @libraryRoleArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get libraryRoleArtist;
+
+  /// No description provided for @libraryRoleAlbumArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artists'**
+  String get libraryRoleAlbumArtist;
+
+  /// No description provided for @libraryRoleComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Composers'**
+  String get libraryRoleComposer;
+
+  /// No description provided for @libraryAlbumArtistCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 album artist} other{{count} album artists}}'**
+  String libraryAlbumArtistCount(int count);
+
+  /// No description provided for @libraryComposerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 composer} other{{count} composers}}'**
+  String libraryComposerCount(int count);
+
+  /// No description provided for @libraryUnitAlbumArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'album artists'**
+  String get libraryUnitAlbumArtists;
+
+  /// No description provided for @libraryUnitComposers.
+  ///
+  /// In en, this message translates to:
+  /// **'composers'**
+  String get libraryUnitComposers;
+
+  /// No description provided for @libraryMenuGoComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to composer'**
+  String get libraryMenuGoComposer;
+
+  /// No description provided for @libraryInfoGoComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open composer page {name}'**
+  String libraryInfoGoComposer(String name);
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -6397,7 +6499,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLibraryAlbumGrouping.
   ///
   /// In en, this message translates to:
-  /// **'Group albums by'**
+  /// **'Album grouping'**
   String get settingsLibraryAlbumGrouping;
 
   /// No description provided for @settingsLibraryRemoved.
@@ -6505,7 +6607,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsArtistSplitExampleNote.
   ///
   /// In en, this message translates to:
-  /// **'The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.'**
+  /// **'Adding , or & splits every name that contains it — remember to add group names (e.g. “Earth, Wind & Fire”) to Keep whole.'**
   String get settingsArtistSplitExampleNote;
 
   /// No description provided for @settingsArtistSplitSeparators.
@@ -6541,7 +6643,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsArtistSplitKeepInput.
   ///
   /// In en, this message translates to:
-  /// **'Artist name, e.g. “Hồ Ngọc Hà / Noo”'**
+  /// **'Group name to keep whole, e.g. “Earth, Wind & Fire”'**
   String get settingsArtistSplitKeepInput;
 
   /// No description provided for @settingsArtistSplitAdd.
@@ -6951,6 +7053,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Finer control, and other apps\' volume stays as it is. The phone\'s volume buttons still change the system volume.'**
   String get settingsPlaybackOwnVolumeDesc;
+
+  /// No description provided for @settingsLibraryGenreSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split genres'**
+  String get settingsLibraryGenreSplit;
+
+  /// No description provided for @settingsGenreSplitIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'One song, several genres: Hilody splits them at these marks.'**
+  String get settingsGenreSplitIntro;
+
+  /// No description provided for @settingsGenreSplitExampleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding & splits every genre that contains it — remember to add compound names (e.g. “R&B/Soul”, “Drum & Bass”) to Keep whole.'**
+  String get settingsGenreSplitExampleNote;
+
+  /// No description provided for @settingsGenreSplitKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres that stay one tag even when they contain a separator.'**
+  String get settingsGenreSplitKeepHint;
+
+  /// No description provided for @settingsGenreSplitSeparatorInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a separator, e.g. “ · ”'**
+  String get settingsGenreSplitSeparatorInput;
+
+  /// No description provided for @settingsGenreSplitKeepInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre to keep whole, e.g. “R&B/Soul”'**
+  String get settingsGenreSplitKeepInput;
+
+  /// No description provided for @settingsGenreSplitNoSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'No separators: genres stay as they are.'**
+  String get settingsGenreSplitNoSeparators;
+
+  /// No description provided for @settingsGenreSplitResetTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{separators, plural, =1{1 separator} other{{separators} separators}}, {keep, plural, =1{1 kept genre} other{{keep} kept genres}}'**
+  String settingsGenreSplitResetTo(int separators, int keep);
+
+  /// No description provided for @settingsGenreSplitResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the default genre split rules?'**
+  String get settingsGenreSplitResetTitle;
+
+  /// No description provided for @settingsGenreSplitResetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The separators and kept genres go back to how they were at install. The library updates in the background.'**
+  String get settingsGenreSplitResetBody;
+
+  /// No description provided for @settingsGenreSplitAddedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{value}” · add compound genres that contain it to Keep whole'**
+  String settingsGenreSplitAddedGroup(String value);
+
+  /// No description provided for @settingsSplitShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more ({count} more)'**
+  String settingsSplitShowMore(int count);
+
+  /// No description provided for @settingsSplitShowLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get settingsSplitShowLess;
+
+  /// No description provided for @settingsSplitMenuTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get settingsSplitMenuTooltip;
+
+  /// No description provided for @settingsSplitMenuExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to file'**
+  String get settingsSplitMenuExport;
+
+  /// No description provided for @settingsSplitMenuExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Save list to a .json file'**
+  String get settingsSplitMenuExportDesc;
+
+  /// No description provided for @settingsSplitMenuImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from file'**
+  String get settingsSplitMenuImport;
+
+  /// No description provided for @settingsSplitMenuImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a .json file (Replace or Merge)'**
+  String get settingsSplitMenuImportDesc;
+
+  /// No description provided for @settingsSplitMenuRestoreDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore deleted defaults'**
+  String get settingsSplitMenuRestoreDeleted;
+
+  /// No description provided for @settingsSplitMenuRestoreDeletedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-add removed default entries, keeping yours'**
+  String get settingsSplitMenuRestoreDeletedDesc;
+
+  /// No description provided for @settingsSplitMenuClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get settingsSplitMenuClearAll;
+
+  /// No description provided for @settingsSplitMenuClearAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all separators and Keep whole entries'**
+  String get settingsSplitMenuClearAllDesc;
+
+  /// No description provided for @settingsSplitJsonFileTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON files'**
+  String get settingsSplitJsonFileTypes;
+
+  /// No description provided for @settingsSplitExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {fileName}'**
+  String settingsSplitExported(String fileName);
+
+  /// No description provided for @settingsSplitExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export split rules'**
+  String get settingsSplitExportFailed;
+
+  /// No description provided for @settingsSplitImportArtistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import artist split rules'**
+  String get settingsSplitImportArtistTitle;
+
+  /// No description provided for @settingsSplitImportGenreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import genre split rules'**
+  String get settingsSplitImportGenreTitle;
+
+  /// No description provided for @settingsSplitImportFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File: {fileName}'**
+  String settingsSplitImportFile(String fileName);
+
+  /// No description provided for @settingsSplitImportMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get settingsSplitImportMerge;
+
+  /// No description provided for @settingsSplitImportMergeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new entries to the current list without removing existing ones'**
+  String get settingsSplitImportMergeDesc;
+
+  /// No description provided for @settingsSplitImportReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace all'**
+  String get settingsSplitImportReplace;
+
+  /// No description provided for @settingsSplitImportReplaceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the current list and replace it with the imported file'**
+  String get settingsSplitImportReplaceDesc;
+
+  /// No description provided for @settingsSplitImportPreviewMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'+{added} new · {existing} existing · {dropped} skipped'**
+  String settingsSplitImportPreviewMerge(int added, int existing, int dropped);
+
+  /// No description provided for @settingsSplitImportPreviewReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{Replace with 1 entry} other{Replace with {total} entries}} · {dropped} skipped'**
+  String settingsSplitImportPreviewReplace(int total, int dropped);
+
+  /// No description provided for @settingsSplitImportLimitsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty, too-long, or over-limit (64 / 1,000) entries are skipped.'**
+  String get settingsSplitImportLimitsNote;
+
+  /// No description provided for @settingsSplitImportSingleCharWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: single-character separator ({chars}) may split inside ordinary words.'**
+  String settingsSplitImportSingleCharWarning(String chars);
+
+  /// No description provided for @settingsSplitImportApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get settingsSplitImportApply;
+
+  /// No description provided for @settingsSplitImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported split rules · library updating in the background'**
+  String get settingsSplitImported;
+
+  /// No description provided for @settingsSplitImportTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File is too large (maximum 1 MB)'**
+  String get settingsSplitImportTooLarge;
+
+  /// No description provided for @settingsSplitImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a valid Hilody split-rules file'**
+  String get settingsSplitImportInvalid;
+
+  /// No description provided for @settingsSplitImportEmptySection.
+  ///
+  /// In en, this message translates to:
+  /// **'File has no rules for this page'**
+  String get settingsSplitImportEmptySection;
+
+  /// No description provided for @settingsSplitImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the selected file'**
+  String get settingsSplitImportFailed;
+
+  /// No description provided for @settingsSplitRestoredDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Restored 1 deleted default} other{Restored {count} deleted defaults}}'**
+  String settingsSplitRestoredDeleted(int count);
+
+  /// No description provided for @settingsSplitNoDeletedDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'No default entries were deleted'**
+  String get settingsSplitNoDeletedDefaults;
+
+  /// No description provided for @settingsSplitClearArtistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all artist split rules?'**
+  String get settingsSplitClearArtistTitle;
+
+  /// No description provided for @settingsSplitClearArtistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All separators and Keep whole entries will be removed. Without separators, artist names stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.'**
+  String get settingsSplitClearArtistBody;
+
+  /// No description provided for @settingsSplitClearGenreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all genre split rules?'**
+  String get settingsSplitClearGenreTitle;
+
+  /// No description provided for @settingsSplitClearGenreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All separators and Keep whole entries will be removed. Without separators, genres stay exactly as written in tags.\n\nYou can tap Undo right after; the library only rescans after the banner closes.'**
+  String get settingsSplitClearGenreBody;
+
+  /// No description provided for @settingsSplitClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get settingsSplitClearConfirm;
+
+  /// No description provided for @settingsSplitCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared all split rules'**
+  String get settingsSplitCleared;
+
+  /// No description provided for @settingsSplitUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get settingsSplitUndo;
+
+  /// No description provided for @settingsAlbumGroupingValueArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artist'**
+  String get settingsAlbumGroupingValueArtist;
+
+  /// No description provided for @settingsAlbumGroupingValueYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get settingsAlbumGroupingValueYear;
+
+  /// No description provided for @settingsAlbumGroupingValueArtistYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artist · Year'**
+  String get settingsAlbumGroupingValueArtistYear;
+
+  /// No description provided for @settingsAlbumGroupingValueTitleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Album title only'**
+  String get settingsAlbumGroupingValueTitleOnly;
+
+  /// No description provided for @settingsAlbumGroupingIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs with the same album title form one album. Turn on extra rules below to separate releases that share a title.'**
+  String get settingsAlbumGroupingIntro;
+
+  /// No description provided for @settingsAlbumGroupingSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by'**
+  String get settingsAlbumGroupingSection;
+
+  /// No description provided for @settingsAlbumGroupingSectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'MusicBrainz release IDs in tags are always used automatically when present. Changes apply in the background without re-reading tags from files.'**
+  String get settingsAlbumGroupingSectionHint;
+
+  /// No description provided for @settingsAlbumGroupingByArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by album artist'**
+  String get settingsAlbumGroupingByArtist;
+
+  /// No description provided for @settingsAlbumGroupingByArtistDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate albums with the same title and different album artists. Albums missing album artist with multiple artists in one folder still group as Various Artists.'**
+  String get settingsAlbumGroupingByArtistDesc;
+
+  /// No description provided for @settingsAlbumGroupingByYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by year'**
+  String get settingsAlbumGroupingByYear;
+
+  /// No description provided for @settingsAlbumGroupingByYearDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate albums with the same title released in different years (e.g. original and reissue).'**
+  String get settingsAlbumGroupingByYearDesc;
+
+  /// No description provided for @settingsAlbumGroupingRegroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Regroup albums'**
+  String get settingsAlbumGroupingRegroup;
+
+  /// No description provided for @settingsAlbumGroupingRegroupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild album groups from stored data without re-reading tags'**
+  String get settingsAlbumGroupingRegroupDesc;
+
+  /// No description provided for @settingsAlbumGroupingUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Album grouping updated · library updating in the background'**
+  String get settingsAlbumGroupingUpdated;
+
+  /// No description provided for @settingsAlbumGroupingRegrouping.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating album grouping in the background (without re-reading tags)'**
+  String get settingsAlbumGroupingRegrouping;
 
   /// No description provided for @sleepTimerHint.
   ///

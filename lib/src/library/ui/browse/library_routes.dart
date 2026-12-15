@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KDetailPage;
 
+import '../../domain/browse/browse_items.dart' show ArtistRole;
 import '../../domain/library_tabs.dart';
 import '../../state/library_tabs_providers.dart';
 import '../collections/albums_page.dart';
@@ -70,17 +71,27 @@ List<GoRoute> _detailRoutes() => [
       child: ArtistPage(artistId: state.pathParameters['artist']!),
     ),
   ),
-  for (final appears in [false, true])
+  for (final section in ArtistAlbumsSection.values)
     GoRoute(
-      path: 'artists/:artist/${appears ? 'appears' : 'albums'}',
+      path: 'artists/:artist/${section.name}',
       pageBuilder: (context, state) => KDetailPage(
         key: state.pageKey,
         child: ArtistAlbumsPage(
           artistId: state.pathParameters['artist']!,
-          appears: appears,
+          section: section,
         ),
       ),
     ),
+  GoRoute(
+    path: 'composers/:composer',
+    pageBuilder: (context, state) => KDetailPage(
+      key: state.pageKey,
+      child: ArtistPage(
+        artistId: state.pathParameters['composer']!,
+        role: ArtistRole.composer,
+      ),
+    ),
+  ),
   for (final kind in GroupKind.values) ...[
     GoRoute(
       path: '${kind.name == 'genre' ? 'genres' : 'languages'}/:${kind.name}',

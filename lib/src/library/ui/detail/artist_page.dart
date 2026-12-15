@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/play_context.dart';
+import '../../domain/browse/browse_items.dart' show ArtistRole;
 import '../../domain/browse/detail_data.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -24,16 +25,24 @@ import 'detail_tint.dart';
 import 'detail_songs.dart';
 import 'see_all_page.dart';
 
-/// Artist page: round photo, name, `N albums`, songs and length with the
-/// buttons (a left column on a wide page), then the shelves of own albums and
-/// of albums the artist appears on, then every song of the artist. A section
-/// with nothing in it is left out; an artist that is only an album artist has
-/// no songs section.
+/// Artist (or composer) page: round photo, name, `N albums` (or `Composer`),
+/// songs and length with the buttons (a left column on a wide page), then for
+/// artists the three shelves (Albums, Singles & EPs, Appears on), then every
+/// song of the artist/composer. An empty shelf is hidden; an artist that is
+/// only an album artist has no songs section.
 class ArtistPage extends ConsumerWidget {
-  const ArtistPage({super.key, required this.artistId});
+  const ArtistPage({
+    super.key,
+    required this.artistId,
+    this.role = ArtistRole.artist,
+  });
 
   /// The encoded `ArtistKey` of the location.
   final String artistId;
+
+  /// `ArtistRole.composer` opens the composer page (no album shelves, songs
+  /// from `SongScope.composer`); other roles open the standard artist page.
+  final ArtistRole role;
 
   static final String _fallback = LibraryLocations.list(LibraryTab.artists);
 
@@ -41,25 +50,31 @@ class ArtistPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final key = ArtistKey.decode(artistId);
     if (key == null) return DetailNotFound(fallback: _fallback);
-    final name = ref.watch(artistNameProvider(key));
+    final isComposer = role == ArtistRole.composer;
+    final name = isComposer
+        ? ref.watch(composerNameProvider(key))
+        : ref.watch(artistNameProvider(key));
     final title = name.value;
     if (title == null) {
       return name.hasValue
           ? DetailNotFound(fallback: _fallback)
           : DetailPending(fallback: _fallback, failed: name.hasError);
     }
-    final detail = ref.watch(artistDetailProvider(key)).value;
-    final albums =
-        ref.watch(artistAlbumsProvider(key)).value ??
-        const ArtistAlbums(own: [], appears: []);
+    final detail = isComposer
+        ? ref.watch(composerDetailProvider(key)).value
+        : ref.watch(artistDetailProvider(key)).value;
+    final albums = isComposer
+        ? const ArtistAlbums(own: [], singles: [], appears: [])
+        : ref.watch(artistAlbumsProvider(key)).value ??
+              const ArtistAlbums(own: [], singles: [], appears: []);
     final photo =
         detail?.coverKey ??
-        albums.own.map((a) => a.coverKey).whereType<String>().firstOrNull;
+        albums.allOwn.map((a) => a.coverKey).whereType<String>().firstOrNull;
     final tint = watchDetailTint(ref, (
       kind: CustomCoverKind.artist,
       itemKey: artistId,
     ), photo);
-    final scope = SongScope.artist(key);
+    final scope = isComposer ? SongScope.composer(key) : SongScope.artist(key);
     final playContext = PlayContext(
       PlayContextKind.artist,
       ref: artistId,
@@ -68,7 +83,9 @@ class ArtistPage extends ConsumerWidget {
     final hasSongs = detail != null && detail.trackCount > 0;
     // An artist that is only an album artist has no songs part; Play still
     // plays what its albums hold.
-    final playScope = hasSongs ? scope : SongScope.albumArtist(key);
+    final playScope = isComposer || hasSongs
+        ? scope
+        : SongScope.albumArtist(key);
 
     final totals = ref.watch(groupTotalsProvider(playScope)).value;
 
@@ -85,23 +102,32 @@ class ArtistPage extends ConsumerWidget {
             dimension: side,
           ),
           title: title,
-          line2: _albumCountLine(l10n, albums),
+          line2: isComposer
+              ? KDetailLine(text: l10n.libraryInfoComposer)
+              : _albumCountLine(l10n, albums),
           line3: _songsLine(l10n, totals),
           actions: DetailActions(
             scope: playScope,
             list: BrowseList.detailSongs,
-            item: artistId,
+            item: isComposer ? 'composer:$artistId' : artistId,
             playContext: playContext,
-            onMenu: (c, {required viaKeyboard}) => openArtistMenu(
-              c,
-              key,
-              origin: const MenuOrigin.own(),
-              viaKeyboard: viaKeyboard,
-            ),
+            onMenu: (c, {required viaKeyboard}) => isComposer
+                ? openComposerMenu(
+                    c,
+                    key,
+                    origin: const MenuOrigin.own(),
+                    viaKeyboard: viaKeyboard,
+                  )
+                : openArtistMenu(
+                    c,
+                    key,
+                    origin: const MenuOrigin.own(),
+                    viaKeyboard: viaKeyboard,
+                  ),
           ),
         ),
         slivers: [
-          if (albums.own.isNotEmpty)
+          if (!isComposer && albums.own.isNotEmpty)
             SliverToBoxAdapter(
               child: AlbumShelf(
                 title: l10n.libraryTabAlbums,
@@ -112,7 +138,21 @@ class ArtistPage extends ConsumerWidget {
                     openLibraryPage(context, SeeAllLocations.artistAlbums(key)),
               ),
             ),
-          if (albums.appears.isNotEmpty)
+          if (!isComposer && albums.singles.isNotEmpty)
+            SliverToBoxAdapter(
+              child: AlbumShelf(
+                title: l10n.librarySinglesAndEps,
+                kind: ShelfBlockKind.singles,
+                albums: albums.singles,
+                showReleaseType: true,
+                origin: MenuOrigin.artist(key),
+                onSeeAll: () => openLibraryPage(
+                  context,
+                  SeeAllLocations.artistSingles(key),
+                ),
+              ),
+            ),
+          if (!isComposer && albums.appears.isNotEmpty)
             SliverToBoxAdapter(
               child: AlbumShelf(
                 title: l10n.libraryAppearsIn,
@@ -137,7 +177,7 @@ class ArtistPage extends ConsumerWidget {
       tint: tint,
       child: DetailSongsHost(
         list: BrowseList.detailSongs,
-        item: artistId,
+        item: isComposer ? 'composer:$artistId' : artistId,
         scope: scope,
         playContext: playContext,
         hasSongs: hasSongs,
@@ -147,10 +187,16 @@ class ArtistPage extends ConsumerWidget {
     );
   }
 
-  /// Own albums, else the albums the artist appears on; null with neither.
+  /// Own albums & singles/EPs, else the albums the artist appears on; null with
+  /// neither.
   KDetailLine? _albumCountLine(AppLocalizations l10n, ArtistAlbums albums) {
-    if (albums.own.isNotEmpty) {
-      return KDetailLine(text: l10n.libraryAlbumCount(albums.own.length));
+    final ownParts = [
+      if (albums.own.isNotEmpty) l10n.libraryAlbumCount(albums.own.length),
+      if (albums.singles.isNotEmpty)
+        l10n.librarySingleEpCount(albums.singles.length),
+    ];
+    if (ownParts.isNotEmpty) {
+      return KDetailLine(text: ownParts.join(' · '));
     }
     if (albums.appears.isNotEmpty) {
       return KDetailLine(

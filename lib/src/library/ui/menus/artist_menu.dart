@@ -57,7 +57,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     ].join(' · '),
   );
   final ownTargets = [
-    for (final a in data.albums.own)
+    for (final a in data.albums.allOwn)
       if (AlbumKey.decode(a.key) != null) target(a),
   ];
   final appearsTargets = [
@@ -177,4 +177,73 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
 String _albumLocation(AlbumSummary a) {
   final key = AlbumKey.decode(a.key);
   return key == null ? '' : LibraryLocations.album(key);
+}
+
+/// Everything the menu of one composer shows, loaded before it opens.
+class ComposerMenuData {
+  const ComposerMenuData({
+    required this.composer,
+    required this.key,
+    required this.ids,
+  });
+
+  final ArtistSummary composer;
+  final ArtistKey key;
+  final List<TrackId> ids;
+}
+
+/// Menu of a composer: round photo, "Composer" subtitle, songs, Play/Shuffle,
+/// playlist, favorite all, and queue footer.
+MenuSpec buildComposerMenu(
+  ComposerMenuData data,
+  MenuOrigin origin,
+  MenuEnv env,
+) {
+  final l10n = env.l10n;
+  final composer = data.composer;
+  final own = origin is OwnOrigin;
+  final context = PlayContext(
+    PlayContextKind.artist,
+    ref: composer.key,
+    label: composer.name,
+  );
+  return MenuSpec(
+    header: MenuHeader(
+      image: MenuImage.artist,
+      title: composer.name,
+      subtitle: [
+        l10n.libraryInfoComposer,
+        l10n.librarySongCount(composer.trackCount),
+        formatTotalDuration(l10n, composer.durationMs),
+      ].join(' · '),
+      itemKey: composer.key,
+      art: TrackArt.local(coverKey: composer.coverKey, seed: composer.name),
+    ),
+    groups: [
+      if (!own)
+        [
+          MenuItemSpec(
+            MenuItemId.goArtist,
+            icon: KIcons.artists,
+            title: l10n.libraryMenuGoComposer,
+            subtitle: composer.name,
+            action: MenuAction.go(LibraryLocations.composer(data.key)),
+          ),
+        ],
+      [
+        ...playRows(l10n, data.ids, context, own: own),
+        addToPlaylistRow(
+          l10n,
+          data.ids,
+          l10n.playlistPickerFrom(composer.name),
+        ),
+        favoriteAllRow(
+          l10n,
+          enabled: data.ids.isNotEmpty,
+          add: (c, _) => addTracksToFavorites(c, data.ids),
+        ),
+      ],
+    ],
+    queueIds: data.ids,
+  );
 }

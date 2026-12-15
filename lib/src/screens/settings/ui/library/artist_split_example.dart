@@ -3,26 +3,34 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/scan/artist_split.dart';
-import '../../../../library/domain/scan/read_rules.dart';
 
-/// The line the example splits (artist names, so not translated).
-const String artistSplitExample = 'Đen feat. Chi Pu / MIN';
+/// The line the artist example splits (artist names, so not translated).
+const String artistSplitExample =
+    'Daft Punk feat. Pharrell Williams / Nile Rodgers';
 
-/// Card "Example": [artistSplitExample] split by the rules as they are now,
-/// then a note on why the defaults leave `,` and `&` out.
-class ArtistSplitExampleCard extends StatelessWidget {
-  const ArtistSplitExampleCard({super.key, required this.rules});
+/// The line the genre example splits (genre names, so not translated).
+const String genreSplitExample = 'Indie Rock; Synth-Pop / R&B/Soul, Electronic';
 
-  final LibraryReadRules rules;
+/// Card "Example": [example] split by [rules] as they are now, plus a [note]
+/// explaining how adding `,` or `&` interacts with Keep whole.
+class SplitExampleCard extends StatelessWidget {
+  const SplitExampleCard({
+    super.key,
+    required this.example,
+    required this.rules,
+    required this.note,
+  });
+
+  final String example;
+  final ArtistSplitRules rules;
+  final String note;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final names = splitArtists(const [
-      artistSplitExample,
-    ], rules: rules.artistSplit);
+    final names = splitArtists([example], rules: rules);
     return Material(
       color: scheme.surfaceContainerLow,
       shape: KShape.of(KRadius.lg),
@@ -42,9 +50,7 @@ class ArtistSplitExampleCard extends StatelessWidget {
               TextSpan(
                 style: textTheme.bodyLarge,
                 children: [
-                  for (final part in rules.artistSplit.segments(
-                    artistSplitExample,
-                  ))
+                  for (final part in rules.segments(example))
                     if (part.separator)
                       WidgetSpan(
                         alignment: PlaceholderAlignment.baseline,
@@ -73,7 +79,7 @@ class ArtistSplitExampleCard extends StatelessWidget {
             const KGap(KSpace.x3),
             Text.rich(
               _noteWithCode(
-                l10n.settingsArtistSplitExampleNote,
+                note,
                 textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 scheme,
               ),
@@ -137,7 +143,7 @@ class _SeparatorMark extends StatelessWidget {
   }
 }
 
-/// One resulting artist name: a small static pill (not a choice).
+/// One resulting name: a small static pill (not a choice).
 class _NamePill extends StatelessWidget {
   const _NamePill(this.name);
 

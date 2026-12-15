@@ -95,6 +95,38 @@ final artistDetailProvider = StreamProvider.family<ArtistSummary?, ArtistKey>((
   );
 }, isAutoDispose: true);
 
+/// Summary of one composer from the tracks they composed; null when no
+/// visible track names them as composer.
+final composerDetailProvider = StreamProvider.family<ArtistSummary?, ArtistKey>(
+  (ref, key) {
+    final db = ref.watch(appDatabaseProvider);
+    return throttledQuery(
+      db,
+      {db.tracks, db.trackComposers, db.trackAlbumArtists},
+      () async {
+        final found = await artistSummaries(
+          db,
+          scope: SongScope.composer(key),
+          role: ArtistRole.composer,
+        );
+        final encoded = key.encode();
+        for (final a in found) {
+          if (a.key == encoded) return a;
+        }
+        return null;
+      },
+      interval: ref.watch(browseRefreshIntervalProvider),
+    );
+  },
+  isAutoDispose: true,
+);
+
+/// Name of a composer page; data null = no visible track has that composer.
+final composerNameProvider = Provider.autoDispose
+    .family<AsyncValue<String?>, ArtistKey>((ref, key) {
+      return ref.watch(composerDetailProvider(key)).whenData((d) => d?.name);
+    });
+
 /// Name an owner row spells for an album artist key; null when it owns none.
 final albumArtistNameProvider = StreamProvider.autoDispose
     .family<String?, ArtistKey>((ref, key) {
@@ -107,15 +139,15 @@ final albumArtistNameProvider = StreamProvider.autoDispose
       );
     });
 
-/// First owner of an album (the artist its page and menu link to); null when
-/// the album has no owner row.
-final albumOwnerKeyProvider = StreamProvider.autoDispose
-    .family<String?, AlbumKey>((ref, key) {
+/// Owners of an album in tag position order (the artists its page and menu
+/// link to); empty for Various Artists albums or albums with no owner row.
+final albumOwnersProvider = StreamProvider.autoDispose
+    .family<List<ArtistRef>, AlbumKey>((ref, key) {
       final db = ref.watch(appDatabaseProvider);
       return throttledQuery(
         db,
         {db.tracks, db.trackAlbumArtists},
-        () => albumOwnerKey(db, key),
+        () => albumOwners(db, key),
         interval: ref.watch(browseRefreshIntervalProvider),
       );
     });
@@ -140,9 +172,9 @@ final artistNameProvider = Provider.autoDispose
       final named = detail.value?.name;
       if (named != null) return AsyncData(named);
       final any = albums.value!;
-      if (any.own.isEmpty && any.appears.isEmpty) return const AsyncData(null);
+      if (any.isEmpty) return const AsyncData(null);
       final display =
-          owner.value ?? (any.own.isEmpty ? null : any.own.first.artist);
+          owner.value ?? (any.allOwn.isEmpty ? null : any.allOwn.first.artist);
       return AsyncData(
         display != null && display.isNotEmpty ? display : key.key,
       );

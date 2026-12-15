@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/browse/list_prefs_providers.dart';
+import '../../../../library/state/scan/album_grouping_settings.dart';
 import '../../../../library/state/scan/read_rules_settings.dart';
 import '../../settings_routes.dart';
 import '../soon_row.dart';
@@ -15,22 +16,54 @@ import 'number_style_row.dart';
 class OrganiseBlock extends ConsumerWidget {
   const OrganiseBlock({super.key});
 
+  String _albumGroupingValue(
+    AppLocalizations l10n, {
+    required bool byArtist,
+    required bool byYear,
+  }) => switch ((byArtist, byYear)) {
+    (true, true) => l10n.settingsAlbumGroupingValueArtistYear,
+    (true, false) => l10n.settingsAlbumGroupingValueArtist,
+    (false, true) => l10n.settingsAlbumGroupingValueYear,
+    (false, false) => l10n.settingsAlbumGroupingValueTitleOnly,
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final compact = ref.watch(compactFoldersProvider);
-    final separators = ref.watch(artistSeparatorsProvider);
+    final artistSeparators = ref.watch(artistSeparatorsProvider);
+    final genreSeparators = ref.watch(genreSeparatorsProvider);
+    final byArtist = ref.watch(albumByAlbumArtistProvider);
+    final byYear = ref.watch(albumByYearProvider);
     return SetupSection(
       title: Text(l10n.settingsLibraryBlockOrganise),
       children: [
         SetupValueRow(
           icon: KIcons.artistsMany,
           title: Text(l10n.settingsLibraryArtistSplit),
-          value: Text(l10n.settingsLibrarySeparatorCount(separators.length)),
+          value: Text(
+            l10n.settingsLibrarySeparatorCount(artistSeparators.length),
+          ),
           onTap: () => context.push(SettingsPaths.artistSplit),
+        ),
+        SetupValueRow(
+          icon: KIcons.genres,
+          title: Text(l10n.settingsLibraryGenreSplit),
+          value: Text(
+            l10n.settingsLibrarySeparatorCount(genreSeparators.length),
+          ),
+          onTap: () => context.push(SettingsPaths.genreSplit),
         ),
         const LanguageSourceRow(),
         const NumberStyleRow(),
+        SetupValueRow(
+          icon: KIcons.albums,
+          title: Text(l10n.settingsLibraryAlbumGrouping),
+          value: Text(
+            _albumGroupingValue(l10n, byArtist: byArtist, byYear: byYear),
+          ),
+          onTap: () => context.push(SettingsPaths.albumGrouping),
+        ),
         KSwitchRow(
           leading: const Icon(KIcons.folders),
           title: Text(l10n.settingsLibraryMergeFolders),
@@ -38,10 +71,6 @@ class OrganiseBlock extends ConsumerWidget {
           switchLabel: l10n.settingsLibraryMergeFolders,
           value: compact,
           onChanged: (v) => ref.read(compactFoldersProvider.notifier).set(v),
-        ),
-        SoonRow(
-          icon: KIcons.albums,
-          title: Text(l10n.settingsLibraryAlbumGrouping),
         ),
       ],
     );

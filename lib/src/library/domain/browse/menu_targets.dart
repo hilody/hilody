@@ -84,22 +84,56 @@ class TrackLinks {
   final String? sourceName;
 }
 
-/// An artist's albums split by who owns them.
-class ArtistAlbums {
-  const ArtistAlbums({required this.own, required this.appears});
+/// A genre named on a track.
+class GenreRef {
+  const GenreRef(this.key, this.name);
 
-  /// Albums whose album artist is the artist, newest first.
+  final String key;
+  final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GenreRef && other.key == key && other.name == name;
+
+  @override
+  int get hashCode => Object.hash(key, name);
+}
+
+/// An artist's albums split by shelf: own albums, own singles/EPs, and albums
+/// the artist appears on (including Various Artists).
+class ArtistAlbums {
+  const ArtistAlbums({
+    required this.own,
+    this.singles = const [],
+    required this.appears,
+  });
+
+  /// Own albums (not `single` or `ep`), newest first.
   final List<AlbumSummary> own;
 
-  /// Albums of other album artists that hold a track by the artist.
+  /// Own singles and EPs (`single` / `ep` release type), newest first.
+  final List<AlbumSummary> singles;
+
+  /// Albums of other album artists (and Various Artists) holding a track by
+  /// the artist, newest first.
   final List<AlbumSummary> appears;
+
+  /// Every release the artist owns (albums first, then singles & EPs).
+  List<AlbumSummary> get allOwn => [...own, ...singles];
+
+  bool get isEmpty => own.isEmpty && singles.isEmpty && appears.isEmpty;
 
   @override
   bool operator ==(Object other) =>
       other is ArtistAlbums &&
       const ListEquality<AlbumSummary>().equals(other.own, own) &&
+      const ListEquality<AlbumSummary>().equals(other.singles, singles) &&
       const ListEquality<AlbumSummary>().equals(other.appears, appears);
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(own), Object.hashAll(appears));
+  int get hashCode => Object.hash(
+    Object.hashAll(own),
+    Object.hashAll(singles),
+    Object.hashAll(appears),
+  );
 }

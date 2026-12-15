@@ -2,45 +2,130 @@ import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
+import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/detail_data.dart';
 import '../../domain/browse/menu_targets.dart';
+import '../../domain/browse/release_kind.dart';
 import '../../domain/browse/song_scope.dart';
 import 'album_artist_queries.dart';
 import 'scope_sql.dart';
 
-/// Albums of [artist]: [ArtistAlbums.own] (the artist is the album artist,
-/// newest first) and [ArtistAlbums.appears] (another album artist's albums
-/// with a track by the artist, newest first).
+/// Albums of [artist], newest first, split into three shelves by [kindOf]:
+/// [ArtistAlbums.own] (own albums), [ArtistAlbums.singles] (own `single`/`ep`),
+/// and [ArtistAlbums.appears] (other album artists' albums and Various Artists).
 Future<ArtistAlbums> artistAlbums(AppDatabase db, ArtistKey artist) async {
-  final own = await albumSummaries(db, ownedBy: artist.key, newestFirst: true);
-  final appears = await albumSummaries(
+  final ownRaw = await albumSummaries(
+    db,
+    ownedBy: artist.key,
+    newestFirst: true,
+  );
+  final appearsRaw = await albumSummaries(
     db,
     featuring: artist.key,
     notOwnedBy: artist.key,
     newestFirst: true,
   );
-  return ArtistAlbums(own: own, appears: appears);
+  if (ownRaw.isEmpty) {
+    return ArtistAlbums(own: const [], singles: const [], appears: appearsRaw);
+  }
+  final releaseTypes = await _ownedReleaseTypes(db, artist.key);
+  final own = <AlbumSummary>[];
+  final singles = <AlbumSummary>[];
+  final extraAppears = <AlbumSummary>[];
+  for (final a in ownRaw) {
+    final rt = releaseTypes[a.key];
+    final withType = rt == null
+        ? a
+        : AlbumSummary(
+            key: a.key,
+            title: a.title,
+            artist: a.artist,
+            isVa: a.isVa,
+            year: a.year,
+            trackCount: a.trackCount,
+            durationMs: a.durationMs,
+            coverKey: a.coverKey,
+            addedAt: a.addedAt,
+            maxTrackNo: a.maxTrackNo,
+            releaseType: rt,
+          );
+    switch (kindOf(rt, isVa: a.isVa, isOwner: true)) {
+      case ReleaseKind.album:
+        own.add(withType);
+      case ReleaseKind.singleEp:
+        singles.add(withType);
+      case ReleaseKind.appearsOn:
+        extraAppears.add(withType);
+    }
+  }
+  final appears = extraAppears.isEmpty
+      ? appearsRaw
+      : [...extraAppears, ...appearsRaw];
+  return ArtistAlbums(own: own, singles: singles, appears: appears);
 }
 
-/// Key of the first owner of [album]: the owner row with the lowest position
-/// among the album's visible tracks, then the lowest track id. Null when the
-/// album has no owner row (no artist at all).
-Future<String?> albumOwnerKey(AppDatabase db, AlbumKey album) async {
-  final row = await db
+/// `MAX(release_type)` per album owned by [artistKey], keyed by encoded
+/// [AlbumKey]. Kept out of `albumSummariesQuery` so the main Albums tab does
+/// not touch `release_type`.
+Future<Map<String, String>> _ownedReleaseTypes(
+  AppDatabase db,
+  String artistKey,
+) async {
+  final where = visibleScopeWhere(const SongScope.all(), albumKeyList: true)
+    ..add('t.album_artist_key IS NOT NULL AND t.album_title_key IS NOT NULL')
+    ..add(ownedAlbumsClause(), [Variable.withString(artistKey)]);
+  final rows = await db
       .customSelect(
-        'SELECT aa.artist_key FROM track_album_artists aa '
+        'SELECT t.album_artist_key AS artist_key, '
+        't.album_title_key AS title_key, '
+        'MAX(t.release_type) AS release_type '
+        'FROM tracks t WHERE ${where.sql} '
+        'GROUP BY t.album_artist_key, t.album_title_key',
+        variables: where.vars,
+        readsFrom: {db.tracks, db.trackAlbumArtists},
+      )
+      .get();
+  final out = <String, String>{};
+  for (final r in rows) {
+    final rt = r.readNullable<String>('release_type');
+    if (rt == null || rt.isEmpty) continue;
+    final key = AlbumKey(
+      r.read<String>('artist_key'),
+      r.read<String>('title_key'),
+    ).encode();
+    out[key] = rt;
+  }
+  return out;
+}
+
+/// Distinct owners of [album] in tag position order (lowest `position`, then
+/// lowest `track_id`). Empty for Various Artists albums or albums without any
+/// owner row.
+Future<List<ArtistRef>> albumOwners(AppDatabase db, AlbumKey album) async {
+  if (album.isVa) return const [];
+  final rows = await db
+      .customSelect(
+        'SELECT aa.artist_key, MIN(aa.artist_name) AS artist_name '
+        'FROM track_album_artists aa '
         'JOIN tracks t ON t.id = aa.track_id '
         'WHERE t.album_artist_key = ? AND t.album_title_key = ? '
         "AND ${visibleTrackWhere('t')} "
-        'ORDER BY aa.position, t.id LIMIT 1',
+        'GROUP BY aa.artist_key '
+        'ORDER BY MIN(aa.position), MIN(t.id)',
         variables: [
           Variable.withString(album.artistKey),
           Variable.withString(album.titleKey),
         ],
         readsFrom: {db.tracks, db.trackAlbumArtists},
       )
-      .getSingleOrNull();
-  return row?.read<String>('artist_key');
+      .get();
+  return [
+    for (final r in rows)
+      ArtistRef(
+        ArtistKey(r.read<String>('artist_key')),
+        r.read<String>('artist_name'),
+      ),
+  ];
 }
 
 /// Name an owner row of a visible track spells for [artist] (stored
