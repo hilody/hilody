@@ -5,8 +5,8 @@ import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 
 /// The sort (or role) chip of `KListSortFilterBar`: no fill, only the label
-/// (`"Nghệ sĩ +2"` when several are chosen), optional [trailingIcon] (e.g. a
-/// dropdown chevron), [minHeight] tall, padding 12.
+/// (`"Nghệ sĩ +2"` when several are chosen), optional [leadingIcon] and
+/// [trailingIcon] (e.g. a dropdown chevron), [minHeight] tall, padding 12.
 class ListSortChip extends StatelessWidget {
   const ListSortChip({
     super.key,
@@ -17,6 +17,7 @@ class ListSortChip extends StatelessWidget {
     required this.maxWidth,
     required this.minHeight,
     required this.onTap,
+    this.leadingIcon,
     this.trailingIcon,
   });
 
@@ -27,6 +28,7 @@ class ListSortChip extends StatelessWidget {
   final double maxWidth;
   final double minHeight;
   final VoidCallback onTap;
+  final IconData? leadingIcon;
   final IconData? trailingIcon;
 
   @override
@@ -52,6 +54,14 @@ class ListSortChip extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (leadingIcon != null) ...[
+                      Icon(
+                        leadingIcon,
+                        size: KIconSize.xs,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: KSpace.x2),
+                    ],
                     Flexible(
                       child: Text(
                         label,
