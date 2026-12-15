@@ -51,8 +51,9 @@ String? subsonicFingerprint(Map<String, dynamic> song, {bool detail = false}) {
             'albumArtists',
             'genres',
           ].every(song.containsKey) ||
-          !song.containsKey('artists')))
+          !song.containsKey('artists'))) {
     return null;
+  }
   return sha1
       .convert(
         utf8.encode(

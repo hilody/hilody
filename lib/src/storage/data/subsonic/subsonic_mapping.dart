@@ -57,8 +57,9 @@ final class SubsonicSong {
   }) {
     final id = _text(song['id']);
     final title = _text(song['title']);
-    if (id == null || title == null)
+    if (id == null || title == null) {
       throw const SourceError(SourceErrorKind.protocol);
+    }
     return SubsonicSong._(song, id, title, detail);
   }
   final String locator, title;

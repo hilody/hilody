@@ -62,8 +62,9 @@ final class SubsonicClient {
       final fallback = _fallback;
       if (e.kind != SourceErrorKind.authUnsupported ||
           e.statusCode != 41 ||
-          fallback == null)
+          fallback == null) {
         rethrow;
+      }
       _auth = fallback;
       ping = await api('ping', cancel: cancel);
     }
@@ -77,8 +78,9 @@ final class SubsonicClient {
         SourceErrorKind.protocol,
         SourceErrorKind.notFound,
         SourceErrorKind.notThisProtocol,
-      }.contains(e.kind))
+      }.contains(e.kind)) {
         rethrow;
+      }
     }
     final names = <String>{};
     if (extensions['openSubsonicExtensions'] case List entries) {
@@ -142,8 +144,9 @@ final class SubsonicClient {
     SourcePriority priority = SourcePriority.interactive,
     Duration? deadline,
   }) async {
-    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9]*$').hasMatch(endpoint))
+    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9]*$').hasMatch(endpoint)) {
       throw const SourceError(SourceErrorKind.protocol);
+    }
     try {
       final r = _unwrap(
         await _http.send(
@@ -153,11 +156,12 @@ final class SubsonicClient {
         ),
       );
       if (r.status != 200) {
-        if (endpoint == 'ping' && r.status == 404)
+        if (endpoint == 'ping' && r.status == 404) {
           throw const SourceError(
             SourceErrorKind.notThisProtocol,
             statusCode: 404,
           );
+        }
         throw SourceError.fromStatus(r.status);
       }
       return decodeResponse(r.body);
@@ -186,4 +190,85 @@ SubsonicJson decodeResponse(Uint8List bytes) {
     // A parser exception can contain server-controlled text.
   }
   throw const SourceError(SourceErrorKind.notThisProtocol);
+}
+
+extension SubsonicMedia on SubsonicClient {
+  Future<SubsonicJson> getSong(String id, CancelToken cancel) async {
+    final response = await api(
+      'getSong',
+      args: {'id': id},
+      priority: SourcePriority.scan,
+      deadline: const Duration(seconds: 10),
+      cancel: cancel,
+    );
+    if (response['song'] case SubsonicJson song when song['id'] == id) {
+      return song;
+    }
+    throw const SourceError(SourceErrorKind.protocol);
+  }
+
+  Future<Uint8List?> cover(String id, CancelToken cancel) async {
+    if (id.isEmpty) {
+      return null;
+    }
+    final r = _unwrap(
+      await _http.send(
+        _request('getCoverArt', {'id': id}, SourcePriority.scan, binary: true),
+        cancel: cancel,
+        maxBytes: 32 * 1024 * 1024,
+      ),
+    );
+    if (r.status == 404) {
+      return null;
+    }
+    if (r.status != 200) throw SourceError.fromStatus(r.status);
+    final bytes = r.body;
+    final first = bytes.skipWhile((v) => v <= 32).firstOrNull;
+    if (first == null ||
+        first == 123 ||
+        first == 60 ||
+        !(r.headers['content-type'] ?? '').toLowerCase().startsWith('image/')) {
+      return null;
+    }
+    return bytes;
+  }
+
+  Future<SourceStreamResponse> stream(
+    String id,
+    int start,
+    int? end,
+    SourcePriority priority,
+    CancelToken cancel,
+  ) async {
+    if (start < 0 || end != null && end < start) {
+      throw const SourceError(SourceErrorKind.protocol);
+    }
+    final r = _unwrap(
+      await _http.openRange(
+        _request(
+          'stream',
+          {'id': id, 'format': 'raw', 'estimateContentLength': 'false'},
+          priority,
+          binary: true,
+          headers: {
+            'Range': 'bytes=$start-${end ?? ''}',
+            'Accept-Encoding': 'identity',
+          },
+        ),
+        cancel: cancel,
+      ),
+    );
+    if (r.status != 200 && r.status != 206) {
+      r.close();
+      throw SourceError.fromStatus(r.status);
+    }
+    final type = r.headers['content-type']?.toLowerCase() ?? '';
+    if (type.contains('json') ||
+        type.contains('xml') ||
+        type.startsWith('text/')) {
+      r.close();
+      throw const SourceError(SourceErrorKind.protocol);
+    }
+    return r;
+  }
 }
