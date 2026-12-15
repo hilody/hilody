@@ -87,6 +87,15 @@ void main() {
       );
     }
 
+    test('Home artist cards omit online covers', () async {
+      await online('only', 'https://art/only');
+      final artist = (await artistSummaries(db)).single;
+      expect(artist.remoteCover?.itemId, 'only');
+      final card = (await artistCardsFor(db, [artist.key])).single;
+      expect(card.coverKey, isNull);
+      expect(card.remoteCover, isNull);
+    });
+
     test('album minimum URL keeps its track identity and artist uses newest visible own cover', () async {
       await online('first', 'https://art/ab');
       await online('second', 'https://art/a');
