@@ -1,0 +1,144 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../database/state/database_providers.dart';
+import '../../../../platform/state/platform_providers.dart';
+import '../../../../storage/domain/cloud/browse/library_cloud_browse.dart';
+import '../../../data/cloud/browse/browse_cover_cache.dart';
+import '../../../data/cloud/browse/local_library_cover_lookup.dart';
+import '../cloud_account_states_impl.dart';
+import 'cloud_browse_lookup.dart';
+
+/// Looks up existing account-scoped library artwork bytes before falling back
+/// to a remote cover request.
+typedef LocalLibraryCoverLookup = Future<Uint8List?> Function(
+  CloudBrowseCoverRequest request,
+);
+
+/// Family argument for [cloudBrowseCoverProvider].
+///
+/// Snapshots [trackLocators] at construction so later mutations to the
+/// caller's list cannot alter provider identity or lookup inputs.
+final class CloudBrowseCoverRequest {
+  CloudBrowseCoverRequest({
+    required this.kind,
+    required this.uid,
+    required this.cardPx,
+    this.coverRef,
+    this.localCoverKey,
+    this.albumTitle,
+    this.albumArtist,
+    Iterable<String> trackLocators = const [],
+  }) : trackLocators = List<String>.unmodifiable(trackLocators);
+
+  final String kind;
+  final String uid;
+  final double cardPx;
+  final String? coverRef;
+
+  /// Optional library `cover_key` verified against [uid]'s live source before
+  /// reading cached local files.
+  final String? localCoverKey;
+
+  /// Optional album title and artist pair for account-scoped lookup of a known
+  /// library track cover before calling the server (both must be non-empty).
+  final String? albumTitle;
+  final String? albumArtist;
+
+  /// Immutable snapshot of optional track locators on [uid] (e.g. from an
+  /// album detail) checked for locally imported artwork before calling the
+  /// server.
+  final List<String> trackLocators;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CloudBrowseCoverRequest &&
+      other.kind == kind &&
+      other.uid == uid &&
+      other.cardPx == cardPx &&
+      other.coverRef == coverRef &&
+      other.localCoverKey == localCoverKey &&
+      other.albumTitle == albumTitle &&
+      other.albumArtist == albumArtist &&
+      listEquals(other.trackLocators, trackLocators);
+
+  @override
+  int get hashCode => Object.hash(
+    kind,
+    uid,
+    cardPx,
+    coverRef,
+    localCoverKey,
+    albumTitle,
+    albumArtist,
+    Object.hashAll(trackLocators),
+  );
+}
+
+/// Account-scoped lookup of local library artwork for a browse thumbnail
+/// request before falling back to remote cover fetches.
+final localLibraryCoverLookupProvider = Provider<LocalLibraryCoverLookup>((
+  ref,
+) {
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+  return (request) {
+    if (disposed) return Future<Uint8List?>.value(null);
+    final reader = LocalLibraryCoverReader(
+      ref.read(appDatabaseProvider),
+      ref.read(appPathsProvider).cacheDir.path,
+    );
+    return reader.read(
+      uid: request.uid,
+      cardPx: request.cardPx,
+      coverRef: request.coverRef,
+      localCoverKey: request.localCoverKey,
+      albumTitle: request.albumTitle,
+      albumArtist: request.albumArtist,
+      trackLocators: request.trackLocators,
+      isCancelled: () => disposed,
+    );
+  };
+});
+
+/// Session-scoped LRU cache for interactive browse cover thumbnails.
+final browseCoverCacheProvider = Provider<BrowseCoverCache>((ref) {
+  final cache = BrowseCoverCache();
+  ref.listen(cloudAccountsProvider, (_, next) {
+    final accounts = next.value;
+    if (accounts == null) return;
+    cache.retainAccounts({for (final a in accounts) a.uid});
+  });
+  ref.onDispose(cache.clear);
+  return cache;
+});
+
+/// Auto-disposed cover thumbnail provider scoped to the viewed account of
+/// `arg.kind`. Checks in-memory cache and no-cover markers first, then
+/// account-scoped local library artwork, and finally runs remote misses
+/// (including lookup) through [accountBrowseRunnerProvider].
+final cloudBrowseCoverProvider = FutureProvider.autoDispose
+    .family<Uint8List?, CloudBrowseCoverRequest>((ref, arg) async {
+      final viewedUid = ref.watch(viewedCloudAccountUidProvider(arg.kind));
+      if (viewedUid == null || viewedUid != arg.uid) return null;
+      final runner = ref.watch(accountBrowseRunnerProvider(arg.kind));
+      final cache = ref.watch(browseCoverCacheProvider);
+      final lookup = ref.watch(cloudBrowseLookupProvider);
+      final localArtwork = ref.watch(localLibraryCoverLookupProvider);
+      final cancel = CancelToken();
+      ref.onDispose(cancel.cancel);
+      return cache.fetchWithRunner(
+        uid: arg.uid,
+        coverRef: arg.coverRef,
+        cardPx: arg.cardPx,
+        runner: runner,
+        browseFor: (uid, token) async {
+          final adapter = await lookup(uid, token);
+          return adapter is LibraryCloudBrowse ? adapter : null;
+        },
+        loadLocal: () => localArtwork(arg),
+        cancel: cancel,
+      );
+    });

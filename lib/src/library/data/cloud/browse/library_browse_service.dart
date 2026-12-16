@@ -12,6 +12,7 @@ import 'browse_session_cache.dart';
 
 typedef _LibraryPageKey = ({String listKind, String? pageToken});
 typedef _LibraryDetailKey = ({String detailKind, String id});
+typedef _CachedLibraryPage<T> = ({int generation, BrowsePage<T> page});
 
 /// Browses a structured cloud music library (e.g. Subsonic) on the viewed
 /// account, keeping server order, caching raw session pages/details and
@@ -28,8 +29,11 @@ final class LibraryBrowseService {
 
   final AccountBrowseRunner _runner;
   final BrowseSessionCache _cache;
-  final FutureOr<LibraryCloudBrowse?> Function(String uid) _browseFor;
+  final FutureOr<LibraryCloudBrowse?> Function(String uid, CancelToken cancel)
+  _browseFor;
   final FutureOr<void> Function(String uid) _touch;
+  final _pageGenerations = <(String, String), int>{};
+  int _nextPageGen = 0;
 
   Future<BrowseResult<BrowsePage<CloudAlbumCard>>> newest(
     String uid, {
@@ -174,10 +178,9 @@ final class LibraryBrowseService {
     final result = await _runner.run<CloudLibrarySearchResult>(
       uid,
       (token) async {
-        final browse = await _browseFor(uid);
-        if (token.isCancelled || !_runner.isActive(uid, gen)) {
-          return const Err(SourceError(SourceErrorKind.cancelled));
-        }
+        final browse = await _browseFor(uid, token);
+        final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+        if (blocked != null) return Err(blocked);
         if (browse == null) {
           return const Err(SourceError(SourceErrorKind.notThisProtocol));
         }
@@ -222,6 +225,7 @@ final class LibraryBrowseService {
     }
 
     final _LibraryPageKey cacheKey = (listKind: listKind, pageToken: pageToken);
+    final listGenKey = (uid, listKind);
     if (refresh) {
       if (pageToken == null) {
         _cache.invalidateWhere(
@@ -229,23 +233,30 @@ final class LibraryBrowseService {
           uid,
           (key) => key is _LibraryPageKey && key.listKind == listKind,
         );
+        _pageGenerations[listGenKey] = ++_nextPageGen;
       } else {
         _cache.invalidate(cacheKind, uid, cacheKey);
       }
     }
 
-    final cached = _cache.get<BrowsePage<T>>(cacheKind, uid, cacheKey);
-    if (cached != null) {
-      return BrowseItems(_dedupePage(cached, seen: seen, keyOf: keyOf));
+    final currentGen = _pageGenerations[listGenKey];
+    final cached = _cache.get<_CachedLibraryPage<T>>(cacheKind, uid, cacheKey);
+    if (cached != null &&
+        currentGen != null &&
+        cached.generation == currentGen) {
+      return BrowseItems(_dedupePage(cached.page, seen: seen, keyOf: keyOf));
     }
+
+    final startGen = pageToken == null
+        ? null
+        : _pageGenerations.putIfAbsent(listGenKey, () => ++_nextPageGen);
 
     final result = await _runner.run<BrowsePage<T>>(
       uid,
       (token) async {
-        final browse = await _browseFor(uid);
-        if (token.isCancelled || !_runner.isActive(uid, gen)) {
-          return const Err(SourceError(SourceErrorKind.cancelled));
-        }
+        final browse = await _browseFor(uid, token);
+        final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+        if (blocked != null) return Err(blocked);
         if (browse == null) {
           return const Err(SourceError(SourceErrorKind.notThisProtocol));
         }
@@ -260,7 +271,24 @@ final class LibraryBrowseService {
         if (_isStale(uid, gen, cancel)) {
           return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
         }
-        _cache.put(cacheKind, uid, cacheKey, value);
+        if (pageToken == null) {
+          final pageGen = ++_nextPageGen;
+          _pageGenerations[listGenKey] = pageGen;
+          _cache.invalidateWhere(
+            cacheKind,
+            uid,
+            (key) => key is _LibraryPageKey && key.listKind == listKind,
+          );
+          _cache.put<_CachedLibraryPage<T>>(cacheKind, uid, cacheKey, (
+            generation: pageGen,
+            page: value,
+          ));
+        } else if (_pageGenerations[listGenKey] == startGen) {
+          _cache.put<_CachedLibraryPage<T>>(cacheKind, uid, cacheKey, (
+            generation: startGen!,
+            page: value,
+          ));
+        }
         return BrowseItems(_dedupePage(value, seen: seen, keyOf: keyOf));
       case BrowseFailure<BrowsePage<T>>() || BrowseOffline<BrowsePage<T>>():
         return result;
@@ -308,10 +336,9 @@ final class LibraryBrowseService {
     final result = await _runner.run<T>(
       uid,
       (token) async {
-        final browse = await _browseFor(uid);
-        if (token.isCancelled || !_runner.isActive(uid, gen)) {
-          return const Err(SourceError(SourceErrorKind.cancelled));
-        }
+        final browse = await _browseFor(uid, token);
+        final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+        if (blocked != null) return Err(blocked);
         if (browse == null) {
           return const Err(SourceError(SourceErrorKind.notThisProtocol));
         }

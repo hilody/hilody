@@ -69,6 +69,21 @@ final class _UnsupportedProvider implements StorageProvider {
   }) => throw UnimplementedError();
 }
 
+AccountBrowseRunner _makeRunner({
+  String viewedUid = 'u1',
+  NetworkCostLevel Function()? networkCost,
+  bool Function(String uid)? isNeedsLogin,
+  void Function(String uid)? reportAuthFailed,
+}) {
+  final runner = AccountBrowseRunner(
+    networkCost: networkCost ?? () => NetworkCostLevel.unmetered,
+    isNeedsLogin: isNeedsLogin ?? (_) => false,
+    reportAuthFailed: reportAuthFailed ?? (_) {},
+  );
+  runner.setViewedAccount(viewedUid);
+  return runner;
+}
+
 void main() {
   group('BrowseSessionCache', () {
     test('evicts least recently used entry on the 65th key per kind', () {
@@ -135,24 +150,28 @@ void main() {
           return Ok(Uint8List.fromList([0xFF, 0xD8, 0xFF]));
         },
       );
+      final runner = _makeRunner();
+      addTearDown(runner.dispose);
       final cache = BrowseCoverCache();
 
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: null,
           cardPx: 120,
-          browse: browse,
+          runner: runner,
+          browseFor: (_, _) => browse,
           cancel: CancelToken(),
         ),
         isNull,
       );
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: '   ',
           cardPx: 120,
-          browse: browse,
+          runner: runner,
+          browseFor: (_, _) => browse,
           cancel: CancelToken(),
         ),
         isNull,
@@ -175,25 +194,29 @@ void main() {
           };
         },
       );
+      final runner = _makeRunner();
+      addTearDown(runner.dispose);
       final cache = BrowseCoverCache();
 
       for (final ref in ['null-ref', 'xml-ref', 'json-ref']) {
         expect(
-          await cache.fetch(
+          await cache.fetchWithRunner(
             uid: 'u1',
             coverRef: ref,
             cardPx: 120,
-            browse: browse,
+            runner: runner,
+            browseFor: (_, _) => browse,
             cancel: CancelToken(),
           ),
           isNull,
         );
         expect(
-          await cache.fetch(
+          await cache.fetchWithRunner(
             uid: 'u1',
             coverRef: ref,
             cardPx: 200,
-            browse: browse,
+            runner: runner,
+            browseFor: (_, _) => browse,
             cancel: CancelToken(),
           ),
           isNull,
@@ -216,20 +239,24 @@ void main() {
           return Ok(Uint8List.fromList([0xFF, 0xD8, 0xFF]));
         },
       );
+      final runner = _makeRunner();
+      addTearDown(runner.dispose);
       final cache = BrowseCoverCache();
 
-      await cache.fetch(
+      await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c1',
         cardPx: 140,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
-      await cache.fetch(
+      await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c1',
         cardPx: 160,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(requestedSizes, [300, 600]);
@@ -243,14 +270,17 @@ void main() {
           return Ok(Uint8List.fromList([0xFF, 0xD8, requests & 0xFF]));
         },
       );
+      final runner = _makeRunner();
+      addTearDown(runner.dispose);
       final cache = BrowseCoverCache();
 
       for (var i = 1; i <= 200; i++) {
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: 'c-$i',
           cardPx: 100,
-          browse: browse,
+          runner: runner,
+          browseFor: (_, _) => browse,
           cancel: CancelToken(),
         );
       }
@@ -258,42 +288,46 @@ void main() {
       expect(requests, 200);
 
       // Hit c-1 to promote it to MRU so c-2 is LRU.
-      await cache.fetch(
+      await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c-1',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(requests, 200);
 
       // 201st entry evicts c-2.
-      await cache.fetch(
+      await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c-201',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(cache.length, 200);
       expect(requests, 201);
 
       // c-1 is still cached (0 new requests).
-      await cache.fetch(
+      await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c-1',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(requests, 201);
 
       // c-2 was evicted and must re-fetch.
-      await cache.fetch(
+      await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c-2',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(requests, 202);
@@ -308,14 +342,17 @@ void main() {
           return Ok(Uint8List.fromList([0xFF, 0xD8, 0xFF]));
         },
       );
-      final cache = BrowseCoverCache(networkCost: () => network);
+      final runner = _makeRunner(networkCost: () => network);
+      addTearDown(runner.dispose);
+      final cache = BrowseCoverCache();
 
       // Metered network still fetches interactive browse covers.
-      final meteredBytes = await cache.fetch(
+      final meteredBytes = await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c-metered',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(meteredBytes, isNotNull);
@@ -323,11 +360,12 @@ void main() {
 
       // Offline skips without poisoning the no-cover set.
       network = NetworkCostLevel.offline;
-      final offlineBytes = await cache.fetch(
+      final offlineBytes = await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c-offline',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(offlineBytes, isNull);
@@ -335,18 +373,19 @@ void main() {
 
       // Once back online, c-offline can fetch.
       network = NetworkCostLevel.unmetered;
-      final onlineBytes = await cache.fetch(
+      final onlineBytes = await cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'c-offline',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: CancelToken(),
       );
       expect(onlineBytes, isNotNull);
       expect(requests, 2);
     });
 
-    test('isolates cached bytes and no-cover markers by account uid and prunes removed accounts', () async {
+    test('isolates cached bytes, no-cover and local-miss markers by account uid and prunes removed accounts', () async {
       final requests = <(String, String)>[];
       final u1Bytes = Uint8List.fromList([0xFF, 0xD8, 0x01]);
       final u2Bytes = Uint8List.fromList([0xFF, 0xD8, 0x02]);
@@ -365,79 +404,218 @@ void main() {
         },
       );
 
+      final runner = _makeRunner(viewedUid: 'u1');
+      addTearDown(runner.dispose);
       final cache = BrowseCoverCache();
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: 'shared',
           cardPx: 100,
-          browse: browseFor('u1'),
+          runner: runner,
+          browseFor: (uid, _) => browseFor(uid),
           cancel: CancelToken(),
         ),
         u1Bytes,
       );
+      runner.setViewedAccount('u2');
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u2',
           coverRef: 'shared',
           cardPx: 100,
-          browse: browseFor('u2'),
+          runner: runner,
+          browseFor: (uid, _) => browseFor(uid),
           cancel: CancelToken(),
         ),
         u2Bytes,
       );
       // Second reads hit each account's distinct cached bytes.
+      runner.setViewedAccount('u1');
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: 'shared',
           cardPx: 100,
-          browse: browseFor('u1'),
+          runner: runner,
+          browseFor: (uid, _) => browseFor(uid),
           cancel: CancelToken(),
         ),
         u1Bytes,
       );
+      runner.setViewedAccount('u2');
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u2',
           coverRef: 'shared',
           cardPx: 100,
-          browse: browseFor('u2'),
+          runner: runner,
+          browseFor: (uid, _) => browseFor(uid),
           cancel: CancelToken(),
         ),
         u2Bytes,
       );
       expect(requests, [('u1', 'shared'), ('u2', 'shared')]);
 
-      // Negative result on u1 must not poison u2 for the same reference.
+      // Negative result and local miss on u1 must not poison u2 for the same ref.
+      var localChecks = 0;
+      runner.setViewedAccount('u1');
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: 'u1-missing',
           cardPx: 100,
-          browse: browseFor('u1'),
+          runner: runner,
+          browseFor: (uid, _) => browseFor(uid),
+          loadLocal: () async {
+            localChecks++;
+            return null;
+          },
           cancel: CancelToken(),
         ),
         isNull,
       );
+      expect(localChecks, 1);
       expect(cache.hasNoCover('u1', 'u1-missing'), isTrue);
+      expect(cache.hasLocalMiss('u1', 'u1-missing'), isTrue);
       expect(cache.hasNoCover('u2', 'u1-missing'), isFalse);
+      expect(cache.hasLocalMiss('u2', 'u1-missing'), isFalse);
+
+      runner.setViewedAccount('u2');
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u2',
           coverRef: 'u1-missing',
           cardPx: 100,
-          browse: browseFor('u2'),
+          runner: runner,
+          browseFor: (uid, _) => browseFor(uid),
+          loadLocal: () async {
+            localChecks++;
+            return null;
+          },
           cancel: CancelToken(),
         ),
         u2NegHitBytes,
       );
+      expect(localChecks, 2);
 
-      // Pruning u1 drops its cached images and negative markers, keeping u2.
+      // Pruning u1 drops its cached images, negative markers and local misses, keeping u2.
       cache.retainAccounts({'u2'});
       expect(cache.get('u1', 'shared', 300), isNull);
       expect(cache.hasNoCover('u1', 'u1-missing'), isFalse);
+      expect(cache.hasLocalMiss('u1', 'u1-missing'), isFalse);
       expect(cache.get('u2', 'shared', 300), u2Bytes);
+      expect(cache.hasLocalMiss('u2', 'u1-missing'), isTrue);
+    });
+
+    test('memory cache and no-cover markers short-circuit before loadLocal and local misses are remembered per session', () async {
+      final runner = _makeRunner();
+      addTearDown(runner.dispose);
+      final cache = BrowseCoverCache();
+      var localChecks = 0;
+      var remoteCalls = 0;
+      final remoteBytes = Uint8List.fromList([0xFF, 0xD8, 0x77]);
+
+      final browse = FakeCloudBrowse(
+        onCover: (ref, _, _) async {
+          remoteCalls++;
+          if (ref == 'none') return const Ok(null);
+          return Ok(remoteBytes);
+        },
+      );
+
+      // First fetch misses locally and hits remotely -> caches bytes + local miss.
+      expect(
+        await cache.fetchWithRunner(
+          uid: 'u1',
+          coverRef: 'cached-ref',
+          cardPx: 100,
+          runner: runner,
+          browseFor: (_, _) => browse,
+          loadLocal: () async {
+            localChecks++;
+            return null;
+          },
+          cancel: CancelToken(),
+        ),
+        remoteBytes,
+      );
+      expect(localChecks, 1);
+      expect(remoteCalls, 1);
+
+      // Second fetch at same size hits memory cache before loadLocal (0 local checks, 0 remote).
+      expect(
+        await cache.fetchWithRunner(
+          uid: 'u1',
+          coverRef: 'cached-ref',
+          cardPx: 100,
+          runner: runner,
+          browseFor: (_, _) => browse,
+          loadLocal: () async {
+            localChecks++;
+            return null;
+          },
+          cancel: CancelToken(),
+        ),
+        remoteBytes,
+      );
+      expect(localChecks, 1);
+      expect(remoteCalls, 1);
+
+      // Fetch at larger size (600) skips loadLocal because local miss is remembered.
+      expect(
+        await cache.fetchWithRunner(
+          uid: 'u1',
+          coverRef: 'cached-ref',
+          cardPx: 200,
+          runner: runner,
+          browseFor: (_, _) => browse,
+          loadLocal: () async {
+            localChecks++;
+            return null;
+          },
+          cancel: CancelToken(),
+        ),
+        remoteBytes,
+      );
+      expect(localChecks, 1);
+      expect(remoteCalls, 2);
+
+      // Pre-marked no-cover returns null before loadLocal.
+      cache.markNoCover('u1', 'already-none');
+      expect(
+        await cache.fetchWithRunner(
+          uid: 'u1',
+          coverRef: 'already-none',
+          cardPx: 100,
+          runner: runner,
+          browseFor: (_, _) => browse,
+          loadLocal: () async {
+            localChecks++;
+            return Uint8List.fromList([1, 2, 3]);
+          },
+          cancel: CancelToken(),
+        ),
+        isNull,
+      );
+      expect(localChecks, 1);
+
+      // invalidateAccount clears local-miss markers so loadLocal runs again.
+      cache.invalidateAccount('u1');
+      expect(cache.hasLocalMiss('u1', 'cached-ref'), isFalse);
+      await cache.fetchWithRunner(
+        uid: 'u1',
+        coverRef: 'cached-ref',
+        cardPx: 100,
+        runner: runner,
+        browseFor: (_, _) => browse,
+        loadLocal: () async {
+          localChecks++;
+          return null;
+        },
+        cancel: CancelToken(),
+      );
+      expect(localChecks, 2);
     });
 
     test('cancelled fetch writes neither bytes nor no-cover marker and transient errors remain retryable', () async {
@@ -458,29 +636,35 @@ void main() {
           return Future.value(Ok(Uint8List.fromList([0xFF, 0xD8, 0xFF])));
         },
       );
+      final runner = _makeRunner();
+      addTearDown(runner.dispose);
       final cache = BrowseCoverCache();
 
       final c1 = CancelToken();
-      final f1 = cache.fetch(
+      final f1 = cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'late-bytes',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: c1,
       );
+      await Future<void>.delayed(Duration.zero);
       c1.cancel();
       bytesGate.complete(Ok(Uint8List.fromList([0xFF, 0xD8, 0x09])));
       expect(await f1, isNull);
       expect(cache.get('u1', 'late-bytes', 300), isNull);
 
       final c2 = CancelToken();
-      final f2 = cache.fetch(
+      final f2 = cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'late-null',
         cardPx: 100,
-        browse: browse,
+        runner: runner,
+        browseFor: (_, _) => browse,
         cancel: c2,
       );
+      await Future<void>.delayed(Duration.zero);
       c2.cancel();
       nullGate.complete(const Ok(null));
       expect(await f2, isNull);
@@ -488,27 +672,89 @@ void main() {
 
       // Transient error does not poison no-cover; retry succeeds.
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: 'flaky',
           cardPx: 100,
-          browse: browse,
+          runner: runner,
+          browseFor: (_, _) => browse,
           cancel: CancelToken(),
         ),
         isNull,
       );
       expect(cache.hasNoCover('u1', 'flaky'), isFalse);
       expect(
-        await cache.fetch(
+        await cache.fetchWithRunner(
           uid: 'u1',
           coverRef: 'flaky',
           cardPx: 100,
-          browse: browse,
+          runner: runner,
+          browseFor: (_, _) => browse,
           cancel: CancelToken(),
         ),
         [0xFF, 0xD8, 0xFF],
       );
       expect(transientAttempts, 2);
+    });
+
+    test('rechecks offline and needsLogin after paused cover lookup with zero adapter calls', () async {
+      var network = NetworkCostLevel.unmetered;
+      final needsLogin = <String>{};
+      final reported = <String>[];
+      final runner = _makeRunner(
+        networkCost: () => network,
+        isNeedsLogin: needsLogin.contains,
+        reportAuthFailed: (uid) {
+          reported.add(uid);
+          needsLogin.add(uid);
+        },
+      );
+      addTearDown(runner.dispose);
+
+      var coverCalls = 0;
+      final browse = FakeCloudBrowse(
+        onCover: (_, _, _) async {
+          coverCalls++;
+          return Ok(Uint8List.fromList([0xFF, 0xD8, 0x11]));
+        },
+      );
+      final cache = BrowseCoverCache();
+
+      // Pause lookup, go offline, release -> returns null with 0 adapter calls.
+      final offlineGate = Completer<LibraryCloudBrowse?>();
+      final offlineFuture = cache.fetchWithRunner(
+        uid: 'u1',
+        coverRef: 'ref-offline',
+        cardPx: 100,
+        runner: runner,
+        browseFor: (_, _) => offlineGate.future,
+        cancel: CancelToken(),
+      );
+      await Future<void>.delayed(Duration.zero);
+      network = NetworkCostLevel.offline;
+      offlineGate.complete(browse);
+      expect(await offlineFuture, isNull);
+      expect(coverCalls, 0);
+      expect(cache.hasNoCover('u1', 'ref-offline'), isFalse);
+
+      // Pause lookup while online, mark needsLogin, release -> returns null with 0 adapter calls.
+      network = NetworkCostLevel.unmetered;
+      final loginGate = Completer<LibraryCloudBrowse?>();
+      final loginFuture = cache.fetchWithRunner(
+        uid: 'u1',
+        coverRef: 'ref-login',
+        cardPx: 100,
+        runner: runner,
+        browseFor: (_, _) => loginGate.future,
+        cancel: CancelToken(),
+      );
+      await Future<void>.delayed(Duration.zero);
+      needsLogin.add('u1');
+      loginGate.complete(browse);
+      expect(await loginFuture, isNull);
+      expect(coverCalls, 0);
+      expect(reported, isEmpty);
+      expect(cache.hasNoCover('u1', 'ref-login'), isFalse);
     });
 
     test('fetchWithRunner enforces viewed account, needsLogin, 401 reporting, generation guard and local-first offline hit', () async {
@@ -538,7 +784,7 @@ void main() {
           coverRef: 'c1',
           cardPx: 100,
           runner: runner,
-          browseFor: (_) {
+          browseFor: (_, _) {
             lookupCalls++;
             return FakeCloudBrowse();
           },
@@ -557,7 +803,7 @@ void main() {
           coverRef: null,
           cardPx: 100,
           runner: runner,
-          browseFor: (_) {
+          browseFor: (_, _) {
             lookupCalls++;
             return FakeCloudBrowse();
           },
@@ -584,7 +830,7 @@ void main() {
           coverRef: 'auth-ref',
           cardPx: 100,
           runner: runner,
-          browseFor: (_) => authBrowse,
+          browseFor: (_, _) => authBrowse,
           cancel: CancelToken(),
         ),
         isNull,
@@ -601,7 +847,7 @@ void main() {
           coverRef: 'warm-ref',
           cardPx: 100,
           runner: runner,
-          browseFor: (_) => authBrowse,
+          browseFor: (_, _) => authBrowse,
           cancel: CancelToken(),
         ),
         isNull,
@@ -625,18 +871,24 @@ void main() {
       timedRunner.setViewedAccount('u1');
 
       final hungLookup = Completer<LibraryCloudBrowse?>();
+      CancelToken? lookupCancel;
       final timedOutFuture = cache.fetchWithRunner(
         uid: 'u1',
         coverRef: 'timeout-ref',
         cardPx: 100,
         runner: timedRunner,
-        browseFor: (_) => hungLookup.future,
+        browseFor: (_, cancel) {
+          lookupCancel = cancel;
+          return hungLookup.future;
+        },
         cancel: CancelToken(),
       );
       await Future<void>.delayed(Duration.zero);
       expect(timers.single.duration, const Duration(seconds: 10));
+      expect(lookupCancel?.isCancelled, isFalse);
       timers.single.fire();
       expect(await timedOutFuture, isNull);
+      expect(lookupCancel?.isCancelled, isTrue);
       expect(cache.hasNoCover('u1', 'timeout-ref'), isFalse);
 
       final bounceGate = Completer<Result<Uint8List?, SourceError>>();
@@ -645,7 +897,7 @@ void main() {
         coverRef: 'bounce-ref',
         cardPx: 100,
         runner: timedRunner,
-        browseFor: (_) =>
+        browseFor: (_, _) =>
             FakeCloudBrowse(onCover: (_, _, _) => bounceGate.future),
         cancel: CancelToken(),
       );

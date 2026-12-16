@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
-import '../../../../platform/domain/network_cost.dart';
 import '../../../../storage/domain/cloud/browse/library_cloud_browse.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
@@ -17,7 +16,7 @@ int browseCoverSize(num cardPx) => cardPx * 2 <= 300 ? 300 : 600;
 /// Interactive cover fetches are not blocked by metered-data settings; only an
 /// offline connection skips the request.
 final class BrowseCoverCache {
-  BrowseCoverCache({this.capacity = defaultCapacity, this._networkCost}) {
+  BrowseCoverCache({this.capacity = defaultCapacity}) {
     if (capacity < 1) {
       throw ArgumentError.value(capacity, 'capacity', 'must be >= 1');
     }
@@ -26,9 +25,9 @@ final class BrowseCoverCache {
   static const int defaultCapacity = 200;
 
   final int capacity;
-  final NetworkCostLevel Function()? _networkCost;
   final _images = <(String, String, int), Uint8List>{};
   final _noCover = <(String, String)>{};
+  final _localMiss = <(String, String)>{};
 
   /// Number of cached thumbnail images currently held in memory.
   int get length => _images.length;
@@ -37,6 +36,11 @@ final class BrowseCoverCache {
   /// session.
   bool hasNoCover(String uid, String coverRef) =>
       _noCover.contains((uid, coverRef));
+
+  /// True when `(uid, coverRef)` is remembered as having no local library
+  /// artwork in this session.
+  bool hasLocalMiss(String uid, String coverRef) =>
+      _localMiss.contains((uid, coverRef));
 
   /// Returns cached image bytes for `(uid, coverRef, size)` without issuing a
   /// request, promoting a hit to most-recently-used.
@@ -66,55 +70,29 @@ final class BrowseCoverCache {
     _noCover.add((uid, coverRef));
   }
 
-  /// Returns cached cover bytes or fetches them at [browseCoverSize(cardPx)].
-  ///
-  /// Returns null without making a request when [coverRef] is null/blank, when
-  /// `(uid, coverRef)` is already known to have no cover in this session, or
-  /// when the device is offline. Non-image responses (null, empty, or starting
-  /// with `<` or `{`) are remembered as having no cover for the session unless
-  /// cancelled before the write. Transient [Err] responses are not marked as
-  /// no-cover so later attempts can retry.
-  Future<Uint8List?> fetch({
-    required String uid,
-    required String? coverRef,
-    required num cardPx,
-    required LibraryCloudBrowse browse,
-    required CancelToken cancel,
-    bool Function()? isValid,
-  }) async {
-    if (coverRef == null || coverRef.trim().isEmpty) return null;
-    if (hasNoCover(uid, coverRef)) return null;
-
-    final size = browseCoverSize(cardPx);
-    final cached = get(uid, coverRef, size);
-    if (cached != null) return cached;
-
-    if (_networkCost?.call() == NetworkCostLevel.offline) return null;
-    if (cancel.isCancelled || (isValid != null && !isValid())) return null;
-
-    final result = await browse.cover(coverRef, size: size, cancel: cancel);
-    if (cancel.isCancelled || (isValid != null && !isValid())) return null;
-    switch (result) {
-      case Err():
-        return null;
-      case Ok(:final value):
-        return _commitResult(uid, coverRef, size, value);
-    }
+  /// Remembers `(uid, coverRef)` as having missed local library artwork lookup
+  /// for the rest of the session.
+  void markLocalMiss(String uid, String coverRef) {
+    _localMiss.add((uid, coverRef));
   }
 
-  /// Resolves a browse thumbnail for [uid] through [runner], checking optional
-  /// account-scoped local library artwork before any remote fallback.
+  /// Resolves a browse thumbnail for [uid] through [runner].
   ///
-  /// Rejects accounts that are not the active viewed account on [runner],
-  /// enforces `needsLogin` / 401 reporting / 10-second deadline / offline via
-  /// [runner], checks cancellation and account generation before any cache
-  /// mutation, and keeps transient errors retryable.
+  /// Checks the in-memory image cache and no-cover marker first, then consults
+  /// optional account-scoped local library artwork (remembering local misses
+  /// per `(uid, coverRef)` for the session), and finally falls back to a
+  /// remote fetch through [runner] (10-second deadline, `needsLogin`, 401
+  /// reporting, offline short-circuit, cancellation and generation checks).
   Future<Uint8List?> fetchWithRunner({
     required String uid,
     required String? coverRef,
     required num cardPx,
     required AccountBrowseRunner runner,
-    required FutureOr<LibraryCloudBrowse?> Function(String uid) browseFor,
+    required FutureOr<LibraryCloudBrowse?> Function(
+      String uid,
+      CancelToken cancel,
+    )
+    browseFor,
     required CancelToken cancel,
     FutureOr<Uint8List?> Function()? loadLocal,
   }) async {
@@ -123,34 +101,43 @@ final class BrowseCoverCache {
     if (gen == null) return null;
     if (runner.isNeedsLogin(uid)) return null;
 
-    if (loadLocal != null) {
+    final hasCoverRef = coverRef != null && coverRef.trim().isNotEmpty;
+    final size = browseCoverSize(cardPx);
+
+    if (hasCoverRef) {
+      final cached = get(uid, coverRef, size);
+      if (cached != null) return cached;
+      if (hasNoCover(uid, coverRef)) return null;
+    }
+
+    if (loadLocal != null && (!hasCoverRef || !hasLocalMiss(uid, coverRef))) {
       try {
         final localBytes = await loadLocal();
         if (cancel.isCancelled || !runner.isActive(uid, gen)) return null;
         if (localBytes != null && localBytes.isNotEmpty) {
+          if (hasCoverRef) {
+            put(uid, coverRef, size, localBytes);
+          }
           return localBytes;
+        }
+        if (hasCoverRef) {
+          markLocalMiss(uid, coverRef);
         }
       } catch (_) {
         if (cancel.isCancelled || !runner.isActive(uid, gen)) return null;
       }
     }
 
-    if (coverRef == null || coverRef.trim().isEmpty) return null;
-    if (hasNoCover(uid, coverRef)) return null;
-
-    final size = browseCoverSize(cardPx);
-    final cached = get(uid, coverRef, size);
-    if (cached != null) return cached;
+    if (!hasCoverRef) return null;
 
     final BrowseResult<Uint8List?> result;
     try {
       result = await runner.run<Uint8List?>(
         uid,
         (token) async {
-          final browse = await browseFor(uid);
-          if (token.isCancelled || !runner.isActive(uid, gen)) {
-            return const Err(SourceError(SourceErrorKind.cancelled));
-          }
+          final browse = await browseFor(uid, token);
+          final blocked = runner.checkBeforeDispatch(uid, gen, token);
+          if (blocked != null) return Err(blocked);
           if (browse == null) {
             return const Err(SourceError(SourceErrorKind.notThisProtocol));
           }
@@ -187,22 +174,26 @@ final class BrowseCoverCache {
     return value;
   }
 
-  /// Drops cached images and no-cover markers for [uid].
+  /// Drops cached images, no-cover markers and local-miss markers for [uid].
   void invalidateAccount(String uid) {
     _images.removeWhere((key, _) => key.$1 == uid);
     _noCover.removeWhere((key) => key.$1 == uid);
+    _localMiss.removeWhere((key) => key.$1 == uid);
   }
 
-  /// Drops cached images and no-cover markers for accounts not in [liveUids].
+  /// Drops cached images, no-cover markers and local-miss markers for accounts
+  /// not in [liveUids].
   void retainAccounts(Set<String> liveUids) {
     _images.removeWhere((key, _) => !liveUids.contains(key.$1));
     _noCover.removeWhere((key) => !liveUids.contains(key.$1));
+    _localMiss.removeWhere((key) => !liveUids.contains(key.$1));
   }
 
-  /// Clears all cached images and no-cover markers.
+  /// Clears all cached images, no-cover markers and local-miss markers.
   void clear() {
     _images.clear();
     _noCover.clear();
+    _localMiss.clear();
   }
 }
 

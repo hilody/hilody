@@ -59,6 +59,30 @@ final class AccountBrowseRunner {
   bool isActive(String uid, int generation) =>
       !_disposed && _viewedUid == uid && _generation == generation;
 
+  /// Rechecks cancellation, active account/generation, login state, and
+  /// (when [requireOnline] is true) network availability immediately before
+  /// dispatching an adapter call.
+  ///
+  /// Returns null when the call may proceed, or the [SourceError] to
+  /// short-circuit with.
+  SourceError? checkBeforeDispatch(
+    String uid,
+    int generation,
+    CancelToken token, {
+    bool requireOnline = true,
+  }) {
+    if (token.isCancelled || !isActive(uid, generation)) {
+      return const SourceError(SourceErrorKind.cancelled);
+    }
+    if (_isNeedsLogin(uid)) {
+      return const SourceError(SourceErrorKind.authFailed);
+    }
+    if (requireOnline && isOffline) {
+      return const SourceError(SourceErrorKind.offline);
+    }
+    return null;
+  }
+
   /// Switches the viewed account, cancelling any in-flight browse calls for
   /// the previously viewed account.
   ///
@@ -140,7 +164,7 @@ final class AccountBrowseRunner {
         done.complete(const BrowseOffline());
         return;
       }
-      if (error.kind == SourceErrorKind.authFailed) {
+      if (error.kind == SourceErrorKind.authFailed && !_isNeedsLogin(uid)) {
         _reportAuthFailed(uid);
       }
       done.complete(BrowseFailure(error));

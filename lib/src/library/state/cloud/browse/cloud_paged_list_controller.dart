@@ -1,0 +1,299 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../foundation/async/cancel_token.dart';
+import '../../../../storage/domain/cloud/browse/browse_page.dart';
+import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
+import '../../../../storage/domain/cloud/source_error.dart';
+import '../../../data/cloud/browse/library_browse_service.dart';
+import '../../../domain/cloud/browse/browse_result.dart';
+import 'cloud_browse_lookup.dart';
+
+/// State of a paginated cloud library tab (newest, albums, artists, playlists).
+final class CloudPagedListState<T> {
+  const CloudPagedListState({
+    this.accountUid,
+    this.items = const [],
+    this.nextPageToken,
+    this.loading = false,
+    this.loadingMore = false,
+    this.offline = false,
+    this.error,
+  });
+
+  final String? accountUid;
+  final List<T> items;
+  final String? nextPageToken;
+  final bool loading;
+  final bool loadingMore;
+  final bool offline;
+  final SourceError? error;
+
+  bool get hasMore => nextPageToken != null;
+}
+
+typedef _LibraryPageLoader<T> = Future<BrowseResult<BrowsePage<T>>> Function(
+  LibraryBrowseService service,
+  String uid, {
+  String? pageToken,
+  bool refresh,
+  Set<(String, String)>? seen,
+  required CancelToken cancel,
+});
+
+/// Auto-disposed controller for one paginated cloud library list.
+///
+/// Cancels its active [CancelToken] on dispose and whenever the viewed account
+/// switches, reloading from page 1 for the new account. Owns the traversal's
+/// deduplication seen-set so it is reset on refresh and released on dispose.
+final class CloudPagedListController<T>
+    extends Notifier<CloudPagedListState<T>> {
+  CloudPagedListController(this.kind, this._load);
+
+  final String kind;
+  final _LibraryPageLoader<T> _load;
+
+  CancelToken? _activeCancel;
+  int _requestGen = 0;
+  bool _disposed = false;
+  Set<(String, String)> _seen = <(String, String)>{};
+
+  @override
+  CloudPagedListState<T> build() {
+    _disposed = false;
+    _seen = <(String, String)>{};
+    final uid = ref.watch(viewedCloudAccountUidProvider(kind));
+    final service = ref.watch(libraryBrowseServiceProvider(kind));
+    ref.onDispose(() {
+      _disposed = true;
+      _cancelInFlight();
+      _seen.clear();
+    });
+    if (uid == null) {
+      return const CloudPagedListState();
+    }
+    unawaited(_fetchFirst(service, uid, refresh: false));
+    return CloudPagedListState<T>(accountUid: uid, loading: true);
+  }
+
+  Future<void> refresh() {
+    if (_disposed) return Future.value();
+    final uid = state.accountUid;
+    if (uid == null) return Future.value();
+    final service = ref.read(libraryBrowseServiceProvider(kind));
+    return _fetchFirst(service, uid, refresh: true);
+  }
+
+  Future<void> loadMore() async {
+    if (_disposed) return;
+    final current = state;
+    final uid = current.accountUid;
+    final nextToken = current.nextPageToken;
+    if (uid == null ||
+        nextToken == null ||
+        current.loading ||
+        current.loadingMore) {
+      return;
+    }
+    final service = ref.read(libraryBrowseServiceProvider(kind));
+    final gen = ++_requestGen;
+    final token = _startToken();
+    final nextSeen = Set<(String, String)>.of(_seen);
+    state = CloudPagedListState<T>(
+      accountUid: uid,
+      items: current.items,
+      nextPageToken: nextToken,
+      loadingMore: true,
+    );
+    try {
+      final result = await _load(
+        service,
+        uid,
+        pageToken: nextToken,
+        refresh: false,
+        seen: nextSeen,
+        cancel: token,
+      );
+      if (_disposed || gen != _requestGen) return;
+      switch (result) {
+        case BrowseItems(:final value):
+          _seen = nextSeen;
+          state = CloudPagedListState<T>(
+            accountUid: uid,
+            items: [...current.items, ...value.items],
+            nextPageToken: value.nextPageToken,
+          );
+        case BrowseOffline():
+          state = CloudPagedListState<T>(
+            accountUid: uid,
+            items: current.items,
+            nextPageToken: nextToken,
+            offline: true,
+          );
+        case BrowseFailure(:final error):
+          state = CloudPagedListState<T>(
+            accountUid: uid,
+            items: current.items,
+            nextPageToken: nextToken,
+            error: error,
+          );
+      }
+    } catch (error) {
+      if (_disposed || gen != _requestGen) return;
+      state = CloudPagedListState<T>(
+        accountUid: uid,
+        items: current.items,
+        nextPageToken: nextToken,
+        error: _safeError(error),
+      );
+    } finally {
+      _clearToken(token);
+    }
+  }
+
+  Future<void> _fetchFirst(
+    LibraryBrowseService service,
+    String uid, {
+    required bool refresh,
+  }) async {
+    final gen = ++_requestGen;
+    final token = _startToken();
+    final nextSeen = <(String, String)>{};
+    if (refresh) {
+      state = CloudPagedListState<T>(
+        accountUid: uid,
+        items: state.items,
+        nextPageToken: state.nextPageToken,
+        loading: true,
+      );
+    }
+    try {
+      final result = await _load(
+        service,
+        uid,
+        pageToken: null,
+        refresh: refresh,
+        seen: nextSeen,
+        cancel: token,
+      );
+      if (_disposed || gen != _requestGen) return;
+      switch (result) {
+        case BrowseItems(:final value):
+          _seen = nextSeen;
+          state = CloudPagedListState<T>(
+            accountUid: uid,
+            items: value.items,
+            nextPageToken: value.nextPageToken,
+          );
+        case BrowseOffline():
+          state = CloudPagedListState<T>(accountUid: uid, offline: true);
+        case BrowseFailure(:final error):
+          state = CloudPagedListState<T>(accountUid: uid, error: error);
+      }
+    } catch (error) {
+      if (_disposed || gen != _requestGen) return;
+      state = CloudPagedListState<T>(accountUid: uid, error: _safeError(error));
+    } finally {
+      _clearToken(token);
+    }
+  }
+
+  CancelToken _startToken() {
+    _activeCancel?.cancel();
+    final token = CancelToken();
+    _activeCancel = token;
+    return token;
+  }
+
+  void _clearToken(CancelToken token) {
+    if (identical(_activeCancel, token)) {
+      _activeCancel = null;
+    }
+  }
+
+  void _cancelInFlight() {
+    _requestGen++;
+    _activeCancel?.cancel();
+    _activeCancel = null;
+  }
+}
+
+final cloudNewestAlbumsProvider = NotifierProvider.autoDispose
+    .family<
+      CloudPagedListController<CloudAlbumCard>,
+      CloudPagedListState<CloudAlbumCard>,
+      String
+    >(
+      (kind) => CloudPagedListController<CloudAlbumCard>(
+        kind,
+        (service, uid, {pageToken, refresh = false, seen, required cancel}) =>
+            service.newest(
+              uid,
+              pageToken: pageToken,
+              refresh: refresh,
+              seen: seen,
+              cancel: cancel,
+            ),
+      ),
+    );
+
+final cloudAlbumsProvider = NotifierProvider.autoDispose
+    .family<
+      CloudPagedListController<CloudAlbumCard>,
+      CloudPagedListState<CloudAlbumCard>,
+      String
+    >(
+      (kind) => CloudPagedListController<CloudAlbumCard>(
+        kind,
+        (service, uid, {pageToken, refresh = false, seen, required cancel}) =>
+            service.albums(
+              uid,
+              pageToken: pageToken,
+              refresh: refresh,
+              seen: seen,
+              cancel: cancel,
+            ),
+      ),
+    );
+
+final cloudArtistsProvider = NotifierProvider.autoDispose
+    .family<
+      CloudPagedListController<CloudArtistCard>,
+      CloudPagedListState<CloudArtistCard>,
+      String
+    >(
+      (kind) => CloudPagedListController<CloudArtistCard>(
+        kind,
+        (service, uid, {pageToken, refresh = false, seen, required cancel}) =>
+            service.artists(
+              uid,
+              pageToken: pageToken,
+              refresh: refresh,
+              seen: seen,
+              cancel: cancel,
+            ),
+      ),
+    );
+
+final cloudPlaylistsProvider = NotifierProvider.autoDispose
+    .family<
+      CloudPagedListController<CloudPlaylistCard>,
+      CloudPagedListState<CloudPlaylistCard>,
+      String
+    >(
+      (kind) => CloudPagedListController<CloudPlaylistCard>(
+        kind,
+        (service, uid, {pageToken, refresh = false, seen, required cancel}) =>
+            service.playlists(
+              uid,
+              pageToken: pageToken,
+              refresh: refresh,
+              seen: seen,
+              cancel: cancel,
+            ),
+      ),
+    );
+
+SourceError _safeError(Object error) =>
+    error is SourceError ? error : const SourceError(SourceErrorKind.protocol);

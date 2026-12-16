@@ -475,36 +475,7 @@ final class BrowseTrackWriter {
 }
 
 List<CloudSongItem> _snapshotItems(List<CloudSongItem> items) =>
-    List<CloudSongItem>.unmodifiable([
-      for (final item in items) _freezeItem(item),
-    ]);
-
-CloudSongItem _freezeItem(CloudSongItem item) {
-  final tags = item.serverTags;
-  if (tags == null) return item;
-  return CloudSongItem(
-    accountUid: item.accountUid,
-    locator: item.locator,
-    relPath: item.relPath,
-    revision: item.revision,
-    sizeBytes: item.sizeBytes,
-    serverTags: CloudSongTags(
-      title: tags.title,
-      coverRef: tags.coverRef,
-      album: tags.album,
-      artists: List<String>.unmodifiable(tags.artists),
-      albumArtists: List<String>.unmodifiable(tags.albumArtists),
-      genres: List<String>.unmodifiable(tags.genres),
-      composers: List<String>.unmodifiable(tags.composers),
-      trackNo: tags.trackNo,
-      discNo: tags.discNo,
-      year: tags.year,
-      durationMs: tags.durationMs,
-      bitrate: tags.bitrate,
-      codec: tags.codec,
-    ),
-  );
-}
+    List<CloudSongItem>.unmodifiable([for (final item in items) item.frozen()]);
 
 bool _inLiveFolder(String locator, List<({String from, String to})?> ranges) {
   for (final range in ranges) {

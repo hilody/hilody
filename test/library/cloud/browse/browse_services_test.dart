@@ -12,6 +12,7 @@ import 'package:kanaru/src/library/data/cloud/browse/browse_session_cache.dart';
 import 'package:kanaru/src/library/data/cloud/browse/folder_browse_service.dart';
 import 'package:kanaru/src/library/data/cloud/browse/library_browse_service.dart';
 import 'package:kanaru/src/library/domain/cloud/browse/browse_result.dart';
+import 'package:kanaru/src/library/domain/cloud/browse/browse_search_filter.dart';
 import 'package:kanaru/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:kanaru/src/platform/domain/network_cost.dart';
 import 'package:kanaru/src/storage/domain/cloud/browse/browse_page.dart';
@@ -161,14 +162,14 @@ void main() {
           libraryService = LibraryBrowseService(
             runner: runner,
             cache: cache,
-            browseFor: (uid) => accounts[uid],
+            browseFor: (uid, _) => accounts[uid],
             touch: touched.add,
           );
           folderService = FolderBrowseService(
             runner: runner,
             cache: cache,
             db: db,
-            browseFor: (uid) => accounts[uid],
+            browseFor: (uid, _) => accounts[uid],
             liveLibraryFolderKeys: (_) => const <String>{},
             touch: touched.add,
           );
@@ -312,14 +313,14 @@ void main() {
             final localLibrary = LibraryBrowseService(
               runner: runner,
               cache: cache,
-              browseFor: (_) => hungLookup.future,
+              browseFor: (_, _) => hungLookup.future,
               touch: touched.add,
             );
             final localFolder = FolderBrowseService(
               runner: runner,
               cache: cache,
               db: db,
-              browseFor: (_) => hungLookup.future,
+              browseFor: (_, _) => hungLookup.future,
               liveLibraryFolderKeys: (_) => const <String>{},
               touch: touched.add,
             );
@@ -460,7 +461,7 @@ void main() {
           final trackingLibrary = LibraryBrowseService(
             runner: runner,
             cache: cache,
-            browseFor: (uid) {
+            browseFor: (uid, _) {
               lookedUp.add(uid);
               return accounts[uid];
             },
@@ -470,7 +471,7 @@ void main() {
             runner: runner,
             cache: cache,
             db: db,
-            browseFor: (uid) {
+            browseFor: (uid, _) {
               lookedUp.add(uid);
               return accounts[uid];
             },
@@ -572,14 +573,14 @@ void main() {
           final localLibrary = LibraryBrowseService(
             runner: runner,
             cache: cache,
-            browseFor: (_) => lookupGate.future,
+            browseFor: (_, _) => lookupGate.future,
             touch: touched.add,
           );
           final localFolder = FolderBrowseService(
             runner: runner,
             cache: cache,
             db: db,
-            browseFor: (_) => lookupGate.future,
+            browseFor: (_, _) => lookupGate.future,
             liveLibraryFolderKeys: (_) => const <String>{},
             touch: touched.add,
           );
@@ -595,6 +596,7 @@ void main() {
 
           lookupGate.complete(slowAdapter);
           final res = await pending;
+          await pumpEventQueue();
           expect(
             res,
             isA<BrowseFailure<Object?>>().having(
@@ -605,6 +607,213 @@ void main() {
           );
           expect(adapterDispatches, 0);
           expect(cache.lengthOf(serviceKind), 0);
+        });
+
+        test('rechecks offline and needsLogin after paused lookup with zero adapter calls', () async {
+          var adapterCalls = 0;
+          final adapter = FakeCloudBrowse(
+            supportsServerSearch: true,
+            onNewest: (_, _) async {
+              adapterCalls++;
+              return const Ok(BrowsePage(items: []));
+            },
+            onAlbum: (id, _) async {
+              adapterCalls++;
+              return Ok(
+                CloudAlbumDetail(
+                  album: _album('acc-1', id, 'Album'),
+                  songs: const [],
+                ),
+              );
+            },
+            onLibrarySearch: (_, _, _) async {
+              adapterCalls++;
+              return const Ok(
+                CloudLibrarySearchResult(
+                  songs: BrowsePage(items: []),
+                  albums: BrowsePage(items: []),
+                  artists: BrowsePage(items: []),
+                ),
+              );
+            },
+            onLevel: (_, _, _) async {
+              adapterCalls++;
+              return const Ok(FolderBrowsePage(folders: [], files: []));
+            },
+            onFolderSearch: (_, _, _) async {
+              adapterCalls++;
+              return const Ok(FolderBrowsePage(folders: [], files: []));
+            },
+          );
+
+          Future<BrowseResult<Object?>> runGated(
+            Future<BrowseResult<Object?>> Function(
+              LibraryBrowseService lib,
+              FolderBrowseService folder,
+            )
+            action, {
+            required void Function() whilePaused,
+            FakeCloudBrowse? overrideAdapter,
+          }) async {
+            final gate = Completer<FakeCloudBrowse?>();
+            final lib = LibraryBrowseService(
+              runner: runner,
+              cache: cache,
+              browseFor: (_, _) => gate.future,
+              touch: touched.add,
+            );
+            final folder = FolderBrowseService(
+              runner: runner,
+              cache: cache,
+              db: db,
+              browseFor: (_, _) => gate.future,
+              liveLibraryFolderKeys: (_) => const <String>{},
+              touch: touched.add,
+            );
+            final pending = action(lib, folder);
+            await Future<void>.delayed(Duration.zero);
+            whilePaused();
+            gate.complete(overrideAdapter ?? adapter);
+            final result = await pending;
+            await pumpEventQueue();
+            return result;
+          }
+
+          if (serviceKind == 'library') {
+            for (final invokePath in [
+              (LibraryBrowseService l, FolderBrowseService _) =>
+                  l.newest('acc-1', cancel: CancelToken()),
+              (LibraryBrowseService l, FolderBrowseService _) =>
+                  l.album('acc-1', 'al-1', cancel: CancelToken()),
+              (LibraryBrowseService l, FolderBrowseService _) =>
+                  l.search('acc-1', 'jazz', cancel: CancelToken()),
+            ]) {
+              network = NetworkCostLevel.unmetered;
+              needsLoginUids.clear();
+              final off = await runGated(
+                invokePath,
+                whilePaused: () => network = NetworkCostLevel.offline,
+              );
+              expect(off, isA<BrowseOffline<Object?>>());
+
+              network = NetworkCostLevel.unmetered;
+              needsLoginUids.clear();
+              final auth = await runGated(
+                invokePath,
+                whilePaused: () => needsLoginUids.add('acc-1'),
+              );
+              expect(
+                auth,
+                isA<BrowseFailure<Object?>>().having(
+                  (f) => f.error.kind,
+                  'kind',
+                  SourceErrorKind.authFailed,
+                ),
+              );
+            }
+            expect(adapterCalls, 0);
+            expect(reportedAuthFailed, isEmpty);
+          } else {
+            for (final invokePath in [
+              (LibraryBrowseService _, FolderBrowseService f) =>
+                  f.openRoot('acc-1', cancel: CancelToken()),
+              (LibraryBrowseService _, FolderBrowseService f) => f.search(
+                'acc-1',
+                'rock',
+                filterLocal: () =>
+                    const FolderSearchHits(folders: [], files: []),
+                cancel: CancelToken(),
+              ),
+              (LibraryBrowseService _, FolderBrowseService f) =>
+                  f.searchServer('acc-1', 'rock', cancel: CancelToken()),
+            ]) {
+              network = NetworkCostLevel.unmetered;
+              needsLoginUids.clear();
+              final off = await runGated(
+                invokePath,
+                whilePaused: () => network = NetworkCostLevel.offline,
+              );
+              expect(off, isA<BrowseOffline<Object?>>());
+
+              network = NetworkCostLevel.unmetered;
+              needsLoginUids.clear();
+              final auth = await runGated(
+                invokePath,
+                whilePaused: () => needsLoginUids.add('acc-1'),
+              );
+              expect(
+                auth,
+                isA<BrowseFailure<Object?>>().having(
+                  (f) => f.error.kind,
+                  'kind',
+                  SourceErrorKind.authFailed,
+                ),
+              );
+            }
+            expect(adapterCalls, 0);
+            expect(reportedAuthFailed, isEmpty);
+
+            // Local folder filtering stays available when going offline during lookup.
+            network = NetworkCostLevel.unmetered;
+            needsLoginUids.clear();
+            var localFilterCalls = 0;
+            final localOnlyAdapter = FakeCloudBrowse(
+              supportsServerSearch: false,
+            );
+            final localOk = await runGated(
+              (_, f) => f.search(
+                'acc-1',
+                'jazz',
+                filterLocal: () {
+                  localFilterCalls++;
+                  return FolderSearchHits(
+                    folders: [
+                      BrowsedFolder(
+                        folder: const CloudFolder(id: 'f1', name: 'Jazz'),
+                        cover: NoCover(),
+                      ),
+                    ],
+                    files: const [],
+                  );
+                },
+                cancel: CancelToken(),
+              ),
+              whilePaused: () => network = NetworkCostLevel.offline,
+              overrideAdapter: localOnlyAdapter,
+            );
+            expect(
+              localOk,
+              isA<BrowseItems<FolderBrowseSearchResult>>()
+                  .having((r) => r.value.isLocalFilter, 'isLocalFilter', isTrue)
+                  .having((r) => r.value.folders.single.folder.id, 'id', 'f1'),
+            );
+            expect(localFilterCalls, 1);
+
+            // Local folder filtering still blocks if account becomes needsLogin during lookup.
+            network = NetworkCostLevel.unmetered;
+            final localAuth = await runGated(
+              (_, f) => f.search(
+                'acc-1',
+                'jazz',
+                filterLocal: () {
+                  localFilterCalls++;
+                  return const FolderSearchHits(folders: [], files: []);
+                },
+                cancel: CancelToken(),
+              ),
+              whilePaused: () => needsLoginUids.add('acc-1'),
+              overrideAdapter: localOnlyAdapter,
+            );
+            expect(
+              localAuth,
+              isA<BrowseFailure<FolderBrowseSearchResult>>().having(
+                (f) => f.error.kind,
+                'kind',
+                SourceErrorKind.authFailed,
+              ),
+            );
+            expect(localFilterCalls, 1);
+          }
         });
       });
     }
@@ -630,7 +839,7 @@ void main() {
       service = LibraryBrowseService(
         runner: runner,
         cache: cache,
-        browseFor: (uid) => accounts[uid],
+        browseFor: (uid, _) => accounts[uid],
         touch: touched.add,
       );
     });
@@ -703,6 +912,7 @@ void main() {
     );
 
     test('deduplicates cards by (uid, id) across pages within a traversal and caches raw pages', () async {
+      var p2Calls = 0;
       accounts['sub-1'] = FakeCloudBrowse(
         onNewest: (token, _) async {
           if (token == null) {
@@ -717,6 +927,7 @@ void main() {
               ),
             );
           }
+          p2Calls++;
           return Ok(
             BrowsePage(
               items: [
@@ -749,16 +960,18 @@ void main() {
       ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
       expect(p2.items.map((e) => e.id), ['a3']);
       expect(p2.nextPageToken, isNull);
+      expect(p2Calls, 1);
 
-      // Explicitly refreshing p2 alone without the old traversal keeps all
-      // unchanged cards on that page.
-      final p2Refresh = (await service.newest(
+      // Replaying cached p2 without refresh under a fresh seen set returns both
+      // original raw cards with zero new server calls.
+      final p2Replayed = (await service.newest(
         'sub-1',
         pageToken: 'p2',
-        refresh: true,
+        seen: <(String, String)>{},
         cancel: CancelToken(),
       ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
-      expect(p2Refresh.items.map((e) => e.id), ['a2', 'a3']);
+      expect(p2Replayed.items.map((e) => e.id), ['a2', 'a3']);
+      expect(p2Calls, 1);
 
       // Same id on another account is not dropped.
       runner.setViewedAccount('sub-2');
@@ -768,6 +981,134 @@ void main() {
         cancel: CancelToken(),
       ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
       expect(other.items.map((e) => e.id), ['a1']);
+    });
+
+    test('LRU eviction of page 1 never pairs a fresh page 1 with an older cached page 2', () async {
+      final tinyCache = BrowseSessionCache(capacityPerKind: 3);
+      final tinyService = LibraryBrowseService(
+        runner: runner,
+        cache: tinyCache,
+        browseFor: (uid, _) => accounts[uid],
+        touch: touched.add,
+      );
+      var snapshot = 1;
+      final albumTokenCalls = <String?, int>{};
+      accounts['sub-1'] = FakeCloudBrowse(
+        onAlbums: (token, _) async {
+          albumTokenCalls[token] = (albumTokenCalls[token] ?? 0) + 1;
+          if (snapshot == 1) {
+            if (token == null) {
+              return Ok(
+                BrowsePage(
+                  items: [_album('sub-1', 'A', 'A')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(BrowsePage(items: [_album('sub-1', 'B', 'B')]));
+          }
+          if (token == null) {
+            return Ok(
+              BrowsePage(
+                items: [_album('sub-1', 'X', 'X')],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          return Ok(
+            BrowsePage(
+              items: [_album('sub-1', 'A', 'A'), _album('sub-1', 'C', 'C')],
+            ),
+          );
+        },
+        onNewest: (_, _) async =>
+            Ok(BrowsePage(items: [_album('sub-1', 'N1', 'Newest')])),
+        onArtists: (_, _) async =>
+            Ok(BrowsePage(items: [_artist('sub-1', 'AR1', 'Artist')])),
+      );
+
+      // Load albums p1, filler newest p1, then albums p2 -> cache order:
+      // [albums:p1, newest:p1, albums:p2].
+      await tinyService.albums('sub-1', cancel: CancelToken());
+      await tinyService.newest('sub-1', cancel: CancelToken());
+      await tinyService.albums('sub-1', pageToken: 'p2', cancel: CancelToken());
+      expect(albumTokenCalls, {null: 1, 'p2': 1});
+
+      // Insert artists p1 to evict albums:p1 (LRU) while newest:p1 is now LRU
+      // and albums:p2 remains cached even after fresh albums:p1 is inserted.
+      await tinyService.artists('sub-1', cancel: CancelToken());
+      expect(tinyCache.lengthOf(LibraryBrowseService.cacheKind), 3);
+
+      // Server advances to snapshot 2; reopening albums without refresh fetches
+      // fresh p1 and must also fetch fresh p2 rather than serving snapshot-1 p2.
+      snapshot = 2;
+      final seen = <(String, String)>{};
+      final p1 = (await tinyService.albums(
+        'sub-1',
+        seen: seen,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      final p2 = (await tinyService.albums(
+        'sub-1',
+        pageToken: p1.nextPageToken,
+        seen: seen,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+
+      expect([...p1.items, ...p2.items].map((e) => e.id), ['X', 'A', 'C']);
+      expect(albumTokenCalls, {null: 2, 'p2': 2});
+    });
+
+    test('account generation change cancels warm detail touch even when caller token is uncancelled', () async {
+      Completer<void>? touchGate;
+      final gatedService = LibraryBrowseService(
+        runner: runner,
+        cache: cache,
+        browseFor: (uid, _) => accounts[uid],
+        touch: (uid) async {
+          touched.add(uid);
+          if (touchGate != null) {
+            await touchGate.future;
+          }
+        },
+      );
+      accounts['sub-1'] = FakeCloudBrowse(
+        onAlbum: (id, _) async => Ok(
+          CloudAlbumDetail(album: _album('sub-1', id, 'One'), songs: const []),
+        ),
+      );
+
+      // Warm album detail cache first.
+      expect(
+        await gatedService.album('sub-1', 'a1', cancel: CancelToken()),
+        isA<BrowseItems<CloudAlbumDetail>>(),
+      );
+
+      // Re-open from warm cache with touch gated; bounce A -> B -> A without
+      // cancelling the caller token so only the account generation changes.
+      touchGate = Completer<void>();
+      final uncancelledCaller = CancelToken();
+      final pending = gatedService.album(
+        'sub-1',
+        'a1',
+        cancel: uncancelledCaller,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      runner.setViewedAccount('sub-2');
+      runner.setViewedAccount('sub-1');
+      touchGate.complete();
+
+      final result = await pending;
+      expect(uncancelledCaller.isCancelled, isFalse);
+      expect(
+        result,
+        isA<BrowseFailure<CloudAlbumDetail>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
     });
 
     test('first-page refresh discards downstream cached pages on shifted server snapshots', () async {
@@ -980,7 +1321,7 @@ void main() {
         runner: runner,
         cache: cache,
         db: db,
-        browseFor: (uid) => accounts[uid],
+        browseFor: (uid, _) => accounts[uid],
         liveLibraryFolderKeys: (uid) => liveFolders[uid] ?? const {},
         touch: touched.add,
       );
@@ -1408,7 +1749,7 @@ void main() {
         runner: runner,
         cache: cache,
         db: db,
-        browseFor: (uid) => accounts[uid],
+        browseFor: (uid, _) => accounts[uid],
         liveLibraryFolderKeys: (_) =>
             gate?.future ?? Future.value(const <String>{}),
         touch: touched.add,
@@ -1497,5 +1838,162 @@ void main() {
         expect(cache.lengthOf(FolderBrowseService.cacheKind), 0);
       },
     );
+
+    test('account generation change cancels warm folder decoration without token cancellation', () async {
+      Completer<Set<String>>? gate;
+      final gatedService = FolderBrowseService(
+        runner: runner,
+        cache: cache,
+        db: db,
+        browseFor: (uid, _) => accounts[uid],
+        liveLibraryFolderKeys: (_) =>
+            gate?.future ?? Future.value(const <String>{}),
+        touch: touched.add,
+      );
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async => Ok(
+          FolderBrowsePage(
+            folders: const [CloudFolder(id: 'sub', name: 'Sub')],
+            files: [_davFile('dav-1', 'Albums/01.flac')],
+          ),
+        ),
+      );
+
+      expect(
+        await gatedService.level(
+          'dav-1',
+          folderId: 'Albums',
+          cancel: CancelToken(),
+        ),
+        isA<BrowseItems<FolderBrowseLevel>>(),
+      );
+      touched.clear();
+      queryCounter.trackSelects = 0;
+
+      gate = Completer<Set<String>>();
+      final uncancelledCaller = CancelToken();
+      final pending = gatedService.level(
+        'dav-1',
+        folderId: 'Albums',
+        cancel: uncancelledCaller,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      runner.setViewedAccount('dav-2');
+      runner.setViewedAccount('dav-1');
+      gate.complete(const {'sub'});
+
+      final res = await pending;
+      expect(uncancelledCaller.isCancelled, isFalse);
+      expect(
+        res,
+        isA<BrowseFailure<FolderBrowseLevel>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(touched, isEmpty);
+      expect(queryCounter.trackSelects, 0);
+    });
+
+    test('LRU eviction of folder page 1 never pairs fresh page 1 with an older cached page 2', () async {
+      final tinyCache = BrowseSessionCache(capacityPerKind: 3);
+      final tinyService = FolderBrowseService(
+        runner: runner,
+        cache: tinyCache,
+        db: db,
+        browseFor: (uid, _) => accounts[uid],
+        liveLibraryFolderKeys: (_) => const <String>{},
+        touch: touched.add,
+      );
+      var snapshot = 1;
+      final pagedCalls = <String?, int>{};
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (folderId, pageToken, _) async {
+          if (folderId == 'Other1' || folderId == 'Other2') {
+            return const Ok(FolderBrowsePage(folders: [], files: []));
+          }
+          pagedCalls[pageToken] = (pagedCalls[pageToken] ?? 0) + 1;
+          if (snapshot == 1) {
+            if (pageToken == null) {
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [CloudFolder(id: 'f1', name: 'One')],
+                  files: [_davFile('dav-1', 'a.flac')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(
+              FolderBrowsePage(
+                folders: const [CloudFolder(id: 'f2', name: 'Two')],
+                files: [_davFile('dav-1', 'b.flac')],
+              ),
+            );
+          }
+          if (pageToken == null) {
+            return Ok(
+              FolderBrowsePage(
+                folders: const [CloudFolder(id: 'f0', name: 'Zero')],
+                files: [_davFile('dav-1', 'x.flac')],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          return Ok(
+            FolderBrowsePage(
+              folders: const [CloudFolder(id: 'f3', name: 'Three')],
+              files: [_davFile('dav-1', 'c.flac')],
+            ),
+          );
+        },
+      );
+
+      // Cache order: [Paged:p1, Other1:p1, Paged:p2].
+      await tinyService.level(
+        'dav-1',
+        folderId: 'Paged',
+        cancel: CancelToken(),
+      );
+      await tinyService.level(
+        'dav-1',
+        folderId: 'Other1',
+        cancel: CancelToken(),
+      );
+      await tinyService.level(
+        'dav-1',
+        folderId: 'Paged',
+        pageToken: 'p2',
+        cancel: CancelToken(),
+      );
+      expect(pagedCalls, {null: 1, 'p2': 1});
+
+      // Evict Paged:p1 while Other1:p1 becomes LRU and Paged:p2 stays cached.
+      await tinyService.level(
+        'dav-1',
+        folderId: 'Other2',
+        cancel: CancelToken(),
+      );
+
+      snapshot = 2;
+      final p1 = (await tinyService.level(
+        'dav-1',
+        folderId: 'Paged',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>).value;
+      final p2 = (await tinyService.level(
+        'dav-1',
+        folderId: 'Paged',
+        pageToken: p1.nextPageToken,
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>).value;
+
+      expect([...p1.folders, ...p2.folders].map((f) => f.folder.id), [
+        'f0',
+        'f3',
+      ]);
+      expect(pagedCalls, {null: 2, 'p2': 2});
+    });
   });
 }

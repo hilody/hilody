@@ -9,7 +9,8 @@ import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
-import 'cloud_browse_providers.dart';
+import 'cloud_browse_lookup.dart';
+import 'folder_session_entries.dart';
 
 /// Which browse capability surface the search controller targets.
 ///

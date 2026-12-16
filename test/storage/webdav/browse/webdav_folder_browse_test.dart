@@ -332,6 +332,7 @@ void main() {
 
   test('failed WebDAV browse HTTP requests never log credentials or URLs', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final port = server.port;
     final received = <(String, String?)>[];
     var call = 0;
     server.listen((r) async {
@@ -352,7 +353,7 @@ void main() {
     final basicToken = base64.encode(utf8.encode('$userMarker:$passMarker'));
 
     final address =
-        (SourceAddress.parse('http://127.0.0.1:${server.port}/dav') as Ok).value
+        (SourceAddress.parse('http://127.0.0.1:$port/dav') as Ok).value
             as SourceAddress;
     final browse = WebDavFolderBrowse(
       WebDavProvider(WebDavClient(http, address, userMarker, passMarker)),
@@ -374,9 +375,16 @@ void main() {
     final err401 = _err(await browse.level(folderMarker, cancel: cancel));
     expect((err401.kind, err401.statusCode), (SourceErrorKind.authFailed, 401));
 
+    // Close the server so SourceHttpClient hits a real socket failure and emits
+    // a log record through the capture pipeline.
+    await server.close(force: true);
+    final errClosed = _err(await browse.level(folderMarker, cancel: cancel));
+    expect(errClosed.kind, SourceErrorKind.unreachable);
+
     expect(received, hasLength(2));
     expect(received.first.$1, contains(folderMarker));
     expect(received.first.$2, 'Basic $basicToken');
+    expect(records, isNotEmpty);
 
     final forbidden = [
       userMarker,
@@ -384,7 +392,7 @@ void main() {
       basicToken,
       folderMarker,
       'Authorization',
-      '127.0.0.1:${server.port}',
+      '127.0.0.1:$port',
     ];
     for (final record in records) {
       final combined =

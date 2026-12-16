@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
@@ -17,9 +19,13 @@ import 'package:kanaru/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:kanaru/src/library/domain/cloud/cloud_account_prefs.dart';
 import 'package:kanaru/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:kanaru/src/library/domain/covers/cover_file_paths.dart';
-import 'package:kanaru/src/library/state/cloud/browse/cloud_browse_providers.dart';
+import 'package:kanaru/src/library/state/cloud/browse/cloud_browse_cover_providers.dart';
+import 'package:kanaru/src/library/state/cloud/browse/cloud_browse_lookup.dart';
+import 'package:kanaru/src/library/state/cloud/browse/cloud_detail_controller.dart';
+import 'package:kanaru/src/library/state/cloud/browse/cloud_paged_list_controller.dart';
 import 'package:kanaru/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:kanaru/src/library/state/cloud/browse/folder_browse_controller.dart';
+import 'package:kanaru/src/library/state/cloud/browse/folder_session_entries.dart';
 import 'package:kanaru/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart'
     show StorageProvider, cloudStorageProvider;
@@ -29,13 +35,32 @@ import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/domain/network_cost.dart';
 import 'package:kanaru/src/platform/state/network_cost_provider.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
+import 'package:kanaru/src/storage/data/net/source_http_client.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:kanaru/src/storage/domain/cloud/browse/browse_page.dart';
 import 'package:kanaru/src/storage/domain/cloud/browse/cloud_cards.dart';
+import 'package:kanaru/src/storage/domain/cloud/browse/library_cloud_browse.dart';
 import 'package:kanaru/src/storage/domain/cloud/cloud_folder.dart';
 import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:kanaru/src/storage/domain/net/source_address.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../storage/subsonic/browse/fake_cloud_browse.dart';
+
+final class _SelectCounter extends QueryInterceptor {
+  int selects = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    selects++;
+    return super.runSelect(executor, statement, args);
+  }
+}
 
 final class _TestAppPaths implements AppPaths {
   _TestAppPaths(this.root);
@@ -156,7 +181,7 @@ void main() {
         ),
         if (!useProductionLookup)
           cloudBrowseLookupProvider.overrideWithValue(
-            lookupOverride ?? (uid) async => adapters[uid],
+            lookupOverride ?? (uid, _) async => adapters[uid],
           ),
         cloudBrowseAuthProvider.overrideWithValue((
           isNeedsLogin: loginSet.contains,
@@ -235,63 +260,87 @@ void main() {
     );
 
     testWidgets(
-      'disposing search at 100 ms cancels debounce timer immediately with zero lookups through 300 ms',
+      'disposing search at 100 ms cancels real pending debounce timer immediately with zero lookups through 300 ms',
       (tester) async {
-        var lookups = 0;
-        final container = createContainer(
-          accounts: [_account('sub-1', SourceKind.subsonic)],
-          lookupOverride: (uid) async {
-            lookups++;
-            return FakeCloudBrowse();
+        final realTimers = <Timer>[];
+        await runZoned(
+          () async {
+            var lookups = 0;
+            final container = createContainer(
+              accounts: [_account('sub-1', SourceKind.subsonic)],
+              lookupOverride: (uid, _) async {
+                lookups++;
+                return FakeCloudBrowse();
+              },
+            );
+            container.listen(cloudAccountsProvider, (_, _) {});
+            final sub = container.listen(
+              cloudLibrarySearchProvider(SourceKind.subsonic),
+              (_, _) {},
+            );
+            await tester.pump();
+
+            final ctrl = container.read(
+              cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
+            );
+            ctrl.setQuery('pending');
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(realTimers.where((t) => t.isActive), hasLength(1));
+
+            sub.close();
+            await tester.pump(Duration.zero);
+            expect(realTimers.where((t) => t.isActive), isEmpty);
+
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(lookups, 0);
           },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, f) {
+              final timer = parent.createTimer(zone, duration, f);
+              realTimers.add(timer);
+              return timer;
+            },
+          ),
         );
-        container.listen(cloudAccountsProvider, (_, _) {});
-        final sub = container.listen(
-          cloudLibrarySearchProvider(SourceKind.subsonic),
-          (_, _) {},
-        );
-        await tester.pump();
-
-        final ctrl = container.read(
-          cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
-        );
-        ctrl.setQuery('pending');
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(ctrl.hasPendingDebounceTimer, isTrue);
-
-        sub.close();
-        await tester.pump(Duration.zero);
-        expect(ctrl.hasPendingDebounceTimer, isFalse);
-
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(lookups, 0);
       },
     );
 
     testWidgets(
-      'disposing search at 100 ms leaves no pending timer at test end',
+      'disposing search at 100 ms leaves no active pending timer at test end',
       (tester) async {
-        final container = createContainer(
-          accounts: [_account('sub-1', SourceKind.subsonic)],
-          adapters: {'sub-1': FakeCloudBrowse()},
-        );
-        container.listen(cloudAccountsProvider, (_, _) {});
-        final sub = container.listen(
-          cloudLibrarySearchProvider(SourceKind.subsonic),
-          (_, _) {},
-        );
-        await tester.pump();
+        final realTimers = <Timer>[];
+        await runZoned(
+          () async {
+            final container = createContainer(
+              accounts: [_account('sub-1', SourceKind.subsonic)],
+              adapters: {'sub-1': FakeCloudBrowse()},
+            );
+            container.listen(cloudAccountsProvider, (_, _) {});
+            final sub = container.listen(
+              cloudLibrarySearchProvider(SourceKind.subsonic),
+              (_, _) {},
+            );
+            await tester.pump();
 
-        final ctrl = container.read(
-          cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
-        );
-        ctrl.setQuery('pending');
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(ctrl.hasPendingDebounceTimer, isTrue);
+            final ctrl = container.read(
+              cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
+            );
+            ctrl.setQuery('pending');
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(realTimers.where((t) => t.isActive), hasLength(1));
 
-        sub.close();
-        await tester.pump(Duration.zero);
-        expect(ctrl.hasPendingDebounceTimer, isFalse);
+            sub.close();
+            await tester.pump(Duration.zero);
+            expect(realTimers.where((t) => t.isActive), isEmpty);
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, f) {
+              final timer = parent.createTimer(zone, duration, f);
+              realTimers.add(timer);
+              return timer;
+            },
+          ),
+        );
       },
     );
 
@@ -323,7 +372,7 @@ void main() {
         );
         final container = createContainer(
           accounts: [_account('sub-1', SourceKind.subsonic)],
-          lookupOverride: (uid) {
+          lookupOverride: (uid, _) {
             lookupCount++;
             final gate = gatedLookup;
             if (gate != null) {
@@ -482,7 +531,7 @@ void main() {
         );
         final container = createContainer(
           accounts: [_account('dav-1', SourceKind.webdav)],
-          lookupOverride: (uid) async {
+          lookupOverride: (uid, _) async {
             lookupCalls++;
             return uid == 'dav-1' ? fake : null;
           },
@@ -568,7 +617,7 @@ void main() {
         );
         final container = createContainer(
           accounts: [_account('dav-1', SourceKind.webdav)],
-          lookupOverride: (uid) async {
+          lookupOverride: (uid, _) async {
             lookupCalls++;
             return uid == 'dav-1' ? fake : null;
           },
@@ -655,7 +704,7 @@ void main() {
         );
         final container = createContainer(
           accounts: [_account('sub-1', SourceKind.subsonic)],
-          lookupOverride: (uid) {
+          lookupOverride: (uid, _) {
             if (hangLookup) return Completer<Object?>().future;
             return Future.value(fake);
           },
@@ -899,6 +948,89 @@ void main() {
       final state = container.read(cloudAlbumsProvider(SourceKind.subsonic));
       expect(state.accountUid, 'sub-2');
       expect(state.items.map((a) => a.id), ['a-new']);
+    });
+
+    test('mounted list switch A -> B cancels A, renders B, and ignores A completing after B', () async {
+      final aGate =
+          Completer<Result<BrowsePage<CloudAlbumCard>, SourceError>>();
+      CancelToken? aToken;
+      var aCalls = 0;
+      var bCalls = 0;
+
+      final fakeA = FakeCloudBrowse(
+        onAlbums: (_, cancel) {
+          aCalls++;
+          aToken = cancel;
+          return aGate.future;
+        },
+      );
+      final fakeB = FakeCloudBrowse(
+        onAlbums: (_, _) async {
+          bCalls++;
+          return Ok(
+            BrowsePage(items: [_album('sub-2', 'b-1', 'Account B Album')]),
+          );
+        },
+      );
+
+      final container = createContainer(
+        accounts: [
+          _account('sub-1', SourceKind.subsonic, addedAt: 2),
+          _account('sub-2', SourceKind.subsonic, addedAt: 1),
+        ],
+        adapters: {'sub-1': fakeA, 'sub-2': fakeB},
+        initialPrefs: const CloudAccountPrefs(
+          view: {SourceKind.subsonic: 'sub-1'},
+        ),
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final listSub = container.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      addTearDown(listSub.close);
+      await pumpEventQueue();
+
+      expect(aCalls, 1);
+      expect(bCalls, 0);
+      expect(aToken?.isCancelled, isFalse);
+      expect(
+        container.read(cloudAlbumsProvider(SourceKind.subsonic)).loading,
+        isTrue,
+      );
+
+      // Switch viewed account from A to B while the list is mounted and A is pending.
+      await container
+          .read(cloudAccountPrefsProvider.notifier)
+          .select(SourceKind.subsonic, 'sub-2');
+      await pumpEventQueue();
+
+      expect(aToken?.isCancelled, isTrue);
+      expect(bCalls, 1);
+      var state = container.read(cloudAlbumsProvider(SourceKind.subsonic));
+      expect(state.accountUid, 'sub-2');
+      expect(state.loading, isFalse);
+      expect(state.items.map((a) => a.id), ['b-1']);
+
+      // Complete A AFTER B has already settled -> must not overwrite B or cache A.
+      aGate.complete(
+        Ok(BrowsePage(items: [_album('sub-1', 'a-stale', 'Stale A')])),
+      );
+      await pumpEventQueue();
+
+      state = container.read(cloudAlbumsProvider(SourceKind.subsonic));
+      expect(state.accountUid, 'sub-2');
+      expect(state.items.map((a) => a.id), ['b-1']);
+      expect(
+        container.read(browseSessionCacheProvider).get<Object>(
+          LibraryBrowseService.cacheKind,
+          'sub-1',
+          (listKind: 'albums', pageToken: null),
+        ),
+        isNull,
+      );
     });
   });
 
@@ -1299,6 +1431,96 @@ void main() {
       ]);
     });
 
+    test('cached Back navigation keeps accumulated multi-page FolderSessionEntries and refresh prunes real deletions', () async {
+      var includePage2 = true;
+      final fake = FakeCloudBrowse(
+        supportsServerSearch: false,
+        onLevel: (folderId, pageToken, cancel) async {
+          if (folderId == null) {
+            if (pageToken == null) {
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [CloudFolder(id: 'dir-a', name: 'Dir A')],
+                  files: [_song('dav-1', 'p1.flac', 'Page One')],
+                  nextPageToken: includePage2 ? 'p2' : null,
+                ),
+              );
+            }
+            return Ok(
+              FolderBrowsePage(
+                folders: const [CloudFolder(id: 'dir-b', name: 'Dir B')],
+                files: [_song('dav-1', 'p2.flac', 'Page Two')],
+              ),
+            );
+          }
+          if (folderId == 'dir-a') {
+            return Ok(
+              FolderBrowsePage(
+                folders: const [],
+                files: [_song('dav-1', 'dir-a/inside.flac', 'Inside A')],
+              ),
+            );
+          }
+          return const Ok(FolderBrowsePage(folders: [], files: []));
+        },
+      );
+      final container = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {'dav-1': fake},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final sub = container.listen(
+        folderBrowseControllerProvider(SourceKind.webdav),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+
+      final ctrl = container.read(
+        folderBrowseControllerProvider(SourceKind.webdav).notifier,
+      );
+      await ctrl.loadMore();
+      final session = container.read(folderSessionEntriesProvider);
+      expect(
+        session.foldersOf('dav-1').map((f) => f.folder.id),
+        containsAll(['dir-a', 'dir-b']),
+      );
+      expect(
+        session.filesOf('dav-1').map((f) => f.item.locator),
+        containsAll(['p1.flac', 'p2.flac']),
+      );
+
+      // Open a page-1 child and navigate back (cached, non-refresh):
+      // page-2 entries must remain indexed for local search.
+      await ctrl.open(const CloudFolder(id: 'dir-a', name: 'Dir A'));
+      await ctrl.back();
+      expect(
+        session.foldersOf('dav-1').map((f) => f.folder.id),
+        containsAll(['dir-a', 'dir-b']),
+      );
+      expect(
+        session.filesOf('dav-1').map((f) => f.item.locator),
+        containsAll(['p1.flac', 'p2.flac', 'dir-a/inside.flac']),
+      );
+
+      // Real deletion on server followed by refresh prunes deleted entries.
+      includePage2 = false;
+      await ctrl.refresh();
+      expect(session.foldersOf('dav-1').map((f) => f.folder.id).toList(), [
+        'dir-a',
+      ]);
+      expect(
+        session.filesOf('dav-1').map((f) => f.item.locator),
+        isNot(contains('p2.flac')),
+      );
+      expect(
+        session.filesOf('dav-1').map((f) => f.item.locator),
+        contains('p1.flac'),
+      );
+    });
+
     test('gated live-key lookup on a warmed folder during container teardown performs zero late touches and throws no error', () async {
       Completer<Set<String>>? gate;
       final touched = <String>[];
@@ -1328,7 +1550,7 @@ void main() {
             (ref) => Stream.value([_account('dav-1', SourceKind.webdav)]),
           ),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-          cloudBrowseLookupProvider.overrideWithValue((uid) async => fake),
+          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
             reportAuthFailed: (_) {},
@@ -1424,7 +1646,7 @@ void main() {
           _account('sub-1', SourceKind.subsonic, addedAt: 2),
           _account('sub-2', SourceKind.subsonic, addedAt: 1),
         ],
-        lookupOverride: (uid) {
+        lookupOverride: (uid, _) {
           if (gateNextLookup) {
             gateNextLookup = false;
             return lookupGate.future;
@@ -1441,7 +1663,7 @@ void main() {
       await pumpEventQueue();
 
       // 1. Stale uid ('sub-2' while 'sub-1' is viewed) returns null with 0 calls.
-      final staleReq = const CloudBrowseCoverRequest(
+      final staleReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-2',
         coverRef: 'any',
@@ -1457,19 +1679,19 @@ void main() {
       //    (a) delayed lookup does not start A's fetch after switch;
       //    (b) delayed bytes and delayed null do not write cache or no-cover.
       gateNextLookup = true;
-      final lookupReq = const CloudBrowseCoverRequest(
+      final lookupReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-1',
         coverRef: 'delayed-lookup',
         cardPx: 120,
       );
-      final bytesReq = const CloudBrowseCoverRequest(
+      final bytesReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-1',
         coverRef: 'delayed-bytes',
         cardPx: 120,
       );
-      final nullReq = const CloudBrowseCoverRequest(
+      final nullReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-1',
         coverRef: 'delayed-null',
@@ -1515,7 +1737,7 @@ void main() {
           .select(SourceKind.subsonic, 'sub-1');
       await pumpEventQueue();
 
-      final flakyReq = const CloudBrowseCoverRequest(
+      final flakyReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-1',
         coverRef: 'err-500',
@@ -1548,7 +1770,7 @@ void main() {
       );
       container2.listen(cloudAccountsProvider, (_, _) {});
       await pumpEventQueue();
-      final dispReq = const CloudBrowseCoverRequest(
+      final dispReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-1',
         coverRef: 'disposed-ref',
@@ -1573,7 +1795,7 @@ void main() {
       );
 
       // 4. 401 reports authFailed and blocks subsequent requests (needsLogin).
-      final authReq = const CloudBrowseCoverRequest(
+      final authReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-1',
         coverRef: 'err-401',
@@ -1588,7 +1810,7 @@ void main() {
       expect(coverCache.hasNoCover('sub-1', 'err-401'), isFalse);
 
       final callsBefore = coverCalls;
-      final blockedReq = const CloudBrowseCoverRequest(
+      final blockedReq = CloudBrowseCoverRequest(
         kind: SourceKind.subsonic,
         uid: 'sub-1',
         coverRef: 'after-401',
@@ -1717,10 +1939,10 @@ void main() {
       // Go offline to prove local artwork works offline with 0 remote calls.
       networkCost.setLevel(NetworkCostLevel.offline);
 
-      // (a) Direct localCoverKey with blank coverRef.
+      // (a) Direct localCoverKey verified against sub-1 with blank coverRef.
       expect(
         await readCover(
-          const CloudBrowseCoverRequest(
+          CloudBrowseCoverRequest(
             kind: SourceKind.subsonic,
             uid: 'sub-1',
             cardPx: 100,
@@ -1731,10 +1953,24 @@ void main() {
         bytes1,
       );
 
+      // (a2) Direct localCoverKey belonging only to sub-2 returns null under sub-1.
+      expect(
+        await readCover(
+          CloudBrowseCoverRequest(
+            kind: SourceKind.subsonic,
+            uid: 'sub-1',
+            cardPx: 200,
+            coverRef: null,
+            localCoverKey: coverKey2,
+          ),
+        ),
+        isNull,
+      );
+
       // (b) Known track locators with blank coverRef.
       expect(
         await readCover(
-          const CloudBrowseCoverRequest(
+          CloudBrowseCoverRequest(
             kind: SourceKind.subsonic,
             uid: 'sub-1',
             cardPx: 100,
@@ -1748,7 +1984,7 @@ void main() {
       // (c) Account-scoped coverRef matching track_details.cover_src.
       expect(
         await readCover(
-          const CloudBrowseCoverRequest(
+          CloudBrowseCoverRequest(
             kind: SourceKind.subsonic,
             uid: 'sub-1',
             cardPx: 100,
@@ -1761,7 +1997,7 @@ void main() {
       // (d) Account-scoped album title + artist with blank coverRef.
       expect(
         await readCover(
-          const CloudBrowseCoverRequest(
+          CloudBrowseCoverRequest(
             kind: SourceKind.subsonic,
             uid: 'sub-1',
             cardPx: 100,
@@ -1771,578 +2007,1086 @@ void main() {
         ),
         bytes1,
       );
+
+      // (d2) Title-only album hint without artist must NOT match another album.
+      expect(
+        await readCover(
+          CloudBrowseCoverRequest(
+            kind: SourceKind.subsonic,
+            uid: 'sub-1',
+            cardPx: 100,
+            albumTitle: 'Divide',
+          ),
+        ),
+        isNull,
+      );
       expect(remoteCalls, 0);
 
       // (e) Account isolation: sub-2's track does NOT match sub-1.
       expect(
         await readCover(
-          const CloudBrowseCoverRequest(
+          CloudBrowseCoverRequest(
             kind: SourceKind.subsonic,
             uid: 'sub-1',
             cardPx: 200,
             trackLocators: ['other-account-loc'],
             albumTitle: 'Other Album',
+            albumArtist: 'Other Artist',
           ),
         ),
         isNull,
       );
       expect(remoteCalls, 0);
     });
+
+    test('second build of the same cover request runs zero DB queries for both local hit and local miss', () async {
+      final tempDir = await Directory.systemTemp.createTemp('browse-cov-q-');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final paths = _TestAppPaths(tempDir);
+      await paths.ensureCreated();
+
+      final counter = _SelectCounter();
+      final countedDb = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection)
+            .interceptWith(counter),
+      );
+      addTearDown(countedDb.close);
+
+      const coverKey = 'aa/0123456789abcdef0123456789abcdef';
+      final localBytes = Uint8List.fromList([0xFF, 0xD8, 0x22, 0x33]);
+      final thumb = songCoverThumb(paths.cacheDir.path, coverKey);
+      await thumb.parent.create(recursive: true);
+      await thumb.writeAsBytes(localBytes);
+
+      final srcId = await addSource(
+        countedDb,
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        name: 'Sub 1',
+      );
+      await addMount(countedDb, srcId, root: 'https://s1.example');
+      final trackId = await countedDb
+          .into(countedDb.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 't-q-1',
+              sourceId: srcId,
+              locator: 'loc-q-1',
+              relPath: '',
+              title: 'Track Q',
+              coverKey: const Value(coverKey),
+              addedAt: 1000,
+              updatedAt: 1000,
+            ),
+          );
+      await countedDb
+          .into(countedDb.trackDetails)
+          .insert(
+            TrackDetailsCompanion.insert(
+              trackId: Value(trackId),
+              coverSrc: const Value('ref-local-hit'),
+            ),
+          );
+
+      final remoteBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+      final fake = FakeCloudBrowse(
+        onCover: (ref, _, _) async =>
+            ref == 'ref-remote-hit' ? Ok(remoteBytes) : const Ok(null),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(countedDb),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith(
+            (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
+          ),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+          appPathsProvider.overrideWithValue(paths),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      Future<Uint8List?> buildOnce(CloudBrowseCoverRequest req) async {
+        final sub = container.listen(cloudBrowseCoverProvider(req), (_, _) {});
+        try {
+          return await container.read(cloudBrowseCoverProvider(req).future);
+        } finally {
+          sub.close();
+          await pumpEventQueue();
+        }
+      }
+
+      // 1. Local-hit request: first build queries DB, second build hits memory cache with 0 queries.
+      final localReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'ref-local-hit',
+      );
+      counter.selects = 0;
+      expect(await buildOnce(localReq), localBytes);
+      expect(counter.selects, greaterThan(0));
+
+      counter.selects = 0;
+      expect(await buildOnce(localReq), localBytes);
+      expect(counter.selects, 0);
+
+      // 2. Local-miss + remote-hit request: first build queries DB, second build (even at new size 600) runs 0 queries.
+      final remoteReq300 = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'ref-remote-hit',
+      );
+      final remoteReq600 = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 200,
+        coverRef: 'ref-remote-hit',
+      );
+      counter.selects = 0;
+      expect(await buildOnce(remoteReq300), remoteBytes);
+      expect(counter.selects, greaterThan(0));
+
+      counter.selects = 0;
+      expect(await buildOnce(remoteReq300), remoteBytes);
+      expect(counter.selects, 0);
+
+      counter.selects = 0;
+      expect(await buildOnce(remoteReq600), remoteBytes);
+      expect(counter.selects, 0);
+
+      // 3. Local-miss + offline request: second build skips DB due to remembered local miss.
+      networkCost.setLevel(NetworkCostLevel.offline);
+      final offlineMissReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'ref-offline-miss',
+      );
+      counter.selects = 0;
+      expect(await buildOnce(offlineMissReq), isNull);
+      expect(counter.selects, greaterThan(0));
+
+      counter.selects = 0;
+      expect(await buildOnce(offlineMissReq), isNull);
+      expect(counter.selects, 0);
+    });
+
+    test('CloudBrowseCoverRequest snapshots trackLocators so list mutation after listen keeps identity and reuse', () async {
+      var coverCalls = 0;
+      final fake = FakeCloudBrowse(
+        onCover: (_, _, _) async {
+          coverCalls++;
+          return Ok(Uint8List.fromList([0xFF, 0xD8, 0xAB]));
+        },
+      );
+      final container = createContainer(
+        accounts: [_account('sub-1', SourceKind.subsonic)],
+        adapters: {'sub-1': fake},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final locators = <String>['loc-1'];
+      final req1 = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'snap-ref',
+        trackLocators: locators,
+      );
+      final initialHash = req1.hashCode;
+
+      final sub1 = container.listen(cloudBrowseCoverProvider(req1), (_, _) {});
+      // Mutate caller's list after subscribing.
+      locators.add('loc-2');
+
+      expect(req1.trackLocators, ['loc-1']);
+      expect(req1.hashCode, initialHash);
+      expect(() => req1.trackLocators.add('loc-3'), throwsUnsupportedError);
+
+      final reqEquivalent = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'snap-ref',
+        trackLocators: const ['loc-1'],
+      );
+      expect(req1, reqEquivalent);
+      expect(req1.hashCode, reqEquivalent.hashCode);
+
+      final bytes1 = await container.read(
+        cloudBrowseCoverProvider(req1).future,
+      );
+      final bytes2 = await container.read(
+        cloudBrowseCoverProvider(reqEquivalent).future,
+      );
+      expect(bytes1, [0xFF, 0xD8, 0xAB]);
+      expect(bytes2, bytes1);
+      expect(coverCalls, 1);
+
+      sub1.close();
+      await pumpEventQueue();
+    });
   });
 
-  group(
-    'Detail refresh, controller error handling, disposal guards and pruning',
-    () {
-      test('detail providers refresh invalidates service cache key and fetches changed detail for same id', () async {
-        var version = 1;
-        final fake = FakeCloudBrowse(
-          onAlbum: (id, cancel) async => Ok(
-            CloudAlbumDetail(
-              album: _album('sub-1', id, 'Album v$version'),
-              songs: [_song('sub-1', 's-$version', 'Song v$version')],
-            ),
+  group('Detail refresh, controller error handling, disposal guards and pruning', () {
+    test('detail providers refresh invalidates service cache key and fetches changed detail for same id', () async {
+      var version = 1;
+      final fake = FakeCloudBrowse(
+        onAlbum: (id, cancel) async => Ok(
+          CloudAlbumDetail(
+            album: _album('sub-1', id, 'Album v$version'),
+            songs: [_song('sub-1', 's-$version', 'Song v$version')],
           ),
-          onArtist: (id, cancel) async => Ok(
-            CloudArtistDetail(
-              artist: CloudArtistCard(
-                accountUid: 'sub-1',
-                id: id,
-                name: 'Artist v$version',
+        ),
+        onArtist: (id, cancel) async => Ok(
+          CloudArtistDetail(
+            artist: CloudArtistCard(
+              accountUid: 'sub-1',
+              id: id,
+              name: 'Artist v$version',
+            ),
+            albums: const [],
+          ),
+        ),
+        onPlaylist: (id, cancel) async => Ok(
+          CloudPlaylistDetail(
+            playlist: CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: id,
+              name: 'Playlist v$version',
+            ),
+            songs: const [],
+          ),
+        ),
+      );
+      final container = createContainer(
+        accounts: [_account('sub-1', SourceKind.subsonic)],
+        adapters: {'sub-1': fake},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      const albumArg = (kind: SourceKind.subsonic, id: 'id-1');
+      final albumSub = container.listen(
+        cloudAlbumDetailProvider(albumArg),
+        (_, _) {},
+      );
+      addTearDown(albumSub.close);
+      final firstAlbum = await container.read(
+        cloudAlbumDetailProvider(albumArg).future,
+      );
+      expect(
+        (firstAlbum as BrowseItems<CloudAlbumDetail>).value.album.title,
+        'Album v1',
+      );
+
+      version = 2;
+      await container
+          .read(cloudAlbumDetailProvider(albumArg).notifier)
+          .refresh();
+      final refreshedAlbum = container
+          .read(cloudAlbumDetailProvider(albumArg))
+          .requireValue;
+      expect(
+        (refreshedAlbum as BrowseItems<CloudAlbumDetail>).value.album.title,
+        'Album v2',
+      );
+
+      const artistArg = (kind: SourceKind.subsonic, id: 'ar-1');
+      final artistSub = container.listen(
+        cloudArtistDetailProvider(artistArg),
+        (_, _) {},
+      );
+      addTearDown(artistSub.close);
+      final firstArtist = await container.read(
+        cloudArtistDetailProvider(artistArg).future,
+      );
+      expect(
+        (firstArtist as BrowseItems<CloudArtistDetail>).value.artist.name,
+        'Artist v2',
+      );
+
+      version = 3;
+      await container
+          .read(cloudArtistDetailProvider(artistArg).notifier)
+          .refresh();
+      final refreshedArtist = container
+          .read(cloudArtistDetailProvider(artistArg))
+          .requireValue;
+      expect(
+        (refreshedArtist as BrowseItems<CloudArtistDetail>).value.artist.name,
+        'Artist v3',
+      );
+
+      const playlistArg = (kind: SourceKind.subsonic, id: 'pl-1');
+      final playlistSub = container.listen(
+        cloudPlaylistDetailProvider(playlistArg),
+        (_, _) {},
+      );
+      addTearDown(playlistSub.close);
+      final firstPlaylist = await container.read(
+        cloudPlaylistDetailProvider(playlistArg).future,
+      );
+      expect(
+        (firstPlaylist as BrowseItems<CloudPlaylistDetail>).value.playlist.name,
+        'Playlist v3',
+      );
+
+      version = 4;
+      await container
+          .read(cloudPlaylistDetailProvider(playlistArg).notifier)
+          .refresh();
+      final refreshedPlaylist = container
+          .read(cloudPlaylistDetailProvider(playlistArg))
+          .requireValue;
+      expect(
+        (refreshedPlaylist as BrowseItems<CloudPlaylistDetail>)
+            .value
+            .playlist
+            .name,
+        'Playlist v4',
+      );
+    });
+
+    test('detail refresh while initial build is pending stays loading and late first build never overwrites fresh detail for album, artist and playlist', () async {
+      // Test both gated fetch AND gated touch across album, artist and playlist.
+      final albumV1Gate = Completer<Result<CloudAlbumDetail, SourceError>>();
+      final albumV2Gate = Completer<Result<CloudAlbumDetail, SourceError>>();
+      var albumCalls = 0;
+
+      final artistV1Gate = Completer<Result<CloudArtistDetail, SourceError>>();
+      final artistV2Gate = Completer<Result<CloudArtistDetail, SourceError>>();
+      var artistCalls = 0;
+
+      final playlistTouchGate = Completer<void>();
+      var gateNextTouch = false;
+      var playlistCalls = 0;
+      final playlistV2Gate =
+          Completer<Result<CloudPlaylistDetail, SourceError>>();
+
+      final fake = FakeCloudBrowse(
+        onAlbum: (id, cancel) {
+          albumCalls++;
+          return albumCalls == 1 ? albumV1Gate.future : albumV2Gate.future;
+        },
+        onArtist: (id, cancel) {
+          artistCalls++;
+          return artistCalls == 1 ? artistV1Gate.future : artistV2Gate.future;
+        },
+        onPlaylist: (id, cancel) async {
+          playlistCalls++;
+          if (playlistCalls == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: id,
+                  name: 'Playlist v1',
+                ),
+                songs: const [],
               ),
-              albums: const [],
-            ),
+            );
+          }
+          return playlistV2Gate.future;
+        },
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith(
+            (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
           ),
-          onPlaylist: (id, cancel) async => Ok(
-            CloudPlaylistDetail(
-              playlist: CloudPlaylistCard(
-                accountUid: 'sub-1',
-                id: id,
-                name: 'Playlist v$version',
-              ),
-              songs: const [],
-            ),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((uid) async {
+            if (gateNextTouch) {
+              gateNextTouch = false;
+              await playlistTouchGate.future;
+            }
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      // 1. Album: refresh while build #1 is pending -> stays loading; completing #1 late never overwrites v2.
+      const albumArg = (kind: SourceKind.subsonic, id: 'al-race');
+      final albumStates = <AsyncValue<BrowseResult<CloudAlbumDetail>?>>[];
+      final albumSub = container.listen(
+        cloudAlbumDetailProvider(albumArg),
+        (_, next) => albumStates.add(next),
+        fireImmediately: true,
+      );
+      addTearDown(albumSub.close);
+      await pumpEventQueue();
+      expect(albumCalls, 1);
+
+      final albumRefresh = container
+          .read(cloudAlbumDetailProvider(albumArg).notifier)
+          .refresh();
+      await pumpEventQueue();
+      expect(albumCalls, 2);
+      expect(
+        container.read(cloudAlbumDetailProvider(albumArg)).isLoading,
+        isTrue,
+      );
+
+      // Complete v2 first, verify v2, then release stale v1 -> v2 stays intact.
+      albumV2Gate.complete(
+        Ok(
+          CloudAlbumDetail(
+            album: _album('sub-1', 'al-race', 'Album v2'),
+            songs: const [],
           ),
-        );
-        final container = createContainer(
-          accounts: [_account('sub-1', SourceKind.subsonic)],
-          adapters: {'sub-1': fake},
-        );
-        container.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
+        ),
+      );
+      await albumRefresh;
+      expect(
+        (container.read(cloudAlbumDetailProvider(albumArg)).requireValue
+                as BrowseItems<CloudAlbumDetail>)
+            .value
+            .album
+            .title,
+        'Album v2',
+      );
+      albumV1Gate.complete(
+        Ok(
+          CloudAlbumDetail(
+            album: _album('sub-1', 'al-race', 'Album v1'),
+            songs: const [],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(
+        (container.read(cloudAlbumDetailProvider(albumArg)).requireValue
+                as BrowseItems<CloudAlbumDetail>)
+            .value
+            .album
+            .title,
+        'Album v2',
+      );
+      expect(
+        albumStates.where((s) => s.value is BrowseFailure<CloudAlbumDetail>),
+        isEmpty,
+      );
 
-        const albumArg = (kind: SourceKind.subsonic, id: 'id-1');
-        final albumSub = container.listen(
-          cloudAlbumDetailProvider(albumArg),
-          (_, _) {},
-        );
-        addTearDown(albumSub.close);
-        final firstAlbum = await container.read(
-          cloudAlbumDetailProvider(albumArg).future,
-        );
-        expect(
-          (firstAlbum as BrowseItems<CloudAlbumDetail>).value.album.title,
-          'Album v1',
-        );
+      // 2. Artist: release stale v1 WHILE v2 is still loading -> stays loading (no cancelled flash), then resolves to v2.
+      const artistArg = (kind: SourceKind.subsonic, id: 'ar-race');
+      final artistStates = <AsyncValue<BrowseResult<CloudArtistDetail>?>>[];
+      final artistSub = container.listen(
+        cloudArtistDetailProvider(artistArg),
+        (_, next) => artistStates.add(next),
+        fireImmediately: true,
+      );
+      addTearDown(artistSub.close);
+      await pumpEventQueue();
+      expect(artistCalls, 1);
 
-        version = 2;
-        await container
-            .read(cloudAlbumDetailProvider(albumArg).notifier)
-            .refresh();
-        final refreshedAlbum = container
-            .read(cloudAlbumDetailProvider(albumArg))
-            .requireValue;
-        expect(
-          (refreshedAlbum as BrowseItems<CloudAlbumDetail>).value.album.title,
-          'Album v2',
-        );
+      final artistRefresh = container
+          .read(cloudArtistDetailProvider(artistArg).notifier)
+          .refresh();
+      await pumpEventQueue();
+      expect(artistCalls, 2);
 
-        const artistArg = (kind: SourceKind.subsonic, id: 'ar-1');
-        final artistSub = container.listen(
-          cloudArtistDetailProvider(artistArg),
-          (_, _) {},
-        );
-        addTearDown(artistSub.close);
-        final firstArtist = await container.read(
-          cloudArtistDetailProvider(artistArg).future,
-        );
-        expect(
-          (firstArtist as BrowseItems<CloudArtistDetail>).value.artist.name,
-          'Artist v2',
-        );
+      artistV1Gate.complete(
+        Ok(
+          CloudArtistDetail(
+            artist: const CloudArtistCard(
+              accountUid: 'sub-1',
+              id: 'ar-race',
+              name: 'Artist v1',
+            ),
+            albums: const [],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(
+        container.read(cloudArtistDetailProvider(artistArg)).isLoading,
+        isTrue,
+      );
+      expect(
+        artistStates.where((s) => s.value is BrowseFailure<CloudArtistDetail>),
+        isEmpty,
+      );
 
-        version = 3;
-        await container
-            .read(cloudArtistDetailProvider(artistArg).notifier)
-            .refresh();
-        final refreshedArtist = container
-            .read(cloudArtistDetailProvider(artistArg))
-            .requireValue;
-        expect(
-          (refreshedArtist as BrowseItems<CloudArtistDetail>).value.artist.name,
-          'Artist v3',
-        );
+      artistV2Gate.complete(
+        Ok(
+          CloudArtistDetail(
+            artist: const CloudArtistCard(
+              accountUid: 'sub-1',
+              id: 'ar-race',
+              name: 'Artist v2',
+            ),
+            albums: const [],
+          ),
+        ),
+      );
+      await artistRefresh;
+      expect(
+        (container.read(cloudArtistDetailProvider(artistArg)).requireValue
+                as BrowseItems<CloudArtistDetail>)
+            .value
+            .artist
+            .name,
+        'Artist v2',
+      );
 
-        const playlistArg = (kind: SourceKind.subsonic, id: 'pl-1');
-        final playlistSub = container.listen(
-          cloudPlaylistDetailProvider(playlistArg),
-          (_, _) {},
-        );
-        addTearDown(playlistSub.close);
-        final firstPlaylist = await container.read(
-          cloudPlaylistDetailProvider(playlistArg).future,
-        );
-        expect(
-          (firstPlaylist as BrowseItems<CloudPlaylistDetail>)
-              .value
-              .playlist
-              .name,
-          'Playlist v3',
-        );
+      // 3. Playlist: gate touch after fetching v1, refresh to v2, then release original touch -> v2 stays intact.
+      gateNextTouch = true;
+      const playlistArg = (kind: SourceKind.subsonic, id: 'pl-race');
+      final playlistStates = <AsyncValue<BrowseResult<CloudPlaylistDetail>?>>[];
+      final playlistSub = container.listen(
+        cloudPlaylistDetailProvider(playlistArg),
+        (_, next) => playlistStates.add(next),
+        fireImmediately: true,
+      );
+      addTearDown(playlistSub.close);
+      await pumpEventQueue();
+      expect(playlistCalls, 1);
 
-        version = 4;
-        await container
-            .read(cloudPlaylistDetailProvider(playlistArg).notifier)
-            .refresh();
-        final refreshedPlaylist = container
-            .read(cloudPlaylistDetailProvider(playlistArg))
-            .requireValue;
-        expect(
-          (refreshedPlaylist as BrowseItems<CloudPlaylistDetail>)
-              .value
-              .playlist
-              .name,
-          'Playlist v4',
-        );
-      });
+      final playlistRefresh = container
+          .read(cloudPlaylistDetailProvider(playlistArg).notifier)
+          .refresh();
+      await pumpEventQueue();
+      expect(playlistCalls, 2);
+      expect(
+        container.read(cloudPlaylistDetailProvider(playlistArg)).isLoading,
+        isTrue,
+      );
 
-      test('production lookup maps removed account StateError to notFound and restore authFailed to authFailed', () async {
-        // Account 'sub-missing' is in cloudAccountsProvider stream but absent
-        // from DB so CloudAccountsQuery.live throws StateError.
+      playlistV2Gate.complete(
+        Ok(
+          CloudPlaylistDetail(
+            playlist: const CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-race',
+              name: 'Playlist v2',
+            ),
+            songs: const [],
+          ),
+        ),
+      );
+      await playlistRefresh;
+      expect(
+        (container.read(cloudPlaylistDetailProvider(playlistArg)).requireValue
+                as BrowseItems<CloudPlaylistDetail>)
+            .value
+            .playlist
+            .name,
+        'Playlist v2',
+      );
+
+      playlistTouchGate.complete();
+      await pumpEventQueue();
+      expect(
+        (container.read(cloudPlaylistDetailProvider(playlistArg)).requireValue
+                as BrowseItems<CloudPlaylistDetail>)
+            .value
+            .playlist
+            .name,
+        'Playlist v2',
+      );
+      expect(
+        playlistStates.where(
+          (s) => s.value is BrowseFailure<CloudPlaylistDetail>,
+        ),
+        isEmpty,
+      );
+    });
+
+    testWidgets(
+      'production lookup closes storage subscription on 10 s timeout, cancel, page close, account switch and provider disposal',
+      (tester) async {
+        var storageDisposes = 0;
         final container = ProviderContainer(
           overrides: [
             appDatabaseProvider.overrideWithValue(db),
             networkCostProvider.overrideWithValue(networkCost),
             cloudAccountsProvider.overrideWith(
-              (ref) =>
-                  Stream.value([_account('sub-missing', SourceKind.subsonic)]),
+              (ref) => Stream.value([
+                _account('sub-hung', SourceKind.subsonic, addedAt: 2),
+                _account('sub-other', SourceKind.subsonic, addedAt: 1),
+              ]),
             ),
-            cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+            cloudAccountPrefsProvider.overrideWith(
+              () => _TestPrefsNotifier(
+                const CloudAccountPrefs(
+                  view: {SourceKind.subsonic: 'sub-hung'},
+                ),
+              ),
+            ),
             cloudBrowseAuthProvider.overrideWithValue((
               isNeedsLogin: (_) => false,
               reportAuthFailed: (_) {},
             )),
             cloudBrowseTouchProvider.overrideWithValue((_) async {}),
-            cloudStorageProvider('sub-missing').overrideWith(
-              (ref) => Future<StorageProvider>.error(
-                StateError('Unknown cloud account'),
-              ),
-            ),
+            cloudStorageProvider('sub-hung').overrideWith((ref) {
+              ref.onDispose(() => storageDisposes++);
+              return Completer<StorageProvider>().future;
+            }),
           ],
         );
         addTearDown(container.dispose);
         container.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
+        await tester.pump();
 
-        final sub = container.listen(
+        // 1. 10 s runner timeout disposes cloudStorageProvider(uid).
+        final pageSub = container.listen(
           cloudAlbumsProvider(SourceKind.subsonic),
           (_, _) {},
         );
-        addTearDown(sub.close);
-        await pumpEventQueue();
+        await tester.pump(Duration.zero);
+        expect(storageDisposes, 0);
 
-        final state = container.read(cloudAlbumsProvider(SourceKind.subsonic));
-        expect(state.loading, isFalse);
-        expect(state.error?.kind, SourceErrorKind.notFound);
-
-        // Restore throwing SourceError(authFailed) reports authFailed.
-        final reported = <String>[];
-        final container2 = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            networkCostProvider.overrideWithValue(networkCost),
-            cloudAccountsProvider.overrideWith(
-              (ref) =>
-                  Stream.value([_account('sub-auth', SourceKind.subsonic)]),
-            ),
-            cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-            cloudBrowseAuthProvider.overrideWithValue((
-              isNeedsLogin: (_) => false,
-              reportAuthFailed: reported.add,
-            )),
-            cloudBrowseTouchProvider.overrideWithValue((_) async {}),
-            cloudStorageProvider('sub-auth').overrideWith(
-              (ref) => Future<StorageProvider>.error(
-                const SourceError(SourceErrorKind.authFailed),
-              ),
-            ),
-          ],
+        await tester.pump(const Duration(seconds: 11));
+        expect(
+          container.read(cloudAlbumsProvider(SourceKind.subsonic)).error?.kind,
+          SourceErrorKind.timeout,
         );
-        addTearDown(container2.dispose);
-        container2.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
+        pageSub.close();
+        await tester.pump(Duration.zero);
+        await tester.pump(Duration.zero);
+        expect(storageDisposes, 1);
 
-        final sub2 = container2.listen(
+        // 2. Closing page while restore is hung disposes cloudStorageProvider(uid).
+        final pageSub2 = container.listen(
           cloudAlbumsProvider(SourceKind.subsonic),
           (_, _) {},
         );
-        addTearDown(sub2.close);
-        await pumpEventQueue();
+        await tester.pump(Duration.zero);
+        pageSub2.close();
+        await tester.pump(Duration.zero);
+        await tester.pump(Duration.zero);
+        expect(storageDisposes, 2);
 
-        final state2 = container2.read(
-          cloudAlbumsProvider(SourceKind.subsonic),
-        );
-        expect(state2.loading, isFalse);
-        expect(state2.error?.kind, SourceErrorKind.authFailed);
-        expect(reported, ['sub-auth']);
-      });
-
-      test('thrown lookup and decoration errors before and after disposal never stick loading or throw uncaught', () async {
-        // 1. Paged list initial load throws, then recovers; loadMore throws.
-        var failLookup = true;
-        var failLoadMore = false;
-        final fake = FakeCloudBrowse(
-          onAlbums: (pageToken, cancel) async {
-            if (pageToken == null) {
-              return Ok(
-                BrowsePage(
-                  items: [_album('sub-1', 'a1', 'One')],
-                  nextPageToken: 'p2',
-                ),
-              );
-            }
-            if (failLoadMore) throw Exception('boom on loadMore');
-            return Ok(BrowsePage(items: [_album('sub-1', 'a2', 'Two')]));
-          },
-        );
-        final container = createContainer(
-          accounts: [_account('sub-1', SourceKind.subsonic)],
-          lookupOverride: (uid) async {
-            if (failLookup) throw Exception('lookup exploded');
-            return fake;
-          },
-        );
-        container.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
-
-        final listSub = container.listen(
-          cloudAlbumsProvider(SourceKind.subsonic),
-          (_, _) {},
-        );
-        addTearDown(listSub.close);
-        await pumpEventQueue();
-
-        var listState = container.read(
-          cloudAlbumsProvider(SourceKind.subsonic),
-        );
-        expect(listState.loading, isFalse);
-        expect(listState.error?.kind, SourceErrorKind.protocol);
-
-        // Refresh succeeds once lookup recovers.
-        failLookup = false;
-        await container
-            .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
-            .refresh();
-        listState = container.read(cloudAlbumsProvider(SourceKind.subsonic));
-        expect(listState.loading, isFalse);
-        expect(listState.items.map((a) => a.id), ['a1']);
-
-        // loadMore throws -> clears loadingMore, preserves items, sets error.
-        failLoadMore = true;
-        await container
-            .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
-            .loadMore();
-        listState = container.read(cloudAlbumsProvider(SourceKind.subsonic));
-        expect(listState.loadingMore, isFalse);
-        expect(listState.items.map((a) => a.id), ['a1']);
-        expect(listState.error?.kind, SourceErrorKind.protocol);
-
-        // 2. Folder decoration throwing liveLibraryFolderKeys clears loading.
-        final davFake = FakeCloudBrowse(
-          onLevel: (_, _, _) async => const Ok(
-            FolderBrowsePage(
-              folders: [CloudFolder(id: 'f1', name: 'One')],
-              files: [],
+        // 3. Direct caller cancel disposes cloudStorageProvider(uid).
+        final cancelToken = CancelToken();
+        final lookup = container.read(cloudBrowseLookupProvider);
+        final directFuture = lookup('sub-hung', cancelToken);
+        await tester.pump(Duration.zero);
+        cancelToken.cancel();
+        await expectLater(
+          directFuture,
+          throwsA(
+            isA<SourceError>().having(
+              (e) => e.kind,
+              'kind',
+              SourceErrorKind.cancelled,
             ),
           ),
         );
-        final folderContainer = createContainer(
-          accounts: [_account('dav-1', SourceKind.webdav)],
-          adapters: {'dav-1': davFake},
-          liveFolderKeysLookup: (_) =>
-              Future<Set<String>>.error(Exception('db error in decoration')),
-        );
-        folderContainer.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
+        await tester.pump(Duration.zero);
+        await tester.pump(Duration.zero);
+        expect(storageDisposes, 3);
 
-        final folderSub = folderContainer.listen(
-          folderBrowseControllerProvider(SourceKind.webdav),
+        // 4. Invalidating cloudBrowseLookupProvider disposes active storage subscription.
+        final lookupSub = container.listen(
+          cloudBrowseLookupProvider,
           (_, _) {},
         );
-        addTearDown(folderSub.close);
-        await pumpEventQueue();
-
-        final folderState = folderContainer.read(
-          folderBrowseControllerProvider(SourceKind.webdav),
+        addTearDown(lookupSub.close);
+        final pendingOnInvalidate = container.read(cloudBrowseLookupProvider)(
+          'sub-hung',
+          CancelToken(),
         );
-        expect(folderState.loading, isFalse);
-        expect(folderState.error?.kind, SourceErrorKind.protocol);
-
-        // 3. Thrown error AFTER disposal is consumed silently with no state/ref touch.
-        final lateErrorGate = Completer<Object?>();
-        final disposeContainer = createContainer(
-          accounts: [_account('sub-1', SourceKind.subsonic)],
-          lookupOverride: (_) => lateErrorGate.future,
+        await tester.pump(Duration.zero);
+        container.invalidate(cloudBrowseLookupProvider);
+        await expectLater(
+          pendingOnInvalidate,
+          throwsA(
+            isA<SourceError>().having(
+              (e) => e.kind,
+              'kind',
+              SourceErrorKind.cancelled,
+            ),
+          ),
         );
-        disposeContainer.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
+        await tester.pump(Duration.zero);
+        await tester.pump(Duration.zero);
+        expect(storageDisposes, 4);
 
-        final dispSub = disposeContainer.listen(
+        // 5. Account switch while hung disposes cloudStorageProvider(uid).
+        final pageSub3 = container.listen(
           cloudAlbumsProvider(SourceKind.subsonic),
           (_, _) {},
         );
-        await pumpEventQueue();
-        dispSub.close();
-        await pumpEventQueue();
+        await tester.pump(Duration.zero);
+        await container
+            .read(cloudAccountPrefsProvider.notifier)
+            .select(SourceKind.subsonic, 'sub-other');
+        await tester.pump(Duration.zero);
+        await tester.pump(Duration.zero);
+        expect(storageDisposes, 5);
+        pageSub3.close();
+        await tester.pump(Duration.zero);
+        await tester.pump(Duration.zero);
+      },
+    );
 
-        lateErrorGate.completeError(Exception('late error after dispose'));
-        await pumpEventQueue();
-      });
-
-      testWidgets(
-        'search initial and loadMore, folder loadMore, and detail refresh catch thrown errors without sticking loading',
-        (tester) async {
-          var throwSearch = true;
-          var throwSearchMore = false;
-          final fake = FakeCloudBrowse(
-            onLibrarySearch: (query, pageToken, cancel) async {
-              if (pageToken == null) {
-                if (throwSearch) throw Exception('search exploded');
-                return Ok(
-                  CloudLibrarySearchResult(
-                    songs: BrowsePage(
-                      items: [_song('sub-1', 's1', 'One')],
-                      nextPageToken: 'p2',
-                    ),
-                    albums: const BrowsePage(items: []),
-                    artists: const BrowsePage(items: []),
-                  ),
-                );
-              }
-              if (throwSearchMore) throw Exception('search more exploded');
-              return Ok(
-                CloudLibrarySearchResult(
-                  songs: BrowsePage(items: [_song('sub-1', 's2', 'Two')]),
-                  albums: const BrowsePage(items: []),
-                  artists: const BrowsePage(items: []),
-                ),
-              );
-            },
-            onLevel: (folderId, pageToken, cancel) async {
-              if (pageToken == null) {
-                return const Ok(
-                  FolderBrowsePage(
-                    folders: [CloudFolder(id: 'f1', name: 'One')],
-                    files: [],
-                    nextPageToken: 'p2',
-                  ),
-                );
-              }
-              throw Exception('folder loadMore exploded');
-            },
-            onAlbum: (id, cancel) async {
-              if (throwSearchMore) throw Exception('detail refresh exploded');
-              return Ok(
-                CloudAlbumDetail(
-                  album: _album('sub-1', id, 'Init'),
-                  songs: const [],
-                ),
-              );
-            },
-          );
-          final container = createContainer(
-            accounts: [
-              _account('sub-1', SourceKind.subsonic),
-              _account('dav-1', SourceKind.webdav),
-            ],
-            adapters: {'sub-1': fake, 'dav-1': fake},
-          );
-          container.listen(cloudAccountsProvider, (_, _) {});
-          final searchSub = container.listen(
-            cloudLibrarySearchProvider(SourceKind.subsonic),
-            (_, _) {},
-          );
-          final folderSub = container.listen(
-            folderBrowseControllerProvider(SourceKind.webdav),
-            (_, _) {},
-          );
-          const detailArg = (kind: SourceKind.subsonic, id: 'alb-err');
-          final detailSub = container.listen(
-            cloudAlbumDetailProvider(detailArg),
-            (_, _) {},
-          );
-          addTearDown(searchSub.close);
-          addTearDown(folderSub.close);
-          addTearDown(detailSub.close);
-          await tester.pump();
-          await tester.pump();
-
-          final searchCtrl = container.read(
-            cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
-          );
-          searchCtrl.setQuery('boom');
-          await tester.pump(const Duration(milliseconds: 300));
-          expect(
-            container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
-            isA<CloudSearchFailure>().having(
-              (f) => f.error.kind,
-              'kind',
-              SourceErrorKind.protocol,
-            ),
-          );
-
-          // Recover search, then throw on search loadMore.
-          throwSearch = false;
-          throwSearchMore = true;
-          searchCtrl.setQuery('ok');
-          await tester.pump(const Duration(milliseconds: 300));
-          expect(
-            container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
-            isA<CloudSearchLibraryResults>(),
-          );
-          await searchCtrl.loadMore();
-          expect(
-            container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
-            isA<CloudSearchFailure>().having(
-              (f) => f.error.kind,
-              'kind',
-              SourceErrorKind.protocol,
-            ),
-          );
-
-          // Folder loadMore throws -> clears loadingMore, preserves page 1.
-          await container
-              .read(folderBrowseControllerProvider(SourceKind.webdav).notifier)
-              .loadMore();
-          final fState = container.read(
-            folderBrowseControllerProvider(SourceKind.webdav),
-          );
-          expect(fState.loadingMore, isFalse);
-          expect(fState.folders.map((f) => f.folder.id), ['f1']);
-          expect(fState.error?.kind, SourceErrorKind.protocol);
-
-          // Detail refresh throws -> resolves to BrowseFailure(protocol), not loading.
-          await container
-              .read(cloudAlbumDetailProvider(detailArg).notifier)
-              .refresh();
-          final dState = container.read(cloudAlbumDetailProvider(detailArg));
-          expect(dState.isLoading, isFalse);
-          expect(
-            dState.value,
-            isA<BrowseFailure<CloudAlbumDetail>>().having(
-              (f) => f.error.kind,
-              'kind',
-              SourceErrorKind.protocol,
-            ),
-          );
-        },
+    test('production lookup during AsyncLoading reload waits for new attempt and failing restore runs once with no retry timers', () async {
+      final http = SourceHttpClient();
+      addTearDown(http.close);
+      final address =
+          (SourceAddress.parse('https://reload.example.test') as Ok).value
+              as SourceAddress;
+      final validProvider = SubsonicProvider(
+        SubsonicClient.login(http, address, 'alice', 'secret'),
       );
 
-      test('CloudPagedListController refresh drops downstream pages and deduplicates shifted page boundaries', () async {
-        var snapshot = 1;
-        final fake = FakeCloudBrowse(
-          onAlbums: (pageToken, cancel) async {
-            if (snapshot == 1) {
-              if (pageToken == null) {
-                return Ok(
-                  BrowsePage(
-                    items: [_album('sub-1', 'A', 'A')],
-                    nextPageToken: 'p2',
-                  ),
-                );
-              }
-              return Ok(BrowsePage(items: [_album('sub-1', 'B', 'B')]));
+      var attempts = 0;
+      final secondAttemptGate = Completer<StorageProvider>();
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudStorageProvider('sub-reload').overrideWith((ref) async {
+            attempts++;
+            if (attempts == 1) {
+              throw const SourceError(SourceErrorKind.authFailed);
             }
-            if (pageToken == null) {
-              return Ok(
-                BrowsePage(
-                  items: [_album('sub-1', 'X', 'X'), _album('sub-1', 'A', 'A')],
-                  nextPageToken: 'p2',
-                ),
-              );
-            }
-            return Ok(
-              BrowsePage(
-                items: [_album('sub-1', 'A', 'A'), _album('sub-1', 'B', 'B')],
+            return secondAttemptGate.future;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Keep cloudStorageProvider alive after an initial authFailed error so
+      // invalidating it enters AsyncLoading while retaining hasError == true.
+      final keepAliveSub = container.listen(
+        cloudStorageProvider('sub-reload'),
+        (_, _) {},
+      );
+      addTearDown(keepAliveSub.close);
+      await pumpEventQueue();
+      expect(attempts, 1);
+      expect(
+        container.read(cloudStorageProvider('sub-reload')).hasError,
+        isTrue,
+      );
+
+      container.invalidate(cloudStorageProvider('sub-reload'));
+      final reloadingState = container.read(cloudStorageProvider('sub-reload'));
+      expect(reloadingState.isLoading, isTrue);
+      expect(reloadingState.hasError, isTrue);
+
+      var settled = false;
+      final lookupFuture = container
+          .read(cloudBrowseLookupProvider)('sub-reload', CancelToken())
+          .then((adapter) {
+            settled = true;
+            return adapter;
+          });
+      await pumpEventQueue();
+      expect(settled, isFalse);
+
+      secondAttemptGate.complete(validProvider);
+      final adapter = await lookupFuture;
+      expect(settled, isTrue);
+      expect(adapter, isA<LibraryCloudBrowse>());
+      expect(attempts, 2);
+
+      // Separate failing restore with no extra listener runs once with zero retry timers.
+      final activeTimers = <Timer>[];
+      await runZoned(
+        () async {
+          var failAttempts = 0;
+          var failDisposes = 0;
+          final failContainer = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              networkCostProvider.overrideWithValue(networkCost),
+              cloudStorageProvider('sub-once').overrideWith((ref) async {
+                failAttempts++;
+                ref.onDispose(() => failDisposes++);
+                throw const SourceError(SourceErrorKind.authFailed);
+              }),
+            ],
+          );
+          addTearDown(failContainer.dispose);
+
+          await expectLater(
+            failContainer.read(cloudBrowseLookupProvider)(
+              'sub-once',
+              CancelToken(),
+            ),
+            throwsA(
+              isA<SourceError>().having(
+                (e) => e.kind,
+                'kind',
+                SourceErrorKind.authFailed,
               ),
-            );
+            ),
+          );
+          await pumpEventQueue();
+          expect(failAttempts, 1);
+          expect(failDisposes, 1);
+          expect(activeTimers.where((t) => t.isActive), isEmpty);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            final timer = parent.createTimer(zone, duration, f);
+            activeTimers.add(timer);
+            return timer;
           },
-        );
-        final container = createContainer(
-          accounts: [_account('sub-1', SourceKind.subsonic)],
-          adapters: {'sub-1': fake},
-        );
-        container.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
+        ),
+      );
+    });
 
-        final sub = container.listen(
-          cloudAlbumsProvider(SourceKind.subsonic),
-          (_, _) {},
-        );
-        addTearDown(sub.close);
-        await pumpEventQueue();
+    test('production lookup maps removed account StateError to notFound and restore authFailed to authFailed', () async {
+      // Account 'sub-missing' is in cloudAccountsProvider stream but absent
+      // from DB so CloudAccountsQuery.live throws StateError.
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith(
+            (ref) =>
+                Stream.value([_account('sub-missing', SourceKind.subsonic)]),
+          ),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+          cloudStorageProvider('sub-missing').overrideWith(
+            (ref) => Future<StorageProvider>.error(
+              StateError('Unknown cloud account'),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
 
-        final ctrl = container.read(
-          cloudAlbumsProvider(SourceKind.subsonic).notifier,
-        );
-        await ctrl.loadMore();
-        expect(
-          container
-              .read(cloudAlbumsProvider(SourceKind.subsonic))
-              .items
-              .map((a) => a.id),
-          ['A', 'B'],
-        );
+      final sub = container.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
 
-        snapshot = 2;
-        await ctrl.refresh();
-        await ctrl.loadMore();
-        expect(
-          container
-              .read(cloudAlbumsProvider(SourceKind.subsonic))
-              .items
-              .map((a) => a.id),
-          ['X', 'A', 'B'],
-        );
-      });
+      final state = container.read(cloudAlbumsProvider(SourceKind.subsonic));
+      expect(state.loading, isFalse);
+      expect(state.error?.kind, SourceErrorKind.notFound);
 
-      test('retained controller callbacks after autoDispose are safe no-ops without reading state or ref', () async {
-        var calls = 0;
-        final fake = FakeCloudBrowse(
-          onAlbums: (_, _) async {
-            calls++;
+      // Restore throwing SourceError(authFailed) reports authFailed.
+      final reported = <String>[];
+      final container2 = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith(
+            (ref) => Stream.value([_account('sub-auth', SourceKind.subsonic)]),
+          ),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: reported.add,
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+          cloudStorageProvider('sub-auth').overrideWith(
+            (ref) => Future<StorageProvider>.error(
+              const SourceError(SourceErrorKind.authFailed),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container2.dispose);
+      container2.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final sub2 = container2.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      addTearDown(sub2.close);
+      await pumpEventQueue();
+
+      final state2 = container2.read(cloudAlbumsProvider(SourceKind.subsonic));
+      expect(state2.loading, isFalse);
+      expect(state2.error?.kind, SourceErrorKind.authFailed);
+      expect(reported, ['sub-auth']);
+    });
+
+    test('thrown lookup and decoration errors before and after disposal never stick loading or throw uncaught', () async {
+      // 1. Paged list initial load throws, then recovers; loadMore throws.
+      var failLookup = true;
+      var failLoadMore = false;
+      final fake = FakeCloudBrowse(
+        onAlbums: (pageToken, cancel) async {
+          if (pageToken == null) {
             return Ok(
               BrowsePage(
                 items: [_album('sub-1', 'a1', 'One')],
                 nextPageToken: 'p2',
               ),
             );
-          },
-          onAlbum: (id, _) async {
-            calls++;
+          }
+          if (failLoadMore) throw Exception('boom on loadMore');
+          return Ok(BrowsePage(items: [_album('sub-1', 'a2', 'Two')]));
+        },
+      );
+      final container = createContainer(
+        accounts: [_account('sub-1', SourceKind.subsonic)],
+        lookupOverride: (uid, _) async {
+          if (failLookup) throw Exception('lookup exploded');
+          return fake;
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final listSub = container.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      addTearDown(listSub.close);
+      await pumpEventQueue();
+
+      var listState = container.read(cloudAlbumsProvider(SourceKind.subsonic));
+      expect(listState.loading, isFalse);
+      expect(listState.error?.kind, SourceErrorKind.protocol);
+
+      // Refresh succeeds once lookup recovers.
+      failLookup = false;
+      await container
+          .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
+          .refresh();
+      listState = container.read(cloudAlbumsProvider(SourceKind.subsonic));
+      expect(listState.loading, isFalse);
+      expect(listState.items.map((a) => a.id), ['a1']);
+
+      // loadMore throws -> clears loadingMore, preserves items, sets error.
+      failLoadMore = true;
+      await container
+          .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
+          .loadMore();
+      listState = container.read(cloudAlbumsProvider(SourceKind.subsonic));
+      expect(listState.loadingMore, isFalse);
+      expect(listState.items.map((a) => a.id), ['a1']);
+      expect(listState.error?.kind, SourceErrorKind.protocol);
+
+      // 2. Folder decoration throwing liveLibraryFolderKeys clears loading.
+      final davFake = FakeCloudBrowse(
+        onLevel: (_, _, _) async => const Ok(
+          FolderBrowsePage(
+            folders: [CloudFolder(id: 'f1', name: 'One')],
+            files: [],
+          ),
+        ),
+      );
+      final folderContainer = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {'dav-1': davFake},
+        liveFolderKeysLookup: (_) =>
+            Future<Set<String>>.error(Exception('db error in decoration')),
+      );
+      folderContainer.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final folderSub = folderContainer.listen(
+        folderBrowseControllerProvider(SourceKind.webdav),
+        (_, _) {},
+      );
+      addTearDown(folderSub.close);
+      await pumpEventQueue();
+
+      final folderState = folderContainer.read(
+        folderBrowseControllerProvider(SourceKind.webdav),
+      );
+      expect(folderState.loading, isFalse);
+      expect(folderState.error?.kind, SourceErrorKind.protocol);
+
+      // 3. Thrown error AFTER disposal is consumed silently with no state/ref touch.
+      final lateErrorGate = Completer<Object?>();
+      final disposeContainer = createContainer(
+        accounts: [_account('sub-1', SourceKind.subsonic)],
+        lookupOverride: (_, _) => lateErrorGate.future,
+      );
+      disposeContainer.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final dispSub = disposeContainer.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      await pumpEventQueue();
+      dispSub.close();
+      await pumpEventQueue();
+
+      lateErrorGate.completeError(Exception('late error after dispose'));
+      await pumpEventQueue();
+    });
+
+    testWidgets(
+      'search initial and loadMore, folder loadMore, and detail refresh catch thrown errors without sticking loading',
+      (tester) async {
+        var throwSearch = true;
+        var throwSearchMore = false;
+        final fake = FakeCloudBrowse(
+          onLibrarySearch: (query, pageToken, cancel) async {
+            if (pageToken == null) {
+              if (throwSearch) throw Exception('search exploded');
+              return Ok(
+                CloudLibrarySearchResult(
+                  songs: BrowsePage(
+                    items: [_song('sub-1', 's1', 'One')],
+                    nextPageToken: 'p2',
+                  ),
+                  albums: const BrowsePage(items: []),
+                  artists: const BrowsePage(items: []),
+                ),
+              );
+            }
+            if (throwSearchMore) throw Exception('search more exploded');
             return Ok(
-              CloudAlbumDetail(
-                album: _album('sub-1', id, 'One'),
-                songs: const [],
+              CloudLibrarySearchResult(
+                songs: BrowsePage(items: [_song('sub-1', 's2', 'Two')]),
+                albums: const BrowsePage(items: []),
+                artists: const BrowsePage(items: []),
               ),
             );
           },
-          onLevel: (_, _, _) async {
-            calls++;
-            return const Ok(
-              FolderBrowsePage(
-                folders: [CloudFolder(id: 'f1', name: 'One')],
-                files: [],
-                nextPageToken: 'p2',
+          onLevel: (folderId, pageToken, cancel) async {
+            if (pageToken == null) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'f1', name: 'One')],
+                  files: [],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            throw Exception('folder loadMore exploded');
+          },
+          onAlbum: (id, cancel) async {
+            if (throwSearchMore) throw Exception('detail refresh exploded');
+            return Ok(
+              CloudAlbumDetail(
+                album: _album('sub-1', id, 'Init'),
+                songs: const [],
               ),
             );
           },
@@ -2355,147 +3099,343 @@ void main() {
           adapters: {'sub-1': fake, 'dav-1': fake},
         );
         container.listen(cloudAccountsProvider, (_, _) {});
-        await pumpEventQueue();
-
-        final listSub = container.listen(
-          cloudAlbumsProvider(SourceKind.subsonic),
-          (_, _) {},
-        );
-        final folderSub = container.listen(
-          folderBrowseControllerProvider(SourceKind.webdav),
-          (_, _) {},
-        );
         final searchSub = container.listen(
           cloudLibrarySearchProvider(SourceKind.subsonic),
           (_, _) {},
         );
-        const detailArg = (kind: SourceKind.subsonic, id: 'alb-1');
-        final detailSub = container.listen(
-          cloudAlbumDetailProvider(detailArg),
-          (_, _) {},
-        );
-        await pumpEventQueue();
-
-        final listCtrl = container.read(
-          cloudAlbumsProvider(SourceKind.subsonic).notifier,
-        );
-        final folderCtrl = container.read(
-          folderBrowseControllerProvider(SourceKind.webdav).notifier,
-        );
-        final searchCtrl = container.read(
-          cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
-        );
-        final detailCtrl = container.read(
-          cloudAlbumDetailProvider(detailArg).notifier,
-        );
-
-        // Close last listeners and pump disposal.
-        listSub.close();
-        folderSub.close();
-        searchSub.close();
-        detailSub.close();
-        await pumpEventQueue();
-        final callsBefore = calls;
-
-        // Every public callback on disposed controllers must be a no-op and
-        // never throw when state/ref are no longer usable.
-        await listCtrl.refresh();
-        await listCtrl.loadMore();
-        await folderCtrl.open(const CloudFolder(id: 'f1', name: 'One'));
-        expect(await folderCtrl.back(), isFalse);
-        await folderCtrl.jumpTo(0);
-        await folderCtrl.refresh();
-        await folderCtrl.loadMore();
-        searchCtrl.setQuery('hello');
-        searchCtrl.clear();
-        await searchCtrl.loadMore();
-        await detailCtrl.refresh();
-
-        expect(calls, callsBefore);
-      });
-
-      test('removing an account prunes FolderSessionEntries, BrowseSessionCache and BrowseCoverCache', () async {
-        final accountsStream =
-            StreamController<List<CloudAccountView>>.broadcast();
-        addTearDown(accountsStream.close);
-
-        final fakeDav = FakeCloudBrowse(
-          onLevel: (_, _, _) async => Ok(
-            FolderBrowsePage(
-              folders: const [CloudFolder(id: 'f1', name: 'Folder 1')],
-              files: [_song('dav-1', 'a.flac', 'A')],
-            ),
-          ),
-        );
-        final fakeSub = FakeCloudBrowse(
-          onAlbums: (_, _) async =>
-              Ok(BrowsePage(items: [_album('sub-1', 'a1', 'Album 1')])),
-        );
-        final container = createContainer(
-          accounts: const [],
-          accountsStream: accountsStream.stream,
-          adapters: {'dav-1': fakeDav, 'sub-1': fakeSub, 'sub-2': fakeSub},
-        );
-        container.listen(cloudAccountsProvider, (_, _) {});
-        accountsStream.add([
-          _account('dav-1', SourceKind.webdav),
-          _account('sub-1', SourceKind.subsonic, addedAt: 2),
-          _account('sub-2', SourceKind.subsonic, addedAt: 1),
-        ]);
-        await pumpEventQueue();
-
-        // Populate all three caches for dav-1, sub-1, and sub-2.
         final folderSub = container.listen(
           folderBrowseControllerProvider(SourceKind.webdav),
           (_, _) {},
         );
-        final listSub = container.listen(
-          cloudAlbumsProvider(SourceKind.subsonic),
+        const detailArg = (kind: SourceKind.subsonic, id: 'alb-err');
+        final detailSub = container.listen(
+          cloudAlbumDetailProvider(detailArg),
           (_, _) {},
         );
+        addTearDown(searchSub.close);
         addTearDown(folderSub.close);
-        addTearDown(listSub.close);
-        await pumpEventQueue();
+        addTearDown(detailSub.close);
+        await tester.pump();
+        await tester.pump();
 
-        final coverCache = container.read(browseCoverCacheProvider);
-        coverCache.put('sub-1', 'c1', 300, Uint8List.fromList([0xFF, 0xD8, 1]));
-        coverCache.markNoCover('sub-1', 'missing-1');
-        coverCache.put('sub-2', 'c2', 300, Uint8List.fromList([0xFF, 0xD8, 2]));
-
-        final sessionCache = container.read(browseSessionCacheProvider);
-        sessionCache.put('library', 'sub-2', ('albums', null), 'keep');
-
-        final folderEntries = container.read(folderSessionEntriesProvider);
-        expect(folderEntries.foldersOf('dav-1'), isNotEmpty);
-
-        // Remove dav-1 and sub-1; keep sub-2.
-        accountsStream.add([_account('sub-2', SourceKind.subsonic)]);
-        await pumpEventQueue();
-
-        expect(folderEntries.foldersOf('dav-1'), isEmpty);
-        expect(folderEntries.filesOf('dav-1'), isEmpty);
-        expect(
-          sessionCache.get<Object>(LibraryBrowseService.cacheKind, 'sub-1', (
-            listKind: 'albums',
-            pageToken: null,
-          )),
-          isNull,
+        final searchCtrl = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
         );
+        searchCtrl.setQuery('boom');
+        await tester.pump(const Duration(milliseconds: 300));
         expect(
-          sessionCache.get<Object>(FolderBrowseService.cacheKind, 'dav-1', (
-            folderId: null,
-            pageToken: null,
-          )),
-          isNull,
+          container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
+          isA<CloudSearchFailure>().having(
+            (f) => f.error.kind,
+            'kind',
+            SourceErrorKind.protocol,
+          ),
         );
+
+        // Recover search, then throw on search loadMore.
+        throwSearch = false;
+        throwSearchMore = true;
+        searchCtrl.setQuery('ok');
+        await tester.pump(const Duration(milliseconds: 300));
         expect(
-          sessionCache.get<String>('library', 'sub-2', ('albums', null)),
-          'keep',
+          container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
+          isA<CloudSearchLibraryResults>(),
         );
-        expect(coverCache.get('sub-1', 'c1', 300), isNull);
-        expect(coverCache.hasNoCover('sub-1', 'missing-1'), isFalse);
-        expect(coverCache.get('sub-2', 'c2', 300), [0xFF, 0xD8, 2]);
-      });
-    },
-  );
+        await searchCtrl.loadMore();
+        expect(
+          container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
+          isA<CloudSearchFailure>().having(
+            (f) => f.error.kind,
+            'kind',
+            SourceErrorKind.protocol,
+          ),
+        );
+
+        // Folder loadMore throws -> clears loadingMore, preserves page 1.
+        await container
+            .read(folderBrowseControllerProvider(SourceKind.webdav).notifier)
+            .loadMore();
+        final fState = container.read(
+          folderBrowseControllerProvider(SourceKind.webdav),
+        );
+        expect(fState.loadingMore, isFalse);
+        expect(fState.folders.map((f) => f.folder.id), ['f1']);
+        expect(fState.error?.kind, SourceErrorKind.protocol);
+
+        // Detail refresh throws -> resolves to BrowseFailure(protocol), not loading.
+        await container
+            .read(cloudAlbumDetailProvider(detailArg).notifier)
+            .refresh();
+        await tester.pump(Duration.zero);
+        final dState = container.read(cloudAlbumDetailProvider(detailArg));
+        expect(dState.isLoading, isFalse);
+        expect(
+          dState.value,
+          isA<BrowseFailure<CloudAlbumDetail>>().having(
+            (f) => f.error.kind,
+            'kind',
+            SourceErrorKind.protocol,
+          ),
+        );
+      },
+    );
+
+    test('CloudPagedListController refresh drops downstream pages and deduplicates shifted page boundaries', () async {
+      var snapshot = 1;
+      final tokenCalls = <String?, int>{};
+      final fake = FakeCloudBrowse(
+        onAlbums: (pageToken, cancel) async {
+          tokenCalls[pageToken] = (tokenCalls[pageToken] ?? 0) + 1;
+          if (snapshot == 1) {
+            if (pageToken == null) {
+              return Ok(
+                BrowsePage(
+                  items: [_album('sub-1', 'A', 'A')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(BrowsePage(items: [_album('sub-1', 'B', 'B')]));
+          }
+          if (pageToken == null) {
+            return Ok(
+              BrowsePage(
+                items: [_album('sub-1', 'X', 'X'), _album('sub-1', 'A', 'A')],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          return Ok(
+            BrowsePage(
+              items: [
+                _album('sub-1', 'A', 'A'),
+                _album('sub-1', 'B', 'B'),
+                _album('sub-1', 'C', 'C'),
+              ],
+            ),
+          );
+        },
+      );
+      final container = createContainer(
+        accounts: [_account('sub-1', SourceKind.subsonic)],
+        adapters: {'sub-1': fake},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final sub = container.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+
+      final ctrl = container.read(
+        cloudAlbumsProvider(SourceKind.subsonic).notifier,
+      );
+      await ctrl.loadMore();
+      expect(tokenCalls, {null: 1, 'p2': 1});
+      expect(
+        container
+            .read(cloudAlbumsProvider(SourceKind.subsonic))
+            .items
+            .map((a) => a.id),
+        ['A', 'B'],
+      );
+
+      snapshot = 2;
+      await ctrl.refresh();
+      await ctrl.loadMore();
+      expect(tokenCalls, {null: 2, 'p2': 2});
+      expect(
+        container
+            .read(cloudAlbumsProvider(SourceKind.subsonic))
+            .items
+            .map((a) => a.id),
+        ['X', 'A', 'B', 'C'],
+      );
+    });
+
+    test('retained controller callbacks after autoDispose are safe no-ops without reading state or ref', () async {
+      var calls = 0;
+      final fake = FakeCloudBrowse(
+        onAlbums: (_, _) async {
+          calls++;
+          return Ok(
+            BrowsePage(
+              items: [_album('sub-1', 'a1', 'One')],
+              nextPageToken: 'p2',
+            ),
+          );
+        },
+        onAlbum: (id, _) async {
+          calls++;
+          return Ok(
+            CloudAlbumDetail(
+              album: _album('sub-1', id, 'One'),
+              songs: const [],
+            ),
+          );
+        },
+        onLevel: (_, _, _) async {
+          calls++;
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'f1', name: 'One')],
+              files: [],
+              nextPageToken: 'p2',
+            ),
+          );
+        },
+      );
+      final container = createContainer(
+        accounts: [
+          _account('sub-1', SourceKind.subsonic),
+          _account('dav-1', SourceKind.webdav),
+        ],
+        adapters: {'sub-1': fake, 'dav-1': fake},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final listSub = container.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      final folderSub = container.listen(
+        folderBrowseControllerProvider(SourceKind.webdav),
+        (_, _) {},
+      );
+      final searchSub = container.listen(
+        cloudLibrarySearchProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      const detailArg = (kind: SourceKind.subsonic, id: 'alb-1');
+      final detailSub = container.listen(
+        cloudAlbumDetailProvider(detailArg),
+        (_, _) {},
+      );
+      await pumpEventQueue();
+
+      final listCtrl = container.read(
+        cloudAlbumsProvider(SourceKind.subsonic).notifier,
+      );
+      final folderCtrl = container.read(
+        folderBrowseControllerProvider(SourceKind.webdav).notifier,
+      );
+      final searchCtrl = container.read(
+        cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
+      );
+      final detailCtrl = container.read(
+        cloudAlbumDetailProvider(detailArg).notifier,
+      );
+
+      // Close last listeners and pump disposal.
+      listSub.close();
+      folderSub.close();
+      searchSub.close();
+      detailSub.close();
+      await pumpEventQueue();
+      final callsBefore = calls;
+
+      // Every public callback on disposed controllers must be a no-op and
+      // never throw when state/ref are no longer usable.
+      await listCtrl.refresh();
+      await listCtrl.loadMore();
+      await folderCtrl.open(const CloudFolder(id: 'f1', name: 'One'));
+      expect(await folderCtrl.back(), isFalse);
+      await folderCtrl.jumpTo(0);
+      await folderCtrl.refresh();
+      await folderCtrl.loadMore();
+      searchCtrl.setQuery('hello');
+      searchCtrl.clear();
+      await searchCtrl.loadMore();
+      await detailCtrl.refresh();
+
+      expect(calls, callsBefore);
+    });
+
+    test('removing an account prunes FolderSessionEntries, BrowseSessionCache and BrowseCoverCache', () async {
+      final accountsStream =
+          StreamController<List<CloudAccountView>>.broadcast();
+      addTearDown(accountsStream.close);
+
+      final fakeDav = FakeCloudBrowse(
+        onLevel: (_, _, _) async => Ok(
+          FolderBrowsePage(
+            folders: const [CloudFolder(id: 'f1', name: 'Folder 1')],
+            files: [_song('dav-1', 'a.flac', 'A')],
+          ),
+        ),
+      );
+      final fakeSub = FakeCloudBrowse(
+        onAlbums: (_, _) async =>
+            Ok(BrowsePage(items: [_album('sub-1', 'a1', 'Album 1')])),
+      );
+      final container = createContainer(
+        accounts: const [],
+        accountsStream: accountsStream.stream,
+        adapters: {'dav-1': fakeDav, 'sub-1': fakeSub, 'sub-2': fakeSub},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      accountsStream.add([
+        _account('dav-1', SourceKind.webdav),
+        _account('sub-1', SourceKind.subsonic, addedAt: 2),
+        _account('sub-2', SourceKind.subsonic, addedAt: 1),
+      ]);
+      await pumpEventQueue();
+
+      // Populate all three caches for dav-1, sub-1, and sub-2.
+      final folderSub = container.listen(
+        folderBrowseControllerProvider(SourceKind.webdav),
+        (_, _) {},
+      );
+      final listSub = container.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      addTearDown(folderSub.close);
+      addTearDown(listSub.close);
+      await pumpEventQueue();
+
+      final coverCache = container.read(browseCoverCacheProvider);
+      coverCache.put('sub-1', 'c1', 300, Uint8List.fromList([0xFF, 0xD8, 1]));
+      coverCache.markNoCover('sub-1', 'missing-1');
+      coverCache.put('sub-2', 'c2', 300, Uint8List.fromList([0xFF, 0xD8, 2]));
+
+      final sessionCache = container.read(browseSessionCacheProvider);
+      sessionCache.put('library', 'sub-2', ('albums', null), 'keep');
+
+      final folderEntries = container.read(folderSessionEntriesProvider);
+      expect(folderEntries.foldersOf('dav-1'), isNotEmpty);
+
+      // Remove dav-1 and sub-1; keep sub-2.
+      accountsStream.add([_account('sub-2', SourceKind.subsonic)]);
+      await pumpEventQueue();
+
+      expect(folderEntries.foldersOf('dav-1'), isEmpty);
+      expect(folderEntries.filesOf('dav-1'), isEmpty);
+      expect(
+        sessionCache.get<Object>(LibraryBrowseService.cacheKind, 'sub-1', (
+          listKind: 'albums',
+          pageToken: null,
+        )),
+        isNull,
+      );
+      expect(
+        sessionCache.get<Object>(FolderBrowseService.cacheKind, 'dav-1', (
+          folderId: null,
+          pageToken: null,
+        )),
+        isNull,
+      );
+      expect(
+        sessionCache.get<String>('library', 'sub-2', ('albums', null)),
+        'keep',
+      );
+      expect(coverCache.get('sub-1', 'c1', 300), isNull);
+      expect(coverCache.hasNoCover('sub-1', 'missing-1'), isFalse);
+      expect(coverCache.get('sub-2', 'c2', 300), [0xFF, 0xD8, 2]);
+    });
+  });
 }

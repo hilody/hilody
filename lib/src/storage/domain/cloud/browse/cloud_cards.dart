@@ -32,6 +32,23 @@ final class CloudSongTags {
   final int? durationMs;
   final int? bitrate;
   final String? codec;
+
+  /// Returns a snapshot whose list fields are unmodifiable copies.
+  CloudSongTags frozen() => CloudSongTags(
+    title: title,
+    coverRef: coverRef,
+    album: album,
+    artists: List<String>.unmodifiable(artists),
+    albumArtists: List<String>.unmodifiable(albumArtists),
+    genres: List<String>.unmodifiable(genres),
+    composers: List<String>.unmodifiable(composers),
+    trackNo: trackNo,
+    discNo: discNo,
+    year: year,
+    durationMs: durationMs,
+    bitrate: bitrate,
+    codec: codec,
+  );
 }
 
 /// One browsed song from a cloud account, before persisting to the library DB.
@@ -51,6 +68,20 @@ final class CloudSongItem {
   final String? revision;
   final CloudSongTags? serverTags;
   final int? sizeBytes;
+
+  /// Returns a snapshot whose nested tag lists cannot be mutated by the caller.
+  CloudSongItem frozen() {
+    final tags = serverTags;
+    if (tags == null) return this;
+    return CloudSongItem(
+      accountUid: accountUid,
+      locator: locator,
+      relPath: relPath,
+      revision: revision,
+      sizeBytes: sizeBytes,
+      serverTags: tags.frozen(),
+    );
+  }
 }
 
 /// Summary card for an album returned by a cloud library server.

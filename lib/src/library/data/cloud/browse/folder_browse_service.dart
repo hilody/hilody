@@ -20,6 +20,7 @@ import 'browse_session_cache.dart';
 const _sqlChunk = 500;
 
 typedef _FolderLevelKey = ({String? folderId, String? pageToken});
+typedef _CachedFolderPage = ({int generation, FolderBrowsePage page});
 
 typedef _ScannedTrack = ({
   String title,
@@ -46,9 +47,12 @@ final class FolderBrowseService {
   final AccountBrowseRunner _runner;
   final BrowseSessionCache _cache;
   final AppDatabase _db;
-  final FutureOr<FolderCloudBrowse?> Function(String uid) _browseFor;
+  final FutureOr<FolderCloudBrowse?> Function(String uid, CancelToken cancel)
+  _browseFor;
   final FutureOr<Set<String>> Function(String uid) _liveLibraryFolderKeys;
   final FutureOr<void> Function(String uid) _touch;
+  final _folderGenerations = <(String, String?), int>{};
+  int _nextPageGen = 0;
 
   /// Opens the viewed account's root directory directly (`folderId == null`).
   Future<BrowseResult<FolderBrowseLevel>> openRoot(
@@ -82,6 +86,7 @@ final class FolderBrowseService {
     }
 
     final _FolderLevelKey cacheKey = (folderId: folderId, pageToken: pageToken);
+    final folderGenKey = (uid, folderId);
     if (refresh) {
       if (pageToken == null) {
         _cache.invalidateWhere(
@@ -89,17 +94,21 @@ final class FolderBrowseService {
           uid,
           (key) => key is _FolderLevelKey && key.folderId == folderId,
         );
+        _folderGenerations[folderGenKey] = ++_nextPageGen;
       } else {
         _cache.invalidate(cacheKind, uid, cacheKey);
       }
     }
 
     final shouldTouch = folderId != null && pageToken == null;
-    final cached = _cache.get<FolderBrowsePage>(cacheKind, uid, cacheKey);
-    if (cached != null) {
+    final currentGen = _folderGenerations[folderGenKey];
+    final cached = _cache.get<_CachedFolderPage>(cacheKind, uid, cacheKey);
+    if (cached != null &&
+        currentGen != null &&
+        cached.generation == currentGen) {
       final decorated = await _decorate(
         uid,
-        cached,
+        cached.page,
         trailIds,
         cancel: cancel,
         generation: gen,
@@ -116,13 +125,16 @@ final class FolderBrowseService {
       return BrowseItems(decorated);
     }
 
+    final startGen = pageToken == null
+        ? null
+        : _folderGenerations.putIfAbsent(folderGenKey, () => ++_nextPageGen);
+
     final result = await _runner.run<FolderBrowsePage>(
       uid,
       (token) async {
-        final browse = await _browseFor(uid);
-        if (token.isCancelled || !_runner.isActive(uid, gen)) {
-          return const Err(SourceError(SourceErrorKind.cancelled));
-        }
+        final browse = await _browseFor(uid, token);
+        final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+        if (blocked != null) return Err(blocked);
         if (browse == null) {
           return const Err(SourceError(SourceErrorKind.notThisProtocol));
         }
@@ -147,7 +159,24 @@ final class FolderBrowseService {
         if (decorated == null || _isStale(uid, gen, cancel)) {
           return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
         }
-        _cache.put(cacheKind, uid, cacheKey, value);
+        if (pageToken == null) {
+          final pageGen = ++_nextPageGen;
+          _folderGenerations[folderGenKey] = pageGen;
+          _cache.invalidateWhere(
+            cacheKind,
+            uid,
+            (key) => key is _FolderLevelKey && key.folderId == folderId,
+          );
+          _cache.put<_CachedFolderPage>(cacheKind, uid, cacheKey, (
+            generation: pageGen,
+            page: value,
+          ));
+        } else if (_folderGenerations[folderGenKey] == startGen) {
+          _cache.put<_CachedFolderPage>(cacheKind, uid, cacheKey, (
+            generation: startGen!,
+            page: value,
+          ));
+        }
         if (shouldTouch) {
           await _touch(uid);
           if (_isStale(uid, gen, cancel)) {
@@ -188,19 +217,22 @@ final class FolderBrowseService {
         .run<({FolderBrowsePage? page, FolderSearchHits? local})>(
           uid,
           (token) async {
-            final browse = await _browseFor(uid);
-            if (token.isCancelled || !_runner.isActive(uid, gen)) {
-              return const Err(SourceError(SourceErrorKind.cancelled));
-            }
+            final browse = await _browseFor(uid, token);
+            final localBlocked = _runner.checkBeforeDispatch(
+              uid,
+              gen,
+              token,
+              requireOnline: false,
+            );
+            if (localBlocked != null) return Err(localBlocked);
             if (browse == null) {
               return const Err(SourceError(SourceErrorKind.notThisProtocol));
             }
             if (!browse.supportsServerSearch) {
               return Ok((page: null, local: filterLocal()));
             }
-            if (_runner.isOffline) {
-              return const Err(SourceError(SourceErrorKind.offline));
-            }
+            final remoteBlocked = _runner.checkBeforeDispatch(uid, gen, token);
+            if (remoteBlocked != null) return Err(remoteBlocked);
             final pageResult = await browse.searchFolders(
               query,
               pageToken: pageToken,
@@ -278,10 +310,9 @@ final class FolderBrowseService {
     final result = await _runner.run<FolderBrowsePage>(
       uid,
       (token) async {
-        final browse = await _browseFor(uid);
-        if (token.isCancelled || !_runner.isActive(uid, gen)) {
-          return const Err(SourceError(SourceErrorKind.cancelled));
-        }
+        final browse = await _browseFor(uid, token);
+        final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+        if (blocked != null) return Err(blocked);
         if (browse == null) {
           return const Err(SourceError(SourceErrorKind.notThisProtocol));
         }

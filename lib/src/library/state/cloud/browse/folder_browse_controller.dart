@@ -6,7 +6,8 @@ import '../../../../foundation/async/cancel_token.dart';
 import '../../../../storage/domain/cloud/cloud_folder.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
-import 'cloud_browse_providers.dart';
+import 'cloud_browse_lookup.dart';
+import 'folder_session_entries.dart';
 
 /// One folder step in the user's navigation trail.
 final class FolderTrailEntry {
@@ -282,17 +283,17 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           ];
           _seenFolders = nextSeenFolders;
           _seenFiles = nextSeenFiles;
-          ref
-              .read(folderSessionEntriesProvider)
-              .replaceLevel(
-                uid,
-                folderId,
-                FolderBrowseLevel(
-                  folders: dedupedFolders,
-                  files: dedupedFiles,
-                  nextPageToken: value.nextPageToken,
-                ),
-              );
+          final level = FolderBrowseLevel(
+            folders: dedupedFolders,
+            files: dedupedFiles,
+            nextPageToken: value.nextPageToken,
+          );
+          final session = ref.read(folderSessionEntriesProvider);
+          if (refresh || value.nextPageToken == null) {
+            session.replaceLevel(uid, folderId, level);
+          } else {
+            session.appendPage(uid, folderId, level);
+          }
           state = FolderBrowseState(
             accountUid: uid,
             trail: List<FolderTrailEntry>.unmodifiable(trail),
