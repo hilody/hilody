@@ -162,9 +162,11 @@ final browseCoverCacheProvider = Provider<BrowseCoverCache>((ref) {
 });
 
 /// Auto-disposed cover thumbnail provider scoped to the viewed account of
-/// `arg.kind`. Checks in-memory cache and no-cover markers first, then
-/// account-scoped local library artwork, and finally runs remote misses
-/// (including lookup) through [accountBrowseRunnerProvider].
+/// `arg.kind`. Checks the in-memory cache first, consults account-scoped local
+/// library artwork (allowing unseen explicit keys to check local artwork even
+/// after a remote no-cover marker, and keeping local-only lookups retryable
+/// when `coverRef` is blank), and runs remote fetches (including lookup)
+/// through [accountBrowseRunnerProvider].
 final cloudBrowseCoverProvider = FutureProvider.autoDispose
     .family<Uint8List?, CloudBrowseCoverRequest>((ref, arg) async {
       final viewedUid = ref.watch(viewedCloudAccountUidProvider(arg.kind));

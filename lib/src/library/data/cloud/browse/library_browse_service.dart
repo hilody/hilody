@@ -38,6 +38,7 @@ final class LibraryBrowseService {
   _browseFor;
   final FutureOr<void> Function(String uid) _touch;
   final _pageGenerations = <(String, String), int>{};
+  final _pendingFirstPageGen = <(String, String), int>{};
   final _pendingPageOps = <(String, String), int>{};
   int _nextPageGen = 0;
   late final void Function() _removeCacheListener;
@@ -49,6 +50,7 @@ final class LibraryBrowseService {
   void dispose() {
     _removeCacheListener();
     _pageGenerations.clear();
+    _pendingFirstPageGen.clear();
     _pendingPageOps.clear();
   }
 
@@ -275,6 +277,10 @@ final class LibraryBrowseService {
 
     final _LibraryPageKey cacheKey = (listKind: listKind, pageToken: pageToken);
     final listGenKey = (uid, listKind);
+    if (pageToken != null && _pendingFirstPageGen.containsKey(listGenKey)) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
+    int? reservedFirstPageGen;
     _beginPageOp(listGenKey);
     try {
       if (refresh) {
@@ -307,6 +313,8 @@ final class LibraryBrowseService {
       if (pageToken == null) {
         startGen = ++_nextPageGen;
         _pageGenerations[listGenKey] = startGen;
+        _pendingFirstPageGen[listGenKey] = startGen;
+        reservedFirstPageGen = startGen;
       } else {
         startGen = _pageGenerations.putIfAbsent(
           listGenKey,
@@ -351,6 +359,10 @@ final class LibraryBrowseService {
           return result;
       }
     } finally {
+      if (reservedFirstPageGen != null &&
+          _pendingFirstPageGen[listGenKey] == reservedFirstPageGen) {
+        _pendingFirstPageGen.remove(listGenKey);
+      }
       _endPageOp(listGenKey);
     }
   }

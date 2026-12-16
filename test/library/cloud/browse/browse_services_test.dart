@@ -1199,6 +1199,163 @@ void main() {
       expect(artistCalls, 1);
     });
 
+    test('continuation started while first-page refresh is pending is rejected before dispatch without polluting cache or seen set', () async {
+      final refreshGate =
+          Completer<Result<BrowsePage<CloudAlbumCard>, SourceError>>();
+      final staleP2Gate =
+          Completer<Result<BrowsePage<CloudAlbumCard>, SourceError>>();
+      var albumCalls = 0;
+      var p2Calls = 0;
+      accounts['sub-1'] = FakeCloudBrowse(
+        onAlbums: (token, _) async {
+          if (token == null) {
+            albumCalls++;
+            if (albumCalls == 1) {
+              return Ok(
+                BrowsePage(
+                  items: [_album('sub-1', 'v1', 'V1')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return refreshGate.future;
+          }
+          p2Calls++;
+          if (!refreshGate.isCompleted) {
+            return staleP2Gate.future;
+          }
+          return Ok(
+            BrowsePage(items: [_album('sub-1', 'p2-fresh', 'P2 Fresh')]),
+          );
+        },
+      );
+
+      // Warm page 1 with token p2.
+      final warmP1 = await service.albums(
+        'sub-1',
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(warmP1.value.items.map((e) => e.id), ['v1']);
+      expect(warmP1.value.nextPageToken, 'p2');
+      expect(albumCalls, 1);
+
+      // Gate refresh of page 1.
+      final refreshFuture = service.albums(
+        'sub-1',
+        refresh: true,
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(albumCalls, 2);
+
+      // Start an independent continuation while the refresh is still pending.
+      final seenStaleP2 = <(String, String)>{};
+      final staleP2Future = service.albums(
+        'sub-1',
+        pageToken: 'p2',
+        seen: seenStaleP2,
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(p2Calls, 0);
+
+      // Release refresh, then stale continuation gate if it ever dispatched.
+      refreshGate.complete(
+        Ok(
+          BrowsePage(items: [_album('sub-1', 'v2', 'V2')], nextPageToken: 'p2'),
+        ),
+      );
+      staleP2Gate.complete(
+        Ok(BrowsePage(items: [_album('sub-1', 'p2-old', 'P2 Old')])),
+      );
+
+      final refreshedP1 =
+          await refreshFuture as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(refreshedP1.value.items.map((e) => e.id), ['v2']);
+
+      final staleP2Result = await staleP2Future;
+      expect(
+        staleP2Result,
+        isA<BrowseFailure<BrowsePage<CloudAlbumCard>>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(seenStaleP2, isEmpty);
+      expect(p2Calls, 0);
+
+      // Ordinary page-1 read stays warm on v2; ordinary p2 fetches fresh once.
+      final warmV2 = await service.albums(
+        'sub-1',
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(warmV2.value.items.map((e) => e.id), ['v2']);
+      expect(albumCalls, 2);
+
+      final freshSeen = <(String, String)>{};
+      final freshP2 = await service.albums(
+        'sub-1',
+        pageToken: 'p2',
+        seen: freshSeen,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(freshP2.value.items.map((e) => e.id), ['p2-fresh']);
+      expect(p2Calls, 1);
+    });
+
+    test('keeps tracked page generation while a continuation is pending across LRU eviction of its list entries', () async {
+      final tinyCache = BrowseSessionCache(capacityPerKind: 2);
+      final tinyService = LibraryBrowseService(
+        runner: runner,
+        cache: tinyCache,
+        browseFor: (uid, _) => accounts[uid],
+        touch: touched.add,
+      );
+      final p2Gate =
+          Completer<Result<BrowsePage<CloudAlbumCard>, SourceError>>();
+      accounts['sub-1'] = FakeCloudBrowse(
+        onAlbums: (token, _) async {
+          if (token == null) {
+            return Ok(
+              BrowsePage(
+                items: [_album('sub-1', 'a1', 'A1')],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          return p2Gate.future;
+        },
+        onNewest: (_, _) async =>
+            Ok(BrowsePage(items: [_album('sub-1', 'n1', 'N1')])),
+        onArtists: (_, _) async =>
+            Ok(BrowsePage(items: [_artist('sub-1', 'ar1', 'AR1')])),
+      );
+
+      await tinyService.albums('sub-1', cancel: CancelToken());
+      final pendingP2 = tinyService.albums(
+        'sub-1',
+        pageToken: 'p2',
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+
+      // Evict albums page 1 while albums p2 is still in flight.
+      await tinyService.newest('sub-1', cancel: CancelToken());
+      await tinyService.artists('sub-1', cancel: CancelToken());
+
+      p2Gate.complete(Ok(BrowsePage(items: [_album('sub-1', 'a2', 'A2')])));
+      final result = await pendingP2;
+      expect(
+        result,
+        isA<BrowseItems<BrowsePage<CloudAlbumCard>>>().having(
+          (r) => r.value.items.map((e) => e.id),
+          'ids',
+          ['a2'],
+        ),
+      );
+    });
+
     test(
       'prunes page generation map entries on LRU eviction and account removal',
       () async {
@@ -2429,6 +2586,187 @@ void main() {
       expect(warmKeep.value.folders.map((f) => f.folder.id), ['kw']);
       expect(keepWarmCalls, 1);
     });
+
+    test('folder continuation started while first-page refresh is pending is rejected before dispatch without polluting cache', () async {
+      final refreshGate = Completer<Result<FolderBrowsePage, SourceError>>();
+      final staleP2Gate = Completer<Result<FolderBrowsePage, SourceError>>();
+      var targetCalls = 0;
+      var p2Calls = 0;
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, pageToken, _) async {
+          if (pageToken == null) {
+            targetCalls++;
+            if (targetCalls == 1) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'v1', name: 'V1')],
+                  files: [],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return refreshGate.future;
+          }
+          p2Calls++;
+          if (!refreshGate.isCompleted) {
+            return staleP2Gate.future;
+          }
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'p2-fresh', name: 'P2 Fresh')],
+              files: [],
+            ),
+          );
+        },
+      );
+
+      // Warm page 1 with token p2.
+      final warmP1 = await service.level(
+        'dav-1',
+        folderId: 'Target',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(warmP1.value.folders.map((f) => f.folder.id), ['v1']);
+      expect(warmP1.value.nextPageToken, 'p2');
+      expect(targetCalls, 1);
+      touched.clear();
+
+      // Gate refresh of page 1.
+      final refreshFuture = service.level(
+        'dav-1',
+        folderId: 'Target',
+        refresh: true,
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(targetCalls, 2);
+
+      // Start an independent continuation while the refresh is still pending.
+      final staleP2Future = service.level(
+        'dav-1',
+        folderId: 'Target',
+        pageToken: 'p2',
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(p2Calls, 0);
+
+      // Release refresh, then stale continuation gate if it ever dispatched.
+      refreshGate.complete(
+        const Ok(
+          FolderBrowsePage(
+            folders: [CloudFolder(id: 'v2', name: 'V2')],
+            files: [],
+            nextPageToken: 'p2',
+          ),
+        ),
+      );
+      staleP2Gate.complete(
+        const Ok(
+          FolderBrowsePage(
+            folders: [CloudFolder(id: 'p2-old', name: 'P2 Old')],
+            files: [],
+          ),
+        ),
+      );
+
+      final refreshedP1 = await refreshFuture as BrowseItems<FolderBrowseLevel>;
+      expect(refreshedP1.value.folders.map((f) => f.folder.id), ['v2']);
+
+      final staleP2Result = await staleP2Future;
+      expect(
+        staleP2Result,
+        isA<BrowseFailure<FolderBrowseLevel>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(p2Calls, 0);
+
+      // Ordinary page-1 read stays warm on v2; ordinary p2 fetches fresh once.
+      final warmV2 = await service.level(
+        'dav-1',
+        folderId: 'Target',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(warmV2.value.folders.map((f) => f.folder.id), ['v2']);
+      expect(targetCalls, 2);
+
+      final freshP2 = await service.level(
+        'dav-1',
+        folderId: 'Target',
+        pageToken: 'p2',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(freshP2.value.folders.map((f) => f.folder.id), ['p2-fresh']);
+      expect(p2Calls, 1);
+    });
+
+    test(
+      'folder first page superseded during account touch returns cancelled',
+      () async {
+        Completer<void>? touchGate = Completer<void>();
+        final gate = touchGate;
+        var touchStarted = false;
+        var targetCalls = 0;
+        final gatedService = FolderBrowseService(
+          runner: runner,
+          cache: cache,
+          db: db,
+          browseFor: (uid, _) => accounts[uid],
+          liveLibraryFolderKeys: (_) => const <String>{},
+          touch: (uid) async {
+            touched.add(uid);
+            final activeGate = touchGate;
+            if (activeGate != null) {
+              touchGate = null;
+              touchStarted = true;
+              await activeGate.future;
+            }
+          },
+        );
+        accounts['dav-1'] = FakeCloudBrowse(
+          onLevel: (_, _, _) async {
+            targetCalls++;
+            final id = targetCalls == 1 ? 'v1' : 'v2';
+            return Ok(
+              FolderBrowsePage(
+                folders: [CloudFolder(id: id, name: id.toUpperCase())],
+                files: [],
+              ),
+            );
+          },
+        );
+
+        final firstFuture = gatedService.level(
+          'dav-1',
+          folderId: 'Target',
+          cancel: CancelToken(),
+        );
+        await pumpEventQueue();
+        expect(touchStarted, isTrue);
+
+        final refreshed = await gatedService.level(
+          'dav-1',
+          folderId: 'Target',
+          refresh: true,
+          cancel: CancelToken(),
+        ) as BrowseItems<FolderBrowseLevel>;
+        expect(refreshed.value.folders.map((f) => f.folder.id), ['v2']);
+
+        gate.complete();
+        final firstResult = await firstFuture;
+        expect(
+          firstResult,
+          isA<BrowseFailure<FolderBrowseLevel>>().having(
+            (f) => f.error.kind,
+            'kind',
+            SourceErrorKind.cancelled,
+          ),
+        );
+      },
+    );
 
     test('prunes folder generation map entries on LRU eviction and account removal', () async {
       final tinyCache = BrowseSessionCache(capacityPerKind: 2);

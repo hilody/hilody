@@ -78,11 +78,16 @@ final class BrowseCoverCache {
 
   /// Resolves a browse thumbnail for [uid] through [runner].
   ///
-  /// Checks the in-memory image cache and no-cover marker first, then consults
-  /// optional account-scoped local library artwork (remembering local misses
-  /// per `(uid, localMissKey ?? coverRef)` for the session), and finally falls
-  /// back to a remote fetch through [runner] (10-second deadline, `needsLogin`,
-  /// 401 reporting, offline short-circuit, cancellation and generation checks).
+  /// Checks the in-memory image cache first (and short-circuits pre-marked
+  /// no-cover references when no explicit [localMissKey] is provided), then
+  /// consults optional account-scoped local library artwork. Session local
+  /// misses are remembered per `(uid, localMissKey ?? coverRef)` only when
+  /// [coverRef] is non-blank so local-only reads stay retryable if artwork
+  /// arrives later, while unseen explicit [localMissKey] inputs can still
+  /// resolve locally after a remote no-cover marker. Finally falls back to a
+  /// remote fetch through [runner] when [coverRef] is non-blank and not marked
+  /// no-cover (10-second deadline, `needsLogin`, 401 reporting, offline
+  /// short-circuit, cancellation and generation checks).
   Future<Uint8List?> fetchWithRunner({
     required String uid,
     required String? coverRef,
@@ -104,15 +109,17 @@ final class BrowseCoverCache {
 
     final hasCoverRef = coverRef != null && coverRef.trim().isNotEmpty;
     final size = browseCoverSize(cardPx);
+    final noCover = hasCoverRef && hasNoCover(uid, coverRef);
 
     if (hasCoverRef) {
       final cached = get(uid, coverRef, size);
       if (cached != null) return cached;
-      if (hasNoCover(uid, coverRef)) return null;
+      if (noCover && localMissKey == null) return null;
     }
 
-    final Object? effectiveLocalMissKey =
-        localMissKey ?? (hasCoverRef ? coverRef : null);
+    final Object? effectiveLocalMissKey = hasCoverRef
+        ? (localMissKey ?? coverRef)
+        : null;
     if (loadLocal != null &&
         (effectiveLocalMissKey == null ||
             !hasLocalMiss(uid, effectiveLocalMissKey))) {
@@ -133,7 +140,7 @@ final class BrowseCoverCache {
       }
     }
 
-    if (!hasCoverRef) return null;
+    if (!hasCoverRef || noCover || hasNoCover(uid, coverRef)) return null;
 
     final BrowseResult<Uint8List?> result;
     try {

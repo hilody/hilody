@@ -2300,6 +2300,239 @@ void main() {
       );
     });
 
+    test('remote no-cover marker suppresses network retries while still allowing unseen richer local hints to resolve locally', () async {
+      final tempDir = await Directory.systemTemp.createTemp('browse-cov-nc-');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final paths = TestAppPaths.under(tempDir, create: false);
+      await paths.ensureCreated();
+
+      final counter = _SelectCounter();
+      final countedDb = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection)
+            .interceptWith(counter),
+      );
+      addTearDown(countedDb.close);
+
+      const coverKey1 = 'cd/0123456789abcdef0123456789abcdef';
+      final bytes1 = Uint8List.fromList([0xFF, 0xD8, 0x66, 0x77]);
+      final thumb = songCoverThumb(paths.cacheDir.path, coverKey1);
+      await thumb.parent.create(recursive: true);
+      await thumb.writeAsBytes(bytes1);
+
+      final srcId = await addSource(
+        countedDb,
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        name: 'Sub 1',
+      );
+      await addMount(countedDb, srcId, root: 'https://s1.example');
+      await countedDb
+          .into(countedDb.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 't-nc-1',
+              sourceId: srcId,
+              locator: 'song-loc-1',
+              relPath: '',
+              title: 'Hint Track',
+              coverKey: const Value(coverKey1),
+              addedAt: 1000,
+              updatedAt: 1000,
+            ),
+          );
+
+      var remoteCalls = 0;
+      networkCost.setLevel(NetworkCostLevel.unmetered);
+      final fake = FakeCloudBrowse(
+        onCover: (_, _, _) async {
+          remoteCalls++;
+          return const Ok(null);
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(countedDb),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith(
+            (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
+          ),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+          appPathsProvider.overrideWithValue(paths),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      Future<Uint8List?> readCover(CloudBrowseCoverRequest req) async {
+        final sub = container.listen(cloudBrowseCoverProvider(req), (_, _) {});
+        try {
+          return await container.read(cloudBrowseCoverProvider(req).future);
+        } finally {
+          sub.close();
+          await pumpEventQueue();
+        }
+      }
+
+      // First online hintless request misses locally, queries remote once, and
+      // records the remote no-cover marker.
+      final hintlessReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'al-unknown',
+      );
+      counter.selects = 0;
+      expect(await readCover(hintlessReq), isNull);
+      expect(counter.selects, greaterThan(0));
+      expect(remoteCalls, 1);
+      expect(
+        container
+            .read(browseCoverCacheProvider)
+            .hasNoCover('sub-1', 'al-unknown'),
+        isTrue,
+      );
+
+      // Identical repeat skips both SQL and network.
+      counter.selects = 0;
+      expect(await readCover(hintlessReq), isNull);
+      expect(counter.selects, 0);
+      expect(remoteCalls, 1);
+
+      // Unseen richer hints that still miss locally run SQL once and suppress
+      // any second remote call; repeating that miss runs zero SQL.
+      final detailedMissReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'al-unknown',
+        trackLocators: const ['missing-loc'],
+      );
+      counter.selects = 0;
+      expect(await readCover(detailedMissReq), isNull);
+      expect(counter.selects, greaterThan(0));
+      expect(remoteCalls, 1);
+
+      counter.selects = 0;
+      expect(await readCover(detailedMissReq), isNull);
+      expect(counter.selects, 0);
+      expect(remoteCalls, 1);
+
+      // Unseen richer hints with the scanned locator find local artwork with
+      // still only one total remote call.
+      final detailedReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'al-unknown',
+        trackLocators: const ['song-loc-1'],
+      );
+      expect(await readCover(detailedReq), bytes1);
+      expect(remoteCalls, 1);
+    });
+
+    test('local-only cover miss without coverRef does not block a later rebuild after artwork arrives', () async {
+      final tempDir = await Directory.systemTemp.createTemp('browse-cov-lo-');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final paths = TestAppPaths.under(tempDir, create: false);
+      await paths.ensureCreated();
+
+      const coverKeyArriving = 'ce/0123456789abcdef0123456789abcdef';
+      final arrivedBytes = Uint8List.fromList([0xFF, 0xD8, 0x88, 0x99]);
+
+      final srcId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        name: 'Sub 1',
+      );
+      await addMount(db, srcId, root: 'https://s1.example');
+      await db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 't-arrive-1',
+              sourceId: srcId,
+              locator: 'song-loc-arriving',
+              relPath: '',
+              title: 'Arriving Track',
+              coverKey: const Value(coverKeyArriving),
+              addedAt: 1000,
+              updatedAt: 1000,
+            ),
+          );
+
+      var remoteCalls = 0;
+      networkCost.setLevel(NetworkCostLevel.offline);
+      final fake = FakeCloudBrowse(
+        onCover: (_, _, _) async {
+          remoteCalls++;
+          return const Ok(null);
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith(
+            (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
+          ),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+          appPathsProvider.overrideWithValue(paths),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      Future<Uint8List?> readCover(CloudBrowseCoverRequest req) async {
+        final sub = container.listen(cloudBrowseCoverProvider(req), (_, _) {});
+        try {
+          return await container.read(cloudBrowseCoverProvider(req).future);
+        } finally {
+          sub.close();
+          await pumpEventQueue();
+        }
+      }
+
+      // First build: scanned locator has no thumbnail file yet and null coverRef.
+      final localOnlyReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        trackLocators: const ['song-loc-arriving'],
+      );
+      expect(await readCover(localOnlyReq), isNull);
+      expect(remoteCalls, 0);
+      expect(
+        container
+            .read(browseCoverCacheProvider)
+            .hasLocalMiss('sub-1', localOnlyReq.localLookupKey),
+        isFalse,
+      );
+
+      // Artwork thumbnail arrives on disk between provider disposals (no account change).
+      final thumb = songCoverThumb(paths.cacheDir.path, coverKeyArriving);
+      await thumb.parent.create(recursive: true);
+      await thumb.writeAsBytes(arrivedBytes);
+
+      // Second build finds the newly arrived local bytes with zero remote calls.
+      expect(await readCover(localOnlyReq), arrivedBytes);
+      expect(remoteCalls, 0);
+    });
+
     test('disposing a cover tile cancels local library cover lookup and stops remaining DB queries', () async {
       final tempDir = await Directory.systemTemp.createTemp('browse-cov-can-');
       addTearDown(() => tempDir.delete(recursive: true));
@@ -3698,6 +3931,68 @@ void main() {
       expect(coverCache.get('sub-1', 'c1', 300), isNull);
       expect(coverCache.hasNoCover('sub-1', 'missing-1'), isFalse);
       expect(coverCache.get('sub-2', 'c2', 300), [0xFF, 0xD8, 2]);
+    });
+
+    test('invalidating browse service providers disposes old service instances and releases tracked generations', () async {
+      final fakeSub = FakeCloudBrowse(
+        onAlbums: (_, _) async =>
+            Ok(BrowsePage(items: [_album('sub-1', 'a1', 'Album 1')])),
+      );
+      final fakeDav = FakeCloudBrowse(
+        onLevel: (_, _, _) async => const Ok(
+          FolderBrowsePage(
+            folders: [CloudFolder(id: 'f1', name: 'Folder 1')],
+            files: [],
+          ),
+        ),
+      );
+      final container = createContainer(
+        accounts: [
+          _account('sub-1', SourceKind.subsonic),
+          _account('dav-1', SourceKind.webdav),
+        ],
+        adapters: {'sub-1': fakeSub, 'dav-1': fakeDav},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final sessionCache = container.read(browseSessionCacheProvider);
+      final oldLib = container.read(
+        libraryBrowseServiceProvider(SourceKind.subsonic),
+      );
+      final oldFolder = container.read(
+        folderBrowseServiceProvider(SourceKind.webdav),
+      );
+
+      expect(
+        await oldLib.albums('sub-1', cancel: CancelToken()),
+        isA<BrowseItems<BrowsePage<CloudAlbumCard>>>(),
+      );
+      expect(
+        await oldFolder.level('dav-1', folderId: 'F1', cancel: CancelToken()),
+        isA<BrowseItems<FolderBrowseLevel>>(),
+      );
+      expect(oldLib.trackedGenerationCount, 1);
+      expect(oldFolder.trackedGenerationCount, 1);
+
+      container.invalidate(libraryBrowseServiceProvider(SourceKind.subsonic));
+      container.invalidate(folderBrowseServiceProvider(SourceKind.webdav));
+
+      final nextLib = container.read(
+        libraryBrowseServiceProvider(SourceKind.subsonic),
+      );
+      final nextFolder = container.read(
+        folderBrowseServiceProvider(SourceKind.webdav),
+      );
+
+      expect(identical(oldLib, nextLib), isFalse);
+      expect(identical(oldFolder, nextFolder), isFalse);
+      // Session cache entries remain live while disposed services dropped
+      // their tracked generation maps and removal listeners.
+      expect(sessionCache.lengthOf(LibraryBrowseService.cacheKind), 1);
+      expect(sessionCache.lengthOf(FolderBrowseService.cacheKind), 1);
+      expect(oldLib.trackedGenerationCount, 0);
+      expect(oldFolder.trackedGenerationCount, 0);
     });
   });
 }

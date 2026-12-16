@@ -57,6 +57,7 @@ final class FolderBrowseService {
   final FutureOr<Set<String>> Function(String uid) _liveLibraryFolderKeys;
   final FutureOr<void> Function(String uid) _touch;
   final _folderGenerations = <(String, String?), int>{};
+  final _pendingFirstPageGen = <(String, String?), int>{};
   final _pendingFolderOps = <(String, String?), int>{};
   int _nextPageGen = 0;
   late final void Function() _removeCacheListener;
@@ -68,6 +69,7 @@ final class FolderBrowseService {
   void dispose() {
     _removeCacheListener();
     _folderGenerations.clear();
+    _pendingFirstPageGen.clear();
     _pendingFolderOps.clear();
   }
 
@@ -104,7 +106,11 @@ final class FolderBrowseService {
 
     final _FolderLevelKey cacheKey = (folderId: folderId, pageToken: pageToken);
     final folderGenKey = (uid, folderId);
+    if (pageToken != null && _pendingFirstPageGen.containsKey(folderGenKey)) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
     final shouldTouch = folderId != null && pageToken == null;
+    int? reservedFirstPageGen;
     _beginFolderOp(folderGenKey);
     try {
       if (refresh) {
@@ -153,6 +159,8 @@ final class FolderBrowseService {
       if (pageToken == null) {
         startGen = ++_nextPageGen;
         _folderGenerations[folderGenKey] = startGen;
+        _pendingFirstPageGen[folderGenKey] = startGen;
+        reservedFirstPageGen = startGen;
       } else {
         startGen = _folderGenerations.putIfAbsent(
           folderGenKey,
@@ -220,6 +228,10 @@ final class FolderBrowseService {
           return const BrowseOffline();
       }
     } finally {
+      if (reservedFirstPageGen != null &&
+          _pendingFirstPageGen[folderGenKey] == reservedFirstPageGen) {
+        _pendingFirstPageGen.remove(folderGenKey);
+      }
       _endFolderOp(folderGenKey);
     }
   }

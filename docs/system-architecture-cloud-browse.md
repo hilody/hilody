@@ -93,11 +93,13 @@ runs browse calls for that single viewed account:
   cross-page `(accountUid, id)` deduplication to each caller's displayed
   traversal (`CloudPagedListController` owns its seen-set and releases it on
   dispose). First-page dispatches (refresh or cold/post-eviction) reserve a new
-  page generation upfront; completion rechecks that generation so a superseded
-  first page or continuation is rejected before cache writes or seen-set
-  mutation, and fresh page-1 completion discards downstream cached continuation
-  tokens so shifted snapshots cannot pair a fresh page 1 with an older cached
-  page 2. Tracked generations are pruned whenever their cache entries leave
+  page generation upfront and reject continuations for that `(uid, listKind)`
+  before dispatch while the current first page is unresolved; completion
+  rechecks that generation so a superseded first page or continuation is
+  rejected before cache writes or seen-set mutation, and fresh page-1
+  completion discards downstream cached continuation tokens so shifted
+  snapshots cannot pair a fresh page 1 with an older cached page 2. Tracked
+  generations are pruned whenever their cache entries leave
   (LRU eviction, invalidation, or account removal) and no operations are
   pending. Detail providers (`cloudAlbumDetailProvider`,
   `cloudArtistDetailProvider`, `cloudPlaylistDetailProvider`) are
@@ -110,7 +112,9 @@ runs browse calls for that single viewed account:
   (`folderId == null`). Caches raw `FolderBrowsePage` entries under typed
   `(folderId, pageToken)` keys (preserving `null` vs empty strings and avoiding
   delimiter collisions) tagged with a per-`(uid, folderId)` page generation.
-  First-page dispatches reserve a generation upfront and check it on completion,
+  First-page dispatches reserve a generation upfront, reject continuations for
+  that `(uid, folderId)` before dispatch while the current first page is
+  unresolved, and check that generation on completion,
   across decoration, and before cache writes or account touches so a superseded
   first page or continuation cannot overwrite a newer refresh or trigger late
   touches; fresh page-1 completion drops cached downstream continuation pages
@@ -158,15 +162,19 @@ runs browse calls for that single viewed account:
   `cloudBrowseCoverProvider` watches `viewedCloudAccountUidProvider(kind)` and
   rejects any `uid` that is not the currently viewed account.
   `BrowseCoverCache.fetchWithRunner` is the single runner-backed cover path: it
-  checks the in-memory LRU image cache and no-cover marker first, then consults
+  checks the in-memory LRU image cache first (short-circuiting pre-marked
+  no-cover references when no explicit local key is supplied), then consults
   `LocalLibraryCoverReader`
   (`lib/src/library/data/cloud/browse/local_library_cover_lookup.dart`) with
   the tile's `CancelToken` (stopping remaining DB/file steps if the tile
-  disposes mid-lookup) using async file checks (`await file.exists()`),
-  remembering local misses per `(accountUid, local-lookup inputs)` (`coverRef`,
-  `localCoverKey`, `albumTitle`, `albumArtist`, and `trackLocators`, cleared
-  with the account) so repeated builds avoid redundant SQL queries without
-  hiding local artwork from later requests with richer hints. Every local
+  disposes mid-lookup) using async file checks (`await file.exists()`). Session
+  local misses are remembered per `(accountUid, local-lookup inputs)`
+  (`coverRef`, `localCoverKey`, `albumTitle`, `albumArtist`, and
+  `trackLocators`, cleared with the account) only when `coverRef` is non-blank,
+  so repeated builds avoid redundant SQL queries without hiding local artwork
+  from later requests with richer hints (even after a remote no-cover marker,
+  which still suppresses further network requests) and local-only lookups
+  without a `coverRef` remain retryable when artwork arrives later. Every local
   artwork lookup is
   scoped to the requested live account's `source_id` (verifying supplied
   `localCoverKey` hints against `tracks`, matching `trackLocators`,
