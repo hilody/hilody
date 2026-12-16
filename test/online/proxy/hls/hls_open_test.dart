@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
@@ -93,13 +94,61 @@ void main() {
     expect(failureCode(await open(limits: small)), 'format-unsupported');
   });
 
-  test('a key refuses the stream before any init request', () async {
+  test('a SAMPLE-AES key refuses the stream before any init request', () async {
     up.text(
       '/media.m3u8',
-      mediaText(extra: '#EXT-X-KEY:METHOD=AES-128,URI="key"\n'),
+      mediaText(extra: '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="key"\n'),
     );
     expect(failureCode(await open()), 'format-unsupported');
     expect(up.hits('/init.mp4'), 0);
+  });
+
+  test('an AES-128 stream opens with its key and hides the key URI', () async {
+    up.text(
+      '/media.m3u8',
+      mediaText(extra: '#EXT-X-KEY:METHOD=AES-128,URI="key?sig=$secret"\n'),
+    );
+    up.put('/init.mp4', buildInit());
+    final flat = okValue(await open());
+    expect(flat.key, isNotNull);
+    expect(flat.key!.uri.path, '/key');
+    expect(flat.toString(), isNot(contains('key')));
+    expect(flat.toString(), isNot(contains(secret)));
+  });
+
+  test('a key URI on an undeclared host is refused as blocked-host', () async {
+    up.text(
+      '/media.m3u8',
+      mediaText(
+        extra:
+            '#EXT-X-KEY:METHOD=AES-128,'
+            'URI="https://evil.example.org/key"\n',
+      ),
+    );
+    expect(failureCode(await open()), 'blocked-host');
+    expect(up.hits('/init.mp4'), 0);
+  });
+
+  test('Niconico-shaped master opens audio rendition with AES-128 key', () async {
+    final key = Uint8List.fromList(List.generate(16, (i) => i + 1));
+    final iv = Uint8List.fromList(List.generate(16, (i) => 16 - i));
+    mountEncryptedWorld(
+      up,
+      key: key,
+      init: buildInit(),
+      plainSegment: (_) => const [0],
+      cookie: 'sid=$secret',
+      explicitIv: iv,
+    );
+    final flat = okValue(await open(path: '/master.m3u8'));
+    expect(flat.segmentUris, hasLength(4));
+    expect(flat.segmentUris.first.host, 'cdn.example.test');
+    expect(flat.key, isNotNull);
+    expect(flat.key!.uri.host, 'stream.example.test');
+    expect(flat.key!.iv, iv);
+    // Init is on cdn.example.test so it must not carry the answer host cookie.
+    final initReq = up.requests.firstWhere((r) => r.path == '/init.mp4');
+    expect(initReq.headers['cookie'], isNull);
   });
 
   test('a deadline spent between steps is a timeout', () async {

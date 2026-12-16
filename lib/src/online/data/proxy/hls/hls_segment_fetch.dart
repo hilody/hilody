@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -12,8 +13,10 @@ import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
 import '../upstream_judge.dart';
 import 'flat_refusal.dart';
 import 'fmp4_segment_check.dart';
+import 'hls_aes.dart';
 import 'hls_failure.dart';
 import 'hls_fetch.dart';
+import 'hls_key_store.dart';
 import 'hls_open.dart' show HlsFlat;
 
 final _log = Logger('online.proxy');
@@ -62,6 +65,14 @@ typedef SegmentFetch = Future<SegmentRead> Function(
 /// allows now (null: the install is gone).
 typedef FetchSnapshot = ({HlsFlat flat, int gen, UpstreamSite? site});
 
+/// Runs a segment decryptor; exists for tests to hold a decrypt.
+typedef DecryptRunner = Future<Uint8List> Function(
+  SegmentDecryptor decrypt,
+  Uint8List key,
+  Uint8List iv,
+  Uint8List data,
+);
+
 /// Whole segment, then check, strip and the length guard. One try per call:
 /// the body's recovery decides about retries.
 ///
@@ -76,7 +87,9 @@ class SegmentFetcher {
     required this.client,
     required this.limits,
     required this.clock,
-  });
+    this.decrypt = decryptAes128Cbc,
+    DecryptRunner? runDecrypt,
+  }) : runDecrypt = runDecrypt ?? _decryptOffThread;
 
   /// Read once, synchronously, at the start of a fetch: a swap in the middle
   /// of it changes nothing for that fetch, so links, cookies, hosts and
@@ -88,8 +101,17 @@ class SegmentFetcher {
   final PluginHttpClient client;
   final ProxyLimits limits;
   final OpenClock clock;
+  final SegmentDecryptor decrypt;
+
+  /// Runs [decrypt] for one segment; exists for tests to hold a decrypt.
+  final DecryptRunner runDecrypt;
 
   late final Int32List _served = Int32List(current().flat.layout.segmentCount);
+  late final HlsKeyStore _keys = HlsKeyStore(
+    client: client,
+    limits: limits,
+    clock: clock,
+  );
 
   /// What a fetch that threw becomes: a segment that cannot be served.
   SegmentCut thrown() =>
@@ -110,7 +132,9 @@ class SegmentFetcher {
     if (site == null) {
       return SegmentCut(refusal(ProxyRefusal.sourceRemoved), gen: snap.gen);
     }
+    final key = flat.key;
     final cap = math.min(layout.slotSizeOf(k) - 8, limits.maxSegmentBytes);
+    final fetchCap = key == null ? cap : cap + 16;
     final got = await fetchWhole(
       flat.segmentUris[k],
       flat.origin.headers,
@@ -118,7 +142,7 @@ class SegmentFetcher {
       site: site,
       client: client,
       limits: limits,
-      cap: cap,
+      cap: fetchCap,
       deadline: limits.demandBudget,
       headDeadline: limits.chunkHeadDeadline,
       cancel: cancel,
@@ -127,7 +151,48 @@ class SegmentFetcher {
     if (cancel.isCancelled) return const SegmentCut.cancelled();
     switch (got) {
       case WholeOk(:final bytes):
-        return _checked(snap, site, k, bytes, cap);
+        if (key == null) return _checked(snap, site, k, bytes, cap);
+        final keyRead = await _keys.get(
+          key.uri,
+          headers: flat.origin.headers,
+          originHost: flat.originHost,
+          site: site,
+          cancel: cancel,
+          takeRequest: takeRequest,
+        );
+        if (cancel.isCancelled) return const SegmentCut.cancelled();
+        final Uint8List keyBytes;
+        switch (keyRead) {
+          case KeyCancelled():
+            return const SegmentCut.cancelled();
+          case KeyFailed(:final failure):
+            return SegmentCut(failure, gen: snap.gen);
+          case KeyOk(:final bytes):
+            keyBytes = bytes;
+        }
+        final Uint8List plain;
+        try {
+          final iv = key.iv ?? hlsIv(flat.mediaSequence + k);
+          plain = await runDecrypt(decrypt, keyBytes, iv, bytes);
+        } on FlatRefusal catch (e) {
+          if (cancel.isCancelled) return const SegmentCut.cancelled();
+          _keys.forget(key.uri, keyBytes);
+          _log.info(
+            'hls segment decrypt refused ${e.kind.name} (${site.installId})',
+          );
+          return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
+        } on Object catch (e) {
+          if (cancel.isCancelled) return const SegmentCut.cancelled();
+          _keys.forget(key.uri, keyBytes);
+          _log.warning('hls segment decrypt failed (${e.runtimeType})');
+          return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
+        }
+        if (cancel.isCancelled) return const SegmentCut.cancelled();
+        final checked = _checked(snap, site, k, plain, cap);
+        if (checked is! SegmentOk) {
+          _keys.forget(key.uri, keyBytes);
+        }
+        return checked;
       case WholeTooLarge():
         _log.info('hls segment too large (${site.installId})');
         return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
@@ -182,3 +247,11 @@ class SegmentFetcher {
     return SegmentOk(checked.bytes);
   }
 }
+
+/// Runs [decrypt] on a short-lived isolate without capturing [SegmentFetcher].
+Future<Uint8List> _decryptOffThread(
+  SegmentDecryptor decrypt,
+  Uint8List key,
+  Uint8List iv,
+  Uint8List bytes,
+) => Isolate.run(() => decrypt(key, iv, bytes));

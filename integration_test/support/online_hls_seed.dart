@@ -72,6 +72,8 @@ extension HlsFakePlugin on HlsHarness {
         jsonEncode({
           'url': 'https://stream.example.test/$dir/media.m3u8',
           'mimeType': 'application/vnd.apple.mpegurl',
+          if (cookieItems.contains(item))
+            'headers': {'cookie': 'domand_bid=test'},
         }),
       );
     });

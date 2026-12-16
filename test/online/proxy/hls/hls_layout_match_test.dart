@@ -74,4 +74,92 @@ void main() {
     );
     expect(sameFlatStream(old, fresh), isFalse);
   });
+
+  test('same IV state with a different key URI matches', () async {
+    const iv = '0x000102030405060708090a0b0c0d0e0f';
+    final oldExplicit = await open(
+      '/a',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key-old",IV=$iv\n#EXTINF:',
+      ),
+    );
+    final freshExplicit = await open(
+      '/b',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key-new",IV=$iv\n#EXTINF:',
+      ),
+    );
+    expect(freshExplicit.key!.uri, isNot(oldExplicit.key!.uri));
+    expect(sameFlatStream(oldExplicit, freshExplicit), isTrue);
+
+    final oldDerived = await open(
+      '/c',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key-old"\n#EXTINF:',
+      ),
+    );
+    final freshDerived = await open(
+      '/d',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key-new"\n#EXTINF:',
+      ),
+    );
+    expect(sameFlatStream(oldDerived, freshDerived), isTrue);
+  });
+
+  test('explicit vs derived IV does not match', () async {
+    const iv = '0x000102030405060708090a0b0c0d0e0f';
+    final explicit = await open(
+      '/a',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key",IV=$iv\n#EXTINF:',
+      ),
+    );
+    final derived = await open(
+      '/b',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:',
+      ),
+    );
+    expect(sameFlatStream(explicit, derived), isFalse);
+  });
+
+  test('two different explicit IVs do not match', () async {
+    const ivA = '0x000102030405060708090a0b0c0d0e0f';
+    const ivB = '0x000102030405060708090a0b0c0d0e10';
+    final first = await open(
+      '/a',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key",IV=$ivA\n#EXTINF:',
+      ),
+    );
+    final second = await open(
+      '/b',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key",IV=$ivB\n#EXTINF:',
+      ),
+    );
+    expect(sameFlatStream(first, second), isFalse);
+  });
+
+  test('keyed vs clear does not match', () async {
+    final clear = await open('/a');
+    final keyed = await open(
+      '/b',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:',
+      ),
+    );
+    expect(sameFlatStream(clear, keyed), isFalse);
+    expect(sameFlatStream(keyed, clear), isFalse);
+  });
 }

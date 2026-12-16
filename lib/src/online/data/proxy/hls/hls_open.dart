@@ -4,7 +4,7 @@ import '../../../../foundation/result.dart';
 import '../../../../plugins/data/net/plugin_http.dart';
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../domain/contract/stream_answer.dart';
-import '../../../domain/hls/hls_models.dart' show HlsInitSection;
+import '../../../domain/hls/hls_models.dart' show HlsInitSection, HlsKey;
 import '../../../domain/hls/hls_refusal.dart';
 import '../install_view.dart';
 import '../../../../playback/data/stream_proxy/proxy_limits.dart';
@@ -30,6 +30,7 @@ class HlsFlat {
     required this.origin,
     required this.originHost,
     required this.mediaSequence,
+    this.key,
   }) : segmentUris = List.unmodifiable(segmentUris);
 
   final FlatLayout layout;
@@ -45,6 +46,9 @@ class HlsFlat {
 
   /// `EXT-X-MEDIA-SEQUENCE` of the first segment.
   final int mediaSequence;
+
+  /// The single `AES-128` key in force for every segment, or null when clear.
+  final HlsKey? key;
 
   /// Never prints a URI: they can carry credentials.
   @override
@@ -86,9 +90,9 @@ Future<HlsOpenResult> openHls(
     case Ok(:final value):
       load = value;
   }
-  final HlsInitSection init;
+  final ({HlsInitSection init, HlsKey? key}) flat;
   try {
-    init = checkFlatRules(load.media, hasGap: load.hasGap);
+    flat = checkFlatRules(load.media, hasGap: load.hasGap);
   } on HlsRefusal catch (e) {
     return Err(failureOfHlsRefusal(e.kind, site));
   }
@@ -97,7 +101,7 @@ Future<HlsOpenResult> openHls(
   if (budget <= Duration.zero) return Err(failureOfHlsTimeout(site));
   final initTimer = Stopwatch()..start();
   final got = await fetchWhole(
-    init.uri,
+    flat.init.uri,
     answer.headers,
     originHost: answer.url.host,
     site: site,
@@ -138,6 +142,7 @@ Future<HlsOpenResult> openHls(
       origin: UpstreamTarget(answer.url, answer.headers),
       originHost: answer.url.host,
       mediaSequence: load.media.mediaSequence,
+      key: flat.key,
     ),
   );
 }

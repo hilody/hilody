@@ -30,8 +30,9 @@ void main() {
   test('a flat VOD playlist passes and yields its init', () {
     final out = parseHlsBody(Uint8List.fromList(mediaText().codeUnits), _base);
     final playlist = (out as ParseOk).playlist as HlsMediaPlaylist;
-    final init = checkFlatRules(playlist, hasGap: false);
+    final (:init, :key) = checkFlatRules(playlist, hasGap: false);
     expect(init.uri.path, '/init.mp4');
+    expect(key, isNull);
   });
 
   test('live is refused', () {
@@ -78,8 +79,53 @@ void main() {
     expect(refusal(mediaText(seconds: '60.000')), isNull);
   });
 
-  test('any key is protected for now', () {
-    final text = mediaText(extra: '#EXT-X-KEY:METHOD=AES-128,URI="key"\n');
+  test('one AES-128 key for all segments passes and returns the key', () {
+    final text = mediaText(
+      extra:
+          '#EXT-X-KEY:METHOD=AES-128,URI="key",'
+          'IV=0x00000000000000000000000000000001\n',
+    );
+    final out = parseHlsBody(Uint8List.fromList(text.codeUnits), _base);
+    final playlist = (out as ParseOk).playlist as HlsMediaPlaylist;
+    final (:init, :key) = checkFlatRules(playlist, hasGap: false);
+    expect(init.uri.path, '/init.mp4');
+    expect(key, isNotNull);
+    expect(key!.uri.path, '/key');
+    expect(key.iv, hasLength(16));
+    expect(key.iv!.last, 1);
+  });
+
+  test('NONE then AES-128 (mixed) is refused', () {
+    final text = mediaText(
+      segmentTag: (i) => i == 1 ? '#EXT-X-KEY:METHOD=AES-128,URI="key"\n' : '',
+    );
+    expect(refusal(text), HlsRefusalKind.invalid);
+  });
+
+  test('two different key URIs are refused', () {
+    final text = mediaText(
+      extra: '#EXT-X-KEY:METHOD=AES-128,URI="key1"\n',
+      segmentTag: (i) => i == 1 ? '#EXT-X-KEY:METHOD=AES-128,URI="key2"\n' : '',
+    );
+    expect(refusal(text), HlsRefusalKind.invalid);
+  });
+
+  test('a keyed init (KEY before MAP) is refused', () {
+    const text =
+        '#EXTM3U\n'
+        '#EXT-X-VERSION:6\n'
+        '#EXT-X-TARGETDURATION:60\n'
+        '#EXT-X-PLAYLIST-TYPE:VOD\n'
+        '#EXT-X-MEDIA-SEQUENCE:0\n'
+        '#EXT-X-KEY:METHOD=AES-128,URI="key"\n'
+        '#EXT-X-MAP:URI="init.mp4"\n'
+        '#EXTINF:10.000,\nseg/0.m4s\n'
+        '#EXT-X-ENDLIST\n';
+    expect(refusal(text), HlsRefusalKind.invalid);
+  });
+
+  test('SAMPLE-AES is still protected', () {
+    final text = mediaText(extra: '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="key"\n');
     expect(refusal(text), HlsRefusalKind.protected);
   });
 

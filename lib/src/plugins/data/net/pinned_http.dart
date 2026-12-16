@@ -56,6 +56,34 @@ Future<ConnectionTask<Socket>> systemSocketDialer(
   int port,
 ) => Socket.startConnect(address, port);
 
+/// Minimum slice for one TCP dial: covers one lost SYN (retransmitted after
+/// 1 s) while leaving budget for later addresses.
+const _minDialSlice = Duration(seconds: 3);
+
+/// Cap for one TLS handshake when another address remains: covers a lost
+/// handshake packet (1 s TCP retransmit) without exhausting the whole budget.
+const _maxTlsSlice = Duration(seconds: 4);
+
+Duration _minDuration(Duration a, Duration b) => a < b ? a : b;
+Duration _maxDuration(Duration a, Duration b) => a > b ? a : b;
+
+/// Interleaves IPv4 and non-IPv4 addresses, IPv4 first (`v4, v6, v4, v6, ...`),
+/// preserving relative order within each family.
+List<InternetAddress> _interleaveAddresses(List<InternetAddress> addresses) {
+  final v4 = <InternetAddress>[];
+  final other = <InternetAddress>[];
+  for (final a in addresses) {
+    (a.type == InternetAddressType.IPv4 ? v4 : other).add(a);
+  }
+  final count = v4.length > other.length ? v4.length : other.length;
+  return [
+    for (var i = 0; i < count; i++) ...[
+      if (i < v4.length) v4[i],
+      if (i < other.length) other[i],
+    ],
+  ];
+}
+
 /// A connection factory for `HttpClient` that closes the DNS rebinding gap:
 /// the name is resolved exactly once, [check] sees every address of that one
 /// answer, and the connection goes to those addresses and to nothing a later
@@ -66,11 +94,17 @@ Future<ConnectionTask<Socket>> systemSocketDialer(
 ///   original host name, so SNI and the certificate check use the name and not
 ///   the address. No bad-certificate callback is ever set: an untrusted
 ///   certificate fails the connection; [context] only adds trust anchors.
-/// * Addresses are tried IPv4 first, then IPv6, one after the other. The whole
-///   connect (dials and handshake) is bounded by [connectTimeout] together with the lookup; each dial
-///   gets an equal share of what is left, so one blackholed address does not
-///   use up the budget of the next. A cancelled connection stops dialing and
-///   destroys its sockets.
+/// * Addresses are tried IPv4 first, interleaved by family (`v4, v6, ...`),
+///   one after the other. The whole connect (dials and handshake) is bounded
+///   by [connectTimeout] together with the lookup. Each TCP dial (dialer call
+///   and socket connect together) gets at least `min(remaining, 3 s, 30 % of
+///   the connect budget)` (so a lost SYN, retransmitted after 1 s, can still
+///   connect even when many addresses were returned, while small budgets still
+///   share across addresses), or the equal share of what is left when that is
+///   larger. Each TLS handshake is capped at `min(remaining, 4 s)` while
+///   another address remains, so a stalled handshake moves on to the next
+///   address instead of exhausting the budget. A cancelled connection stops
+///   dialing and destroys open sockets it still owns.
 /// * The client never uses a proxy (`findProxy` is DIRECT), because the
 ///   destination must be checked here, not by a proxy. If a proxy is asked
 ///   for anyway the connection is refused rather than sent unchecked.
@@ -129,8 +163,8 @@ Future<List<InternetAddress>> _resolveOnce(
   return found;
 }
 
-/// One connection attempt over the checked addresses, IPv4 first; [cancel]
-/// stops it.
+/// One connection attempt over the checked addresses, IPv4 first and
+/// interleaved by family; [cancel] stops it.
 class _PinnedAttempt {
   _PinnedAttempt({
     required this.host,
@@ -140,10 +174,7 @@ class _PinnedAttempt {
     required this.dialer,
     required this.context,
     required this.budget,
-  }) : addresses = [
-         ...addresses.where((a) => a.type == InternetAddressType.IPv4),
-         ...addresses.where((a) => a.type != InternetAddressType.IPv4),
-       ];
+  }) : addresses = _interleaveAddresses(addresses);
 
   final String host;
   final int port;
@@ -154,8 +185,52 @@ class _PinnedAttempt {
   final Duration budget;
 
   bool _cancelled = false;
+  final _cancelSignal = Completer<void>();
   ConnectionTask<Socket>? _dialing;
   Socket? _open;
+
+  void _discardTask(ConnectionTask<Socket> task) {
+    task.cancel();
+    unawaited(task.socket.then((s) => s.destroy(), onError: (_) {}));
+  }
+
+  /// Awaits [future] bounded by [timeout] and [_cancelSignal], returning `null`
+  /// on cancel and throwing [ConnectTimeout] on expiry.
+  Future<T?> _awaitWithLimit<T>(
+    Future<T> future,
+    Duration timeout, {
+    required void Function() onAbort,
+  }) {
+    if (_cancelled) {
+      onAbort();
+      return Future<T?>.value(null);
+    }
+    final done = Completer<T?>();
+    void abort([Object? error]) {
+      if (done.isCompleted) return;
+      onAbort();
+      error == null ? done.complete(null) : done.completeError(error);
+    }
+
+    final timer = Timer(timeout, () => abort(const ConnectTimeout()));
+    unawaited(
+      _cancelSignal.future.then((_) {
+        timer.cancel();
+        abort();
+      }),
+    );
+    future.then(
+      (v) {
+        timer.cancel();
+        if (!done.isCompleted) done.complete(v);
+      },
+      onError: (Object e, StackTrace st) {
+        timer.cancel();
+        if (!done.isCompleted) done.completeError(e, st);
+      },
+    );
+    return done.future;
+  }
 
   Future<Socket> connect() async {
     final clock = Stopwatch()..start();
@@ -173,6 +248,11 @@ class _PinnedAttempt {
       }
     }
 
+    // Cap the 3 s dial floor at 30 % of the budget so small budgets share.
+    final budgetFloor = budget <= Duration.zero
+        ? Duration.zero
+        : _minDuration(_minDialSlice, (budget * 3) ~/ 10);
+
     for (var i = 0; i < addresses.length; i++) {
       if (_cancelled) break;
       final remaining = budget - clock.elapsed;
@@ -181,44 +261,77 @@ class _PinnedAttempt {
         if (!_cancelled) note(const ConnectTimeout());
         break;
       }
-      // An equal share of what is left for this and the addresses after it.
-      final slice = remaining ~/ (addresses.length - i);
+      // At least min(remaining, 3 s, 30 % of budget) to survive a 1 s SYN
+      // retransmit while letting small budgets share, or the equal share when
+      // it is larger.
+      final evenShare = remaining ~/ (addresses.length - i);
+      final dialSlice = _maxDuration(
+        evenShare,
+        _minDuration(remaining, budgetFloor),
+      );
+      final dialDeadline = clock.elapsed + dialSlice;
       try {
-        final task = await dialer(addresses[i], port);
-        _dialing = task;
-        if (_cancelled) {
-          // Observe the socket future so a socket that opened first is
-          // destroyed and a cancellation error does not go unhandled.
-          unawaited(task.socket.then((s) => s.destroy(), onError: (_) {}));
-          task.cancel();
+        final taskFuture = dialer(addresses[i], port);
+        final task = await _awaitWithLimit<ConnectionTask<Socket>>(
+          taskFuture,
+          dialSlice,
+          onAbort: () =>
+              unawaited(taskFuture.then(_discardTask, onError: (_) {})),
+        );
+        if (task == null || _cancelled) {
+          if (task != null) _discardTask(task);
           break;
         }
-        final plain = await task.socket.timeout(
-          slice,
+        _dialing = task;
+        final Socket? dialed;
+        try {
+          final socketSlice = dialDeadline - clock.elapsed;
+          if (socketSlice <= Duration.zero) {
+            _discardTask(task);
+            throw const ConnectTimeout();
+          }
+          dialed = await _awaitWithLimit<Socket>(
+            task.socket,
+            socketSlice,
+            onAbort: () => _discardTask(task),
+          );
+        } finally {
+          if (identical(_dialing, task)) _dialing = null;
+        }
+        if (dialed == null || _cancelled) {
+          dialed?.destroy();
+          break;
+        }
+        final plain = dialed;
+        _open = plain;
+        if (!secure) return plain;
+        final tlsRemaining = budget - clock.elapsed;
+        if (tlsRemaining <= Duration.zero) {
+          plain.destroy();
+          _open = null;
+          throw const ConnectTimeout();
+        }
+        final hasMore = i + 1 < addresses.length;
+        final tlsSlice = hasMore
+            ? _minDuration(tlsRemaining, _maxTlsSlice)
+            : tlsRemaining;
+        // shortcut: after SecureSocket.secure the plain socket is detached and
+        // cannot be closed; a stalled handshake keeps its connection until the
+        // peer closes it or TCP gives up, and a cancel waits for the TLS slice.
+        // Upgrade: own a RawSocket + RawSecureSocket if leaks show up.
+        final upgrading = SecureSocket.secure(
+          plain,
+          host: host,
+          context: context,
+        );
+        final tls = await upgrading.timeout(
+          tlsSlice,
           onTimeout: () {
-            task.cancel();
-            unawaited(task.socket.then((s) => s.destroy(), onError: (_) {}));
+            _open = null;
+            unawaited(upgrading.then((s) => s.destroy(), onError: (_) {}));
             throw const ConnectTimeout();
           },
         );
-        _open = plain;
-        if (_cancelled) {
-          plain.destroy();
-          break;
-        }
-        if (!secure) return plain;
-        final tls =
-            await SecureSocket.secure(
-              plain,
-              host: host,
-              context: context,
-            ).timeout(
-              budget - clock.elapsed,
-              onTimeout: () {
-                plain.destroy();
-                throw const ConnectTimeout();
-              },
-            );
         _open = tls;
         if (_cancelled) {
           tls.destroy();
@@ -251,6 +364,7 @@ class _PinnedAttempt {
 
   void cancel() {
     _cancelled = true;
+    if (!_cancelSignal.isCompleted) _cancelSignal.complete();
     _dialing?.cancel();
     _open?.destroy();
   }
