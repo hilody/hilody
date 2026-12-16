@@ -31,7 +31,10 @@ class KHelpIcon extends StatefulWidget {
   /// Longer messages open as a sheet / panel instead of a popover.
   static const int longMessageLength = 140;
 
-  /// Width of the desktop panel and of the popover.
+  /// Width of a short popover.
+  static const double popoverWidth = 280;
+
+  /// Width of the desktop panel for long messages.
   static const double panelWidth = 360;
 
   final String message;
@@ -52,6 +55,7 @@ class KHelpIcon extends StatefulWidget {
 class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
   static const _hoverDelay = Duration(milliseconds: 120);
   static const _leaveDelay = Duration(milliseconds: 160);
+  static const _buttonPad = KSpace.x2;
 
   final _portal = OverlayPortalController();
   ScrollPosition? _scroll;
@@ -109,7 +113,20 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     _panelFocus.addListener(_panelFocusChanged);
   }
 
-  void _close() {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled && _portal.isShowing) {
+      _timer?.cancel();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !TickerMode.valuesOf(context).enabled) {
+          _close(restoreFocus: false);
+        }
+      });
+    }
+  }
+
+  void _close({bool restoreFocus = true}) {
     _timer?.cancel();
     _pinned = false;
     if (!_portal.isShowing) return;
@@ -120,7 +137,9 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     final previous = _previousFocus;
     _previousFocus = null;
-    if (_panelFocus.hasFocus && previous?.context?.mounted == true) {
+    if (restoreFocus &&
+        _panelFocus.hasFocus &&
+        previous?.context?.mounted == true) {
       previous!.requestFocus();
     }
     setState(() {});
@@ -193,10 +212,19 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     );
   }
 
-  Widget _overlay(BuildContext _) {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached) return const SizedBox.shrink();
-    final anchor = box.localToGlobal(Offset.zero) & box.size;
+  Widget _overlay(BuildContext overlayContext, OverlayChildLayoutInfo info) {
+    final raw = MatrixUtils.transformRect(
+      info.childPaintTransform,
+      Offset.zero & info.childSize,
+    );
+    final anchor = raw.height > 2 * _buttonPad
+        ? Rect.fromLTRB(
+            raw.left,
+            raw.top + _buttonPad,
+            raw.right,
+            raw.bottom - _buttonPad,
+          )
+        : raw;
     return Stack(
       children: [
         if (_pinned)
@@ -207,7 +235,10 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
             ),
           ),
         CustomSingleChildLayout(
-          delegate: AnchoredPanelLayout(anchor),
+          delegate: AnchoredPanelLayout(
+            anchor,
+            bottomInset: MediaQuery.paddingOf(overlayContext).bottom,
+          ),
           child: _closeOnBack(
             MouseRegion(
               onEnter: (_) => _timer?.cancel(),
@@ -225,7 +256,9 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
                 child: KHelpPopoverCard(
                   message: widget.message,
                   title: _long ? widget.title : null,
-                  maxWidth: KHelpIcon.panelWidth,
+                  maxWidth: _long
+                      ? KHelpIcon.panelWidth
+                      : KHelpIcon.popoverWidth,
                 ),
               ),
             ),
@@ -237,7 +270,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return OverlayPortal(
+    return OverlayPortal.overlayChildLayoutBuilder(
       controller: _portal,
       overlayChildBuilder: _overlay,
       child: MouseRegion(
@@ -247,7 +280,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
           icon: KIcons.help,
           size: KIconSize.xs,
           tooltip: widget.tooltip,
-          padding: const EdgeInsets.all(KSpace.x2),
+          padding: const EdgeInsets.all(_buttonPad),
           onPressed: _press,
         ),
       ),
