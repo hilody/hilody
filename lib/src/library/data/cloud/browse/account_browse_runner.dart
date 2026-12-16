@@ -29,41 +29,78 @@ final class AccountBrowseRunner {
 
   String? _viewedUid;
   CancelToken? _viewedToken;
+  int _generation = 0;
+  bool _disposed = false;
 
   /// The account currently being browsed, if any.
   String? get viewedUid => _viewedUid;
 
+  /// Monotonically increasing generation bumped on every viewed-account change
+  /// and on disposal, preventing A → B → A transitions from reviving stale
+  /// requests.
+  int get generation => _generation;
+
+  /// Whether this runner has been disposed and rejects all further calls.
+  bool get isDisposed => _disposed;
+
+  /// Whether the device currently reports an offline network state.
+  bool get isOffline => _networkCost() == NetworkCostLevel.offline;
+
   /// Whether [uid] is currently flagged as needing re-authentication.
   bool isNeedsLogin(String uid) => _isNeedsLogin(uid);
 
+  /// Returns the current account generation when [uid] is the active viewed
+  /// account on a live runner, or null otherwise.
+  int? activeGenerationFor(String uid) =>
+      (!_disposed && _viewedUid == uid) ? _generation : null;
+
+  /// True when [uid] is still the active viewed account at [generation] and
+  /// this runner has not been disposed.
+  bool isActive(String uid, int generation) =>
+      !_disposed && _viewedUid == uid && _generation == generation;
+
   /// Switches the viewed account, cancelling any in-flight browse calls for
   /// the previously viewed account.
+  ///
+  /// Only the viewed-account binding should call this; services never switch
+  /// the runner's selection on behalf of callers.
   void setViewedAccount(String? uid) {
-    if (_viewedUid == uid) return;
+    if (_disposed || _viewedUid == uid) return;
+    _generation++;
     _viewedToken?.cancel();
     _viewedUid = uid;
     _viewedToken = uid == null ? null : CancelToken();
   }
 
   /// Executes [call] for [uid] under the viewed-account lifecycle.
+  ///
+  /// Rejects mismatched accounts, null selection, disposed runners, and stale
+  /// [expectedGeneration] values before invoking [call]. Set [requireOnline] to
+  /// false only for operations that can complete locally without network
+  /// access after bounded adapter resolution.
   Future<BrowseResult<T>> run<T>(
     String uid,
     Future<Result<T, SourceError>> Function(CancelToken cancel) call, {
     required CancelToken cancel,
+    int? expectedGeneration,
+    bool requireOnline = true,
   }) async {
-    if (cancel.isCancelled) {
+    if (cancel.isCancelled || _disposed || _viewedUid != uid) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
-
-    if (_viewedUid != uid) {
-      setViewedAccount(uid);
+    final gen = _generation;
+    if (expectedGeneration != null && gen != expectedGeneration) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
-    final accountToken = _viewedToken!;
+    final accountToken = _viewedToken;
+    if (accountToken == null || accountToken.isCancelled) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
 
     if (_isNeedsLogin(uid)) {
       return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
     }
-    if (_networkCost() == NetworkCostLevel.offline) {
+    if (requireOnline && isOffline) {
       return const BrowseOffline();
     }
 
@@ -93,6 +130,12 @@ final class AccountBrowseRunner {
 
     void handleError(SourceError error) {
       if (done.isCompleted) return;
+      if (effective.isCancelled || !isActive(uid, gen)) {
+        done.complete(
+          const BrowseFailure(SourceError(SourceErrorKind.cancelled)),
+        );
+        return;
+      }
       if (error.kind == SourceErrorKind.offline) {
         done.complete(const BrowseOffline());
         return;
@@ -108,6 +151,12 @@ final class AccountBrowseRunner {
         try {
           final result = await call(effective);
           if (done.isCompleted) return;
+          if (effective.isCancelled || !isActive(uid, gen)) {
+            done.complete(
+              const BrowseFailure(SourceError(SourceErrorKind.cancelled)),
+            );
+            return;
+          }
           switch (result) {
             case Ok(:final value):
               done.complete(BrowseItems(value));
@@ -118,7 +167,13 @@ final class AccountBrowseRunner {
           handleError(error);
         } catch (error, stack) {
           if (!done.isCompleted) {
-            done.completeError(error, stack);
+            if (effective.isCancelled || !isActive(uid, gen)) {
+              done.complete(
+                const BrowseFailure(SourceError(SourceErrorKind.cancelled)),
+              );
+            } else {
+              done.completeError(error, stack);
+            }
           }
         }
       }),
@@ -133,8 +188,12 @@ final class AccountBrowseRunner {
     }
   }
 
-  /// Cancels any in-flight calls owned by this runner.
+  /// Cancels any in-flight calls owned by this runner and permanently disables
+  /// further calls.
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _generation++;
     _viewedToken?.cancel();
     _viewedToken = null;
     _viewedUid = null;

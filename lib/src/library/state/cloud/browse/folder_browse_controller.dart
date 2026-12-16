@@ -57,8 +57,8 @@ final class FolderBrowseState {
 ///
 /// Opens the viewed account's root directly, maintains the walked trail
 /// (opaque ids and display names), paginates with `nextPageToken`, records
-/// listed entries for local session search, and cancels in-flight requests on
-/// navigation, account switch, or dispose.
+/// listed entries per parent for local session search, and cancels in-flight
+/// requests on navigation, account switch, or dispose.
 final class FolderBrowseController extends Notifier<FolderBrowseState> {
   FolderBrowseController(this.kind);
 
@@ -67,15 +67,21 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
   CancelToken? _activeCancel;
   int _requestGen = 0;
   bool _disposed = false;
+  Set<String> _seenFolders = <String>{};
+  Set<String> _seenFiles = <String>{};
 
   @override
   FolderBrowseState build() {
     _disposed = false;
+    _seenFolders = <String>{};
+    _seenFiles = <String>{};
     final uid = ref.watch(viewedCloudAccountUidProvider(kind));
     ref.watch(folderBrowseServiceProvider(kind));
     ref.onDispose(() {
       _disposed = true;
       _cancelInFlight();
+      _seenFolders.clear();
+      _seenFiles.clear();
     });
     if (uid == null) {
       return const FolderBrowseState();
@@ -88,8 +94,9 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
 
   /// Opens a child [folder], appending its id and name to the trail.
   Future<void> open(CloudFolder folder) {
+    if (_disposed) return Future.value();
     final uid = state.accountUid;
-    if (_disposed || uid == null) return Future.value();
+    if (uid == null) return Future.value();
     final nextTrail = [
       ...state.trail,
       FolderTrailEntry(id: folder.id, name: folder.name),
@@ -99,8 +106,9 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
 
   /// Steps back one level in the trail. Returns false when already at root.
   Future<bool> back() async {
+    if (_disposed) return false;
     final uid = state.accountUid;
-    if (_disposed || uid == null || state.trail.isEmpty) return false;
+    if (uid == null || state.trail.isEmpty) return false;
     final nextTrail = state.trail.sublist(0, state.trail.length - 1);
     await _loadLevel(uid: uid, trail: nextTrail, refresh: false);
     return true;
@@ -108,8 +116,9 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
 
   /// Jumps to a trail prefix of length [depth] (`0` = account root).
   Future<void> jumpTo(int depth) {
+    if (_disposed) return Future.value();
     final uid = state.accountUid;
-    if (_disposed || uid == null) return Future.value();
+    if (uid == null) return Future.value();
     final clamped = depth.clamp(0, state.trail.length);
     if (clamped == state.trail.length) return Future.value();
     final nextTrail = state.trail.sublist(0, clamped);
@@ -117,20 +126,21 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
   }
 
   /// Pull-to-refresh or retry for the current level, bypassing the session
-  /// cache for its first page.
+  /// cache for its first page and discarding cached continuation pages.
   Future<void> refresh() {
+    if (_disposed) return Future.value();
     final uid = state.accountUid;
-    if (_disposed || uid == null) return Future.value();
+    if (uid == null) return Future.value();
     return _loadLevel(uid: uid, trail: state.trail, refresh: true);
   }
 
   /// Loads the next page of the current level and appends folders and files.
   Future<void> loadMore() async {
+    if (_disposed) return;
     final current = state;
     final uid = current.accountUid;
     final nextToken = current.nextPageToken;
-    if (_disposed ||
-        uid == null ||
+    if (uid == null ||
         nextToken == null ||
         current.loading ||
         current.loadingMore) {
@@ -140,6 +150,8 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     final service = ref.read(folderBrowseServiceProvider(kind));
     final gen = ++_requestGen;
     final token = _startToken();
+    final nextSeenFolders = Set<String>.of(_seenFolders);
+    final nextSeenFiles = Set<String>.of(_seenFiles);
     state = FolderBrowseState(
       accountUid: uid,
       trail: current.trail,
@@ -149,44 +161,77 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       loadingMore: true,
     );
 
-    final result = await service.level(
-      uid,
-      folderId: current.currentFolderId,
-      trailIds: current.trailIds,
-      pageToken: nextToken,
-      cancel: token,
-    );
-    if (_disposed || gen != _requestGen) return;
-    _clearToken(token);
+    try {
+      final result = await service.level(
+        uid,
+        folderId: current.currentFolderId,
+        trailIds: current.trailIds,
+        pageToken: nextToken,
+        cancel: token,
+      );
+      if (_disposed || gen != _requestGen) return;
 
-    switch (result) {
-      case BrowseItems(:final value):
-        ref.read(folderSessionEntriesProvider).record(uid, value);
-        state = FolderBrowseState(
-          accountUid: uid,
-          trail: current.trail,
-          folders: [...current.folders, ...value.folders],
-          files: [...current.files, ...value.files],
-          nextPageToken: value.nextPageToken,
-        );
-      case BrowseOffline():
-        state = FolderBrowseState(
-          accountUid: uid,
-          trail: current.trail,
-          folders: current.folders,
-          files: current.files,
-          nextPageToken: nextToken,
-          offline: true,
-        );
-      case BrowseFailure(:final error):
-        state = FolderBrowseState(
-          accountUid: uid,
-          trail: current.trail,
-          folders: current.folders,
-          files: current.files,
-          nextPageToken: nextToken,
-          error: error,
-        );
+      switch (result) {
+        case BrowseItems(:final value):
+          final addedFolders = <BrowsedFolder>[
+            for (final entry in value.folders)
+              if (nextSeenFolders.add(entry.folder.id)) entry,
+          ];
+          final addedFiles = <BrowsedFile>[
+            for (final entry in value.files)
+              if (nextSeenFiles.add(entry.item.locator)) entry,
+          ];
+          _seenFolders = nextSeenFolders;
+          _seenFiles = nextSeenFiles;
+          ref
+              .read(folderSessionEntriesProvider)
+              .appendPage(
+                uid,
+                current.currentFolderId,
+                FolderBrowseLevel(
+                  folders: addedFolders,
+                  files: addedFiles,
+                  nextPageToken: value.nextPageToken,
+                ),
+              );
+          state = FolderBrowseState(
+            accountUid: uid,
+            trail: current.trail,
+            folders: [...current.folders, ...addedFolders],
+            files: [...current.files, ...addedFiles],
+            nextPageToken: value.nextPageToken,
+          );
+        case BrowseOffline():
+          state = FolderBrowseState(
+            accountUid: uid,
+            trail: current.trail,
+            folders: current.folders,
+            files: current.files,
+            nextPageToken: nextToken,
+            offline: true,
+          );
+        case BrowseFailure(:final error):
+          state = FolderBrowseState(
+            accountUid: uid,
+            trail: current.trail,
+            folders: current.folders,
+            files: current.files,
+            nextPageToken: nextToken,
+            error: error,
+          );
+      }
+    } catch (error) {
+      if (_disposed || gen != _requestGen) return;
+      state = FolderBrowseState(
+        accountUid: uid,
+        trail: current.trail,
+        folders: current.folders,
+        files: current.files,
+        nextPageToken: nextToken,
+        error: _safeError(error),
+      );
+    } finally {
+      _clearToken(token);
     }
   }
 
@@ -201,6 +246,8 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     final token = _startToken();
     final folderId = trail.isEmpty ? null : trail.last.id;
     final trailIds = [for (final entry in trail) entry.id];
+    final nextSeenFolders = <String>{};
+    final nextSeenFiles = <String>{};
 
     if (!initial && (refresh || state.trail != trail)) {
       state = FolderBrowseState(
@@ -213,38 +260,68 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       );
     }
 
-    final result = await service.level(
-      uid,
-      folderId: folderId,
-      trailIds: trailIds,
-      refresh: refresh,
-      cancel: token,
-    );
-    if (_disposed || gen != _requestGen) return;
-    _clearToken(token);
+    try {
+      final result = await service.level(
+        uid,
+        folderId: folderId,
+        trailIds: trailIds,
+        refresh: refresh,
+        cancel: token,
+      );
+      if (_disposed || gen != _requestGen) return;
 
-    switch (result) {
-      case BrowseItems(:final value):
-        ref.read(folderSessionEntriesProvider).record(uid, value);
-        state = FolderBrowseState(
-          accountUid: uid,
-          trail: List<FolderTrailEntry>.unmodifiable(trail),
-          folders: value.folders,
-          files: value.files,
-          nextPageToken: value.nextPageToken,
-        );
-      case BrowseOffline():
-        state = FolderBrowseState(
-          accountUid: uid,
-          trail: List<FolderTrailEntry>.unmodifiable(trail),
-          offline: true,
-        );
-      case BrowseFailure(:final error):
-        state = FolderBrowseState(
-          accountUid: uid,
-          trail: List<FolderTrailEntry>.unmodifiable(trail),
-          error: error,
-        );
+      switch (result) {
+        case BrowseItems(:final value):
+          final dedupedFolders = <BrowsedFolder>[
+            for (final entry in value.folders)
+              if (nextSeenFolders.add(entry.folder.id)) entry,
+          ];
+          final dedupedFiles = <BrowsedFile>[
+            for (final entry in value.files)
+              if (nextSeenFiles.add(entry.item.locator)) entry,
+          ];
+          _seenFolders = nextSeenFolders;
+          _seenFiles = nextSeenFiles;
+          ref
+              .read(folderSessionEntriesProvider)
+              .replaceLevel(
+                uid,
+                folderId,
+                FolderBrowseLevel(
+                  folders: dedupedFolders,
+                  files: dedupedFiles,
+                  nextPageToken: value.nextPageToken,
+                ),
+              );
+          state = FolderBrowseState(
+            accountUid: uid,
+            trail: List<FolderTrailEntry>.unmodifiable(trail),
+            folders: dedupedFolders,
+            files: dedupedFiles,
+            nextPageToken: value.nextPageToken,
+          );
+        case BrowseOffline():
+          state = FolderBrowseState(
+            accountUid: uid,
+            trail: List<FolderTrailEntry>.unmodifiable(trail),
+            offline: true,
+          );
+        case BrowseFailure(:final error):
+          state = FolderBrowseState(
+            accountUid: uid,
+            trail: List<FolderTrailEntry>.unmodifiable(trail),
+            error: error,
+          );
+      }
+    } catch (error) {
+      if (_disposed || gen != _requestGen) return;
+      state = FolderBrowseState(
+        accountUid: uid,
+        trail: List<FolderTrailEntry>.unmodifiable(trail),
+        error: _safeError(error),
+      );
+    } finally {
+      _clearToken(token);
     }
   }
 
@@ -272,3 +349,6 @@ final folderBrowseControllerProvider = NotifierProvider.autoDispose
     .family<FolderBrowseController, FolderBrowseState, String>(
       FolderBrowseController.new,
     );
+
+SourceError _safeError(Object error) =>
+    error is SourceError ? error : const SourceError(SourceErrorKind.protocol);

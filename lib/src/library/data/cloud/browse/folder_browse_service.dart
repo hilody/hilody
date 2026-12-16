@@ -11,12 +11,15 @@ import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../../storage/domain/cloud/browse/folder_cloud_browse.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
+import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
 import '../cloud_accounts_query.dart';
 import 'account_browse_runner.dart';
 import 'browse_session_cache.dart';
 
 const _sqlChunk = 500;
+
+typedef _FolderLevelKey = ({String? folderId, String? pageToken});
 
 typedef _ScannedTrack = ({
   String title,
@@ -70,41 +73,185 @@ final class FolderBrowseService {
     if (cancel.isCancelled) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
-    _runner.setViewedAccount(uid);
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
     if (_runner.isNeedsLogin(uid)) {
       return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
     }
 
-    final cacheKey = 'level:${folderId ?? ''}:${pageToken ?? ''}';
+    final _FolderLevelKey cacheKey = (folderId: folderId, pageToken: pageToken);
     if (refresh) {
-      _cache.invalidate(cacheKind, uid, cacheKey);
+      if (pageToken == null) {
+        _cache.invalidateWhere(
+          cacheKind,
+          uid,
+          (key) => key is _FolderLevelKey && key.folderId == folderId,
+        );
+      } else {
+        _cache.invalidate(cacheKind, uid, cacheKey);
+      }
     }
 
     final shouldTouch = folderId != null && pageToken == null;
     final cached = _cache.get<FolderBrowsePage>(cacheKind, uid, cacheKey);
     if (cached != null) {
-      final decorated = await _decorate(uid, cached, trailIds);
-      if (shouldTouch) await _touch(uid);
+      final decorated = await _decorate(
+        uid,
+        cached,
+        trailIds,
+        cancel: cancel,
+        generation: gen,
+      );
+      if (decorated == null || _isStale(uid, gen, cancel)) {
+        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+      }
+      if (shouldTouch) {
+        await _touch(uid);
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+      }
       return BrowseItems(decorated);
     }
 
-    final result = await _runner.run<FolderBrowsePage>(uid, (token) async {
-      final browse = await _browseFor(uid);
-      if (browse == null) {
-        return const Err(SourceError(SourceErrorKind.notThisProtocol));
-      }
-      return browse.level(folderId, pageToken: pageToken, cancel: token);
-    }, cancel: cancel);
+    final result = await _runner.run<FolderBrowsePage>(
+      uid,
+      (token) async {
+        final browse = await _browseFor(uid);
+        if (token.isCancelled || !_runner.isActive(uid, gen)) {
+          return const Err(SourceError(SourceErrorKind.cancelled));
+        }
+        if (browse == null) {
+          return const Err(SourceError(SourceErrorKind.notThisProtocol));
+        }
+        return browse.level(folderId, pageToken: pageToken, cancel: token);
+      },
+      cancel: cancel,
+      expectedGeneration: gen,
+    );
 
     switch (result) {
       case BrowseItems(:final value):
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        final decorated = await _decorate(
+          uid,
+          value,
+          trailIds,
+          cancel: cancel,
+          generation: gen,
+        );
+        if (decorated == null || _isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
         _cache.put(cacheKind, uid, cacheKey, value);
-        final decorated = await _decorate(uid, value, trailIds);
-        if (shouldTouch) await _touch(uid);
+        if (shouldTouch) {
+          await _touch(uid);
+          if (_isStale(uid, gen, cancel)) {
+            return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+          }
+        }
         return BrowseItems(decorated);
       case BrowseFailure<FolderBrowsePage>(:final error):
         return BrowseFailure(error);
       case BrowseOffline<FolderBrowsePage>():
+        return const BrowseOffline();
+    }
+  }
+
+  /// Resolves the folder adapter once inside the runner and either filters
+  /// session entries locally (network-free) when `supportsServerSearch` is
+  /// false or runs server-side folder search when supported.
+  Future<BrowseResult<FolderBrowseSearchResult>> search(
+    String uid,
+    String query, {
+    required FolderSearchHits Function() filterLocal,
+    Iterable<String> trailIds = const [],
+    String? pageToken,
+    required CancelToken cancel,
+  }) async {
+    if (cancel.isCancelled) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
+    if (_runner.isNeedsLogin(uid)) {
+      return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
+    }
+
+    final result = await _runner
+        .run<({FolderBrowsePage? page, FolderSearchHits? local})>(
+          uid,
+          (token) async {
+            final browse = await _browseFor(uid);
+            if (token.isCancelled || !_runner.isActive(uid, gen)) {
+              return const Err(SourceError(SourceErrorKind.cancelled));
+            }
+            if (browse == null) {
+              return const Err(SourceError(SourceErrorKind.notThisProtocol));
+            }
+            if (!browse.supportsServerSearch) {
+              return Ok((page: null, local: filterLocal()));
+            }
+            if (_runner.isOffline) {
+              return const Err(SourceError(SourceErrorKind.offline));
+            }
+            final pageResult = await browse.searchFolders(
+              query,
+              pageToken: pageToken,
+              cancel: token,
+            );
+            return switch (pageResult) {
+              Ok(:final value) => Ok((page: value, local: null)),
+              Err(:final error) => Err(error),
+            };
+          },
+          cancel: cancel,
+          expectedGeneration: gen,
+          requireOnline: false,
+        );
+
+    switch (result) {
+      case BrowseItems(:final value):
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        final local = value.local;
+        if (local != null) {
+          return BrowseItems(
+            FolderBrowseSearchResult(
+              folders: local.folders,
+              files: local.files,
+              isLocalFilter: true,
+            ),
+          );
+        }
+        final decorated = await _decorate(
+          uid,
+          value.page!,
+          trailIds,
+          cancel: cancel,
+          generation: gen,
+        );
+        if (decorated == null || _isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        return BrowseItems(
+          FolderBrowseSearchResult(
+            folders: decorated.folders,
+            files: decorated.files,
+            isLocalFilter: false,
+            nextPageToken: decorated.nextPageToken,
+          ),
+        );
+      case BrowseFailure(:final error):
+        return BrowseFailure(error);
+      case BrowseOffline():
         return const BrowseOffline();
     }
   }
@@ -117,20 +264,49 @@ final class FolderBrowseService {
     String? pageToken,
     required CancelToken cancel,
   }) async {
-    final result = await _runner.run<FolderBrowsePage>(uid, (token) async {
-      final browse = await _browseFor(uid);
-      if (browse == null) {
-        return const Err(SourceError(SourceErrorKind.notThisProtocol));
-      }
-      if (!browse.supportsServerSearch) {
-        return const Ok(FolderBrowsePage(folders: [], files: []));
-      }
-      return browse.searchFolders(query, pageToken: pageToken, cancel: token);
-    }, cancel: cancel);
+    if (cancel.isCancelled) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
+    if (_runner.isNeedsLogin(uid)) {
+      return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
+    }
+
+    final result = await _runner.run<FolderBrowsePage>(
+      uid,
+      (token) async {
+        final browse = await _browseFor(uid);
+        if (token.isCancelled || !_runner.isActive(uid, gen)) {
+          return const Err(SourceError(SourceErrorKind.cancelled));
+        }
+        if (browse == null) {
+          return const Err(SourceError(SourceErrorKind.notThisProtocol));
+        }
+        if (!browse.supportsServerSearch) {
+          return const Ok(FolderBrowsePage(folders: [], files: []));
+        }
+        return browse.searchFolders(query, pageToken: pageToken, cancel: token);
+      },
+      cancel: cancel,
+      expectedGeneration: gen,
+    );
 
     switch (result) {
       case BrowseItems(:final value):
-        return BrowseItems(await _decorate(uid, value, trailIds));
+        final decorated = await _decorate(
+          uid,
+          value,
+          trailIds,
+          cancel: cancel,
+          generation: gen,
+        );
+        if (decorated == null || _isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        return BrowseItems(decorated);
       case BrowseFailure<FolderBrowsePage>(:final error):
         return BrowseFailure(error);
       case BrowseOffline<FolderBrowsePage>():
@@ -138,14 +314,21 @@ final class FolderBrowseService {
     }
   }
 
-  Future<FolderBrowseLevel> _decorate(
+  bool _isStale(String uid, int generation, CancelToken cancel) =>
+      cancel.isCancelled || !_runner.isActive(uid, generation);
+
+  Future<FolderBrowseLevel?> _decorate(
     String uid,
     FolderBrowsePage page,
-    Iterable<String> trailIds,
-  ) async {
+    Iterable<String> trailIds, {
+    required CancelToken cancel,
+    required int generation,
+  }) async {
+    if (_isStale(uid, generation, cancel)) return null;
     final liveKeys = page.folders.isEmpty
         ? const <String>{}
         : await _liveLibraryFolderKeys(uid);
+    if (_isStale(uid, generation, cancel)) return null;
     final folders = [
       for (final folder in page.folders)
         BrowsedFolder(
@@ -153,7 +336,13 @@ final class FolderBrowseService {
           cover: coverOf(liveKeys, folder.id, trailIds),
         ),
     ];
-    final scanned = await _readScannedTracks(uid, page.files);
+    final scanned = await _readScannedTracks(
+      uid,
+      page.files,
+      cancel: cancel,
+      generation: generation,
+    );
+    if (scanned == null || _isStale(uid, generation, cancel)) return null;
     final files = [
       for (final item in page.files)
         _toBrowsedFile(item, scanned[item.locator]),
@@ -165,12 +354,16 @@ final class FolderBrowseService {
     );
   }
 
-  Future<Map<String, _ScannedTrack>> _readScannedTracks(
+  Future<Map<String, _ScannedTrack>?> _readScannedTracks(
     String uid,
-    List<CloudSongItem> files,
-  ) async {
+    List<CloudSongItem> files, {
+    required CancelToken cancel,
+    required int generation,
+  }) async {
     if (files.isEmpty) return const {};
+    if (_isStale(uid, generation, cancel)) return null;
     final account = await CloudAccountsQuery(_db).find(uid);
+    if (_isStale(uid, generation, cancel)) return null;
     if (account == null || account.source.deletedAt != null) return const {};
     final sourceId = account.source.id;
 
@@ -182,6 +375,7 @@ final class FolderBrowseService {
 
     final out = <String, _ScannedTrack>{};
     for (var from = 0; from < locators.length; from += _sqlChunk) {
+      if (_isStale(uid, generation, cancel)) return null;
       final end = from + _sqlChunk > locators.length
           ? locators.length
           : from + _sqlChunk;
@@ -199,6 +393,7 @@ final class FolderBrowseService {
             readsFrom: {_db.tracks},
           )
           .get();
+      if (_isStale(uid, generation, cancel)) return null;
       for (final row in rows) {
         out[row.read<String>('locator')] = (
           title: row.read<String>('title'),

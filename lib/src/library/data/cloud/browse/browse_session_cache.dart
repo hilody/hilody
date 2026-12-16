@@ -14,11 +14,11 @@ final class BrowseSessionCache {
   static const int defaultCapacityPerKind = 64;
 
   final int capacityPerKind;
-  final _buckets = <String, Map<(String, String), Object>>{};
+  final _buckets = <String, Map<(String, Object), Object>>{};
 
   /// Returns the cached value for `(uid, call)` in [kind], promoting it to
   /// most-recently-used, or null on a miss.
-  T? get<T extends Object>(String kind, String uid, String call) {
+  T? get<T extends Object>(String kind, String uid, Object call) {
     final bucket = _buckets[kind];
     if (bucket == null) return null;
     final key = (uid, call);
@@ -30,10 +30,10 @@ final class BrowseSessionCache {
 
   /// Stores [value] for `(uid, call)` in [kind], evicting the least-recently-
   /// used entry in that kind when over [capacityPerKind].
-  void put<T extends Object>(String kind, String uid, String call, T value) {
+  void put<T extends Object>(String kind, String uid, Object call, T value) {
     final bucket = _buckets.putIfAbsent(
       kind,
-      () => <(String, String), Object>{},
+      () => <(String, Object), Object>{},
     );
     final key = (uid, call);
     bucket.remove(key);
@@ -44,14 +44,31 @@ final class BrowseSessionCache {
   }
 
   /// Drops one cached key (for pull-to-refresh or retry).
-  void invalidate(String kind, String uid, String call) {
+  void invalidate(String kind, String uid, Object call) {
     _buckets[kind]?.remove((uid, call));
+  }
+
+  /// Drops every cached key belonging to [uid] in [kind] whose call key
+  /// satisfies [predicate].
+  void invalidateWhere(
+    String kind,
+    String uid,
+    bool Function(Object call) predicate,
+  ) {
+    _buckets[kind]?.removeWhere((key, _) => key.$1 == uid && predicate(key.$2));
   }
 
   /// Drops every cached entry belonging to [uid] across all kinds.
   void invalidateAccount(String uid) {
     for (final bucket in _buckets.values) {
       bucket.removeWhere((key, _) => key.$1 == uid);
+    }
+  }
+
+  /// Drops every cached entry whose account uid is not in [liveUids].
+  void retainAccounts(Set<String> liveUids) {
+    for (final bucket in _buckets.values) {
+      bucket.removeWhere((key, _) => !liveUids.contains(key.$1));
     }
   }
 

@@ -17,6 +17,7 @@ import 'package:kanaru/src/storage/domain/net/source_address.dart';
 import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
 import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
 import 'package:kanaru/src/storage/domain/net/source_priority.dart';
+import 'package:logging/logging.dart';
 
 import '../server.dart';
 import 'fake_cloud_browse.dart';
@@ -324,10 +325,17 @@ void main() {
     },
   );
 
-  test('cover skips empty id, rejects XML 200, and sends size param', () async {
+  test('cover skips empty id, enforces MIME and leading-byte checks separately, and sends size param', () async {
+    var step = 0;
     await s.start((r) {
-      if (s.requests.length == 1) {
-        r.response.headers.set('content-type', 'text/xml');
+      step++;
+      if (step == 1) {
+        // Valid JPEG bytes served with non-image Content-Type -> rejected by MIME check.
+        r.response.headers.set('content-type', 'text/plain');
+        r.response.add([255, 216, 255, 224]);
+      } else if (step == 2) {
+        // XML payload mislabeled as image/jpeg -> rejected by leading-byte check.
+        r.response.headers.set('content-type', 'image/jpeg');
         r.response.write(
           '<subsonic-response status="failed"><error code="70"/></subsonic-response>',
         );
@@ -341,14 +349,149 @@ void main() {
     expect(_ok(await browse.cover('', size: 300, cancel: cancel)), isNull);
     expect(s.requests, isEmpty);
 
-    expect(_ok(await browse.cover('al-1', size: 300, cancel: cancel)), isNull);
-    expect(s.params.single['id'], 'al-1');
-    expect(s.params.single['size'], '300');
+    expect(
+      _ok(await browse.cover('al-mime', size: 300, cancel: cancel)),
+      isNull,
+    );
+    expect(s.params.last['id'], 'al-mime');
+    expect(s.params.last['size'], '300');
+
+    expect(
+      _ok(await browse.cover('al-xml', size: 300, cancel: cancel)),
+      isNull,
+    );
+    expect(s.params.last['id'], 'al-xml');
+    expect(s.params.last['size'], '300');
 
     final bytes = _ok(await browse.cover('al-2', size: 600, cancel: cancel));
     expect(bytes, [255, 216, 255, 224]);
     expect(s.params.last['id'], 'al-2');
     expect(s.params.last['size'], '600');
+  });
+
+  test('failed browse, search and cover HTTP requests never log credentials or query-bearing URLs', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final received = <Uri>[];
+    var call = 0;
+    server.listen((r) async {
+      received.add(r.uri);
+      call++;
+      r.response.statusCode = call.isOdd ? 500 : 401;
+      await r.response.close();
+    });
+    final http = SourceHttpClient();
+    addTearDown(() async {
+      http.close();
+      await server.close(force: true);
+    });
+
+    const userMarker = 'sub-user-secret-99';
+    const passMarker = 'sub-pass-secret-88';
+    const queryMarker = 'secret-search-marker-77';
+    const coverMarker = 'secret-cover-marker-66';
+
+    final address =
+        (SourceAddress.parse(
+              'http://127.0.0.1:${server.port}/music',
+            ) as Ok).value
+            as SourceAddress;
+    final client = SubsonicClient.login(http, address, userMarker, passMarker);
+    final browse = SubsonicLibraryBrowse(
+      SubsonicProvider(client),
+      accountUid: 'sub-log-1',
+    );
+
+    final previousLevel = Logger.root.level;
+    Logger.root.level = Level.ALL;
+    final records = <LogRecord>[];
+    final logSub = Logger.root.onRecord.listen(records.add);
+    addTearDown(() async {
+      await logSub.cancel();
+      Logger.root.level = previousLevel;
+    });
+
+    final albums500 = _err(await browse.albums(cancel: cancel));
+    expect(
+      (albums500.kind, albums500.statusCode),
+      (SourceErrorKind.protocol, 500),
+    );
+
+    final albums401 = _err(await browse.albums(cancel: cancel));
+    expect(
+      (albums401.kind, albums401.statusCode),
+      (SourceErrorKind.authFailed, 401),
+    );
+
+    final search500 = _err(await browse.search(queryMarker, cancel: cancel));
+    expect(
+      (search500.kind, search500.statusCode),
+      (SourceErrorKind.protocol, 500),
+    );
+
+    final search401 = _err(await browse.search(queryMarker, cancel: cancel));
+    expect(
+      (search401.kind, search401.statusCode),
+      (SourceErrorKind.authFailed, 401),
+    );
+
+    final cover500 = _err(
+      await browse.cover(coverMarker, size: 300, cancel: cancel),
+    );
+    expect(
+      (cover500.kind, cover500.statusCode),
+      (SourceErrorKind.protocol, 500),
+    );
+
+    final cover401 = _err(
+      await browse.cover(coverMarker, size: 300, cancel: cancel),
+    );
+    expect(
+      (cover401.kind, cover401.statusCode),
+      (SourceErrorKind.authFailed, 401),
+    );
+
+    // Verify requests really went out over HTTP with query parameters.
+    expect(received, hasLength(6));
+    expect(received[0].path, endsWith('getAlbumList2.view'));
+    expect(received[0].queryParameters['u'], userMarker);
+    expect(received[0].queryParameters['t'], isNotEmpty);
+    expect(received[0].queryParameters['s'], isNotEmpty);
+    expect(received[2].path, endsWith('search3.view'));
+    expect(received[2].queryParameters['query'], queryMarker);
+    expect(received[4].path, endsWith('getCoverArt.view'));
+    expect(received[4].queryParameters['id'], coverMarker);
+
+    final tokenValue = received[0].queryParameters['t']!;
+    final saltValue = received[0].queryParameters['s']!;
+    final forbidden = [
+      userMarker,
+      passMarker,
+      queryMarker,
+      coverMarker,
+      tokenValue,
+      saltValue,
+      't=',
+      's=',
+      'u=',
+      'p=',
+      'getAlbumList2.view?',
+      'search3.view?',
+      'getCoverArt.view?',
+      '127.0.0.1:${server.port}',
+    ];
+
+    expect(records, isNotEmpty);
+    for (final record in records) {
+      final combined =
+          '${record.message} ${record.error ?? ''} ${record.stackTrace ?? ''}';
+      for (final marker in forbidden) {
+        expect(
+          combined,
+          isNot(contains(marker)),
+          reason: 'Log leaked "$marker": $combined',
+        );
+      }
+    }
   });
 
   test('every browse and cover request uses interactive priority', () async {

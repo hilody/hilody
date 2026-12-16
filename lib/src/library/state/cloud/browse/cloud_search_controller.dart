@@ -1,12 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../storage/domain/cloud/browse/browse_page.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
-import '../../../../storage/domain/cloud/browse/folder_cloud_browse.dart';
-import '../../../../storage/domain/cloud/browse/library_cloud_browse.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
@@ -14,9 +13,9 @@ import 'cloud_browse_providers.dart';
 
 /// Which browse capability surface the search controller targets.
 ///
-/// The controller still checks the adapter at runtime via `is LibraryCloudBrowse`
-/// or `is FolderCloudBrowse` so dual-capability adapters work cleanly on either
-/// surface.
+/// The controller delegates to the per-capability service, which inspects the
+/// adapter at runtime via `is LibraryCloudBrowse` or `is FolderCloudBrowse` so
+/// dual-capability adapters work cleanly on either surface.
 enum CloudSearchSurface { library, folder }
 
 /// State of cloud browse search for the viewed account.
@@ -105,10 +104,15 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
   bool _disposed = false;
   String? _accountUid;
 
+  /// Whether a debounce timer is currently active.
+  @visibleForTesting
+  bool get hasPendingDebounceTimer => _debounceTimer?.isActive ?? false;
+
   @override
   CloudSearchState build() {
     _disposed = false;
     _accountUid = ref.watch(viewedCloudAccountUidProvider(kind));
+    ref.watch(accountBrowseRunnerProvider(kind));
     ref.onDispose(() {
       _disposed = true;
       _cancelPendingAndInFlight();
@@ -156,6 +160,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
       ):
         final nextToken = result.songs.nextPageToken;
         if (nextToken == null || loadingMoreSongs) return;
+        final service = ref.read(libraryBrowseServiceProvider(kind));
         final gen = ++_requestGen;
         final token = _startToken();
         state = CloudSearchLibraryResults(
@@ -163,28 +168,37 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
           result: result,
           loadingMoreSongs: true,
         );
-        final response = await ref
-            .read(libraryBrowseServiceProvider(kind))
-            .search(uid, query, pageToken: nextToken, cancel: token);
-        if (_disposed || gen != _requestGen) return;
-        _clearToken(token);
-        switch (response) {
-          case BrowseItems(:final value):
-            state = CloudSearchLibraryResults(
-              query: query,
-              result: CloudLibrarySearchResult(
-                songs: BrowsePage<CloudSongItem>(
-                  items: [...result.songs.items, ...value.songs.items],
-                  nextPageToken: value.songs.nextPageToken,
+        try {
+          final response = await service.search(
+            uid,
+            query,
+            pageToken: nextToken,
+            cancel: token,
+          );
+          if (_disposed || gen != _requestGen) return;
+          switch (response) {
+            case BrowseItems(:final value):
+              state = CloudSearchLibraryResults(
+                query: query,
+                result: CloudLibrarySearchResult(
+                  songs: BrowsePage<CloudSongItem>(
+                    items: [...result.songs.items, ...value.songs.items],
+                    nextPageToken: value.songs.nextPageToken,
+                  ),
+                  albums: result.albums,
+                  artists: result.artists,
                 ),
-                albums: result.albums,
-                artists: result.artists,
-              ),
-            );
-          case BrowseOffline():
-            state = CloudSearchOffline(query);
-          case BrowseFailure(:final error):
-            state = CloudSearchFailure(query, error);
+              );
+            case BrowseOffline():
+              state = CloudSearchOffline(query);
+            case BrowseFailure(:final error):
+              state = CloudSearchFailure(query, error);
+          }
+        } catch (error) {
+          if (_disposed || gen != _requestGen) return;
+          state = CloudSearchFailure(query, _safeError(error));
+        } finally {
+          _clearToken(token);
         }
       case CloudSearchFolderResults(
         :final query,
@@ -195,6 +209,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
         :final loadingMore,
       ):
         if (isLocalFilter || nextPageToken == null || loadingMore) return;
+        final service = ref.read(folderBrowseServiceProvider(kind));
         final gen = ++_requestGen;
         final token = _startToken();
         state = CloudSearchFolderResults(
@@ -205,24 +220,33 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
           nextPageToken: nextPageToken,
           loadingMore: true,
         );
-        final response = await ref
-            .read(folderBrowseServiceProvider(kind))
-            .searchServer(uid, query, pageToken: nextPageToken, cancel: token);
-        if (_disposed || gen != _requestGen) return;
-        _clearToken(token);
-        switch (response) {
-          case BrowseItems(:final value):
-            state = CloudSearchFolderResults(
-              query: query,
-              folders: [...folders, ...value.folders],
-              files: [...files, ...value.files],
-              isLocalFilter: false,
-              nextPageToken: value.nextPageToken,
-            );
-          case BrowseOffline():
-            state = CloudSearchOffline(query);
-          case BrowseFailure(:final error):
-            state = CloudSearchFailure(query, error);
+        try {
+          final response = await service.searchServer(
+            uid,
+            query,
+            pageToken: nextPageToken,
+            cancel: token,
+          );
+          if (_disposed || gen != _requestGen) return;
+          switch (response) {
+            case BrowseItems(:final value):
+              state = CloudSearchFolderResults(
+                query: query,
+                folders: [...folders, ...value.folders],
+                files: [...files, ...value.files],
+                isLocalFilter: false,
+                nextPageToken: value.nextPageToken,
+              );
+            case BrowseOffline():
+              state = CloudSearchOffline(query);
+            case BrowseFailure(:final error):
+              state = CloudSearchFailure(query, error);
+          }
+        } catch (error) {
+          if (_disposed || gen != _requestGen) return;
+          state = CloudSearchFailure(query, _safeError(error));
+        } finally {
+          _clearToken(token);
         }
       case CloudSearchIdle() ||
           CloudSearchLoading() ||
@@ -235,76 +259,55 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
   Future<void> _execute(String uid, String query, int gen) async {
     if (_disposed || gen != _requestGen) return;
     final token = _startToken();
-    final adapter = await ref.read(cloudBrowseLookupProvider)(uid);
-    if (_disposed || gen != _requestGen || token.isCancelled) return;
 
-    switch (surface) {
-      case CloudSearchSurface.library:
-        if (adapter is! LibraryCloudBrowse) {
-          _clearToken(token);
-          state = CloudSearchFailure(
-            query,
-            const SourceError(SourceErrorKind.notThisProtocol),
-          );
-          return;
-        }
-        final response = await ref
-            .read(libraryBrowseServiceProvider(kind))
-            .search(uid, query, cancel: token);
-        if (_disposed || gen != _requestGen) return;
-        _clearToken(token);
-        switch (response) {
-          case BrowseItems(:final value):
-            state = CloudSearchLibraryResults(query: query, result: value);
-          case BrowseOffline():
-            state = CloudSearchOffline(query);
-          case BrowseFailure(:final error):
-            state = CloudSearchFailure(query, error);
-        }
-      case CloudSearchSurface.folder:
-        if (adapter is! FolderCloudBrowse) {
-          _clearToken(token);
-          state = CloudSearchFailure(
-            query,
-            const SourceError(SourceErrorKind.notThisProtocol),
-          );
-          return;
-        }
-        if (!adapter.supportsServerSearch) {
-          _clearToken(token);
+    try {
+      switch (surface) {
+        case CloudSearchSurface.library:
+          final service = ref.read(libraryBrowseServiceProvider(kind));
+          final response = await service.search(uid, query, cancel: token);
+          if (_disposed || gen != _requestGen) return;
+          switch (response) {
+            case BrowseItems(:final value):
+              state = CloudSearchLibraryResults(query: query, result: value);
+            case BrowseOffline():
+              state = CloudSearchOffline(query);
+            case BrowseFailure(:final error):
+              state = CloudSearchFailure(query, error);
+          }
+        case CloudSearchSurface.folder:
+          final service = ref.read(folderBrowseServiceProvider(kind));
           final session = ref.read(folderSessionEntriesProvider);
-          final hits = filterListedFolderEntries(
-            folders: session.foldersOf(uid),
-            files: session.filesOf(uid),
-            query: query,
-          );
-          state = CloudSearchFolderResults(
-            query: query,
-            folders: hits.folders,
-            files: hits.files,
-            isLocalFilter: true,
-          );
-          return;
-        }
-        final response = await ref
-            .read(folderBrowseServiceProvider(kind))
-            .searchServer(uid, query, cancel: token);
-        if (_disposed || gen != _requestGen) return;
-        _clearToken(token);
-        switch (response) {
-          case BrowseItems(:final value):
-            state = CloudSearchFolderResults(
+          final response = await service.search(
+            uid,
+            query,
+            filterLocal: () => filterListedFolderEntries(
+              folders: session.foldersOf(uid),
+              files: session.filesOf(uid),
               query: query,
-              folders: value.folders,
-              files: value.files,
-              isLocalFilter: false,
-              nextPageToken: value.nextPageToken,
-            );
-          case BrowseOffline():
-            state = CloudSearchOffline(query);
-          case BrowseFailure(:final error):
-            state = CloudSearchFailure(query, error);
-        }
+            ),
+            cancel: token,
+          );
+          if (_disposed || gen != _requestGen) return;
+          switch (response) {
+            case BrowseItems(:final value):
+              state = CloudSearchFolderResults(
+                query: query,
+                folders: value.folders,
+                files: value.files,
+                isLocalFilter: value.isLocalFilter,
+                nextPageToken: value.nextPageToken,
+              );
+            case BrowseOffline():
+              state = CloudSearchOffline(query);
+            case BrowseFailure(:final error):
+              state = CloudSearchFailure(query, error);
+          }
+      }
+    } catch (error) {
+      if (_disposed || gen != _requestGen) return;
+      state = CloudSearchFailure(query, _safeError(error));
+    } finally {
+      _clearToken(token);
     }
   }
 
@@ -341,3 +344,6 @@ final cloudFolderSearchProvider = NotifierProvider.autoDispose
     .family<CloudSearchController, CloudSearchState, String>(
       (kind) => CloudSearchController(kind, CloudSearchSurface.folder),
     );
+
+SourceError _safeError(Object error) =>
+    error is SourceError ? error : const SourceError(SourceErrorKind.protocol);

@@ -49,17 +49,20 @@ class _FakeTimer implements Timer {
 
 class _CountingInterceptor extends QueryInterceptor {
   int trackSelects = 0;
+  void Function()? onTrackSelect;
 
   @override
   Future<List<Map<String, Object?>>> runSelect(
     QueryExecutor executor,
     String statement,
     List<Object?> args,
-  ) {
+  ) async {
+    final rows = await super.runSelect(executor, statement, args);
     if (statement.contains('FROM tracks')) {
       trackSelects++;
+      onTrackSelect?.call();
     }
-    return super.runSelect(executor, statement, args);
+    return rows;
   }
 }
 
@@ -153,6 +156,7 @@ void main() {
               return timer;
             },
           );
+          runner.setViewedAccount('acc-1');
           cache = BrowseSessionCache();
           libraryService = LibraryBrowseService(
             runner: runner,
@@ -188,38 +192,156 @@ void main() {
           );
         });
 
-        test(
-          'timeout at 10 s returns timeout failure and cancels call',
-          () async {
-            CancelToken? observedToken;
-            final hung = Completer<Result<Object?, SourceError>>();
-            accounts['acc-1'] = fakeFor(
-              onCall: (token) {
-                observedToken = token;
-                return hung.future;
-              },
-            );
+        test('timeout at 10 s returns timeout failure, cancels call, cleans up timers/listeners and ignores late auth/errors', () async {
+          CancelToken? observedToken;
+          final hung = Completer<Result<Object?, SourceError>>();
+          accounts['acc-1'] = fakeFor(
+            onCall: (token) {
+              observedToken = token;
+              return hung.future;
+            },
+          );
 
-            BrowseResult<Object?>? outcome;
-            final future = invoke('acc-1').then((value) => outcome = value);
+          final caller = CancelToken();
+          BrowseResult<Object?>? outcome;
+          final future = invoke(
+            'acc-1',
+            cancel: caller,
+          ).then((value) => outcome = value);
+          await Future<void>.delayed(Duration.zero);
+
+          expect(timers, hasLength(1));
+          expect(timers.single.duration, const Duration(seconds: 10));
+          expect(timers.single.isActive, isTrue);
+          expect(caller.listenerCount, 1);
+          expect(outcome, isNull);
+          expect(observedToken?.isCancelled, isFalse);
+
+          timers.single.fire();
+          await future;
+          expect(
+            outcome,
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.timeout,
+            ),
+          );
+          expect(observedToken?.isCancelled, isTrue);
+          expect(timers.single.isActive, isFalse);
+          expect(caller.listenerCount, 0);
+
+          // Late 401 after timeout must not report authFailed.
+          hung.complete(
+            const Err(SourceError(SourceErrorKind.authFailed, statusCode: 401)),
+          );
+          await Future<void>.delayed(Duration.zero);
+          expect(reportedAuthFailed, isEmpty);
+
+          // Late thrown exception after timeout must not surface uncaught.
+          final hungThrow = Completer<Result<Object?, SourceError>>();
+          accounts['acc-1'] = fakeFor(onCall: (_) => hungThrow.future);
+          final caller2 = CancelToken();
+          final future2 = invoke('acc-1', cancel: caller2);
+          await Future<void>.delayed(Duration.zero);
+          timers.last.fire();
+          final timedOut2 = await future2;
+          expect(
+            timedOut2,
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.timeout,
+            ),
+          );
+          expect(caller2.listenerCount, 0);
+          hungThrow.completeError(StateError('late failure after timeout'));
+          await Future<void>.delayed(Duration.zero);
+          expect(reportedAuthFailed, isEmpty);
+        });
+
+        test('cleans up timer and caller listener after success, failure and cancellation', () async {
+          // Success path.
+          accounts['acc-1'] = fakeFor(onCall: (_) async => const Ok(null));
+          final okToken = CancelToken();
+          final okRes = await invoke('acc-1', cancel: okToken);
+          expect(okRes, isA<BrowseItems<Object?>>());
+          expect(timers.last.isActive, isFalse);
+          expect(okToken.listenerCount, 0);
+
+          // Failure path (use a fresh account to bypass cache).
+          runner.setViewedAccount('acc-fail');
+          accounts['acc-fail'] = fakeFor(
+            onCall: (_) async =>
+                const Err(SourceError(SourceErrorKind.unreachable)),
+          );
+          final failToken = CancelToken();
+          final failRes = await invoke('acc-fail', cancel: failToken);
+          expect(failRes, isA<BrowseFailure<Object?>>());
+          expect(timers.last.isActive, isFalse);
+          expect(failToken.listenerCount, 0);
+
+          // Cancellation path.
+          runner.setViewedAccount('acc-cancel');
+          final pending = Completer<Result<Object?, SourceError>>();
+          accounts['acc-cancel'] = fakeFor(onCall: (_) => pending.future);
+          final cancelToken = CancelToken();
+          final cancelFuture = invoke('acc-cancel', cancel: cancelToken);
+          await Future<void>.delayed(Duration.zero);
+          expect(timers.last.isActive, isTrue);
+          expect(cancelToken.listenerCount, 1);
+
+          cancelToken.cancel();
+          final cancelRes = await cancelFuture;
+          expect(
+            cancelRes,
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.cancelled,
+            ),
+          );
+          expect(timers.last.isActive, isFalse);
+          expect(cancelToken.listenerCount, 0);
+        });
+
+        test(
+          'lookup that never resolves times out instead of hanging forever',
+          () async {
+            final hungLookup = Completer<FakeCloudBrowse?>();
+            final localLibrary = LibraryBrowseService(
+              runner: runner,
+              cache: cache,
+              browseFor: (_) => hungLookup.future,
+              touch: touched.add,
+            );
+            final localFolder = FolderBrowseService(
+              runner: runner,
+              cache: cache,
+              db: db,
+              browseFor: (_) => hungLookup.future,
+              liveLibraryFolderKeys: (_) => const <String>{},
+              touch: touched.add,
+            );
+            final caller = CancelToken();
+            final future = serviceKind == 'library'
+                ? localLibrary.newest('acc-1', cancel: caller)
+                : localFolder.openRoot('acc-1', cancel: caller);
             await Future<void>.delayed(Duration.zero);
 
             expect(timers, hasLength(1));
-            expect(timers.single.duration, const Duration(seconds: 10));
-            expect(outcome, isNull);
-            expect(observedToken?.isCancelled, isFalse);
-
             timers.single.fire();
-            await future;
+            final res = await future;
             expect(
-              outcome,
+              res,
               isA<BrowseFailure<Object?>>().having(
                 (f) => f.error.kind,
                 'kind',
                 SourceErrorKind.timeout,
               ),
             );
-            expect(observedToken?.isCancelled, isTrue);
+            expect(timers.single.isActive, isFalse);
+            expect(caller.listenerCount, 0);
           },
         );
 
@@ -278,8 +400,7 @@ void main() {
           },
         );
 
-        test('needsLogin account makes 0 calls', () async {
-          needsLoginUids.add('acc-1');
+        test('needsLogin account makes 0 calls even with warm cache', () async {
           var calls = 0;
           accounts['acc-1'] = fakeFor(
             onCall: (_) async {
@@ -288,6 +409,13 @@ void main() {
             },
           );
 
+          // Warm the session cache while logged in.
+          final warm = await invoke('acc-1');
+          expect(warm, isA<BrowseItems<Object?>>());
+          expect(calls, 1);
+
+          // Marking needsLogin must fail with authFailed instead of serving cache.
+          needsLoginUids.add('acc-1');
           final res = await invoke('acc-1');
           expect(
             res,
@@ -297,28 +425,29 @@ void main() {
               SourceErrorKind.authFailed,
             ),
           );
-          expect(calls, 0);
+          expect(calls, 1);
           expect(reportedAuthFailed, isEmpty);
         });
 
-        test('switching viewed account cancels old call and never calls other account', () async {
-          CancelToken? oldToken;
-          final oldPending = Completer<Result<Object?, SourceError>>();
+        test('switching viewed account cancels old call and rejects stale or unrelated accounts without cache hit or lookup', () async {
           var acc1Calls = 0;
           var acc2Calls = 0;
           var acc3Calls = 0;
+          final lookedUp = <String>[];
+          CancelToken? bToken;
+          final bPending = Completer<Result<Object?, SourceError>>();
 
           accounts['acc-1'] = fakeFor(
-            onCall: (token) {
+            onCall: (_) async {
               acc1Calls++;
-              oldToken = token;
-              return oldPending.future;
+              return const Ok(null);
             },
           );
           accounts['acc-2'] = fakeFor(
-            onCall: (_) async {
+            onCall: (token) {
               acc2Calls++;
-              return const Ok(null);
+              bToken = token;
+              return bPending.future;
             },
           );
           accounts['acc-3'] = fakeFor(
@@ -328,26 +457,154 @@ void main() {
             },
           );
 
-          final firstFuture = invoke('acc-1');
-          await Future<void>.delayed(Duration.zero);
+          final trackingLibrary = LibraryBrowseService(
+            runner: runner,
+            cache: cache,
+            browseFor: (uid) {
+              lookedUp.add(uid);
+              return accounts[uid];
+            },
+            touch: touched.add,
+          );
+          final trackingFolder = FolderBrowseService(
+            runner: runner,
+            cache: cache,
+            db: db,
+            browseFor: (uid) {
+              lookedUp.add(uid);
+              return accounts[uid];
+            },
+            liveLibraryFolderKeys: (_) => const <String>{},
+            touch: touched.add,
+          );
+          Future<BrowseResult<Object?>> callTracked(String uid) =>
+              serviceKind == 'library'
+              ? trackingLibrary.newest(uid, cancel: CancelToken())
+              : trackingFolder.openRoot(uid, cancel: CancelToken());
+
+          // Warm acc-1's cache while acc-1 is viewed.
+          expect(await callTracked('acc-1'), isA<BrowseItems<Object?>>());
           expect(acc1Calls, 1);
-          expect(oldToken?.isCancelled, isFalse);
+          lookedUp.clear();
 
-          final second = await invoke('acc-2');
-          final first = await firstFuture;
+          // Independently bind acc-2 and start its pending call.
+          runner.setViewedAccount('acc-2');
+          final bFuture = callTracked('acc-2');
+          await Future<void>.delayed(Duration.zero);
+          expect(acc2Calls, 1);
+          expect(bToken?.isCancelled, isFalse);
 
-          expect(oldToken?.isCancelled, isTrue);
+          // Stale acc-1 (even warmed) and unrelated acc-3 must be rejected
+          // without lookup, without cancelling acc-2, and without cache hit.
+          final staleA = await callTracked('acc-1');
+          final unrelatedC = await callTracked('acc-3');
           expect(
-            first,
+            staleA,
             isA<BrowseFailure<Object?>>().having(
               (f) => f.error.kind,
               'kind',
               SourceErrorKind.cancelled,
             ),
           );
-          expect(second, isA<BrowseItems<Object?>>());
-          expect(acc2Calls, 1);
+          expect(
+            unrelatedC,
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.cancelled,
+            ),
+          );
+          expect(lookedUp, ['acc-2']);
+          expect(bToken?.isCancelled, isFalse);
+          expect(acc1Calls, 1);
           expect(acc3Calls, 0);
+
+          // Switching to acc-3 cancels acc-2's in-flight call.
+          runner.setViewedAccount('acc-3');
+          final bRes = await bFuture;
+          expect(bToken?.isCancelled, isTrue);
+          expect(
+            bRes,
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.cancelled,
+            ),
+          );
+
+          // Null selection and disposed runner reject before cache or lookup.
+          lookedUp.clear();
+          runner.setViewedAccount(null);
+          expect(
+            await callTracked('acc-1'),
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.cancelled,
+            ),
+          );
+          expect(lookedUp, isEmpty);
+
+          runner.dispose();
+          runner.setViewedAccount('acc-1');
+          expect(runner.viewedUid, isNull);
+          expect(
+            await callTracked('acc-1'),
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.cancelled,
+            ),
+          );
+          expect(lookedUp, isEmpty);
+        });
+
+        test('A -> B -> A generation change and slow lookup cancellation never dispatch adapter or cache stale results', () async {
+          final lookupGate = Completer<FakeCloudBrowse?>();
+          var adapterDispatches = 0;
+          final slowAdapter = fakeFor(
+            onCall: (_) async {
+              adapterDispatches++;
+              return const Ok(null);
+            },
+          );
+
+          final localLibrary = LibraryBrowseService(
+            runner: runner,
+            cache: cache,
+            browseFor: (_) => lookupGate.future,
+            touch: touched.add,
+          );
+          final localFolder = FolderBrowseService(
+            runner: runner,
+            cache: cache,
+            db: db,
+            browseFor: (_) => lookupGate.future,
+            liveLibraryFolderKeys: (_) => const <String>{},
+            touch: touched.add,
+          );
+
+          final pending = serviceKind == 'library'
+              ? localLibrary.newest('acc-1', cancel: CancelToken())
+              : localFolder.openRoot('acc-1', cancel: CancelToken());
+          await Future<void>.delayed(Duration.zero);
+
+          // Bounce A -> B -> A while lookup is pending.
+          runner.setViewedAccount('acc-2');
+          runner.setViewedAccount('acc-1');
+
+          lookupGate.complete(slowAdapter);
+          final res = await pending;
+          expect(
+            res,
+            isA<BrowseFailure<Object?>>().having(
+              (f) => f.error.kind,
+              'kind',
+              SourceErrorKind.cancelled,
+            ),
+          );
+          expect(adapterDispatches, 0);
+          expect(cache.lengthOf(serviceKind), 0);
         });
       });
     }
@@ -369,6 +626,7 @@ void main() {
         reportAuthFailed: (_) {},
       );
       cache = BrowseSessionCache();
+      runner.setViewedAccount('sub-1');
       service = LibraryBrowseService(
         runner: runner,
         cache: cache,
@@ -444,7 +702,7 @@ void main() {
       },
     );
 
-    test('deduplicates cards by (uid, id) across pages', () async {
+    test('deduplicates cards by (uid, id) across pages within a traversal and caches raw pages', () async {
       accounts['sub-1'] = FakeCloudBrowse(
         onNewest: (token, _) async {
           if (token == null) {
@@ -474,8 +732,10 @@ void main() {
             Ok(BrowsePage(items: [_album('sub-2', 'a1', 'Other Account One')])),
       );
 
+      final traversal = <(String, String)>{};
       final p1 = (await service.newest(
         'sub-1',
+        seen: traversal,
         cancel: CancelToken(),
       ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
       expect(p1.items.map((e) => e.id), ['a1', 'a2']);
@@ -484,17 +744,133 @@ void main() {
       final p2 = (await service.newest(
         'sub-1',
         pageToken: p1.nextPageToken,
+        seen: traversal,
         cancel: CancelToken(),
       ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
       expect(p2.items.map((e) => e.id), ['a3']);
       expect(p2.nextPageToken, isNull);
 
+      // Explicitly refreshing p2 alone without the old traversal keeps all
+      // unchanged cards on that page.
+      final p2Refresh = (await service.newest(
+        'sub-1',
+        pageToken: 'p2',
+        refresh: true,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      expect(p2Refresh.items.map((e) => e.id), ['a2', 'a3']);
+
       // Same id on another account is not dropped.
+      runner.setViewedAccount('sub-2');
       final other = (await service.newest(
         'sub-2',
+        seen: traversal,
         cancel: CancelToken(),
       ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
       expect(other.items.map((e) => e.id), ['a1']);
+    });
+
+    test('first-page refresh discards downstream cached pages on shifted server snapshots', () async {
+      final tokenCalls = <String?, int>{};
+      var snapshot = 1;
+      accounts['sub-1'] = FakeCloudBrowse(
+        onAlbums: (token, _) async {
+          tokenCalls[token] = (tokenCalls[token] ?? 0) + 1;
+          if (snapshot == 1) {
+            if (token == null) {
+              return Ok(
+                BrowsePage(
+                  items: [_album('sub-1', 'A', 'A')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(BrowsePage(items: [_album('sub-1', 'B', 'B')]));
+          }
+          if (snapshot == 2) {
+            if (token == null) {
+              return Ok(
+                BrowsePage(
+                  items: [_album('sub-1', 'X', 'X')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(
+              BrowsePage(
+                items: [_album('sub-1', 'A', 'A'), _album('sub-1', 'B', 'B')],
+              ),
+            );
+          }
+          // Snapshot 3: overlap at page boundary (B on both p1 and p2).
+          if (token == null) {
+            return Ok(
+              BrowsePage(
+                items: [_album('sub-1', 'X', 'X'), _album('sub-1', 'B', 'B')],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          return Ok(
+            BrowsePage(
+              items: [_album('sub-1', 'B', 'B'), _album('sub-1', 'C', 'C')],
+            ),
+          );
+        },
+      );
+
+      // Initial traversal: [A] then [B].
+      final seen1 = <(String, String)>{};
+      final p1a = (await service.albums(
+        'sub-1',
+        seen: seen1,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      final p2a = (await service.albums(
+        'sub-1',
+        pageToken: p1a.nextPageToken,
+        seen: seen1,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      expect([...p1a.items, ...p2a.items].map((e) => e.id), ['A', 'B']);
+      expect(tokenCalls, {null: 1, 'p2': 1});
+
+      // Insert X at front -> refresh p1 must drop cached p2 so loading p2
+      // fetches [A, B] instead of returning stale [B].
+      snapshot = 2;
+      final seen2 = <(String, String)>{};
+      final p1b = (await service.albums(
+        'sub-1',
+        refresh: true,
+        seen: seen2,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      final p2b = (await service.albums(
+        'sub-1',
+        pageToken: p1b.nextPageToken,
+        seen: seen2,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      expect([...p1b.items, ...p2b.items].map((e) => e.id), ['X', 'A', 'B']);
+      expect(tokenCalls, {null: 2, 'p2': 2});
+
+      // Overlapping shift: [X, B] + [B, C] -> [X, B, C] with no duplicate B.
+      snapshot = 3;
+      final seen3 = <(String, String)>{};
+      final p1c = (await service.albums(
+        'sub-1',
+        refresh: true,
+        seen: seen3,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      final p2c = (await service.albums(
+        'sub-1',
+        pageToken: p1c.nextPageToken,
+        seen: seen3,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>).value;
+      expect([...p1c.items, ...p2c.items].map((e) => e.id), ['X', 'B', 'C']);
+      expect(tokenCalls, {null: 3, 'p2': 3});
     });
 
     test('touches account only on detail opens, never on list pages', () async {
@@ -562,8 +938,10 @@ void main() {
       expect(sub1Calls, 1);
 
       // Switch to sub-2, then back to sub-1: sub-1 is still cached.
+      runner.setViewedAccount('sub-2');
       await service.albums('sub-2', cancel: CancelToken());
       expect(sub2Calls, 1);
+      runner.setViewedAccount('sub-1');
       await service.albums('sub-1', cancel: CancelToken());
       expect(sub1Calls, 1);
 
@@ -597,6 +975,7 @@ void main() {
         reportAuthFailed: (_) {},
       );
       cache = BrowseSessionCache();
+      runner.setViewedAccount('dav-1');
       service = FolderBrowseService(
         runner: runner,
         cache: cache,
@@ -881,6 +1260,241 @@ void main() {
 
         await service.openRoot('dav-1', refresh: true, cancel: CancelToken());
         expect(calls, 2);
+      },
+    );
+
+    test(
+      'first-page folder refresh drops downstream cached continuation pages',
+      () async {
+        final tokenCalls = <String?, int>{};
+        var snapshot = 1;
+        accounts['dav-1'] = FakeCloudBrowse(
+          onLevel: (folderId, pageToken, _) async {
+            tokenCalls[pageToken] = (tokenCalls[pageToken] ?? 0) + 1;
+            if (snapshot == 1) {
+              if (pageToken == null) {
+                return Ok(
+                  FolderBrowsePage(
+                    folders: const [CloudFolder(id: 'f1', name: 'One')],
+                    files: [_davFile('dav-1', 'a.flac')],
+                    nextPageToken: 'p2',
+                  ),
+                );
+              }
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [CloudFolder(id: 'f2', name: 'Two')],
+                  files: [_davFile('dav-1', 'b.flac')],
+                ),
+              );
+            }
+            if (pageToken == null) {
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [CloudFolder(id: 'f0', name: 'Zero')],
+                  files: [_davFile('dav-1', 'x.flac')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(
+              FolderBrowsePage(
+                folders: const [
+                  CloudFolder(id: 'f1', name: 'One'),
+                  CloudFolder(id: 'f2', name: 'Two'),
+                ],
+                files: [
+                  _davFile('dav-1', 'a.flac'),
+                  _davFile('dav-1', 'b.flac'),
+                ],
+              ),
+            );
+          },
+        );
+
+        await service.level('dav-1', folderId: 'Paged', cancel: CancelToken());
+        await service.level(
+          'dav-1',
+          folderId: 'Paged',
+          pageToken: 'p2',
+          cancel: CancelToken(),
+        );
+        expect(tokenCalls, {null: 1, 'p2': 1});
+
+        snapshot = 2;
+        final p1 = (await service.level(
+          'dav-1',
+          folderId: 'Paged',
+          refresh: true,
+          cancel: CancelToken(),
+        ) as BrowseItems<FolderBrowseLevel>).value;
+        final p2 = (await service.level(
+          'dav-1',
+          folderId: 'Paged',
+          pageToken: p1.nextPageToken,
+          cancel: CancelToken(),
+        ) as BrowseItems<FolderBrowseLevel>).value;
+
+        expect([...p1.folders, ...p2.folders].map((f) => f.folder.id), [
+          'f0',
+          'f1',
+          'f2',
+        ]);
+        expect([...p1.files, ...p2.files].map((f) => f.item.locator), [
+          'x.flac',
+          'a.flac',
+          'b.flac',
+        ]);
+        expect(tokenCalls, {null: 2, 'p2': 2});
+      },
+    );
+
+    test(
+      'folder cache keys distinguish colons and null vs empty values',
+      () async {
+        final calls = <(String?, String?)>[];
+        accounts['dav-1'] = FakeCloudBrowse(
+          onLevel: (folderId, pageToken, _) async {
+            calls.add((folderId, pageToken));
+            final label = '${folderId ?? '<null>'}|${pageToken ?? '<null>'}';
+            return Ok(
+              FolderBrowsePage(
+                folders: [CloudFolder(id: label, name: label)],
+                files: const [],
+              ),
+            );
+          },
+        );
+
+        final keys = <(String?, String?)>[
+          ('a:b', 'c'),
+          ('a', 'b:c'),
+          (null, null),
+          ('', null),
+          (null, ''),
+          ('', ''),
+        ];
+
+        for (final (folderId, pageToken) in keys) {
+          final first = (await service.level(
+            'dav-1',
+            folderId: folderId,
+            pageToken: pageToken,
+            cancel: CancelToken(),
+          ) as BrowseItems<FolderBrowseLevel>).value;
+          final expected = '${folderId ?? '<null>'}|${pageToken ?? '<null>'}';
+          expect(first.folders.single.folder.id, expected);
+        }
+        expect(calls, hasLength(keys.length));
+
+        // Round-trip: every key hits its own distinct cached entry with 0 new calls.
+        for (final (folderId, pageToken) in keys) {
+          final cached = (await service.level(
+            'dav-1',
+            folderId: folderId,
+            pageToken: pageToken,
+            cancel: CancelToken(),
+          ) as BrowseItems<FolderBrowseLevel>).value;
+          final expected = '${folderId ?? '<null>'}|${pageToken ?? '<null>'}';
+          expect(cached.folders.single.folder.id, expected);
+        }
+        expect(calls, hasLength(keys.length));
+      },
+    );
+
+    test('cancellation during live-key decoration on a warmed folder skips touch and DB reads', () async {
+      Completer<Set<String>>? gate;
+      final gatedService = FolderBrowseService(
+        runner: runner,
+        cache: cache,
+        db: db,
+        browseFor: (uid) => accounts[uid],
+        liveLibraryFolderKeys: (_) =>
+            gate?.future ?? Future.value(const <String>{}),
+        touch: touched.add,
+      );
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async => Ok(
+          FolderBrowsePage(
+            folders: const [CloudFolder(id: 'sub', name: 'Sub')],
+            files: [_davFile('dav-1', 'Albums/01.flac')],
+          ),
+        ),
+      );
+
+      // Warm folder 'Albums' in cache.
+      final warm = await gatedService.level(
+        'dav-1',
+        folderId: 'Albums',
+        cancel: CancelToken(),
+      );
+      expect(warm, isA<BrowseItems<FolderBrowseLevel>>());
+      expect(touched, ['dav-1']);
+      touched.clear();
+      queryCounter.trackSelects = 0;
+
+      // Re-open warmed folder with live-key lookup paused, then cancel.
+      gate = Completer<Set<String>>();
+      final cancel = CancelToken();
+      final pending = gatedService.level(
+        'dav-1',
+        folderId: 'Albums',
+        cancel: cancel,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      cancel.cancel();
+      gate.complete(const {'sub'});
+
+      final res = await pending;
+      expect(
+        res,
+        isA<BrowseFailure<FolderBrowseLevel>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(touched, isEmpty);
+      expect(queryCounter.trackSelects, 0);
+    });
+
+    test(
+      'cancellation stops subsequent DB chunk batches during file decoration',
+      () async {
+        final cancel = CancelToken();
+        queryCounter.trackSelects = 0;
+        queryCounter.onTrackSelect = cancel.cancel;
+        addTearDown(() => queryCounter.onTrackSelect = null);
+
+        accounts['dav-1'] = FakeCloudBrowse(
+          onLevel: (_, _, _) async => Ok(
+            FolderBrowsePage(
+              folders: const [],
+              files: [
+                for (var i = 0; i < 600; i++)
+                  _davFile('dav-1', 'big/track-$i.flac'),
+              ],
+            ),
+          ),
+        );
+
+        final res = await service.level(
+          'dav-1',
+          folderId: 'big',
+          cancel: cancel,
+        );
+        expect(
+          res,
+          isA<BrowseFailure<FolderBrowseLevel>>().having(
+            (f) => f.error.kind,
+            'kind',
+            SourceErrorKind.cancelled,
+          ),
+        );
+        expect(queryCounter.trackSelects, 1);
+        expect(touched, isEmpty);
+        expect(cache.lengthOf(FolderBrowseService.cacheKind), 0);
       },
     );
   });

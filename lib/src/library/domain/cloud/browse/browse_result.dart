@@ -69,3 +69,19 @@ final class FolderBrowseLevel {
   final List<BrowsedFile> files;
   final String? nextPageToken;
 }
+
+/// Result of a folder search, either filtered locally from session entries or
+/// returned from server-side search.
+final class FolderBrowseSearchResult {
+  const FolderBrowseSearchResult({
+    required this.folders,
+    required this.files,
+    required this.isLocalFilter,
+    this.nextPageToken,
+  });
+
+  final List<BrowsedFolder> folders;
+  final List<BrowsedFile> files;
+  final bool isLocalFilter;
+  final String? nextPageToken;
+}

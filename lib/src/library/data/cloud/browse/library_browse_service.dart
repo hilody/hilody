@@ -10,9 +10,12 @@ import '../../../domain/cloud/browse/browse_result.dart';
 import 'account_browse_runner.dart';
 import 'browse_session_cache.dart';
 
+typedef _LibraryPageKey = ({String listKind, String? pageToken});
+typedef _LibraryDetailKey = ({String detailKind, String id});
+
 /// Browses a structured cloud music library (e.g. Subsonic) on the viewed
-/// account, keeping server order, deduplicating cards across pages, caching
-/// session results and touching the account only when content is opened.
+/// account, keeping server order, caching raw session pages/details and
+/// touching the account only when content is opened.
 final class LibraryBrowseService {
   LibraryBrowseService({
     required this._runner,
@@ -27,18 +30,19 @@ final class LibraryBrowseService {
   final BrowseSessionCache _cache;
   final FutureOr<LibraryCloudBrowse?> Function(String uid) _browseFor;
   final FutureOr<void> Function(String uid) _touch;
-  final _seenByList = <(String, String), Set<(String, String)>>{};
 
   Future<BrowseResult<BrowsePage<CloudAlbumCard>>> newest(
     String uid, {
     String? pageToken,
     bool refresh = false,
+    Set<(String, String)>? seen,
     required CancelToken cancel,
   }) => _listPage<CloudAlbumCard>(
     uid: uid,
     listKind: 'newest',
     pageToken: pageToken,
     refresh: refresh,
+    seen: seen,
     cancel: cancel,
     keyOf: (card) => _cardKey(uid, card.accountUid, card.id),
     fetch: (browse, token) =>
@@ -49,12 +53,14 @@ final class LibraryBrowseService {
     String uid, {
     String? pageToken,
     bool refresh = false,
+    Set<(String, String)>? seen,
     required CancelToken cancel,
   }) => _listPage<CloudAlbumCard>(
     uid: uid,
     listKind: 'albums',
     pageToken: pageToken,
     refresh: refresh,
+    seen: seen,
     cancel: cancel,
     keyOf: (card) => _cardKey(uid, card.accountUid, card.id),
     fetch: (browse, token) =>
@@ -65,12 +71,14 @@ final class LibraryBrowseService {
     String uid, {
     String? pageToken,
     bool refresh = false,
+    Set<(String, String)>? seen,
     required CancelToken cancel,
   }) => _listPage<CloudArtistCard>(
     uid: uid,
     listKind: 'artists',
     pageToken: pageToken,
     refresh: refresh,
+    seen: seen,
     cancel: cancel,
     keyOf: (card) => _cardKey(uid, card.accountUid, card.id),
     fetch: (browse, token) =>
@@ -81,12 +89,14 @@ final class LibraryBrowseService {
     String uid, {
     String? pageToken,
     bool refresh = false,
+    Set<(String, String)>? seen,
     required CancelToken cancel,
   }) => _listPage<CloudPlaylistCard>(
     uid: uid,
     listKind: 'playlists',
     pageToken: pageToken,
     refresh: refresh,
+    seen: seen,
     cancel: cancel,
     keyOf: (card) => _cardKey(uid, card.accountUid, card.id),
     fetch: (browse, token) =>
@@ -100,7 +110,7 @@ final class LibraryBrowseService {
     required CancelToken cancel,
   }) => _detail<CloudAlbumDetail>(
     uid: uid,
-    cacheKey: 'album:$id',
+    cacheKey: (detailKind: 'album', id: id),
     refresh: refresh,
     cancel: cancel,
     fetch: (browse, token) => browse.album(id, cancel: token),
@@ -113,7 +123,7 @@ final class LibraryBrowseService {
     required CancelToken cancel,
   }) => _detail<CloudArtistDetail>(
     uid: uid,
-    cacheKey: 'artist:$id',
+    cacheKey: (detailKind: 'artist', id: id),
     refresh: refresh,
     cancel: cancel,
     fetch: (browse, token) => browse.artist(id, cancel: token),
@@ -126,30 +136,72 @@ final class LibraryBrowseService {
     required CancelToken cancel,
   }) => _detail<CloudPlaylistDetail>(
     uid: uid,
-    cacheKey: 'playlist:$id',
+    cacheKey: (detailKind: 'playlist', id: id),
     refresh: refresh,
     cancel: cancel,
     fetch: (browse, token) => browse.playlist(id, cancel: token),
   );
+
+  /// Invalidates the cached album detail for `(uid, id)`.
+  void invalidateAlbum(String uid, String id) =>
+      _cache.invalidate(cacheKind, uid, (detailKind: 'album', id: id));
+
+  /// Invalidates the cached artist detail for `(uid, id)`.
+  void invalidateArtist(String uid, String id) =>
+      _cache.invalidate(cacheKind, uid, (detailKind: 'artist', id: id));
+
+  /// Invalidates the cached playlist detail for `(uid, id)`.
+  void invalidatePlaylist(String uid, String id) =>
+      _cache.invalidate(cacheKind, uid, (detailKind: 'playlist', id: id));
 
   Future<BrowseResult<CloudLibrarySearchResult>> search(
     String uid,
     String query, {
     String? pageToken,
     required CancelToken cancel,
-  }) => _runner.run<CloudLibrarySearchResult>(uid, (token) async {
-    final browse = await _browseFor(uid);
-    if (browse == null) {
-      return const Err(SourceError(SourceErrorKind.notThisProtocol));
+  }) async {
+    if (cancel.isCancelled) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
-    return browse.search(query, pageToken: pageToken, cancel: token);
-  }, cancel: cancel);
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
+    if (_runner.isNeedsLogin(uid)) {
+      return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
+    }
+
+    final result = await _runner.run<CloudLibrarySearchResult>(
+      uid,
+      (token) async {
+        final browse = await _browseFor(uid);
+        if (token.isCancelled || !_runner.isActive(uid, gen)) {
+          return const Err(SourceError(SourceErrorKind.cancelled));
+        }
+        if (browse == null) {
+          return const Err(SourceError(SourceErrorKind.notThisProtocol));
+        }
+        return browse.search(query, pageToken: pageToken, cancel: token);
+      },
+      cancel: cancel,
+      expectedGeneration: gen,
+    );
+    if (result is BrowseItems<CloudLibrarySearchResult> &&
+        _isStale(uid, gen, cancel)) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
+    return result;
+  }
+
+  bool _isStale(String uid, int generation, CancelToken cancel) =>
+      cancel.isCancelled || !_runner.isActive(uid, generation);
 
   Future<BrowseResult<BrowsePage<T>>> _listPage<T>({
     required String uid,
     required String listKind,
     required String? pageToken,
     required bool refresh,
+    required Set<(String, String)>? seen,
     required CancelToken cancel,
     required (String, String) Function(T item) keyOf,
     required Future<Result<BrowsePage<T>, SourceError>> Function(
@@ -161,51 +213,55 @@ final class LibraryBrowseService {
     if (cancel.isCancelled) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
-    _runner.setViewedAccount(uid);
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
     if (_runner.isNeedsLogin(uid)) {
       return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
     }
 
-    final cacheKey = '$listKind:${pageToken ?? ''}';
+    final _LibraryPageKey cacheKey = (listKind: listKind, pageToken: pageToken);
     if (refresh) {
-      _cache.invalidate(cacheKind, uid, cacheKey);
       if (pageToken == null) {
-        _seenByList.remove((uid, listKind));
+        _cache.invalidateWhere(
+          cacheKind,
+          uid,
+          (key) => key is _LibraryPageKey && key.listKind == listKind,
+        );
+      } else {
+        _cache.invalidate(cacheKind, uid, cacheKey);
       }
     }
 
     final cached = _cache.get<BrowsePage<T>>(cacheKind, uid, cacheKey);
     if (cached != null) {
-      _recordSeen(uid, listKind, pageToken == null, cached.items, keyOf);
-      return BrowseItems(cached);
+      return BrowseItems(_dedupePage(cached, seen: seen, keyOf: keyOf));
     }
 
-    final result = await _runner.run<BrowsePage<T>>(uid, (token) async {
-      final browse = await _browseFor(uid);
-      if (browse == null) {
-        return const Err(SourceError(SourceErrorKind.notThisProtocol));
-      }
-      return fetch(browse, token);
-    }, cancel: cancel);
+    final result = await _runner.run<BrowsePage<T>>(
+      uid,
+      (token) async {
+        final browse = await _browseFor(uid);
+        if (token.isCancelled || !_runner.isActive(uid, gen)) {
+          return const Err(SourceError(SourceErrorKind.cancelled));
+        }
+        if (browse == null) {
+          return const Err(SourceError(SourceErrorKind.notThisProtocol));
+        }
+        return fetch(browse, token);
+      },
+      cancel: cancel,
+      expectedGeneration: gen,
+    );
 
     switch (result) {
       case BrowseItems(:final value):
-        final seen = pageToken == null
-            ? (_seenByList[(uid, listKind)] = <(String, String)>{})
-            : _seenByList.putIfAbsent((
-                uid,
-                listKind,
-              ), () => <(String, String)>{});
-        final deduped = <T>[
-          for (final item in value.items)
-            if (seen.add(keyOf(item))) item,
-        ];
-        final page = BrowsePage<T>(
-          items: deduped,
-          nextPageToken: value.nextPageToken,
-        );
-        _cache.put(cacheKind, uid, cacheKey, page);
-        return BrowseItems(page);
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        _cache.put(cacheKind, uid, cacheKey, value);
+        return BrowseItems(_dedupePage(value, seen: seen, keyOf: keyOf));
       case BrowseFailure<BrowsePage<T>>() || BrowseOffline<BrowsePage<T>>():
         return result;
     }
@@ -213,7 +269,7 @@ final class LibraryBrowseService {
 
   Future<BrowseResult<T>> _detail<T extends Object>({
     required String uid,
-    required String cacheKey,
+    required _LibraryDetailKey cacheKey,
     required bool refresh,
     required CancelToken cancel,
     required Future<Result<T, SourceError>> Function(
@@ -225,7 +281,10 @@ final class LibraryBrowseService {
     if (cancel.isCancelled) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
-    _runner.setViewedAccount(uid);
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    }
     if (_runner.isNeedsLogin(uid)) {
       return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
     }
@@ -236,41 +295,62 @@ final class LibraryBrowseService {
 
     final cached = _cache.get<T>(cacheKind, uid, cacheKey);
     if (cached != null) {
+      if (_isStale(uid, gen, cancel)) {
+        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+      }
       await _touch(uid);
+      if (_isStale(uid, gen, cancel)) {
+        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+      }
       return BrowseItems(cached);
     }
 
-    final result = await _runner.run<T>(uid, (token) async {
-      final browse = await _browseFor(uid);
-      if (browse == null) {
-        return const Err(SourceError(SourceErrorKind.notThisProtocol));
-      }
-      return fetch(browse, token);
-    }, cancel: cancel);
+    final result = await _runner.run<T>(
+      uid,
+      (token) async {
+        final browse = await _browseFor(uid);
+        if (token.isCancelled || !_runner.isActive(uid, gen)) {
+          return const Err(SourceError(SourceErrorKind.cancelled));
+        }
+        if (browse == null) {
+          return const Err(SourceError(SourceErrorKind.notThisProtocol));
+        }
+        return fetch(browse, token);
+      },
+      cancel: cancel,
+      expectedGeneration: gen,
+    );
 
     switch (result) {
       case BrowseItems(:final value):
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
         _cache.put(cacheKind, uid, cacheKey, value);
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
         await _touch(uid);
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
         return BrowseItems(value);
       case BrowseFailure<T>() || BrowseOffline<T>():
         return result;
     }
   }
 
-  void _recordSeen<T>(
-    String uid,
-    String listKind,
-    bool reset,
-    List<T> items,
-    (String, String) Function(T item) keyOf,
-  ) {
-    final seen = reset
-        ? (_seenByList[(uid, listKind)] = <(String, String)>{})
-        : _seenByList.putIfAbsent((uid, listKind), () => <(String, String)>{});
-    for (final item in items) {
-      seen.add(keyOf(item));
-    }
+  BrowsePage<T> _dedupePage<T>(
+    BrowsePage<T> raw, {
+    required Set<(String, String)>? seen,
+    required (String, String) Function(T item) keyOf,
+  }) {
+    final target = seen ?? <(String, String)>{};
+    final deduped = <T>[
+      for (final item in raw.items)
+        if (target.add(keyOf(item))) item,
+    ];
+    return BrowsePage<T>(items: deduped, nextPageToken: raw.nextPageToken);
   }
 }
 

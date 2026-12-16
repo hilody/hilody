@@ -17,6 +17,7 @@ import 'package:kanaru/src/storage/domain/net/source_address.dart';
 import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
 import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
 import 'package:kanaru/src/storage/domain/net/source_priority.dart';
+import 'package:logging/logging.dart';
 
 import '../server.dart';
 
@@ -327,5 +328,74 @@ void main() {
 
     _ok(await browse.level(null, cancel: cancel));
     expect(http.requests.single.priority, SourcePriority.interactive);
+  });
+
+  test('failed WebDAV browse HTTP requests never log credentials or URLs', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final received = <(String, String?)>[];
+    var call = 0;
+    server.listen((r) async {
+      received.add((r.uri.toString(), r.headers.value('authorization')));
+      call++;
+      r.response.statusCode = call == 1 ? 500 : 401;
+      await r.response.close();
+    });
+    final http = SourceHttpClient();
+    addTearDown(() async {
+      http.close();
+      await server.close(force: true);
+    });
+
+    const userMarker = 'dav-user-secret-42';
+    const passMarker = 'dav-pass-secret-99';
+    const folderMarker = 'secret-folder-marker-55';
+    final basicToken = base64.encode(utf8.encode('$userMarker:$passMarker'));
+
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:${server.port}/dav') as Ok).value
+            as SourceAddress;
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(WebDavClient(http, address, userMarker, passMarker)),
+      accountUid: 'dav-log-1',
+    );
+
+    final previousLevel = Logger.root.level;
+    Logger.root.level = Level.ALL;
+    final records = <LogRecord>[];
+    final logSub = Logger.root.onRecord.listen(records.add);
+    addTearDown(() async {
+      await logSub.cancel();
+      Logger.root.level = previousLevel;
+    });
+
+    final err500 = _err(await browse.level(folderMarker, cancel: cancel));
+    expect((err500.kind, err500.statusCode), (SourceErrorKind.protocol, 500));
+
+    final err401 = _err(await browse.level(folderMarker, cancel: cancel));
+    expect((err401.kind, err401.statusCode), (SourceErrorKind.authFailed, 401));
+
+    expect(received, hasLength(2));
+    expect(received.first.$1, contains(folderMarker));
+    expect(received.first.$2, 'Basic $basicToken');
+
+    final forbidden = [
+      userMarker,
+      passMarker,
+      basicToken,
+      folderMarker,
+      'Authorization',
+      '127.0.0.1:${server.port}',
+    ];
+    for (final record in records) {
+      final combined =
+          '${record.message} ${record.error ?? ''} ${record.stackTrace ?? ''}';
+      for (final marker in forbidden) {
+        expect(
+          combined,
+          isNot(contains(marker)),
+          reason: 'Log leaked "$marker": $combined',
+        );
+      }
+    }
   });
 }
