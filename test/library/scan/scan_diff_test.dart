@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/lrc_match.dart';
-import 'package:kanaru/src/library/domain/scan/scan_diff.dart';
-import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
+import 'package:hilody/src/library/domain/scan/lrc_match.dart';
+import 'package:hilody/src/library/domain/scan/scan_diff.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
 const _tags = 2;
 const _keys = 3;

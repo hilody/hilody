@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_match.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_match.dart';
 
 const _body = LyricsBody(syncedLrc: '[00:01.00] a', plain: 'a');
 

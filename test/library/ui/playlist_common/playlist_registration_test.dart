@@ -1,19 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/extension/state/registry_entries.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/library_extension.dart';
-import 'package:kanaru/src/library/ui/playlist_common/playlist_labels.dart';
-import 'package:kanaru/src/library/ui/playlists/playlist_page.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_page.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queues_page.dart';
-import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
-import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/m3u/m3u_entry_points.dart'
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/library_extension.dart';
+import 'package:hilody/src/library/ui/playlist_common/playlist_labels.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_page.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_page.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queues_page.dart';
+import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/m3u/m3u_entry_points.dart'
     show M3uImportProgressSliver;
 import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:material_ui/material_ui.dart';
@@ -90,7 +90,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    await pumpKanaruApp(tester);
+    await pumpHilodyApp(tester);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlists);
     await tester.pumpAndSettle();
@@ -131,7 +131,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    await pumpKanaruApp(tester);
+    await pumpHilodyApp(tester);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.savedQueues);
     await tester.pumpAndSettle();
@@ -156,7 +156,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    await pumpKanaruApp(tester);
+    await pumpHilodyApp(tester);
     GoRouter.of(tester.element(find.byType(Scaffold).first))
         .go(LibraryLocations.playlist(ulid));
     await tester.pumpAndSettle();
@@ -174,7 +174,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final c = await pumpKanaruApp(tester, width: 400);
+    final c = await pumpHilodyApp(tester, width: 400);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlists);
     c.read(mobileSidebarOpenProvider.notifier).open();

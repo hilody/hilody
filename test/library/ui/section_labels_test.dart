@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/library/domain/browse/list_sections.dart';
-import 'package:kanaru/src/library/ui/browse/section_labels.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/library/domain/browse/list_sections.dart';
+import 'package:hilody/src/library/ui/browse/section_labels.dart';
 
 void main() {
   final vi = AppLocalizationsVi();

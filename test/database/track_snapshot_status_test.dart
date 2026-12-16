@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/track_snapshot_batch.dart';
-import 'package:kanaru/src/library/data/scan/scan_writer.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/track_snapshot_batch.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
 
 import 'support/test_db.dart';
 

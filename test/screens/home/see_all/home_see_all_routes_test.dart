@@ -1,20 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/domain/home/home_windows.dart';
-import 'package:kanaru/src/library/state/home/home_see_all_list.dart';
-import 'package:kanaru/src/library/state/home/home_shelf_providers.dart';
-import 'package:kanaru/src/library/state/home/home_store_provider.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
-import 'package:kanaru/src/screens/home/home_locations.dart';
-import 'package:kanaru/src/screens/home/ui/added_window_chips.dart';
-import 'package:kanaru/src/screens/home/ui/see_all/home_added_page.dart';
-import 'package:kanaru/src/screens/home/ui/see_all/home_grid_page.dart';
-import 'package:kanaru/src/screens/home/ui/see_all/home_memories_page.dart';
-import 'package:kanaru/src/screens/home/ui/see_all/home_see_all_routes.dart';
-import 'package:kanaru/src/screens/ui/home_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/home/home_windows.dart';
+import 'package:hilody/src/library/state/home/home_see_all_list.dart';
+import 'package:hilody/src/library/state/home/home_shelf_providers.dart';
+import 'package:hilody/src/library/state/home/home_store_provider.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/shell/ui/desktop_top_bar.dart';
+import 'package:hilody/src/screens/home/home_locations.dart';
+import 'package:hilody/src/screens/home/ui/added_window_chips.dart';
+import 'package:hilody/src/screens/home/ui/see_all/home_added_page.dart';
+import 'package:hilody/src/screens/home/ui/see_all/home_grid_page.dart';
+import 'package:hilody/src/screens/home/ui/see_all/home_memories_page.dart';
+import 'package:hilody/src/screens/home/ui/see_all/home_see_all_routes.dart';
+import 'package:hilody/src/screens/ui/home_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/home/state/fake_home_store.dart';
@@ -31,7 +31,7 @@ Future<(ProviderContainer, FakeHomeStore)> _pump(
     ..albumKeys = ['a1']
     ..artistKeys = ['r1'];
   addTearDown(store.close);
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     width: width,
     overrides: [

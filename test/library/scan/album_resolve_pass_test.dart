@@ -1,15 +1,15 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/album_resolve_pass.dart';
-import 'package:kanaru/src/library/data/scan/library_passes.dart';
-import 'package:kanaru/src/library/data/scan/scan_pipeline.dart';
-import 'package:kanaru/src/library/data/scan/scan_writer.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
-import 'package:kanaru/src/library/domain/scan/album_grouping.dart';
-import 'package:kanaru/src/library/domain/scan/scan_folder.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/album_resolve_pass.dart';
+import 'package:hilody/src/library/data/scan/library_passes.dart';
+import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/scan_folder.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/cover_fixtures.dart';

@@ -1,10 +1,10 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_detail.dart';
-import 'package:kanaru/src/online/ui/detail/detail_lines.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/ui/detail/detail_lines.dart';
 
 import 'detail_support.dart' show albumSong;
 

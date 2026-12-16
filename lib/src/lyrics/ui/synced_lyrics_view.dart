@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';

@@ -1,7 +1,7 @@
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart' show SqliteException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 import 'support/test_db.dart';
 

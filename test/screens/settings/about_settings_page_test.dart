@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/state/app_edition.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/state/app_edition.dart';
 
 import 'support/settings_host.dart';
 

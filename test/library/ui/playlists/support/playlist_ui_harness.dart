@@ -5,16 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/custom_covers_store.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/platform/domain/settings_store.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KDetailPage;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/custom_covers_store.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KDetailPage;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/async_settle.dart';
@@ -58,7 +58,7 @@ class PlaylistUiHarness {
     tester.view.physicalSize = Size(width, 900);
     addTearDown(tester.view.reset);
     final fixture = (await tester.runAsync(PlaylistFixture.open))!;
-    final root = Directory.systemTemp.createTempSync('kanaru_pl_ui');
+    final root = Directory.systemTemp.createTempSync('hilody_pl_ui');
     addTearDown(() => root.deleteSync(recursive: true));
     final store = TestStore(fixture.repo);
     final container = ProviderContainer(

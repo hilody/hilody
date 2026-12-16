@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart' show Color, ColorScheme;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../domain/seek_bar_options.dart';
 import '../domain/seek_bar_style.dart';

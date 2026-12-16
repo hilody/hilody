@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_reads.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist_model.dart';
-import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist_options.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/data/playlists/playlist_reads.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist_model.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist_options.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../playlists/support/playlist_fixtures.dart';
 import 'support/picker_host.dart';

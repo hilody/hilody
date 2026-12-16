@@ -3,19 +3,19 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/state/chat_session.dart';
-import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_draft.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_view.dart';
-import 'package:kanaru/src/ai/ui/chat_header_title.dart';
-import 'package:kanaru/src/ai/ui/history_page.dart';
-import 'package:kanaru/src/ai/ui/chat_host.dart';
-import 'package:kanaru/src/ai/ui/chat_menu.dart';
-import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
-import 'package:kanaru/src/ai/ui/chat_surface.dart';
-import 'package:kanaru/src/ai/ui/composer_draft_binding.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/ui/chat_header_title.dart';
+import 'package:hilody/src/ai/ui/history_page.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/ai/ui/chat_menu.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/ai/ui/chat_surface.dart';
+import 'package:hilody/src/ai/ui/composer_draft_binding.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
@@ -80,7 +80,7 @@ Future<_Setup> _pump(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: home),

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
 
 void main() {
   final t0 = DateTime.utc(2026, 11, 23, 12);

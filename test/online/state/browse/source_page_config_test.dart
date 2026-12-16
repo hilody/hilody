@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/browse/source_page_state.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
 
 import '../../ui/online_ui_support.dart' show configStatus;
 import 'browse_test_support.dart';

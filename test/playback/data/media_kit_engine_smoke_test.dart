@@ -5,11 +5,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/media_kit_engine.dart';
-import 'package:kanaru/src/playback/data/mpv_append.dart';
-import 'package:kanaru/src/playback/data/mpv_log_filter.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/replay_gain.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/data/mpv_append.dart';
+import 'package:hilody/src/playback/data/mpv_log_filter.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/replay_gain.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -55,7 +55,7 @@ void main() {
   setUpAll(() {
     if (!_enabled) return;
     MediaKit.ensureInitialized();
-    dir = Directory.systemTemp.createTempSync('kanaru_smoke');
+    dir = Directory.systemTemp.createTempSync('hilody_smoke');
     File('${dir.path}/a.wav').writeAsBytesSync(_wav(3));
     File('${dir.path}/b.wav').writeAsBytesSync(_wav(3));
   });
@@ -436,14 +436,14 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
           ),
           'protocol_whitelist=none,usetoc=1',
         );
-        expect(r['stream-open-filename'], isNot('kanaru-refused://'));
+        expect(r['stream-open-filename'], isNot('hilody-refused://'));
         // An unset start reads back as the string `none` on mpv 0.41 (the docs
         // say so); the phone's mpv 0.35 is recorded by the device run.
         expect(r['file-local-options/start'], 'none');
         for (final f in ['a.wav', 'b.wav']) {
           final h = rig.hookFor((p) => p.endsWith(f))!;
           expect(h['file-local-options/demuxer-lavf-format'], '', reason: f);
-          expect(h['stream-open-filename'], isNot('kanaru-refused://'));
+          expect(h['stream-open-filename'], isNot('hilody-refused://'));
         }
         expect(server.hitsOf(url), greaterThan(0));
       },
@@ -507,7 +507,7 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
         final h = rig.hookFor((p) => p == url)!;
         note('case 3 hook read-back: ${jsonEncode(h)}');
         expect(failed.code, 'options-not-applied');
-        expect(h['stream-open-filename'], 'kanaru-refused://');
+        expect(h['stream-open-filename'], 'hilody-refused://');
         expect(
           server.hitsOf(url),
           0,
@@ -541,7 +541,7 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       );
       final h = rig.hookFor((p) => p == url)!;
       note('case 4 hook read-back: ${jsonEncode(h)}');
-      expect(h['stream-open-filename'], 'kanaru-refused://');
+      expect(h['stream-open-filename'], 'hilody-refused://');
       expect(server.hitsOf(url), 0);
       expect(port.calls, isEmpty);
     }, skip: _enabled ? false : skipMsg);
@@ -702,7 +702,7 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
 
       // Control: the scan must find a token it is given, or "no leak" proves
       // nothing.
-      final control = Directory.systemTemp.createTempSync('kanaru_scan_ctl')
+      final control = Directory.systemTemp.createTempSync('hilody_scan_ctl')
         ..createSync();
       File('${control.path}/c.txt').writeAsStringSync('x${tokens.first}y');
       final before = leaks.length;

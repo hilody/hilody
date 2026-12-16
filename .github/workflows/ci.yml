@@ -71,7 +71,7 @@ jobs:
           key: ${{ steps.setup.outputs.sqlite3-key }}
 
   ui-tests:
-    name: kanaru_ui tests
+    name: hilody_ui tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -80,7 +80,7 @@ jobs:
       - id: setup
         uses: ./.github/actions/flutter-setup
 
-      - name: kanaru_ui tests
+      - name: hilody_ui tests
         run: tool/check ui-tests
 
   rust:

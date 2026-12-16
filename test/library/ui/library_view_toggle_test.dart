@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/browse/library_view_toggle.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/browse/library_view_toggle.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 
 Widget _toggle(Size size, bool grid, ValueChanged<bool> onChanged) =>
     MaterialApp(
-      theme: buildKanaruTheme(brightness: Brightness.light),
+      theme: buildHilodyTheme(brightness: Brightness.light),
       home: MediaQuery(
         data: MediaQueryData(size: size),
         child: Center(

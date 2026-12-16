@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/song_scope.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
-import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 
 const _artist = SortSpec(SortCriterion.artist);
 const _yearDesc = SortSpec(SortCriterion.year, descending: true);

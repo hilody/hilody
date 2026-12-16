@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/custom_cover_store.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/domain/covers/cover_preview.dart';
-import 'package:kanaru/src/library/domain/custom_cover_controller.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/custom_cover_store.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/covers/cover_preview.dart';
+import 'package:hilody/src/library/domain/custom_cover_controller.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/fake_cover_importer.dart';
@@ -63,7 +63,7 @@ void main() {
   );
 
   setUp(() {
-    root = Directory.systemTemp.createTempSync('kanaru_cc_');
+    root = Directory.systemTemp.createTempSync('hilody_cc_');
     db = openTestDb();
     previewer = _Previewer();
     store = newStore(FakeCoverImporter());

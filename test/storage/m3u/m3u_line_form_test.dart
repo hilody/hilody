@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_line_form.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_line_form.dart';
 
 void main() {
   M3uLineProblem? problem(String line) {

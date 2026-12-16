@@ -2,11 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -38,7 +38,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final c = await pumpKanaruApp(tester, width: 400);
+    final c = await pumpHilodyApp(tester, width: 400);
     await _seedFavorites(tester, c);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlist(PlaylistUids.favorites));
@@ -78,7 +78,7 @@ void main() {
   testWidgets('a page hidden behind another tab is not in edit mode when '
       'it comes back', (tester) async {
     final handle = tester.ensureSemantics();
-    final c = await pumpKanaruApp(tester, width: 400);
+    final c = await pumpHilodyApp(tester, width: 400);
     await _seedFavorites(tester, c);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlist(PlaylistUids.favorites));
@@ -116,7 +116,7 @@ void main() {
   testWidgets('desktop: Esc leaves edit mode and stays on the page; a second '
       'Esc goes back as before', (tester) async {
     final handle = tester.ensureSemantics();
-    final c = await pumpKanaruApp(tester, width: 1400);
+    final c = await pumpHilodyApp(tester, width: 1400);
     await _seedFavorites(tester, c);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlists);
@@ -163,7 +163,7 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      final c = await pumpKanaruApp(tester, width: 1400);
+      final c = await pumpHilodyApp(tester, width: 1400);
       await _seedFavorites(tester, c);
       final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
       router.go(LibraryLocations.playlists);

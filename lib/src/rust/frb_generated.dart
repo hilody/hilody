@@ -80,8 +80,8 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
-        stem: 'kanaru_bridge',
-        ioDirectory: 'rust/crates/kanaru_bridge/target/release/',
+        stem: 'hilody_bridge',
+        ioDirectory: 'rust/crates/hilody_bridge/target/release/',
         webPrefix: 'pkg/',
         wasmBindgenName: 'wasm_bindgen',
       );

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -11,7 +11,7 @@ import '../support/bottom_bar_finders.dart';
 
 /// A tab whose child page has a header with a back button, and an `ai`
 /// top-bar action.
-class _Pages implements KanaruExtension {
+class _Pages implements HilodyExtension {
   const _Pages({this.ai = false});
   final bool ai;
   @override
@@ -56,7 +56,7 @@ class _Pages implements KanaruExtension {
   }
 }
 
-Future<void> _pump(WidgetTester tester, {bool ai = false}) => pumpKanaruApp(
+Future<void> _pump(WidgetTester tester, {bool ai = false}) => pumpHilodyApp(
   tester,
   extensions: [
     const NavFixture(),

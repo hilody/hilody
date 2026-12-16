@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/playing_source_row.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_prefs.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/package/install_id.dart'
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart';
+import 'package:hilody/src/lyrics/domain/online/source_item.dart';
+import 'package:hilody/src/lyrics/domain/online/source_prefs.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/package/install_id.dart'
     show isInstallIdShape;
 
 LyricsSource _plugin(String id, {bool on = true}) => LyricsSource(

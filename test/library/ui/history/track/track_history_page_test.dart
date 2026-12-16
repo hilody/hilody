@@ -3,17 +3,17 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_change.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
-import 'package:kanaru/src/library/domain/history/history_days.dart';
-import 'package:kanaru/src/library/state/history/history_providers.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
-import 'package:kanaru/src/library/ui/history/history_locations.dart';
-import 'package:kanaru/src/library/ui/history/history_page.dart';
-import 'package:kanaru/src/library/ui/history/track/track_history_page.dart';
-import 'package:kanaru/src/library/ui/history/track/track_history_rows.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:hilody/src/library/domain/history/history_change.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/library/domain/history/history_days.dart';
+import 'package:hilody/src/library/state/history/history_providers.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/ui/history/history_locations.dart';
+import 'package:hilody/src/library/ui/history/history_page.dart';
+import 'package:hilody/src/library/ui/history/track/track_history_page.dart';
+import 'package:hilody/src/library/ui/history/track/track_history_rows.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/app_harness.dart';
@@ -464,7 +464,7 @@ void main() {
     tester,
   ) async {
     final store = _store();
-    final c = await pumpKanaruApp(
+    final c = await pumpHilodyApp(
       tester,
       width: 400,
       height: 800,

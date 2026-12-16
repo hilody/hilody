@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart' show OrderingTerm, UpdateKind, Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/data/track_info_rows.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
 
 import '../database/support/test_db.dart';
 

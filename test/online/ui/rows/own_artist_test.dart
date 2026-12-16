@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/paged/paged_key.dart';
-import 'package:kanaru/src/online/state/search/online_list_key.dart';
-import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
-import 'package:kanaru/src/online/ui/rows/online_row_actions.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/paged/paged_key.dart';
+import 'package:hilody/src/online/state/search/online_list_key.dart';
+import 'package:hilody/src/online/state/see_all/see_all_ref.dart';
+import 'package:hilody/src/online/ui/rows/online_row_actions.dart';
 
 import '../source/source_page_support.dart' show pageKey;
 

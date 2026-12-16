@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_labels.dart';
-import 'package:kanaru/src/playback/domain/removed_queue_entry.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_labels.dart';
+import 'package:hilody/src/playback/domain/removed_queue_entry.dart';
 
 import 'support/controller_harness.dart';
 

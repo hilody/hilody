@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/online/state/detail/detail_call.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/online/state/detail/detail_call.dart';
 
 import '../browse/browse_fixtures.dart' show browseScripts;
 import 'detail_support.dart';

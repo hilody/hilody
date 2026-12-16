@@ -1,5 +1,5 @@
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/track_art.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
 
 /// Local art of each key in [keys], as the data layer builds an automatic
 /// cover.

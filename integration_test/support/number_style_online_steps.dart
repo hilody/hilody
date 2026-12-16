@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'online_rows_column.dart';
 import 'online_rows_pages.dart';

@@ -1,11 +1,11 @@
-import '../extension/kanaru_extension.dart';
+import '../extension/hilody_extension.dart';
 import '../extension/state/extension_registry.dart';
 import '../extension/state/registry_entries.dart';
 import 'ui/song_info/song_info_lyrics_section.dart';
 
 /// The lyrics module's entries in the app's extension points: today only the
 /// "Lời bài hát" group of the song info page, which `library` cannot import.
-class LyricsExtension implements KanaruExtension {
+class LyricsExtension implements HilodyExtension {
   const LyricsExtension();
 
   @override

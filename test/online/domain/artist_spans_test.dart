@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/tracks/artist_spans.dart';
+import 'package:hilody/src/online/domain/tracks/artist_spans.dart';
 
 /// The spans as `text` or `[text]#ref` for a linked one, easy to compare.
 List<String> shape(String text, List<String> names) => [

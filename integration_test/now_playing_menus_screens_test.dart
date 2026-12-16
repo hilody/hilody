@@ -7,17 +7,17 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show FocusManager, Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_list.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/now_playing_auto_hide.dart';
-import 'package:kanaru/src/shell/state/right_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/queue/queue_list.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/now_playing_auto_hide.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Navigator;
 
 import 'support/harness.dart';
@@ -26,7 +26,7 @@ import 'support/harness.dart';
 /// (the header stays shown while it is open, Esc closes it and focus returns
 /// to the ⋮), and the ⋮ of a queue row opens the song menu of that entry
 /// (no Now Playing rows). Screenshots (the app's own root layer, nothing of
-/// the desktop) go to `/tmp/kanaru-it/shots/np-menus-*.png`.
+/// the desktop) go to `/tmp/hilody-it/shots/np-menus-*.png`.
 ///
 /// Run: `tool/integration_test.sh linux integration_test/now_playing_menus_screens_test.dart`
 /// (through the main checkout's `main-build.sh`).
@@ -38,7 +38,7 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     addTearDown(tester.view.reset);
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final ids = await app.trackIdsByTitle();
     final player = container.read(playerControllerProvider);
@@ -50,7 +50,7 @@ void main() {
         final layer = view.debugLayer! as OffsetLayer;
         final image = await layer.toImage(Offset.zero & view.size);
         final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        final dir = Directory('/tmp/kanaru-it/shots')
+        final dir = Directory('/tmp/hilody-it/shots')
           ..createSync(recursive: true);
         File('${dir.path}/np-menus-$name.png')
             .writeAsBytesSync(bytes.buffer.asUint8List());

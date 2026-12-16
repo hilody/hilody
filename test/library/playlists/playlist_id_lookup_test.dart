@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/saved_queues/saved_queue_reads.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/saved_queues/saved_queue_reads.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/playlist_fixtures.dart';

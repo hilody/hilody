@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/ios_app_paths.dart';
-import 'package:kanaru/src/platform/data/ios_documents.dart';
-import 'package:kanaru/src/platform/data/ios_storage_volumes.dart';
-import 'package:kanaru/src/platform/data/local_files/documents_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/platform/data/ios_app_paths.dart';
+import 'package:hilody/src/platform/data/ios_documents.dart';
+import 'package:hilody/src/platform/data/ios_storage_volumes.dart';
+import 'package:hilody/src/platform/data/local_files/documents_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 const _container =
     '/var/mobile/Containers/Data/Application/'
@@ -18,7 +18,7 @@ void main() {
   test(
     'Files retains only the music choice, keyed by the exact picker path',
     () async {
-      const channel = MethodChannel('kanaru/documents');
+      const channel = MethodChannel('hilody/documents');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final calls = <MethodCall>[];
@@ -76,7 +76,7 @@ void main() {
     },
   );
   late Directory tmp;
-  setUp(() => tmp = Directory.systemTemp.createTempSync('kanaru_ios_docs'));
+  setUp(() => tmp = Directory.systemTemp.createTempSync('hilody_ios_docs'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
   List<String> names() =>

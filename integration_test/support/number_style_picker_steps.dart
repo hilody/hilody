@@ -3,10 +3,10 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'library_rows_rig.dart';
 import 'library_rows_scroll.dart';

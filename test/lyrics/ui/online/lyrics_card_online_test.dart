@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_spinner.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_spinner.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../lyrics_ui_host.dart';

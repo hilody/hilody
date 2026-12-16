@@ -1,10 +1,10 @@
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import 'dart:ui' show SemanticsFlag;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../browse/support/library_fixture.dart';
 import 'library_harness.dart';

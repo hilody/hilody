@@ -22,7 +22,7 @@ abstract interface class ChatHost {
   void openSettings(String location);
 }
 
-/// The app's [ChatHost]; the app overrides it (`lib/kanaru.dart`).
+/// The app's [ChatHost]; the app overrides it (`lib/hilody.dart`).
 final chatHostProvider = Provider<ChatHost>(
   (ref) => throw StateError('chatHostProvider must be overridden by the app'),
 );

@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/router/app_router.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/router/app_router.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -21,7 +21,7 @@ class _GateNotifier extends Notifier<bool> {
 
 final _gate = NotifierProvider<_GateNotifier, bool>(_GateNotifier.new);
 
-class _Ext implements KanaruExtension {
+class _Ext implements HilodyExtension {
   _Ext(this.onRegister);
   final void Function(ExtensionRegistry r) onRegister;
   @override
@@ -48,7 +48,7 @@ NavItem _item(
 );
 
 /// A library tab with a nested list route and a welcome page.
-KanaruExtension _tabWithChild({bool welcome = true}) => _Ext((r) {
+HilodyExtension _tabWithChild({bool welcome = true}) => _Ext((r) {
   r
     ..addNavItem(_item('lib', '/lib', 50))
     ..addNavItem(
@@ -75,9 +75,9 @@ KanaruExtension _tabWithChild({bool welcome = true}) => _Ext((r) {
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
-  KanaruExtension ext, {
+  HilodyExtension ext, {
   bool required = false,
-}) => pumpKanaruApp(
+}) => pumpHilodyApp(
   tester,
   extensions: [const NavFixture(), ext],
   overrides: [_gate.overrideWith(() => _GateNotifier(required))],

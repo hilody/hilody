@@ -1,20 +1,20 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/run/fetch_handler.dart';
-import 'package:kanaru/src/plugins/data/run/plugin_pauses.dart';
-import 'package:kanaru/src/plugins/data/run/plugin_runner.dart';
-import 'package:kanaru/src/plugins/data/run/run_admission.dart';
-import 'package:kanaru/src/plugins/data/run/run_log_recorder.dart';
-import 'package:kanaru/src/plugins/data/run/stream_fetch_handler.dart';
-import 'package:kanaru/src/plugins/data/run/stream_table.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_storage_store.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/plugins/data/run/fetch_handler.dart';
+import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
+import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
+import 'package:hilody/src/plugins/data/run/run_admission.dart';
+import 'package:hilody/src/plugins/data/run/run_log_recorder.dart';
+import 'package:hilody/src/plugins/data/run/stream_fetch_handler.dart';
+import 'package:hilody/src/plugins/data/run/stream_table.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
+import 'package:hilody/src/plugins/data/store/plugin_storage_store.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 import 'stream_runner_support.dart';
 

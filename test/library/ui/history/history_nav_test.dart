@@ -2,9 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/ui/history/history_locations.dart';
-import 'package:kanaru/src/library/ui/history/history_page.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:hilody/src/library/ui/history/history_locations.dart';
+import 'package:hilody/src/library/ui/history/history_page.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
@@ -36,7 +36,7 @@ void main() {
   testWidgets('desktop: the History sidebar item stays highlighted on its '
       'page, and its parent does not take the highlight', (tester) async {
     final semantics = tester.ensureSemantics();
-    final c = await pumpKanaruApp(tester, width: 1400, height: 900);
+    final c = await pumpHilodyApp(tester, width: 1400, height: 900);
     await _go(tester, c, HistoryLocations.history);
     expect(find.byType(HistoryPage), findsOneWidget);
     expect(_location(c), HistoryLocations.history);
@@ -64,7 +64,7 @@ void main() {
         null,
       ),
     );
-    final c = await pumpKanaruApp(tester, width: 400, height: 800);
+    final c = await pumpHilodyApp(tester, width: 400, height: 800);
     await _go(tester, c, HistoryLocations.history);
     expect(find.byType(HistoryPage), findsOneWidget);
 

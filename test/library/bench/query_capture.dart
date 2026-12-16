@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 /// One SELECT a production function sent to the database.
 class CapturedStatement {

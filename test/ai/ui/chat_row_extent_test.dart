@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/ui/chat_row_extent.dart';
+import 'package:hilody/src/ai/ui/chat_row_extent.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shrinks large sizes the way Android 14 font scaling does: not linear.

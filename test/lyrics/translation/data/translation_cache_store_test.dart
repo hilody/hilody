@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/lyrics/data/translation/translation_cache_store.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 
 import '../../../database/support/test_db.dart';
 

@@ -2,11 +2,11 @@ import 'dart:math';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/history/history_repository.dart';
-import 'package:kanaru/src/library/data/history/history_sql.dart';
-import 'package:kanaru/src/library/domain/history/history_days.dart';
-import 'package:kanaru/src/playback/data/track_info_rows.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/data/history/history_repository.dart';
+import 'package:hilody/src/library/data/history/history_sql.dart';
+import 'package:hilody/src/library/domain/history/history_days.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../../database/support/test_db.dart';
 import 'history_fixture.dart';

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 /// Canonical stream URI the fake hands out for [installId] and [locator].
 Uri fakeRemoteUri(String installId, String locator) => Uri.parse(

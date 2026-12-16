@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/data/document_picker_linux.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/data/document_picker_linux.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 
 DocumentError _err(Result<Object?, DocumentError> r) => (r as Err).error;
 

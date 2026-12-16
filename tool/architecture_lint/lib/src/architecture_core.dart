@@ -12,12 +12,12 @@ const outsideModuleMessage =
 Violation? fileOutsideModule(String fileRel) =>
     Place.of(fileRel) == null ? Violation('module_dependency', outsideModuleMessage) : null;
 
-/// Violation when a file of `packages/kanaru_ui/lib` imports the app package.
+/// Violation when a file of `packages/hilody_ui/lib` imports the app package.
 /// The design system stays unaware of the app (Pro packages may import it).
 Violation? packageImportsApp(ArchitectureConfig config, String uri) =>
     uri.startsWith('package:${config.package}/')
         ? Violation('package_imports_app',
-            "kanaru_ui may not import the app ('$uri').")
+            "hilody_ui may not import the app ('$uri').")
         : null;
 
 /// All violations for one directive. [fileRel] is the importing file relative

@@ -1,26 +1,26 @@
 import 'package:flutter/widgets.dart' show Navigator, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
-import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
-import 'package:kanaru/src/lyrics/ui/picker/picker_preview_page.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_preview_page.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../test/lyrics/support/fake_plugin_runner.dart';
@@ -39,11 +39,11 @@ import 'support/harness.dart';
 
 const _pluginId = 'fake-lrclib';
 
-/// The song of the fixture without lyrics: tags "IT No Lyrics" by "Kanaru
+/// The song of the fixture without lyrics: tags "IT No Lyrics" by "Hilody
 /// Fixture". The scripted results carry no length, so only an exact title and
 /// artist is believed; the three results below all have them.
 const _title = 'IT No Lyrics';
-const _artist = 'Kanaru Fixture';
+const _artist = 'Hilody Fixture';
 
 Map<String, Object?> _item(String id, String title, String lyrics) => {
   'id': id,
@@ -89,7 +89,7 @@ void main() {
 
     final runner = FakePluginRunner();
     _script(runner);
-    final app = await startKanaru(
+    final app = await startHilody(
       tester,
       overrides: [
         pluginRunnerProvider.overrideWithValue(runner),

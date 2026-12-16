@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_hero.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_hero.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

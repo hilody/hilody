@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_store.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_store.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 
 import '../detail/detail_support.dart' show albumCard, song;
 

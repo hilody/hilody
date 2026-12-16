@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -58,7 +58,7 @@ void main() {
       tester,
     ) async {
       final log = _recordPlatform(tester);
-      await pumpKanaruApp(tester, width: w, height: h);
+      await pumpHilodyApp(tester, width: w, height: h);
       await openSearch(tester);
       expect(_location(tester), '/search');
       // The route claims Back, so predictive back reaches the app.
@@ -77,7 +77,7 @@ void main() {
       tester,
     ) async {
       final log = _recordPlatform(tester);
-      await pumpKanaruApp(tester, width: w, height: h);
+      await pumpHilodyApp(tester, width: w, height: h);
       await openSettings(tester);
       expect(_location(tester), '/settings');
       expect(log.handlesBack.last, isTrue);
@@ -90,7 +90,7 @@ void main() {
     testWidgets('a page pushed inside Search pops before Back goes Home', (
       tester,
     ) async {
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         extensions: [const NavFixture()],
         width: w,
@@ -114,7 +114,7 @@ void main() {
   testWidgets('Settings opened from the shell lands on its root', (
     tester,
   ) async {
-    final c = await pumpKanaruApp(tester, width: w, height: h);
+    final c = await pumpHilodyApp(tester, width: w, height: h);
     c.read(routerProvider).go('/settings/about');
     await tester.pumpAndSettle();
     expect(_location(tester), '/settings/about');
@@ -126,7 +126,7 @@ void main() {
   });
 
   group('a branch keeps its state when left and re-entered', () {
-    Future<void> pump(WidgetTester tester) => pumpKanaruApp(
+    Future<void> pump(WidgetTester tester) => pumpHilodyApp(
       tester,
       extensions: [const NavFixture()],
       width: w,

@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/domain/install/held_package.dart';
-import 'package:kanaru/src/plugins/domain/package/package_reader.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_package.dart';
-import 'package:kanaru/src/plugins/domain/package/manifest_parser.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
+import 'package:hilody/src/plugins/domain/package/package_reader.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_package.dart';
+import 'package:hilody/src/plugins/domain/package/manifest_parser.dart';
 
 import '../../../plugins/fixtures/image_bytes.dart';
 import '../../../plugins/fixtures/zip_builders.dart';

@@ -1,10 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/playback/ui/volume_control.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/playback/ui/volume_control.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../support/async_settle.dart';
 import 'support/desktop_now_playing_host.dart';

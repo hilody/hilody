@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/actions/online_favorite.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/actions/online_favorite.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../test/lyrics/support/fake_plugin_runner.dart';
 import '../../test/online/ui/online_ui_support.dart' show sourceId;

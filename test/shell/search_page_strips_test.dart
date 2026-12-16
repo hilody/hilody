@@ -5,19 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/search/online_search_controller.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/state/search/suggest_controller.dart';
-import 'package:kanaru/src/online/ui/search/online_input_page.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_results_page.dart';
-import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/search/suggest_controller.dart';
+import 'package:hilody/src/online/ui/search/online_input_page.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/search/online_results_page.dart';
+import 'package:hilody/src/online/ui/search/online_search_routes.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../online/ui/fake_search.dart';
@@ -32,7 +32,7 @@ const _pad = 59.0;
 
 /// `/online` with a solid strong root, the two real search routes, and a pair
 /// of coloured swipe pages with the same geometry (`pair`, then `pair/b`).
-class _SearchRoutes implements KanaruExtension {
+class _SearchRoutes implements HilodyExtension {
   const _SearchRoutes();
 
   @override
@@ -333,7 +333,7 @@ Future<_Rig> _open(WidgetTester tester, _Pair pair, _Geometry geo) async {
     'Shape of You',
     'Blinding Lights',
   ]);
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     tester,
     extensions: const [_SearchRoutes()],
     overrides: _onlineOverrides(sourceLoaded: pair == _Pair.inputToResults),

@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_detail.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/fake_remote_covers.dart';
 import '../online_ui_support.dart' show sourceId;

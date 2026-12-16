@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_heading.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_speed_field.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_speed_section.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/ui/sound/sound_heading.dart';
+import 'package:hilody/src/playback/ui/sound/sound_speed_field.dart';
+import 'package:hilody/src/playback/ui/sound/sound_speed_section.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'sound_test_host.dart';
 

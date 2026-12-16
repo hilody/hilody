@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';
@@ -64,7 +64,7 @@ void main() {
   });
 
   test('200 upserts, file database on a background isolate', () async {
-    final dir = Directory.systemTemp.createTempSync('kanaru-upsert-cost');
+    final dir = Directory.systemTemp.createTempSync('hilody-upsert-cost');
     final db = AppDatabase.file(File('${dir.path}/hilody.db'));
     addTearDown(() async {
       await db.close();
@@ -77,7 +77,7 @@ void main() {
   });
 
   test('200 mixed cards, file database on a background isolate', () async {
-    final dir = Directory.systemTemp.createTempSync('kanaru-upsert-cost');
+    final dir = Directory.systemTemp.createTempSync('hilody-upsert-cost');
     final db = AppDatabase.file(File('${dir.path}/hilody.db'));
     addTearDown(() async {
       await db.close();

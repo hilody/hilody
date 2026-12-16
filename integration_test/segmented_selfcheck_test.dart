@@ -7,14 +7,14 @@ import 'package:flutter/widgets.dart'
     show MediaQuery, Navigator, Offset, Rect, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_custom_view.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_style_sheet.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KSeekStyleCard, KSegmented;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_custom_view.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_sheet.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KSeekStyleCard, KSegmented;
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
@@ -44,7 +44,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
 
     final shotRoot = Platform.environment['SHOT_DIR'];
@@ -74,7 +74,7 @@ void main() {
         }
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it-shots'
+              ? '/tmp/hilody-it-shots'
               : shotRoot,
         )..createSync(recursive: true);
         File('${dir.path}/$name.png').writeAsBytesSync(png);

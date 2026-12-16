@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/data/net/fetcher.dart';
-import 'package:kanaru/src/plugins/data/net/pinned_http.dart';
-import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/data/net/fetcher.dart';
+import 'package:hilody/src/plugins/data/net/pinned_http.dart';
+import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 import '../../support/async_settle.dart';
 import 'net_test_support.dart';

@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/plugins/data/install/write_queue.dart';
-import 'package:kanaru/src/plugins/data/repos/catalog_cache.dart';
-import 'package:kanaru/src/plugins/data/repos/repo_refresher.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_repo_rows.dart';
-import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
-import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/plugins/data/install/write_queue.dart';
+import 'package:hilody/src/plugins/data/repos/catalog_cache.dart';
+import 'package:hilody/src/plugins/data/repos/repo_refresher.dart';
+import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 
 import '../../database/support/test_db.dart';
 import 'services_test_support.dart';

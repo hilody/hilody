@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart';
-import 'package:kanaru/src/plugins/state/store_view_models.dart';
-import 'package:kanaru/src/plugins/state/updates_provider.dart';
-import 'package:kanaru/src/screens/plugins/store/store_actions.dart';
-import 'package:kanaru/src/screens/plugins/store/store_rows.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/updates_provider.dart';
+import 'package:hilody/src/screens/plugins/store/store_actions.dart';
+import 'package:hilody/src/screens/plugins/store/store_rows.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
@@ -33,7 +33,7 @@ void main() {
           pluginIconProvider.overrideWith((ref, id) async => null),
         ],
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

@@ -1,6 +1,6 @@
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/domain/browse/song_scope.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import 'library_scale_fixture.dart';
 

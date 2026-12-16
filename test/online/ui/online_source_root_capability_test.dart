@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
-import 'package:kanaru/src/online/state/browse/browse_key.dart';
-import 'package:kanaru/src/online/ui/online_root/online_search_root.dart';
-import 'package:kanaru/src/online/ui/source/source_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/online/domain/contract/source_scripts.dart';
+import 'package:hilody/src/online/state/browse/browse_key.dart';
+import 'package:hilody/src/online/ui/online_root/online_search_root.dart';
+import 'package:hilody/src/online/ui/source/source_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../state/browse/browse_test_support.dart';
 import 'online_ui_support.dart';

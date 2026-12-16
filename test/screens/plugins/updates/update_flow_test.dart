@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
-import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/store_items_provider.dart';
-import 'package:kanaru/src/plugins/state/updates_provider.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/store_items_provider.dart';
+import 'package:hilody/src/plugins/state/updates_provider.dart';
 
 import '../support/install_fixtures.dart';
 import '../support/plugin_fixtures.dart';

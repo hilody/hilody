@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One row of a long list drawn as a slice of the section card: the card's

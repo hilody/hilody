@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/domain/font_setting.dart';
+import 'package:hilody/src/fonts/domain/font_setting.dart';
 
 void main() {
   test('key and default', () {

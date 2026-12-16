@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
-import 'package:kanaru/src/online/ui/rows/online_top_result_text.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
+import 'package:hilody/src/online/ui/rows/online_top_result_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../test/online/ui/online_ui_support.dart';

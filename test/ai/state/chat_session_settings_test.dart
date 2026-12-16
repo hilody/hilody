@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
 
 import '../../support/async_settle.dart';
 import 'chat_harness.dart';

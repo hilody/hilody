@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/data/conversation_store.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/state/chat_session.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/ai/data/conversation_store.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../plugins/domain/chat_test_support.dart';
 import 'chat_harness.dart';

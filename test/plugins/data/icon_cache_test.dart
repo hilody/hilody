@@ -3,16 +3,16 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/repos/icon_cache.dart';
-import 'package:kanaru/src/plugins/data/repos/repo_address_guard.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_files.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_repo_rows.dart';
-import 'package:kanaru/src/plugins/domain/catalog/catalog.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
-import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
-import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/repos/icon_cache.dart';
+import 'package:hilody/src/plugins/data/repos/repo_address_guard.dart';
+import 'package:hilody/src/plugins/data/store/plugin_files.dart';
+import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
+import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';

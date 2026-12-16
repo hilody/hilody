@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/data/scan/scan_pipeline_types.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/home/home_store_provider.dart';
-import 'package:kanaru/src/library/state/scan/scan_controller.dart';
-import 'package:kanaru/src/library/state/scan/scan_startup.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/screens/ui/home_page.dart';
-import 'package:kanaru/src/screens/settings/ui/root/settings_root_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/data/scan/scan_pipeline_types.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/home/home_store_provider.dart';
+import 'package:hilody/src/library/state/scan/scan_controller.dart';
+import 'package:hilody/src/library/state/scan/scan_startup.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/screens/ui/home_page.dart';
+import 'package:hilody/src/screens/settings/ui/root/settings_root_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/home/state/fake_home_store.dart';
@@ -25,7 +25,7 @@ void main() {
       tester,
     ) async {
       var startups = 0;
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         overrides: [
           scanStartupWorkProvider.overrideWithValue(() => startups++),
@@ -45,7 +45,7 @@ void main() {
     testWidgets('a scripted scanner is left alone', (tester) async {
       // The harness pins the commands to a no-op implementation and the real
       // startup hook runs: it must not reach for the real controller.
-      await pumpKanaruApp(tester);
+      await pumpHilodyApp(tester);
       expect(find.byType(HomePage), findsOneWidget);
     });
 
@@ -102,7 +102,7 @@ void main() {
 
   group('scan card', () {
     testWidgets('shows progress from the scan status', (tester) async {
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         scan: const ScanRunning(phase: ScanPhase.tags, done: 120, total: 242),
       );
@@ -118,7 +118,7 @@ void main() {
         const ScanIdle(),
         const ScanRunning(phase: ScanPhase.listing, done: 0, total: 0),
       ]) {
-        await pumpKanaruApp(tester, scan: status);
+        await pumpHilodyApp(tester, scan: status);
         expect(find.byType(ProgressNoticeCard), findsNothing);
         await tester.pumpWidget(const SizedBox());
       }
@@ -128,7 +128,7 @@ void main() {
       tester,
     ) async {
       final scanner = FakeScanCommands();
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         scan: const ScanFailed('permission'),
         scanner: scanner,
@@ -196,7 +196,7 @@ void main() {
 
   group('settings action', () {
     testWidgets('mobile Home has it and it opens Settings', (tester) async {
-      await pumpKanaruApp(tester, width: 400);
+      await pumpHilodyApp(tester, width: 400);
       final action = find.byIcon(KIcons.settings);
       expect(action, findsOneWidget);
       await tester.tap(action);
@@ -205,7 +205,7 @@ void main() {
     });
 
     testWidgets('desktop Home leaves it to the sidebar', (tester) async {
-      await pumpKanaruApp(tester);
+      await pumpHilodyApp(tester);
       expect(
         find.descendant(
           of: find.byType(PageHeader),

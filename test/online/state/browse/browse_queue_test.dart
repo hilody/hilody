@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/browse/browse_queue.dart';
-import 'package:kanaru/src/online/state/browse/tab_results.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/browse/browse_queue.dart';
+import 'package:hilody/src/online/state/browse/tab_results.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart';
 
 import 'browse_test_support.dart';
 

@@ -146,7 +146,7 @@ class RowsShots {
     }
     final root = Platform.environment['SHOT_DIR'];
     return Directory(
-      root == null || root.isEmpty ? '/tmp/kanaru-it-shots' : root,
+      root == null || root.isEmpty ? '/tmp/hilody-it-shots' : root,
     )..createSync(recursive: true);
   }
 }

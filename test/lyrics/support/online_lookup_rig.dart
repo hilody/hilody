@@ -1,24 +1,24 @@
 import 'dart:async';
 
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/lyrics/data/online/lyrics_run_client.dart';
-import 'package:kanaru/src/lyrics/data/online/online_backoff.dart';
-import 'package:kanaru/src/lyrics/data/online/online_cache_store.dart';
-import 'package:kanaru/src/lyrics/data/online/online_lookups.dart';
-import 'package:kanaru/src/lyrics/data/online/playing_source_runs.dart';
-import 'package:kanaru/src/lyrics/domain/online/playing_run.dart';
-import 'package:kanaru/src/lyrics/data/online/reject_store.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/lyrics/data/online/lyrics_run_client.dart';
+import 'package:hilody/src/lyrics/data/online/online_backoff.dart';
+import 'package:hilody/src/lyrics/data/online/online_cache_store.dart';
+import 'package:hilody/src/lyrics/data/online/online_lookups.dart';
+import 'package:hilody/src/lyrics/data/online/playing_source_runs.dart';
+import 'package:hilody/src/lyrics/domain/online/playing_run.dart';
+import 'package:hilody/src/lyrics/data/online/reject_store.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_target.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/source_item.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
-import 'package:kanaru/src/lyrics/data/online/online_row_mapper.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_cache_pick.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_resolution.dart';
+import 'package:hilody/src/lyrics/data/online/online_row_mapper.dart';
+import 'package:hilody/src/lyrics/domain/online/online_cache_pick.dart';
+import 'package:hilody/src/lyrics/domain/online/online_resolution.dart';
 
 import '../../database/support/test_db.dart';
 import 'fake_plugin_runner.dart';

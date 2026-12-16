@@ -28,7 +28,7 @@ button. (The `PanelSurface` type and `ExtensionRegistry.panelSurface` stay in
 
 `ai/ui/chat_host.dart`: `isPanel`, `close()`, `openQueue()`,
 `openSettings(location)`, and `chatHostProvider` (throws until overridden).
-`lib/kanaru.dart` overrides it with `chatHostOverride`, a `ChatHostShell`
+`lib/hilody.dart` overrides it with `chatHostOverride`, a `ChatHostShell`
 (`shell/ui/chat_host_shell.dart`) built on the right-panel provider and the
 router:
 
@@ -270,7 +270,7 @@ messages they are one small scrolling row above the composer.
   the blank selected. A prompt whose variable has no data now is dimmed with
   its reason ("Không có bài đang phát", "Hàng đợi trống").
 - **Pickers** (`showSelectionPicker`, anchored dropdown on desktop, sheet on the
-  phone, sizes decided in `kanaru_ui`): plugin (icon rows, state line from
+  phone, sizes decided in `hilody_ui`): plugin (icon rows, state line from
   readiness, caption, footer "Thêm dịch vụ AI…" to the plugin store), permission
   (icon rows with descriptions; "Tự động" asks through
   `chatAutoModeConfirmProvider`, cancel keeps the picker open), model (text rows
@@ -377,7 +377,7 @@ One interface, one implementation, no second route:
 
 - `library/ui/menus/ask_ai_entry.dart`: `AskAiEntry.ask(context, AskAiTarget)`
   and `askAiEntryProvider` (null until the app overrides it; `library` cannot
-  import `ai`). `lib/kanaru.dart` overrides it with `askAiEntryOverride`, an
+  import `ai`). `lib/hilody.dart` overrides it with `askAiEntryOverride`, an
   `AskAiEntryShell`.
 - **Menus:** `loadMenuEnv` puts the entry in `MenuEnv.askAi`; builders call
   `askAiRow(env, title, target)` (`menu_items.dart`), which is the old

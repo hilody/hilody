@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/ui/translation/line_translation.dart';
-import 'package:kanaru/src/lyrics/ui/translation/translated_line_text.dart';
-import 'package:kanaru/src/lyrics/ui/translation/translation_placeholder.dart';
+import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
+import 'package:hilody/src/lyrics/ui/translation/translated_line_text.dart';
+import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _main = TextStyle(fontSize: 20, height: 1.2);

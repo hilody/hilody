@@ -1,8 +1,8 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/gen/app_localizations.dart';
-import '../extension/kanaru_extension.dart';
+import '../extension/hilody_extension.dart';
 import '../extension/state/extension_registry.dart';
 import '../extension/state/registry_entries.dart';
 import 'first_run/first_run_registration.dart';
@@ -16,7 +16,7 @@ import 'ui/search_page.dart';
 /// bar button: the mobile header's magnifier opens it. Settings is a shell
 /// branch and the last bottom bar button on mobile; both sidebars end their one
 /// scrolling list with it.
-class ScreensExtension implements KanaruExtension {
+class ScreensExtension implements HilodyExtension {
   const ScreensExtension();
 
   @override

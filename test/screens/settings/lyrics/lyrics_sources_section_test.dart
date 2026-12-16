@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncLoading;
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart'
     show pluginConfigStatusProvider;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_prefs.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
-import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/source_prefs.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

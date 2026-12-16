@@ -78,7 +78,7 @@ CoverCropDto? coverCropDtoOf(CoverCrop? crop) {
 /// Start of the name of every preview file `prepare_cover_preview` writes
 /// (the cover temp prefix plus `preview-`). Files in the preview folder with
 /// this prefix are leftovers when no dialog is open.
-const String coverPreviewPrefix = '.kanaru-tmp-preview-';
+const String coverPreviewPrefix = '.hilody-tmp-preview-';
 
 /// Decodes a chosen image once, upright, for the crop dialog.
 abstract interface class CoverPreviewer {

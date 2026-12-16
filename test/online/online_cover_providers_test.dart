@@ -2,15 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_maker.dart';
-import 'package:kanaru/src/library/domain/scan/cover_read.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/online/data/cache/online_cover_colors.dart';
-import 'package:kanaru/src/online/state/online_playback_providers.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/online/state/online_cover_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
+import 'package:hilody/src/library/domain/scan/cover_read.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/online/data/cache/online_cover_colors.dart';
+import 'package:hilody/src/online/state/online_playback_providers.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/online/state/online_cover_providers.dart';
 
 import '../database/support/test_db.dart';
 import '../support/fake_cover_importer.dart';

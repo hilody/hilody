@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/ai/ui/chat_host.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
-import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
-import 'package:kanaru/src/shell/ui/chat_host_shell.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
+import 'package:hilody/src/shell/ui/chat_host_shell.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';

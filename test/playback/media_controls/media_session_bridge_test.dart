@@ -3,22 +3,22 @@ import 'dart:io';
 
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_object.dart';
-import 'package:kanaru/src/playback/data/db_song_speed_store.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/online/data/cache/cover_names.dart';
-import 'package:kanaru/src/online/data/cache/disk_lru.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_properties.dart';
-import 'package:kanaru/src/platform/domain/media_controls.dart';
-import 'package:kanaru/src/playback/data/queue_repository.dart';
-import 'package:kanaru/src/playback/data/track_info_rows.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/play_intent.dart';
-import 'package:kanaru/src/playback/domain/playback_settings.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/media_session_bridge.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_object.dart';
+import 'package:hilody/src/playback/data/db_song_speed_store.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/online/data/cache/cover_names.dart';
+import 'package:hilody/src/online/data/cache/disk_lru.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_properties.dart';
+import 'package:hilody/src/platform/domain/media_controls.dart';
+import 'package:hilody/src/playback/data/queue_repository.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/media_session_bridge.dart';
 
 import '../../support/async_settle.dart';
 import '../../support/fake_remote_covers.dart';
@@ -105,7 +105,7 @@ void main() {
       remote: remoteTracks > 0 ? FakeRemotePlayback() : null,
     );
     controls = FakeControls();
-    dir = Directory.systemTemp.createTempSync('kanaru-bridge');
+    dir = Directory.systemTemp.createTempSync('hilody-bridge');
     bridge = MediaSessionBridge(
       controls: controls,
       infoOf: (id) async {

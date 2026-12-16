@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/local_lyrics_pick.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/local_lyrics_pick.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 
 enum _Kind { none, plain, synced }
 

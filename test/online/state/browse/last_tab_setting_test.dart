@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/online/state/browse/last_tab_setting.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/online/state/browse/last_tab_setting.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../../support/memory_settings_store.dart';
 import '../../ui/online_ui_support.dart' show audiusInstalled;

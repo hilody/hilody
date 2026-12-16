@@ -4,9 +4,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/lrc_file_read.dart';
-import 'package:kanaru/src/lyrics/data/local_lyrics_reader.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_text_decoder.dart';
+import 'package:hilody/src/lyrics/data/lrc_file_read.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_reader.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_text_decoder.dart';
 
 /// Real files in a temp folder; these are plain tests (no FakeAsync).
 void main() {

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/states/paged_list_skeleton.dart';
+import 'package:hilody/src/online/ui/states/paged_list_skeleton.dart';
 
 import 'online_playlist_genre_rig.dart';
 import 'online_playlist_genre_shots.dart';

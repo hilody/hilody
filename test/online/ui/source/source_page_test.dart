@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/browse/source_page_state.dart';
-import 'package:kanaru/src/online/ui/source/source_tab_pager.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/online/ui/source/source_tab_pager.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../online_ui_support.dart' show iconButton;

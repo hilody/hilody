@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../../support/async_settle.dart';
 import '../../online/proxy/support/pump_harness.dart';

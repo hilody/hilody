@@ -167,7 +167,7 @@ plus the script's wait, else the runner's default pause.
 - `translationCommandsProvider`: `toggle`, `setService`, `setDisplay`,
   `setTarget(track, lang)`, `retranslate(track)`, `retry(track)`,
   `cancelRetranslate(track)`, `setModel`, `setStyle`, `setNote`.
-- Seams: `translationAppLanguageProvider` (default `en`; `lib/kanaru.dart`
+- Seams: `translationAppLanguageProvider` (default `en`; `lib/hilody.dart`
   overrides it with `translationAppLanguageOverride` from the appearance
   setting, the lyrics module cannot read it), `translationDebounceProvider` (1 s) and
   `translationTimerProvider` (tests).

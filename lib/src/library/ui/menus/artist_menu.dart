@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/play_context.dart';

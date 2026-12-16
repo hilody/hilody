@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/menus/online_song_entry.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/data/lookup/link_rule_inputs.dart';
-import 'package:kanaru/src/online/data/tracks/card_refs.dart';
-import 'package:kanaru/src/online/state/song_info/compose_song_links.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/lookup/link_rule_inputs.dart';
+import 'package:hilody/src/online/data/tracks/card_refs.dart';
+import 'package:hilody/src/online/state/song_info/compose_song_links.dart';
 
 const _rule = LinkRule(
   manifestHosts: {'*.audius.co', 'cdn.example.com'},

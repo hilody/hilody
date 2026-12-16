@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/conversation/track_ref_snapshot.dart';
-import 'package:kanaru/src/ai/ui/composer/chip_labels.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:hilody/src/ai/ui/composer/chip_labels.dart';
 
 final _l10n = AppLocalizationsEn();
 

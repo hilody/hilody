@@ -1,16 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist.dart';
-import 'package:kanaru/src/library/ui/menus/menu_page_presenter.dart'
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart'
     show menuLoadLimit;
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/state/track_info_providers.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';

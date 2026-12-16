@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
-import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
-import 'package:kanaru/src/library/ui/browse/library_labels.dart';
-import 'package:kanaru/src/library/ui/playlists/list/playlist_card.dart';
-import 'package:kanaru/src/library/ui/playlists/list/playlist_tile.dart';
-import 'package:kanaru/src/library/ui/playlists/playlists_page.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/library/ui/browse/library_labels.dart';
+import 'package:hilody/src/library/ui/playlists/list/playlist_card.dart';
+import 'package:hilody/src/library/ui/playlists/list/playlist_tile.dart';
+import 'package:hilody/src/library/ui/playlists/playlists_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/ticker_cover.dart';

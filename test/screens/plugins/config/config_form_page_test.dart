@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart';
-import 'package:kanaru/src/plugins/state/alerts_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_page_provider.dart';
+import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
+import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
 
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/page_fixtures.dart';

@@ -89,12 +89,12 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
   }
 
   // Import / export / part rules apply to files inside the app's lib/src; a
-  // kanaru_ui may not import the app.
+  // hilody_ui may not import the app.
   final src = p.join(root, 'lib', 'src');
   final fileRel = p.isWithin(src, file.path)
       ? p.posix.joinAll(p.split(p.relative(file.path, from: src)))
       : null;
-  final inPackage = p.isWithin(p.join(root, 'packages', 'kanaru_ui'), file.path);
+  final inPackage = p.isWithin(p.join(root, 'packages', 'hilody_ui'), file.path);
   if (fileRel != null) {
     final loose = fileOutsideModule(fileRel);
     if (loose != null) {
@@ -140,7 +140,7 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
   if (!layoutApiAllowed(file.path)) {
     unit.accept(_LayoutScan((node, api) => report(
           node.offset,
-          '$api picks a layout by width; use it only in kanaru_ui or shell/.',
+          '$api picks a layout by width; use it only in hilody_ui or shell/.',
           'layout_api_outside_shell',
         )));
   }

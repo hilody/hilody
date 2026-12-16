@@ -28,7 +28,7 @@ final queueRepositoryProvider = Provider<QueueRepository>(
   (ref) => QueueRepository(ref.watch(appDatabaseProvider)),
 );
 
-/// The online module overrides it (lib/kanaru.dart); default: remote rows
+/// The online module overrides it (lib/hilody.dart); default: remote rows
 /// cannot play. App-lifetime: never autoDispose, watches nothing, never
 /// rebuilt; every reader uses `ref.read` (controller and engine keep the
 /// instance).

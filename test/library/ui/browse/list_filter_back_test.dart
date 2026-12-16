@@ -2,17 +2,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/history/history_days.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
-import 'package:kanaru/src/library/ui/detail/detail_songs.dart';
-import 'package:kanaru/src/library/ui/history/history_content.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/history/history_days.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/ui/detail/detail_songs.dart';
+import 'package:hilody/src/library/ui/history/history_content.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -110,7 +110,7 @@ class _App {
 /// The whole app with one album "Blue" of three songs, a played song (for
 /// History) and one playlist (for the Playlists list).
 Future<_App> _pump(WidgetTester tester, {required double width}) async {
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     tester,
     width: width,
     height: width > 1000 ? 800 : 844,

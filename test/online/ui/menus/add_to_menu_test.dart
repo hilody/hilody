@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
-import 'package:kanaru/src/online/state/detail/detail_state.dart';
-import 'package:kanaru/src/online/ui/menus/online_add_to_menu.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
+import 'package:hilody/src/online/state/detail/detail_state.dart';
+import 'package:hilody/src/online/ui/menus/online_add_to_menu.dart';
 import 'package:material_ui/material_ui.dart' show TextButton;
 
 import '../../../support/fake_playback_commands.dart';

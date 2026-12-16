@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/plugins/state/store_view_models.dart';
-import 'package:kanaru/src/screens/plugins/store/store_card_slice.dart';
-import 'package:kanaru/src/screens/plugins/store/store_row.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/plugins/store/store_card_slice.dart';
+import 'package:hilody/src/screens/plugins/store/store_row.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ListView, ThemeData;
 
 import '../../../support/icon_button_finders.dart';

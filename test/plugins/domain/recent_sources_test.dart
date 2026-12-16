@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/install/recent_sources.dart';
+import 'package:hilody/src/plugins/domain/install/recent_sources.dart';
 
 void main() {
   group('decodeRecentSources', () {

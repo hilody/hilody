@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
-import 'package:kanaru/src/online/ui/cloud/accounts/account_list_page.dart';
-import 'package:kanaru/src/online/ui/cloud/cloud_kinds.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/online/ui/cloud/accounts/account_list_page.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../screens/first_run/support/first_run_host.dart';

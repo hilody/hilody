@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/play_intent.dart';
-import 'package:kanaru/src/playback/domain/playback_loading.dart';
-import 'package:kanaru/src/playback/domain/playback_settings.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/domain/playback_loading.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
 
 import '../../support/async_settle.dart';
 import '../support/controller_harness.dart';

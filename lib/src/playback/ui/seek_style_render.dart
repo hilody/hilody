@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ColorScheme;
 
 import '../../plugins/domain/package/seekbar_spec.dart' as spec;
@@ -31,7 +31,7 @@ SeekPaintMode ownFillModeOf(spec.SeekbarSpec seekbar) =>
       },
     };
 
-/// A [SeekStyleDraw] turned into kanaru_ui looks and, for a plugin, a skin:
+/// A [SeekStyleDraw] turned into hilody_ui looks and, for a plugin, a skin:
 /// the colours (own / mine / page), the fill and the glow.
 ///
 /// Without own colours (a built-in style, "Màu của tôi", or a plugin whose

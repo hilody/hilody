@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/extension/domain/license.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/domain/license.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:logging/logging.dart';
 
 const _chat = ProFeature('test.chat');

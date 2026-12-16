@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../state/browse/browse_fixtures.dart' show homeTabs;
 import 'full_width_support.dart';
@@ -8,7 +8,7 @@ import 'online_source_root_support.dart';
 import 'results_page_support.dart';
 import 'see_all/more_page_support.dart' show openMore;
 
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 
 void main() {
   group('tab bar line stops at the gutters', () {

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_target.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/source_item.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 SourceItem _item(String id, {String install = 'plugin-a', String? account}) =>
     SourceItem(installId: install, account: account, itemId: id);

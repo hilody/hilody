@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/local_lyrics_pick.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/lyrics/domain/local_lyrics_pick.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 import '../../support/memory_settings_store.dart';
 

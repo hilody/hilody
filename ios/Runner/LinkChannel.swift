@@ -1,14 +1,14 @@
 import Flutter
 import UIKit
 
-/// Opens a web link in the default handler (channel `kanaru/links`, method
+/// Opens a web link in the default handler (channel `hilody/links`, method
 /// `open`, argument map with `url`, answer true/false).
 ///
 /// Same contract as `LinkChannel.kt`: only https links with a host and no user
 /// info are opened, Dart checks the same rule, every call is answered exactly
 /// once and the link is never logged.
 enum LinkChannel {
-  private static let channelName = "kanaru/links"
+  private static let channelName = "hilody/links"
 
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)

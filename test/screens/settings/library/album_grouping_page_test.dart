@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/album_grouping.dart';
-import 'package:kanaru/src/library/state/scan/album_grouping_settings.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';

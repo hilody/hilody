@@ -1,7 +1,7 @@
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/tools/item_caps.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env_write.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/tools/item_caps.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env_write.dart';
 
 TrackRow fakeTrack(int id, {String? title}) => TrackRow(
   id: id,

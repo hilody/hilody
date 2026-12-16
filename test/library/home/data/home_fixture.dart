@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' show Value, Variable;
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/track_snapshot_batch.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/online/data/tracks/card_track_row.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/track_snapshot_batch.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/online/data/tracks/card_track_row.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 
 import '../../../database/support/test_db.dart';
 

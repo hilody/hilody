@@ -1,7 +1,7 @@
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/domain/folder_exclusions.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/platform/domain/file_manager.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/domain/folder_exclusions.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/platform/domain/file_manager.dart';
 
 /// Records the exclusions asked of it; an undo is an include.
 class FakeFolderExclusions implements FolderExclusions {

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/state/config_form_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_page_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/state/config_form_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../data/store_test_support.dart';
 import '../domain/plugin_test_support.dart';

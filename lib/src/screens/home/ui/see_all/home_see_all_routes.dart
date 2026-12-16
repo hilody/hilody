@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'home_added_page.dart';
 import 'home_grid_page.dart';

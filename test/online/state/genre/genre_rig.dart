@@ -1,19 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart' show addTearDown;
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/online/domain/contract/genre_list.dart';
-import 'package:kanaru/src/online/domain/contract/script_call.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/genre/genre_key.dart';
-import 'package:kanaru/src/online/state/genre/genre_list_controller.dart';
-import 'package:kanaru/src/online/state/genre/genre_list_state.dart';
-import 'package:kanaru/src/online/state/paged/paged_page_controller.dart';
-import 'package:kanaru/src/online/state/paged/paged_page_state.dart';
-import 'package:kanaru/src/online/state/online_browse_providers.dart';
-import 'package:kanaru/src/online/state/paged/paged_key.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/online/domain/contract/genre_list.dart';
+import 'package:hilody/src/online/domain/contract/script_call.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/genre/genre_key.dart';
+import 'package:hilody/src/online/state/genre/genre_list_controller.dart';
+import 'package:hilody/src/online/state/genre/genre_list_state.dart';
+import 'package:hilody/src/online/state/paged/paged_page_controller.dart';
+import 'package:hilody/src/online/state/paged/paged_page_state.dart';
+import 'package:hilody/src/online/state/online_browse_providers.dart';
+import 'package:hilody/src/online/state/paged/paged_key.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../../support/memory_settings_store.dart';
 import '../../ui/online_ui_support.dart'

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show TargetPlatform;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// Gap between two blocks of the mobile dock, and the least gap between the
 /// last block and the bottom edge.

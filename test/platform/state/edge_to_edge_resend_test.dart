@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/state/edge_to_edge_provider.dart';
+import 'package:hilody/src/platform/state/edge_to_edge_provider.dart';
 
 const _root = SystemUiOverlayStyle(
   statusBarColor: Color(0x00000000),

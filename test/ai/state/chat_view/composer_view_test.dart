@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/ai/state/chat_providers.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_inputs.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_view.dart';
-import 'package:kanaru/src/ai/state/chat_view/prompt_apply.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/state/chat_view/prompt_apply.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
 
 ChatPluginInfo _plugin({bool tools = true}) => ChatPluginInfo(
   installId: 'p1',

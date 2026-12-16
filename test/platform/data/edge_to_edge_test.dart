@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/edge_to_edge.dart';
+import 'package:hilody/src/platform/data/edge_to_edge.dart';
 
 void main() {
   late List<SystemUiMode> modes;

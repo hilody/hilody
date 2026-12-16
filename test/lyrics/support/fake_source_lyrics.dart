@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/domain/run/source_lyrics_port.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/source_lyrics_port.dart';
 
 import 'fake_plugin_runner.dart' show lyricsAnswer;
 

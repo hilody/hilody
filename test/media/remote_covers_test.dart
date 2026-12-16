@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 
 void main() {
   test('a remote track maps to a track cover ref with its link', () {

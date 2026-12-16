@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 
 void main() {
   test('audio extensions match in any case', () {

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/tags/extra_tags.dart';
-import 'package:kanaru/src/online/data/tracks/card_refs.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/online/data/tracks/card_refs.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 
 RefEntry e(String id, [String? name]) => RefEntry(id: id, name: name ?? 'N$id');
 

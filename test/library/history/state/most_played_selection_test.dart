@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_change.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
-import 'package:kanaru/src/library/domain/history/history_ranges.dart';
-import 'package:kanaru/src/library/state/history/history_providers.dart';
-import 'package:kanaru/src/library/state/history/most_played_selection.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/domain/history/history_change.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/library/domain/history/history_ranges.dart';
+import 'package:hilody/src/library/state/history/history_providers.dart';
+import 'package:hilody/src/library/state/history/most_played_selection.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
 
 import 'fake_history_store.dart';
 

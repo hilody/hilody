@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'playlist_page_support.dart';

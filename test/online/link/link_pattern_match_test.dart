@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/link/link_pattern_match.dart';
+import 'package:hilody/src/online/data/link/link_pattern_match.dart';
 import 'package:logging/logging.dart';
 
 const _link = 'https://music.example.com/watch?v=secret-id';

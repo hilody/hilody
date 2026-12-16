@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 
 import '../../../plugins/net/net_test_support.dart';
 import 'proxy_cert.dart';

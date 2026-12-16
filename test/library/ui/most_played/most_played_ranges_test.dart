@@ -1,18 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/most_played/most_played_period_row.dart';
-import 'package:kanaru/src/library/ui/most_played/most_played_ranges.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_period_row.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_ranges.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
 
 import '../../history/state/fake_history_store.dart';
 import '../history/history_page_harness.dart';
 
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/domain/history/history_ranges.dart';
-import 'package:kanaru/src/library/state/history/most_played_selection.dart';
-import 'package:kanaru/src/library/ui/most_played/most_played_page.dart';
-import 'package:kanaru/src/library/ui/most_played/range_dialog/history_calendar_style.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/history/history_ranges.dart';
+import 'package:hilody/src/library/state/history/most_played_selection.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_page.dart';
+import 'package:hilody/src/library/ui/most_played/range_dialog/history_calendar_style.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
@@ -99,7 +99,7 @@ void main() {
       UncontrolledProviderScope(
         container: h.container,
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('vi'),
           localizationsDelegates: [
             AppLocalizations.delegate,

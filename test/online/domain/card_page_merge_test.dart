@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/paging/card_page_merge.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/paging/card_page_merge.dart';
 
 OnlineCard c(String id, [OnlineCardKind kind = OnlineCardKind.track]) =>
     OnlineCard(kind: kind, id: id, title: id);

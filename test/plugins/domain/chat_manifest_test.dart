@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/package_problem.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 import 'chat_test_support.dart';
 

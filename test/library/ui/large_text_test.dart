@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/browse/library_empty_state.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/library/ui/browse/library_empty_state.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 import '../browse/support/library_fixture.dart';
 import 'support/detail_fixture.dart';

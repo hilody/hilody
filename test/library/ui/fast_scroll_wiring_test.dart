@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/ui/browse/fast_scroll_wiring.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/ui/browse/fast_scroll_wiring.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 void main() {
   final names = ['1999', 'Adele', 'Đà Lạt', 'Dua Lipa', 'Muse'];

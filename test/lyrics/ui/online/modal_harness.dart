@@ -2,20 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/data/online/online_lyrics_commands.dart';
-import 'package:kanaru/src/lyrics/data/online/store_result.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_choice_commands.dart';
-import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_for_track_modal.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_settings_link.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/data/online/online_lyrics_commands.dart';
+import 'package:hilody/src/lyrics/data/online/store_result.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
+import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
@@ -163,7 +163,7 @@ Future<OpenedModal> openModal(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, app) => MediaQuery(

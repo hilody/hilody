@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_choice_commands.dart';
-import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/online/open_online_targets.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
+import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/online/open_online_targets.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
@@ -66,7 +66,7 @@ Future<void> _open(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,

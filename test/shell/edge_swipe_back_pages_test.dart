@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/ai/ui/chat_return.dart' show routerTopPath;
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/ai/ui/chat_return.dart' show routerTopPath;
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -49,7 +49,7 @@ Future<(ProviderContainer, GoRouter)> _open(
   double height = 800,
   NowPlaying nowPlaying = NowPlaying.none,
 }) async {
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     tester,
     width: width,
     height: height,

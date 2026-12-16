@@ -1,21 +1,21 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart'
     show SearchResults;
-import 'package:kanaru/src/online/ui/search/one_kind_slivers.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_lines.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_open.dart' show PlayCard;
-import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_favorite_button.dart';
-import 'package:kanaru/src/online/ui/rows/shelf_cards.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/ui/search/one_kind_slivers.dart';
+import 'package:hilody/src/online/ui/rows/online_card_lines.dart';
+import 'package:hilody/src/online/ui/rows/online_card_open.dart' show PlayCard;
+import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/online/ui/rows/online_favorite_button.dart';
+import 'package:hilody/src/online/ui/rows/shelf_cards.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../menus/menu_support.dart';

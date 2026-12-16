@@ -2,11 +2,11 @@ import 'package:drift/drift.dart' show TableUpdate;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/state/queue_row_infos.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/state/queue_row_infos.dart';
 
 void main() {
   late AppDatabase db;

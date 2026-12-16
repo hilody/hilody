@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
-import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
-import 'package:kanaru/src/shell/ui/mobile_dock.dart';
-import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
+import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
+import 'package:hilody/src/shell/ui/mobile_dock.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/ui/sleep_timer/sleep_timer_modal_host.dart'
@@ -19,7 +19,7 @@ import '../support/icon_button_finders.dart';
 import '../support/bottom_bar_finders.dart';
 
 /// A tab with a child item, to check that sub-items navigate by path.
-class _Kid implements KanaruExtension {
+class _Kid implements HilodyExtension {
   const _Kid();
   @override
   String get id => 'kid';
@@ -52,7 +52,7 @@ class _Kid implements KanaruExtension {
 }
 
 Future<_Handle> _pump(WidgetTester tester) async {
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     tester,
     extensions: [const NavFixture(), const _Kid()],
     width: 400,
@@ -303,7 +303,7 @@ void main() {
 
   group('one scrolling list', () {
     Future<_Handle> pumpShort(WidgetTester tester) async {
-      final c = await pumpKanaruApp(
+      final c = await pumpHilodyApp(
         tester,
         extensions: [const NavFixture(), const _Kid()],
         width: 400,

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/queue_repository.dart';
-import 'package:kanaru/src/playback/domain/replaced_queue.dart';
-import 'package:kanaru/src/playback/domain/play_intent.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/session_restore.dart';
+import 'package:hilody/src/playback/data/queue_repository.dart';
+import 'package:hilody/src/playback/domain/replaced_queue.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/session_restore.dart';
 
 import '../support/controller_harness.dart';
 

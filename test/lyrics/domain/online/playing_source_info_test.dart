@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_rows.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
-import 'package:kanaru/src/lyrics/domain/online/playing_run.dart';
-import 'package:kanaru/src/lyrics/domain/online/playing_source_info.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
+import 'package:hilody/src/lyrics/domain/online/online_text.dart';
+import 'package:hilody/src/lyrics/domain/online/playing_run.dart';
+import 'package:hilody/src/lyrics/domain/online/playing_source_info.dart';
+import 'package:hilody/src/lyrics/domain/online/source_item.dart';
 
 final _now = DateTime.utc(2026, 11, 23, 12);
 const _item = SourceItem(installId: 'own', account: null, itemId: 'i1');

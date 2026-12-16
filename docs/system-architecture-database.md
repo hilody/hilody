@@ -216,14 +216,14 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 
 ### Pro contract
 
-- Stable for `kanaru-pro`: the key columns of `tracks`, `sources`, `playlists`, `playlist_entries` and `play_log`. They are never renamed or dropped.
+- Stable for `hilody-pro`: the key columns of `tracks`, `sources`, `playlists`, `playlist_entries` and `play_log`. They are never renamed or dropped.
 - `tracks.status` values are `present`, `missing`, `hidden`, `remote`. A new value is an API change.
 - Pro views of online tracks expect `remote`. Library-style views use the visibility helper (`lib = 1`: present files and online songs in the Library).
 - Albums are derived, with no table. History is `play_log`.
-- Pro tables live in `kanaru-pro` (per-track translation config, smart playlists). They are versioned in `extension_schema`, and any foreign key into `tracks` is `RESTRICT`.
+- Pro tables live in `hilody-pro` (per-track translation config, smart playlists). They are versioned in `extension_schema`, and any foreign key into `tracks` is `RESTRICT`.
 - Extensions never add indexes or triggers to public tables.
 - `play_stats_ctl` is private to `database/` and is not exported.
-- `kanaru-pro` runs the same foreign-key check against `trackOwnedChildTables` in its CI.
+- `hilody-pro` runs the same foreign-key check against `trackOwnedChildTables` in its CI.
 
 ### TrackRef mapping
 
@@ -232,7 +232,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 ### Schema version
 
 - `schemaVersion` stays 1 until the first release. Developer databases from before this schema are deleted. A pre-release guard (`schema_guard.dart`, runs in every build until the first release) compares every table, index and trigger of a fresh in-memory `AppDatabase` with the file, ignoring in-memory databases, FTS5 shadow tables and objects only the file has (extension tables share the file). On a difference it fails with a message to delete `hilody.db`, `hilody.db-wal` and `hilody.db-shm` together that names the differing objects.
-- iOS: the user cannot delete that file without deleting their music, so `recoverOldDatabase` (`lib/kanaru_ios_start.dart`) moves it into `<data>/old-<time>/` and a new database opens. The folders whose files only the database refers to (`databaseCompanions`: custom covers, plugins, plugin logs) move along, because the clean-ups would delete them as unreferenced. A new folder of that kind belongs in the list. Nothing removes the `old-*` folders.
+- iOS: the user cannot delete that file without deleting their music, so `recoverOldDatabase` (`lib/hilody_ios_start.dart`) moves it into `<data>/old-<time>/` and a new database opens. The folders whose files only the database refers to (`databaseCompanions`: custom covers, plugins, plugin logs) move along, because the clean-ups would delete them as unreferenced. A new folder of that kind belongs in the list. Nothing removes the `old-*` folders.
 
 ## Foreign key list
 
@@ -534,7 +534,7 @@ Primary key `(kind, item_key)`; index `custom_covers_cover_key` on `(cover_key)`
 - **Key stability.** `item_key` for albums and artists is `AlbumKey.encode()` / `ArtistKey.encode()`, a base64url of `groupKey` output. A change to `groupKey` (normalisation) must migrate `custom_covers.item_key` (and `saved_items`), or the covers are orphaned. `CustomCoverStore` accepts only keys that `AlbumKey.decode` / `ArtistKey.decode` return.
 - **Albums and artists.** A row for an album or artist that no longer exists in the library is harmless and kept: the album may come back with a rescan, and the user's choice returns with it. Only the explicit "back to automatic" removes it.
 - **Files.** The Rust import (`importCoverFile`, see [library-scan](./system-architecture-library-scan.md#custom-cover-import)) makes the cover like a song cover under `outDir = <dataDir>/custom_covers`: `covers/thumb/<key>.jpg` (256 px) and `covers/full/<key>.jpg` (1024 px), `<key>` = `ab/<32 hex>`. JPEG, PNG and WebP only (content sniffed); size and pixel limits are the native ones (no Dart size cap); regular local files only, `content://` URIs must be copied to a temp `File` first. Never in the cache dir (the OS may clear it) and never as a path to the source. Importing the same image again rewrites both files (repair). On Android `data/custom_covers/` is excluded from cloud backup (`backup_rules.xml`, `data_extraction_rules.xml` `cloud-backup`): images could pass the 25 MB Auto Backup quota and make the whole backup, database included, be skipped; device transfer keeps them. A restored database keeps the rows; their files are missing, `customCoverFileProvider` returns null and the automatic cover shows. Several rows may share a key (same image chosen twice). Files go when their last row goes.
-- **One serial step.** `CustomCoverStore` runs the Rust import, the `cover_colors` write and the row write as one operation of its serial queue; `removeCover` and `collectUnreferencedFiles()` use the same queue, so inside one process the GC never runs between an import and its row. Nothing locks the data folder to one app instance, so a second process could be between the two: `collectUnreferencedFiles()` therefore keeps files younger than one hour. It walks `covers/{thumb,full}/<shard>/` and deletes `<key>.jpg` files no row references and `.kanaru-tmp-*` files of the native writer, both only when older than one hour; other files are left alone. `removeCover` and a replaced key delete their files at once when no row uses them. The Rust import is limited to 60 s (`FileSystemException`): the native thread stays busy until a stalled read returns, and files of a late success are removed after it (or by the GC). The scan controller waits at most 30 s for the GC call, so a stuck custom cover queue never holds the scan loop. The library schedules the GC with the track GC (on startup, debounced; not at every change). `fileFor` returns null for a missing or empty file.
+- **One serial step.** `CustomCoverStore` runs the Rust import, the `cover_colors` write and the row write as one operation of its serial queue; `removeCover` and `collectUnreferencedFiles()` use the same queue, so inside one process the GC never runs between an import and its row. Nothing locks the data folder to one app instance, so a second process could be between the two: `collectUnreferencedFiles()` therefore keeps files younger than one hour. It walks `covers/{thumb,full}/<shard>/` and deletes `<key>.jpg` files no row references and `.hilody-tmp-*` files of the native writer, both only when older than one hour; other files are left alone. `removeCover` and a replaced key delete their files at once when no row uses them. The Rust import is limited to 60 s (`FileSystemException`): the native thread stays busy until a stalled read returns, and files of a late success are removed after it (or by the GC). The scan controller waits at most 30 s for the GC call, so a stuck custom cover queue never holds the scan loop. The library schedules the GC with the track GC (on startup, debounced; not at every change). `fileFor` returns null for a missing or empty file.
 - **Import failures.** A permanent native failure (`corrupt`, `unsupported`, `tooLarge`, `notFound`) is a `FormatException`; a native `panic` is also a `FormatException`; a transient one (`io`, failing to write under the data folder), `permissionDenied` and the 60 s import timeout are a `FileSystemException`. Anything else thrown means the native library is unavailable. The previous cover stays on every failure.
 - **Colours.** The import returns the seed and palette (none for a near-gray image); the store writes them into `cover_colors` under the cover key, so an album page tints from a custom cover like from a song cover: `customCoverKeyProvider(item)` gives the key, `coverColorsProvider(key)` the colours. `cover_colors` is a cache: a dropped row is rebuilt for song covers by the scanner but not for a custom key, which then shows no tint until the cover is picked again (follow-up).
 - **Display precedence.** Custom cover, else the current source (album: embedded cover of its tracks; artist: what the app uses today; playlist: automatic 2x2 / first cover), else the placeholder. The provider `customCoverFileProvider((kind: CustomCoverKind.album, itemKey: ...))` returns the `full` file or null; `customCoverThumbProvider` the `thumb` for lists and grids. Show it through `KCover` (it decodes at display size), not a plain `FileImage`. `CustomCoverKind` is an enum in `library/domain/`; the database keeps its string set `CustomCoverKinds`, and a test keeps the two equal.
@@ -849,7 +849,7 @@ Both stores write with `INSERT ... SELECT ... FROM tracks WHERE id = ?`: a write
 
 ### lyrics: Spec only, added by lyrics before first release
 
-Per-song translation note and per-song translation service stay Pro (spec in `kanaru-pro`); the per-track target language is public, see `track_translation_prefs`.
+Per-song translation note and per-song translation service stay Pro (spec in `hilody-pro`); the per-track target language is public, see `track_translation_prefs`.
 
 **lyrics_search** (derived). FTS5 table, contentless (`contentless_delete = 1`), with stale triggers. Invariant: `tracks.lyrics_version = 0` means the track has no tokens in `lyrics_search`. The stale triggers set `lyrics_version` back to 0 when the audio `revision`, the sidecar `lrc_revision` or the pin changes. This depends on the scanner's `lyrics_version` column (see `tracks`).
 
@@ -897,9 +897,9 @@ Owner: lyrics. Sync: cache (safe to drop at any time). One row per song key and 
 
 Decision: the key is not `tracks.song_key`. `song_key` has no album and no duration, so a live take with the same title and artist would reuse the studio lyrics; the cache key has both. A found row never expires; a `not_found` row is trusted for 14 days (`notFoundTtl`), and a song counts as not found only when every enabled plugin has a fresh `not_found` row. A failed lookup is never cached. `OnlineCacheStore` also deletes by plugin ("Xoá lời đã lưu") and counts rows and UTF-8 bytes per plugin for the plugin page.
 
-### Pro: Spec only, added by kanaru-pro before first release
+### Pro: Spec only, added by hilody-pro before first release
 
-Per-song translation note and service, and smart playlists. Their spec lives in `kanaru-pro`. They are versioned in `extension_schema`, and any foreign key into `tracks` is `RESTRICT`. See [Pro contract](#pro-contract).
+Per-song translation note and service, and smart playlists. Their spec lives in `hilody-pro`. They are versioned in `extension_schema`, and any foreign key into `tracks` is `RESTRICT`. See [Pro contract](#pro-contract).
 
 ## Helpers
 

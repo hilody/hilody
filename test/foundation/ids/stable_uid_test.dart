@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/ids/stable_uid.dart';
+import 'package:hilody/src/foundation/ids/stable_uid.dart';
 
 void main() {
   test('stableUid matches fixed vectors', () {

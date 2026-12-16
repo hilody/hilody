@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KEscClaim;
+import 'package:hilody_ui/hilody_ui.dart' show KEscClaim;
 import 'package:material_ui/material_ui.dart';
 
 import '../state/nav_history.dart';

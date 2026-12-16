@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/data/file_manager_linux.dart';
-import 'package:kanaru/src/platform/domain/file_manager.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/data/file_manager_linux.dart';
+import 'package:hilody/src/platform/domain/file_manager.dart';
 
 class _FakeBus implements FileManagerBus {
   _FakeBus(this.log, {this.failure});

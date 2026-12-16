@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_layout.dart';
+import 'package:hilody/src/online/data/proxy/proxy_paths.dart';
 
 import 'online_hls_harness.dart';
 

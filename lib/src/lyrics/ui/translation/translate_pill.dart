@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -45,7 +45,7 @@ class TranslatePill extends ConsumerWidget {
       label: label,
       onTap: enabled ? () => unawaited(opener(context, id)) : null,
       child: ExcludeSemantics(
-        // KPressable (kanaru_ui) gives the press, hover and focus looks.
+        // KPressable (hilody_ui) gives the press, hover and focus looks.
         child: DecoratedBox(
           decoration: ShapeDecoration(
             color: fill,

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:kanaru/src/foundation/ids/stable_uid.dart';
-import 'package:kanaru/src/foundation/text/text_fold.dart';
+import 'package:hilody/src/foundation/ids/stable_uid.dart';
+import 'package:hilody/src/foundation/text/text_fold.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 /// Bump when any function below changes; the scanner rewrites keys of rows

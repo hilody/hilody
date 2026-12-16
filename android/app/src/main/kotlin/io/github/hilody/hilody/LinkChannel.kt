@@ -7,7 +7,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Opens a web link in the default handler (channel `kanaru/links`, method
+ * Opens a web link in the default handler (channel `hilody/links`, method
  * `open`, argument `url`, answer true/false).
  *
  * Registered with the application context: the engine can outlive the
@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel
  * logs nothing (the link is not ours to write down).
  */
 object LinkChannel {
-    private const val CHANNEL = "kanaru/links"
+    private const val CHANNEL = "hilody/links"
 
     fun register(engine: FlutterEngine, context: Context) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->

@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/online/data/cache/cover_names.dart';
-import 'package:kanaru/src/online/data/cache/disk_lru.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/online/data/cache/cover_names.dart';
+import 'package:hilody/src/online/data/cache/disk_lru.dart';
 
 import 'held_file_ops.dart';
 

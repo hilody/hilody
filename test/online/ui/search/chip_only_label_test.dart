@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/search/chip_only_label.dart';
+import 'package:hilody/src/online/ui/search/chip_only_label.dart';
 
 void main() {
   test('a word with only its first letter capital is lower-cased', () {

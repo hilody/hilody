@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/conversation/track_ref_snapshot.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_rows.dart';
-import 'package:kanaru/src/ai/state/chat_view/message_view.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:hilody/src/ai/domain/tools/tool_rows.dart';
+import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 
 AiMessage _user(int id, List<AiPart> parts) => AiMessage(
   id: id,

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/read_notes.dart';
+import 'package:hilody/src/online/domain/contract/read_notes.dart';
 
 void main() {
   test('keeps 20 texts and counts the rest', () {

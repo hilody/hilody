@@ -6,23 +6,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show UncontrolledProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/domain/seek_paint.dart';
-import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
-import 'package:kanaru/src/playback/domain/waveform.dart';
-import 'package:kanaru/src/playback/state/playback_position_provider.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/playback_scrub_provider.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
-import 'package:kanaru/src/playback/state/waveform_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/ui/playback_time_label.dart';
-import 'package:kanaru/src/playback/ui/playback_waveform_seek_bar.dart';
-import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_paint.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/waveform.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_scrub_provider.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/waveform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/ui/playback_time_label.dart';
+import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
+import 'package:hilody/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
@@ -81,7 +81,7 @@ Future<UiHost> _pump(WidgetTester tester, double width, {Override? waveform}) =>
     );
 
 /// What the slot hands to the bar; how the bar draws it is tested in
-/// kanaru_ui.
+/// hilody_ui.
 const _followKey = ValueKey('follows the scrub');
 const _plainKey = ValueKey('ignores the scrub');
 const _totalKey = ValueKey('total');

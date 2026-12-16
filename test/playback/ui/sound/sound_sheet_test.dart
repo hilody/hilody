@@ -4,11 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/platform/state/system_audio_provider.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_replay_gain_row.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_sheet.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/state/system_audio_provider.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/ui/sound/sound_replay_gain_row.dart';
+import 'package:hilody/src/playback/ui/sound/sound_sheet.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/ui_host.dart';

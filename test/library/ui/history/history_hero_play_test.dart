@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
-import 'package:kanaru/src/library/ui/history/history_hero.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/library/ui/history/history_hero.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../history/state/fake_history_store.dart';
 import '../menus/menu_pump.dart';

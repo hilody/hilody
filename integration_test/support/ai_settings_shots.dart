@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The two shell sizes of the AI settings screenshot tests.
@@ -43,7 +43,7 @@ Future<void> aiSettingsShot(
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       final dir = Directory(
         Platform.environment['HILODY_IT_SHOTS'] ??
-            '/tmp/kanaru-it/shots-ai-settings',
+            '/tmp/hilody-it/shots-ai-settings',
       )..createSync(recursive: true);
       File('${dir.path}/$name-$shell.png')
           .writeAsBytesSync(bytes.buffer.asUint8List());

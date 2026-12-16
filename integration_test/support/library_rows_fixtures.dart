@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart' show Variable;
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/database/tables/library_track_tables.dart'
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables/library_track_tables.dart'
     show TrackStatus;
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import 'library_rows_rig.dart';
 

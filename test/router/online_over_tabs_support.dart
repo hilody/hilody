@@ -5,33 +5,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_detail.dart';
-import 'package:kanaru/src/online/online_extension.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/online_browse_providers.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/source/online_sources_provider.dart';
-import 'package:kanaru/src/library/ui/playlists/playlist_page.dart';
-import 'package:kanaru/src/online/ui/detail/online_album_page.dart';
-import 'package:kanaru/src/online/ui/detail/online_artist_page.dart';
-import 'package:kanaru/src/online/ui/detail/online_detail_routes.dart';
-import 'package:kanaru/src/online/ui/genre/online_genre_routes.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_source_gate.dart';
-import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
-import 'package:kanaru/src/online/ui/see_all/online_see_all_routes.dart';
-import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart'
+import 'package:hilody/hilody.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/online_extension.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/online_browse_providers.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/source/online_sources_provider.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_page.dart';
+import 'package:hilody/src/online/ui/detail/online_album_page.dart';
+import 'package:hilody/src/online/ui/detail/online_artist_page.dart';
+import 'package:hilody/src/online/ui/detail/online_detail_routes.dart';
+import 'package:hilody/src/online/ui/genre/online_genre_routes.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/search/online_source_gate.dart';
+import 'package:hilody/src/online/ui/search/online_search_routes.dart';
+import 'package:hilody/src/online/ui/see_all/online_see_all_routes.dart';
+import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../online/state/detail/detail_support.dart'
@@ -80,7 +80,7 @@ class _InstantBrowse extends FakeDetailBrowse {
 }
 
 /// The Trực tuyến tab with its real pages below `/online` and a plain root.
-class _OnlineTab implements KanaruExtension {
+class _OnlineTab implements HilodyExtension {
   const _OnlineTab({required this.gatedRoot});
 
   /// The root page is behind the source gate, like the source's own root.
@@ -273,7 +273,7 @@ Future<OverTabsRig> pumpOverTabs(
   );
   final feed = StreamController<List<PluginRow>>.broadcast();
   addTearDown(feed.close);
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     width: width ?? (wide ? 1400 : 400),
     height: height ?? (wide ? 900 : 800),

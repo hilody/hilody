@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/shell/state/nav_history.dart';
+import 'package:hilody/src/shell/state/nav_history.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A page that closes by itself leaves an entry that is not a new visit, also

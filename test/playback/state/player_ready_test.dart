@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/player_controller.dart';
-import 'package:kanaru/src/playback/state/player_ready.dart';
+import 'package:hilody/src/playback/state/player_controller.dart';
+import 'package:hilody/src/playback/state/player_ready.dart';
 
 /// Only [settled] is used by the notifier.
 class _Player implements PlayerController {

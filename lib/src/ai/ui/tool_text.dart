@@ -4,7 +4,7 @@ import '../../../l10n/gen/app_localizations.dart';
 
 import 'tool_result_rows.dart' show isSongListTool, itemsOfToolResult;
 
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter/widgets.dart' show IconData;
 
 /// What the user reads for the tool [name] on a tool card: the built-in tools

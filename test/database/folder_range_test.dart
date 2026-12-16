@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 bool _inside(String folder, String locator) {
   final r = folderLocatorRange(folder);

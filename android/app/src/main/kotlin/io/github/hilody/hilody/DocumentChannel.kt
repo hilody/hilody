@@ -20,14 +20,14 @@ import java.util.concurrent.Executors
 
 /**
  * Single-document access through the Storage Access Framework (channel
- * `kanaru/documents`): open and create dialogs, bounded read, write, discard.
+ * `hilody/documents`): open and create dialogs, bounded read, write, discard.
  *
  * This is a process-level object: the engine is cached and outlives any one
  * activity, so the pending dialog request lives here, not in an activity. The
  * activity is held weakly and replaced on every attach.
  */
 object DocumentChannel {
-    private const val CHANNEL = "kanaru/documents"
+    private const val CHANNEL = "hilody/documents"
     // Each dialog gets its own request code from this range, so the result of
     // an old picker can never answer a newer request.
     private const val REQUEST_BASE = 0x7000
@@ -36,7 +36,7 @@ object DocumentChannel {
     private const val ORPHAN_CHECK_MS = 2000L
 
     private val executor = Executors.newFixedThreadPool(2) { r ->
-        Thread(r, "kanaru-documents").apply { isDaemon = true }
+        Thread(r, "hilody-documents").apply { isDaemon = true }
     }
     private val main = Handler(Looper.getMainLooper())
 

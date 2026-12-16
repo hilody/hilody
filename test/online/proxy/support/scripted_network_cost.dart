@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
 
 /// A network source the test drives by hand. [emit] delivers one change.
 /// With [sync] the change reaches the listener inside the call, so a test can

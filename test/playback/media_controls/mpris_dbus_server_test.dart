@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_bus_name.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_media_controls.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_properties.dart';
-import 'package:kanaru/src/platform/domain/media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_bus_name.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_properties.dart';
+import 'package:hilody/src/platform/domain/media_controls.dart';
 
 import '../../support/async_settle.dart';
 
@@ -36,7 +36,7 @@ void main() {
 
   setUpAll(() async {
     try {
-      dir = await Directory.systemTemp.createTemp('kanaru-dbus');
+      dir = await Directory.systemTemp.createTemp('hilody-dbus');
       server = DBusServer();
       address = await server!.listenAddress(
         DBusAddress.unix(path: '${dir.path}/bus'),

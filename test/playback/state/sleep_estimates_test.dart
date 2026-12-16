@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/queue_logic.dart';
-import 'package:kanaru/src/playback/domain/playback_settings.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/sleep_estimates.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/sleep_estimates.dart';
 import 'package:logging/logging.dart';
 
 import '../support/sleep_timer_harness.dart';

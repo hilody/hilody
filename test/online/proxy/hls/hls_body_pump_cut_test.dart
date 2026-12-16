@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_body_pump.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_segment_store.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_layout.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_body_pump.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_segment_store.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';

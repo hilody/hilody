@@ -6,18 +6,18 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show Offset, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
-import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/ui/collections/album_tile.dart';
-import 'package:kanaru/src/library/ui/songs/song_grid_card.dart';
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
+import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/library/ui/songs/song_grid_card.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Navigator;
 
 import 'support/harness.dart';
@@ -25,7 +25,7 @@ import 'support/harness.dart';
 /// The Songs grid and the Albums grid on the real app: rows → grid switch,
 /// a tap plays, a long press selects, the album cards. Screenshots are for
 /// comparing with `mockups/` (04a) by eye and never fail the test: on Linux
-/// the app's own root layer to `/tmp/kanaru-it/shots/`, on Android the line
+/// the app's own root layer to `/tmp/hilody-it/shots/`, on Android the line
 /// `HILODY_SHOT <name>` and a pause, for the runner to `adb screencap`.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +37,7 @@ void main() {
       tester.view.physicalSize = const Size(1400, 900);
       addTearDown(tester.view.reset);
     }
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final router = container.read(routerProvider);
 
@@ -61,7 +61,7 @@ void main() {
           final bytes = (await image.toByteData(
             format: ui.ImageByteFormat.png,
           ))!;
-          final dir = Directory('/tmp/kanaru-it/shots')
+          final dir = Directory('/tmp/hilody-it/shots')
             ..createSync(recursive: true);
           File('${dir.path}/linux-grids-$full.png')
               .writeAsBytesSync(bytes.buffer.asUint8List());

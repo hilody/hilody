@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/output/chat_outcome.dart';
-import 'package:kanaru/src/ai/state/stored_error_card.dart';
+import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
+import 'package:hilody/src/ai/state/stored_error_card.dart';
 
 StoredErrorCard _card(String code, [String kind = 'server', int? retry]) =>
     cardOfStoredError(code: code, kind: kind, retryAfterSec: retry);

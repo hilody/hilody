@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/online/ui/online_root/online_source_root.dart';
-import 'package:kanaru/src/online/ui/sheet/sources_sheet_empty.dart';
-import 'package:kanaru/src/online/ui/states/online_plugin_links.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/online/ui/online_root/online_source_root.dart';
+import 'package:hilody/src/online/ui/sheet/sources_sheet_empty.dart';
+import 'package:hilody/src/online/ui/states/online_plugin_links.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../screens/plugins/support/page_fixtures.dart';
 import 'online_ui_support.dart';

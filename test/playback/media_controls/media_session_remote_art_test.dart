@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/playback/state/media_session_remote_art.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/playback/state/media_session_remote_art.dart';
 
 import '../../support/async_settle.dart';
 import '../../support/fake_remote_covers.dart';

@@ -1,18 +1,18 @@
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/lyrics/data/local_lyrics_reader.dart';
-import 'package:kanaru/src/lyrics/domain/embedded_lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/local_lyrics_pick.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_summary.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_choice_commands.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_reader.dart';
+import 'package:hilody/src/lyrics/domain/embedded_lyrics.dart';
+import 'package:hilody/src/lyrics/domain/local_lyrics_pick.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_summary.dart';
+import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
 
 import '../support/lyrics_harness.dart';
 

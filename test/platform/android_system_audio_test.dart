@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/platform/data/system_audio/android_system_audio.dart';
-import 'package:kanaru/src/platform/data/system_audio/no_system_audio.dart';
-import 'package:kanaru/src/platform/domain/system_audio.dart';
-import 'package:kanaru/src/platform/state/system_audio_provider.dart';
+import 'package:hilody/src/platform/data/system_audio/android_system_audio.dart';
+import 'package:hilody/src/platform/data/system_audio/no_system_audio.dart';
+import 'package:hilody/src/platform/domain/system_audio.dart';
+import 'package:hilody/src/platform/state/system_audio_provider.dart';
 
 Map<String, Object?> message({
   int index = 7,
@@ -26,8 +26,8 @@ Map<String, Object?> message({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const method = MethodChannel('kanaru/system_audio');
-  const events = EventChannel('kanaru/system_audio/events');
+  const method = MethodChannel('hilody/system_audio');
+  const events = EventChannel('hilody/system_audio/events');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 

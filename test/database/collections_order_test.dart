@@ -2,8 +2,8 @@ import 'dart:math';
 import 'package:drift/drift.dart' show Variable;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/foundation/ordering/fractional_keys.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/foundation/ordering/fractional_keys.dart';
 
 import 'support/test_db.dart';
 

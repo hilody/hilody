@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../support/manual_open_clock.dart';
 import '../../support/async_settle.dart';

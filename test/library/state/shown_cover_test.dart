@@ -5,12 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/state/shown_cover_provider.dart';
-import 'package:kanaru/src/library/ui/browse/item_covers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/state/browse/custom_cover_index_providers.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/shown_cover_provider.dart';
+import 'package:hilody/src/library/ui/browse/item_covers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _item = (kind: CustomCoverKind.album, itemKey: 'album-1');

@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/input/system_prompt.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/input/system_prompt.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
 
 void main() {
   test('prompt states the rules and the user instructions come last', () {

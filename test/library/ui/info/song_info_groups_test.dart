@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/domain/info/release_date.dart';
-import 'package:kanaru/src/library/domain/info/song_details.dart';
-import 'package:kanaru/src/library/ui/info/song_info_formats.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/info/song_info_groups.dart';
-import 'package:kanaru/src/library/ui/info/song_info_notice.dart';
-import 'package:kanaru/src/library/ui/info/song_info_spec.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/info/release_date.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/ui/info/song_info_formats.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/info/song_info_groups.dart';
+import 'package:hilody/src/library/ui/info/song_info_notice.dart';
+import 'package:hilody/src/library/ui/info/song_info_spec.dart';
 
 import 'song_info_fixtures.dart';
 

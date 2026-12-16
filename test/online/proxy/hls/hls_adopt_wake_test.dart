@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_adopt.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/network_wake.dart';
-import 'package:kanaru/src/online/data/proxy/plugin_playthrough.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/online/domain/contract/stream_answer.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_adopt.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_open.dart';
+import 'package:hilody/src/playback/data/stream_proxy/network_wake.dart';
+import 'package:hilody/src/online/data/proxy/plugin_playthrough.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/online/domain/contract/stream_answer.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../../../playback/support/manual_open_clock.dart';
 import '../../../support/async_settle.dart';

@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_services_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_failure.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_status.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_credit_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_view.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_credit_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'translate_modal_host.dart';
 

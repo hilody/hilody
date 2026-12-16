@@ -1,14 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart';
-import 'package:kanaru/src/plugins/data/logs/plugin_run_log.dart';
-import 'package:kanaru/src/plugins/domain/logs/run_log_event.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_files.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
+import 'package:hilody/src/plugins/data/logs/plugin_run_log.dart';
+import 'package:hilody/src/plugins/domain/logs/run_log_event.dart';
+import 'package:hilody/src/plugins/data/store/plugin_files.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
 import 'services_test_support.dart';

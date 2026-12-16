@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/root_rules.dart';
+import 'package:hilody/src/library/domain/scan/root_rules.dart';
 
 void main() {
   test('/ and empty are too broad', () {

@@ -4,23 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/data/conversation_rows.dart' show AiChatStats;
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
-import 'package:kanaru/src/ai/domain/settings/prompt_template.dart';
-import 'package:kanaru/src/ai/state/ai_chat_stats_provider.dart';
-import 'package:kanaru/src/ai/state/chat_providers.dart';
-import 'package:kanaru/src/ai/state/chat_session.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/plugins/state/store_view_models.dart';
-import 'package:kanaru/src/screens/plugins/remove/remove_flow.dart';
-import 'package:kanaru/src/screens/plugins/store/store_row.dart';
-import 'package:kanaru/src/screens/settings/ui/ai/ai_history_section.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/data/conversation_rows.dart' show AiChatStats;
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
+import 'package:hilody/src/ai/state/ai_chat_stats_provider.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/plugins/remove/remove_flow.dart';
+import 'package:hilody/src/screens/plugins/store/store_row.dart';
+import 'package:hilody/src/screens/settings/ui/ai/ai_history_section.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/screens/plugins/support/install_fixtures.dart';
@@ -41,7 +41,7 @@ import 'support/ai_settings_shots.dart';
 /// `ai_prompt_editor_screens_test.dart`.
 ///
 /// Screenshots `NN-<state>-<shell>.png` go to `$HILODY_IT_SHOTS` (default
-/// `/tmp/kanaru-it/shots-ai-settings`).
+/// `/tmp/hilody-it/shots-ai-settings`).
 ///
 /// Not covered here (needs the chat UI, a real plugin or the phone): auto ask
 /// turned off from the chat, a real sideloaded chat plugin, Telex IME, the
@@ -338,7 +338,7 @@ void main() {
               ),
             ],
             child: MaterialApp(
-              theme: buildKanaruTheme(brightness: Brightness.light),
+              theme: buildHilodyTheme(brightness: Brightness.light),
               locale: aiSettingsLocale,
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -415,7 +415,7 @@ void main() {
       testWidgets('11b dark theme', (tester) async {
         await open(
           tester,
-          theme: buildKanaruTheme(brightness: Brightness.dark),
+          theme: buildHilodyTheme(brightness: Brightness.dark),
           services: [
             _service('a', 'Gemini', 'gemini-2.5-flash', const ChatReady()),
           ],
@@ -479,7 +479,7 @@ void main() {
               ),
             ],
             child: MaterialApp(
-              theme: buildKanaruTheme(brightness: Brightness.light),
+              theme: buildHilodyTheme(brightness: Brightness.light),
               locale: aiSettingsLocale,
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,

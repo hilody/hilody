@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/autocomplete_reader.dart';
-import 'package:kanaru/src/online/domain/contract/online_output_exception.dart';
+import 'package:hilody/src/online/data/contract/autocomplete_reader.dart';
+import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 
 List<String> read(Object? v) => readAutocompleteOutput(jsonEncode(v));
 

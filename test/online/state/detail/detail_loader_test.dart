@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/detail/detail_key.dart';
-import 'package:kanaru/src/online/state/detail/detail_loader.dart';
-import 'package:kanaru/src/online/state/detail/detail_paging.dart';
-import 'package:kanaru/src/online/state/detail/detail_state.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/detail/detail_key.dart';
+import 'package:hilody/src/online/state/detail/detail_loader.dart';
+import 'package:hilody/src/online/state/detail/detail_paging.dart';
+import 'package:hilody/src/online/state/detail/detail_state.dart';
 
 import '../browse/browse_fixtures.dart' show browseScripts;
 import 'detail_support.dart';

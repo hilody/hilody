@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/load_failure_guard.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/data/load_failure_guard.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
 
 EngineMedia _media(int id) => EngineMedia(
   EngineToken(entryId: id, generation: 1, handoff: id),

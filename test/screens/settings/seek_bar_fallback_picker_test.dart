@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_fallback_picker.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_fallback_picker.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/settings_host.dart';

@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kanaru/src/lyrics/data/local_lyrics_reader.dart';
-import 'package:kanaru/src/lyrics/domain/embedded_lyrics.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_reader.dart';
+import 'package:hilody/src/lyrics/domain/embedded_lyrics.dart';
 
 /// A [LocalLyricsReader] whose answers the test controls. A tag path with no
 /// entry in [tags] answers null at once; one in [holdTags] waits for

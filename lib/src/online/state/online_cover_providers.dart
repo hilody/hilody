@@ -51,7 +51,7 @@ final onlineCoverImporterProvider = Provider<CoverImporter>(
 
 /// Covers of plugin items. App-lifetime: a plain provider that watches
 /// nothing, so its queue, files and watcher outlive every rebuild around it.
-/// The app hands it to the covers port in `lib/kanaru.dart`.
+/// The app hands it to the covers port in `lib/hilody.dart`.
 final onlineRemoteCoversProvider = Provider<OnlineCoverCache>((ref) {
   final cache = OnlineCoverCache(
     rows: ref.read(pluginRowsProvider),
@@ -73,7 +73,7 @@ final onlineCoverMakerProvider = Provider<CoverMaker>(
 
 /// Colours of cached plugin covers, stored in `cover_colors`. App-lifetime:
 /// read, never watched. The app hands it to the colours port in
-/// `lib/kanaru.dart`.
+/// `lib/hilody.dart`.
 final onlineRemoteCoverColorsProvider = Provider<RemoteCoverColors>(
   (ref) => OnlineCoverColors(
     db: ref.read(appDatabaseProvider),

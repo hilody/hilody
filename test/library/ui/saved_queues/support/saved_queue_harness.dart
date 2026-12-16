@@ -4,17 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
-import 'package:kanaru/src/library/state/saved_queues/saved_queue_providers.dart';
-import 'package:kanaru/src/library/domain/history/history_days.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_routes.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/state/saved_queues/saved_queue_providers.dart';
+import 'package:hilody/src/library/domain/history/history_days.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_routes.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../database/support/test_db.dart';
@@ -107,7 +107,7 @@ Future<SavedQueueHarness> pumpSavedQueues(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         locale: const Locale('vi'),
         localizationsDelegates: [
           AppLocalizations.delegate,

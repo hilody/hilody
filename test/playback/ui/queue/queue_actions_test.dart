@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_actions.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_header.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/ui/queue/queue_actions.dart';
+import 'package:hilody/src/playback/ui/queue/queue_header.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';

@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
-import 'package:kanaru/src/library/state/scan/read_rules_settings.dart';
-import 'package:kanaru/src/library/state/scan/split_rules_editor.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
+import 'package:hilody/src/library/state/scan/split_rules_editor.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 import '../../../support/fake_scan_commands.dart';
 import '../../../support/memory_settings_store.dart';

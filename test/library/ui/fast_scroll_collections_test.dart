@@ -1,13 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
-import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
-import 'package:kanaru/src/library/ui/collections/album_tile.dart';
-import 'package:kanaru/src/library/ui/collections/artist_tile.dart';
-import 'package:kanaru/src/library/ui/collections/genre_tile.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/library/ui/collections/artist_tile.dart';
+import 'package:hilody/src/library/ui/collections/genre_tile.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';

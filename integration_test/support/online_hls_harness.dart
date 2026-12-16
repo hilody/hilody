@@ -4,19 +4,19 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/extension/domain/license.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart'
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/license.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart'
     show multiStreamingFeature;
-import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/online_playback_providers.dart';
-import 'package:kanaru/src/playback/data/media_kit_engine.dart';
-import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/online_playback_providers.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/state/audio_engine_provider.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
 
@@ -95,7 +95,7 @@ class HlsHarness {
     final sub = Logger.root.onRecord.listen(h._record);
     addTearDown(sub.cancel);
     final net = origin == null ? null : proxyTestClient(() => origin.port);
-    h.app = await startKanaru(
+    h.app = await startHilody(
       tester,
       overrides: [
         if (net != null) ...[

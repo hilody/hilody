@@ -1,21 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
-import 'package:kanaru/src/library/domain/library_tabs.dart';
-import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
-import 'package:kanaru/src/ai/ui/track_row.dart';
-import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/ui/collections/album_tile.dart';
-import 'package:kanaru/src/library/ui/history/history_locations.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/selection/selection_row.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
+import 'package:hilody/src/library/domain/library_tabs.dart';
+import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/ai/ui/track_row.dart';
+import 'package:hilody/src/library/data/browse/album_artist_queries.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/library/ui/history/history_locations.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/selection/selection_row.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:flutter/widgets.dart'
     show Center, Column, MainAxisSize, SizedBox;
 
-import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
+import 'package:hilody_ui/hilody_ui.dart' show KMediaCard;
 
 import '../../test/support/icon_button_finders.dart' show byIconButton;
 import 'library_rows_rig.dart';
@@ -43,7 +43,7 @@ Future<void> albumPageStates(RowsRig r) async {
   Future<void> expectRows() async {
     for (final (i, title) in rowsAlbumTracks.indexed) {
       final card = await r.read(title);
-      expect(card.line2, 'Kanaru Fixture', reason: '$title line 2');
+      expect(card.line2, 'Hilody Fixture', reason: '$title line 2');
       expect(card.line3, isNull, reason: '$title line 3 is empty');
       expect(card.positionMax, 101, reason: '$title column width');
       // The track without a number counts as numbered (0) and has no badge.
@@ -207,7 +207,7 @@ Future<void> chatRowStates(RowsRig r) async {
     );
     await r.settle();
     expect(r.ov(find.text(r.l10n.libraryInfoUnknownArtist)), findsOneWidget);
-    expect(r.ov(find.text('Kanaru Fixture')), findsOneWidget);
+    expect(r.ov(find.text('Hilody Fixture')), findsOneWidget);
     await r.shot('chat-rows');
   } finally {
     remove();

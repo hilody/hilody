@@ -2,11 +2,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/library/ui/detail/detail_header.dart';
-import 'package:kanaru/src/library/ui/detail/detail_tint.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/library/ui/detail/detail_header.dart';
+import 'package:hilody/src/library/ui/detail/detail_tint.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -18,7 +18,7 @@ const _blue = Color(0xFF0000FF);
 const _green = Color(0xFF00FF00);
 
 /// A tinted detail page and an untinted one, both inside the first tab.
-class _DetailRoutes implements KanaruExtension {
+class _DetailRoutes implements HilodyExtension {
   const _DetailRoutes();
 
   @override
@@ -81,7 +81,7 @@ Future<ProviderContainer> _open(
   tester.view.padding = pad;
   tester.view.viewPadding = pad;
   addTearDown(tester.view.reset);
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     tester,
     extensions: const [NavFixture(), _DetailRoutes()],
     width: width,

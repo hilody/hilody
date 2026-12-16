@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/variables/title_rule.dart';
+import 'package:hilody/src/ai/domain/variables/title_rule.dart';
 
 void main() {
   test('short text stays whole', () {

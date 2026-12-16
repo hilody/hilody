@@ -1,9 +1,9 @@
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/input/chat_input_builder.dart';
-import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 
 const binding = ChatBinding(
   installId: 'plug',

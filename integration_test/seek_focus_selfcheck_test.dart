@@ -6,15 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KFocusRing;
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KFocusRing;
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
@@ -39,7 +39,7 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     addTearDown(tester.view.reset);
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final player = container.read(playerControllerProvider);
     final style0 = container.read(seekBarStyleProvider);
@@ -68,7 +68,7 @@ void main() {
         });
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it-shots'
+              ? '/tmp/hilody-it-shots'
               : shotRoot,
         )..createSync(recursive: true);
         File('${dir.path}/seekfocus-$state.png')

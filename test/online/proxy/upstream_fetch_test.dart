@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/online/data/proxy/upstream_fetch.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import 'support/follow_rig.dart';
 import 'support/proxy_harness.dart';

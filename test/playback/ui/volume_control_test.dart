@@ -3,11 +3,11 @@ import 'dart:ui' show Size;
 import 'package:flutter/gestures.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/state/system_audio_provider.dart';
-import 'package:kanaru/src/playback/state/volume_controls_view.dart';
-import 'package:kanaru/src/playback/ui/volume_control.dart';
-import 'package:kanaru/src/playback/ui/volume_icon.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/state/system_audio_provider.dart';
+import 'package:hilody/src/playback/state/volume_controls_view.dart';
+import 'package:hilody/src/playback/ui/volume_control.dart';
+import 'package:hilody/src/playback/ui/volume_icon.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/fake_system_audio.dart';
 import '../../support/icon_button_finders.dart';

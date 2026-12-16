@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/card_results.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
-import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
-import 'package:kanaru/src/ai/state/chat_attachments.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_draft.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_inputs.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/ai/ui/cards/card_harness.dart'
@@ -19,7 +19,7 @@ import '../test/ai/ui/composer/composer_harness.dart' show chatPlugin;
 import '../test/ai/ui/support/chat_list_harness.dart' show fakeTrack;
 import '../test/ai/ui/support/chat_ui_support.dart';
 import '../test/support/icon_button_finders.dart';
-import '../test/support/kanaru_ui_finders.dart';
+import '../test/support/hilody_ui_finders.dart';
 import 'support/ai_chat_harness.dart';
 
 /// AI chat screens (PR #116, polish #118, #119) in Vietnamese, on both shells:
@@ -31,7 +31,7 @@ import 'support/ai_chat_harness.dart';
 ///
 /// It asserts state (finders, semantics), never pixels. Screenshots
 /// `NN-<state>-<shell>.png` go to `$HILODY_IT_SHOTS` (default
-/// `/tmp/kanaru-it/shots-ai-chat`) for comparing with `mockups/*/08-ai-chat`.
+/// `/tmp/hilody-it/shots-ai-chat`) for comparing with `mockups/*/08-ai-chat`.
 ///
 /// This file: empty and not-ready states, answers, tool cards, composer and
 /// error cards. History and the entry points are in `ai_chat_history_test.dart`

@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/section_see_all_title.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/see_all/online_see_all_page.dart';
-import 'package:kanaru/src/plugins/state/streaming_slot_preference.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/online/ui/rows/section_see_all_title.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/see_all/online_see_all_page.dart';
+import 'package:hilody/src/plugins/state/streaming_slot_preference.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
@@ -131,7 +131,7 @@ Future<void> livePlaylistGenre(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = desktopShell.size;
   addTearDown(tester.view.reset);
-  final app = await startKanaru(tester);
+  final app = await startHilody(tester);
   final shot = PgShots(tester, desktopShell, Brightness.light);
   final problems = <String>[];
   await _liveSource(

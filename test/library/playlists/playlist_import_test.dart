@@ -1,11 +1,11 @@
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_text_rules.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/library/data/scan/scan_pipeline.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_import.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_text_rules.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_import.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
 import '../scan/support/cover_fixtures.dart';

@@ -2,12 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_menu.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_tile.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_menu.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_tile.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';

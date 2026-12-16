@@ -1,10 +1,10 @@
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/domain/settings/builtin_templates.dart';
-import 'package:kanaru/src/ai/domain/variables/variable_catalog.dart';
-import 'package:kanaru/src/ai/ui/ai_builtin_texts.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
+import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
+import 'package:hilody/src/ai/ui/ai_builtin_texts.dart';
 
 void main() {
   final known = {for (final v in variableCatalog) v.name};

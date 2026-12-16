@@ -1,16 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/input/byte_budget.dart';
-import 'package:kanaru/src/ai/domain/input/chat_input_builder.dart';
-import 'package:kanaru/src/ai/domain/input/tool_selection.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool_registry.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/input/byte_budget.dart';
+import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
+import 'package:hilody/src/ai/domain/input/tool_selection.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
 
 import 'history_fixtures.dart';
 

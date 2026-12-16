@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' show Variable;
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/playlist_entry_sql.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_add_writes.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/playlist_entry_sql.dart';
+import 'package:hilody/src/library/data/playlists/playlist_add_writes.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import 'bench_output.dart';
 import 'library_scale_fixture.dart';

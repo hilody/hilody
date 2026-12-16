@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/net/plugin_fetch_rules.dart';
+import 'package:hilody/src/plugins/domain/net/plugin_fetch_rules.dart';
 
 PluginUrlVerdict judge(
   String url, {

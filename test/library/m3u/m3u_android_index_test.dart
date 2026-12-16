@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_index_check.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_scan_rules.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/m3u/m3u_index_check.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/data/m3u/m3u_scan_rules.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 
 import '../scan/support/pipeline_fixtures.dart';
 import 'support/m3u_env.dart';

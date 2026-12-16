@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart' show Variable;
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/library_counts.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/library_counts.dart';
 
 import 'library_scale_fixture.dart';
 

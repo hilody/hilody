@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/state/favorites_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_page_controller.dart';
-import 'package:kanaru/src/library/ui/playlists/page/playlist_entry_removal.dart';
-import 'package:kanaru/src/library/ui/playlists/playlist_removal_toasts.dart';
-import 'package:kanaru/src/library/ui/playlists/page/playlist_row_shell.dart';
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
+import 'package:hilody/src/library/ui/playlists/page/playlist_entry_removal.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_removal_toasts.dart';
+import 'package:hilody/src/library/ui/playlists/page/playlist_row_shell.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

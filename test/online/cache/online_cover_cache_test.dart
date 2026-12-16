@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/native_failure.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/online/data/cache/cover_names.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/online/data/cache/cover_names.dart';
 
 import '../../support/async_settle.dart';
 import 'cover_cache_support.dart';
@@ -485,7 +485,7 @@ void main() {
         }
         expect(
           rig.onDisk().values.expand((n) => n).single,
-          startsWith('.kanaru-tmp-'),
+          startsWith('.hilody-tmp-'),
         );
 
         rig.importer.hold!.complete();

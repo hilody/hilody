@@ -65,12 +65,12 @@ class MediaStoreScanReply {
   final int requested, nullUris;
 }
 
-/// Typed client of the `kanaru/media_store` channel.
+/// Typed client of the `hilody/media_store` channel.
 class MediaStoreChannelClient {
   MediaStoreChannelClient({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(channelName);
 
-  static const channelName = 'kanaru/media_store';
+  static const channelName = 'hilody/media_store';
 
   final MethodChannel _channel;
   int? _sdkInt;

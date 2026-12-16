@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/domain/queue_logic.dart';
-import 'package:kanaru/src/playback/domain/queue_view_move.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/playback/domain/queue_view_move.dart';
 
 import '../support/queue_fixtures.dart';
 

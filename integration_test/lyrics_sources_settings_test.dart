@@ -6,15 +6,15 @@ import 'package:flutter/widgets.dart' show Scrollable, Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
-import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
-import 'package:kanaru/src/screens/settings/ui/lyrics/lyrics_sources_section.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_sources_section.dart';
 import 'package:logging/logging.dart';
 
 import 'support/harness.dart';
@@ -30,7 +30,7 @@ import 'support/harness.dart';
 /// Run: `tool/integration_test.sh linux integration_test/lyrics_sources_settings_test.dart`
 
 const _shots =
-    '/home/hieunm/dev/apps/kanaru/plans/261123-0837-online-lyrics-plugins/reports/selfcheck-261123-lyrics-sources-settings';
+    '/home/hieunm/dev/apps/hilody/plans/261123-0837-online-lyrics-plugins/reports/selfcheck-261123-lyrics-sources-settings';
 
 class _FakeSources extends Notifier<List<LyricsSource>> {
   @override
@@ -63,7 +63,7 @@ void main() {
     addTearDown(tester.view.reset);
     final semantics = tester.ensureSemantics();
 
-    final app = await startKanaru(
+    final app = await startHilody(
       tester,
       overrides: [
         lyricsSourcesLoadedProvider.overrideWithValue(true),

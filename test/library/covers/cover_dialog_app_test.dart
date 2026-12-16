@@ -6,17 +6,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/covers/cover_dialog.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/menus/menu_header.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/state/image_file_picker_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/covers/cover_dialog.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/image_file_picker_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
@@ -47,7 +47,7 @@ Future<void> _closeApp(WidgetTester tester) async {
 /// fakes).
 void main() {
   late Directory dir;
-  setUp(() => dir = Directory.systemTemp.createTempSync('kanaru_cover_app_'));
+  setUp(() => dir = Directory.systemTemp.createTempSync('hilody_cover_app_'));
   tearDown(() => dir.deleteSync(recursive: true));
 
   Future<void> seedArtist(WidgetTester tester, ProviderContainer c) async {
@@ -81,7 +81,7 @@ void main() {
     for (final how in ['outside click', 'Esc']) {
       testWidgets('$width wide, artist page: the cover dialog opens over '
           'the menu; $how closes only the dialog', (tester) async {
-        final c = await pumpKanaruApp(
+        final c = await pumpHilodyApp(
           tester,
           width: width,
           height: 900,
@@ -143,7 +143,7 @@ void main() {
         'the menu', (tester) async {
       final cover = FakeCoverController(dir);
       final picker = FakePicker();
-      final c = await pumpKanaruApp(
+      final c = await pumpHilodyApp(
         tester,
         width: width,
         height: 900,
@@ -185,7 +185,7 @@ void main() {
       'background stays when another row is chosen', (tester) async {
     final cover = FakeCoverController(dir);
     final picker = FakePicker();
-    final c = await pumpKanaruApp(
+    final c = await pumpHilodyApp(
       tester,
       width: 390,
       height: 844,

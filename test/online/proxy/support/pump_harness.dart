@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/body_pump.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
-import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../../../support/async_settle.dart';
 import 'proxy_world.dart';

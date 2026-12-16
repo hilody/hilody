@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCardSkeletonList;
+import 'package:hilody_ui/hilody_ui.dart' show KMediaCardSkeletonList;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';

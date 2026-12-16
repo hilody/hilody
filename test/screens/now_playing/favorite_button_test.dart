@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/favorites_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 
 import '../../playback/support/ui_host.dart';
 import '../../support/async_settle.dart';

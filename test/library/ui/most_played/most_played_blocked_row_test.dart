@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 
 import '../../../support/async_settle.dart';
 import '../../../support/blocked_source_support.dart';

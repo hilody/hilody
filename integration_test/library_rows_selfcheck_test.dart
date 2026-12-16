@@ -3,16 +3,16 @@ import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KRowNumberStyle;
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KRowNumberStyle;
 
 import 'support/harness.dart';
 import 'support/library_rows_column.dart';
@@ -58,7 +58,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
     final semantics = tester.ensureSemantics();
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final r = RowsRig(
       tester,
       app,

@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/settings/builtin_templates.dart';
-import 'package:kanaru/src/ai/domain/settings/prompt_template.dart';
-import 'package:kanaru/src/ai/state/ai_settings_providers.dart';
-import 'package:kanaru/src/ai/state/prompt_template_ops.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
+import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
+import 'package:hilody/src/ai/state/ai_settings_providers.dart';
+import 'package:hilody/src/ai/state/prompt_template_ops.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 import '../../support/memory_settings_store.dart';
 

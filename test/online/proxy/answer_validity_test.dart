@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/answer_validity.dart';
-import 'package:kanaru/src/online/domain/contract/stream_answer.dart';
+import 'package:hilody/src/online/data/proxy/answer_validity.dart';
+import 'package:hilody/src/online/domain/contract/stream_answer.dart';
 
 final _now = DateTime.utc(2026, 12, 4, 10);
 const _margin = Duration(minutes: 2);

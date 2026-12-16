@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart'
     show Navigator, NavigatorState, Offset, Text;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:material_ui/material_ui.dart' show AlertDialog, showDialog;
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;

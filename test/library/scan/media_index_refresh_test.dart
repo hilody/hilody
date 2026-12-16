@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/data/scan/music_folder_writer.dart';
-import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
-import 'package:kanaru/src/library/state/scan/media_index_refresh.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
-import 'package:kanaru/src/platform/state/local_audio_catalog_provider.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/platform/state/storage_volumes_provider.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/scan/music_folder_writer.dart';
+import 'package:hilody/src/library/state/scan/folder_candidates_provider.dart';
+import 'package:hilody/src/library/state/scan/media_index_refresh.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/platform/state/local_audio_catalog_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/storage_volumes_provider.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/fake_scan_commands.dart';
@@ -137,12 +137,12 @@ void main() {
       expect(catalog.lastFolders, isEmpty);
       await addLocalSource(
         db,
-        root: '/storage/emulated/0/KanaruRepro',
-        name: 'KanaruRepro',
+        root: '/storage/emulated/0/HilodyRepro',
+        name: 'HilodyRepro',
         now: 1,
       );
       await notifier().run();
-      expect(catalog.lastFolders, ['/storage/emulated/0/KanaruRepro']);
+      expect(catalog.lastFolders, ['/storage/emulated/0/HilodyRepro']);
     },
   );
 

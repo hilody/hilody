@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/data/run/stream_table.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/data/run/stream_table.dart';
 
 void main() {
   test('holds at most two streams and refuses a taken id', () {

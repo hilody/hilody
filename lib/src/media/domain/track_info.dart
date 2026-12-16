@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 enum TrackAvailability { present, missing, hidden, remote }
 

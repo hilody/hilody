@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/most_played/most_played_rows.dart';
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_rows.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter/widgets.dart';
 
 import 'library_rows_rig.dart';

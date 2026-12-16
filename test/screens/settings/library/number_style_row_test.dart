@@ -4,10 +4,10 @@ import 'package:flutter/material.dart' hide MaterialApp;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/settings/ui/library/number_style_preview.dart';
-import 'package:kanaru/src/screens/settings/ui/library/number_style_row.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/screens/settings/ui/library/number_style_preview.dart';
+import 'package:hilody/src/screens/settings/ui/library/number_style_row.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show MaterialApp;
 
 import '../support/settings_host.dart';
@@ -275,7 +275,7 @@ void main() {
           Directionality(
             textDirection: direction,
             child: MaterialApp(
-              theme: buildKanaruTheme(brightness: Brightness.light),
+              theme: buildHilodyTheme(brightness: Brightness.light),
               home: Directionality(
                 textDirection: direction,
                 child: const Align(

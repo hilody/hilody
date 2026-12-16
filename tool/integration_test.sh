@@ -4,7 +4,7 @@
 # Usage: tool/integration_test.sh [--clear] [--keep-fixtures] <linux|android> [test file under integration_test/]
 #   --clear          android only: `pm clear` the app first, if installed (dev
 #                    data; for when the schema guard refuses an older database).
-#   --keep-fixtures  android only: leave /sdcard/Music/kanaru-it on the phone
+#   --keep-fixtures  android only: leave /sdcard/Music/hilody-it on the phone
 #                    after the run (by default it is removed and MediaStore
 #                    is rescanned).
 #
@@ -12,7 +12,7 @@
 #   .claude/scripts/main-build.sh <branch> sh -c 'tool/integration_test.sh linux'
 #
 # linux:   XDG_CONFIG_HOME / XDG_DATA_HOME / XDG_CACHE_HOME under
-#          /tmp/kanaru-it/ (recreated for every test file), the fixtures copied
+#          /tmp/hilody-it/ (recreated for every test file), the fixtures copied
 #          there and announced as XDG_MUSIC_DIR, so the app's own first-run
 #          default picks them up (no folder picker). Waits (30 s) for a
 #          previous `hilody` process to exit; it never kills one.
@@ -20,7 +20,7 @@
 #          installs the debug app fresh for every file and UNINSTALLS it
 #          afterwards, so the installed Hilody build and ALL its data on the
 #          phone are removed (the user allows wiping Hilody dev data). Fixtures
-#          are pushed to /sdcard/Music/kanaru-it/ and indexed; a background
+#          are pushed to /sdcard/Music/hilody-it/ and indexed; a background
 #          loop keeps granting READ_MEDIA_AUDIO / READ_MEDIA_IMAGES with
 #          `pm grant` until the test ends (no system dialog). The Nix SDK
 #          package is copied through a temporary pubspec_overrides.yaml (the
@@ -47,7 +47,7 @@ TEST=${2:-}
 FIXTURES=$ROOT/integration_test/fixtures/music
 APP_ID=io.github.hilody.hilody
 
-# One `flutter test` per file: each launches the app once (one `runKanaru`
+# One `flutter test` per file: each launches the app once (one `runHilody`
 # per process), and a second launch right after the first can fail while the
 # previous window is still closing.
 if [ -n "$TEST" ]; then
@@ -58,7 +58,7 @@ fi
 
 case "$PLATFORM" in
   linux)
-    IT=/tmp/kanaru-it
+    IT=/tmp/hilody-it
     failed=0
     for file in "${FILES[@]}"; do
       waited=0
@@ -85,7 +85,7 @@ case "$PLATFORM" in
     "${ADB[@]}" get-state >/dev/null
     echo "integration_test: WARNING: the installed Hilody app and its data on $SERIAL will be removed" >&2
 
-    DIR=/sdcard/Music/kanaru-it
+    DIR=/sdcard/Music/hilody-it
     scan_media() {
       # The shell may call MediaProvider; a broadcast per file is the fallback.
       "${ADB[@]}" shell content call --uri content://media/ \
@@ -98,7 +98,7 @@ case "$PLATFORM" in
       rc=$?
       trap - EXIT
       [ -n "$granter" ] && kill "$granter" 2>/dev/null
-      kanaru_sdk_restore
+      hilody_sdk_restore
       if [ "$KEEP" = 0 ]; then
         "${ADB[@]}" shell "rm -rf $DIR" >/dev/null 2>&1 || true
         scan_media
@@ -111,7 +111,7 @@ case "$PLATFORM" in
 
     # The Nix Flutter SDK is read-only and Gradle 9 refuses it: use a writable
     # copy of the integration_test package for this run (tool/android_writable_sdk.sh).
-    kanaru_sdk_setup
+    hilody_sdk_setup
 
     "${ADB[@]}" shell "rm -rf $DIR && mkdir -p $DIR"
     "${ADB[@]}" push "$FIXTURES/." "$DIR/" >/dev/null

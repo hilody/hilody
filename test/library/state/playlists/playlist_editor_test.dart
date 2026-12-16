@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/domain/covers/cover_preview.dart';
-import 'package:kanaru/src/library/domain/custom_cover_controller.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_store.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_editor.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/covers/cover_preview.dart';
+import 'package:hilody/src/library/domain/custom_cover_controller.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_store.dart';
+import 'package:hilody/src/library/state/playlists/playlist_editor.dart';
 
 class _Store implements PlaylistStore {
   PlaylistUpdate result = PlaylistUpdate.saved;

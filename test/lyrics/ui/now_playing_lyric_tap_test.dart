@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
-import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KStatusLine;
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KStatusLine;
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';

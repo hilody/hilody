@@ -5,20 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/state/source/online_source_prefs_provider.dart';
-import 'package:kanaru/src/online/ui/sheet/online_sources_sheet.dart';
-import 'package:kanaru/src/online/ui/states/online_clock.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/state/source/online_source_prefs_provider.dart';
+import 'package:hilody/src/online/ui/sheet/online_sources_sheet.dart';
+import 'package:hilody/src/online/ui/states/online_clock.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
-import 'package:kanaru/src/plugins/state/streaming_slot_preference.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/state/streaming_slot_preference.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../plugins/domain/plugin_test_support.dart';
@@ -229,7 +229,7 @@ Future<SheetEnv> pumpSheet(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         locale: const Locale('vi'),
         localizationsDelegates: [
           AppLocalizations.delegate,

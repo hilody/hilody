@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/covers/cover_save_job.dart';
-import 'package:kanaru/src/library/state/covers/cover_texts.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/covers/cover_save_job.dart';
+import 'package:hilody/src/library/state/covers/cover_texts.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/async_settle.dart';
@@ -25,7 +25,7 @@ void main() {
   late File temp;
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync('kanaru_job_');
+    dir = Directory.systemTemp.createTempSync('hilody_job_');
     controller = FakeCoverController(dir);
     temp = File('${dir.path}/picked.jpg')..writeAsBytesSync([1]);
   });

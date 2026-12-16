@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_store.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_page_controller.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_store.dart';
+import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 
 import '../../../support/async_settle.dart';
 import '../../playlists/support/playlist_fixtures.dart';

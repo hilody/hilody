@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/install/write_queue.dart';
+import 'package:hilody/src/plugins/data/install/write_queue.dart';
 
 void main() {
   PluginWriteQueue queue0([Future<void> Function()? first]) =>

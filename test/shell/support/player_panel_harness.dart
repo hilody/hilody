@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/extension/state/registry_entries.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/shell/ui/mobile_player_panel.dart';
-import 'package:kanaru/src/shell/ui/mobile_shell.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/shell/ui/mobile_player_panel.dart';
+import 'package:hilody/src/shell/ui/mobile_shell.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
@@ -54,7 +54,7 @@ Future<UiHost> pumpPlayerPanel(
           mobileShell = ValueListenableBuilder<Brightness>(
             valueListenable: brightness,
             builder: (_, b, child) => Theme(
-              data: buildKanaruTheme(brightness: b),
+              data: buildHilodyTheme(brightness: b),
               child: child!,
             ),
             child: inner,

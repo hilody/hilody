@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart' show Scrollable, ScrollableState, Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart' show TabFailed;
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/ui/online_root/online_search_root.dart';
-import 'package:kanaru/src/online/ui/states/online_failure_view.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart' show TabFailed;
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/ui/online_root/online_search_root.dart';
+import 'package:hilody/src/online/ui/states/online_failure_view.dart';
 
 import 'online_ui_support.dart';
 import 'results_page_support.dart';

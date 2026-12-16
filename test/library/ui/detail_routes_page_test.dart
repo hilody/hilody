@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/ui/browse/library_routes.dart';
-import 'package:kanaru/src/library/ui/playlist_common/playlist_registration.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/browse/library_routes.dart';
+import 'package:hilody/src/library/ui/playlist_common/playlist_registration.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _detailLocations = [

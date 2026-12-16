@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
 
 /// Records every `rescan` (its `full` flag in [requests]), then:
 /// - throws [failure] when set (the request is still recorded);

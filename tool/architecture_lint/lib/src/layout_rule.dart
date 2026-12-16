@@ -8,17 +8,17 @@ import 'package:analyzer/error/error.dart';
 import 'architecture_core.dart';
 import 'layout_detect.dart';
 
-/// Width-based layout APIs only in packages/kanaru_ui and lib/src/shell.
+/// Width-based layout APIs only in packages/hilody_ui and lib/src/shell.
 class LayoutApiRule extends AnalysisRule {
   LayoutApiRule()
       : super(
           name: 'layout_api_outside_shell',
-          description: 'Width-based layout outside kanaru_ui and shell/.',
+          description: 'Width-based layout outside hilody_ui and shell/.',
         );
 
   static const _code = LintCode(
     'layout_api_outside_shell',
-    '{0} picks a layout by width; use it only in kanaru_ui or shell/.',
+    '{0} picks a layout by width; use it only in hilody_ui or shell/.',
     severity: DiagnosticSeverity.ERROR,
   );
 

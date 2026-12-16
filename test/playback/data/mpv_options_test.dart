@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/mpv_options.dart';
+import 'package:hilody/src/playback/data/mpv_options.dart';
 
 class _Mpv implements MpvProperties {
   _Mpv(this.overrides);

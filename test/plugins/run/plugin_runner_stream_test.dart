@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/install/remover.dart';
-import 'package:kanaru/src/plugins/data/run/run_admission.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_storage_store.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/data/install/remover.dart';
+import 'package:hilody/src/plugins/data/run/run_admission.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/data/store/plugin_storage_store.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:logging/logging.dart';
 
 import '../../support/async_settle.dart';

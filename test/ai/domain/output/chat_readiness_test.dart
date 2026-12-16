@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/output/ai_error_code.dart';
-import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/ai/domain/output/ai_error_code.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
 
 PluginManifest manifest({List<ConfigField>? config, String? keyField}) =>
     PluginManifest(

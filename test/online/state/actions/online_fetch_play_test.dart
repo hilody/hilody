@@ -2,17 +2,17 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/play/play_requests.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/actions/online_fetch_play.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/library/state/play/play_requests.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/contract/source_scripts.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/actions/online_fetch_play.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 import '../../../support/fake_playback_commands.dart';
 import '../browse/browse_test_support.dart' show browseScripts, settle;

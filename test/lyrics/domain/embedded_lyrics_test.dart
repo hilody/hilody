@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/embedded_lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/embedded_lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 
 void main() {
   const sylt = [LyricLine(Duration(seconds: 1), 'sylt')];

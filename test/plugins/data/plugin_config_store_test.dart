@@ -1,11 +1,11 @@
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
 
 import '../../database/support/test_db.dart';
 import 'store_test_support.dart';

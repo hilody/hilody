@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/catalog/catalog.dart';
+import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
 
 import '../fixtures/catalog_support.dart';
 

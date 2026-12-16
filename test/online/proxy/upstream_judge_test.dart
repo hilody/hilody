@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_request.dart';
+import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
+import 'package:hilody/src/online/data/proxy/upstream_request.dart';
 
 import 'support/proxy_harness.dart';
 

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
-import 'package:kanaru/src/library/domain/info/song_details.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 SongDetails make({
   List<ArtistRef>? artists,

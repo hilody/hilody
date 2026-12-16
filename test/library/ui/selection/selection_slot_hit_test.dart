@@ -2,11 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/ui/selection/selection_bar.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/ui/selection/selection_bar.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
@@ -26,7 +26,7 @@ Future<({ProviderContainer container, FakePlaybackCommands playback})> _app(
   double width = 1280,
 }) async {
   final playback = FakePlaybackCommands();
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     width: width,
     height: 800,

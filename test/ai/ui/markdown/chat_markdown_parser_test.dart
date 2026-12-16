@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/ui/markdown/chat_markdown_inline.dart';
-import 'package:kanaru/src/ai/ui/markdown/chat_markdown_model.dart';
-import 'package:kanaru/src/ai/ui/markdown/chat_markdown_stream.dart';
+import 'package:hilody/src/ai/ui/markdown/chat_markdown_inline.dart';
+import 'package:hilody/src/ai/ui/markdown/chat_markdown_model.dart';
+import 'package:hilody/src/ai/ui/markdown/chat_markdown_stream.dart';
 
 List<ChatSpan> _line(String s) => parseInline(s);
 

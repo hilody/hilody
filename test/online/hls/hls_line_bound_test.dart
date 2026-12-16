@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/hls/hls_lines.dart';
-import 'package:kanaru/src/online/domain/hls/hls_limits.dart';
-import 'package:kanaru/src/online/domain/hls/hls_refusal.dart';
+import 'package:hilody/src/online/domain/hls/hls_lines.dart';
+import 'package:hilody/src/online/domain/hls/hls_limits.dart';
+import 'package:hilody/src/online/domain/hls/hls_refusal.dart';
 
 List<int> _gaps(int count) =>
     utf8.encode('#EXTM3U\n${List.filled(count, '#EXT-X-GAP').join('\n')}\n');

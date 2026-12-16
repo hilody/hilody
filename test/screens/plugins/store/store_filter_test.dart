@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show Size, Text;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/plugins/state/store_view_models.dart';
-import 'package:kanaru/src/screens/plugins/store/store_filter_body.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/plugins/store/store_filter_body.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show TextButton;
 
 import '../../../support/icon_button_finders.dart';

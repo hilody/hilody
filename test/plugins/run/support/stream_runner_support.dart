@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:kanaru/src/plugins/data/run/fetch_judgement.dart';
-import 'package:kanaru/src/plugins/data/run/stream_fetch_handler.dart';
-import 'package:kanaru/src/plugins/data/run/stream_table.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/data/run/fetch_judgement.dart';
+import 'package:hilody/src/plugins/data/run/stream_fetch_handler.dart';
+import 'package:hilody/src/plugins/data/run/stream_table.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 /// A stream handler without a network: an open takes a place in the run's
 /// table and answers 200, a close ends it, a read ends the body.

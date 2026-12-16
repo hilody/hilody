@@ -2,19 +2,19 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/body_pump.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/failure_memory.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/network_wake.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/playthrough.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/stream_cache.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/stream_hub.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/upstream_opener.dart';
-import 'package:kanaru/src/playback/domain/remote_origin.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart';
+import 'package:hilody/src/playback/data/stream_proxy/failure_memory.dart';
+import 'package:hilody/src/playback/data/stream_proxy/network_wake.dart';
+import 'package:hilody/src/playback/data/stream_proxy/playthrough.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/data/stream_proxy/stream_cache.dart';
+import 'package:hilody/src/playback/data/stream_proxy/stream_hub.dart';
+import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 class _Cache extends NoStreamCache {
   final calls = <String>[];

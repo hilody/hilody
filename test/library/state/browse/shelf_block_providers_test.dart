@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/browse/shelf_block_providers.dart';
+import 'package:hilody/src/library/state/browse/shelf_block_providers.dart';
 
 void main() {
   test('collapsing is kept per kind and is idempotent', () {

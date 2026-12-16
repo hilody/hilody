@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/state/chat_view/message_view.dart';
-import 'package:kanaru/src/ai/ui/message_bubble.dart';
-import 'package:kanaru/src/ai/ui/message_time.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/state/chat_view/message_view.dart';
+import 'package:hilody/src/ai/ui/message_bubble.dart';
+import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/chat_ui_support.dart';

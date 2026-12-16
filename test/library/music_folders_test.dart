@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/music_folders_providers.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
-import 'package:kanaru/src/platform/state/storage_volumes_provider.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/platform/state/storage_volumes_provider.dart';
 
 import '../database/support/test_db.dart';
 

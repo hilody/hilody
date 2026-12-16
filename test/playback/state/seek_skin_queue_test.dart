@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/seek_skin_queue.dart';
+import 'package:hilody/src/playback/state/seek_skin_queue.dart';
 
 void main() {
   test('runs at most two jobs at once, the rest wait in order', () async {

@@ -17,7 +17,7 @@ import 'support/online_hls_live.dart';
 /// pinned client run in the app process, which is untested on Android.
 ///
 /// `live`: the real SoundCloud plugin from the served plugins clone
-/// (`python3 -m http.server 8765` in `kanaru-plugins`); needs `LIVE=1` (Linux)
+/// (`python3 -m http.server 8765` in `hilody-plugins`); needs `LIVE=1` (Linux)
 /// or `--dart-define=LIVE=true` (phone, with `adb reverse tcp:8765 tcp:8765`).
 ///
 /// Run: `it-prepare.sh <ref> linux online_hls_test.dart`, then `it-run.sh`.

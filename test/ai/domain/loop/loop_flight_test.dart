@@ -1,16 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/data/conversation_store.dart';
-import 'package:kanaru/src/ai/data/loop_store_adapter.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/input/history_turns.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_driver.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/output/chat_outcome.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/ai/data/conversation_store.dart';
+import 'package:hilody/src/ai/data/loop_store_adapter.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/input/history_turns.dart';
+import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import 'loop_fixtures.dart';
 import '../../../support/async_settle.dart';

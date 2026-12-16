@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/online/online_backoff.dart';
+import 'package:hilody/src/lyrics/data/online/online_backoff.dart';
 
 void main() {
   var now = DateTime.utc(2026, 11, 23, 12);

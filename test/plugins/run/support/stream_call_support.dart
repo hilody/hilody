@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:kanaru/src/plugins/data/run/fetch_judgement.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/data/run/fetch_judgement.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 import 'fetch_judgement_cases.dart';
 

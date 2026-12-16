@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/card_reader.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/data/contract/card_reader.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 
 Map<String, Object?> card([Map<String, Object?> over = const {}]) => {
   'id': 'abc',

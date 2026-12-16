@@ -1,4 +1,4 @@
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 /// Install id of the job every case runs under.
 const judgementInstallId = 'plug-1';

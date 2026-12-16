@@ -1,21 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:go_router/go_router.dart' show ImperativeRouteMatch;
-import 'package:kanaru/src/online/domain/contract/script_call.dart';
-import 'package:kanaru/src/online/state/paged/more_route.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_detail.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/contract/script_call.dart';
+import 'package:hilody/src/online/state/paged/more_route.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
-import '../../../../packages/kanaru_ui/test/support/finders.dart'
+import '../../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
 import '../online_ui_support.dart' show iconButton, sourceId;
 import '../results_test_support.dart' show searchKey;

@@ -4,15 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/ui/detail/online_detail_routes.dart';
-import 'package:kanaru/src/online/ui/online_root/online_source_root.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
-import 'package:kanaru/src/router/ui/kanaru_app.dart' show AppNumberStyleScope;
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/ui/detail/online_detail_routes.dart';
+import 'package:hilody/src/online/ui/online_root/online_source_root.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/search/online_search_routes.dart';
+import 'package:hilody/src/router/ui/hilody_app.dart' show AppNumberStyleScope;
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../test/online/ui/online_ui_support.dart';
@@ -183,7 +183,7 @@ Future<RowsRig> openRowsRig(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         locale: const Locale('vi'),
         localizationsDelegates: [
           AppLocalizations.delegate,
@@ -200,7 +200,7 @@ Future<RowsRig> openRowsRig(
             );
             // The setting's path mounts the app root's own widget, so the
             // lists are tested against the real scope and the real setting.
-            // This rig builds the app itself: a KanaruApp root that forgot
+            // This rig builds the app itself: a HilodyApp root that forgot
             // the scope is caught by the real-app steps and the widget test.
             if (styleFromSetting) return AppNumberStyleScope(child: page);
             return ValueListenableBuilder<KRowNumberStyle>(

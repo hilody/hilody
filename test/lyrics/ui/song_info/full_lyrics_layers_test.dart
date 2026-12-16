@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'song_info_lyrics_host.dart';

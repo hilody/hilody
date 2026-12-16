@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 
 void main() {
   test('every optional script sets its flag', () {

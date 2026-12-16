@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/state/m3u/m3u_import_progress.dart';
-import 'package:kanaru/src/library/ui/m3u/m3u_import_progress_card.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/state/m3u/m3u_import_progress.dart';
+import 'package:hilody/src/library/ui/m3u/m3u_import_progress_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 M3uImportProgress _p(int done, int? total) =>

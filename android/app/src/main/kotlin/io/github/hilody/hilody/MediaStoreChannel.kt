@@ -16,19 +16,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * MediaStore access for the library module (channel `kanaru/media_store`).
+ * MediaStore access for the library module (channel `hilody/media_store`).
  *
  * Queries run on a small background pool and reply on the main looper. Rows
  * cross the channel as parallel lists, not maps. The LIKE pattern is built and
  * escaped in Dart; this side only binds it and re-checks the path prefix.
  */
 object MediaStoreChannel {
-    private const val CHANNEL = "kanaru/media_store"
+    private const val CHANNEL = "hilody/media_store"
     private const val SCAN_WATCHDOG_MS = 3 * 60 * 1000L
 
     // A few threads, so one query stuck in MediaProvider does not hold up the next calls.
     private val executor = Executors.newFixedThreadPool(3) { r ->
-        Thread(r, "kanaru-media-store").apply { isDaemon = true }
+        Thread(r, "hilody-media-store").apply { isDaemon = true }
     }
     private val main = Handler(Looper.getMainLooper())
 

@@ -1,7 +1,7 @@
 // dart format width=80
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
-import 'package:kanaru/src/database/tables/library_track_search.drift.dart'
+import 'package:hilody/src/database/tables/library_track_search.drift.dart'
     as i1;
 
 typedef $TrackSearchCreateCompanionBuilder = i1.TrackSearchCompanion Function({

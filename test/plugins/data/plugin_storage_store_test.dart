@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_storage_store.dart';
+import 'package:hilody/src/plugins/data/store/plugin_storage_store.dart';
 
 import '../run/support/runner_support.dart';
 import '../domain/plugin_test_support.dart';

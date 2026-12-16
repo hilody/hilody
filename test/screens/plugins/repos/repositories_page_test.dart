@@ -4,12 +4,12 @@ import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
-import 'package:kanaru/src/plugins/state/store_view_models.dart';
-import 'package:kanaru/src/screens/plugins/repos/add_repository_dialog.dart';
-import 'package:kanaru/src/screens/plugins/repos/repositories_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/plugins/repos/add_repository_dialog.dart';
+import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, ListView, TextButton, TextField;
 

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../extension/state/extension_providers.dart';
@@ -90,7 +90,7 @@ class DesktopTopBar extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: KSpace.x2,
                   children: [
-                    const KanaruLogo(size: KIconSize.md),
+                    const HilodyLogo(size: KIconSize.md),
                     Text(
                       'Hilody',
                       style: Theme.of(context).textTheme.titleSmall,

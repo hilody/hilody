@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_relative_path.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_relative_path.dart';
 
 void main() {
   for (final (from, to, want) in [

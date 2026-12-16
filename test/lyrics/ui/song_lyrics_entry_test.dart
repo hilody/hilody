@@ -1,20 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/lyrics/data/local_lyrics_read.dart';
-import 'package:kanaru/src/lyrics/data/lyrics_choice_store.dart';
-import 'package:kanaru/src/lyrics/data/lyrics_loader.dart';
-import 'package:kanaru/src/lyrics/domain/embedded_lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_loader_provider.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/song_lyrics_entry_impl.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_read.dart';
+import 'package:hilody/src/lyrics/data/lyrics_choice_store.dart';
+import 'package:hilody/src/lyrics/data/lyrics_loader.dart';
+import 'package:hilody/src/lyrics/domain/embedded_lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/lyrics_loader_provider.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
@@ -118,7 +118,7 @@ void main() {
       UncontrolledProviderScope(
         container: host,
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(

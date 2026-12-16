@@ -6,12 +6,12 @@ import 'package:drift/drift.dart'
         UpdateKind,
         WritePropagation;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/playlist_entry_sql.dart';
-import 'package:kanaru/src/library/data/playlists/favorite_entries.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_copy_writes.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_entry_writes.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/playlist_entry_sql.dart';
+import 'package:hilody/src/library/data/playlists/favorite_entries.dart';
+import 'package:hilody/src/library/data/playlists/playlist_copy_writes.dart';
+import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 
 import 'support/test_db.dart';
 

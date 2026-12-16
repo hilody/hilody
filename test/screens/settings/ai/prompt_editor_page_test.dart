@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/settings/builtin_templates.dart';
-import 'package:kanaru/src/ai/state/ai_settings_providers.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/state/ai_prompt_editor_guard.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
+import 'package:hilody/src/ai/state/ai_settings_providers.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/state/ai_prompt_editor_guard.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../../../support/icon_button_finders.dart';

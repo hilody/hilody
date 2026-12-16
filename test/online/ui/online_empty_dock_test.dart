@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart' show TabFailed;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart' show TabFailed;
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'source/source_page_support.dart';
 

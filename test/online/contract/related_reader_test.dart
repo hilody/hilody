@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/page_reader.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/data/contract/page_reader.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 
 final scripts = DeclaredScripts('inst', {'stream': 's.js'});
 

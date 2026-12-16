@@ -1,13 +1,13 @@
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_status.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_services_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_tune_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_view.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart'
+import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_tune_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart'
     show ConfigWrite;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'translate_modal_host.dart';

@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/playback/data/play_log_writer.dart';
-import 'package:kanaru/src/playback/state/listen_recorder.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/playback/data/play_log_writer.dart';
+import 'package:hilody/src/playback/state/listen_recorder.dart';
 
 /// A recorder whose clears are scripted: it records the bounds, can wait on a
 /// [gate], reports `clearing` like the real one and answers [result].

@@ -1,13 +1,13 @@
 import 'dart:io';
 
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/playlist_entry_sql.dart';
-import 'package:kanaru/src/database/track_duplicates.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_add_writes.dart';
-import 'package:kanaru/src/library/data/scan/scan_writer.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/domain/scan/scan_folder.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/playlist_entry_sql.dart';
+import 'package:hilody/src/database/track_duplicates.dart';
+import 'package:hilody/src/library/data/playlists/playlist_add_writes.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/domain/scan/scan_folder.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:sqlite3/sqlite3.dart' as raw;
 
 import '../../database/support/test_db.dart';

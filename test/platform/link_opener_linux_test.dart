@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/link_opener_linux.dart';
-import 'package:kanaru/src/platform/domain/link_opener.dart';
+import 'package:hilody/src/platform/data/link_opener_linux.dart';
+import 'package:hilody/src/platform/domain/link_opener.dart';
 
 /// A process that only has an exit code. Never started for real.
 class _FakeProcess implements Process {

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kanaru/src/playback/data/stream_proxy/range_request.dart';
+import 'package:hilody/src/playback/data/stream_proxy/range_request.dart';
 
 import 'proxy_cert.dart';
 

@@ -4,9 +4,9 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/json_settings_store.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
 import 'package:material_ui/material_ui.dart' show MaterialApp, ThemeMode;
 
 import '../support/app_harness.dart';
@@ -61,8 +61,8 @@ void main() {
     expect(store.read('app.language'), 'vi');
   });
 
-  testWidgets('KanaruApp applies theme and language at once', (tester) async {
-    final c = await pumpKanaruApp(tester, extensions: [const NavFixture()]);
+  testWidgets('HilodyApp applies theme and language at once', (tester) async {
+    final c = await pumpHilodyApp(tester, extensions: [const NavFixture()]);
     MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
 
     await c.read(themeChoiceProvider.notifier).set(ThemeChoice.dark);

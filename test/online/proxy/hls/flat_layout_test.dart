@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/hls/fmp4_init_check.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_layout.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_refusal.dart';
+import 'package:hilody/src/online/data/proxy/hls/fmp4_init_check.dart';
 
 InitFacts facts({int sr = 44100, int ch = 2, int ts = 44100, int id = 1}) =>
     InitFacts(

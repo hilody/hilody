@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 void main() {
   test('PluginKindValues equals PluginKind wire names', () {

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/home/home_store.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/home/home_store.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 
 TrackInfo fakeInfo(int id) => TrackInfo(
   id: TrackId(id),

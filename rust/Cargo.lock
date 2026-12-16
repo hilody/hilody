@@ -775,6 +775,51 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
+name = "hilody_bridge"
+version = "0.1.0"
+dependencies = [
+ "flutter_rust_bridge",
+ "hilody_media",
+ "hilody_plugin_runtime",
+ "libc",
+ "log",
+ "rayon",
+]
+
+[[package]]
+name = "hilody_media"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "fast_image_resize",
+ "image",
+ "jpeg-decoder",
+ "jpeg-encoder",
+ "lofty",
+ "material-colors",
+ "symphonia",
+ "whatlang",
+]
+
+[[package]]
+name = "hilody_plugin_runtime"
+version = "0.1.0"
+dependencies = [
+ "cssparser",
+ "ego-tree",
+ "encoding_rs",
+ "flate2",
+ "hilody_plugin_runtime",
+ "html5ever",
+ "proptest",
+ "rquickjs",
+ "scraper",
+ "selectors",
+ "ureq",
+ "zip",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -873,51 +918,6 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "kanaru_bridge"
-version = "0.1.0"
-dependencies = [
- "flutter_rust_bridge",
- "kanaru_media",
- "kanaru_plugin_runtime",
- "libc",
- "log",
- "rayon",
-]
-
-[[package]]
-name = "kanaru_media"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "fast_image_resize",
- "image",
- "jpeg-decoder",
- "jpeg-encoder",
- "lofty",
- "material-colors",
- "symphonia",
- "whatlang",
-]
-
-[[package]]
-name = "kanaru_plugin_runtime"
-version = "0.1.0"
-dependencies = [
- "cssparser",
- "ego-tree",
- "encoding_rs",
- "flate2",
- "html5ever",
- "kanaru_plugin_runtime",
- "proptest",
- "rquickjs",
- "scraper",
- "selectors",
- "ureq",
- "zip",
 ]
 
 [[package]]

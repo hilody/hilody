@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_intro_gap.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_gap_mark.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_intro_gap.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';
@@ -314,7 +314,7 @@ void main() {
     expect(material.borderRadius, KRadius.lg);
     expect(
       material.color,
-      buildKanaruTheme(brightness: Brightness.light)
+      buildHilodyTheme(brightness: Brightness.light)
           .colorScheme
           .surfaceContainerHigh,
     );

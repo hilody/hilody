@@ -63,7 +63,7 @@ Future<({int seed, List<int> colors, int version})?> coverColorsFor(
   } on FormatException catch (e) {
     developer.log(
       'malformed cover_colors row for $coverKey: $e',
-      name: 'kanaru.database',
+      name: 'hilody.database',
     );
     return null;
   }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/link/pasted_link.dart';
+import 'package:hilody/src/online/domain/link/pasted_link.dart';
 
 String? norm(String text) => checkPastedLink('inst', text)?.normalized;
 

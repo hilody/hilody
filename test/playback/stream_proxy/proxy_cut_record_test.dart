@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/body_pump.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../../online/proxy/support/pump_harness.dart';
 

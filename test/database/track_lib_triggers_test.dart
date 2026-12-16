@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/track_duplicates.dart';
-import 'package:kanaru/src/database/track_snapshot_batch.dart';
-import 'package:kanaru/src/library/state/scan/duplicate_hiding.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/track_duplicates.dart';
+import 'package:hilody/src/database/track_snapshot_batch.dart';
+import 'package:hilody/src/library/state/scan/duplicate_hiding.dart';
 
 import 'support/test_db.dart';
 

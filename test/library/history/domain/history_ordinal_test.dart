@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_ordinal.dart';
+import 'package:hilody/src/library/domain/history/history_ordinal.dart';
 
 void main() {
   test('A, B, A newest first: the later A is the 2nd', () {

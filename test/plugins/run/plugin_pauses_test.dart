@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/run/plugin_pauses.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 
 void main() {
   // The pause ends on a timer and "is it paused" reads a clock: both are

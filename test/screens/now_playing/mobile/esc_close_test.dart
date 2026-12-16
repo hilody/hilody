@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen_route.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_route.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shell/support/player_panel_harness.dart';

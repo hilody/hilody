@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
+import 'package:hilody/hilody.dart';
 
 import '../support/async_settle.dart';
 import 'support/pro_like_database.dart';
@@ -20,7 +20,7 @@ void main() {
 
   setUp(() async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    dir = Directory.systemTemp.createTempSync('kanaru_bg_');
+    dir = Directory.systemTemp.createTempSync('hilody_bg_');
     file = File('${dir.path}/hilody.db');
     db = AppDatabase.file(file);
     // openedConnection() itself must open the public database first.

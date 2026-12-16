@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/ui/rows/online_favorite_button.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/ui/rows/online_favorite_button.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
-import '../../../support/kanaru_ui_finders.dart';
+import '../../../support/hilody_ui_finders.dart';
 import '../online_ui_support.dart' show sourceId;
 import 'menu_support.dart';
 

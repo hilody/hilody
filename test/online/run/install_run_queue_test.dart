@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/run/install_run_queue.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/online/data/run/install_run_queue.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 T _ran<T>(QueueResult<T> r) => (r as QueueRan<T>).value;
 

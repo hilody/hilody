@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/ui/playlists/list/playlist_tile.dart';
-import 'package:kanaru/src/library/ui/playlists/page/playlist_hero.dart';
-import 'package:kanaru/src/library/ui/playlists/playlist_page.dart';
-import 'package:kanaru/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/playlists/list/playlist_tile.dart';
+import 'package:hilody/src/library/ui/playlists/page/playlist_hero.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_page.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

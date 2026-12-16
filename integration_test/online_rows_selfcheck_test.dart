@@ -47,7 +47,7 @@ import 'support/online_rows_shots.dart';
 /// `rowsonline-<linux|android>-<light|dark>-<mobile|desktop>-<state>.png`
 /// (the column style puts `column-` before the state, the large text ends the
 /// state with `-200`). A capture that fails fails the test.
-/// - Linux: in `$SHOT_DIR` (without it `/tmp/kanaru-it-shots`).
+/// - Linux: in `$SHOT_DIR` (without it `/tmp/hilody-it-shots`).
 /// - Android has no runtime environment: in the app's external files dir,
 ///   `rowsonline-shots/` (`/sdcard/Android/data/<app id>/files/rowsonline-shots/`,
 ///   pull it with `adb pull`).

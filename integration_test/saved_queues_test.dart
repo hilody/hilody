@@ -8,16 +8,16 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show FocusManager, Offset, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/menus/more_button.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_hero.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_page.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_tile.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/saved_queue_recorder_provider.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/menus/more_button.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_hero.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_page.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_tile.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/saved_queue_recorder_provider.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart'
     show AlertDialog, MaterialLocalizations, Navigator, SnackBarAction;
 
@@ -31,7 +31,7 @@ import 'support/harness.dart';
 /// commands (the real recorder saves each queue that gets replaced); every
 /// other step is a real tap, hover or key press. Asserts state (texts from the
 /// app's own l10n, row counts), never icons; screenshots (app window only,
-/// `/tmp/kanaru-it/shots/linux-savedqueues-*.png`) are for comparing with
+/// `/tmp/hilody-it/shots/linux-savedqueues-*.png`) are for comparing with
 /// `mockups/` by eye and never fail the test.
 ///
 /// Run: `tool/integration_test.sh linux saved_queues_test.dart` (through the
@@ -47,7 +47,7 @@ void main() {
     addTearDown(tester.view.reset);
     final semantics = tester.ensureSemantics();
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final router = container.read(routerProvider);
     final commands = container.read(playbackCommandsProvider);
@@ -66,7 +66,7 @@ void main() {
           final bytes = (await image.toByteData(
             format: ui.ImageByteFormat.png,
           ))!;
-          final dir = Directory('/tmp/kanaru-it/shots')
+          final dir = Directory('/tmp/hilody-it/shots')
             ..createSync(recursive: true);
           File('${dir.path}/linux-savedqueues-$name.png')
               .writeAsBytesSync(bytes.buffer.asUint8List());

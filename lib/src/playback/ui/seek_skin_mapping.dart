@@ -1,13 +1,13 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Color, Offset, Size;
 
 import '../../plugins/domain/package/seekbar_spec.dart' as spec;
 import '../domain/seek_style_draw.dart';
 import '../state/seek_skin_providers.dart';
 
-// The plugin format knows `SeekbarSpec` and the decoded images; kanaru_ui
+// The plugin format knows `SeekbarSpec` and the decoded images; hilody_ui
 // knows only `KSeekSkin`. This file is the one place that maps one to the
-// other, so kanaru_ui never learns the plugin format.
+// other, so hilody_ui never learns the plugin format.
 
 KSkinColor? _colourOf(spec.SkinColor? c) => switch (c) {
   null => null,

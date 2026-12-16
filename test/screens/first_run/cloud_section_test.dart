@@ -1,13 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/screens/first_run/first_run_registration.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/screens/first_run/first_run_registration.dart';
 
 import '../../support/memory_settings_store.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'support/first_run_host.dart';
 

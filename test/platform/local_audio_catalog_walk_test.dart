@@ -2,11 +2,11 @@ import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/local_files/audio_tree_walk.dart';
-import 'package:kanaru/src/platform/data/local_files/linux_audio_catalog.dart';
-import 'package:kanaru/src/platform/data/local_files/mount_points.dart';
-import 'package:kanaru/src/platform/data/local_files/walk_isolate.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/data/local_files/audio_tree_walk.dart';
+import 'package:hilody/src/platform/data/local_files/linux_audio_catalog.dart';
+import 'package:hilody/src/platform/data/local_files/mount_points.dart';
+import 'package:hilody/src/platform/data/local_files/walk_isolate.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 
 import '../support/async_settle.dart';
 
@@ -23,7 +23,7 @@ void main() {
   late String root;
 
   setUp(() {
-    tmp = Directory.systemTemp.createTempSync('kanaru-walk');
+    tmp = Directory.systemTemp.createTempSync('hilody-walk');
     root = tmp.resolveSymbolicLinksSync();
   });
 

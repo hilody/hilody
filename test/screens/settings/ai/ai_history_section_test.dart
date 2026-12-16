@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/state/ai_chat_stats_provider.dart';
-import 'package:kanaru/src/screens/settings/ui/ai/ai_history_section.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show buildKanaruTheme;
-import 'package:kanaru/src/ai/data/conversation_rows.dart' show AiChatStats;
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/state/chat_session.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/ai_chat_stats_provider.dart';
+import 'package:hilody/src/screens/settings/ui/ai/ai_history_section.dart';
+import 'package:hilody_ui/hilody_ui.dart' show buildHilodyTheme;
+import 'package:hilody/src/ai/data/conversation_rows.dart' show AiChatStats;
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ai_settings_host.dart';
@@ -157,7 +157,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

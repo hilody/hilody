@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
-import 'package:kanaru/src/playback/data/stream_proxy/network_wake.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/reconnect_wait.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/playback/data/stream_proxy/network_wake.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/data/stream_proxy/reconnect_wait.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
 
 import '../../../playback/support/manual_open_clock.dart';
 import 'scripted_network_cost.dart';

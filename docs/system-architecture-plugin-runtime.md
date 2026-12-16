@@ -1,7 +1,7 @@
 # System architecture: plugin runtime
 
-Code: `rust/crates/kanaru_plugin_runtime/` (plain Rust, no FFI, no dependency on
-`kanaru_media`) and, on the app side, `rust/crates/kanaru_bridge/src/`
+Code: `rust/crates/hilody_plugin_runtime/` (plain Rust, no FFI, no dependency on
+`hilody_media`) and, on the app side, `rust/crates/hilody_bridge/src/`
 (`runtime_holder.rs`, `host_dart.rs`, `plugin_dto.rs`, `api/plugin_runtime.rs`,
 `api/plugin_stream.rs`). What scripts see: [plugin-host-api.md](./plugin-host-api.md).
 
@@ -34,9 +34,9 @@ survives.
 
 | Thread | Count | Started by | Notes |
 |---|---|---|---|
-| `kanaru-background-N` (bridge pool) | cores - 1 on desktop, cores / 2 (1 to 4) on Android | bridge, first use | scans (tags, covers); low priority; 8 MiB stack |
-| `kanaru-interactive-N` (bridge pool) | 2 | bridge, first use | work the user waits for |
-| `kanaru-waveform-N` (bridge pool) | 1 | bridge, first use | one waveform job decodes a whole track |
+| `hilody-background-N` (bridge pool) | cores - 1 on desktop, cores / 2 (1 to 4) on Android | bridge, first use | scans (tags, covers); low priority; 8 MiB stack |
+| `hilody-interactive-N` (bridge pool) | 2 | bridge, first use | work the user waits for |
+| `hilody-waveform-N` (bridge pool) | 1 | bridge, first use | one waveform job decodes a whole track |
 | `plugin-js-N` | 4 (`WORKER_THREADS`) | `PluginRuntime::new` | JS workers, 8 MiB stack; queue of 16 jobs |
 | `plugin-js-stream-N` | 1 (`STREAM_WORKER_THREADS`) | `PluginRuntime::new` | streaming runs, no queue |
 | `plugin-js-check` | one per `check_script` call | the call | not a pool job: must not wait for or take a worker; 8 MiB stack because the parser recurses; the call blocks until it ends |
@@ -204,11 +204,11 @@ A request with `stream` set (`PluginRunRequest.stream`: idle time and an `onEven
 
 ## Tests
 
-`crates/kanaru_plugin_runtime/tests/` share one runtime per test binary behind a
+`crates/hilody_plugin_runtime/tests/` share one runtime per test binary behind a
 lock (`common/mod.rs`) and a `FakeHost` that records every request and checks the
 `install_id`. `compat_repo.rs` runs a real plugin repository against such a host,
 locally only (see [plugin-host-api.md](./plugin-host-api.md#compatibility-check)).
-`tool/check_rust` runs the `kanaru_plugin_runtime` tests on one test thread
+`tool/check_rust` runs the `hilody_plugin_runtime` tests on one test thread
 (`-- --test-threads=1`) so the wall-clock bounds of `tests/limits.rs` do not compete
 for the CPU; each bound is its stop path's guarantee plus one scheduling
 allowance (`SCHED`).

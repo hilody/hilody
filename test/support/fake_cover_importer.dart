@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/domain/scan/native_failure.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
 
 /// Stands in for the Rust import: writes the same files, no native call.
 class FakeCoverImporter implements CoverImporter {

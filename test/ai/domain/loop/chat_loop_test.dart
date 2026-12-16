@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/chat_loop.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_ports.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/chat_loop.dart';
+import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
 
 final _now = DateTime(2026, 11, 27, 12);
 const _tools = ChatCapabilities(tools: true);

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/section_see_all_title.dart';
+import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/online/ui/rows/section_see_all_title.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'online_playlist_genre_rig.dart';

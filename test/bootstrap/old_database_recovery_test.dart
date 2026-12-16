@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/kanaru_bootstrap.dart';
-import 'package:kanaru/kanaru_ios_start.dart';
-import 'package:kanaru/src/database/old_database_file.dart';
-import 'package:kanaru/src/platform/data/json_settings_store.dart';
-import 'package:kanaru/src/platform/domain/setting.dart';
-import 'package:kanaru/src/platform/domain/settings_store.dart';
-import 'package:kanaru/src/playback/domain/playback_settings.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/hilody_bootstrap.dart';
+import 'package:hilody/hilody_ios_start.dart';
+import 'package:hilody/src/database/old_database_file.dart';
+import 'package:hilody/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/domain/setting.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
 
 import '../support/test_app_paths.dart';
 
@@ -19,7 +19,7 @@ void main() {
   late TestAppPaths paths;
   late File file;
   setUp(() {
-    tmp = Directory.systemTemp.createTempSync('kanaru_old_db');
+    tmp = Directory.systemTemp.createTempSync('hilody_old_db');
     paths = TestAppPaths.under(tmp);
     file = File('${paths.dataDir.path}/$databaseFileName');
   });
@@ -28,7 +28,7 @@ void main() {
   Future<BootstrapResult> start({
     Future<bool> Function(Object, AppPaths, SettingsStore)? recover,
     Future<void> Function(AppDatabase db, SettingsStore settings)? repair,
-    List<KanaruExtension> extensions = const [],
+    List<HilodyExtension> extensions = const [],
   }) => bootstrap(
     extensions: extensions,
     loadNative: () async => 'v',
@@ -162,7 +162,7 @@ void main() {
   });
 }
 
-class _Hook implements KanaruExtension {
+class _Hook implements HilodyExtension {
   _Hook(this.onStart);
   final void Function() onStart;
   @override

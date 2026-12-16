@@ -1,9 +1,9 @@
 import '../../support/memory_settings_store.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
-import 'package:kanaru/src/library/state/cloud/cloud_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/library/cloud_settings_section.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/cloud/cloud_settings.dart';
+import 'package:hilody/src/screens/settings/ui/library/cloud_settings_section.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../first_run/support/first_run_host.dart';

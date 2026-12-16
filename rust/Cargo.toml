@@ -1,12 +1,12 @@
-# Kanaru native code: one Cargo workspace, three crates.
+# Hilody native code: one Cargo workspace, three crates.
 #
-# - kanaru_media: tags, covers, waveform (lofty, symphonia, image). No FFI.
-# - kanaru_plugin_runtime: untrusted plugin JS (QuickJS). No FFI.
-# - kanaru_bridge: the only cdylib / staticlib and the only crate that knows
+# - hilody_media: tags, covers, waveform (lofty, symphonia, image). No FFI.
+# - hilody_plugin_runtime: untrusted plugin JS (QuickJS). No FFI.
+# - hilody_bridge: the only cdylib / staticlib and the only crate that knows
 #   flutter_rust_bridge. It depends on both crates above; they never depend on
 #   each other.
 #
-# cargokit (rust_builder/) builds crates/kanaru_bridge; Cargo finds this
+# cargokit (rust_builder/) builds crates/hilody_bridge; Cargo finds this
 # workspace from there, so every member is rebuilt when it changes.
 [workspace]
 resolver = "2"
@@ -96,7 +96,7 @@ cssparser = "=0.38.0"
 ureq = { version = "=3.1.4", default-features = false }
 zip = { version = "=9.5.1", default-features = false, features = ["deflate-flate2"] }
 
-# Dev-only: makes `-p kanaru_plugin_runtime` compile alone (zip needs a flate2
+# Dev-only: makes `-p hilody_plugin_runtime` compile alone (zip needs a flate2
 # backend; the workspace build gets it from other crates). Same version as the lock.
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 
@@ -104,8 +104,8 @@ flate2 = { version = "=1.1.11", default-features = false, features = ["rust_back
 # no timeout, no persisted failure files.
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 
-kanaru_media = { path = "crates/kanaru_media" }
-kanaru_plugin_runtime = { path = "crates/kanaru_plugin_runtime" }
+hilody_media = { path = "crates/hilody_media" }
+hilody_plugin_runtime = { path = "crates/hilody_plugin_runtime" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

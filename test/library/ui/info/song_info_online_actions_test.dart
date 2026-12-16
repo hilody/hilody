@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 import 'song_info_fixtures.dart';

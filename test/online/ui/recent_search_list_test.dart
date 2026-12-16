@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart' show Size, TextButton;
 import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/search_history/search_history.dart';
-import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
-import 'package:kanaru/src/online/ui/states/online_icons.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/search_history/search_history.dart';
+import 'package:hilody/src/library/state/search_history/search_history_provider.dart';
+import 'package:hilody/src/online/ui/states/online_icons.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../search/search_test_support.dart' show captureLogs, flat;
 import 'online_ui_support.dart';

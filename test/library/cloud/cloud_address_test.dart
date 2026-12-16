@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/cloud/cloud_address.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/cloud/cloud_address.dart';
 
 void main() {
   test('cloud connection uses normalized synced URL', () {

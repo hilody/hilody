@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/async/serial_chain.dart';
+import 'package:hilody/src/foundation/async/serial_chain.dart';
 
 void main() {
   test('tasks run one after another in call order', () async {

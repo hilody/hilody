@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/sleep_timer_state.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_draft.dart';
+import 'package:hilody/src/playback/domain/sleep_timer_state.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_draft.dart';
 
 void main() {
   group('ranges', () {

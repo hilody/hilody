@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/ui/detail/detail_hero_actions.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/ui/detail/detail_hero_actions.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// The hero row has room for five icon buttons on 320 dp at 200 % text: it
 /// is one row, never a wrap.
@@ -17,7 +17,7 @@ Future<void> _pump(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildKanaruTheme(brightness: Brightness.light),
+      theme: buildHilodyTheme(brightness: Brightness.light),
       locale: const Locale('vi'),
       localizationsDelegates: [
         AppLocalizations.delegate,

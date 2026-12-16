@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/flight_source.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_text_styles.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/playback/ui/flight_source.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_text_styles.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';

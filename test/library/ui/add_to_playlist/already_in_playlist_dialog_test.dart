@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/ui/add_to_playlist/already_in_playlist_dialog.dart';
-import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist_model.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/already_in_playlist_dialog.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist_model.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/picker_host.dart';

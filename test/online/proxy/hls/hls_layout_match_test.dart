@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_layout_match.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_layout_match.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_open.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import 'support/fmp4_builder.dart';
 import 'support/hls_fixtures.dart';

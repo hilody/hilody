@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/scan/scan_capabilities.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/library/ui/browse/library_empty_state.dart';
-import 'package:kanaru/src/library/ui/library_settings_links.dart';
-import 'package:kanaru/src/library/ui/scan/scan_progress_card.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/scan/scan_capabilities.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/library/ui/browse/library_empty_state.dart';
+import 'package:hilody/src/library/ui/library_settings_links.dart';
+import 'package:hilody/src/library/ui/scan/scan_progress_card.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 // reuse-ok: test-fake: scenario double: also a ScanOrigin, so `is ScanOrigin` checks see it
@@ -55,7 +55,7 @@ Future<(GoRouter, ProviderContainer)> _pump(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

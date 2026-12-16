@@ -2,7 +2,7 @@ import 'dart:ui' show Size;
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 
 import '../../playback/support/seek_style_fixtures.dart';
 import 'support/settings_host.dart';

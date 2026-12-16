@@ -1,6 +1,6 @@
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
 
 /// The hosts the fixture upstream answers for.
 const worldHosts = [

@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/now_playing_auto_hide.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/now_playing_chrome.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/now_playing_auto_hide.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/now_playing_chrome.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/semantics_labels.dart';

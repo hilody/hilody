@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/detail/detail_queue.dart';
-import 'package:kanaru/src/online/state/detail/detail_state.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/detail/detail_queue.dart';
+import 'package:hilody/src/online/state/detail/detail_state.dart';
 
 import 'detail_support.dart';
 

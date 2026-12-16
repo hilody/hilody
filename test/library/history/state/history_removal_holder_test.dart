@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
-import 'package:kanaru/src/library/state/history/history_removal_holder.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/library/state/history/history_removal_holder.dart';
 
 import 'fake_history_store.dart';
 

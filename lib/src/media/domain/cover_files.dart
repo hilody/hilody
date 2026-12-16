@@ -22,7 +22,7 @@ String coverRelativePath(String coverKey, CoverSize size) {
 }
 
 /// Prefix of temporary files while a cover is being written.
-const String coverTempPrefix = '.kanaru-tmp-';
+const String coverTempPrefix = '.hilody-tmp-';
 
 /// Written in `<cache>/covers/` once the layout exists. A missing marker
 /// (cache cleared by Android or a cleaner app) means the scanner resets

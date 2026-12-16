@@ -11,7 +11,7 @@ final _log = Logger('RemoteLoadHook');
 const remoteFormats = {'mp3', 'mov', 'matroska'};
 
 /// mpv opens nothing for this name: the entry fails without a request.
-const refusedStreamUrl = 'kanaru-refused://';
+const refusedStreamUrl = 'hilody-refused://';
 
 const codeOptionsNotApplied = 'options-not-applied';
 const codeOptionsTimeout = 'options-timeout';
@@ -83,7 +83,7 @@ bool _isLocalPath(String path) {
 /// A local path is left alone. A URL handed out gets its per-file pins, read
 /// back, and (when [remoteCache] is given) a capped demuxer cache. Anything
 /// else (no slot, unreadable path, another scheme, a pin that did not stick)
-/// is refused: mpv opens `kanaru-refused://` and moves on.
+/// is refused: mpv opens `hilody-refused://` and moves on.
 Future<HookOutcome> runRemoteLoadHook({
   required MpvProperties mpv,
   required HandedOutSlots slots,

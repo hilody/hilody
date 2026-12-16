@@ -3,16 +3,16 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dart';
-import 'package:kanaru/src/library/state/browse/detail_providers.dart';
-import 'package:kanaru/src/library/state/covers/cover_dialog_options.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/browse/custom_cover_index_providers.dart';
+import 'package:hilody/src/library/state/browse/detail_providers.dart';
+import 'package:hilody/src/library/state/covers/cover_dialog_options.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 
 import 'cover_test_support.dart';
 import '../../support/test_app_paths.dart';
@@ -33,7 +33,7 @@ String _albumKey(String name) => AlbumKey('artist', name).encode();
 
 void main() {
   late Directory cache;
-  setUp(() => cache = Directory.systemTemp.createTempSync('kanaru_opts_'));
+  setUp(() => cache = Directory.systemTemp.createTempSync('hilody_opts_'));
   tearDown(() => cache.deleteSync(recursive: true));
 
   final artist = ArtistKey('artist');

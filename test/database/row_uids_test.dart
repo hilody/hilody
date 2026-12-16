@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/row_uids.dart';
+import 'package:hilody/src/database/row_uids.dart';
 
 void main() {
   const source = 'src:6fbc6d9e3d2c491a';

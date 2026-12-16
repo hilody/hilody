@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/lyrics/data/translation/translate_runner.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
-import 'package:kanaru/src/lyrics/data/translation/translation_cache_store.dart';
-import 'package:kanaru/src/lyrics/data/translation/translation_job_types.dart';
-import 'package:kanaru/src/lyrics/data/translation/translation_jobs.dart';
-import 'package:kanaru/src/lyrics/data/translation/translation_services.dart';
-import 'package:kanaru/src/plugins/data/run/plugin_pauses.dart';
-import 'package:kanaru/src/plugins/domain/package/translate_spec.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/lyrics/data/translation/translate_runner.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_content_hash.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_job_types.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_jobs.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_services.dart';
+import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
+import 'package:hilody/src/plugins/domain/package/translate_spec.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../support/fake_plugin_runner.dart';

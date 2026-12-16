@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show ApplyInterceptor, driftRuntimeOptions;
 import 'package:drift/native.dart';
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 import 'query_capture.dart';
 

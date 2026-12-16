@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart' show SourceKind, TrackStatus;
-import 'package:kanaru/src/library/state/browse/selection_providers.dart'
+import 'package:hilody/src/database/database.dart' show SourceKind, TrackStatus;
+import 'package:hilody/src/library/state/browse/selection_providers.dart'
     show selectionDurationReaderProvider;
-import 'package:kanaru/src/library/ui/selection/selection_bar.dart';
-import 'package:kanaru/src/library/ui/selection/selection_row.dart';
-import 'package:kanaru/src/library/ui/songs/song_row_placeholder.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/selection/selection_bar.dart';
+import 'package:hilody/src/library/ui/selection/selection_row.dart';
+import 'package:hilody/src/library/ui/songs/song_row_placeholder.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../browse/support/library_fixture.dart';
 import '../../../database/support/test_db.dart';

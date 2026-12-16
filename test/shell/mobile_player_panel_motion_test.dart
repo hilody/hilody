@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/playback/ui/play_pause_button.dart';
-import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
-import 'package:kanaru/src/shell/ui/mobile_player_panel_layers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/ui/play_pause_button.dart';
+import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
+import 'package:hilody/src/shell/ui/mobile_player_panel_layers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/icon_button_finders.dart';

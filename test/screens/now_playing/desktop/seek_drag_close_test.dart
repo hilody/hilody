@@ -1,12 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_scrub_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KWaveformSeekBar;
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_scrub_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KWaveformSeekBar;
 
 import '../../../shell/support/desktop_now_playing_host.dart';
 import '../../../support/async_settle.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart' show BuildContext, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../ai/state/chat_attachments.dart';
 import '../../ai/state/chat_view/chat_view_state.dart';

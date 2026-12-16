@@ -1,12 +1,12 @@
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_storage_store.dart';
-import 'package:kanaru/src/plugins/data/install/write_queue.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/data/store/plugin_storage_store.dart';
+import 'package:hilody/src/plugins/data/install/write_queue.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
 
 import '../../plugins/data/store_test_support.dart';
 import '../../plugins/domain/plugin_test_support.dart';

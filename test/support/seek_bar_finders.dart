@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// Finders and readers of the seek bar the app drew, by what it is and what it
 /// was given, never by pixels. The hosts keep their identity across a style

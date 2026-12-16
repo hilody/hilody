@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/online_page.dart';
-import 'package:kanaru/src/online/ui/online_root/online_source_root.dart';
+import 'package:hilody/src/online/ui/online_page.dart';
+import 'package:hilody/src/online/ui/online_root/online_source_root.dart';
 
 import 'online_ui_support.dart';
 

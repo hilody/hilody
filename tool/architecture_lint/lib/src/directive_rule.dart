@@ -62,7 +62,7 @@ class _DirectiveVisitor extends SimpleAstVisitor<void> {
     final fileRel = p.isWithin(src, unit.file.path)
         ? p.posix.joinAll(p.split(p.relative(unit.file.path, from: src)))
         : null;
-    final inPackage = p.isWithin(p.join(root, 'packages', 'kanaru_ui'), unit.file.path);
+    final inPackage = p.isWithin(p.join(root, 'packages', 'hilody_ui'), unit.file.path);
     for (final lit in [main, ...alternatives]) {
       final uri = lit.stringValue;
       if (uri == null) continue;

@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/widgets.dart' show BuildContext, Widget;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/paged/more_route.dart';
-import 'package:kanaru/src/online/state/paged/paged_key.dart';
-import 'package:kanaru/src/online/ui/see_all/more_location.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/paged/more_route.dart';
+import 'package:hilody/src/online/state/paged/paged_key.dart';
+import 'package:hilody/src/online/ui/see_all/more_location.dart';
 
 import '../../state/browse/browse_fixtures.dart' show pageOk;
 import '../genre/genre_support.dart' show GenreEnv, genreCaps, pumpGenre;

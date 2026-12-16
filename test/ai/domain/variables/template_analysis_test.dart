@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
-import 'package:kanaru/src/ai/domain/variables/template_analysis.dart';
-import 'package:kanaru/src/ai/domain/variables/variable_filler.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/variables/template_analysis.dart';
+import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
 
 import '../tools/fake_tool_env.dart';
 

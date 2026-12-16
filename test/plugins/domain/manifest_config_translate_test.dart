@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/package/host_rules.dart';
-import 'package:kanaru/src/plugins/domain/package/package_problem.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/package/host_rules.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 import 'plugin_test_support.dart';
 

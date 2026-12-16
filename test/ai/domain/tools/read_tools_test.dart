@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool_registry.dart';
-import 'package:kanaru/src/ai/domain/tools/read_tools.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
+import 'package:hilody/src/ai/domain/tools/read_tools.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 
 import 'fake_tool_env.dart';
 

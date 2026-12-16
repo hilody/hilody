@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/plugin_page_location.dart';
+import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
 
 void main() {
   test('plain location has no query', () {

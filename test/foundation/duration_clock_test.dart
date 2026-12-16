@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/format/duration_clock.dart';
+import 'package:hilody/src/foundation/format/duration_clock.dart';
 
 void main() {
   group('formatClock', () {

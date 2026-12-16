@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/extension/kanaru_extension.dart';
-import 'package:kanaru/src/platform/domain/window_close.dart';
-import 'package:kanaru/src/router/state/app_flush.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/hilody_extension.dart';
+import 'package:hilody/src/platform/domain/window_close.dart';
+import 'package:hilody/src/router/state/app_flush.dart';
 
 import '../support/app_harness.dart';
 import '../support/memory_settings_store.dart';
@@ -26,7 +26,7 @@ class _CountingStore extends MemorySettingsStore {
   Future<void> flush() async => log.add('settings');
 }
 
-class _Ext implements KanaruExtension {
+class _Ext implements HilodyExtension {
   _Ext(this.onRegister);
   final void Function(ExtensionRegistry) onRegister;
 
@@ -43,7 +43,7 @@ void main() {
   ) async {
     final log = <String>[];
     final guard = _RecordingGuard();
-    await pumpKanaruApp(
+    await pumpHilodyApp(
       tester,
       settings: _CountingStore(log),
       windowCloseGuard: guard,
@@ -68,7 +68,7 @@ void main() {
       void Function(ExtensionRegistry) register,
       FlushCoordinator coordinator,
     ) async {
-      final container = await pumpKanaruApp(
+      final container = await pumpHilodyApp(
         tester,
         extensions: [const NavFixture(), _Ext(register)],
       );

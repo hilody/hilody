@@ -1,4 +1,4 @@
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 /// SQL builders for one bench library: the formulas that tie a row number `g`
 /// to its album, artist, genre and so on, so the tracks and their name rows

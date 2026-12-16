@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/scan/scan_settings.dart';
-import 'package:kanaru/src/library/state/scan/setup_completion.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/state/cover_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru/src/screens/first_run/ui/first_run_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/state/scan/scan_settings.dart';
+import 'package:hilody/src/library/state/scan/setup_completion.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/cover_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody/src/screens/first_run/ui/first_run_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_scan_commands.dart';
@@ -64,7 +64,7 @@ void main() {
       store = _CountingStore();
       scanner = FakeScanCommands();
       final catalog = FakeCatalog()..suggestion = '/home/u/Music';
-      container = await pumpKanaruApp(
+      container = await pumpHilodyApp(
         tester,
         settings: store,
         scanner: scanner,

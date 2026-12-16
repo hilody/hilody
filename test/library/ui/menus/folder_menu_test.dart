@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/ui/folders/folder_locations.dart';
-import 'package:kanaru/src/library/domain/browse/folder_tree.dart';
-import 'package:kanaru/src/library/ui/menus/folder_menu.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/folders/folder_locations.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
+import 'package:hilody/src/library/ui/menus/folder_menu.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 
 import 'menu_fixtures.dart';
 

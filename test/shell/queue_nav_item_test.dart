@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/library/library_extension.dart';
-import 'package:kanaru/src/screens/now_playing/now_playing_registration.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/library/library_extension.dart';
+import 'package:hilody/src/screens/now_playing/now_playing_registration.dart';
 
 void main() {
   // The saved queues are a page of the Playlist tab: the library registers

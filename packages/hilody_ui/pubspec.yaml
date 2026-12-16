@@ -1,0 +1,22 @@
+name: hilody_ui
+description: "Hilody design system: tokens, theme and shared widgets. Knows nothing about the app."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_color_utilities: ^0.13.0
+  material_ui: ^1.10.0
+  fluentui_system_icons: ^1.1.273
+  gap: ^3.1.0
+  flex_color_picker: ^4.0.0
+  lottie: ^3.8.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

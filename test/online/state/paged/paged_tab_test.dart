@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/browse/flat_merge.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/browse/paged_runs.dart';
-import 'package:kanaru/src/online/state/paged/paged_page_state.dart';
-import 'package:kanaru/src/online/state/paged/paged_tab.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/browse/flat_merge.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/browse/paged_runs.dart';
+import 'package:hilody/src/online/state/paged/paged_page_state.dart';
+import 'package:hilody/src/online/state/paged/paged_tab.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 
 import '../browse/browse_fixtures.dart' show call, flatPage, track;
 

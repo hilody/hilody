@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/text/text_fold.dart';
+import 'package:hilody/src/foundation/text/text_fold.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 void main() {

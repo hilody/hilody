@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_body_pump.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_segment_store.dart';
-import 'package:kanaru/src/online/data/proxy/plugin_playthrough.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/remote_failure_map.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_body_pump.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_segment_store.dart';
+import 'package:hilody/src/online/data/proxy/plugin_playthrough.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
+import 'package:hilody/src/online/data/proxy/remote_failure_map.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../../../playback/support/manual_open_clock.dart';
 import '../../../support/async_settle.dart';

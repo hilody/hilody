@@ -145,7 +145,7 @@ class AndroidEnvironment {
       runRustTool,
     ));
 
-    // kanaru-local-patch: android bindgen env (see docs/code-standards.md)
+    // hilody-local-patch: android bindgen env (see docs/code-standards.md)
     // Local patch of vendored cargokit, not upstream code. rquickjs-sys ships
     // no Android bindings, so bindgen runs while building for Android. It must
     // use the NDK clang: a wrapped host clang (the Nix dev shell) adds host
@@ -168,7 +168,7 @@ class AndroidEnvironment {
         libClangEnv['LIBCLANG_PATH'] = libClangDir;
       }
     }
-    // kanaru-local-patch end
+    // hilody-local-patch end
 
     // Make sure that run_build_tool is working properly even initially launched directly
     // through dart run.
@@ -184,10 +184,10 @@ class AndroidEnvironment {
       ranlibKey: ranlibValue,
       rustFlagsKey: rustFlagsValue,
       linkerKey: selfPath,
-      // kanaru-local-patch: android bindgen env (see docs/code-standards.md)
+      // hilody-local-patch: android bindgen env (see docs/code-standards.md)
       'CLANG_PATH': clangPathValue,
       ...libClangEnv,
-      // kanaru-local-patch end
+      // hilody-local-patch end
       // Recognized by main() so we know when we're acting as a wrapper
       '_CARGOKIT_NDK_LINK_TARGET': targetArg,
       '_CARGOKIT_NDK_LINK_CLANG': ccValue,

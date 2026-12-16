@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/library_tabs.dart';
-import 'package:kanaru/src/library/ui/history/history_locations.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/library/domain/library_tabs.dart';
+import 'package:hilody/src/library/ui/history/history_locations.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/bottom_bar_finders.dart';

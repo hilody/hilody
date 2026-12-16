@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/text/text_fold.dart';
-import 'package:kanaru/src/library/domain/browse/list_sections.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/section_keys.dart';
+import 'package:hilody/src/foundation/text/text_fold.dart';
+import 'package:hilody/src/library/domain/browse/list_sections.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/section_keys.dart';
 
 /// A [LocalMonth] for a zone [offset] from UTC.
 LocalMonth zone(Duration offset) => (ms) {

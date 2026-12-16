@@ -26,7 +26,7 @@ targets, GTK and libmpv for Linux) comes from `flake.nix`:
 
 ```bash
 nix develop            # or: direnv allow
-flutter pub get        # resolves the pub workspace (app, packages/kanaru_ui, rust_builder)
+flutter pub get        # resolves the pub workspace (app, packages/hilody_ui, rust_builder)
 ```
 
 Run every command below inside that shell, or prefix it with `nix develop -c`.
@@ -44,10 +44,10 @@ flutter test                             # app tests
 tool/integration_test.sh linux           # real-app integration tests (see docs/integration-tests.md)
 tool/integration_test.sh android         # same on the test phone ($ANDROID_SERIAL)
 tool/build_apk.sh [--release|--profile|--debug]   # APK with a writable integration_test copy (Nix SDK is read-only; docs/integration-tests.md)
-(cd packages/kanaru_ui && flutter test)  # design system tests
+(cd packages/hilody_ui && flutter test)  # design system tests
 (cd tool/architecture_lint && dart test) # gate tests
 flutter pub run build_runner build --delete-conflicting-outputs   # drift codegen
-RUSTC_BOOTSTRAP=1 flutter_rust_bridge_codegen generate             # after editing rust/crates/kanaru_bridge/src/api
+RUSTC_BOOTSTRAP=1 flutter_rust_bridge_codegen generate             # after editing rust/crates/hilody_bridge/src/api
 cargo test --manifest-path rust/Cargo.toml
 cargo clippy --manifest-path rust/Cargo.toml --all-targets
 ```
@@ -68,7 +68,7 @@ CI runs the same script one part per job: `tool/check static`, `tool/check app-t
 `tool/check app-tests 2/6 -- -j 1` passes the args after `--` to `flutter test`.
 
 It runs `dart run tool/merge_arb.dart --check`, `tool/check_reuse`, `tool/check_names`, `flutter gen-l10n`, `flutter analyze`, `dart analyze`, `dart run tool/check_architecture.dart`,
-`flutter test` in the app, in `packages/kanaru_ui` and the gate's own tests in
+`flutter test` in the app, in `packages/hilody_ui` and the gate's own tests in
 `tool/architecture_lint`. Run it before opening a PR; CI runs the same checks, split into parallel jobs.
 
 Why `dart analyze` and not only `flutter analyze`: the architecture rules
@@ -110,12 +110,12 @@ uses the mobile shell.
 | Path | What |
 |---|---|
 | `lib/src/<module>/` | App modules by domain (see ARCHITECTURE.md) |
-| `lib/kanaru.dart`, `lib/kanaru_bootstrap.dart`, `lib/kanaru_ios_start.dart`, `lib/main.dart` | Public API, startup, entry point |
+| `lib/hilody.dart`, `lib/hilody_bootstrap.dart`, `lib/hilody_ios_start.dart`, `lib/main.dart` | Public API, startup, entry point |
 | `lib/l10n/` | Strings: edit `parts/`, `tool/merge_arb.dart` merges them into `app_*.arb`, generated code in `lib/l10n/gen/` |
-| `packages/kanaru_ui/` | Design system (tokens, theme, widgets), knows nothing about music |
-| `packages/kanaru_extensions/` | Extension list of this build; empty in the public repo |
-| `rust/` | Cargo workspace: `kanaru_media`, `kanaru_plugin_runtime`, `kanaru_bridge` |
-| `rust_builder/` | cargokit glue that builds `kanaru_bridge` |
+| `packages/hilody_ui/` | Design system (tokens, theme, widgets), knows nothing about music |
+| `packages/hilody_extensions/` | Extension list of this build; empty in the public repo |
+| `rust/` | Cargo workspace: `hilody_media`, `hilody_plugin_runtime`, `hilody_bridge` |
+| `rust_builder/` | cargokit glue that builds `hilody_bridge` |
 | `integration_test/` | Real-app tests and their generated fixtures (docs/integration-tests.md) |
 | `tool/` | `check` (gate), `integration_test.sh`, `build_apk.sh`, `android_writable_sdk.sh`, `make_fixtures.sh`, `check_architecture.dart`, `merge_arb.dart` (l10n parts), `architecture_lint/` (analyzer plugin and CLI) |
 | `architecture.yaml` | Module DAG used by the gate |

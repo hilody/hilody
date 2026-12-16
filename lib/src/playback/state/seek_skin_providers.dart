@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KLottieThumb;
+import 'package:hilody_ui/hilody_ui.dart' show KLottieThumb;
 import 'package:logging/logging.dart';
 
 import '../../plugins/domain/package/seekbar_assets.dart';
@@ -54,7 +54,7 @@ class DecodedSkin {
 
 /// The one decode path: the sprite thumb and the emitter image of [spec] from
 /// [assets] (bare file names), at [dpr]. A Lottie thumb is checked against the
-/// Lottie rules and parsed by the loader (the bytes go to kanaru_ui). Stops and disposes what it decoded when
+/// Lottie rules and parsed by the loader (the bytes go to hilody_ui). Stops and disposes what it decoded when
 /// [isCancelled] turns true.
 Future<DecodedSkin?> decodeSkin(
   SeekbarSpec spec,

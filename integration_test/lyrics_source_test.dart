@@ -8,28 +8,28 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show Offset, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_summary.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_gap_mark.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_labels.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_state_view.dart';
-import 'package:kanaru/src/lyrics/ui/synced_lyrics_view.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_summary.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_labels.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_state_view.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Dialog, Navigator;
 
 import 'support/harness.dart';
@@ -64,7 +64,7 @@ void main() {
     // before the scan: a copy of the no-lyrics tone with an `.lrc` beside it.
     final gapPrepared = _prepareGapFixture();
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final ids = await app.trackIdsByTitle();
     final player = container.read(playerControllerProvider);
@@ -81,7 +81,7 @@ void main() {
           final bytes = (await image.toByteData(
             format: ui.ImageByteFormat.png,
           ))!;
-          final dir = Directory('/tmp/kanaru-it/shots')
+          final dir = Directory('/tmp/hilody-it/shots')
             ..createSync(recursive: true);
           File('${dir.path}/lyrics-source-$name.png')
               .writeAsBytesSync(bytes.buffer.asUint8List());
@@ -509,7 +509,7 @@ void main() {
 bool _prepareGapFixture() {
   if (!Platform.isLinux) return false;
   final config =
-      Platform.environment['XDG_CONFIG_HOME'] ?? '/tmp/kanaru-it/config';
+      Platform.environment['XDG_CONFIG_HOME'] ?? '/tmp/hilody-it/config';
   final dirs = File('$config/user-dirs.dirs');
   if (!dirs.existsSync()) return false;
   final match = RegExp(

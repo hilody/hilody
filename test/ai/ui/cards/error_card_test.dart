@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/driver_results.dart';
-import 'package:kanaru/src/ai/domain/output/ai_error_code.dart';
-import 'package:kanaru/src/ai/domain/output/chat_outcome.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_inputs.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/driver_results.dart';
+import 'package:hilody/src/ai/domain/output/ai_error_code.dart';
+import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../support/chat_ui_support.dart';
 import 'card_harness.dart';

@@ -4,11 +4,11 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/router/state/app_flush.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/router/state/app_flush.dart';
 
 import '../support/memory_settings_store.dart';
 import 'support/test_db.dart';
@@ -51,7 +51,7 @@ void main() {
 
     setUp(() async {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-      dir = Directory.systemTemp.createTempSync('kanaru_wal_');
+      dir = Directory.systemTemp.createTempSync('hilody_wal_');
       file = File('${dir.path}/hilody.db');
       db = AppDatabase.file(file);
       await db.openedConnection();

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_span.dart';
+import 'package:hilody/src/library/domain/history/history_span.dart';
 
 void main() {
   group('historySpanText', () {

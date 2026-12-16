@@ -1,5 +1,5 @@
-import 'package:kanaru/src/storage/data/m3u/m3u_line_resolver.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
+import 'package:hilody/src/storage/data/m3u/m3u_line_resolver.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_parse.dart';
 
 /// A resolved line: [path] for a found file, else [reason] (and optionally
 /// [candidate]).

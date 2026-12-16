@@ -2,13 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/browse/page_layer_scope.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/browse/page_layer_scope.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -104,7 +104,7 @@ void main() {
   group('playlist page, mobile shell', () {
     testWidgets('Back: edit mode, then the filter, then the page', (t) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 400);
+      final c = await pumpHilodyApp(t, width: 400);
       await _seedFavorites(t, c);
       await _openFavorites(t, desktop: false);
       await _filterBy(t, 'alp');
@@ -132,7 +132,7 @@ void main() {
       t,
     ) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 400);
+      final c = await pumpHilodyApp(t, width: 400);
       final tracks = await _seedFavorites(t, c);
       await _openFavorites(t, desktop: false);
       await _enterEdit(t);
@@ -157,7 +157,7 @@ void main() {
   group('playlist page, desktop shell', () {
     testWidgets('Esc: edit mode, then the filter, then the page', (t) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 1400);
+      final c = await pumpHilodyApp(t, width: 1400);
       await _seedFavorites(t, c);
       await _openFavorites(t, desktop: true);
       await _filterBy(t, 'alp');
@@ -181,7 +181,7 @@ void main() {
 
     testWidgets('Esc: the app-wide panel collapses first, once', (t) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 1400);
+      final c = await pumpHilodyApp(t, width: 1400);
       final tracks = await _seedFavorites(t, c);
       await _openFavorites(t, desktop: true);
       await _enterEdit(t);
@@ -206,7 +206,7 @@ void main() {
       t,
     ) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 1400);
+      final c = await pumpHilodyApp(t, width: 1400);
       await _seedFavorites(t, c);
       await _openFavorites(t, desktop: true);
       await _filterBy(t, 'alp');
@@ -223,7 +223,7 @@ void main() {
 
     testWidgets('Esc in the filter field closes only the filter', (t) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 1400);
+      final c = await pumpHilodyApp(t, width: 1400);
       await _seedFavorites(t, c);
       await _openFavorites(t, desktop: true);
       await _filterBy(t, 'alp');
@@ -239,7 +239,7 @@ void main() {
   group('playlist list page, desktop shell', () {
     testWidgets('Esc: the FAB menu, then the filter, then the page', (t) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 1400);
+      final c = await pumpHilodyApp(t, width: 1400);
       await _seedFavorites(t, c);
       await t.runAsync(
         () => c.read(playlistStoreProvider).createPlaylist(name: 'Solo'),
@@ -292,7 +292,7 @@ void main() {
     testWidgets('desktop: Esc closes the menu and the page stays; the next '
         'Esc leaves', (t) async {
       final handle = t.ensureSemantics();
-      final c = await pumpKanaruApp(t, width: 1400);
+      final c = await pumpHilodyApp(t, width: 1400);
       await _seedFavorites(t, c);
       await _openFavorites(t, desktop: true);
       await t.tap(

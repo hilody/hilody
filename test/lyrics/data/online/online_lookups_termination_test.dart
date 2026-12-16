@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/online/online_lookups.dart';
-import 'package:kanaru/src/lyrics/data/online/online_row_mapper.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_cache_pick.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_rows.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/lyrics/data/online/online_lookups.dart';
+import 'package:hilody/src/lyrics/data/online/online_row_mapper.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_target.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/online/online_cache_pick.dart';
+import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../support/fake_plugin_runner.dart';

@@ -1,27 +1,27 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/data/db_song_speed_store.dart';
-import 'package:kanaru/src/playback/domain/song_speed_store.dart';
-import 'package:kanaru/src/playback/data/db_track_title_lookup.dart';
-import 'package:kanaru/src/playback/domain/track_title_lookup.dart';
-import 'package:kanaru/src/playback/data/playable_resolver.dart';
-import 'package:kanaru/src/playback/data/queue_repository.dart';
-import 'package:kanaru/src/playback/data/start_guard.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/playback_focus.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/remote_duration_store.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/playback/data/play_log_writer.dart';
-import 'package:kanaru/src/playback/data/remote_duration_writer.dart';
-import 'package:kanaru/src/playback/state/listen_recorder.dart';
-import 'package:kanaru/src/playback/state/player_controller.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/db_song_speed_store.dart';
+import 'package:hilody/src/playback/domain/song_speed_store.dart';
+import 'package:hilody/src/playback/data/db_track_title_lookup.dart';
+import 'package:hilody/src/playback/domain/track_title_lookup.dart';
+import 'package:hilody/src/playback/data/playable_resolver.dart';
+import 'package:hilody/src/playback/data/queue_repository.dart';
+import 'package:hilody/src/playback/data/start_guard.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/playback_focus.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/remote_duration_store.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/data/play_log_writer.dart';
+import 'package:hilody/src/playback/data/remote_duration_writer.dart';
+import 'package:hilody/src/playback/state/listen_recorder.dart';
+import 'package:hilody/src/playback/state/player_controller.dart';
 
 import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
 

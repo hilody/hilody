@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/waveform_codec.dart';
-import 'package:kanaru/src/playback/domain/waveform.dart';
+import 'package:hilody/src/playback/data/waveform_codec.dart';
+import 'package:hilody/src/playback/domain/waveform.dart';
 
 void main() {
   test('a ready waveform round trips', () {

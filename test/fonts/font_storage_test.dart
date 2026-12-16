@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/data/font_storage.dart';
-import 'package:kanaru/src/fonts/domain/app_font.dart';
+import 'package:hilody/src/fonts/data/font_storage.dart';
+import 'package:hilody/src/fonts/domain/app_font.dart';
 
 import '../support/test_app_paths.dart';
 

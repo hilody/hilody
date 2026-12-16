@@ -2,24 +2,24 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/ai/domain/conversation/ai_conversation.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/driver_results.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/output/chat_outcome.dart';
-import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/ai/state/chat_conversation_providers.dart';
-import 'package:kanaru/src/ai/state/chat_messages_provider.dart';
-import 'package:kanaru/src/ai/state/chat_providers.dart';
-import 'package:kanaru/src/ai/state/chat_session.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_inputs.dart';
-import 'package:kanaru/src/ai/state/chat_view/history_view.dart';
-import 'package:kanaru/src/ai/state/live_text_provider.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart';
-import 'package:kanaru/src/ai/ui/chat_host.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/driver_results.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/state/chat_conversation_providers.dart';
+import 'package:hilody/src/ai/state/chat_messages_provider.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/state/chat_view/history_view.dart';
+import 'package:hilody/src/ai/state/live_text_provider.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
 
 /// Names of the conversations of [FakeChatSession], by id.
 class FakeChatTitles extends Notifier<Map<int, String>> {

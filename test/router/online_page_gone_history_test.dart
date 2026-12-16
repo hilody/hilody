@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/shell/ui/desktop_top_bar.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/icon_button_finders.dart';

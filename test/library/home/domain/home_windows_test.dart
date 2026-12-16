@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/home/home_windows.dart';
+import 'package:hilody/src/library/domain/home/home_windows.dart';
 
 int _ms(int y, int m, int d, [int h = 0, int mi = 0]) =>
     DateTime(y, m, d, h, mi).millisecondsSinceEpoch;

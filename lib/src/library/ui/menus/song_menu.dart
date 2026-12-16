@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart' show BuildContext;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';

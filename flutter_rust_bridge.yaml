@@ -1,3 +1,3 @@
 rust_input: crate::api
-rust_root: rust/crates/kanaru_bridge
+rust_root: rust/crates/hilody_bridge
 dart_output: lib/src/rust

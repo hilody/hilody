@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/platform/data/json_settings_store.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/library/number_style_row.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody/src/screens/settings/ui/library/number_style_row.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'number_style_picker_steps.dart' show numberStyleName;
@@ -45,7 +45,7 @@ class ReopenedSettings {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: brightness),
+          theme: buildHilodyTheme(brightness: brightness),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(body: NumberStyleRow()),

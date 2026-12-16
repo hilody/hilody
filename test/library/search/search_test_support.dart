@@ -1,5 +1,5 @@
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import '../../database/support/test_db.dart';
 

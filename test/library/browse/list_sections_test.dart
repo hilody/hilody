@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/list_sections.dart';
+import 'package:hilody/src/library/domain/browse/list_sections.dart';
 
 void main() {
   final a = SectionKey.letter('A');

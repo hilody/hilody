@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/storage/domain/net/source_address.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
 
 void main() {
   /// Accepted inputs and the normalised text they become.

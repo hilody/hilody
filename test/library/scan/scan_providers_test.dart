@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/scan/scan_controller.dart';
-import 'package:kanaru/src/library/state/scan/scan_controller_provider.dart';
-import 'package:kanaru/src/library/state/scan/scan_settings.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/scan/scan_controller.dart';
+import 'package:hilody/src/library/state/scan/scan_controller_provider.dart';
+import 'package:hilody/src/library/state/scan/scan_settings.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/memory_settings_store.dart';
@@ -22,7 +22,7 @@ void main() {
   setUp(() {
     final db = openTestDb();
     addTearDown(db.close);
-    final dir = Directory.systemTemp.createTempSync('kanaru_scan_providers');
+    final dir = Directory.systemTemp.createTempSync('hilody_scan_providers');
     addTearDown(() => dir.deleteSync(recursive: true));
     store = MemorySettingsStore();
     container = ProviderContainer(

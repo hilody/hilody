@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/ui/online_page.dart';
-import 'package:kanaru/src/online/ui/sheet/sources_sheet_header.dart';
-import 'package:kanaru/src/plugins/state/streaming_slot_preference.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/ui/online_page.dart';
+import 'package:hilody/src/online/ui/sheet/sources_sheet_header.dart';
+import 'package:hilody/src/plugins/state/streaming_slot_preference.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/online/ui/online_ui_support.dart';

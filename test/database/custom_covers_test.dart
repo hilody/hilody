@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/domain/custom_cover_controller.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/domain/custom_cover_controller.dart';
 
 import 'support/test_db.dart';
 
@@ -171,7 +171,7 @@ void main() {
   });
 
   test('works on the file database (background isolate)', () async {
-    final dir = Directory.systemTemp.createTempSync('kanaru_cc_');
+    final dir = Directory.systemTemp.createTempSync('hilody_cc_');
     final file = AppDatabase.file(File('${dir.path}/hilody.db'));
     addTearDown(() async {
       await file.close();

@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' show TableUpdateQuery, Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/data/play_log_writer.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/play_log_writer.dart';
 
 import '../../database/support/test_db.dart';
 import '../../library/history/data/history_fixture.dart'

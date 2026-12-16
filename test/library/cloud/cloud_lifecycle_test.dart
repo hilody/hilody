@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/cloud/cloud_account_repository.dart';
-import 'package:kanaru/src/library/data/scan/scan_writer.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:logging/logging.dart';
 
 import 'fixture.dart';

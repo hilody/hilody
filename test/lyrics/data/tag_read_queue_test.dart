@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/local_lyrics_read.dart';
-import 'package:kanaru/src/lyrics/data/local_lyrics_reader.dart';
-import 'package:kanaru/src/lyrics/data/tag_read_queue.dart';
-import 'package:kanaru/src/lyrics/domain/embedded_lyrics.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_read.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_reader.dart';
+import 'package:hilody/src/lyrics/data/tag_read_queue.dart';
+import 'package:hilody/src/lyrics/domain/embedded_lyrics.dart';
 
 import '../support/fake_local_lyrics_reader.dart';
 

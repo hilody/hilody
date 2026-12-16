@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
 
 import '../support/async_settle.dart';
 import '../support/fake_remote_covers.dart';

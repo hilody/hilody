@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 
 import 'fixture_upstream.dart';
 import 'proxy_net.dart';

@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:kanaru/src/playback/data/load_failure_guard.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/replay_gain.dart';
+import 'package:hilody/src/playback/data/load_failure_guard.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/replay_gain.dart';
 
 /// A scripted [AudioEngine]: records every command, and a test pushes events
 /// with [emit]. [loadGate] lets a test hold a `load` open.

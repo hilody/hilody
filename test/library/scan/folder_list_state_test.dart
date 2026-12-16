@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/folder_list_state.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/library/domain/scan/folder_list_state.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 
 AudioFolderSummary _f(String path, int n) =>
     AudioFolderSummary(path: path, audioCount: n);

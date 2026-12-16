@@ -1,4 +1,4 @@
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 
 /// Cards of the search self-check, each hitting one line rule of the online
 /// tables of `mockups/screens/00-row-lines.md`. Shown as rows, as a grid and

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 
 /// The save action of a test: records what it was asked to save and what
 /// was undone; [undoFails] makes the undo throw.

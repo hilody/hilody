@@ -4,8 +4,8 @@ import 'dart:math';
 
 import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/data/m3u/m3u_line_resolver.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
+import 'package:hilody/src/storage/data/m3u/m3u_line_resolver.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_parse.dart';
 
 M3uEntry e(String text, {int line = 1, bool tooLong = false}) =>
     M3uEntry(line: line, text: text, tooLong: tooLong);

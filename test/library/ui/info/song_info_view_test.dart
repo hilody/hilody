@@ -2,11 +2,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/extension/state/registry_entries.dart';
-import 'package:kanaru/src/library/domain/info/song_details.dart';
-import 'package:kanaru/src/library/ui/info/song_info_hero.dart';
-import 'package:kanaru/src/library/ui/info/song_info_skeleton.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/ui/info/song_info_hero.dart';
+import 'package:hilody/src/library/ui/info/song_info_skeleton.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

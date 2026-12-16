@@ -1,8 +1,8 @@
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_object.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_properties.dart';
-import 'package:kanaru/src/platform/domain/media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_object.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_properties.dart';
+import 'package:hilody/src/platform/domain/media_controls.dart';
 
 const _item = MediaControlsItem(
   id: '7',

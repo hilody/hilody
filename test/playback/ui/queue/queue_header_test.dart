@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/playback/state/queue_totals_provider.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/queue_host.dart';
-import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/state/queue_totals_provider.dart';
+import 'package:hilody/src/playback/ui/queue/queue_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_host.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/ui_host.dart';

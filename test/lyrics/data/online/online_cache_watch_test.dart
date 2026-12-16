@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/online/online_cache_store.dart';
+import 'package:hilody/src/lyrics/data/online/online_cache_store.dart';
 
 import '../../../database/support/test_db.dart';
 

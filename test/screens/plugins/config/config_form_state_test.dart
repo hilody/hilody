@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/config_harness.dart';

@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/domain/sleep_policies.dart';
-import 'package:kanaru/src/playback/state/album_key_cache.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/domain/sleep_policies.dart';
+import 'package:hilody/src/playback/state/album_key_cache.dart';
 
 final _album = AlbumKey('ed sheeran', 'divide');
 

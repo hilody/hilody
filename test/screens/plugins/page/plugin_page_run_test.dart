@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KErrorAction;
+import 'package:hilody_ui/hilody_ui.dart' show KErrorAction;
 import 'package:intl/intl.dart';
-import 'package:kanaru/src/plugins/data/run/plugin_pauses.dart';
-import 'package:kanaru/src/plugins/state/alerts_provider.dart';
-import 'package:kanaru/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
+import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
+import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
 
 import '../support/install_fixtures.dart';
 import '../support/page_fixtures.dart';

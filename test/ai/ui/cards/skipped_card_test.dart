@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/card_results.dart';
-import 'package:kanaru/src/ai/domain/loop/may_execute.dart';
-import 'package:kanaru/src/ai/ui/cards/skipped_card.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
+import 'package:hilody/src/ai/domain/loop/may_execute.dart';
+import 'package:hilody/src/ai/ui/cards/skipped_card.dart';
 
 import 'card_harness.dart';
 

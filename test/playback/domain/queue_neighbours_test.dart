@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/queue_neighbours.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/domain/queue_neighbours.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
 
 import '../support/controller_harness.dart';
 import '../support/queue_fixtures.dart';

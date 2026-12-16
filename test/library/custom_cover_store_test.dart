@@ -4,19 +4,19 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/database/database.dart' hide CoverColors;
+import 'package:hilody/src/database/database.dart' hide CoverColors;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/data/custom_cover_store.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/domain/scan/native_failure.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/custom_cover_store.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/platform/domain/app_paths.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 
 import '../database/support/test_db.dart';
 import '../support/async_settle.dart';
@@ -170,7 +170,7 @@ void main() {
       );
 
   setUp(() {
-    root = Directory.systemTemp.createTempSync('kanaru_ccs_');
+    root = Directory.systemTemp.createTempSync('hilody_ccs_');
     db = openTestDb();
     importer = _FakeImporter();
     store = newStore();
@@ -379,7 +379,7 @@ void main() {
               importer.hang!.complete();
               await until(
                 () => records.any(
-                  (r) => r.loggerName == 'kanaru.library.custom_cover',
+                  (r) => r.loggerName == 'hilody.library.custom_cover',
                 ),
                 what: 'cleanup warning',
               );
@@ -403,7 +403,7 @@ void main() {
 
         expect(uncaught, isEmpty);
         final warnings = records
-            .where((r) => r.loggerName == 'kanaru.library.custom_cover')
+            .where((r) => r.loggerName == 'hilody.library.custom_cover')
             .toList();
         expect(warnings, hasLength(1));
         final key = _FakeImporter.keyOf(_img(1));
@@ -461,7 +461,7 @@ void main() {
       expect(uncaught, isEmpty);
       // A cleanup failure (such as an assertion) is logged, not raised.
       expect(
-        records.where((r) => r.loggerName == 'kanaru.library.custom_cover'),
+        records.where((r) => r.loggerName == 'hilody.library.custom_cover'),
         isEmpty,
       );
     });
@@ -603,7 +603,7 @@ void main() {
           ..createSync(recursive: true)
           ..writeAsBytesSync([1]);
       }
-      File('${store.directory.path}/covers/thumb/cd/.kanaru-tmp-abc')
+      File('${store.directory.path}/covers/thumb/cd/.hilody-tmp-abc')
           .writeAsBytesSync([1]);
       File('${store.directory.path}/covers/full/cd/notes.txt')
           .writeAsStringSync('keep me');
@@ -615,7 +615,7 @@ void main() {
 
     test('keeps temp files younger than the minimum age', () async {
       final aging = newStore(gcMinAge: const Duration(hours: 1));
-      final tmp = File('${aging.directory.path}/covers/thumb/cd/.kanaru-tmp-1')
+      final tmp = File('${aging.directory.path}/covers/thumb/cd/.hilody-tmp-1')
         ..createSync(recursive: true);
       expect(await aging.collectUnreferencedFiles(), 0);
       expect(tmp.existsSync(), isTrue);

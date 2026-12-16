@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/storage/data/net/source_http_client.dart';
-import 'package:kanaru/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
-import 'package:kanaru/src/storage/domain/net/source_address.dart';
-import 'package:kanaru/src/storage/state/subsonic_provider_factory.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
+import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
 
 T _ok<T>(Result<T, SourceError> result) => result.fold(
   (v) => v,

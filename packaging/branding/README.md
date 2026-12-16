@@ -11,7 +11,7 @@ Logo: two white stems (an "H") with a coral play triangle between them, on a dar
 | Stems on a light background | `#1B1F2A` |
 | Play triangle | `#FFB4A2` |
 | Play triangle on a light background | `#D9654A` |
-| App theme seed (`kanaruSeed`, `packages/kanaru_ui/lib/src/theme/kanaru_theme.dart`) | `#FFB4A2` |
+| App theme seed (`hilodySeed`, `packages/hilody_ui/lib/src/theme/hilody_theme.dart`) | `#FFB4A2` |
 
 The seed is the play triangle colour: as a tonal-spot seed only its hue counts, and the dark primary equals it, so the app matches its logo.
 
@@ -28,21 +28,21 @@ The seed is the play triangle colour: as a tonal-spot seed only its hue counts, 
 | `svg/hilody-avatar-square.svg` | Full-bleed square background, safe when cropped to a circle (GitHub org avatar) |
 | `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Android adaptive icon: background colour `ic_launcher_background` (`values/ic_launcher_colors.xml`), foreground `drawable/ic_launcher_foreground.xml`, themed icon `drawable/ic_launcher_monochrome.xml` |
 | `android/app/src/main/res/mipmap-*/ic_launcher.png` | Legacy launcher PNGs (API < 26), the master squircle |
-| `android/app/src/main/res/drawable/ic_stat_kanaru.xml` | Status-bar icon of the playback notification: the symbolic glyph |
+| `android/app/src/main/res/drawable/ic_stat_hilody.xml` | Status-bar icon of the playback notification: the symbolic glyph |
 | `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | iOS icons, from `svg/hilody-avatar-square.svg` without an alpha channel (iOS rounds the corners itself) |
-| `packages/kanaru_ui/lib/src/widgets/kanaru_logo.dart` | In-app logo `KanaruLogo` |
+| `packages/hilody_ui/lib/src/widgets/hilody_logo.dart` | In-app logo `HilodyLogo` |
 
 Paths in the last five rows are from the repository root.
 
 ## Decisions
 
-- **In-app logo = the app icon in fixed colours** (`KanaruLogo`), never theme-tinted: a tinted one-colour glyph looked poor. Used in the mobile sidebar head (`KIconSize.lg`), the desktop top bar centre (`KIconSize.md`), the first-run header and the Settings › About header (`KSpace.x10`, 64). Replaces the music-note `appLogo` icon of the first mockups (user, 2026-11-18). Mockups draw it with `kLogo(px)` from `mockups/_base.js`.
-- `KanaruLogo` mirrors the scalable SVG. If the logo changes, update that SVG, `kanaru_logo.dart` (its test checks the SVG literals), the Android vectors, `kLogo` in the mockups and the seed note above together. The symbolic SVG changes on its own.
+- **In-app logo = the app icon in fixed colours** (`HilodyLogo`), never theme-tinted: a tinted one-colour glyph looked poor. Used in the mobile sidebar head (`KIconSize.lg`), the desktop top bar centre (`KIconSize.md`), the first-run header and the Settings › About header (`KSpace.x10`, 64). Replaces the music-note `appLogo` icon of the first mockups (user, 2026-11-18). Mockups draw it with `kLogo(px)` from `mockups/_base.js`.
+- `HilodyLogo` mirrors the scalable SVG. If the logo changes, update that SVG, `hilody_logo.dart` (its test checks the SVG literals), the Android vectors, `kLogo` in the mockups and the seed note above together. The symbolic SVG changes on its own.
 - Stems and play triangle are plain fills (rounded rects and one path with arcs, no stroke), so `.ico`, `.icns` and Android exporters handle them. The glyph is centred on (64, 64) of the 128 box (x 26 to 102, y 28 to 100), so no export needs an offset.
 - **Icon names follow the app id** `io.github.hilody.hilody` (`linux/CMakeLists.txt` `APPLICATION_ID`): desktop shells map the window to the `.desktop` entry and its icon by that id. No window-icon call in the Linux runner.
 - **Desktop entry**: `Exec=hilody %U`; MIME types cover every extension of `audioExtensions` (`lib/src/platform/domain/local_audio_catalog.dart`) that shared-mime-info knows, with the older aliases kept for Debian 12; no `SingleMainWindow` key (Debian 12's `desktop-file-validate` rejects it; single instance comes from `GApplication`). The metainfo `<release>` follows `pubspec.yaml` `version`.
 - **Android adaptive icon**: the 128 viewBox maps onto the visible 72 dp of the 108 dp canvas (scale 0.5625, translate 18), glyph centre (64, 64) on (54, 54); the farthest glyph point (a stem's rounded corner, 49.0 units from the centre) lies 27.6 dp from the centre, inside the 33 dp radius of the 66 dp safe circle. The monochrome layer is the same glyph in white (the system tints it, Android 13+).
-- **Symbolic glyph and status-bar icon**: the glyph's 76 x 72 box in a square 80 x 80 window (`viewBox="24 24 80 80"`; `ic_stat_kanaru.xml` viewport 80, translate -24), the same window as the `hilody-mark-*` files.
+- **Symbolic glyph and status-bar icon**: the glyph's 76 x 72 box in a square 80 x 80 window (`viewBox="24 24 80 80"`; `ic_stat_hilody.xml` viewport 80, translate -24), the same window as the `hilody-mark-*` files.
 - Not committed because they are derivable or have no target yet: 1024 px icon and avatar PNGs, raster marks, `favicon.ico`.
 
 ## Export

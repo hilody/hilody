@@ -1,17 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/platform/state/settings_save_status_provider.dart';
-import 'package:kanaru/src/screens/settings/ui/settings_scaffold.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/platform/state/settings_save_status_provider.dart';
+import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 Widget _app({Widget? pinned}) => ProviderScope(
   overrides: [
     settingsSaveFailingProvider.overrideWith((ref) => Stream.value(false)),
   ],
   child: MaterialApp(
-    theme: buildKanaruTheme(brightness: Brightness.light),
+    theme: buildHilodyTheme(brightness: Brightness.light),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
@@ -74,7 +74,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(

@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/plugins/data/net/fetcher.dart';
-import 'package:kanaru/src/plugins/domain/install/script_checker.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
-import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/plugins/data/net/fetcher.dart';
+import 'package:hilody/src/plugins/domain/install/script_checker.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 import '../fixtures/catalog_support.dart';
 
@@ -126,7 +126,7 @@ PickedDocument pickedZip([String name = 'plugin.zip']) =>
     PickedDocument(name: name, handle: '/tmp/$name');
 
 /// A temp folder for one test; delete it in `tearDown`.
-Directory tempDir() => Directory.systemTemp.createTempSync('kanaru-plugins-');
+Directory tempDir() => Directory.systemTemp.createTempSync('hilody-plugins-');
 
 InternetAddress publicIp() => InternetAddress('93.184.216.34');
 InternetAddress localIp() => InternetAddress('192.168.1.10');

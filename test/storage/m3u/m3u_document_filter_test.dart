@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/data/m3u/m3u_document_filter.dart';
+import 'package:hilody/src/storage/data/m3u/m3u_document_filter.dart';
 
 void main() {
   final filter = m3uDocumentFilter();

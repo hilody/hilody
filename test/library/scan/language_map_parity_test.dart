@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 /// ISO 639-1 code of each language whatlang can report (ISO 639-3 code).
 const _iso1 = {
@@ -80,7 +80,7 @@ const _iso1 = {
 
 void main() {
   final fixture = jsonDecode(
-    File('rust/crates/kanaru_media/tests/tags_fixtures/whatlang_codes.json')
+    File('rust/crates/hilody_media/tests/tags_fixtures/whatlang_codes.json')
         .readAsStringSync(),
   ) as Map<String, dynamic>;
 

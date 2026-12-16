@@ -2,11 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/playlists/playlist_page.dart';
-import 'package:kanaru/src/library/ui/playlists/playlists_page.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_page.dart';
+import 'package:hilody/src/library/ui/playlists/playlists_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
@@ -18,7 +18,7 @@ Future<ProviderContainer> _pumpTab(
   WidgetTester t, {
   required double width,
 }) async {
-  final c = await pumpKanaruApp(t, width: width);
+  final c = await pumpHilodyApp(t, width: width);
   await t.runAsync(
     () => c.read(playlistStoreProvider).createPlaylist(name: 'Solo'),
   );

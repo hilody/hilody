@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_facts.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
-import 'package:kanaru/src/lyrics/ui/picker/picker_controller.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/lyrics/ui/picker/picker_format.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_facts.dart';
+import 'package:hilody/src/lyrics/domain/online/source_item.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_controller.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_format.dart';
 
 import 'picker_harness.dart';
 

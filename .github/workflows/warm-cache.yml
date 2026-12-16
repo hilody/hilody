@@ -64,8 +64,8 @@ jobs:
 
       - name: Build tests and clippy like tool/check_rust
         run: |
-          cargo test --manifest-path rust/Cargo.toml --workspace --exclude kanaru_plugin_runtime --no-run
-          cargo test --manifest-path rust/Cargo.toml -p kanaru_plugin_runtime --no-run
-          cargo test --manifest-path rust/Cargo.toml --release -p kanaru_plugin_runtime --test html --test html_memory --test html_fuzz --no-run
-          cargo test --manifest-path rust/Cargo.toml --release -p kanaru_plugin_runtime --lib --no-run
+          cargo test --manifest-path rust/Cargo.toml --workspace --exclude hilody_plugin_runtime --no-run
+          cargo test --manifest-path rust/Cargo.toml -p hilody_plugin_runtime --no-run
+          cargo test --manifest-path rust/Cargo.toml --release -p hilody_plugin_runtime --test html --test html_memory --test html_fuzz --no-run
+          cargo test --manifest-path rust/Cargo.toml --release -p hilody_plugin_runtime --lib --no-run
           cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings

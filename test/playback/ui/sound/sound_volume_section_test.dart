@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/state/system_audio_provider.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_volume_section.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/state/system_audio_provider.dart';
+import 'package:hilody/src/playback/ui/sound/sound_volume_section.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

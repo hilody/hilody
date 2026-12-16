@@ -8,30 +8,30 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show Navigator, RepaintBoundary, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_status.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_providers.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/lyrics/ui/translation/modal/translate_body.dart';
-import 'package:kanaru/src/lyrics/ui/translation/modal/translate_language_row.dart';
-import 'package:kanaru/src/lyrics/ui/translation/modal/translate_service_row.dart';
-import 'package:kanaru/src/lyrics/ui/translation/translate_pill.dart';
-import 'package:kanaru/src/lyrics/ui/translation/translation_language_name.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
-import 'package:kanaru/src/plugins/data/run/rust_plugin_engine.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_providers.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_body.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_language_row.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_service_row.dart';
+import 'package:hilody/src/lyrics/ui/translation/translate_pill.dart';
+import 'package:hilody/src/lyrics/ui/translation/translation_language_name.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/data/run/rust_plugin_engine.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:logging/logging.dart';
 
 import 'support/harness.dart';
@@ -43,7 +43,7 @@ import 'support/harness.dart';
 /// the cache (the plugin engine is not run again), a song change closing the
 /// modal, and the `T` key and the pill's right click toggling. Skipped when
 /// the catalog cannot be reached. Asserts state (providers, semantics, widget
-/// types); the screenshots, written to `/tmp/kanaru-it/shots` (override with
+/// types); the screenshots, written to `/tmp/hilody-it/shots` (override with
 /// `HILODY_IT_SHOTS`), are for comparing with the mockup by eye.
 ///
 /// Run (through the main checkout's `main-build.sh`):
@@ -133,7 +133,7 @@ void main() {
     final semantics = tester.ensureSemantics();
 
     final engine = _CountingEngine(const RustPluginEngine());
-    final app = await startKanaru(
+    final app = await startHilody(
       tester,
       overrides: [pluginEngineProvider.overrideWithValue(engine)],
     );
@@ -156,7 +156,7 @@ void main() {
         final image = await boundary.toImage();
         final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
         final dir = Directory(
-          Platform.environment['HILODY_IT_SHOTS'] ?? '/tmp/kanaru-it/shots',
+          Platform.environment['HILODY_IT_SHOTS'] ?? '/tmp/hilody-it/shots',
         )..createSync(recursive: true);
         File('${dir.path}/$name.png')
             .writeAsBytesSync(bytes.buffer.asUint8List());

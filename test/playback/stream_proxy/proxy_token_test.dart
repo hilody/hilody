@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_token.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_token.dart';
 
 void main() {
   test('43 base64url characters without padding', () {

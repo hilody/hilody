@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:kanaru/src/playback/data/seek_skin_loader.dart';
+import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 
 /// A 2 x 2 image that tests can count and check for disposal.
 Future<ui.Image> makeTestImage() {

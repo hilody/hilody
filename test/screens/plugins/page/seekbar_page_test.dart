@@ -4,8 +4,8 @@ import 'dart:io' show FileSystemException;
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 
 import '../../settings/support/settings_host.dart' show SettingsHarness;
 import '../support/page_fixtures.dart';

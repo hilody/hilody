@@ -2,9 +2,9 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/row_uids.dart';
-import 'package:kanaru/src/database/tables.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/database/tables.dart';
 
 int _uidCounter = 0;
 

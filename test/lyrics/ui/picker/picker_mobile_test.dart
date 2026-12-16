@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/ui/picker/picker_preview_page.dart';
-import 'package:kanaru/src/lyrics/ui/picker/picker_result_row.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_preview_page.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_result_row.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../online/online_ui_overrides.dart';

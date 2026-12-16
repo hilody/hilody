@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/local_files/xdg_music_folder.dart';
+import 'package:hilody/src/platform/data/local_files/xdg_music_folder.dart';
 
 void main() {
   test('a relative XDG_CONFIG_HOME is ignored', () async {

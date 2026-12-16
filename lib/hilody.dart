@@ -1,0 +1,259 @@
+/// Public API of the app package (`package:hilody`), used by
+/// `hilody_extensions` and extension packages.
+library;
+
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:logging/logging.dart';
+import 'package:media_kit/media_kit.dart';
+
+import 'hilody_bootstrap.dart';
+import 'hilody_error_app.dart';
+import 'hilody_ios_start.dart';
+import 'src/ai/ai_extension.dart';
+import 'src/ai/ui/chat_host.dart';
+import 'src/database/app_database.dart';
+import 'src/database/state/database_providers.dart';
+import 'src/extension/hilody_extension.dart';
+import 'src/extension/state/extension_providers.dart';
+import 'src/fonts/data/font_downloader.dart';
+import 'src/fonts/data/font_registrar.dart';
+import 'src/fonts/data/font_storage.dart';
+import 'src/fonts/data/startup_font.dart';
+import 'src/fonts/state/font_providers.dart';
+import 'src/foundation/app_logger.dart';
+import 'src/library/data/cloud/native_cloud_media.dart';
+import 'src/library/data/scan/ios_music_folder.dart';
+import 'src/library/library_extension.dart';
+import 'src/library/state/cloud/cloud_account_states_impl.dart';
+import 'src/library/ui/menus/ask_ai_entry.dart';
+import 'src/library/ui/menus/online_song_entry.dart';
+import 'src/library/ui/menus/song_lyrics_entry.dart';
+import 'src/lyrics/data/native_local_lyrics_reader.dart';
+import 'src/lyrics/lyrics_extension.dart';
+import 'src/lyrics/state/lyrics_reader_provider.dart';
+import 'src/lyrics/state/translation/translation_engine_providers.dart';
+import 'src/lyrics/ui/song_lyrics_entry_impl.dart';
+import 'src/media/state/remote_covers_provider.dart';
+import 'src/media/state/remote_cover_colors_provider.dart';
+import 'src/online/online_extension.dart';
+import 'src/online/state/online_cover_providers.dart';
+import 'src/online/state/online_playback_providers.dart';
+import 'src/online/ui/menus/online_song_entry_impl.dart';
+import 'src/platform/data/app_paths_factory.dart';
+import 'src/platform/data/edge_to_edge.dart';
+import 'src/platform/data/file_device_id.dart';
+import 'src/platform/data/ios_documents.dart';
+import 'src/platform/data/ios_storage_volumes.dart';
+import 'src/platform/data/json_settings_store.dart';
+import 'src/platform/data/local_files/documents_audio_catalog.dart';
+import 'src/platform/state/storage_volumes_provider.dart';
+import 'src/platform/data/media_store/media_store_channel_client.dart';
+import 'src/platform/data/native_library.dart';
+import 'src/platform/state/device_id_provider.dart';
+import 'src/platform/state/edge_to_edge_provider.dart';
+import 'src/platform/state/platform_providers.dart';
+import 'src/platform/state/settings_providers.dart';
+import 'src/playback/data/routed_remote_playback.dart';
+import 'src/playback/state/playback_data_providers.dart';
+import 'src/plugins/state/source_lyrics_port_provider.dart';
+import 'src/router/state/router_provider.dart';
+import 'src/router/ui/hilody_app.dart';
+import 'src/screens/screens_extension.dart';
+import 'src/screens/settings/state/appearance_settings.dart';
+import 'src/shell/ui/ask_ai_entry_shell.dart';
+import 'src/shell/ui/chat_host_shell.dart';
+import 'src/storage/data/net/host_limiter.dart';
+
+export 'src/database/database.dart';
+export 'src/extension/domain/license.dart';
+export 'src/extension/hilody_extension.dart';
+export 'src/extension/state/extension_providers.dart'
+    show proFeatureStatusProvider;
+export 'src/extension/state/extension_registry.dart';
+export 'src/extension/state/registry_entries.dart';
+export 'src/platform/domain/app_paths.dart' show AppPaths;
+
+/// Extensions of the public app, registered before any bundled (Pro) ones.
+const List<HilodyExtension> builtInExtensions = [
+  ScreensExtension(),
+  LibraryExtension(),
+  LyricsExtension(),
+  OnlineExtension(),
+  AiExtension(),
+];
+
+/// The default translation target follows the app language: the lyrics module
+/// cannot read the appearance setting, so the app hands it over here.
+final translationAppLanguageOverride = translationAppLanguageProvider
+    .overrideWith((ref) => ref.watch(appLanguageProvider).name);
+
+/// The chat reaches the shell and the router only through [ChatHost]; the app
+/// supplies the shell's implementation here.
+final chatHostOverride = chatHostProvider.overrideWith(
+  (ref) => ChatHostShell(ref, () => ref.read(routerProvider)),
+);
+
+/// The "Ask AI" entry of menus and screens: attaches a chip and opens the
+/// chat (panel on desktop, page on the phone).
+final askAiEntryOverride = askAiEntryProvider.overrideWith(
+  (ref) => AskAiEntryShell(ref, () => ref.read(routerProvider)),
+);
+
+/// Plugin streams play through the online module's loopback proxy. The player
+/// reads this provider once and keeps the instance (it is app-lifetime).
+final pluginRemotePlaybackOverride = pluginRemotePlaybackProvider.overrideWith(
+  (ref) => ref.read(onlineRemotePlaybackProvider),
+);
+
+final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
+  (ref) => RoutedRemotePlayback(
+    plugin: ref.read(pluginRemotePlaybackProvider),
+    cloud: ref.read(cloudRemotePlaybackProvider),
+  ),
+);
+
+/// The `lyrics` script of streaming plugins runs in the online module's
+/// per-install queue.
+final sourceLyricsOverride = sourceLyricsPortProvider.overrideWith(
+  (ref) => ref.read(onlineSourceLyricsProvider),
+);
+
+/// Covers of plugin songs come from the online module's cache. The port is
+/// read when a cover is asked for, and the cache is app-lifetime.
+final remoteCoversOverride = remoteCoversProvider.overrideWith(
+  (ref) => ref.read(onlineRemoteCoversProvider),
+);
+
+/// Colours of plugin covers come from the online module, which computes and
+/// stores them. Read when colours are asked for; app-lifetime.
+final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
+  (ref) => ref.read(onlineRemoteCoverColorsProvider),
+);
+
+/// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
+/// [extensions] are registered after the built-in ones. [overrides] are extra
+/// provider overrides, added to the app's own; overriding a provider that is
+/// already overridden here is an error, so tests override inner providers such
+/// as `onlineRemotePlaybackProvider`. A startup failure is logged and shown by
+/// a minimal error app instead of leaving a blank window.
+Future<void> runHilody({
+  List<HilodyExtension> extensions = const [],
+  List<Override> overrides = const [],
+}) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  setupLogging();
+
+  final BootstrapResult started;
+  final String? documents;
+  try {
+    // The only place media_kit is initialised; modules never call it.
+    MediaKit.ensureInitialized();
+    documents = Platform.isIOS ? await iosDocumentsPath() : null;
+    started = await bootstrap(
+      extensions: [...builtInExtensions, ...extensions],
+      loadNative: loadNativeLibrary,
+      createPaths: () => createAppPaths(documents: documents),
+      openSettings: (paths) =>
+          JsonSettingsStore.open(File('${paths.configDir.path}/settings.json')),
+      loadDeviceId: (paths) =>
+          FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
+      openDatabase: (paths) =>
+          AppDatabase.file(File('${paths.dataDir.path}/$databaseFileName')),
+      recoverDatabase: Platform.isIOS ? recoverOldDatabase : null,
+      repairDatabase: documents != null
+          ? (db, settings) => prepareIosFolders(
+              db,
+              documents!,
+              settings,
+              DocumentsAudioCatalog(),
+            )
+          : null,
+    );
+  } on Object catch (e, st) {
+    Logger('startup').severe('Startup failed', e, st);
+    runApp(HilodyErrorApp(error: e));
+    return;
+  }
+
+  // The chosen font must be in the engine before the first frame. Never
+  // throws: an unusable font falls back to the default.
+  final fontRegistrar = FontRegistrar();
+  final fontWatch = Stopwatch()..start();
+  try {
+    final fontId = await prepareStartupFont(
+      paths: started.paths,
+      settings: started.settings,
+      registrar: fontRegistrar,
+    );
+    Logger('startup')
+        .info('Font "$fontId" ready in ${fontWatch.elapsedMilliseconds} ms');
+  } on Object catch (e, st) {
+    Logger('startup').warning('Startup font failed', e, st);
+  }
+
+  // Android 10 and later: pages run under the system navigation bar. Never
+  // throws: on a failure the system bar stays as it was.
+  Future<bool> resolveWindowMode() => resolveEdgeToEdge(
+    isAndroid: Platform.isAndroid,
+    sdkInt: MediaStoreChannelClient().sdkInt,
+  );
+  final edgeToEdge = await resolveWindowMode();
+
+  // Licences of downloaded fonts: not needed for the first frame.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);
+  });
+
+  final cloudMedia = NativeCloudMedia(started.paths.cacheDir);
+  final limiter = HostLimiter();
+  runApp(
+    ProviderScope(
+      overrides: [
+        if (documents != null)
+          storageVolumesProvider.overrideWithValue(
+            IosStorageVolumes(documents),
+          ),
+        nativeVersionsProvider.overrideWithValue(started.nativeVersions),
+        appPathsProvider.overrideWithValue(started.paths),
+        settingsStoreProvider.overrideWithValue(started.settings),
+        deviceIdProvider.overrideWithValue(started.deviceId),
+        fontLoaderProvider.overrideWithValue(fontRegistrar),
+        edgeToEdgeResolverProvider.overrideWithValue(resolveWindowMode),
+        edgeToEdgeProvider.overrideWith(
+          () => EdgeToEdgeNotifier(initial: edgeToEdge),
+        ),
+        appDatabaseProvider.overrideWithValue(started.database),
+        extensionRegistryProvider.overrideWithValue(started.registry),
+        localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
+        songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+        onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
+        translationAppLanguageOverride,
+        chatHostOverride,
+        askAiEntryOverride,
+        pluginRemotePlaybackOverride,
+        remotePlaybackOverride,
+        sourceLyricsOverride,
+        cloudServicesOverride(
+          limiter: limiter,
+          decode: cloudMedia.decode,
+          saveCover: cloudMedia.saveCover,
+        ),
+        remoteCoversOverride,
+        remoteCoverColorsOverride,
+        ...overrides,
+      ],
+      child: Consumer(
+        builder: (_, ref, child) {
+          // Start the schedule even when no account page is opened.
+          ref.watch(cloudSyncProvider);
+          return child!;
+        },
+        child: const HilodyApp(),
+      ),
+    ),
+  );
+}

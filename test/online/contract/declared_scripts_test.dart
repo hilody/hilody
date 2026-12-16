@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 
 DeclaredScripts scripts([String id = 'i1']) => DeclaredScripts(id, {
   'search': 'search.js',

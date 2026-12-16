@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/cache/cover_failures.dart';
-import 'package:kanaru/src/online/data/cache/cover_fetch.dart';
+import 'package:hilody/src/online/data/cache/cover_failures.dart';
+import 'package:hilody/src/online/data/cache/cover_fetch.dart';
 
 void main() {
   var now = DateTime.utc(2026, 12, 5);

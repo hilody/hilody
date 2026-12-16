@@ -28,7 +28,7 @@ String? resolveToLibSrc({
 }
 
 /// File name when [uri] points at a file directly in `<packageRoot>/lib/`
-/// (`kanaru.dart`, `main.dart`: the composition root), else null.
+/// (`hilody.dart`, `main.dart`: the composition root), else null.
 String? resolveToCompositionRoot({
   required String uri,
   required String filePath,
@@ -54,10 +54,10 @@ String? findConfigPath(String filePath, bool Function(String) exists) {
 }
 
 /// Width-based layout APIs (`MediaQuery.sizeOf`, `LayoutBuilder`) may only be
-/// used in `packages/kanaru_ui/` and `lib/src/shell/`.
+/// used in `packages/hilody_ui/` and `lib/src/shell/`.
 bool layoutApiAllowed(String filePath) {
   final path = p.posix.joinAll(p.split(filePath));
-  return path.contains('/packages/kanaru_ui/') || path.contains('/lib/src/shell/');
+  return path.contains('/packages/hilody_ui/') || path.contains('/lib/src/shell/');
 }
 
 /// True when [line] holds an `ignore` comment that silences an architecture
@@ -67,7 +67,7 @@ bool isArchitectureIgnore(String line) {
   final m = RegExp(r'//\s*ignore(?:_for_file)?\s*:(.*)').firstMatch(line);
   if (m == null) return false;
   final body = m.group(1)!;
-  return body.contains('kanaru_architecture') ||
+  return body.contains('hilody_architecture') ||
       RegExp(r'\btype\s*=\s*lint\b').hasMatch(body) ||
       ruleCodes.any((c) => RegExp('\\b$c\\b').hasMatch(body));
 }

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/ui/selection/selection_bar.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/ui/selection/selection_bar.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../../support/fake_playback_commands.dart';
 import '../support/detail_fixture.dart';

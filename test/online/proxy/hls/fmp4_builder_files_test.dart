@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
-import 'package:kanaru/src/online/data/proxy/hls/fmp4_init_check.dart';
-import 'package:kanaru/src/online/data/proxy/hls/fmp4_segment_check.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_layout.dart';
+import 'package:hilody/src/online/data/proxy/hls/fmp4_init_check.dart';
+import 'package:hilody/src/online/data/proxy/hls/fmp4_segment_check.dart';
 
 import 'support/fmp4_builder.dart';
 

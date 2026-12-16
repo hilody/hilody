@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/cover_swiper.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A 400 dp wide swiper, so the cover is 336 dp: 25 % is 84 dp.
@@ -11,7 +11,7 @@ Widget _swiper({
   double? heightBudget,
   required List<String> events,
 }) => MaterialApp(
-  theme: buildKanaruTheme(brightness: Brightness.light),
+  theme: buildHilodyTheme(brightness: Brightness.light),
   home: Scaffold(
     body: CoverSwiper(
       entryId: entry,

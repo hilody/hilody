@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/domain/playback_settings.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/domain/queue_logic.dart';
-import 'package:kanaru/src/playback/domain/replay_gain.dart';
-import 'package:kanaru/src/playback/state/replay_gain_sync.dart';
-import 'package:kanaru/src/platform/domain/setting.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/playback/domain/replay_gain.dart';
+import 'package:hilody/src/playback/state/replay_gain_sync.dart';
+import 'package:hilody/src/platform/domain/setting.dart';
 
 import '../../support/memory_settings_store.dart';
 import '../support/fake_audio_engine.dart';

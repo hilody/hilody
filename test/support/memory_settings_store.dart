@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/platform/domain/settings_store.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
 
 /// In-memory [SettingsStore] for widget tests (no file I/O).
 class MemorySettingsStore implements SettingsStore {

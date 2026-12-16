@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/shell/ui/dock_geometry.dart';
-import 'package:kanaru/src/shell/ui/mobile_dock.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/shell/ui/dock_geometry.dart';
+import 'package:hilody/src/shell/ui/mobile_dock.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -272,7 +272,7 @@ void main() {
     _view(tester, size: const Size(873, 393), top: 24);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         home: Builder(
           builder: (context) => Scaffold(
             extendBody: true,
@@ -350,7 +350,7 @@ void main() {
     Future<ProviderContainer> pumpShell(
       WidgetTester tester, {
       bool song = false,
-    }) => pumpKanaruApp(
+    }) => pumpHilodyApp(
       tester,
       extensions: [const NavFixture()],
       width: 400,
@@ -432,7 +432,7 @@ void main() {
         tester,
       ) async {
         _view(tester, bottom: inset);
-        final c = await pumpKanaruApp(tester, width: 400, height: 800);
+        final c = await pumpHilodyApp(tester, width: 400, height: 800);
         c.read(routerProvider).go('/settings');
         await tester.pumpAndSettle();
         expect(bottomBar(), findsNothing);

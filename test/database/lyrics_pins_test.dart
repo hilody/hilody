@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/lyrics/data/online/pin_store.dart';
-import 'package:kanaru/src/lyrics/data/online/reject_store.dart';
-import 'package:kanaru/src/lyrics/data/online/store_result.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/lyrics/data/online/pin_store.dart';
+import 'package:hilody/src/lyrics/data/online/reject_store.dart';
+import 'package:hilody/src/lyrics/data/online/store_result.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import 'support/test_db.dart';
 

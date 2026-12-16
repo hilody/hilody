@@ -96,14 +96,14 @@ jobs:
           [ "$id" = io.github.hilody.hilody ]
           [ "$(plist :UIBackgroundModes:0)" = audio ]
           failed=0
-          for name in rust_lib_kanaru Mpv sqlite3; do
+          for name in rust_lib_hilody Mpv sqlite3; do
             if [ ! -f "$APP/Frameworks/$name.framework/$name" ]; then
               echo "::error::$name.framework is not in the app"
               failed=1
             fi
           done
           [ $failed = 0 ]
-          symbols=$(nm -gU "$APP/Frameworks/rust_lib_kanaru.framework/rust_lib_kanaru")
+          symbols=$(nm -gU "$APP/Frameworks/rust_lib_hilody.framework/rust_lib_hilody")
           count=$(grep -c ' _frb' <<< "$symbols" || true)
           echo "$count bridge symbols in the Rust library"
           if [ "$count" = 0 ]; then

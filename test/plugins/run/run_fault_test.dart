@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/run/run_fault.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_fault.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 FetchFailureInfo _f(FetchFailureKind k, [Duration? retry]) =>
     FetchFailureInfo(kind: k, retryAfter: retry);

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
-import 'package:kanaru/src/playback/domain/seek_style_resolver.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart' as spec;
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/seek_bar_options.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
 
 String _id(int n) => 'plugin-${n.toRadixString(16).padLeft(32, '0')}';
 

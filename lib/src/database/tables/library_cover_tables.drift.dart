@@ -1,9 +1,9 @@
 // dart format width=80
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
-import 'package:kanaru/src/database/tables/library_cover_tables.drift.dart'
+import 'package:hilody/src/database/tables/library_cover_tables.drift.dart'
     as i1;
-import 'package:kanaru/src/database/tables/library_cover_tables.dart' as i2;
+import 'package:hilody/src/database/tables/library_cover_tables.dart' as i2;
 
 typedef $$CoverColorsTableCreateCompanionBuilder =
     i1.CoverColorsCompanion Function({

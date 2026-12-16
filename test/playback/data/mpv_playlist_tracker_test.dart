@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/mpv_playlist_tracker.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/data/mpv_playlist_tracker.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
 
 EngineToken tok(int entry, {int gen = 1, int handoff = 1}) =>
     EngineToken(entryId: entry, generation: gen, handoff: handoff);

@@ -1,15 +1,15 @@
 import 'package:flutter/widgets.dart' show BuildContext, Builder, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
-import 'package:kanaru/src/library/ui/menus/online_song_entry.dart';
-import 'package:kanaru/src/library/ui/menus/online_song_menu_spec.dart';
-import 'package:kanaru/src/library/ui/menus/song_menu.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KIcons;
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/ui/menus/online_song_menu_spec.dart';
+import 'package:hilody/src/library/ui/menus/song_menu.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'menu_fixtures.dart';
 

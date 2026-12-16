@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/cover_colors_store.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_maker.dart';
-import 'package:kanaru/src/library/domain/scan/cover_read.dart';
-import 'package:kanaru/src/library/domain/scan/native_failure.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/online/data/cache/online_cover_colors.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/cover_colors_store.dart';
+import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
+import 'package:hilody/src/library/domain/scan/cover_read.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/online/data/cache/online_cover_colors.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';
@@ -78,7 +78,7 @@ void main() {
     memory: memory,
     now: () => 1000,
     newScratchDir: () =>
-        Directory('${root.path}/.kanaru-tmp-${scratch++}')
+        Directory('${root.path}/.hilody-tmp-${scratch++}')
             .create(recursive: true),
   );
 

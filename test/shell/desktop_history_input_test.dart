@@ -2,8 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -20,7 +20,7 @@ NavItem _item(String id, String path, int order) => NavItem(
 );
 
 /// Two pages the fixture lacks: one with a menu, one with a text field.
-class _Pages implements KanaruExtension {
+class _Pages implements HilodyExtension {
   const _Pages();
   @override
   String get id => 'history-pages';
@@ -62,7 +62,7 @@ class _Pages implements KanaruExtension {
     );
 }
 
-Future<void> _pump(WidgetTester tester) => pumpKanaruApp(
+Future<void> _pump(WidgetTester tester) => pumpHilodyApp(
   tester,
   extensions: [const NavFixture(), const _Pages()],
   width: 1280,

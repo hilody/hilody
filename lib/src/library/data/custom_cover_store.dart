@@ -14,7 +14,7 @@ import '../domain/custom_cover_controller.dart';
 import 'cover_change.dart';
 import 'scan/native_cover_import.dart';
 
-final _log = Logger('kanaru.library.custom_cover');
+final _log = Logger('hilody.library.custom_cover');
 
 /// Folder under the data dir (not the cache dir: the OS may clear that). It
 /// holds the `covers/{thumb,full}/<key>.jpg` layout the Rust import writes.

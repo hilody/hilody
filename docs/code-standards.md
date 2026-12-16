@@ -20,16 +20,16 @@ enforced by the gate. This file covers the rest.
   rejects such comments.
 - Import `package:material_ui/material_ui.dart`, not
   `package:flutter/material.dart`. Icons come from `KIcons`
-  (`packages/kanaru_ui`), which is the only file that names `Icons`.
-- Widgets and layout tokens come from `kanaru_ui` (`KSpace`, `KRadius`,
+  (`packages/hilody_ui`), which is the only file that names `Icons`.
+- Widgets and layout tokens come from `hilody_ui` (`KSpace`, `KRadius`,
   `KShape`, `KLayout`, `KMotion`); no width-based switching outside
-  `kanaru_ui` and `shell/`.
+  `hilody_ui` and `shell/`.
 - Row tint edges: hosts (`showKSheet`, `showKDialog`, pickers, menus) provide
   `KRowEdgesScope` (`fullBleed` = square, full width in bottom sheets; `inset`
   = rounded, 8 dp from both edges elsewhere); `SelectionRow`, `KListRow`,
   `KMenuRow` read it. Call sites never pad or round a row tint. Cover options
   use `SelectionRow.media` (the library `KMediaCard` row).
-- Icon buttons are `KIconButton` (`kanaru_ui`): the icon plus its own
+- Icon buttons are `KIconButton` (`hilody_ui`): the icon plus its own
   `padding` (default horizontal `KSpace.x2`), no disc and no 48 dp box.
   Material `IconButton` stays only for the filled and tonal variants
   (`IconButton.filled` / `.filledTonal` with a local style). Icon sizes come
@@ -41,7 +41,7 @@ enforced by the gate. This file covers the rest.
 - Text sizes come from the `Theme.of(context).textTheme` roles; no `fontSize:`
   literal anywhere. A weight is set at the site with `copyWith(fontWeight: ...)`.
 - Review greps for the two rules above. Allowed hits: the `iconButtonTheme`
-  in `kanaru_ui` `kanaru_theme.dart`; filled and tonal buttons
+  in `hilody_ui` `hilody_theme.dart`; filled and tonal buttons
   (`IconButton.filled` / `.filledTonal` with a local style: the play and
   shuffle discs, the filled play button, the queue locate button, the open
   state of a panel or filter toggle); the 72 dp Now Playing play disc, which
@@ -49,17 +49,17 @@ enforced by the gate. This file covers the rest.
   `KIconSize`. Anything else is a finding:
 
   ```bash
-  git grep -nE "(^|[^A-Za-z_])IconButton(\.|\(|Theme)" -- lib packages/kanaru_ui/lib
-  git grep -nE "\b(iconSize|size) *: *[0-9]+(\.[0-9]+)?\b" -- lib packages/kanaru_ui/lib
-  git grep -nE "[A-Za-z]*[iI]con[A-Za-z]*Size *= *[0-9]" -- lib packages/kanaru_ui/lib
-  git grep -nE "fontSize *: *[0-9]" -- lib packages/kanaru_ui/lib
+  git grep -nE "(^|[^A-Za-z_])IconButton(\.|\(|Theme)" -- lib packages/hilody_ui/lib
+  git grep -nE "\b(iconSize|size) *: *[0-9]+(\.[0-9]+)?\b" -- lib packages/hilody_ui/lib
+  git grep -nE "[A-Za-z]*[iI]con[A-Za-z]*Size *= *[0-9]" -- lib packages/hilody_ui/lib
+  git grep -nE "fontSize *: *[0-9]" -- lib packages/hilody_ui/lib
   ```
 - Spacing between siblings is `KGap(KSpace.xN)`, not a sized box. Choice lists
   use `SelectionRow` (text row: `KCheckMark` at the start; icon row: tint only, plain tick on the right when `multi` or `alikeOptions`) / `showSelectionPicker` (no radios); a choice needing
-  confirmation goes through `confirm:`, never pop-then-ask. `kanaru_ui` has no
+  confirmation goes through `confirm:`, never pop-then-ask. `hilody_ui` has no
   music types; app covers wrap `KCover`.
-- Long lists get fast scrolling from `KFastScroller` (`kanaru_ui`); no
-  `Scrollbar(` / `RawScrollbar(` outside `packages/kanaru_ui`.
+- Long lists get fast scrolling from `KFastScroller` (`hilody_ui`); no
+  `Scrollbar(` / `RawScrollbar(` outside `packages/hilody_ui`.
 - Errors: expected failures are values (`Result`, sealed `Ok`/`Err` in
   `foundation/result.dart`); unexpected ones propagate and are logged with
   `package:logging`. No silent catches.
@@ -84,7 +84,7 @@ enforced by the gate. This file covers the rest.
 - A widget watches the narrowest value it needs: `select` on a shared stream
   (`isCurrentTrackProvider(id)`, `isFavoriteProvider(id)`). Lists never watch a
   per-row stream and never watch `nowPlayingProvider` whole.
-- Startup results are provider overrides (`runKanaru`). Tests override them the
+- Startup results are provider overrides (`runHilody`). Tests override them the
   same way.
 
 ## Shared files and lanes
@@ -155,7 +155,7 @@ section. `tool/check_reuse --list-rules` lists the rules.
 | Serial async queue | `SerialChain` (`run`, `whenIdle`, `whenSettled`, `close`, `onDrain`); fire and forget is `unawaited(chain.run(...))` | `foundation/async/serial_chain.dart` | `serial-chain` |
 | Duration text | `formatClock(Duration, {roundUp})` | `foundation/format/duration_clock.dart` | `clock-text` |
 | Time of day (always 24 h) | `timeOfDayText(DateTime)` | `foundation/format/time_of_day_text.dart` | `time-of-day` |
-| Text folding | `foldDiacritics`, `asciiLower`; picker filtering through `MultiSelectionFilter` | `foundation/text/text_fold.dart`, `kanaru_ui` `multi_selection_model.dart` | `text-fold` |
+| Text folding | `foldDiacritics`, `asciiLower`; picker filtering through `MultiSelectionFilter` | `foundation/text/text_fold.dart`, `hilody_ui` `multi_selection_model.dart` | `text-fold` |
 | Path text (no file access) | `normalizeRootPath`, `isPathInside`, `folderKeyOf`, `fileExtensionOf`, `fileStemOf` | `foundation/path/posix_path.dart` | `path-helper` |
 | Lyrics content hash | `lyricsContentHash` | `lyrics/domain/lyrics_content_hash.dart` | |
 | AI built-in texts | `ai_builtin_texts.dart` | `ai/ui/ai_builtin_texts.dart` | |
@@ -168,17 +168,17 @@ section. `tool/check_reuse --list-rules` lists the rules.
 | Start playback | `PlayRequests.begin()` then `playIds`; contract in `docs/system-architecture-library.md` | `library/state/play/play_requests.dart` | `play-start`, `play-request` |
 | List filter and Back / Esc layer | `ListFilter`, `PageLayerScope` | `library/ui/browse/` | `page-layer` |
 | Plugin run result to an error | `classifyFault` -> `RunFault`, then a per-feature switch | `plugins/domain/run/run_fault.dart` | `run-fault` |
-| Confirm, destructive confirm | `confirmAction(destructive: ...)`, `KDestructiveButton` | `packages/kanaru_ui` `k_dialog.dart`, `k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
-| Dialogs and sheets | `showKDialog`, `showKSheet` (root navigator by default) | `packages/kanaru_ui` | `raw-dialog`, `kui-raw-dialog`, `sheet-root`, `kui-scrim-45` |
-| Plugin picture or glyph | `KImageTile` | `packages/kanaru_ui/lib/src/widgets/k_image_tile.dart` | `plugin-image` |
+| Confirm, destructive confirm | `confirmAction(destructive: ...)`, `KDestructiveButton` | `packages/hilody_ui` `k_dialog.dart`, `k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
+| Dialogs and sheets | `showKDialog`, `showKSheet` (root navigator by default) | `packages/hilody_ui` | `raw-dialog`, `kui-raw-dialog`, `sheet-root`, `kui-scrim-45` |
+| Plugin picture or glyph | `KImageTile` | `packages/hilody_ui/lib/src/widgets/k_image_tile.dart` | `plugin-image` |
 | Playlist name field | the field of `edit_playlist_fields.dart` | `library/ui/playlists/dialogs/` | `name-field-filter` |
 | Plugin config checks, editor error line | `config_input_checks.dart`, `config_value_rules.dart`; `configFieldError` | `plugins/domain/config/`, `screens/plugins/config/config_texts.dart` | `config-bounds`, `config-field-error` |
-| Close a modal once | `KModalCloseOnce` | `packages/kanaru_ui/lib/src/widgets/k_modal_close_once.dart` | `modal-close-once` |
+| Close a modal once | `KModalCloseOnce` | `packages/hilody_ui/lib/src/widgets/k_modal_close_once.dart` | `modal-close-once` |
 | Audio permission blocked | `MediaPermissionState.audioBlocked` | `platform/domain/media_permissions.dart` | `audio-blocked` |
 | Link to a plugin page | `pluginPageLocation(installId, {section})` | `plugins/domain/plugin_page_location.dart` | `plugin-page-location` |
 | Is this page on top | `routerTopLocation` | `library/ui/router_top_location.dart` | `router-top-location` |
-| Open settings at a section | `?section=` + `KReveal` | `packages/kanaru_ui` `setup/k_reveal.dart` | |
-| Empty state, inline notice, detail title, settings section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/kanaru_ui/lib/src/widgets/` | |
+| Open settings at a section | `?section=` + `KReveal` | `packages/hilody_ui` `setup/k_reveal.dart` | |
+| Empty state, inline notice, detail title, settings section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/hilody_ui/lib/src/widgets/` | |
 | Test double of `AppPaths` | `TestAppPaths.under(root)` (data, cache, config under `root`; `create: false` for a root that must not exist), `TestAppPaths.single(dir)` | `test/support/test_app_paths.dart` | `test-fake` |
 | Test double of `LibraryScanCommands` | `FakeScanCommands` (`requests`, `rescans`, `failure`, `gate`) | `test/support/fake_scan_commands.dart` | `test-fake` |
 | Test double of `DocumentPicker` | `FakeDocumentPicker` (strict: a member without a handler records in `unexpectedCalls`, throws, and fails the test at tear-down; `.inMemory()` for read / write / discard) | `test/support/fake_document_picker.dart` | `test-fake` |
@@ -281,8 +281,8 @@ rebase conflict, take either side and run the two commands again.
 
 ## Rust
 
-- `unsafe` only in `kanaru_bridge/src/os.rs` (thread priority) and, in
-  `kanaru_plugin_runtime`, in `src/memory.rs` (the QuickJS allocator) and
+- `unsafe` only in `hilody_bridge/src/os.rs` (thread priority) and, in
+  `hilody_plugin_runtime`, in `src/memory.rs` (the QuickJS allocator) and
   `src/compile_check.rs` (the compile-only check on the raw engine). The runtime
   crate sets `unsafe_code = "deny"` and `clippy::undocumented_unsafe_blocks`
   and allows `unsafe` with `#![allow(unsafe_code)]` in those two files only;
@@ -294,14 +294,14 @@ rebase conflict, take either side and run the two commands again.
   reported), then runs `cargo fmt --check`, `cargo audit`, `cargo deny check licenses bans sources`
   (`rust/deny.toml`: eight allowed licenses and no copyleft, no new duplicate crate
   version beyond the explicit `skip` list, crates.io only), `cargo test` (the
-  `kanaru_plugin_runtime` tests on one test thread, so its wall-clock bounds do
+  `hilody_plugin_runtime` tests on one test thread, so its wall-clock bounds do
   not compete for the CPU) and `cargo clippy -D warnings`. CI installs the Rust
   toolchain with `dtolnay/rust-toolchain` pinned by commit SHA at the version of the
   flake's Rust (`nix develop -c rustc --version`): bump both together, and the
   cargo cache key carries that version. The plugin compat test needs `HILODY_PLUGIN_REPO`
   and skips itself without it; the gate and CI never set it.
-- `kanaru_media` and `kanaru_plugin_runtime` have no FFI and do not depend on
-  each other; only `kanaru_bridge` knows flutter_rust_bridge. Explicit DTOs,
+- `hilody_media` and `hilody_plugin_runtime` have no FFI and do not depend on
+  each other; only `hilody_bridge` knows flutter_rust_bridge. Explicit DTOs,
   no `#[frb(mirror)]`.
 - Every file is parsed under `guarded` (panic becomes `NativeError`), so
   never set `panic = "abort"`. Work runs on the pools in `pools.rs`, not on
@@ -314,7 +314,7 @@ rebase conflict, take either side and run the two commands again.
   Record a pass result only on success or a permanent error kind; for a
   transient one (`NativeError.transient`: busy or dropped mounts, `Timeout`,
   `Cancelled`) leave the pass version alone. `Panic` is permanent.
-- `kanaru_plugin_runtime` has no process globals: threads, the job registry
+- `hilody_plugin_runtime` has no process globals: threads, the job registry
   and the late-answers drain belong to a `PluginRuntime` instance (`reset`
   cancels every job, `shutdown` and `Drop` join the threads). The bridge holds
   the one instance of the app; tests make their own. The only global is the
@@ -345,13 +345,13 @@ rebase conflict, take either side and run the two commands again.
   `bindgen` runs when building for Android, and the Nix dev shell's clang
   wrapper injects host glibc include dirs into it (`gnu/stubs-32.h` errors); the
   NDK clang with its sysroot avoids that. The lines sit between the marker
-  comments `// kanaru-local-patch: android bindgen env (see docs/code-standards.md)`
-  and `// kanaru-local-patch end`; the Rust gate `tool/check_rust` fails when
+  comments `// hilody-local-patch: android bindgen env (see docs/code-standards.md)`
+  and `// hilody-local-patch end`; the Rust gate `tool/check_rust` fails when
   `android_environment.dart` lacks the first marker comment, the `'CLANG_PATH'`
   or the `'LIBCLANG_PATH'` entry. A re-vendor of cargokit must re-apply the patch.
 - iOS compiles on CI only (`.github/workflows/ios.yml`): push the commit to `ci-build/ios`.
   It also runs on `dev` when `ios/`, `rust/`, `lib/src/platform/` or the pubspecs change.
-  Plugins come through Swift Package Manager; only `rust_lib_kanaru` and libmpv are pods.
+  Plugins come through Swift Package Manager; only `rust_lib_hilody` and libmpv are pods.
   Flutter and CocoaPods edit `ios/` on macOS: a job that fails on "the build changed ios/"
   uploads the edits as `ios-patch`; `git apply` and commit them.
 - Library code does not `unwrap` (lint); tests may.
@@ -361,9 +361,9 @@ rebase conflict, take either side and run the two commands again.
 
 - New logic comes with tests for the main path and the failure cases.
 - `tool/check_reuse` has its own self-test (`tool/architecture_lint/test/check_reuse_test.dart`): a rule without a canary file, or a pattern that no longer matches it, fails `tool/check`.
-- `tool/check_names` (in `tool/check static`) keeps the old app name out after the rename to Hilody: the old GitHub org and the old platform id fail anywhere in the tree, the old product name as a whole word fails in `lib/`, `AndroidManifest.xml`, `linux/runner/`, `packaging/`, `README.md`, `LICENSE` and the plugin-runtime message file `rust/crates/kanaru_plugin_runtime/src/globals/no_eval.rs`, and in any case (`kanaru`, `KANARU`) in the platform files `linux/runner/`, `linux/CMakeLists.txt`, `packaging/linux/`, `AndroidManifest.xml` and `android/app/build.gradle.kts`. Internal names (`package:kanaru`, `kanaru_ui`, crates, `Kanaru*` classes, protocol ids) never match. History files are listed in its `HISTORY`. Self-test: `tool/architecture_lint/test/check_names_test.dart`.
+- `tool/check_names` in `tool/check static` rejects the former app name in tracked paths and content, regardless of case. This includes package names, comments, history and binary fixtures. See `tool/architecture_lint/test/check_names_test.dart`.
 - Run the narrowest tests while working, `tool/check --rust` before a PR.
-- Repeat / flake-proof runs go to CI, never to local loops: add the label `repeat-tests` to the PR. It repeats the PR's changed `test/**/*_test.dart` files (default 20 runs over 4 runners, rounded up to a multiple of 4; `packages/kanaru_ui` tests are not covered); `.github/repeat-tests.txt`, read only when the PR changes it, adds files (e.g. users of a changed test support file) and sets `runs: <1..50>` (`tool/repeat_tests.sh`, `.github/workflows/repeat-tests.yml`).
+- Repeat / flake-proof runs go to CI, never to local loops: add the label `repeat-tests` to the PR. It repeats the PR's changed `test/**/*_test.dart` files (default 20 runs over 4 runners, rounded up to a multiple of 4; `packages/hilody_ui` tests are not covered); `.github/repeat-tests.txt`, read only when the PR changes it, adds files (e.g. users of a changed test support file) and sets `runs: <1..50>` (`tool/repeat_tests.sh`, `.github/workflows/repeat-tests.yml`).
 - Tests of a seed check the real provider type, and a seed is not shipped:
   its owner lane deletes it and tests the real body.
 - With `material_ui`, `find.byTooltip` does not match its `Tooltip`; use a

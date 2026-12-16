@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fonts/state/font_providers.dart';
@@ -15,7 +15,7 @@ import '../../screens/settings/state/display_settings.dart';
 /// With [edgeToEdge] (Android 10 and later, see `resolveEdgeToEdge`) the
 /// navigation bar is transparent too, with no contrast scrim, and its icons
 /// follow the theme. Without it the navigation bar is left to the system.
-SystemUiOverlayStyle kanaruOverlayStyle(
+SystemUiOverlayStyle hilodyOverlayStyle(
   Brightness brightness, {
   bool edgeToEdge = false,
 }) {
@@ -48,8 +48,8 @@ final appThemeProvider = Provider.family<ThemeData, Brightness>((
 ) {
   final edgeToEdge = ref.watch(edgeToEdgeProvider);
   final stored = ref.watch(appCoverSeedProvider);
-  final seed = stored == null ? kanaruSeed : Color(stored);
-  var theme = buildKanaruTheme(
+  final seed = stored == null ? hilodySeed : Color(stored);
+  var theme = buildHilodyTheme(
     brightness: brightness,
     seed: seed,
     fontFamily: ref.watch(activeFontFamilyProvider),
@@ -57,7 +57,7 @@ final appThemeProvider = Provider.family<ThemeData, Brightness>((
   // An AppBar sets its own overlay style and would override the root region.
   theme = theme.copyWith(
     appBarTheme: theme.appBarTheme.copyWith(
-      systemOverlayStyle: kanaruOverlayStyle(
+      systemOverlayStyle: hilodyOverlayStyle(
         brightness,
         edgeToEdge: edgeToEdge,
       ),
@@ -66,7 +66,7 @@ final appThemeProvider = Provider.family<ThemeData, Brightness>((
   // Motion off: page routes get zero durations too (they read the theme).
   if (!ref.watch(appMotionProvider)) {
     theme = theme.copyWith(
-      pageTransitionsTheme: kanaruPageTransitionsTheme(instant: true),
+      pageTransitionsTheme: hilodyPageTransitionsTheme(instant: true),
     );
   }
   if (brightness != Brightness.dark || !ref.watch(pureBlackProvider)) {

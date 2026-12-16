@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/translation/translation_cache_store.dart';
-import 'package:kanaru/src/lyrics/data/translation/translation_job_types.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_failure.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_job_types.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../support/translation_test_support.dart';
 

@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:flutter/widgets.dart'
     show BuildContext, Directionality, Locale, TextDirection;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/screens/plugins/install/install_progress.dart';
-import 'package:kanaru/src/screens/plugins/install/package_flow.dart';
-import 'package:kanaru/src/screens/plugins/install/source_card.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/screens/plugins/install/install_progress.dart';
+import 'package:hilody/src/screens/plugins/install/package_flow.dart';
+import 'package:hilody/src/screens/plugins/install/source_card.dart'
     show formatPackageSize;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncData, AsyncValue;

@@ -45,7 +45,7 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   static func register(with registrar: FlutterPluginRegistrar) {
     let documents = DocumentChannel(registrar: registrar)
     let channel = FlutterMethodChannel(
-      name: "kanaru/documents", binaryMessenger: registrar.messenger())
+      name: "hilody/documents", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
       documents.handle(call, result)
     }

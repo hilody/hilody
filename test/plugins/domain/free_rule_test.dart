@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/install/free_rule.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 
 void main() {
   test('the limit is two', () => expect(freeStreamingLimit, 2));

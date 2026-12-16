@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/contract_limits.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/paged/more_route.dart';
-import 'package:kanaru/src/online/state/paged/paged_key.dart';
+import 'package:hilody/src/online/domain/contract/contract_limits.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/paged/more_route.dart';
+import 'package:hilody/src/online/state/paged/paged_key.dart';
 
 MoreRoute _route({
   String script = 'more',

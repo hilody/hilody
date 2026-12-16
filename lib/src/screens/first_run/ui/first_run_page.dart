@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -185,7 +185,7 @@ class _Header extends StatelessWidget {
     return Column(
       children: [
         const KGap(KSpace.x4),
-        const KanaruLogo(size: KSpace.x10),
+        const HilodyLogo(size: KSpace.x10),
         const KGap(KSpace.x4),
         Semantics(
           header: true,

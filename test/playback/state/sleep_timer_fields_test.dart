@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/sleep_timer_state.dart';
-import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
+import 'package:hilody/src/playback/domain/sleep_timer_state.dart';
+import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 
 import '../support/sleep_timer_harness.dart';
 

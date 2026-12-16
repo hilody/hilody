@@ -1,8 +1,8 @@
 # Module DAG (03 §4). Direct edges; the checker allows the transitive closure.
-package: kanaru        # Dart package name of the app
+package: hilody        # Dart package name of the app
 special: [rust]        # generated FFI under lib/src/rust: outside the DAG, own rule
 # Packages domain/ may not import (it must run in plain Dart); `flutter`,
-# `kanaru_ui` and every `flutter_*` package are always forbidden.
+# `hilody_ui` and every `flutter_*` package are always forbidden.
 domain_forbidden:
   - go_router
   - material_ui
@@ -24,7 +24,7 @@ domain_forbidden:
   - media_kit
   - media_kit_libs_audio
   - path_provider
-  - rust_lib_kanaru
+  - rust_lib_hilody
 modules:
   foundation: []
   platform: [foundation]

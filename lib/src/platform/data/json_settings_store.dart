@@ -9,7 +9,7 @@ import '../domain/settings_save_status.dart';
 import '../domain/settings_store.dart';
 import 'atomic_file.dart';
 
-const _format = 'kanaru-settings';
+const _format = 'hilody-settings';
 const _version = 1;
 const _maxRetries = 5;
 const _retryDelay = Duration(seconds: 5);

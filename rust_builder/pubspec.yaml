@@ -1,4 +1,4 @@
-name: rust_lib_kanaru
+name: rust_lib_hilody
 description: "Builds the Rust workspace in rust/ (cargokit) and bundles its library."
 version: 0.0.1
 publish_to: none

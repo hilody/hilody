@@ -1,6 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/image_file_picker_linux.dart';
+import 'package:hilody/src/platform/data/image_file_picker_linux.dart';
 
 void main() {
   test('dialog is filtered to images, both cases of each extension', () async {

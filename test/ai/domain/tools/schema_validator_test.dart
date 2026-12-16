@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/tools/schema_validator.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_args.dart';
+import 'package:hilody/src/ai/domain/tools/schema_validator.dart';
+import 'package:hilody/src/ai/domain/tools/tool_args.dart';
 
 void main() {
   final schema = objectSchema(

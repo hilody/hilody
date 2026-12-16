@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/most_played/most_played_limit_picker.dart';
-import 'package:kanaru/src/library/domain/history/history_ranges.dart';
-import 'package:kanaru/src/library/state/history/most_played_selection.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_limit_picker.dart';
+import 'package:hilody/src/library/domain/history/history_ranges.dart';
+import 'package:hilody/src/library/state/history/most_played_selection.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'most_played_harness.dart';
@@ -118,7 +118,7 @@ void main() {
           UncontrolledProviderScope(
             container: container,
             child: MaterialApp(
-              theme: buildKanaruTheme(brightness: Brightness.light),
+              theme: buildHilodyTheme(brightness: Brightness.light),
               localizationsDelegates: [
                 AppLocalizations.delegate,
                 ...GlobalMaterialLocalizations.delegates,

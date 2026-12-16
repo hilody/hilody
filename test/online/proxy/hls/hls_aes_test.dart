@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_aes.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_refusal.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_aes.dart';
 import 'package:pointycastle/export.dart';
 
 import 'support/hls_rig.dart' show segmentBytes;

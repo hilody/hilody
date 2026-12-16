@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cloud_account_states.dart';
-import 'package:kanaru/src/playback/ui/track_block.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/state/player_controller.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_list.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_row_hooks.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/state/player_controller.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/queue/queue_list.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row_hooks.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/blocked_source_support.dart';
 import 'queue_test_support.dart';

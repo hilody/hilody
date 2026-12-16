@@ -4,10 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/search/online_input_page.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_results_page.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/online/ui/search/online_input_page.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/search/online_results_page.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'online_ui_support.dart';

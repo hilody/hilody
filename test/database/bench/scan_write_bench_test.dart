@@ -1,17 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
-import 'package:kanaru/src/library/data/browse/detail_queries.dart';
-import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
-import 'package:kanaru/src/library/data/scan/scan_writer.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
-import 'package:kanaru/src/library/domain/scan/scan_diff.dart';
-import 'package:kanaru/src/library/domain/scan/scan_folder.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/browse/album_artist_queries.dart';
+import 'package:hilody/src/library/data/browse/detail_queries.dart';
+import 'package:hilody/src/library/data/browse/genre_language_queries.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/scan/scan_diff.dart';
+import 'package:hilody/src/library/domain/scan/scan_folder.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
 import '../support/test_db.dart';
 
@@ -30,7 +30,7 @@ void main() {
   test(
     '100k tracks: first scan, re-read, genres list',
     () async {
-      final dir = await Directory.systemTemp.createTemp('kanaru-bench-');
+      final dir = await Directory.systemTemp.createTemp('hilody-bench-');
       final db = AppDatabase.file(File('${dir.path}/hilody.db'));
       addTearDown(() async {
         await db.close();

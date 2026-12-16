@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/online/data/cache/cover_names.dart';
-import 'package:kanaru/src/online/data/cache/disk_lru.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/online/data/cache/cover_names.dart';
+import 'package:hilody/src/online/data/cache/disk_lru.dart';
 
 void main() {
   late Directory tmp;
@@ -88,9 +88,9 @@ void main() {
 
   test('a crash leftover is deleted on scan and never indexed', () async {
     final g = Directory('${root.path}/$group')..createSync(recursive: true);
-    Directory('${g.path}/.kanaru-tmp-dead/covers/full')
+    Directory('${g.path}/.hilody-tmp-dead/covers/full')
         .createSync(recursive: true);
-    File('${g.path}/.kanaru-tmp-dead/covers/full/x.jpg')
+    File('${g.path}/.hilody-tmp-dead/covers/full/x.jpg')
         .writeAsBytesSync([1, 2]);
     // Only the thumb of an item arrived.
     File('${g.path}/${coverFileName(item(5), key(5), CoverSize.thumb)}')
@@ -100,7 +100,7 @@ void main() {
       File('${g.path}/${coverFileName(item(6), key(6), s)}')
           .writeAsBytesSync([1, 2, 3]);
     }
-    Directory('${root.path}/.kanaru-trash-1').createSync();
+    Directory('${root.path}/.hilody-trash-1').createSync();
     Directory('${root.path}/not-a-group').createSync();
     File('${root.path}/stray.txt').writeAsBytesSync([1]);
 

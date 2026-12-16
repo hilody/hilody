@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/browse/throttled_query.dart';
+import 'package:hilody/src/library/data/browse/throttled_query.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';

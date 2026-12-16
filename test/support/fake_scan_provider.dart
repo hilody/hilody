@@ -1,14 +1,14 @@
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
-import 'package:kanaru/src/storage/domain/cloud/remote_scan_provider.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_batch.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_cursor.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_scope.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_state_reader.dart';
-import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
-import 'package:kanaru/src/storage/domain/cloud/storage_provider.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
+import 'package:hilody/src/storage/domain/cloud/remote_scan_provider.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_batch.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_cursor.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_scope.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_state_reader.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/cloud/storage_provider.dart';
 
 /// Each fixture represents one library root, including its descendants.
 class FakeScanProvider implements StorageProvider, RemoteScanProvider {

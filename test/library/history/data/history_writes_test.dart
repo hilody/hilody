@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/history/history_repository.dart';
-import 'package:kanaru/src/library/data/history/history_writes.dart';
-import 'package:kanaru/src/library/data/scan/track_gc_runner.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/history/history_repository.dart';
+import 'package:hilody/src/library/data/history/history_writes.dart';
+import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
 
 import '../../../database/support/test_db.dart';
 import 'history_fixture.dart';

@@ -2,9 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/online/ui/source/refresh_keys.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/online/ui/source/refresh_keys.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'source_shell_support.dart';

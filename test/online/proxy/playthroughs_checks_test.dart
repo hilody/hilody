@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/install_view.dart';
-import 'package:kanaru/src/online/data/proxy/playthroughs.dart';
-import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/online/data/proxy/install_view.dart';
+import 'package:hilody/src/online/data/proxy/playthroughs.dart';
+import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import 'support/proxy_world.dart';
 

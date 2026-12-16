@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_headers.dart';
+import 'package:hilody/src/online/data/proxy/upstream_headers.dart';
 
 void main() {
   group('parseContentRange', () {

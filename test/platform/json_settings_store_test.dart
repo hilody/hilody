@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/data/json_settings_store.dart';
 
 import '../support/async_settle.dart';
 
@@ -51,7 +51,7 @@ void main() {
     await store.write('playback.repeat', 2);
     await store.flush();
     final json = jsonDecode(await file.readAsString()) as Map;
-    expect(json['format'], 'kanaru-settings');
+    expect(json['format'], 'hilody-settings');
     expect(json['version'], 1);
     final again = await JsonSettingsStore.open(file);
     expect(again.read('library.tabs'), ['a', 'b']);
@@ -107,7 +107,7 @@ void main() {
   test(
     'version 0 is rejected',
     () =>
-        expectRecovered('{"format":"kanaru-settings","version":0,"values":{}}'),
+        expectRecovered('{"format":"hilody-settings","version":0,"values":{}}'),
   );
 
   test('flush writes immediately', () async {
@@ -142,7 +142,7 @@ void main() {
   test(
     'a newer version is copied aside',
     () => expectRecovered(
-      '{"format":"kanaru-settings","version":2,"values":{"theme":"x"}}',
+      '{"format":"hilody-settings","version":2,"values":{"theme":"x"}}',
     ),
   );
 
@@ -150,7 +150,7 @@ void main() {
     'an unreadable file is set aside once and the store works again',
     () async {
       await file.writeAsString(
-        '{"format":"kanaru-settings","version":1,"values":{"theme":"x"}}',
+        '{"format":"hilody-settings","version":1,"values":{"theme":"x"}}',
       );
       Process.runSync('chmod', ['000', file.path]);
       try {

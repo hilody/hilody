@@ -2,12 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/domain/settings/builtin_templates.dart';
-import 'package:kanaru/src/ai/domain/settings/prompt_template.dart';
-import 'package:kanaru/src/ai/state/ai_settings_providers.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
+import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
+import 'package:hilody/src/ai/state/ai_settings_providers.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../test/screens/settings/ai/ai_settings_host.dart';
@@ -20,7 +20,7 @@ import 'support/ai_settings_shots.dart';
 /// prompt"), on both shell sizes, in Vietnamese. The real Settings routes
 /// over an in-memory store. Asserts state (finders), never pixels; the
 /// screenshots (`NN-<state>-<shell>.png` in `$HILODY_IT_SHOTS`, default
-/// `/tmp/kanaru-it/shots-ai-settings`) are for comparing with
+/// `/tmp/hilody-it/shots-ai-settings`) are for comparing with
 /// `mockups/screens/06-settings.md` § Trình sửa prompt by eye.
 ///
 /// Not covered here (phone only): Vietnamese Telex composition in both fields.

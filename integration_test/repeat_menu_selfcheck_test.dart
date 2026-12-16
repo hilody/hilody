@@ -9,18 +9,18 @@ import 'package:flutter/widgets.dart'
     show DefaultTextStyle, Icon, Offset, Rect, RichText, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/playback/ui/repeat_button.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru_ui/kanaru_ui.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/playback/ui/repeat_button.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody_ui/hilody_ui.dart'
     show KCheckMark, KIcons, KRepeatIcon, KToggleIconButton, SelectionRow;
 import 'package:material_ui/material_ui.dart' show Material, Scaffold;
 import 'package:path_provider/path_provider.dart'
@@ -32,7 +32,7 @@ import 'support/harness.dart';
 /// Self-check of the repeat menu next to the sort dropdown: same dense size,
 /// no check marks. Works on the Linux desktop shell (window 1400x900) and on
 /// the Android phone (mobile shell, the device's own size). Screenshots (the
-/// app's own root layer) go to `$SHOT_DIR` (default `/tmp/kanaru-it/shots`) as
+/// app's own root layer) go to `$SHOT_DIR` (default `/tmp/hilody-it/shots`) as
 /// `repeat-<platform>-<state>.png` and `sort-<platform>.png`. Measurements are
 /// printed with the prefix `REPEAT-CHECK`.
 ///
@@ -54,7 +54,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final player = container.read(playerControllerProvider);
 
@@ -89,7 +89,7 @@ void main() {
         }
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it-shots'
+              ? '/tmp/hilody-it-shots'
               : shotRoot,
         )..createSync(recursive: true);
         File('${dir.path}/$name.png').writeAsBytesSync(png);

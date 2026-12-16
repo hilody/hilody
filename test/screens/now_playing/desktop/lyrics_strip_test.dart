@@ -1,16 +1,16 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/playback_time_label.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
-import 'package:kanaru/src/playback/ui/transport_buttons.dart'
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/playback_time_label.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/playback/ui/transport_buttons.dart'
     show NextButton, RepeatButton;
-import 'package:kanaru/src/screens/now_playing/state/desktop_view.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/screens/now_playing/state/desktop_view.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shell/support/desktop_now_playing_host.dart';

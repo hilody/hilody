@@ -7,16 +7,16 @@ import 'package:flutter/widgets.dart'
     show Navigator, Offset, Scrollable, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/collections/artists_page.dart';
-import 'package:kanaru/src/library/ui/detail/artist_page.dart';
-import 'package:kanaru/src/library/ui/songs/songs_page.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/ui/library/artist_split_page.dart';
-import 'package:kanaru/src/screens/settings/ui/library/library_settings_page.dart';
-import 'package:kanaru/src/screens/settings/ui/root/settings_root_page.dart';
-import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KIconButton, KNavRow;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/collections/artists_page.dart';
+import 'package:hilody/src/library/ui/detail/artist_page.dart';
+import 'package:hilody/src/library/ui/songs/songs_page.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/ui/library/artist_split_page.dart';
+import 'package:hilody/src/screens/settings/ui/library/library_settings_page.dart';
+import 'package:hilody/src/screens/settings/ui/root/settings_root_page.dart';
+import 'package:hilody/src/shell/ui/desktop_top_bar.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIconButton, KNavRow;
 
 import 'support/harness.dart';
 
@@ -26,7 +26,7 @@ import 'support/harness.dart';
 /// a Library list item tapped over one of its detail pages opens the list.
 /// Every step is a real tap on the sidebar, the page rows or the top bar's
 /// Back / Forward buttons; checks are on which page is on stage. Screenshots
-/// (app window only, `/tmp/kanaru-it/shots/linux-nav-*.png`) are for the eye
+/// (app window only, `/tmp/hilody-it/shots/linux-nav-*.png`) are for the eye
 /// and never fail the test.
 ///
 /// Run: `tool/integration_test.sh linux nav_history_test.dart` (through the
@@ -41,7 +41,7 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     addTearDown(tester.view.reset);
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final router = app.container.read(routerProvider);
 
     AppLocalizations l10n() =>
@@ -76,7 +76,7 @@ void main() {
         final layer = view.debugLayer! as OffsetLayer;
         final image = await layer.toImage(Offset.zero & view.size);
         final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        final dir = Directory('/tmp/kanaru-it/shots')
+        final dir = Directory('/tmp/hilody-it/shots')
           ..createSync(recursive: true);
         File('${dir.path}/linux-nav-$name.png')
             .writeAsBytesSync(bytes.buffer.asUint8List());
@@ -176,7 +176,7 @@ void main() {
 
     // Artists over an artist page opens the Artists list; Back returns to
     // the artist. (The fixtures carry an artist tag but no album.)
-    const artist = 'Kanaru Fixture';
+    const artist = 'Hilody Fixture';
     await sidebar(t.libraryTabArtists);
     await expectPage(ArtistsPage, 'sidebar Artists');
     final artistRow = find.descendant(

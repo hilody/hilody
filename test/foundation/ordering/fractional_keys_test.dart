@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/ordering/fractional_keys.dart';
+import 'package:hilody/src/foundation/ordering/fractional_keys.dart';
 
 void main() {
   group('generateKeyBetween table', () {

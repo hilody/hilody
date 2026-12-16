@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_decode.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_decode.dart';
 
 Uint8List b(List<int> v) => Uint8List.fromList(v);
 

@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/data/document_picker_android.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/data/document_picker_android.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 
 const _ext = 'com.android.externalstorage.documents';
 const _dl = 'com.android.providers.downloads.documents';
@@ -41,7 +41,7 @@ void main() {
     late Future<Object?> Function(MethodCall) handler;
 
     setUp(() {
-      channel = const MethodChannel('kanaru/documents');
+      channel = const MethodChannel('hilody/documents');
       picker = AndroidDocumentPicker(
         channel: channel,
         primaryRoot: () async => _root,

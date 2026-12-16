@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/info/release_date.dart';
+import 'package:hilody/src/library/domain/info/release_date.dart';
 
 void main() {
   ReleaseDate? parse(String raw) => parseReleaseDate(raw);

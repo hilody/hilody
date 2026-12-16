@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_detail.dart';
-import 'package:kanaru/src/online/state/actions/online_copy_link.dart';
-import 'package:kanaru/src/online/state/actions/online_radio.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KIconButton;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/state/actions/online_copy_link.dart';
+import 'package:hilody/src/online/state/actions/online_radio.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIconButton;
 
 import 'detail_support.dart';
 

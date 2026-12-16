@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Sizes of the sound sections, decided by the container that holds them (the
@@ -74,7 +74,7 @@ class SoundDensity {
     titlePadding: EdgeInsets.fromLTRB(16, 16, 16, 0),
   );
 
-  /// Dropdown look: the rows and chips of `kanaru_ui` take their dense form,
+  /// Dropdown look: the rows and chips of `hilody_ui` take their dense form,
   /// the sliders their 24 dp box, and the text steps down one size.
   final bool dense;
 

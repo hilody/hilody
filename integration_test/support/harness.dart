@@ -7,16 +7,16 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/kanaru_error_app.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/platform/data/app_paths_factory.dart';
-import 'package:kanaru/src/platform/state/media_permissions_provider.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/router/ui/kanaru_app.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru_extensions/kanaru_extensions.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/hilody_error_app.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/platform/data/app_paths_factory.dart';
+import 'package:hilody/src/platform/state/media_permissions_provider.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/router/ui/hilody_app.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody_extensions/hilody_extensions.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'fixtures.dart';
 
@@ -73,7 +73,7 @@ Future<void> _prepareSettings() async {
   }
   values.addAll(_harnessSettings);
   await file.writeAsString(
-    jsonEncode({'format': 'kanaru-settings', 'version': 1, 'values': values}),
+    jsonEncode({'format': 'hilody-settings', 'version': 1, 'values': values}),
   );
 }
 
@@ -85,21 +85,21 @@ Future<void> _prepareSettings() async {
 /// `tool/integration_test.sh` points at the fixtures; Android: `/Music`, where
 /// the runner pushed them), then the harness presses the page's arrow.
 ///
-/// [overrides] go to `runKanaru(overrides:)`: override inner providers (for
+/// [overrides] go to `runHilody(overrides:)`: override inner providers (for
 /// example `onlineRemotePlaybackProvider`), never one the app already
 /// overrides.
-Future<RunningApp> startKanaru(
+Future<RunningApp> startHilody(
   WidgetTester tester, {
   List<Override> overrides = const [],
 }) async {
   await _prepareSettings();
-  await runKanaru(extensions: bundledExtensions, overrides: overrides);
+  await runHilody(extensions: bundledExtensions, overrides: overrides);
   await tester.pump();
-  if (find.byType(KanaruErrorApp).evaluate().isNotEmpty) {
-    throw TestFailure('The app failed to start (KanaruErrorApp is shown)');
+  if (find.byType(HilodyErrorApp).evaluate().isNotEmpty) {
+    throw TestFailure('The app failed to start (HilodyErrorApp is shown)');
   }
   final container = ProviderScope.containerOf(
-    tester.element(find.byType(KanaruApp)),
+    tester.element(find.byType(HilodyApp)),
   );
   final app = RunningApp(tester, container);
 

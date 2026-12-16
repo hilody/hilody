@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/screens/plugins/common/plugin_labels.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/screens/plugins/common/plugin_labels.dart';
 
 void main() {
   test('ai-chat row has the Trò chuyện AI chip', () async {

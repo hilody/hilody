@@ -22,13 +22,13 @@ const ruleCodes = {
 };
 
 /// Packages `domain/` may never import, whatever `domain_forbidden` says.
-const _alwaysForbiddenInDomain = {'flutter', 'kanaru_ui'};
+const _alwaysForbiddenInDomain = {'flutter', 'hilody_ui'};
 
 class ArchitectureConfig {
   ArchitectureConfig(
     this.direct,
     this.special, {
-    this.package = 'kanaru',
+    this.package = 'hilody',
     Set<String> domainForbidden = const {},
   }) : domainForbidden = {..._alwaysForbiddenInDomain, ...domainForbidden};
 
@@ -42,7 +42,7 @@ class ArchitectureConfig {
   final Set<String> special;
 
   /// Packages `domain/` may not import (Flutter-dependent ones, plus
-  /// `flutter` and `kanaru_ui`). Any `package:flutter_*` is forbidden too.
+  /// `flutter` and `hilody_ui`). Any `package:flutter_*` is forbidden too.
   final Set<String> domainForbidden;
 
   late final Map<String, Set<String>> allowed = {
@@ -88,7 +88,7 @@ class ArchitectureConfig {
           },
       },
       {for (final s in (y['special'] as YamlList? ?? YamlList())) s as String},
-      package: y['package'] as String? ?? 'kanaru',
+      package: y['package'] as String? ?? 'hilody',
       domainForbidden: {
         for (final d in (y['domain_forbidden'] as YamlList? ?? YamlList())) d as String,
       },

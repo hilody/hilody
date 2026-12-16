@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/history/history_providers.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/history/history_providers.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 
 import 'library_rows_rig.dart';
 

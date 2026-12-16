@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/data/zip_font_extractor.dart';
+import 'package:hilody/src/fonts/data/zip_font_extractor.dart';
 
 import '../plugins/fixtures/zip_builders.dart';
 

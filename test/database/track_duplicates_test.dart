@@ -2,25 +2,25 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/track_duplicates.dart';
-import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_reads.dart';
-import 'package:kanaru/src/playback/data/track_info_rows.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/library/data/scan/library_counts.dart';
-import 'package:kanaru/src/foundation/path/posix_path.dart' show fileStemOf;
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/library/domain/browse/song_scope.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
-import 'package:kanaru/src/library/state/scan/duplicate_hiding.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/track_duplicates.dart';
+import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/playlists/playlist_reads.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/library/data/scan/library_counts.dart';
+import 'package:hilody/src/foundation/path/posix_path.dart' show fileStemOf;
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/state/scan/duplicate_hiding.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../library/playlists/support/playlist_fixtures.dart';
 import 'support/test_db.dart';
 
-import 'package:kanaru/src/foundation/path/posix_path.dart';
+import 'package:hilody/src/foundation/path/posix_path.dart';
 
 void main() {
   late AppDatabase db;

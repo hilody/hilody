@@ -1,9 +1,9 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/home/home_repository.dart';
-import 'package:kanaru/src/library/domain/home/home_limits.dart';
-import 'package:kanaru/src/library/domain/home/home_windows.dart';
+import 'package:hilody/src/library/data/home/home_repository.dart';
+import 'package:hilody/src/library/domain/home/home_limits.dart';
+import 'package:hilody/src/library/domain/home/home_windows.dart';
 
 import '../../../database/support/test_db.dart';
 import 'home_scale_fixture.dart';

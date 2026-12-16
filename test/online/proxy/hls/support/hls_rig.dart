@@ -2,14 +2,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/loopback_listener.dart';
-import 'package:kanaru/src/online/data/proxy/playthroughs.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_handler.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
-import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
-import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/data/stream_proxy/loopback_listener.dart';
+import 'package:hilody/src/online/data/proxy/playthroughs.dart';
+import 'package:hilody/src/online/data/proxy/proxy_handler.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/online/data/proxy/proxy_paths.dart';
+import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
 
 import '../../support/proxy_rig.dart' show RigAnswer;
 import '../../support/proxy_world.dart';

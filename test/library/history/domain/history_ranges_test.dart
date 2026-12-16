@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_clear_scope.dart';
-import 'package:kanaru/src/library/domain/history/history_days.dart';
-import 'package:kanaru/src/library/domain/history/history_ranges.dart';
+import 'package:hilody/src/library/domain/history/history_clear_scope.dart';
+import 'package:hilody/src/library/domain/history/history_days.dart';
+import 'package:hilody/src/library/domain/history/history_ranges.dart';
 
 void main() {
   final now = DateTime(2026, 11, 19, 14, 30);

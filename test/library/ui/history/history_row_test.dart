@@ -1,14 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 
-import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 
 import '../../../support/blocked_source_support.dart';
 import '../../history/state/fake_history_store.dart';

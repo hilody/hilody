@@ -1,5 +1,5 @@
-import 'package:kanaru/src/online/state/search/online_search_controller.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 
 /// A search controller that shows what a test gives it and counts the calls
 /// the page makes. `loadMore` behaves like the real one: it moves paging to

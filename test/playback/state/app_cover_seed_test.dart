@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/state/app_cover_seed.dart';
-import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/app_cover_seed.dart';
+import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 
 import '../../support/memory_settings_store.dart';
 

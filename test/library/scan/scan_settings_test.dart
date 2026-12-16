@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/format_groups.dart';
-import 'package:kanaru/src/library/domain/scan/scan_rule_values.dart';
-import 'package:kanaru/src/library/state/scan/scan_settings.dart';
-import 'package:kanaru/src/platform/data/json_settings_store.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/library/domain/scan/format_groups.dart';
+import 'package:hilody/src/library/domain/scan/scan_rule_values.dart';
+import 'package:hilody/src/library/state/scan/scan_settings.dart';
+import 'package:hilody/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 void main() {
   late Directory dir;

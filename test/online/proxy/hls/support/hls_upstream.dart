@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/range_request.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/data/stream_proxy/range_request.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 import 'package:pointycastle/export.dart';
 
 import '../../../../support/async_settle.dart';

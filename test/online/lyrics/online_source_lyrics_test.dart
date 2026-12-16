@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/lyrics/online_source_lyrics.dart';
-import 'package:kanaru/src/online/data/proxy/install_view.dart';
-import 'package:kanaru/src/online/data/run/install_run_queue.dart';
-import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/online/data/lyrics/online_source_lyrics.dart';
+import 'package:hilody/src/online/data/proxy/install_view.dart';
+import 'package:hilody/src/online/data/run/install_run_queue.dart';
+import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../lyrics/support/fake_plugin_runner.dart';
 

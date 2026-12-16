@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
-import 'package:kanaru/src/screens/plugins/repos/repositories_page.dart';
-import 'package:kanaru/src/screens/plugins/store/store_page.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
-import 'package:kanaru/src/screens/settings/ui/settings_scaffold.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
+import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
+import 'package:hilody/src/screens/plugins/store/store_page.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
+import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../plugins/support/plugin_fixtures.dart';
@@ -85,8 +85,8 @@ void main() {
   ) async {
     final h = await pumpSettings(
       tester,
-      theme: buildKanaruTheme(brightness: Brightness.light).copyWith(
-        pageTransitionsTheme: kanaruPageTransitionsTheme(instant: true),
+      theme: buildHilodyTheme(brightness: Brightness.light).copyWith(
+        pageTransitionsTheme: hilodyPageTransitionsTheme(instant: true),
       ),
     );
     h.router.push(SettingsPaths.about);

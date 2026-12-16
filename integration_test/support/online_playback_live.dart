@@ -7,28 +7,28 @@ import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/ui/browse/play_actions.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/state/search/online_search_controller.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/state/search/play_queue_cards.dart';
-import 'package:kanaru/src/playback/data/media_kit_engine.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/plugins/domain/catalog/repo_url.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/ui/browse/play_actions.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/search/play_queue_cards.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/state/audio_engine_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/plugins/domain/catalog/repo_url.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import 'harness.dart';
 import 'online_proxy_fixture.dart';
@@ -77,7 +77,7 @@ Future<void> liveAudius(WidgetTester tester) async {
   final capReads = <String>[];
   NativePlayer? native;
   final spy = SpyHolder();
-  final app = await startKanaru(
+  final app = await startHilody(
     tester,
     overrides: [
       spy.override,
@@ -379,7 +379,7 @@ Future<void> liveAudius(WidgetTester tester) async {
       for (var n = 0; n < 200; n++)
         OnlineCard(
           kind: OnlineCardKind.track,
-          id: 'kanaru-it-upsert-$n',
+          id: 'hilody-it-upsert-$n',
           title: songs[n % songs.length].$1,
           artist: songs[n % songs.length].$2,
           duration: Duration(milliseconds: 180000 + n * 1000),
@@ -410,7 +410,7 @@ Future<void> liveAudius(WidgetTester tester) async {
           (await (db.select(db.tracks)..where(
                     (t) =>
                         t.sourceId.equals(sourceId) &
-                        t.locator.like('kanaru-it-upsert-%'),
+                        t.locator.like('hilody-it-upsert-%'),
                   ))
                   .get())
               .length;
@@ -419,7 +419,7 @@ Future<void> liveAudius(WidgetTester tester) async {
             await (db.delete(db.tracks)..where(
                   (t) =>
                       t.sourceId.equals(sourceId) &
-                      t.locator.like('kanaru-it-upsert-%'),
+                      t.locator.like('hilody-it-upsert-%'),
                 ))
                 .go();
         note('synthetic rows removed: $removed');

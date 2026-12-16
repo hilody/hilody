@@ -1,15 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/data/chat_turn_runner.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_conversation.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_ports.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/plugins/data/logs/plugin_log_reader.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/ai/data/chat_turn_runner.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
+import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/plugins/data/logs/plugin_log_reader.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 import '../../plugins/data/install_test_support.dart';
 import '../../plugins/domain/chat_test_support.dart';

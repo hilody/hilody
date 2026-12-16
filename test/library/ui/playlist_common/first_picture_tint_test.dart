@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/ui/detail/detail_tint.dart';
-import 'package:kanaru/src/library/ui/playlist_common/first_picture_tint.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/track_art.dart';
-import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
-import 'package:kanaru/src/playback/state/cover_providers.dart';
+import 'package:hilody/src/library/state/browse/custom_cover_index_providers.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/ui/detail/detail_tint.dart';
+import 'package:hilody/src/library/ui/playlist_common/first_picture_tint.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
+import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
+import 'package:hilody/src/playback/state/cover_providers.dart';
 
 const _remote = RemoteCoverRef(
   installId: 'inst-1',

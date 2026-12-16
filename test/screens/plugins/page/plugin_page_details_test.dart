@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/state/plugin_page_provider.dart';
-import 'package:kanaru/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
 
 import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';

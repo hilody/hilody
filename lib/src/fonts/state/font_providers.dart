@@ -11,7 +11,7 @@ final fontStorageProvider = Provider<FontStorage>(
   (ref) => FontStorage(ref.watch(appPathsProvider)),
 );
 
-/// `runKanaru` overrides it with the instance used at startup, so the engine
+/// `runHilody` overrides it with the instance used at startup, so the engine
 /// state (loaded families) is shared.
 final fontLoaderProvider = Provider<FontRegistrar>((ref) => FontRegistrar());
 

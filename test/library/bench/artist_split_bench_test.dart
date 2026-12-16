@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/artist_split.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/scan/artist_split.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
 
 import 'bench_config.dart';
 

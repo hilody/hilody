@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
@@ -11,7 +11,7 @@ final _fab = KFabMenuController();
 
 /// A Playlists tab whose page is a [KFabMenu] around a text, like the list
 /// page the playlist screens build.
-class _FabPlaylists implements KanaruExtension {
+class _FabPlaylists implements HilodyExtension {
   const _FabPlaylists();
 
   @override
@@ -61,7 +61,7 @@ void main() {
   testWidgets('Back closes the open FAB menu first, then goes Home', (
     tester,
   ) async {
-    await pumpKanaruApp(
+    await pumpHilodyApp(
       tester,
       extensions: [const NavFixture(), const _FabPlaylists()],
       width: 400,

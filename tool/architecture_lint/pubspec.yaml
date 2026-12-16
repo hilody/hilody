@@ -1,5 +1,5 @@
-name: kanaru_architecture
-description: Analyzer plugin and CLI enforcing the Kanaru module architecture (architecture.yaml).
+name: hilody_architecture
+description: Analyzer plugin and CLI enforcing the Hilody module architecture (architecture.yaml).
 version: 0.0.1
 publish_to: none
 

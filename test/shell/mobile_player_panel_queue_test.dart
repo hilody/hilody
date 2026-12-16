@@ -1,20 +1,20 @@
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/cover_swiper.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 
 import '../playback/support/controller_harness.dart' show ctx;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
-import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 
 import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';

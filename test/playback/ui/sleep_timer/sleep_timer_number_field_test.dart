@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_draft.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_number_field.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_draft.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_number_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Holds the value like the custom screen does and records what the field

@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/waveform_cache.dart';
-import 'package:kanaru/src/playback/data/waveform_repository.dart';
-import 'package:kanaru/src/playback/domain/waveform.dart';
-import 'package:kanaru/src/rust/api/error.dart';
+import 'package:hilody/src/playback/data/waveform_cache.dart';
+import 'package:hilody/src/playback/data/waveform_repository.dart';
+import 'package:hilody/src/playback/domain/waveform.dart';
+import 'package:hilody/src/rust/api/error.dart';
 import 'package:path/path.dart' as p;
 
 import '../../support/async_settle.dart';
@@ -37,7 +37,7 @@ void main() {
   late WaveformCache cache;
 
   setUp(() {
-    tmp = Directory.systemTemp.createTempSync('kanaru-waveform-test');
+    tmp = Directory.systemTemp.createTempSync('hilody-waveform-test');
     song = File(p.join(tmp.path, 'song.flac'))..writeAsBytesSync([1, 2, 3]);
     cache = WaveformCache(Directory(p.join(tmp.path, 'cache', 'v1')));
   });

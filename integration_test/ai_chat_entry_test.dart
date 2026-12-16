@@ -2,27 +2,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/state/chat_view/page_suggestions.dart';
-import 'package:kanaru/src/ai/ai_extension.dart';
-import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_draft.dart';
-import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
-import 'package:kanaru/src/ai/ui/chat_surface.dart';
-import 'package:kanaru/src/ai/ui/history_page.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/browse/detail_providers.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/detail/detail_header.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/shell/state/right_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/state/chat_view/page_suggestions.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
+import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/ai/ui/chat_surface.dart';
+import 'package:hilody/src/ai/ui/history_page.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/browse/detail_providers.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/detail/detail_header.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/ai/ui/support/chat_ui_support.dart';
@@ -41,13 +41,13 @@ import 'support/ai_chat_harness.dart';
 ///
 /// It asserts state (finders, semantics), never pixels. Screenshots
 /// `NN-<state>-<shell>.png` go to `$HILODY_IT_SHOTS` (default
-/// `/tmp/kanaru-it/shots-ai-chat`) for comparing with `mockups/*/08-ai-chat`.
+/// `/tmp/hilody-it/shots-ai-chat`) for comparing with `mockups/*/08-ai-chat`.
 ///
 /// This file: the entry points (P1, P2, P5).
 
 /// A plain header-bearing detail page for each location the chat offers a
 /// page chip for (the library pages themselves are not built here).
-class _DetailPages implements KanaruExtension {
+class _DetailPages implements HilodyExtension {
   const _DetailPages();
 
   @override
@@ -124,7 +124,7 @@ Future<ProviderContainer> _openDetail(
   tester.platformDispatcher.localeTestValue = const Locale('vi');
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   final session = FakeChatSession();
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     extensions: [const NavFixture(), const _DetailPages(), const AiExtension()],
     width: phoneSize.width,
@@ -250,7 +250,7 @@ void main() {
       tester.platformDispatcher.localesTestValue = const [Locale('vi')];
       tester.platformDispatcher.localeTestValue = const Locale('vi');
       addTearDown(tester.platformDispatcher.clearAllTestValues);
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         extensions: [
           const NavFixture(),
@@ -287,7 +287,7 @@ void main() {
       tester.platformDispatcher.localesTestValue = const [Locale('vi')];
       tester.platformDispatcher.localeTestValue = const Locale('vi');
       addTearDown(tester.platformDispatcher.clearAllTestValues);
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         extensions: [
           const NavFixture(),

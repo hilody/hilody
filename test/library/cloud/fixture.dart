@@ -1,12 +1,12 @@
 import 'package:drift/native.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/data/cloud/cloud_account_repository.dart';
-import 'package:kanaru/src/storage/domain/cloud/connection_result.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_capabilities.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
-import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_capabilities.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
 import '../../support/fake_scan_provider.dart';
 

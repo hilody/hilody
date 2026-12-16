@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/online/data/cache/cover_fetch.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/online/data/cache/cover_fetch.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../proxy/hls/support/hls_upstream.dart';
 import '../proxy/support/proxy_harness.dart' show streamOnlySite, testSite;

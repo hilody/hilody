@@ -44,7 +44,7 @@ String? documentPathOf(
   return path;
 }
 
-/// Android picker over the `kanaru/documents` channel (SAF: one document at
+/// Android picker over the `hilody/documents` channel (SAF: one document at
 /// a time, no storage permission, no persisted grant).
 class AndroidDocumentPicker implements DocumentPicker {
   AndroidDocumentPicker({
