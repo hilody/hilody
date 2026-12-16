@@ -189,6 +189,13 @@ void main() {
         final kept = await addLibraryTrack(db, src, 'kept');
         final excluded = await addLibraryTrack(db, src, 'excluded');
         final dupHidden = await addLibraryTrack(db, src, 'dup');
+        final hidden = await addLibraryTrack(
+          db,
+          src,
+          'hidden',
+          status: TrackStatus.hidden,
+        );
+        await addPlay(db, hidden, playedAt: start + 4);
         await addPlay(db, kept, playedAt: start + 1);
         await addPlay(db, excluded, playedAt: start + 2);
         await addPlay(db, dupHidden, playedAt: start + 3);

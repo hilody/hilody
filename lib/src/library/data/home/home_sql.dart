@@ -45,8 +45,9 @@ final homeRecentSql =
     'WHERE s.last_played_at IS NOT NULL AND $_played '
     'ORDER BY s.last_played_at DESC, s.track_id DESC LIMIT ?1';
 
-/// Songs played in `[?1, ?2)`, most plays first, at most `?3`. The played
-/// predicate is inside the limited read, so a gone song never shortens it.
+/// Songs played in `[?1, ?2)`, most plays first, at most `?3`: played songs
+/// plus excluded local files. The predicate is inside the limited read, so a
+/// gone song never shortens it.
 final homeMemoriesSql =
     'SELECT p.track_id AS id, count(*) AS n, max(p.played_at) AS last '
     'FROM play_log p INDEXED BY play_log_played_at '
