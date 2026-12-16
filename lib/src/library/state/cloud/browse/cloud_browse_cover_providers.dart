@@ -14,8 +14,43 @@ import 'cloud_browse_lookup.dart';
 /// Looks up existing account-scoped library artwork bytes before falling back
 /// to a remote cover request.
 typedef LocalLibraryCoverLookup = Future<Uint8List?> Function(
-  CloudBrowseCoverRequest request,
-);
+  CloudBrowseCoverRequest request, {
+  CancelToken? cancel,
+});
+
+final class _LocalCoverLookupKey {
+  const _LocalCoverLookupKey({
+    required this.coverRef,
+    required this.localCoverKey,
+    required this.albumTitle,
+    required this.albumArtist,
+    required this.trackLocators,
+  });
+
+  final String? coverRef;
+  final String? localCoverKey;
+  final String? albumTitle;
+  final String? albumArtist;
+  final List<String> trackLocators;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LocalCoverLookupKey &&
+      other.coverRef == coverRef &&
+      other.localCoverKey == localCoverKey &&
+      other.albumTitle == albumTitle &&
+      other.albumArtist == albumArtist &&
+      listEquals(other.trackLocators, trackLocators);
+
+  @override
+  int get hashCode => Object.hash(
+    coverRef,
+    localCoverKey,
+    albumTitle,
+    albumArtist,
+    Object.hashAll(trackLocators),
+  );
+}
 
 /// Family argument for [cloudBrowseCoverProvider].
 ///
@@ -52,6 +87,15 @@ final class CloudBrowseCoverRequest {
   /// server.
   final List<String> trackLocators;
 
+  /// Equality key over every input consulted by [LocalLibraryCoverReader].
+  Object get localLookupKey => _LocalCoverLookupKey(
+    coverRef: coverRef,
+    localCoverKey: localCoverKey,
+    albumTitle: albumTitle,
+    albumArtist: albumArtist,
+    trackLocators: trackLocators,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is CloudBrowseCoverRequest &&
@@ -84,8 +128,10 @@ final localLibraryCoverLookupProvider = Provider<LocalLibraryCoverLookup>((
 ) {
   var disposed = false;
   ref.onDispose(() => disposed = true);
-  return (request) {
-    if (disposed) return Future<Uint8List?>.value(null);
+  return (request, {CancelToken? cancel}) {
+    if (disposed || (cancel?.isCancelled ?? false)) {
+      return Future<Uint8List?>.value(null);
+    }
     final reader = LocalLibraryCoverReader(
       ref.read(appDatabaseProvider),
       ref.read(appPathsProvider).cacheDir.path,
@@ -98,7 +144,7 @@ final localLibraryCoverLookupProvider = Provider<LocalLibraryCoverLookup>((
       albumTitle: request.albumTitle,
       albumArtist: request.albumArtist,
       trackLocators: request.trackLocators,
-      isCancelled: () => disposed,
+      isCancelled: () => disposed || (cancel?.isCancelled ?? false),
     );
   };
 });
@@ -138,7 +184,8 @@ final cloudBrowseCoverProvider = FutureProvider.autoDispose
           final adapter = await lookup(uid, token);
           return adapter is LibraryCloudBrowse ? adapter : null;
         },
-        loadLocal: () => localArtwork(arg),
+        loadLocal: () => localArtwork(arg, cancel: cancel),
+        localMissKey: arg.localLookupKey,
         cancel: cancel,
       );
     });

@@ -27,7 +27,7 @@ final class BrowseCoverCache {
   final int capacity;
   final _images = <(String, String, int), Uint8List>{};
   final _noCover = <(String, String)>{};
-  final _localMiss = <(String, String)>{};
+  final _localMiss = <(String, Object)>{};
 
   /// Number of cached thumbnail images currently held in memory.
   int get length => _images.length;
@@ -37,10 +37,10 @@ final class BrowseCoverCache {
   bool hasNoCover(String uid, String coverRef) =>
       _noCover.contains((uid, coverRef));
 
-  /// True when `(uid, coverRef)` is remembered as having no local library
+  /// True when `(uid, missKey)` is remembered as having no local library
   /// artwork in this session.
-  bool hasLocalMiss(String uid, String coverRef) =>
-      _localMiss.contains((uid, coverRef));
+  bool hasLocalMiss(String uid, Object missKey) =>
+      _localMiss.contains((uid, missKey));
 
   /// Returns cached image bytes for `(uid, coverRef, size)` without issuing a
   /// request, promoting a hit to most-recently-used.
@@ -70,19 +70,19 @@ final class BrowseCoverCache {
     _noCover.add((uid, coverRef));
   }
 
-  /// Remembers `(uid, coverRef)` as having missed local library artwork lookup
+  /// Remembers `(uid, missKey)` as having missed local library artwork lookup
   /// for the rest of the session.
-  void markLocalMiss(String uid, String coverRef) {
-    _localMiss.add((uid, coverRef));
+  void markLocalMiss(String uid, Object missKey) {
+    _localMiss.add((uid, missKey));
   }
 
   /// Resolves a browse thumbnail for [uid] through [runner].
   ///
   /// Checks the in-memory image cache and no-cover marker first, then consults
   /// optional account-scoped local library artwork (remembering local misses
-  /// per `(uid, coverRef)` for the session), and finally falls back to a
-  /// remote fetch through [runner] (10-second deadline, `needsLogin`, 401
-  /// reporting, offline short-circuit, cancellation and generation checks).
+  /// per `(uid, localMissKey ?? coverRef)` for the session), and finally falls
+  /// back to a remote fetch through [runner] (10-second deadline, `needsLogin`,
+  /// 401 reporting, offline short-circuit, cancellation and generation checks).
   Future<Uint8List?> fetchWithRunner({
     required String uid,
     required String? coverRef,
@@ -95,6 +95,7 @@ final class BrowseCoverCache {
     browseFor,
     required CancelToken cancel,
     FutureOr<Uint8List?> Function()? loadLocal,
+    Object? localMissKey,
   }) async {
     if (cancel.isCancelled) return null;
     final gen = runner.activeGenerationFor(uid);
@@ -110,7 +111,11 @@ final class BrowseCoverCache {
       if (hasNoCover(uid, coverRef)) return null;
     }
 
-    if (loadLocal != null && (!hasCoverRef || !hasLocalMiss(uid, coverRef))) {
+    final Object? effectiveLocalMissKey =
+        localMissKey ?? (hasCoverRef ? coverRef : null);
+    if (loadLocal != null &&
+        (effectiveLocalMissKey == null ||
+            !hasLocalMiss(uid, effectiveLocalMissKey))) {
       try {
         final localBytes = await loadLocal();
         if (cancel.isCancelled || !runner.isActive(uid, gen)) return null;
@@ -120,8 +125,8 @@ final class BrowseCoverCache {
           }
           return localBytes;
         }
-        if (hasCoverRef) {
-          markLocalMiss(uid, coverRef);
+        if (effectiveLocalMissKey != null) {
+          markLocalMiss(uid, effectiveLocalMissKey);
         }
       } catch (_) {
         if (cancel.isCancelled || !runner.isActive(uid, gen)) return null;

@@ -1059,6 +1059,190 @@ void main() {
       expect(albumTokenCalls, {null: 2, 'p2': 2});
     });
 
+    test('late first page and late continuation are rejected across refresh without mutating cache or seen set while unrelated keys stay warm', () async {
+      final p1Gate =
+          Completer<Result<BrowsePage<CloudAlbumCard>, SourceError>>();
+      final p2Gate =
+          Completer<Result<BrowsePage<CloudAlbumCard>, SourceError>>();
+      var albumCalls = 0;
+      var artistCalls = 0;
+      var p2Calls = 0;
+      accounts['sub-1'] = FakeCloudBrowse(
+        onArtists: (_, _) async {
+          artistCalls++;
+          return Ok(BrowsePage(items: [_artist('sub-1', 'ar-warm', 'Warm')]));
+        },
+        onAlbums: (token, _) async {
+          if (token == null) {
+            albumCalls++;
+            if (albumCalls == 1) return p1Gate.future;
+            if (albumCalls == 2) {
+              return Ok(
+                BrowsePage(
+                  items: [_album('sub-1', 'v2', 'V2')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(
+              BrowsePage(
+                items: [_album('sub-1', 'v3', 'V3')],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          p2Calls++;
+          if (p2Calls == 1) return p2Gate.future;
+          return Ok(BrowsePage(items: [_album('sub-1', 'p2-v3', 'P2 V3')]));
+        },
+      );
+
+      // Warm an unrelated list key to confirm it stays warm throughout.
+      final artists1 = await service.artists('sub-1', cancel: CancelToken());
+      expect(artists1, isA<BrowseItems<BrowsePage<CloudArtistCard>>>());
+      expect(artistCalls, 1);
+
+      // Case 1: gate first-page request, refresh with a separate token, then
+      // release the older response.
+      final seenOldP1 = <(String, String)>{};
+      final oldP1Future = service.albums(
+        'sub-1',
+        seen: seenOldP1,
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(albumCalls, 1);
+
+      final refreshedP1 = await service.albums(
+        'sub-1',
+        refresh: true,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(refreshedP1.value.items.map((e) => e.id), ['v2']);
+      expect(albumCalls, 2);
+
+      p1Gate.complete(Ok(BrowsePage(items: [_album('sub-1', 'v1', 'V1')])));
+      final oldP1Result = await oldP1Future;
+      expect(
+        oldP1Result,
+        isA<BrowseFailure<BrowsePage<CloudAlbumCard>>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(seenOldP1, isEmpty);
+
+      // Next ordinary read hits warm v2 with zero extra server calls.
+      final warmAfterOldP1 = await service.albums(
+        'sub-1',
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(warmAfterOldP1.value.items.map((e) => e.id), ['v2']);
+      expect(albumCalls, 2);
+
+      // Case 2: gate p2 under v2, refresh p1 to v3, then release old p2.
+      final seenOldP2 = <(String, String)>{};
+      final oldP2Future = service.albums(
+        'sub-1',
+        pageToken: 'p2',
+        seen: seenOldP2,
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(p2Calls, 1);
+
+      final refreshedV3 = await service.albums(
+        'sub-1',
+        refresh: true,
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(refreshedV3.value.items.map((e) => e.id), ['v3']);
+      expect(albumCalls, 3);
+
+      p2Gate.complete(
+        Ok(BrowsePage(items: [_album('sub-1', 'p2-stale', 'Stale')])),
+      );
+      final oldP2Result = await oldP2Future;
+      expect(
+        oldP2Result,
+        isA<BrowseFailure<BrowsePage<CloudAlbumCard>>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(seenOldP2, isEmpty);
+
+      // Next ordinary read of p1 hits warm v3; p2 fetches fresh p2-v3.
+      final warmV3 = await service.albums(
+        'sub-1',
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(warmV3.value.items.map((e) => e.id), ['v3']);
+      expect(albumCalls, 3);
+
+      final freshP2 = await service.albums(
+        'sub-1',
+        pageToken: 'p2',
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudAlbumCard>>;
+      expect(freshP2.value.items.map((e) => e.id), ['p2-v3']);
+      expect(p2Calls, 2);
+
+      // Unrelated key remained warm the entire time.
+      final artists2 = await service.artists(
+        'sub-1',
+        cancel: CancelToken(),
+      ) as BrowseItems<BrowsePage<CloudArtistCard>>;
+      expect(artists2.value.items.map((e) => e.id), ['ar-warm']);
+      expect(artistCalls, 1);
+    });
+
+    test(
+      'prunes page generation map entries on LRU eviction and account removal',
+      () async {
+        final tinyCache = BrowseSessionCache(capacityPerKind: 2);
+        final tinyService = LibraryBrowseService(
+          runner: runner,
+          cache: tinyCache,
+          browseFor: (uid, _) => accounts[uid],
+          touch: touched.add,
+        );
+        accounts['sub-1'] = FakeCloudBrowse(
+          onAlbums: (_, _) async =>
+              Ok(BrowsePage(items: [_album('sub-1', 'a1', 'A1')])),
+          onNewest: (_, _) async =>
+              Ok(BrowsePage(items: [_album('sub-1', 'n1', 'N1')])),
+          onArtists: (_, _) async =>
+              Ok(BrowsePage(items: [_artist('sub-1', 'ar1', 'AR1')])),
+        );
+        accounts['sub-2'] = FakeCloudBrowse(
+          onAlbums: (_, _) async =>
+              Ok(BrowsePage(items: [_album('sub-2', 'b1', 'B1')])),
+        );
+
+        await tinyService.albums('sub-1', cancel: CancelToken());
+        await tinyService.newest('sub-1', cancel: CancelToken());
+        expect(tinyService.trackedGenerationCount, 2);
+
+        // Third list evicts albums from LRU; generation map shrinks with it.
+        await tinyService.artists('sub-1', cancel: CancelToken());
+        expect(tinyService.trackedGenerationCount, 2);
+
+        runner.setViewedAccount('sub-2');
+        await tinyService.albums('sub-2', cancel: CancelToken());
+        expect(tinyService.trackedGenerationCount, 2);
+
+        // Removing sub-1 prunes its generation entries while keeping sub-2.
+        tinyCache.retainAccounts({'sub-2'});
+        expect(tinyService.trackedGenerationCount, 1);
+
+        tinyCache.retainAccounts(const {});
+        expect(tinyService.trackedGenerationCount, 0);
+      },
+    );
+
     test('account generation change cancels warm detail touch even when caller token is uncancelled', () async {
       Completer<void>? touchGate;
       final gatedService = LibraryBrowseService(
@@ -1994,6 +2178,295 @@ void main() {
         'f3',
       ]);
       expect(pagedCalls, {null: 2, 'p2': 2});
+    });
+
+    test('late folder page 1, decoration-superseded page 1, and late continuation are rejected across refresh without cache or touch effects while unrelated folders stay warm', () async {
+      final p1Gate = Completer<Result<FolderBrowsePage, SourceError>>();
+      final p2Gate = Completer<Result<FolderBrowsePage, SourceError>>();
+      Completer<Set<String>>? decorateGate;
+      var targetCalls = 0;
+      var keepWarmCalls = 0;
+      var p2Calls = 0;
+      final gatedService = FolderBrowseService(
+        runner: runner,
+        cache: cache,
+        db: db,
+        browseFor: (uid, _) => accounts[uid],
+        liveLibraryFolderKeys: (_) async {
+          final gate = decorateGate;
+          if (gate != null) {
+            decorateGate = null;
+            return gate.future;
+          }
+          return const <String>{};
+        },
+        touch: touched.add,
+      );
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (folderId, pageToken, _) async {
+          if (folderId == 'KeepWarm') {
+            keepWarmCalls++;
+            return const Ok(
+              FolderBrowsePage(
+                folders: [CloudFolder(id: 'kw', name: 'Warm')],
+                files: [],
+              ),
+            );
+          }
+          if (pageToken == null) {
+            targetCalls++;
+            if (targetCalls == 1) return p1Gate.future;
+            if (targetCalls == 2) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'v2', name: 'V2')],
+                  files: [],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            if (targetCalls == 3) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'v3', name: 'V3')],
+                  files: [],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            if (targetCalls == 4) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'v4-old-dec', name: 'OldDec')],
+                  files: [],
+                ),
+              );
+            }
+            return const Ok(
+              FolderBrowsePage(
+                folders: [CloudFolder(id: 'v5', name: 'V5')],
+                files: [],
+              ),
+            );
+          }
+          p2Calls++;
+          if (p2Calls == 1) return p2Gate.future;
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'p2-v3', name: 'P2 V3')],
+              files: [],
+            ),
+          );
+        },
+      );
+
+      // Warm an unrelated folder first.
+      expect(
+        await gatedService.level(
+          'dav-1',
+          folderId: 'KeepWarm',
+          cancel: CancelToken(),
+        ),
+        isA<BrowseItems<FolderBrowseLevel>>(),
+      );
+      expect(keepWarmCalls, 1);
+      touched.clear();
+
+      // Case 1: gate first-page request, refresh with another token, then
+      // release the older response.
+      final oldP1Future = gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(targetCalls, 1);
+
+      final refreshedV2 = await gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        refresh: true,
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(refreshedV2.value.folders.map((f) => f.folder.id), ['v2']);
+      expect(touched, ['dav-1']);
+      touched.clear();
+
+      p1Gate.complete(
+        const Ok(
+          FolderBrowsePage(
+            folders: [CloudFolder(id: 'v1', name: 'V1')],
+            files: [],
+          ),
+        ),
+      );
+      final oldP1Result = await oldP1Future;
+      expect(
+        oldP1Result,
+        isA<BrowseFailure<FolderBrowseLevel>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(touched, isEmpty);
+
+      // Next ordinary read hits warm v2 with zero extra server calls.
+      final warmAfterOldP1 = await gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(warmAfterOldP1.value.folders.map((f) => f.folder.id), ['v2']);
+      expect(targetCalls, 2);
+
+      // Case 2: gate p2 across refresh, then release old p2.
+      final oldP2Future = gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        pageToken: 'p2',
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(p2Calls, 1);
+
+      final refreshedV3 = await gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        refresh: true,
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(refreshedV3.value.folders.map((f) => f.folder.id), ['v3']);
+      expect(targetCalls, 3);
+      touched.clear();
+
+      p2Gate.complete(
+        const Ok(
+          FolderBrowsePage(
+            folders: [CloudFolder(id: 'p2-stale', name: 'Stale')],
+            files: [],
+          ),
+        ),
+      );
+      final oldP2Result = await oldP2Future;
+      expect(
+        oldP2Result,
+        isA<BrowseFailure<FolderBrowseLevel>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(touched, isEmpty);
+
+      // Warm p1 stays v3; p2 fetches fresh p2-v3.
+      final warmV3 = await gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(warmV3.value.folders.map((f) => f.folder.id), ['v3']);
+      expect(targetCalls, 3);
+
+      final freshP2 = await gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        pageToken: 'p2',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(freshP2.value.folders.map((f) => f.folder.id), ['p2-v3']);
+      expect(p2Calls, 2);
+
+      // Case 3: supersede during folder decoration; late completion must not
+      // overwrite v5 or call touch.
+      decorateGate = Completer<Set<String>>();
+      final decGate = decorateGate!;
+      final decOldFuture = gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        refresh: true,
+        cancel: CancelToken(),
+      );
+      await pumpEventQueue();
+      expect(targetCalls, 4);
+
+      final refreshedV5 = await gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        refresh: true,
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(refreshedV5.value.folders.map((f) => f.folder.id), ['v5']);
+      expect(targetCalls, 5);
+      touched.clear();
+
+      decGate.complete(const <String>{});
+      final decOldResult = await decOldFuture;
+      expect(
+        decOldResult,
+        isA<BrowseFailure<FolderBrowseLevel>>().having(
+          (f) => f.error.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      );
+      expect(touched, isEmpty);
+
+      final warmV5 = await gatedService.level(
+        'dav-1',
+        folderId: 'Target',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(warmV5.value.folders.map((f) => f.folder.id), ['v5']);
+      expect(targetCalls, 5);
+
+      // Unrelated folder remained warm throughout.
+      final warmKeep = await gatedService.level(
+        'dav-1',
+        folderId: 'KeepWarm',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+      expect(warmKeep.value.folders.map((f) => f.folder.id), ['kw']);
+      expect(keepWarmCalls, 1);
+    });
+
+    test('prunes folder generation map entries on LRU eviction and account removal', () async {
+      final tinyCache = BrowseSessionCache(capacityPerKind: 2);
+      final tinyService = FolderBrowseService(
+        runner: runner,
+        cache: tinyCache,
+        db: db,
+        browseFor: (uid, _) => accounts[uid],
+        liveLibraryFolderKeys: (_) => const <String>{},
+        touch: touched.add,
+      );
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async =>
+            const Ok(FolderBrowsePage(folders: [], files: [])),
+      );
+      accounts['dav-2'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async =>
+            const Ok(FolderBrowsePage(folders: [], files: [])),
+      );
+
+      await tinyService.level('dav-1', folderId: 'F1', cancel: CancelToken());
+      await tinyService.level('dav-1', folderId: 'F2', cancel: CancelToken());
+      expect(tinyService.trackedGenerationCount, 2);
+
+      // Evict F1 from LRU; generation map shrinks with it.
+      await tinyService.level('dav-1', folderId: 'F3', cancel: CancelToken());
+      expect(tinyService.trackedGenerationCount, 2);
+
+      runner.setViewedAccount('dav-2');
+      await tinyService.level('dav-2', folderId: 'G1', cancel: CancelToken());
+      expect(tinyService.trackedGenerationCount, 2);
+
+      // Account removal drops dav-1 generations while retaining dav-2.
+      tinyCache.retainAccounts({'dav-2'});
+      expect(tinyService.trackedGenerationCount, 1);
+
+      tinyCache.retainAccounts(const {});
+      expect(tinyService.trackedGenerationCount, 0);
     });
   });
 }

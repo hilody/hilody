@@ -40,7 +40,12 @@ final class FolderBrowseService {
     required this._browseFor,
     required this._liveLibraryFolderKeys,
     required this._touch,
-  });
+  }) {
+    _removeCacheListener = _cache.addRemovalListener(
+      cacheKind,
+      _onCacheEntryRemoved,
+    );
+  }
 
   static const String cacheKind = 'folder';
 
@@ -52,7 +57,19 @@ final class FolderBrowseService {
   final FutureOr<Set<String>> Function(String uid) _liveLibraryFolderKeys;
   final FutureOr<void> Function(String uid) _touch;
   final _folderGenerations = <(String, String?), int>{};
+  final _pendingFolderOps = <(String, String?), int>{};
   int _nextPageGen = 0;
+  late final void Function() _removeCacheListener;
+
+  /// Number of live `(uid, folderId)` page generations currently tracked.
+  int get trackedGenerationCount => _folderGenerations.length;
+
+  /// Releases cache removal listeners and tracked generation metadata.
+  void dispose() {
+    _removeCacheListener();
+    _folderGenerations.clear();
+    _pendingFolderOps.clear();
+  }
 
   /// Opens the viewed account's root directory directly (`folderId == null`).
   Future<BrowseResult<FolderBrowseLevel>> openRoot(
@@ -87,107 +104,123 @@ final class FolderBrowseService {
 
     final _FolderLevelKey cacheKey = (folderId: folderId, pageToken: pageToken);
     final folderGenKey = (uid, folderId);
-    if (refresh) {
-      if (pageToken == null) {
-        _cache.invalidateWhere(
-          cacheKind,
-          uid,
-          (key) => key is _FolderLevelKey && key.folderId == folderId,
-        );
-        _folderGenerations[folderGenKey] = ++_nextPageGen;
-      } else {
-        _cache.invalidate(cacheKind, uid, cacheKey);
-      }
-    }
-
     final shouldTouch = folderId != null && pageToken == null;
-    final currentGen = _folderGenerations[folderGenKey];
-    final cached = _cache.get<_CachedFolderPage>(cacheKind, uid, cacheKey);
-    if (cached != null &&
-        currentGen != null &&
-        cached.generation == currentGen) {
-      final decorated = await _decorate(
-        uid,
-        cached.page,
-        trailIds,
-        cancel: cancel,
-        generation: gen,
-      );
-      if (decorated == null || _isStale(uid, gen, cancel)) {
-        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
-      }
-      if (shouldTouch) {
-        await _touch(uid);
-        if (_isStale(uid, gen, cancel)) {
-          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
-        }
-      }
-      return BrowseItems(decorated);
-    }
-
-    final startGen = pageToken == null
-        ? null
-        : _folderGenerations.putIfAbsent(folderGenKey, () => ++_nextPageGen);
-
-    final result = await _runner.run<FolderBrowsePage>(
-      uid,
-      (token) async {
-        final browse = await _browseFor(uid, token);
-        final blocked = _runner.checkBeforeDispatch(uid, gen, token);
-        if (blocked != null) return Err(blocked);
-        if (browse == null) {
-          return const Err(SourceError(SourceErrorKind.notThisProtocol));
-        }
-        return browse.level(folderId, pageToken: pageToken, cancel: token);
-      },
-      cancel: cancel,
-      expectedGeneration: gen,
-    );
-
-    switch (result) {
-      case BrowseItems(:final value):
-        if (_isStale(uid, gen, cancel)) {
-          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
-        }
-        final decorated = await _decorate(
-          uid,
-          value,
-          trailIds,
-          cancel: cancel,
-          generation: gen,
-        );
-        if (decorated == null || _isStale(uid, gen, cancel)) {
-          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
-        }
+    _beginFolderOp(folderGenKey);
+    try {
+      if (refresh) {
         if (pageToken == null) {
-          final pageGen = ++_nextPageGen;
-          _folderGenerations[folderGenKey] = pageGen;
           _cache.invalidateWhere(
             cacheKind,
             uid,
             (key) => key is _FolderLevelKey && key.folderId == folderId,
           );
-          _cache.put<_CachedFolderPage>(cacheKind, uid, cacheKey, (
-            generation: pageGen,
-            page: value,
-          ));
-        } else if (_folderGenerations[folderGenKey] == startGen) {
-          _cache.put<_CachedFolderPage>(cacheKind, uid, cacheKey, (
-            generation: startGen!,
-            page: value,
-          ));
+        } else {
+          _cache.invalidate(cacheKind, uid, cacheKey);
         }
-        if (shouldTouch) {
-          await _touch(uid);
-          if (_isStale(uid, gen, cancel)) {
+      } else {
+        final currentGen = _folderGenerations[folderGenKey];
+        final cached = _cache.get<_CachedFolderPage>(cacheKind, uid, cacheKey);
+        if (cached != null &&
+            currentGen != null &&
+            cached.generation == currentGen) {
+          bool isSuperseded() => _folderGenerations[folderGenKey] != currentGen;
+          final decorated = await _decorate(
+            uid,
+            cached.page,
+            trailIds,
+            cancel: cancel,
+            generation: gen,
+            isSuperseded: isSuperseded,
+          );
+          if (decorated == null ||
+              _isStale(uid, gen, cancel) ||
+              isSuperseded()) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
+          if (shouldTouch) {
+            await _touch(uid);
+            if (_isStale(uid, gen, cancel) || isSuperseded()) {
+              return const BrowseFailure(
+                SourceError(SourceErrorKind.cancelled),
+              );
+            }
+          }
+          return BrowseItems(decorated);
         }
-        return BrowseItems(decorated);
-      case BrowseFailure<FolderBrowsePage>(:final error):
-        return BrowseFailure(error);
-      case BrowseOffline<FolderBrowsePage>():
-        return const BrowseOffline();
+      }
+
+      final int startGen;
+      if (pageToken == null) {
+        startGen = ++_nextPageGen;
+        _folderGenerations[folderGenKey] = startGen;
+      } else {
+        startGen = _folderGenerations.putIfAbsent(
+          folderGenKey,
+          () => ++_nextPageGen,
+        );
+      }
+      bool isSuperseded() => _folderGenerations[folderGenKey] != startGen;
+
+      final result = await _runner.run<FolderBrowsePage>(
+        uid,
+        (token) async {
+          final browse = await _browseFor(uid, token);
+          final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+          if (blocked != null) return Err(blocked);
+          if (browse == null) {
+            return const Err(SourceError(SourceErrorKind.notThisProtocol));
+          }
+          return browse.level(folderId, pageToken: pageToken, cancel: token);
+        },
+        cancel: cancel,
+        expectedGeneration: gen,
+      );
+
+      switch (result) {
+        case BrowseItems(:final value):
+          if (_isStale(uid, gen, cancel) || isSuperseded()) {
+            return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+          }
+          final decorated = await _decorate(
+            uid,
+            value,
+            trailIds,
+            cancel: cancel,
+            generation: gen,
+            isSuperseded: isSuperseded,
+          );
+          if (decorated == null ||
+              _isStale(uid, gen, cancel) ||
+              isSuperseded()) {
+            return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+          }
+          if (pageToken == null) {
+            _cache.invalidateWhere(
+              cacheKind,
+              uid,
+              (key) => key is _FolderLevelKey && key.folderId == folderId,
+            );
+          }
+          _cache.put<_CachedFolderPage>(cacheKind, uid, cacheKey, (
+            generation: startGen,
+            page: value,
+          ));
+          if (shouldTouch) {
+            await _touch(uid);
+            if (_isStale(uid, gen, cancel) || isSuperseded()) {
+              return const BrowseFailure(
+                SourceError(SourceErrorKind.cancelled),
+              );
+            }
+          }
+          return BrowseItems(decorated);
+        case BrowseFailure<FolderBrowsePage>(:final error):
+          return BrowseFailure(error);
+        case BrowseOffline<FolderBrowsePage>():
+          return const BrowseOffline();
+      }
+    } finally {
+      _endFolderOp(folderGenKey);
     }
   }
 
@@ -348,18 +381,53 @@ final class FolderBrowseService {
   bool _isStale(String uid, int generation, CancelToken cancel) =>
       cancel.isCancelled || !_runner.isActive(uid, generation);
 
+  void _onCacheEntryRemoved(String uid, Object call) {
+    if (call is _FolderLevelKey) {
+      _pruneGenerationIfUnused((uid, call.folderId));
+    }
+  }
+
+  void _beginFolderOp((String, String?) genKey) {
+    _pendingFolderOps[genKey] = (_pendingFolderOps[genKey] ?? 0) + 1;
+  }
+
+  void _endFolderOp((String, String?) genKey) {
+    final remaining = (_pendingFolderOps[genKey] ?? 0) - 1;
+    if (remaining <= 0) {
+      _pendingFolderOps.remove(genKey);
+    } else {
+      _pendingFolderOps[genKey] = remaining;
+    }
+    _pruneGenerationIfUnused(genKey);
+  }
+
+  void _pruneGenerationIfUnused((String, String?) genKey) {
+    if ((_pendingFolderOps[genKey] ?? 0) > 0) return;
+    final hasCached = _cache.hasEntryWhere(
+      cacheKind,
+      genKey.$1,
+      (key) => key is _FolderLevelKey && key.folderId == genKey.$2,
+    );
+    if (!hasCached) {
+      _folderGenerations.remove(genKey);
+    }
+  }
+
   Future<FolderBrowseLevel?> _decorate(
     String uid,
     FolderBrowsePage page,
     Iterable<String> trailIds, {
     required CancelToken cancel,
     required int generation,
+    bool Function()? isSuperseded,
   }) async {
-    if (_isStale(uid, generation, cancel)) return null;
+    bool aborted() =>
+        _isStale(uid, generation, cancel) || (isSuperseded?.call() ?? false);
+    if (aborted()) return null;
     final liveKeys = page.folders.isEmpty
         ? const <String>{}
         : await _liveLibraryFolderKeys(uid);
-    if (_isStale(uid, generation, cancel)) return null;
+    if (aborted()) return null;
     final folders = [
       for (final folder in page.folders)
         BrowsedFolder(
@@ -372,8 +440,9 @@ final class FolderBrowseService {
       page.files,
       cancel: cancel,
       generation: generation,
+      isSuperseded: isSuperseded,
     );
-    if (scanned == null || _isStale(uid, generation, cancel)) return null;
+    if (scanned == null || aborted()) return null;
     final files = [
       for (final item in page.files)
         _toBrowsedFile(item, scanned[item.locator]),
@@ -390,11 +459,14 @@ final class FolderBrowseService {
     List<CloudSongItem> files, {
     required CancelToken cancel,
     required int generation,
+    bool Function()? isSuperseded,
   }) async {
+    bool aborted() =>
+        _isStale(uid, generation, cancel) || (isSuperseded?.call() ?? false);
     if (files.isEmpty) return const {};
-    if (_isStale(uid, generation, cancel)) return null;
+    if (aborted()) return null;
     final account = await CloudAccountsQuery(_db).find(uid);
-    if (_isStale(uid, generation, cancel)) return null;
+    if (aborted()) return null;
     if (account == null || account.source.deletedAt != null) return const {};
     final sourceId = account.source.id;
 
@@ -406,7 +478,7 @@ final class FolderBrowseService {
 
     final out = <String, _ScannedTrack>{};
     for (var from = 0; from < locators.length; from += _sqlChunk) {
-      if (_isStale(uid, generation, cancel)) return null;
+      if (aborted()) return null;
       final end = from + _sqlChunk > locators.length
           ? locators.length
           : from + _sqlChunk;
@@ -424,7 +496,7 @@ final class FolderBrowseService {
             readsFrom: {_db.tracks},
           )
           .get();
-      if (_isStale(uid, generation, cancel)) return null;
+      if (aborted()) return null;
       for (final row in rows) {
         out[row.read<String>('locator')] = (
           title: row.read<String>('title'),

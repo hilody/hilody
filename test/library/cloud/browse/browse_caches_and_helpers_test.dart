@@ -34,6 +34,26 @@ import 'package:kanaru/src/storage/domain/net/source_priority.dart';
 
 import '../../../storage/subsonic/browse/fake_cloud_browse.dart';
 
+final class _CancellingOnCleanupTimer implements Timer {
+  _CancellingOnCleanupTimer(this._onCancel);
+
+  final void Function() _onCancel;
+  bool _active = true;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() {
+    if (!_active) return;
+    _active = false;
+    _onCancel();
+  }
+}
+
 final class _UnsupportedProvider implements StorageProvider {
   @override
   Future<Result<ConnectionResult, SourceError>> connect({
@@ -695,6 +715,56 @@ void main() {
         [0xFF, 0xD8, 0xFF],
       );
       expect(transientAttempts, 2);
+    });
+
+    test('cancellation during runner cleanup prevents caching bytes or writing a no-cover marker', () async {
+      late CancelToken activeToken;
+      final runner = AccountBrowseRunner(
+        networkCost: () => NetworkCostLevel.unmetered,
+        isNeedsLogin: (_) => false,
+        reportAuthFailed: (_) {},
+        createTimer: (_, _) =>
+            _CancellingOnCleanupTimer(() => activeToken.cancel()),
+      )..setViewedAccount('u1');
+      addTearDown(runner.dispose);
+
+      final cache = BrowseCoverCache();
+      final bytes = Uint8List.fromList([0xFF, 0xD8, 0x11, 0x22]);
+      final browse = FakeCloudBrowse(
+        onCover: (ref, _, _) async =>
+            ref == 'cleanup-bytes' ? Ok(bytes) : const Ok(null),
+      );
+
+      // Bytes case: runner accepts bytes, then timer.cancel() cancels caller
+      // token in runner cleanup -> final commit check must skip caching.
+      activeToken = CancelToken();
+      final bytesResult = await cache.fetchWithRunner(
+        uid: 'u1',
+        coverRef: 'cleanup-bytes',
+        cardPx: 100,
+        runner: runner,
+        browseFor: (_, _) => browse,
+        cancel: activeToken,
+      );
+      expect(activeToken.isCancelled, isTrue);
+      expect(bytesResult, isNull);
+      expect(cache.get('u1', 'cleanup-bytes', 300), isNull);
+      expect(cache.length, 0);
+
+      // Null case: runner accepts null, then timer.cancel() cancels caller
+      // token in runner cleanup -> final commit check must skip no-cover mark.
+      activeToken = CancelToken();
+      final nullResult = await cache.fetchWithRunner(
+        uid: 'u1',
+        coverRef: 'cleanup-null',
+        cardPx: 100,
+        runner: runner,
+        browseFor: (_, _) => browse,
+        cancel: activeToken,
+      );
+      expect(activeToken.isCancelled, isTrue);
+      expect(nullResult, isNull);
+      expect(cache.hasNoCover('u1', 'cleanup-null'), isFalse);
     });
 
     test('rechecks offline and needsLogin after paused cover lookup with zero adapter calls', () async {

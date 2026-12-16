@@ -46,28 +46,47 @@ typedef LiveLibraryFolderKeysLookup = Future<Set<String>> Function(String uid);
 /// Shared one-shot, non-retrying, cancellation- and disposal-safe helper for
 /// resolving `cloudStorageProvider(uid)` without leaking container
 /// subscriptions or triggering Riverpod retry backoffs.
+///
+/// Calls without a caller [CancelToken] (such as background cover-import
+/// resolution) get a bounded [defaultTimeout] timer sharing the same cleanup.
 final class OneShotStorageLookup {
-  OneShotStorageLookup(this._ref) {
+  OneShotStorageLookup(
+    this._ref, {
+    this.defaultTimeout = AccountBrowseRunner.defaultTimeout,
+    this._createTimer = Timer.new,
+  }) {
     _ref.onDispose(_dispose);
   }
 
   final Ref _ref;
+  final Duration defaultTimeout;
+  final Timer Function(Duration duration, void Function() callback)
+  _createTimer;
   bool _disposed = false;
   final _aborts = <void Function()>{};
 
-  Future<StorageProvider> resolve(String uid, {CancelToken? cancel}) async {
+  Future<StorageProvider> resolve(
+    String uid, {
+    CancelToken? cancel,
+    Duration? timeout,
+  }) async {
     if (_disposed || (cancel?.isCancelled ?? false)) {
       throw const SourceError(SourceErrorKind.cancelled);
     }
 
+    final effectiveTimeout =
+        timeout ?? (cancel == null ? defaultTimeout : null);
     final done = Completer<StorageProvider>();
     ProviderSubscription<AsyncValue<StorageProvider>>? sub;
     void Function()? removeCancel;
+    Timer? timer;
 
     late final void Function() abort;
 
     void cleanup() {
       _aborts.remove(abort);
+      timer?.cancel();
+      timer = null;
       removeCancel?.call();
       removeCancel = null;
       final current = sub;
@@ -86,9 +105,21 @@ final class OneShotStorageLookup {
     if (cancel != null) {
       removeCancel = cancel.listen(abort);
     }
+    if (effectiveTimeout != null) {
+      timer = _createTimer(effectiveTimeout, () {
+        if (!done.isCompleted) {
+          done.completeError(const SourceError(SourceErrorKind.timeout));
+        }
+        cleanup();
+      });
+    }
 
     if (_disposed || (cancel?.isCancelled ?? false)) {
       abort();
+      return done.future;
+    }
+    if (done.isCompleted) {
+      cleanup();
       return done.future;
     }
 
@@ -263,7 +294,7 @@ final libraryBrowseServiceProvider =
       final cache = ref.watch(browseSessionCacheProvider);
       final lookup = ref.watch(cloudBrowseLookupProvider);
       final touch = ref.watch(cloudBrowseTouchProvider);
-      return LibraryBrowseService(
+      final service = LibraryBrowseService(
         runner: runner,
         cache: cache,
         browseFor: (uid, cancel) async {
@@ -272,6 +303,8 @@ final libraryBrowseServiceProvider =
         },
         touch: touch,
       );
+      ref.onDispose(service.dispose);
+      return service;
     });
 
 /// Hierarchical folder browse service for [kind].
@@ -283,7 +316,7 @@ final folderBrowseServiceProvider =
       final lookup = ref.watch(cloudBrowseLookupProvider);
       final liveKeys = ref.watch(liveLibraryFolderKeysProvider);
       final touch = ref.watch(cloudBrowseTouchProvider);
-      return FolderBrowseService(
+      final service = FolderBrowseService(
         runner: runner,
         cache: cache,
         db: db,
@@ -294,6 +327,8 @@ final folderBrowseServiceProvider =
         liveLibraryFolderKeys: liveKeys,
         touch: touch,
       );
+      ref.onDispose(service.dispose);
+      return service;
     });
 
 /// Single [BrowseTrackWriter] wired to the app database, read rules and

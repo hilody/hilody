@@ -12,6 +12,7 @@ import 'package:kanaru/src/database/remote_library_folders.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:kanaru/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
 import 'package:kanaru/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
@@ -22,7 +23,7 @@ import 'package:kanaru/src/library/domain/cloud/remote_revision.dart';
 import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart'
-    show SourceError, SourceErrorKind, cloudStorageProvider;
+    show SourceError, SourceErrorKind, StorageProvider, cloudStorageProvider;
 import 'package:kanaru/src/library/state/scan/read_rules_settings.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
@@ -43,6 +44,33 @@ import '../../../support/test_app_paths.dart';
 import '../../../storage/subsonic/server.dart';
 import '../../../storage/webdav/server.dart' as dav_server;
 import '../fixture.dart';
+
+final class _ManualZoneTimer implements Timer {
+  _ManualZoneTimer(this.duration, this._callback);
+
+  final Duration duration;
+  final void Function() _callback;
+  bool _active = true;
+  int _tick = 0;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => _tick;
+
+  @override
+  void cancel() {
+    _active = false;
+  }
+
+  void fire() {
+    if (!_active) return;
+    _active = false;
+    _tick++;
+    _callback();
+  }
+}
 
 class _FakeCoverImporter implements CoverImporter {
   _FakeCoverImporter({this.fail = false, this.gate});
@@ -1246,6 +1274,136 @@ void main() {
           createTimer: (self, parent, zone, duration, f) {
             final timer = parent.createTimer(zone, duration, f);
             activeTimers.add(timer);
+            return timer;
+          },
+        ),
+      );
+    });
+
+    test('browseTrackWriterProvider bounds hung storage resolution, disposes storage, ignores late values, and cancels its timer on every exit', () async {
+      var coverRequests = 0;
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          coverRequests++;
+          r.response.statusCode = 404;
+        } else {
+          respond(r, data: {});
+        }
+      });
+      final cacheDir = await Directory.systemTemp.createTemp('writer-hung-');
+      addTearDown(() => cacheDir.delete(recursive: true));
+
+      final capturedTimers = <_ManualZoneTimer>[];
+      await runZoned(
+        () async {
+          var storageDisposes = 0;
+          final hungGate = Completer<StorageProvider>();
+          final container = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+              currentReadRulesProvider.overrideWithValue(
+                LibraryReadRules.defaults,
+              ),
+              cloudStorageProvider.overrideWith((ref, uid) {
+                ref.onDispose(() => storageDisposes++);
+                return hungGate.future;
+              }),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          // Keep the writer provider mounted for the entire test.
+          final writerSub = container.listen(
+            browseTrackWriterProvider,
+            (_, _) {},
+          );
+          addTearDown(writerSub.close);
+
+          final added = await container
+              .read(browseTrackWriterProvider)
+              .addToLibrary(subsonicUid, [
+                _subsonicItem(subsonicUid, 'hung-song', coverRef: 'art-hung'),
+              ]);
+          expect(added, (added: 1, already: 0, notRemote: 0));
+          await pumpEventQueue();
+
+          // Background lookup created one 10-second deadline timer and has
+          // not disposed storage yet.
+          final deadlineTimers = capturedTimers
+              .where((t) => t.duration == AccountBrowseRunner.defaultTimeout)
+              .toList();
+          expect(deadlineTimers, hasLength(1));
+          expect(deadlineTimers.single.isActive, isTrue);
+          expect(storageDisposes, 0);
+
+          // Firing the 10 s deadline settles background lookup and disposes
+          // storage once while the writer and container stay alive.
+          deadlineTimers.single.fire();
+          await pumpEventQueue();
+          expect(storageDisposes, 1);
+          expect(deadlineTimers.single.isActive, isFalse);
+
+          // A late value from the stalled restore starts no cover import and
+          // leaves the committed membership intact.
+          hungGate.complete(SubsonicProvider(server.client));
+          await pumpEventQueue();
+          expect(coverRequests, 0);
+          final rows = {for (final r in await allTracks()) r.locator: r};
+          expect(rows['hung-song']!.inLibrary, 1);
+          expect(rows['hung-song']!.coverKey, isNull);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            if (duration == AccountBrowseRunner.defaultTimeout) {
+              final manual = _ManualZoneTimer(duration, f);
+              capturedTimers.add(manual);
+              return manual;
+            }
+            return parent.createTimer(zone, duration, f);
+          },
+        ),
+      );
+
+      // Normal resolution also creates and cancels its deadline timer on exit.
+      final successTimers = <(Duration, Timer)>[];
+      await runZoned(
+        () async {
+          var okDisposes = 0;
+          final okContainer = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+              currentReadRulesProvider.overrideWithValue(
+                LibraryReadRules.defaults,
+              ),
+              cloudStorageProvider.overrideWith((ref, uid) async {
+                ref.onDispose(() => okDisposes++);
+                return SubsonicProvider(server.client);
+              }),
+            ],
+          );
+          addTearDown(okContainer.dispose);
+
+          final resolved = await okContainer
+              .read(browseTrackWriterProvider)
+              .clientFor!(subsonicUid);
+          await pumpEventQueue();
+          expect(resolved, same(server.client));
+          expect(okDisposes, 1);
+          expect(
+            successTimers.where(
+              (entry) => entry.$1 == AccountBrowseRunner.defaultTimeout,
+            ),
+            hasLength(1),
+          );
+          expect(successTimers.where((entry) => entry.$2.isActive), isEmpty);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            final timer = parent.createTimer(zone, duration, f);
+            successTimers.add((duration, timer));
             return timer;
           },
         ),

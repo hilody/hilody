@@ -53,15 +53,20 @@ runs browse calls for that single viewed account:
 - **One-shot bounded lookup and error mapping**: `OneShotStorageLookup`
   (`lib/src/library/state/cloud/browse/cloud_browse_lookup.dart`), shared by
   `cloudBrowseLookupProvider` and `browseTrackWriterProvider`, resolves
-  `cloudStorageProvider(uid)` once without Riverpod retry backoffs. It accepts
-  the call's `CancelToken`, closes its container subscription immediately on
-  value, first error (including Riverpod retryable errors), cancellation,
-  timeout, or provider disposal, and ignores `AsyncLoading` states that carry
-  stale previous values or errors during reloads. `cloudBrowseLookupProvider`
-  maps removed accounts (`StateError`) to `SourceErrorKind.notFound` and
-  preserves typed `SourceError` restore failures (such as `authFailed`).
-  Controllers guard every public action against disposal before reading `state`
-  or `ref` and catch unexpected failures without leaving loading stuck.
+  `cloudStorageProvider(uid)` once without Riverpod retry backoffs. Interactive
+  browse calls pass the runner's `CancelToken` (bounded by the runner's 10 s
+  timeout), while background callers without a caller token (such as
+  `browseTrackWriterProvider`'s cover-import client lookup) get a bounded 10 s
+  lookup timer (`AccountBrowseRunner.defaultTimeout`) that shares the same
+  cleanup path. In both modes `OneShotStorageLookup` closes its container
+  subscription and cancels its timer immediately on value, first error
+  (including Riverpod retryable errors), cancellation, timeout, or provider
+  disposal, and ignores `AsyncLoading` states that carry stale previous values
+  or errors during reloads. `cloudBrowseLookupProvider` maps removed accounts
+  (`StateError`) to `SourceErrorKind.notFound` and preserves typed `SourceError`
+  restore failures (such as `authFailed`). Controllers guard every public action
+  against disposal before reading `state` or `ref` and catch unexpected failures
+  without leaving loading stuck.
 - **Timeout**: 10 s per call (`AccountBrowseRunner.defaultTimeout`), returning
   `BrowseFailure(SourceError(SourceErrorKind.timeout))` and cleaning up timers
   and `CancelToken` listeners in `finally`.
@@ -87,10 +92,14 @@ runs browse calls for that single viewed account:
   entries tagged with a per-`(uid, listKind)` page generation, and scopes
   cross-page `(accountUid, id)` deduplication to each caller's displayed
   traversal (`CloudPagedListController` owns its seen-set and releases it on
-  dispose). Refreshing page 1 or fetching a fresh page 1 after LRU eviction
-  bumps the page generation and discards downstream cached continuation tokens
-  for that list so shifted snapshots cannot pair a fresh page 1 with an older
-  cached page 2. Detail providers (`cloudAlbumDetailProvider`,
+  dispose). First-page dispatches (refresh or cold/post-eviction) reserve a new
+  page generation upfront; completion rechecks that generation so a superseded
+  first page or continuation is rejected before cache writes or seen-set
+  mutation, and fresh page-1 completion discards downstream cached continuation
+  tokens so shifted snapshots cannot pair a fresh page 1 with an older cached
+  page 2. Tracked generations are pruned whenever their cache entries leave
+  (LRU eviction, invalidation, or account removal) and no operations are
+  pending. Detail providers (`cloudAlbumDetailProvider`,
   `cloudArtistDetailProvider`, `cloudPlaylistDetailProvider`) are
   `AsyncNotifierProvider.autoDispose.family` controllers exposing
   `.notifier.refresh()`, which invalidates the service cache key and calls
@@ -101,13 +110,17 @@ runs browse calls for that single viewed account:
   (`folderId == null`). Caches raw `FolderBrowsePage` entries under typed
   `(folderId, pageToken)` keys (preserving `null` vs empty strings and avoiding
   delimiter collisions) tagged with a per-`(uid, folderId)` page generation.
-  Refreshing page 1 or fetching a fresh page 1 after LRU eviction bumps the
-  generation and drops cached downstream continuation pages for that folder.
+  First-page dispatches reserve a generation upfront and check it on completion,
+  across decoration, and before cache writes or account touches so a superseded
+  first page or continuation cannot overwrite a newer refresh or trigger late
+  touches; fresh page-1 completion drops cached downstream continuation pages
+  for that folder, and tracked generations are pruned with cache eviction or
+  account removal once pending operations settle.
   Each hit re-decorates folders with live `coverOf(liveKeys, folder.id,
   trailIds)` state and files with batched `tracks` lookups (`tags_version > 0`,
   chunks of at most 500 locators; falls back to the filename stem when unread),
-  checking cancellation and account generation across decoration and stopping
-  further DB chunks once cancelled.
+  checking cancellation, account generation, and page generation across
+  decoration and stopping further DB chunks once aborted.
 - `FolderBrowseController`: keeps the walked trail (`FolderTrailEntry` ids and
   names), owns its per-level traversal seen-sets, supports `open`, `back`,
   `jumpTo`, `loadMore`, and `refresh`, and updates `FolderSessionEntries` per
@@ -147,10 +160,14 @@ runs browse calls for that single viewed account:
   `BrowseCoverCache.fetchWithRunner` is the single runner-backed cover path: it
   checks the in-memory LRU image cache and no-cover marker first, then consults
   `LocalLibraryCoverReader`
-  (`lib/src/library/data/cloud/browse/local_library_cover_lookup.dart`) using
-  async file checks (`await file.exists()`), remembering local misses per
-  `(accountUid, coverRef)` for the session (cleared with the account) so
-  repeated builds avoid redundant SQL queries. Every local artwork lookup is
+  (`lib/src/library/data/cloud/browse/local_library_cover_lookup.dart`) with
+  the tile's `CancelToken` (stopping remaining DB/file steps if the tile
+  disposes mid-lookup) using async file checks (`await file.exists()`),
+  remembering local misses per `(accountUid, local-lookup inputs)` (`coverRef`,
+  `localCoverKey`, `albumTitle`, `albumArtist`, and `trackLocators`, cleared
+  with the account) so repeated builds avoid redundant SQL queries without
+  hiding local artwork from later requests with richer hints. Every local
+  artwork lookup is
   scoped to the requested live account's `source_id` (verifying supplied
   `localCoverKey` hints against `tracks`, matching `trackLocators`,
   `track_details.cover_src`, or matching album title and artist together — never
@@ -191,10 +208,12 @@ lists into `tracks` rows in a single transaction that reads live
 - `addToLibrary(accountUid, items)`: accepts 1 to 1000 items
   (`maxBrowseLibraryAdd`), runs `ensureTrack` and `addRemoteWrite`
   (`in_library = 1`) in one transaction, then asynchronously resolves the
-  Subsonic client once per batch (skipped when there are no cover references or
-  no importer) and imports distinct Subsonic `coverRef` values in the background
-  with bounded concurrency and isolated resolver/import error handling. Call
-  outside an outer transaction so background import starts only after commit.
+  Subsonic client once per batch under a bounded 10 s `OneShotStorageLookup`
+  deadline (skipped when there are no cover references or no importer) and
+  imports distinct Subsonic `coverRef` values in the background with bounded
+  concurrency and isolated resolver/import error handling so a stalled or failed
+  restore never pins storage or affects committed membership. Call outside an
+  outer transaction so background import starts only after commit.
 
 ## Playing a browsed list
 

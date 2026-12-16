@@ -63,6 +63,29 @@ final class _SelectCounter extends QueryInterceptor {
   }
 }
 
+final class _GatedSelectCounter extends QueryInterceptor {
+  _GatedSelectCounter({required this.gateOnSelect});
+
+  final int gateOnSelect;
+  int selects = 0;
+  final reachedGate = Completer<void>();
+  final releaseGate = Completer<void>();
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    selects++;
+    if (selects == gateOnSelect) {
+      if (!reachedGate.isCompleted) reachedGate.complete();
+      await releaseGate.future;
+    }
+    return super.runSelect(executor, statement, args);
+  }
+}
+
 final class _FakeNetworkCost implements NetworkCost {
   NetworkCostLevel _current = NetworkCostLevel.unmetered;
   final _changes = StreamController<NetworkCostLevel>.broadcast();
@@ -2167,6 +2190,203 @@ void main() {
       expect(counter.selects, 0);
     });
 
+    test('local miss remembered without hints does not hide local artwork for a later request with trackLocators on the same coverRef', () async {
+      final tempDir = await Directory.systemTemp.createTemp('browse-cov-key-');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final paths = TestAppPaths.under(tempDir, create: false);
+      await paths.ensureCreated();
+
+      const coverKey1 = 'cc/0123456789abcdef0123456789abcdef';
+      final bytes1 = Uint8List.fromList([0xFF, 0xD8, 0x44, 0x55]);
+      final thumb = songCoverThumb(paths.cacheDir.path, coverKey1);
+      await thumb.parent.create(recursive: true);
+      await thumb.writeAsBytes(bytes1);
+
+      final srcId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        name: 'Sub 1',
+      );
+      await addMount(db, srcId, root: 'https://s1.example');
+      await db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 't-hint-1',
+              sourceId: srcId,
+              locator: 'song-loc-1',
+              relPath: '',
+              title: 'Hint Track',
+              coverKey: const Value(coverKey1),
+              addedAt: 1000,
+              updatedAt: 1000,
+            ),
+          );
+
+      var remoteCalls = 0;
+      networkCost.setLevel(NetworkCostLevel.offline);
+      final fake = FakeCloudBrowse(
+        onCover: (_, _, _) async {
+          remoteCalls++;
+          return const Ok(null);
+        },
+      );
+      final accountsCtrl = StreamController<List<CloudAccountView>>.broadcast();
+      addTearDown(accountsCtrl.close);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith((ref) => accountsCtrl.stream),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+          appPathsProvider.overrideWithValue(paths),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cloudAccountsProvider, (_, _) {});
+      accountsCtrl.add([_account('sub-1', SourceKind.subsonic)]);
+      await pumpEventQueue();
+
+      Future<Uint8List?> readCover(CloudBrowseCoverRequest req) async {
+        final sub = container.listen(cloudBrowseCoverProvider(req), (_, _) {});
+        try {
+          return await container.read(cloudBrowseCoverProvider(req).future);
+        } finally {
+          sub.close();
+          await pumpEventQueue();
+        }
+      }
+
+      // Request 1: coverRef only, no hints -> local miss (offline => null).
+      final hintlessReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'al-unknown',
+      );
+      expect(await readCover(hintlessReq), isNull);
+      expect(remoteCalls, 0);
+
+      // Request 2: same coverRef plus scanned trackLocators -> finds local bytes
+      // offline with zero remote requests.
+      final detailedReq = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'al-unknown',
+        trackLocators: const ['song-loc-1'],
+      );
+      expect(await readCover(detailedReq), bytes1);
+      expect(remoteCalls, 0);
+
+      // Account removal prunes the keyed local-miss entry.
+      final coverCache = container.read(browseCoverCacheProvider);
+      expect(
+        coverCache.hasLocalMiss('sub-1', hintlessReq.localLookupKey),
+        isTrue,
+      );
+      accountsCtrl.add(const []);
+      await pumpEventQueue();
+      expect(
+        coverCache.hasLocalMiss('sub-1', hintlessReq.localLookupKey),
+        isFalse,
+      );
+    });
+
+    test('disposing a cover tile cancels local library cover lookup and stops remaining DB queries', () async {
+      final tempDir = await Directory.systemTemp.createTemp('browse-cov-can-');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final paths = TestAppPaths.under(tempDir, create: false);
+      await paths.ensureCreated();
+
+      final gated = _GatedSelectCounter(gateOnSelect: 1);
+      final gatedDb = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection).interceptWith(gated),
+      );
+      addTearDown(gatedDb.close);
+
+      final srcId = await addSource(
+        gatedDb,
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        name: 'Sub 1',
+      );
+      await addMount(gatedDb, srcId, root: 'https://s1.example');
+
+      networkCost.setLevel(NetworkCostLevel.offline);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(gatedDb),
+          networkCostProvider.overrideWithValue(networkCost),
+          cloudAccountsProvider.overrideWith(
+            (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
+          ),
+          cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
+          cloudBrowseLookupProvider.overrideWithValue(
+            (uid, _) async => FakeCloudBrowse(),
+          ),
+          cloudBrowseAuthProvider.overrideWithValue((
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+          )),
+          cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+          appPathsProvider.overrideWithValue(paths),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      // Keep localLibraryCoverLookupProvider alive so only the tile's
+      // CancelToken triggers cancellation when the tile disposes.
+      final lookupSub = container.listen(
+        localLibraryCoverLookupProvider,
+        (_, _) {},
+      );
+      addTearDown(lookupSub.close);
+
+      gated.selects = 0;
+      final req = CloudBrowseCoverRequest(
+        kind: SourceKind.subsonic,
+        uid: 'sub-1',
+        cardPx: 100,
+        coverRef: 'missing-ref',
+        localCoverKey: 'dd/0123456789abcdef0123456789abcdef',
+        albumTitle: 'Missing Album',
+        albumArtist: 'Missing Artist',
+        trackLocators: const ['missing-loc'],
+      );
+      final tileSub = container.listen(
+        cloudBrowseCoverProvider(req),
+        (_, _) {},
+      );
+      await gated.reachedGate.future;
+      expect(gated.selects, 1);
+
+      // Dispose the tile while the first DB query is still in flight.
+      tileSub.close();
+      await pumpEventQueue();
+
+      // Release the first query; remaining direct-key, locator, cover_src and
+      // album-pair queries must not run.
+      gated.releaseGate.complete();
+      await pumpEventQueue();
+      expect(gated.selects, 1);
+      expect(
+        container
+            .read(browseCoverCacheProvider)
+            .hasLocalMiss('sub-1', req.localLookupKey),
+        isFalse,
+      );
+    });
+
     test('CloudBrowseCoverRequest snapshots trackLocators so list mutation after listen keeps identity and reuse', () async {
       var coverCalls = 0;
       final fake = FakeCloudBrowse(
@@ -2726,6 +2946,62 @@ void main() {
         pageSub3.close();
         await tester.pump(Duration.zero);
         await tester.pump(Duration.zero);
+
+        // 6. Background browseTrackWriterProvider clientFor settles on the 10 s
+        // deadline and disposes cloudStorageProvider(uid) while writer and
+        // container remain mounted.
+        final writerTemp = Directory.systemTemp.createTempSync('writer-t-');
+        addTearDown(() => writerTemp.deleteSync(recursive: true));
+        var writerStorageDisposes = 0;
+        final writerContainer = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            appPathsProvider.overrideWithValue(TestAppPaths.single(writerTemp)),
+            cloudStorageProvider('sub-hung').overrideWith((ref) {
+              ref.onDispose(() => writerStorageDisposes++);
+              return Completer<StorageProvider>().future;
+            }),
+          ],
+        );
+        addTearDown(writerContainer.dispose);
+        final writerSub = writerContainer.listen(
+          browseTrackWriterProvider,
+          (_, _) {},
+        );
+        addTearDown(writerSub.close);
+
+        Object? writerError;
+        var writerSettled = false;
+        unawaited(
+          Future<void>.sync(
+            () => writerContainer.read(browseTrackWriterProvider).clientFor!(
+              'sub-hung',
+            ),
+          ).then(
+            (_) => writerSettled = true,
+            onError: (Object err) {
+              writerSettled = true;
+              writerError = err;
+            },
+          ),
+        );
+        await tester.pump(Duration.zero);
+        expect(writerSettled, isFalse);
+        expect(writerStorageDisposes, 0);
+
+        await tester.pump(const Duration(seconds: 11));
+        await tester.pump(Duration.zero);
+        await tester.pump(Duration.zero);
+        expect(writerSettled, isTrue);
+        expect(
+          writerError,
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.timeout,
+          ),
+        );
+        expect(writerStorageDisposes, 1);
       },
     );
 
