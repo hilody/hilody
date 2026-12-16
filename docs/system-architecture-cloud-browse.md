@@ -184,8 +184,9 @@ runs browse calls for that single viewed account:
   per-kind `AccountBrowseRunner` (10 s deadline, `needsLogin`, 401 ->
   `reportAuthFailed`, offline, and pre-dispatch rechecks). In-memory LRU holds
   up to 200 thumbnail images keyed by `(accountUid, coverRef, size)`
-  (`browseCoverSize(cardPx)` rounds `2 * cardPx` up to `300` or `600`). Blank
-  `coverRef` returns `null` with no remote request; `null`, empty, or non-image
+  (`browseCoverSize(cardPx)` rounds `2 * cardPx` up to `300` or `600`). A blank
+  `coverRef` still tries the local library lookup; when that misses it returns
+  `null` with no remote request; `null`, empty, or non-image
   (`<` / `{`) responses are remembered as no-cover per `(accountUid, coverRef)`
   only after rechecking cancellation and account generation; transient errors
   never write a no-cover marker and stay retryable. Removing an account prunes
