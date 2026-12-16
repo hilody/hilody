@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show sleep;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -30,40 +29,6 @@ var _decryptMarkerOnMainIsolate = false;
 
 Uint8List _markingDecryptor(Uint8List key, Uint8List iv, Uint8List data) {
   _decryptMarkerOnMainIsolate = true;
-  return decryptAes128Cbc(key, iv, data);
-}
-
-Uint8List _slowSeg0OkDecryptor(Uint8List key, Uint8List iv, Uint8List data) {
-  if (iv[15] == 0) {
-    sleep(const Duration(milliseconds: 350));
-  }
-  return decryptAes128Cbc(key, iv, data);
-}
-
-Uint8List _slowFailSeg0Decryptor(Uint8List key, Uint8List iv, Uint8List data) {
-  if (iv[15] == 0) {
-    sleep(const Duration(milliseconds: 500));
-    throw const FlatRefusal(FlatRefusalKind.invalid);
-  }
-  if (iv[15] == 1) {
-    throw const FlatRefusal(FlatRefusalKind.invalid);
-  }
-  return decryptAes128Cbc(key, iv, data);
-}
-
-Uint8List _slowCancelErrorsDecryptor(
-  Uint8List key,
-  Uint8List iv,
-  Uint8List data,
-) {
-  if (iv[15] == 0) {
-    sleep(const Duration(milliseconds: 350));
-    throw const FlatRefusal(FlatRefusalKind.invalid);
-  }
-  if (iv[15] == 1) {
-    sleep(const Duration(milliseconds: 350));
-    throw StateError('late boom');
-  }
   return decryptAes128Cbc(key, iv, data);
 }
 
@@ -388,6 +353,7 @@ void main() {
       ProxyLimits limits = const ProxyLimits(),
       List<int> Function(int k)? plainSegment,
       SegmentDecryptor decrypt = decryptAes128Cbc,
+      DecryptRunner? runDecrypt,
     }) async {
       mountEncryptedWorld(
         up,
@@ -414,6 +380,19 @@ void main() {
         limits: limits,
         clock: const SystemOpenClock(),
         decrypt: decrypt,
+        runDecrypt: runDecrypt,
+      );
+    }
+
+    void expectNoDecryptErrorLogsSince(int before) {
+      expect(
+        logs.messages
+            .sublist(before)
+            .where(
+              (m) =>
+                  m.contains('decrypt refused') || m.contains('decrypt failed'),
+            ),
+        isEmpty,
       );
     }
 
@@ -581,7 +560,17 @@ void main() {
     });
 
     test('cancelling while decrypt runs returns a silent cut even if decrypt succeeds', () async {
-      final f = await openEncrypted(decrypt: _slowSeg0OkDecryptor);
+      final decryptStarted = Completer<void>();
+      final releaseDecrypt = Completer<void>();
+      final f = await openEncrypted(
+        runDecrypt: (decrypt, k, iv, data) async {
+          if (iv[15] == 0) {
+            decryptStarted.complete();
+            await releaseDecrypt.future;
+          }
+          return decrypt(k, iv, data);
+        },
+      );
       // Warm the key cache on fast segment 1 so segment 0 reaches decrypt
       // immediately after fetching its body.
       expect(await f.fetch(1, cancel: CancelToken()), isA<SegmentOk>());
@@ -592,19 +581,32 @@ void main() {
       final pending = f.fetch(0, cancel: cancel).whenComplete(() {
         done = true;
       });
-      await until(() => up.hits('/seg/0.m4s') == 1, what: 'segment 0 request');
-      await up.settledSockets();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await decryptStarted.future;
       expect(done, isFalse, reason: 'decrypt must still be running');
 
       cancel.cancel();
+      releaseDecrypt.complete();
       final res = await pending;
       expect(res, isA<SegmentCut>());
       expect((res as SegmentCut).failure, isNull);
     });
 
     test('late decrypt failure does not evict a newer cached key', () async {
-      final f = await openEncrypted(decrypt: _slowFailSeg0Decryptor);
+      final decryptStarted = Completer<void>();
+      final releaseDecrypt = Completer<void>();
+      final f = await openEncrypted(
+        runDecrypt: (decrypt, k, iv, data) async {
+          if (iv[15] == 0) {
+            decryptStarted.complete();
+            await releaseDecrypt.future;
+            throw const FlatRefusal(FlatRefusalKind.invalid);
+          }
+          if (iv[15] == 1) {
+            throw const FlatRefusal(FlatRefusalKind.invalid);
+          }
+          return decrypt(k, iv, data);
+        },
+      );
       final key2 = Uint8List.fromList(List.generate(16, (i) => 0xC0 + i));
       up.put(
         '/seg/2.m4s',
@@ -619,9 +621,8 @@ void main() {
       final pendingA = f.fetch(0, cancel: CancelToken()).whenComplete(() {
         aDone = true;
       });
-      await until(() => up.hits('/key') == 1, what: 'segment A key fetch');
-      await up.settledSockets();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await decryptStarted.future;
+      expect(up.hits('/key'), 1);
 
       // Segment B fails fast and evicts the initial key.
       expect(codeOf(await f.fetch(1, cancel: CancelToken())), 'bad-answer');
@@ -636,6 +637,7 @@ void main() {
       expect(aDone, isFalse, reason: 'segment A must still be decrypting');
 
       // Segment A finishes late with bad-answer but keeps key2 cached.
+      releaseDecrypt.complete();
       expect(codeOf(await pendingA), 'bad-answer');
 
       final resD = await f.fetch(3, cancel: CancelToken());
@@ -645,7 +647,21 @@ void main() {
     });
 
     test('cancelled late decrypt failure returns silent cut and does not evict a newer cached key', () async {
-      final f = await openEncrypted(decrypt: _slowFailSeg0Decryptor);
+      final decryptStarted = Completer<void>();
+      final releaseDecrypt = Completer<void>();
+      final f = await openEncrypted(
+        runDecrypt: (decrypt, k, iv, data) async {
+          if (iv[15] == 0) {
+            decryptStarted.complete();
+            await releaseDecrypt.future;
+            throw const FlatRefusal(FlatRefusalKind.invalid);
+          }
+          if (iv[15] == 1) {
+            throw const FlatRefusal(FlatRefusalKind.invalid);
+          }
+          return decrypt(k, iv, data);
+        },
+      );
       final key2 = Uint8List.fromList(List.generate(16, (i) => 0xD0 + i));
       up.put(
         '/seg/2.m4s',
@@ -661,9 +677,8 @@ void main() {
       final pendingA = f.fetch(0, cancel: cancelA).whenComplete(() {
         aDone = true;
       });
-      await until(() => up.hits('/key') == 1, what: 'segment A key fetch');
-      await up.settledSockets();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await decryptStarted.future;
+      expect(up.hits('/key'), 1);
 
       expect(codeOf(await f.fetch(1, cancel: CancelToken())), 'bad-answer');
       expect(up.hits('/key'), 1);
@@ -675,10 +690,13 @@ void main() {
       expect(up.hits('/key'), 2);
       expect(aDone, isFalse, reason: 'segment A must still be decrypting');
 
+      final logsBeforeCancel = logs.messages.length;
       cancelA.cancel();
+      releaseDecrypt.complete();
       final resA = await pendingA;
       expect(resA, isA<SegmentCut>());
       expect((resA as SegmentCut).failure, isNull);
+      expectNoDecryptErrorLogsSince(logsBeforeCancel);
 
       final resD = await f.fetch(3, cancel: CancelToken());
       expect(resD, isA<SegmentOk>());
@@ -687,7 +705,25 @@ void main() {
     });
 
     test('cancelled decrypt failure or throw returns silent cut without evicting the current key', () async {
-      final f = await openEncrypted(decrypt: _slowCancelErrorsDecryptor);
+      final started0 = Completer<void>();
+      final release0 = Completer<void>();
+      final started1 = Completer<void>();
+      final release1 = Completer<void>();
+      final f = await openEncrypted(
+        runDecrypt: (decrypt, k, iv, data) async {
+          if (iv[15] == 0) {
+            started0.complete();
+            await release0.future;
+            throw const FlatRefusal(FlatRefusalKind.invalid);
+          }
+          if (iv[15] == 1) {
+            started1.complete();
+            await release1.future;
+            throw StateError('late boom');
+          }
+          return decrypt(k, iv, data);
+        },
+      );
       expect(await f.fetch(2, cancel: CancelToken()), isA<SegmentOk>());
       expect(up.hits('/key'), 1);
 
@@ -697,14 +733,15 @@ void main() {
       final pending0 = f.fetch(0, cancel: cancel0).whenComplete(() {
         done0 = true;
       });
-      await until(() => up.hits('/seg/0.m4s') == 1, what: 'segment 0 body');
-      await up.settledSockets();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await started0.future;
       expect(done0, isFalse);
+      final logsBeforeCancel0 = logs.messages.length;
       cancel0.cancel();
+      release0.complete();
       final res0 = await pending0;
       expect(res0, isA<SegmentCut>());
       expect((res0 as SegmentCut).failure, isNull);
+      expectNoDecryptErrorLogsSince(logsBeforeCancel0);
 
       expect(await f.fetch(3, cancel: CancelToken()), isA<SegmentOk>());
       expect(up.hits('/key'), 1);
@@ -715,14 +752,15 @@ void main() {
       final pending1 = f.fetch(1, cancel: cancel1).whenComplete(() {
         done1 = true;
       });
-      await until(() => up.hits('/seg/1.m4s') == 1, what: 'segment 1 body');
-      await up.settledSockets();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await started1.future;
       expect(done1, isFalse);
+      final logsBeforeCancel1 = logs.messages.length;
       cancel1.cancel();
+      release1.complete();
       final res1 = await pending1;
       expect(res1, isA<SegmentCut>());
       expect((res1 as SegmentCut).failure, isNull);
+      expectNoDecryptErrorLogsSince(logsBeforeCancel1);
 
       expect(await f.fetch(3, cancel: CancelToken()), isA<SegmentOk>());
       expect(up.hits('/key'), 1);

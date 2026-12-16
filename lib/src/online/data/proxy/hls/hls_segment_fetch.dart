@@ -65,6 +65,14 @@ typedef SegmentFetch = Future<SegmentRead> Function(
 /// allows now (null: the install is gone).
 typedef FetchSnapshot = ({HlsFlat flat, int gen, UpstreamSite? site});
 
+/// Runs a segment decryptor; exists for tests to hold a decrypt.
+typedef DecryptRunner = Future<Uint8List> Function(
+  SegmentDecryptor decrypt,
+  Uint8List key,
+  Uint8List iv,
+  Uint8List data,
+);
+
 /// Whole segment, then check, strip and the length guard. One try per call:
 /// the body's recovery decides about retries.
 ///
@@ -80,7 +88,8 @@ class SegmentFetcher {
     required this.limits,
     required this.clock,
     this.decrypt = decryptAes128Cbc,
-  });
+    DecryptRunner? runDecrypt,
+  }) : runDecrypt = runDecrypt ?? _decryptOffThread;
 
   /// Read once, synchronously, at the start of a fetch: a swap in the middle
   /// of it changes nothing for that fetch, so links, cookies, hosts and
@@ -93,6 +102,9 @@ class SegmentFetcher {
   final ProxyLimits limits;
   final OpenClock clock;
   final SegmentDecryptor decrypt;
+
+  /// Runs [decrypt] for one segment; exists for tests to hold a decrypt.
+  final DecryptRunner runDecrypt;
 
   late final Int32List _served = Int32List(current().flat.layout.segmentCount);
   late final HlsKeyStore _keys = HlsKeyStore(
@@ -139,49 +151,45 @@ class SegmentFetcher {
     if (cancel.isCancelled) return const SegmentCut.cancelled();
     switch (got) {
       case WholeOk(:final bytes):
-        var plain = bytes;
-        Uint8List? keyBytes;
-        if (key != null) {
-          final keyRead = await _keys.get(
-            key.uri,
-            headers: flat.origin.headers,
-            originHost: flat.originHost,
-            site: site,
-            cancel: cancel,
-            takeRequest: takeRequest,
-          );
-          if (cancel.isCancelled) return const SegmentCut.cancelled();
-          switch (keyRead) {
-            case KeyCancelled():
-              return const SegmentCut.cancelled();
-            case KeyFailed(:final failure):
-              return SegmentCut(failure, gen: snap.gen);
-            case KeyOk(:final bytes):
-              keyBytes = bytes;
-          }
-          try {
-            final iv = key.iv ?? hlsIv(flat.mediaSequence + k);
-            plain = await _decryptOffThread(decrypt, keyBytes, iv, bytes);
-          } on FlatRefusal catch (e) {
-            if (cancel.isCancelled) return const SegmentCut.cancelled();
-            _keys.forget(key.uri, keyBytes);
-            _log.info(
-              'hls segment decrypt refused ${e.kind.name} (${site.installId})',
-            );
-            return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
-          } on Object catch (e) {
-            if (cancel.isCancelled) return const SegmentCut.cancelled();
-            _keys.forget(key.uri, keyBytes);
-            _log.warning('hls segment decrypt failed (${e.runtimeType})');
-            return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
-          }
-          if (cancel.isCancelled) return const SegmentCut.cancelled();
+        if (key == null) return _checked(snap, site, k, bytes, cap);
+        final keyRead = await _keys.get(
+          key.uri,
+          headers: flat.origin.headers,
+          originHost: flat.originHost,
+          site: site,
+          cancel: cancel,
+          takeRequest: takeRequest,
+        );
+        if (cancel.isCancelled) return const SegmentCut.cancelled();
+        final Uint8List keyBytes;
+        switch (keyRead) {
+          case KeyCancelled():
+            return const SegmentCut.cancelled();
+          case KeyFailed(:final failure):
+            return SegmentCut(failure, gen: snap.gen);
+          case KeyOk(:final bytes):
+            keyBytes = bytes;
         }
+        final Uint8List plain;
+        try {
+          final iv = key.iv ?? hlsIv(flat.mediaSequence + k);
+          plain = await runDecrypt(decrypt, keyBytes, iv, bytes);
+        } on FlatRefusal catch (e) {
+          if (cancel.isCancelled) return const SegmentCut.cancelled();
+          _keys.forget(key.uri, keyBytes);
+          _log.info(
+            'hls segment decrypt refused ${e.kind.name} (${site.installId})',
+          );
+          return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
+        } on Object catch (e) {
+          if (cancel.isCancelled) return const SegmentCut.cancelled();
+          _keys.forget(key.uri, keyBytes);
+          _log.warning('hls segment decrypt failed (${e.runtimeType})');
+          return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
+        }
+        if (cancel.isCancelled) return const SegmentCut.cancelled();
         final checked = _checked(snap, site, k, plain, cap);
-        if (key != null &&
-            keyBytes != null &&
-            checked is! SegmentOk &&
-            !cancel.isCancelled) {
+        if (checked is! SegmentOk) {
           _keys.forget(key.uri, keyBytes);
         }
         return checked;
