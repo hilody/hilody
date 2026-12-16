@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/output/chat_outcome.dart';
-import 'package:kanaru/src/ai/domain/output/outcome_mapper.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
+import 'package:hilody/src/ai/domain/output/outcome_mapper.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 final _now = DateTime(2026, 11, 27, 12);
 

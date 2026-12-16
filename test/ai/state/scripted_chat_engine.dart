@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 import '../../plugins/run/support/fake_plugin_engine.dart';
 

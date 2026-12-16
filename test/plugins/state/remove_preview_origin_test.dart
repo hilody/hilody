@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/install/plugin_actions.dart';
-import 'package:kanaru/src/plugins/data/install/remover.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/data/install/plugin_actions.dart';
+import 'package:hilody/src/plugins/data/install/remover.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../online/tracks/tracks_test_support.dart';

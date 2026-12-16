@@ -5,15 +5,15 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/state/favorites_providers.dart';
-import 'package:kanaru/src/library/ui/menus/more_button.dart';
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/ui/menus/more_button.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
@@ -94,7 +94,7 @@ Future<_Harness> _pump(
         builder: (context) {
           container = ProviderScope.containerOf(context);
           return MaterialApp(
-            theme: buildKanaruTheme(brightness: Brightness.light),
+            theme: buildHilodyTheme(brightness: Brightness.light),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(

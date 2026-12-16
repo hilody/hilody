@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/ids/ulid.dart';
+import 'package:hilody/src/foundation/ids/ulid.dart';
 
 void main() {
   test('has 26 Crockford characters and is a valid ULID', () {

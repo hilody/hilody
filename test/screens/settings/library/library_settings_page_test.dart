@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/membership/membership_providers.dart';
-import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
-import 'package:kanaru/src/library/state/scan/music_folder_editor_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:hilody/src/library/state/scan/folder_candidates_provider.dart';
+import 'package:hilody/src/library/state/scan/music_folder_editor_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

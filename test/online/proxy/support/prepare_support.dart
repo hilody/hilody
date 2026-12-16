@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:kanaru/src/online/data/proxy/prepare_flow.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/online/data/proxy/prepare_flow.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 import 'proxy_world.dart';
 

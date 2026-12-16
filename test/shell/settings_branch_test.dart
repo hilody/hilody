@@ -2,12 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -84,7 +84,7 @@ void main() {
       'Settings pages render inside the shell with Settings selected',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        final c = await pumpKanaruApp(
+        final c = await pumpHilodyApp(
           tester,
           width: desktopW,
           height: desktopH,
@@ -137,7 +137,7 @@ void main() {
     );
 
     testWidgets('each Settings page is a history entry', (tester) async {
-      final c = await pumpKanaruApp(tester, width: desktopW, height: desktopH);
+      final c = await pumpHilodyApp(tester, width: desktopW, height: desktopH);
       await _go(tester, c, '/settings');
       await _go(tester, c, '/settings/about');
       // Alt+Left walks the history one step, like the top-bar back.
@@ -152,7 +152,7 @@ void main() {
     testWidgets('no bottom bar, menu or tab actions under Settings', (
       tester,
     ) async {
-      final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
+      final c = await pumpHilodyApp(tester, width: mobileW, height: mobileH);
       expect(bottomBar(), findsOneWidget);
       await openSettings(tester);
       expect(_location(c), '/settings');
@@ -169,7 +169,7 @@ void main() {
     });
 
     testWidgets('no mini player under Settings, one on Home', (tester) async {
-      final c = await pumpKanaruApp(
+      final c = await pumpHilodyApp(
         tester,
         width: mobileW,
         height: mobileH,
@@ -199,7 +199,7 @@ void main() {
           null,
         ),
       );
-      final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
+      final c = await pumpHilodyApp(tester, width: mobileW, height: mobileH);
       await openSettings(tester);
       _router(c).push('/settings/about');
       await tester.pumpAndSettle();
@@ -220,7 +220,7 @@ void main() {
       'the platform is told the app handles Back at the Settings root',
       (tester) async {
         final calls = _recordFrameworkHandlesBack(tester);
-        await pumpKanaruApp(tester, width: mobileW, height: mobileH);
+        await pumpHilodyApp(tester, width: mobileW, height: mobileH);
         // Home: Back is left to the system.
         expect(calls.isEmpty || calls.last == false, isTrue);
 
@@ -234,7 +234,7 @@ void main() {
     );
 
     testWidgets('the root back arrow goes Home', (tester) async {
-      final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
+      final c = await pumpHilodyApp(tester, width: mobileW, height: mobileH);
       await openSettings(tester);
       await tester.tap(byIconButton('Back'));
       await tester.pumpAndSettle();
@@ -245,7 +245,7 @@ void main() {
   testWidgets('resizing across the breakpoint keeps the Settings location', (
     tester,
   ) async {
-    final c = await pumpKanaruApp(tester, width: desktopW, height: desktopH);
+    final c = await pumpHilodyApp(tester, width: desktopW, height: desktopH);
     await _go(tester, c, '/settings/about');
     tester.view.physicalSize = const Size(800, 800);
     await tester.pumpAndSettle();
@@ -259,7 +259,7 @@ void main() {
 
   group('root-level behaviour from Settings', () {
     testWidgets('the first-run redirect still applies', (tester) async {
-      final c = await pumpKanaruApp(
+      final c = await pumpHilodyApp(
         tester,
         width: mobileW,
         height: mobileH,
@@ -281,7 +281,7 @@ void main() {
     testWidgets(
       'opening the player panel with nothing playing keeps Settings',
       (tester) async {
-        final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
+        final c = await pumpHilodyApp(tester, width: mobileW, height: mobileH);
         await _go(tester, c, '/settings');
         c.read(nowPlayingPanelProvider.notifier).open();
         await tester.pumpAndSettle();

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/player_controller.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/player_controller.dart';
 
 import 'online_hls_harness.dart';
 import 'online_hls_reads.dart';

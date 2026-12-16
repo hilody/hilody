@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/screens/plugins/common/hosts_block.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/screens/plugins/common/hosts_block.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> _pump(WidgetTester tester, HostsBlock block) => tester.pumpWidget(
   MaterialApp(
-    theme: buildKanaruTheme(brightness: Brightness.light),
+    theme: buildHilodyTheme(brightness: Brightness.light),
     locale: const Locale('en'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -45,7 +45,7 @@ void main() {
       MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(2)),
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/catalog/repo_url.dart';
+import 'package:hilody/src/plugins/domain/catalog/repo_url.dart';
 
 void main() {
   group('canonicalRepoUrl', () {

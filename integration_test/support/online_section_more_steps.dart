@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart' show Scrollable, ScrollableState;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/state/paged/more_route.dart';
-import 'package:kanaru/src/online/state/paged/paged_key.dart';
-import 'package:kanaru/src/online/ui/see_all/more_location.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/state/paged/more_route.dart';
+import 'package:hilody/src/online/state/paged/paged_key.dart';
+import 'package:hilody/src/online/ui/see_all/more_location.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../test/online/ui/online_ui_support.dart' show sourceId;
 import 'online_playlist_genre_rig.dart';

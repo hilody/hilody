@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
 
 void main() {
   testWidgets('ticks at local midnight with an injectable clock', (t) async {

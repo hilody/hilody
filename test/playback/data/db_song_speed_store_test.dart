@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/data/db_song_speed_store.dart';
-import 'package:kanaru/src/playback/domain/playback_speed.dart';
-import 'package:kanaru/src/playback/domain/song_speed_store.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/db_song_speed_store.dart';
+import 'package:hilody/src/playback/domain/playback_speed.dart';
+import 'package:hilody/src/playback/domain/song_speed_store.dart';
 import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';

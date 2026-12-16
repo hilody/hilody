@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/section_keys.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/domain/browse/section_keys.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 void main() {
   group('sectionRankOf', () {

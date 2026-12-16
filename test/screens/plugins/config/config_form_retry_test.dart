@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/state/config_form_provider.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/state/config_form_provider.dart';
 
 import 'support/config_harness.dart';
 import 'support/form_finders.dart';

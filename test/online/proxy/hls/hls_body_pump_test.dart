@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_body_pump.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_layout.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_body_pump.dart';
 
 import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';

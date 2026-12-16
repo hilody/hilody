@@ -2,7 +2,7 @@
 
 > Design of the library module: stored-column rules and contracts consumed by
 > other modules (first half), then the browse data layer, the library UI
-> (lists, detail pages, folders, menus, multi-select) and the `kanaru_ui`
+> (lists, detail pages, folders, menus, multi-select) and the `hilody_ui`
 > collection widgets it uses. The scanner that fills the data is in
 > [system-architecture-library-scan.md](./system-architecture-library-scan.md).
 
@@ -280,7 +280,7 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
   nav items `playlists` (210, mobile 30), `favorites` (220, `parentId:
   'playlists'`, not a tab) and `queue` (230, see "Saved queues (pages)"); route
   `/playlists` (`PlaylistsPage`) with the child `favorites` first, then `:uid`,
-  both through `KDetailPage` (`kanaru_ui`: the detail transition and surface
+  both through `KDetailPage` (`hilody_ui`: the detail transition and surface
   ground). A static child always goes before `:uid`, so a fixed name is never
   read as a playlist id (History, Most played and the saved queues have their
   routes, see "History", "Most played" and "Saved queues (pages)").
@@ -570,7 +570,7 @@ list page, the playlist page and their behaviour:
 - l10n part `plscreens` (`lib/l10n/parts/plscreens_{en,vi}.arb`, prefix
   `plScreens`); every other string reuses the `playlist*` / `library*` keys.
 - Known gap: the dialogs use `AlertDialog` inside `showKDialog` because
-  `kanaru_ui` has no form-dialog frame yet (only `confirmAction`).
+  `hilody_ui` has no form-dialog frame yet (only `confirmAction`).
 
 ## One playable rule
 
@@ -702,7 +702,7 @@ Linux and Android), `importM3u(context)` runs `runM3uImport`,
   `data/document_picker_{linux,android,unsupported}.dart`,
   `state/document_picker_provider.dart`). One document at a time, no storage
   permission and no persisted grant. Linux: `file_selector`, the document is a
-  path. Android: Storage Access Framework over the `kanaru/documents` channel;
+  path. Android: Storage Access Framework over the `hilody/documents` channel;
   the handle is a content URI, and `localPath` is set only for providers whose
   ids map to a path (primary / SD volumes, raw Downloads), else null. A second
   dialog while one is open fails `busy` and the tap is ignored; a cancelled
@@ -1302,7 +1302,7 @@ the self link, Play and Shuffle are left out.
 **Lyrics seam** (`song_lyrics_entry.dart`): `library` cannot import `lyrics`, so
 the song menu owns `SongLyricsEntry` (`label(db, container, id, l10n)`,
 `open(context, id)`) and `songLyricsEntryProvider` (null by default).
-`lyrics/ui/song_lyrics_entry_impl.dart` implements it and `lib/kanaru.dart`
+`lyrics/ui/song_lyrics_entry_impl.dart` implements it and `lib/hilody.dart`
 overrides the provider. `songMenuSpec` reads the entry once; the label does no
 file I/O and holds no provider subscription (one database read of the song's
 choice gives "Lyrics off", else the loader's memory cache gives the summary,
@@ -1720,7 +1720,7 @@ covered or hidden.
   `SongTileCover`, `SongGridCard` and `QueueRow` pass the picture, `current`
   and the real `selecting` / `selected`; the cover alone decides that the bars
   show only when `current && !selecting && !selected`, so no call site adds its
-  own `!selected`. The playing mark is `kanaru_ui`'s `KPlayingOverlay` (white
+  own `!selected`. The playing mark is `hilody_ui`'s `KPlayingOverlay` (white
   bars over the 45 % scrim), also in the queue. The
   selection panel's `SelectedSongRow` puts the drag handle in
   `accessory` (the same `KDragHandle` as the queue row: 40 dp with a grab
@@ -1793,7 +1793,7 @@ covered or hidden.
   name, plus the name in the app language when it differs; an unknown code
   shows as the code.
 - Loading: in list view `collectionBody` shows skeleton rows
-  (`KMediaCardSkeletonList` in kanaru_ui: `KMediaCard(loading: true)`, as
+  (`KMediaCardSkeletonList` in hilody_ui: `KMediaCard(loading: true)`, as
   many as fill the height left below the optional header (measured),
   `ceil(height / extentOf)`; round cover for artists) until the first
   answer. When the provider already has a value (cached, or a newer answer
@@ -2071,7 +2071,7 @@ large text never overflows.
 
 The app l10n key `emptyLibrary` is unused (the empty state uses `libraryEmptyMessage`).
 
-## kanaru_ui widgets used
+## hilody_ui widgets used
 
 `SelectionRow`, `showSelectionPicker` (`options`, `selected`, `title`, `header`,
 `confirm`, `anchor`), `showKSheet`, `showAppSnackBar`, `showKDialog`,
@@ -2080,7 +2080,7 @@ The app l10n key `emptyLibrary` is unused (the empty state uses `libraryEmptyMes
 (`.capped` for song rows, `.remove` for the queue and the selection panel; with
 `KSwipeAction` and `kSwipeDevices`). A width-based layout (for
 example the album page at 840 px and up) goes into a `collections` widget of
-`kanaru_ui`, not into `library/ui`.
+`hilody_ui`, not into `library/ui`.
 
 ## File manager
 
@@ -2104,16 +2104,16 @@ bus and the process start are injected (`FileManagerBus`, `DetachedStarter`),
 so the tests need no bus. A Flatpak portal (`OpenDirectory`) is a later
 packaging step.
 
-## kanaru_ui collections: lists
+## hilody_ui collections: lists
 
-`packages/kanaru_ui/lib/src/widgets/collections/`, exported by
+`packages/hilody_ui/lib/src/widgets/collections/`, exported by
 `collection_widgets.dart`. Presentational, no music types: strings, covers and
 callbacks come from the caller. Width-based layout lives here.
 
 | Widget | Notes |
 |---|---|
-| `KMediaCard` | Row card of the song, album track, queue, selection panel, folder, genre, language, album and artist rows. Three text lines always reserved (`titleLines: 2` lets a long name wrap over the title and second line, which is then not shown, in the same height); slots in order `leading` (cover only), text, right column (internal to `kanaru_ui`, not exported: `top` duration over `bottom` heart, same horizontal centre, laid out from the measured `bottom` box so the text sits 2 dp above the visible icon with a 48 dp mobile button, a 40 dp desktop one or a bare icon; the heart box stays whole, the text ignores the pointer, and the heart has the same height with or without a duration), no gap after the right column or play button (heart, play and ⋮ boxes sit 48 dp apart); `accessory` to `trailing` keeps 4 dp, optional round `onAction` (always on mobile, hover or focus on desktop), `accessory` (the queue and selection-panel drag handle, both shells), `trailing` (the ⋮, always visible); `style` (`KMediaCardStyle.auto` is flat full-width on mobile and a rounded card on desktop; lists use `libraryRowGutter`, 0 on mobile), `loading` placeholder bars at the same height, and for a null `leading` a `KCover.loading` block (56 dp, radius 10, round with `circleLeading`; `KCover.loading` is the neutral `surfaceContainerHigh` box for "image not yet known", no icon, no shimmer; the seed placeholder stays for "no cover" or a failed image); icon buttons take the card's ink on tinted rows; states `current`, `selected` (check over the leading), `dimmed`. Background: every row draws `KRowColors.fill` (white 5 % on a dark theme, black 4.5 % on a light one, translucent over whatever is under it) in both styles, so the desktop card no longer uses `surfaceContainerLow`; `filled: false` (selection panel rows, `SelectedSongRow` and `SongRowPlaceholder(filled: false)`) keeps the old look (flat transparent, card `surfaceContainerLow`); `current` (also with `selected`) paints `KRowColors.playingGradient` (`primaryContainer` solid to 25 %, then `tertiaryContainer`, start to end, mirrored in RTL) over a transparent `Material` through an `Ink`; `selected` is `KRowColors.selected` (light `secondaryFixedDim`, dark secondary tone 40; pickers keep `secondaryContainer`); secondary text and icons on playing and selected rows are the row ink at `KRowColors.containerSoftAlpha` (85 %); hover and press are `onSurface` 8 % / 10 % state layers on the row's `InkWell`; keyboard focus on the row itself (not a button inside it) draws a 2 dp `primary` ring in the row shape only in keyboard highlight mode; the widget tree is the same in every state (the frame lives in the package-private `k_media_card_frame.dart`), so a state flip never remounts the row or drops focus; `dimmed` wraps the filled row in the 0.5 opacity. `KMediaCard.extentOf(TextScaler)` is the exact height with its bottom gap, for fixed list extents (it assumes a 56 dp leading; `hasLeading: false` for cards without one); `currentLabel` gives the playing state a screen-reader value; a test pins it to the laid-out height at 1.0, 1.3 and 1.5 |
-| `KMoreButton`, `ViaKeyboardTracker` | The ⋮ button (`packages/kanaru_ui/.../widgets/k_more_button.dart`): `onPressed({required bool viaKeyboard})` tells a menu opened by Enter or Space from a pointer or assistive tap; the tracker holds that flag and resets it on a pointer press. `LibraryMoreButton` wraps it with the library's tooltip |
+| `KMediaCard` | Row card of the song, album track, queue, selection panel, folder, genre, language, album and artist rows. Three text lines always reserved (`titleLines: 2` lets a long name wrap over the title and second line, which is then not shown, in the same height); slots in order `leading` (cover only), text, right column (internal to `hilody_ui`, not exported: `top` duration over `bottom` heart, same horizontal centre, laid out from the measured `bottom` box so the text sits 2 dp above the visible icon with a 48 dp mobile button, a 40 dp desktop one or a bare icon; the heart box stays whole, the text ignores the pointer, and the heart has the same height with or without a duration), no gap after the right column or play button (heart, play and ⋮ boxes sit 48 dp apart); `accessory` to `trailing` keeps 4 dp, optional round `onAction` (always on mobile, hover or focus on desktop), `accessory` (the queue and selection-panel drag handle, both shells), `trailing` (the ⋮, always visible); `style` (`KMediaCardStyle.auto` is flat full-width on mobile and a rounded card on desktop; lists use `libraryRowGutter`, 0 on mobile), `loading` placeholder bars at the same height, and for a null `leading` a `KCover.loading` block (56 dp, radius 10, round with `circleLeading`; `KCover.loading` is the neutral `surfaceContainerHigh` box for "image not yet known", no icon, no shimmer; the seed placeholder stays for "no cover" or a failed image); icon buttons take the card's ink on tinted rows; states `current`, `selected` (check over the leading), `dimmed`. Background: every row draws `KRowColors.fill` (white 5 % on a dark theme, black 4.5 % on a light one, translucent over whatever is under it) in both styles, so the desktop card no longer uses `surfaceContainerLow`; `filled: false` (selection panel rows, `SelectedSongRow` and `SongRowPlaceholder(filled: false)`) keeps the old look (flat transparent, card `surfaceContainerLow`); `current` (also with `selected`) paints `KRowColors.playingGradient` (`primaryContainer` solid to 25 %, then `tertiaryContainer`, start to end, mirrored in RTL) over a transparent `Material` through an `Ink`; `selected` is `KRowColors.selected` (light `secondaryFixedDim`, dark secondary tone 40; pickers keep `secondaryContainer`); secondary text and icons on playing and selected rows are the row ink at `KRowColors.containerSoftAlpha` (85 %); hover and press are `onSurface` 8 % / 10 % state layers on the row's `InkWell`; keyboard focus on the row itself (not a button inside it) draws a 2 dp `primary` ring in the row shape only in keyboard highlight mode; the widget tree is the same in every state (the frame lives in the package-private `k_media_card_frame.dart`), so a state flip never remounts the row or drops focus; `dimmed` wraps the filled row in the 0.5 opacity. `KMediaCard.extentOf(TextScaler)` is the exact height with its bottom gap, for fixed list extents (it assumes a 56 dp leading; `hasLeading: false` for cards without one); `currentLabel` gives the playing state a screen-reader value; a test pins it to the laid-out height at 1.0, 1.3 and 1.5 |
+| `KMoreButton`, `ViaKeyboardTracker` | The ⋮ button (`packages/hilody_ui/.../widgets/k_more_button.dart`): `onPressed({required bool viaKeyboard})` tells a menu opened by Enter or Space from a pointer or assistive tap; the tracker holds that flag and resets it on a pointer press. `LibraryMoreButton` wraps it with the library's tooltip |
 | `KListSortFilterBar` | 40 tall on both shells: `leading` group, view switch, sort chip (label only, `"Nghệ sĩ +2"` when more criteria), "Đảo thứ tự" (`KIconButton`, icon from the direction of the first criterion) and filter toggle. The chip is announced as `<tooltip>: <label>`; it passes an anchor key to `onSortPressed`. The ▶ and ⤨ of a list bar are flat `KIconButton`s (xs 16, `KIconEmphasis.primary`) |
 | `showKSortPopover<T>` | The sort dropdown, centred under the chip on both shells (clamped to the screen, 16 dp margin, shifts inward near an edge): "Nâng cao…" first, divider, then criteria (`KSortCriterion`) as compact icon rows (text 14, icon 20, the chosen one in `primary`; each row has a 40 dp hit area and a 36 dp centred visible shape on both shells, `KLayout.dropdownRowHeight` / `dropdownRowVisible`); no direction row. Width follows the content (160 to 280), height at most 360, criteria scroll. Picking closes it and is the result. Root navigator; Esc closes. It shares the vertical placement logic with `selection_picker.dart` (below the anchor, above when there is no room) but centres horizontally (follow-up: export one helper) |
 | `showKSortDialog<T>` | "Sắp xếp theo", centred on both shells, at most `KLayout.sortDialog` (400) wide, `surfaceContainerHigh`. A deliberate exception to "modals under the breakpoint are sheets" (`k_layout.dart`). *Đã chọn*: drag handle, number, name, ↑/↓, ✕; *Chưa chọn*: icon, name, +, and a tap always appends (no exclusive criteria). It only reports intents (`onAdd`, `onRemove`, `onFlip`, `onMove`, reset); the rules are in `SortOrder` and the widget renders a `ValueListenable` of entries. Reorder by handle drag, Alt+Up / Alt+Down on a focused row, or the list's own screen-reader move actions. The slide of the other rows during a drag has a fixed duration and does not follow `MediaQuery.disableAnimations` (Flutter's `SliverReorderableList`); the lift of the dragged row does. Esc, Back, a tap outside and "Xong" close it |
@@ -2133,7 +2133,7 @@ Sizes that the mockups give and the tokens lack (card radius 14, panel radius
 Number style: the setting `library.number_style` (`numberStyleSetting`,
 `numberStyleProvider` in `screens/settings/state/display_settings.dart`) holds a
 `KRowNumberStyle`, stored as the member name (`onCover` default, or `column`;
-any other value reads as the default). `KanaruApp` wraps the router child in a
+any other value reads as the default). `HilodyApp` wraps the router child in a
 `KRowNumberStyleScope` that always exists, so a change never alters the tree
 shape. A numbered `KMediaCard` (one with a `position`) reads the scope and
 redraws at once, with the same row height and so the same scroll offset. The row
@@ -2145,7 +2145,7 @@ picture, the card filled with `surface`). The pictures (`NumberStylePreview`) ar
 a small row drawn like the mockup, with its colours from `KRowColors` and the
 badge and veil alphas of `KCoverNumberBadge` / `KPlayingOverlay`.
 
-## kanaru_ui collections: menu, detail, selection
+## hilody_ui collections: menu, detail, selection
 
 `KGridCard` and `KColorTile` have no ⋮ button: `onMenu` + `menuLabel` expose the menu to screen readers as a custom semantics action; the caller wraps the card in `KContextRegion` for long press, right click and the Menu key.
 

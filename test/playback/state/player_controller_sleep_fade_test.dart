@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/cleanup_kind.dart';
-import 'package:kanaru/src/playback/domain/play_intent.dart';
-import 'package:kanaru/src/playback/domain/playback_settings.dart';
-import 'package:kanaru/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/cleanup_kind.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
 import 'package:logging/logging.dart';
 
 import '../support/controller_harness.dart';

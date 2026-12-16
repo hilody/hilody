@@ -2,17 +2,17 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/package/lottie_rules.dart';
-import 'package:kanaru/src/plugins/domain/package/package_reader.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_package.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/package/lottie_rules.dart';
+import 'package:hilody/src/plugins/domain/package/package_reader.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_package.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 
 import '../../plugins/state/state_test_support.dart';
 import '../../support/async_settle.dart';

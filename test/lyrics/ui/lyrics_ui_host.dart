@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/state/player_controller.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/player_controller.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/memory_settings_store.dart';
@@ -126,7 +126,7 @@ class LyricsUiHost {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: brightness),
+          theme: buildHilodyTheme(brightness: brightness),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, app) => MediaQuery(

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/ui/markdown/chat_markdown_plain.dart';
+import 'package:hilody/src/ai/ui/markdown/chat_markdown_plain.dart';
 
 void main() {
   String plain(String md, [Map<String, String> labels = const {}]) =>

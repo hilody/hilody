@@ -5,10 +5,10 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/extension/state/registry_entries.dart';
-import 'package:kanaru/src/playback/state/playback_flush.dart';
-import 'package:kanaru/src/screens/now_playing/now_playing_registration.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/playback/state/playback_flush.dart';
+import 'package:hilody/src/screens/now_playing/now_playing_registration.dart';
 
 void main() {
   late StartupContext context;

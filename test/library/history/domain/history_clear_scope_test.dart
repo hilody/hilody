@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_clear_scope.dart';
-import 'package:kanaru/src/library/domain/history/history_days.dart';
+import 'package:hilody/src/library/domain/history/history_clear_scope.dart';
+import 'package:hilody/src/library/domain/history/history_days.dart';
 
 /// The zone-specific case skips itself unless the suite runs with
 /// TZ=Europe/Berlin.

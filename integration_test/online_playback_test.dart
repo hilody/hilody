@@ -5,19 +5,19 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/playback/data/media_kit_engine.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/state/audio_engine_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
 import 'package:flutter/widgets.dart' show Size;
@@ -98,7 +98,7 @@ Future<void> _hermetic(WidgetTester tester) async {
     headKeep: Duration(seconds: 5),
   );
 
-  final app = await startKanaru(
+  final app = await startHilody(
     tester,
     overrides: [
       ...world.overrides(limits: limits),
@@ -437,7 +437,7 @@ Future<void> _hermetic(WidgetTester tester) async {
   );
   expect(world.tripwire.requests, 0);
   for (final h in eHooks) {
-    expect(h['stream-open-filename'], 'kanaru-refused://');
+    expect(h['stream-open-filename'], 'hilody-refused://');
   }
   expect(
     notices.whereType<TrackFailed>().map((n) => n.cause),
@@ -475,7 +475,7 @@ Future<void> _hermetic(WidgetTester tester) async {
   expect(world.mainHits('f'), 0);
 
   // ---- 8. logs ----
-  // `logs` has been collecting since before startKanaru (level ALL), so the
+  // `logs` has been collecting since before startHilody (level ALL), so the
   // start-up records are scanned too.
   await bounded(controller.pause(), 'pause');
   final bad = [

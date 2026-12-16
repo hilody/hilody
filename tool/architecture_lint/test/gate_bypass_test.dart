@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:kanaru_architecture/src/architecture_core.dart';
-import 'package:kanaru_architecture/src/cli.dart';
+import 'package:hilody_architecture/src/architecture_core.dart';
+import 'package:hilody_architecture/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -46,9 +46,9 @@ void main() {
     }
 
     test('a module importing the composition root is reported', () {
-      write('lib/kanaru.dart', '');
-      write('lib/src/media/a.dart', "import 'package:app/kanaru.dart';\n");
-      write('lib/src/screens/b.dart', "import '../../kanaru.dart';\n");
+      write('lib/hilody.dart', '');
+      write('lib/src/media/a.dart', "import 'package:app/hilody.dart';\n");
+      write('lib/src/screens/b.dart', "import '../../hilody.dart';\n");
       final out = check();
       expect(out, contains('lib/src/media/a.dart'));
       expect(out, contains('lib/src/screens/b.dart'));
@@ -56,7 +56,7 @@ void main() {
     });
 
     test('the composition root may import modules', () {
-      write('lib/kanaru.dart', "import 'src/media/m.dart';\n");
+      write('lib/hilody.dart', "import 'src/media/m.dart';\n");
       write('lib/src/media/m.dart', '');
       check(expectCode: 0);
     });
@@ -74,7 +74,7 @@ void main() {
       write('lib/src/media/domain/a.dart', "import 'dart:ui';\n");
       write('lib/src/media/domain/b.dart', "import 'package:flutter_riverpod/flutter_riverpod.dart';\n");
       write('lib/src/media/domain/c.dart', "import 'package:go_router/go_router.dart';\n");
-      write('lib/src/media/domain/d.dart', "import 'package:kanaru_ui/kanaru_ui.dart';\n");
+      write('lib/src/media/domain/d.dart', "import 'package:hilody_ui/hilody_ui.dart';\n");
       write('lib/src/media/domain/e.dart', "import 'dart:io';\nimport 'package:drift/drift.dart';\n");
       final out = check();
       for (final f in ['a', 'b', 'c', 'd']) {
@@ -96,15 +96,15 @@ void main() {
       expect(out, isNot(contains('domain/ok.dart')));
     });
 
-    test('kanaru_ui importing the app is reported', () {
-      write('packages/kanaru_ui/lib/x.dart', "import 'package:app/kanaru.dart';\n");
-      write('packages/kanaru_ui/lib/y.dart', "import 'package:flutter/widgets.dart';\n");
-      write('packages/kanaru_extensions/lib/z.dart', "import 'package:app/kanaru.dart';\n");
+    test('hilody_ui importing the app is reported', () {
+      write('packages/hilody_ui/lib/x.dart', "import 'package:app/hilody.dart';\n");
+      write('packages/hilody_ui/lib/y.dart', "import 'package:flutter/widgets.dart';\n");
+      write('packages/hilody_extensions/lib/z.dart', "import 'package:app/hilody.dart';\n");
       final out = check();
-      expect(out, contains('packages/kanaru_ui/lib/x.dart'));
-      expect(out, isNot(contains('kanaru_extensions')));
+      expect(out, contains('packages/hilody_ui/lib/x.dart'));
+      expect(out, isNot(contains('hilody_extensions')));
       expect(out, contains('[package_imports_app]'));
-      expect(out, isNot(contains('packages/kanaru_ui/lib/y.dart')));
+      expect(out, isNot(contains('packages/hilody_ui/lib/y.dart')));
     });
 
     test('width idioms are reported, also import-prefixed', () {

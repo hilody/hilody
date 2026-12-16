@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/sleep_timer_state.dart';
+import 'package:hilody/src/playback/domain/sleep_timer_state.dart';
 
 void main() {
   SleepTimerState minutes(Duration left, {bool held = false}) =>

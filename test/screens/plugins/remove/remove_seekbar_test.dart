@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
-import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
-import 'package:kanaru/src/screens/plugins/remove/remove_flow.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/playback/domain/seek_bar_options.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
+import 'package:hilody/src/screens/plugins/remove/remove_flow.dart';
 
 import '../../../support/memory_settings_store.dart';
 import '../support/failing_settings_store.dart';

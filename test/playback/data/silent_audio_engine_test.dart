@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/media_kit_engine.dart';
-import 'package:kanaru/src/playback/data/silent_audio_engine.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/data/silent_audio_engine.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/state/audio_engine_provider.dart';
 
 EngineMedia media(int entry, {int handoff = 1, double? speed}) => EngineMedia(
   EngineToken(entryId: entry, generation: 1, handoff: handoff),

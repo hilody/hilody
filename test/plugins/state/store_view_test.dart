@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/alerts_provider.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/plugins/state/store_view_provider.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_view_provider.dart';
 
 import '../../screens/plugins/support/plugin_fixtures.dart';
 

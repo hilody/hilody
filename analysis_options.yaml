@@ -27,7 +27,7 @@ analyzer:
 # Architecture rules (architecture.yaml). Violations are errors and cannot be
 # silenced with `// ignore:`; tool/check_architecture.dart rejects such comments.
 plugins:
-  kanaru_architecture:
+  hilody_architecture:
     path: tool/architecture_lint
 
 linter:

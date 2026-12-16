@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,7 +74,7 @@ Future<void> _show(
       container: scope,
       child: MaterialApp.router(
         routerConfig: router,
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(

@@ -2,15 +2,15 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/browse/section_rank_sql.dart';
-import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
-import 'package:kanaru/src/library/domain/browse/code_point_compare.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/natural_compare.dart';
-import 'package:kanaru/src/library/domain/browse/section_keys.dart';
-import 'package:kanaru/src/library/domain/browse/song_scope.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/browse/section_rank_sql.dart';
+import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/domain/browse/code_point_compare.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/natural_compare.dart';
+import 'package:hilody/src/library/domain/browse/section_keys.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/library_fixture.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/menus/song_menu_header.dart';
-import 'package:kanaru/src/media/domain/track_art.dart';
+import 'package:hilody/src/library/ui/menus/song_menu_header.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
 
 import 'menu_fixtures.dart';
 

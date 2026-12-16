@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/state/alerts_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_page_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 import '../data/store_test_support.dart';
 import '../domain/plugin_test_support.dart';

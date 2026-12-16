@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/ui/states/results_skeleton.dart';
-import 'package:kanaru/src/online/ui/states/shelf_skeleton_row.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/ui/states/results_skeleton.dart';
+import 'package:hilody/src/online/ui/states/shelf_skeleton_row.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'failure_test_support.dart';

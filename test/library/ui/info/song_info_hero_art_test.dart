@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/info/song_info_hero.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/info/song_info_hero.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
 
 import '../../../support/fake_remote_covers.dart';
 import 'song_info_fixtures.dart';

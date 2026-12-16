@@ -1,33 +1,33 @@
 // dart format width=80
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
-import 'package:kanaru/src/database/tables/playback_stats.drift.dart' as i1;
-import 'package:kanaru/src/database/tables/library_source_tables.drift.dart'
+import 'package:hilody/src/database/tables/playback_stats.drift.dart' as i1;
+import 'package:hilody/src/database/tables/library_source_tables.drift.dart'
     as i2;
-import 'package:kanaru/src/database/tables/library_track_tables.drift.dart'
+import 'package:hilody/src/database/tables/library_track_tables.drift.dart'
     as i3;
-import 'package:kanaru/src/database/tables/playback_tables.drift.dart' as i4;
-import 'package:kanaru/src/database/tables/library_track_search.drift.dart'
+import 'package:hilody/src/database/tables/playback_tables.drift.dart' as i4;
+import 'package:hilody/src/database/tables/library_track_search.drift.dart'
     as i5;
-import 'package:kanaru/src/database/tables/library_membership_triggers.drift.dart'
+import 'package:hilody/src/database/tables/library_membership_triggers.drift.dart'
     as i6;
-import 'package:kanaru/src/database/tables/library_collection_tables.drift.dart'
+import 'package:hilody/src/database/tables/library_collection_tables.drift.dart'
     as i7;
-import 'package:kanaru/src/database/tables/library_cover_tables.drift.dart'
+import 'package:hilody/src/database/tables/library_cover_tables.drift.dart'
     as i8;
-import 'package:kanaru/src/database/tables/custom_cover_triggers.drift.dart'
+import 'package:hilody/src/database/tables/custom_cover_triggers.drift.dart'
     as i9;
-import 'package:kanaru/src/database/tables/extension_tables.drift.dart' as i10;
-import 'package:kanaru/src/database/tables/remote_scan_node_tables.drift.dart'
+import 'package:hilody/src/database/tables/extension_tables.drift.dart' as i10;
+import 'package:hilody/src/database/tables/remote_scan_node_tables.drift.dart'
     as i11;
-import 'package:kanaru/src/database/tables/remote_library_folder_tables.drift.dart'
+import 'package:hilody/src/database/tables/remote_library_folder_tables.drift.dart'
     as i12;
-import 'package:kanaru/src/database/tables/lyrics_tables.drift.dart' as i13;
-import 'package:kanaru/src/database/tables/lyrics_translation_tables.drift.dart'
+import 'package:hilody/src/database/tables/lyrics_tables.drift.dart' as i13;
+import 'package:hilody/src/database/tables/lyrics_translation_tables.drift.dart'
     as i14;
-import 'package:kanaru/src/database/tables/song_speed_tables.drift.dart' as i15;
-import 'package:kanaru/src/database/tables/plugin_tables.drift.dart' as i16;
-import 'package:kanaru/src/database/tables/ai_tables.drift.dart' as i17;
+import 'package:hilody/src/database/tables/song_speed_tables.drift.dart' as i15;
+import 'package:hilody/src/database/tables/plugin_tables.drift.dart' as i16;
+import 'package:hilody/src/database/tables/ai_tables.drift.dart' as i17;
 import 'package:drift/internal/modular.dart' as i18;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {

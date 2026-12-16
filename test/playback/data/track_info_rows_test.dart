@@ -1,11 +1,11 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/data/track_info_rows.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
 
 import '../../database/support/test_db.dart';
 

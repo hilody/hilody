@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_write.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_write.dart';
 
 void main() {
   test('empty list is just the header', () {

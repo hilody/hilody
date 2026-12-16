@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_content_hash.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_target.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/online_text.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../support/fake_plugin_runner.dart';

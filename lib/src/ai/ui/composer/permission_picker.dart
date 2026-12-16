@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -12,7 +12,7 @@ import '../chat_auto_confirm_provider.dart';
 /// The glyph of a permission level: an eye, a shield, a bolt.
 IconData permissionIcon(AiPermission permission) => switch (permission) {
   AiPermission.readOnly => KIcons.eye,
-  // The shield glyph; kanaru_ui has no name for this use yet.
+  // The shield glyph; hilody_ui has no name for this use yet.
   AiPermission.ask => KIcons.clipping,
   AiPermission.auto => KIcons.bolt,
 };

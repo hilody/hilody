@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:kanaru/src/library/domain/history/history_clear_scope.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
-import 'package:kanaru/src/library/ui/history/history_clear_dialog.dart';
-import 'package:kanaru/src/library/ui/history/history_hero.dart';
-import 'package:kanaru/src/library/ui/history/history_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody/src/library/domain/history/history_clear_scope.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/ui/history/history_clear_dialog.dart';
+import 'package:hilody/src/library/ui/history/history_hero.dart';
+import 'package:hilody/src/library/ui/history/history_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';

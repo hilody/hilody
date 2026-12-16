@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart' show Locale, Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/alerts_provider.dart';
-import 'package:kanaru/src/plugins/state/store_filter.dart';
-import 'package:kanaru/src/plugins/state/store_view_models.dart';
-import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
-import 'package:kanaru/src/screens/plugins/store/store_actions.dart';
-import 'package:kanaru/src/screens/plugins/store/store_filter_toggles.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
+import 'package:hilody/src/screens/plugins/store/store_actions.dart';
+import 'package:hilody/src/screens/plugins/store/store_filter_toggles.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ListView;
 
 import '../../../support/icon_button_finders.dart';

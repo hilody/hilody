@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/handed_out_urls.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/data/handed_out_urls.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 EngineToken _t(int entry, [int handoff = 1]) =>
     EngineToken(entryId: entry, generation: 1, handoff: handoff);

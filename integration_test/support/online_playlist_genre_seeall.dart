@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/see_all/online_see_all_page.dart';
+import 'package:hilody/src/online/ui/see_all/online_see_all_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'online_playlist_genre_rig.dart';

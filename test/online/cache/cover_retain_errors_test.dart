@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:drift/drift.dart' show UpdateKind, Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
-import 'package:kanaru/src/online/data/cache/cover_names.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/online/data/cache/cover_names.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 
 import '../../support/async_settle.dart';
 import '../tracks/tracks_test_support.dart';

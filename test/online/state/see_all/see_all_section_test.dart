@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/contract/script_call.dart';
-import 'package:kanaru/src/online/state/browse/source_page_state.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart';
-import 'package:kanaru/src/online/state/detail/detail_state.dart';
-import 'package:kanaru/src/online/state/paged/paged_page_state.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/state/see_all/see_all_section.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/contract/script_call.dart';
+import 'package:hilody/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart';
+import 'package:hilody/src/online/state/detail/detail_state.dart';
+import 'package:hilody/src/online/state/paged/paged_page_state.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/see_all/see_all_section.dart';
 
 import '../../ui/source/source_page_support.dart';
 import '../detail/detail_support.dart' show header;

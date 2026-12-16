@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/state/m3u/m3u_providers.dart';
-import 'package:kanaru/src/library/ui/m3u/m3u_export_flow.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/state/m3u/m3u_providers.dart';
+import 'package:hilody/src/library/ui/m3u/m3u_export_flow.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';

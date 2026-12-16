@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -9,7 +9,7 @@ import '../../state/app_edition.dart';
 import '../settings_scaffold.dart';
 
 /// The licence id shown on the page; the same as the repository's.
-const String kanaruLicenseId = 'Hilody EULA';
+const String hilodyLicenseId = 'Hilody EULA';
 
 /// About: name and edition, licence, and the native libraries in use.
 class AboutSettingsPage extends ConsumerWidget {
@@ -35,7 +35,7 @@ class AboutSettingsPage extends ConsumerWidget {
             KListRow(
               leading: const Icon(KIcons.license),
               title: Text(l10n.settingsAboutLicense),
-              subtitle: const Text(kanaruLicenseId),
+              subtitle: const Text(hilodyLicenseId),
             ),
             KListRow(
               leading: const Icon(KIcons.openSourceLicenses),
@@ -67,7 +67,7 @@ class _Header extends StatelessWidget {
     return Column(
       children: [
         const KGap(KSpace.x4),
-        const KanaruLogo(size: KSpace.x10),
+        const HilodyLogo(size: KSpace.x10),
         const KGap(KSpace.x3),
         Text('Hilody', style: textTheme.headlineSmall),
         const KGap(KSpace.x1),

@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/states/online_icons.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/states/online_icons.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'online_ui_support.dart';
 

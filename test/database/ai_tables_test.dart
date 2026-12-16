@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/schema_guard.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/schema_guard.dart';
 
 import 'support/test_db.dart';
 
@@ -70,7 +70,7 @@ void main() {
   });
 
   test('fresh database passes the schema guard', () async {
-    final dir = await Directory.systemTemp.createTemp('kanaru-ai-tables');
+    final dir = await Directory.systemTemp.createTemp('hilody-ai-tables');
     addTearDown(() => dir.delete(recursive: true));
     final file = AppDatabase(NativeDatabase(File('${dir.path}/hilody.db')));
     addTearDown(file.close);

@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
-import 'package:kanaru/src/library/data/browse/detail_queries.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/browse/detail_data.dart';
-import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
-import 'package:kanaru/src/library/domain/browse/song_scope.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/browse/album_artist_queries.dart';
+import 'package:hilody/src/library/data/browse/detail_queries.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/browse/detail_data.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/library_fixture.dart';

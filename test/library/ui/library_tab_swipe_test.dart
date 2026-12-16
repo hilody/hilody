@@ -4,15 +4,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/library_tabs.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/library/ui/browse/library_list_scaffold.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/library_tabs.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/library/ui/browse/library_list_scaffold.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
@@ -93,7 +93,7 @@ Future<GoRouter> _pump(
         browseRefreshIntervalProvider.overrideWithValue(testRefresh),
       ],
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         routerConfig: router,
         localizationsDelegates: [
           AppLocalizations.delegate,

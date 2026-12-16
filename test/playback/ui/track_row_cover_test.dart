@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/track_row_cover.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/track_row_cover.dart';
 
 Widget _cover({
   required bool current,
@@ -13,7 +13,7 @@ Widget _cover({
 }) => ProviderScope(
   overrides: [isPlayingProvider.overrideWithValue(playing)],
   child: MaterialApp(
-    theme: buildKanaruTheme(brightness: Brightness.light),
+    theme: buildHilodyTheme(brightness: Brightness.light),
     home: Scaffold(
       body: Center(
         child: SizedBox.square(

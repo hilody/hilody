@@ -12,47 +12,47 @@ import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/platform/state/document_picker_provider.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/domain/plugin_style_origin.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
-import 'package:kanaru/src/playback/domain/seek_style_resolver.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
-import 'package:kanaru/src/playback/state/playback_position_provider.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/queue_view_provider.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
-import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
-import 'package:kanaru/src/playback/state/waveform_loader.dart';
-import 'package:kanaru/src/playback/state/waveform_providers.dart';
-import 'package:kanaru/src/plugins/domain/install/held_package.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/plugin_style_origin.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/queue_view_provider.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/playback/state/waveform_loader.dart';
+import 'package:hilody/src/playback/state/waveform_providers.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
 
@@ -62,7 +62,7 @@ import 'support/open_lyrics_screen.dart';
 
 const _p = 'SEEKPLUGINS-CHECK';
 
-/// Every sample of `kanaru-plugins/src/seekbar` (24). `vinyl` has a Lottie
+/// Every sample of `hilody-plugins/src/seekbar` (24). `vinyl` has a Lottie
 /// thumb: install refuses it, which is part of the check.
 const _slugs = [
   'aurora',
@@ -213,7 +213,7 @@ void main() {
     // Tracks that have no waveform (the loader finds no file for them): the
     // ★ track shows there.
     final noWave = <int>{};
-    final app = await startKanaru(
+    final app = await startHilody(
       tester,
       overrides: [
         documentPickerProvider.overrideWithValue(_FilePicker()),
@@ -314,7 +314,7 @@ void main() {
         }
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it-shots'
+              ? '/tmp/hilody-it-shots'
               : shotRoot,
         )..createSync(recursive: true);
         File('${dir.path}/$name.png').writeAsBytesSync(png);

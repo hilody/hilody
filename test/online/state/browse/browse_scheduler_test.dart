@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/state/browse/browse_scheduler.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/online/state/browse/browse_scheduler.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 import 'browse_test_support.dart';
 

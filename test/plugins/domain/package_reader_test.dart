@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/domain/package/package_problem.dart';
-import 'package:kanaru/src/plugins/domain/package/package_reader.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_package.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/package_reader.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_package.dart';
 
 import '../fixtures/zip_builders.dart';
 import 'plugin_test_support.dart';

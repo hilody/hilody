@@ -1,14 +1,14 @@
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../plugins/domain/chat_test_support.dart';
 import '../../support/async_settle.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/state/chat_conversation_providers.dart';
-import 'package:kanaru/src/ai/ui/chat_header_title.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/chat_conversation_providers.dart';
+import 'package:hilody/src/ai/ui/chat_header_title.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'chat_harness.dart';

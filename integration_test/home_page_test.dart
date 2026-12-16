@@ -8,13 +8,13 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/history/history_providers.dart';
-import 'package:kanaru/src/library/ui/songs/song_grid_card.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/history/history_providers.dart';
+import 'package:hilody/src/library/ui/songs/song_grid_card.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'support/harness.dart';
 
@@ -26,7 +26,7 @@ const _deviceId = 'home-selfcheck';
 /// Mới thêm and the hint card; after plays, today and a year ago, the five
 /// shelves show, a mouse drag scrolls a shelf and a tap plays it. Screenshots
 /// are for comparing with `mockups/05a-home` by eye and never fail the test:
-/// on Linux the app's own root layer to `/tmp/kanaru-it/shots/`, on Android
+/// on Linux the app's own root layer to `/tmp/hilody-it/shots/`, on Android
 /// the line `HILODY_SHOT <name>` and a pause, for the runner to `adb screencap`.
 ///
 /// Not walked here (the widget tests fake them): the streaming-only user, an
@@ -41,7 +41,7 @@ void main() {
       tester.view.physicalSize = const Size(1400, 900);
       addTearDown(tester.view.reset);
     }
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final shell = desktop ? 'desktop' : 'phone';
 
@@ -63,7 +63,7 @@ void main() {
           final bytes = (await image.toByteData(
             format: ui.ImageByteFormat.png,
           ))!;
-          final dir = Directory('/tmp/kanaru-it/shots')
+          final dir = Directory('/tmp/hilody-it/shots')
             ..createSync(recursive: true);
           File('${dir.path}/linux-home-$shell-$name.png')
               .writeAsBytesSync(bytes.buffer.asUint8List());

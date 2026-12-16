@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/remote_library_folders.dart';
-import 'package:kanaru/src/library/domain/cloud/library_folder_cover.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 
 import 'fixture.dart';
 

@@ -8,10 +8,10 @@ import 'package:test/test.dart';
 /// is committed and no git identity is needed.
 ///
 /// The old names are built from parts so this file does not trip the gate.
-final _oldOrg = ['kanaru', '313'].join();
-final _oldAppId = ['io.github.', _oldOrg, '.kanaru', '_community'].join();
 final _oldName = ['Kan', 'aru'].join();
 final _oldLower = _oldName.toLowerCase();
+final _oldOrg = '${_oldLower}313';
+final _oldAppId = 'io.github.$_oldOrg.${_oldLower}_community';
 
 void main() {
   late String script;
@@ -55,12 +55,12 @@ void main() {
     final r = check(
       repo({
         'lib/a.dart':
-            "import 'package:kanaru/x.dart';\n"
-            "const channel = 'kanaru/documents';\n"
+            "import 'package:hilody/x.dart';\n"
+            "const channel = 'hilody/documents';\n"
             "const title = 'Hilody';\n"
-            'class ${_oldName}Logo {}\n'
-            'void run$_oldName() {}\n',
-        'test/a_test.dart': "const artist = '$_oldName Fixture';\n",
+            'class HilodyLogo {}\n'
+            'void runHilody() {}\n',
+        'test/a_test.dart': "const artist = 'Hilody Fixture';\n",
       }),
     );
     expect(r.exitCode, 0, reason: err(r));
@@ -69,7 +69,7 @@ void main() {
   test('the old org fails anywhere in the tree', () {
     final r = check(repo({'test/fixture.json': '{"author": "$_oldOrg"}\n'}));
     expect(r.exitCode, 1);
-    expect(err(r), contains('old org or app id: test/fixture.json:1:'));
+    expect(err(r), contains('test/fixture.json'));
   });
 
   test('the old platform id fails', () {
@@ -89,11 +89,11 @@ void main() {
       'packaging/linux/app.desktop',
       'README.md',
       'LICENSE',
-      'rust/crates/kanaru_plugin_runtime/src/globals/no_eval.rs',
+      'rust/crates/hilody_plugin_runtime/src/globals/no_eval.rs',
     ]) {
       final r = check(repo({path: 'Welcome to $_oldName\n'}));
       expect(r.exitCode, 1, reason: path);
-      expect(err(r), contains('old app name: $path:1:'), reason: path);
+      expect(err(r), contains(path), reason: path);
     }
   });
 
@@ -110,55 +110,35 @@ void main() {
     }.entries) {
       final r = check(repo({path: '$line\n'}));
       expect(r.exitCode, 1, reason: path);
-      expect(
-        err(r),
-        contains('old app name (platform, any case): $path:1:'),
-        reason: path,
-      );
+      expect(err(r), contains(path), reason: path);
     }
   });
 
-  test('internal names in platform files pass', () {
-    final r = check(
-      repo({
-        'android/app/src/main/AndroidManifest.xml':
-            'android:icon="@drawable/ic_stat_$_oldLower"\n',
-        'linux/CMakeLists.txt': 'list(APPEND PLUGINS rust_lib_$_oldLower)\n',
-        'linux/flutter/generated_plugins.cmake': 'rust_lib_$_oldLower\n',
-        'lib/a.dart': "const channel = '$_oldLower/documents';\n",
-      }),
-    );
-    expect(r.exitCode, 0, reason: err(r));
+  test('old internal names, comments, history and fixture tags fail', () {
+    for (final MapEntry(key: path, value: line) in {
+      'lib/a.dart': "import 'package:$_oldLower/x.dart';",
+      'lib/channel.dart': "const channel = '$_oldLower/documents';",
+      'lib/logo.dart': 'class ${_oldName}Logo {}',
+      'lib/main.dart': '// run$_oldName',
+      'linux/flutter/generated_plugins.cmake': 'rust_lib_$_oldLower',
+      'rust/crates/x/src/lib.rs': 'const T: &str = "$_oldLower-lyrics";',
+      'test/a_test.dart': "const s = '$_oldName';",
+      'docs/history.md': _oldLower.toUpperCase(),
+      'CHANGELOG.md': _oldOrg,
+      'docs/project-changelog.md': _oldAppId,
+      'test/fixture.mp3': '\x00$_oldName Fixture',
+    }.entries) {
+      final r = check(repo({path: line}));
+      expect(r.exitCode, 1, reason: path);
+      expect(err(r), contains(path));
+    }
   });
 
-  test('the old name in lowercase outside platform files passes', () {
-    final r = check(
-      repo({
-        'lib/a.dart': "import 'package:$_oldLower/x.dart';\n",
-        'rust/crates/x/src/lib.rs': 'const T: &str = "$_oldLower-lyrics";\n',
-      }),
-    );
-    expect(r.exitCode, 0, reason: err(r));
-  });
-
-  test('the old name outside the visible places passes', () {
-    final r = check(
-      repo({
-        'test/a_test.dart': "const s = '$_oldName';\n",
-        'docs/history.md': '$_oldName\n',
-      }),
-    );
-    expect(r.exitCode, 0, reason: err(r));
-  });
-
-  test('history files may keep every old name', () {
-    final r = check(
-      repo({
-        'CHANGELOG.md': '$_oldName $_oldOrg $_oldAppId\n',
-        'docs/project-changelog.md': '$_oldName $_oldOrg\n',
-      }),
-    );
-    expect(r.exitCode, 0, reason: err(r));
+  test('a path alone can contain the old name', () {
+    final path = 'packages/${_oldLower}_ui/lib/logo.dart';
+    final r = check(repo({path: 'class HilodyLogo {}'}));
+    expect(r.exitCode, 1);
+    expect(err(r), contains(path));
   });
 
   test('a git failure is reported, not taken as clean', () {

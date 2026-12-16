@@ -5,21 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/state/favorites_providers.dart';
-import 'package:kanaru/src/library/state/folder_exclusion_providers.dart';
-import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist.dart';
-import 'package:kanaru/src/library/ui/menus/menu_action_runner.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/domain/file_manager.dart';
-import 'package:kanaru/src/platform/state/file_manager_provider.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/folder_exclusion_providers.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/domain/file_manager.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,7 +90,7 @@ Future<_Rig> _pump(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         routerConfig: router,
         localizationsDelegates: [
           AppLocalizations.delegate,

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/candidate_reader.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/candidate_reader.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
 
 SearchRead _search(Object? data) =>
     readLyricsSearchOutput(jsonEncode(data), providerId: 'p1');

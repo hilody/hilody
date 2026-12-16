@@ -1,15 +1,15 @@
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_failure.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_status.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_credit_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_view.dart';
-import 'package:kanaru/src/lyrics/ui/translation/modal/translate_retranslate.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_credit_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_retranslate.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ConstrainedBox, Expanded;
 
 import 'translate_modal_host.dart';

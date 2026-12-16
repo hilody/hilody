@@ -4,20 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/contract/script_call.dart';
-import 'package:kanaru/src/online/state/browse/browse_key.dart';
-import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
-import 'package:kanaru/src/online/state/browse/source_page_state.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/contract/script_call.dart';
+import 'package:hilody/src/online/state/browse/browse_key.dart';
+import 'package:hilody/src/online/state/browse/source_page_controller.dart';
+import 'package:hilody/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart'
     show PagingIdle, PagingState;
-import 'package:kanaru/src/online/ui/source/tab_page.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/ui/source/tab_page.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../results_test_support.dart';
@@ -126,8 +126,8 @@ Future<FakePage> pumpTab(
     ),
   );
   final theme = seed == null
-      ? buildKanaruTheme(brightness: brightness)
-      : buildKanaruTheme(brightness: brightness, seed: seed);
+      ? buildHilodyTheme(brightness: brightness)
+      : buildHilodyTheme(brightness: brightness, seed: seed);
   const locale = Locale('vi');
   final delegates = [
     AppLocalizations.delegate,

@@ -1,8 +1,8 @@
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/spring_to_rest.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/ui/spring_to_rest.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// The animation as it was before the design system snapped to the end: it
 /// stops within 1e-3 of the target and keeps that value.

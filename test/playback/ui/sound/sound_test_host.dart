@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_density.dart';
-import 'package:kanaru/src/playback/domain/silence_resume_limits.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/playback/state/silence_pause.dart';
-import 'package:kanaru/src/platform/domain/system_audio.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/ui/sound/sound_density.dart';
+import 'package:hilody/src/playback/domain/silence_resume_limits.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/playback/state/silence_pause.dart';
+import 'package:hilody/src/platform/domain/system_audio.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_system_audio.dart';
-import '../../../support/kanaru_ui_finders.dart';
+import '../../../support/hilody_ui_finders.dart';
 import '../../support/ui_host.dart';
 
 /// UiHost supplies the controller directly, bypassing the production
@@ -117,7 +117,7 @@ Future<void> pumpPlain(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildKanaruTheme(brightness: Brightness.light),
+      theme: buildHilodyTheme(brightness: Brightness.light),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, app) => MediaQuery(

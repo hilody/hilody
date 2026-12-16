@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/permissions/android_media_permissions.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/data/permissions/android_media_permissions.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 void main() {

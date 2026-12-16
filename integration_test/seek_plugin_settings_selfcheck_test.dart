@@ -9,39 +9,39 @@ import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/platform/state/document_picker_provider.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/domain/plugin_style_origin.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
-import 'package:kanaru/src/playback/domain/seek_style_resolver.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/held_package.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/plugins/common/seekbar_preview_block.dart';
-import 'package:kanaru/src/screens/plugins/install/package_flow.dart';
-import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
-import 'package:kanaru/src/screens/plugins/store/store_page.dart';
-import 'package:kanaru/src/screens/plugins/store/store_row.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_all_plugins_sheet.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_sheet.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_style_labels.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/plugin_style_origin.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/plugins/common/seekbar_preview_block.dart';
+import 'package:hilody/src/screens/plugins/install/package_flow.dart';
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
+import 'package:hilody/src/screens/plugins/store/store_page.dart';
+import 'package:hilody/src/screens/plugins/store/store_row.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_all_plugins_sheet.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_plugin_sheet.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_labels.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
     show AlertDialog, MaterialLocalizations, Scaffold;
 import 'package:path_provider/path_provider.dart'
@@ -142,7 +142,7 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
     final picker = _QueuePicker();
-    final app = await startKanaru(
+    final app = await startHilody(
       tester,
       overrides: [documentPickerProvider.overrideWithValue(picker)],
     );
@@ -220,7 +220,7 @@ void main() {
         } else {
           dir = Directory(
             shotRoot == null || shotRoot.isEmpty
-                ? '/tmp/kanaru-it-shots'
+                ? '/tmp/hilody-it-shots'
                 : shotRoot,
           )..createSync(recursive: true);
         }

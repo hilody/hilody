@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/track_duplicates.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/track_duplicates.dart';
 
 import 'bench_config.dart';
 import 'bench_control.dart';

@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/browse/detail_providers.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/menus/menu_loaders.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/browse/detail_providers.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';

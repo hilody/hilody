@@ -1,13 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/seek_paint.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/playback/ui/mini_seek_band.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/seek_paint.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/ui/mini_seek_band.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/async_settle.dart';

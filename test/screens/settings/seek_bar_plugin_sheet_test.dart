@@ -2,12 +2,12 @@ import 'dart:ui' show Size;
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../playback/support/seek_style_fixtures.dart';
 import '../../support/icon_button_finders.dart';

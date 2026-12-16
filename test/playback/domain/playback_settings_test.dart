@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/platform/domain/setting.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/domain/fade_lengths.dart';
-import 'package:kanaru/src/playback/domain/playback_settings.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/domain/replay_gain.dart';
-import 'package:kanaru/src/playback/domain/silence_resume_limits.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/platform/domain/setting.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/fade_lengths.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/domain/replay_gain.dart';
+import 'package:hilody/src/playback/domain/silence_resume_limits.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
 
 import '../../support/memory_settings_store.dart';
 

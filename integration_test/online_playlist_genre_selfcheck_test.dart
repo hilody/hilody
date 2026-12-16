@@ -36,7 +36,7 @@ import 'support/online_playlist_genre_walk.dart';
 /// - `ONLY=walk,seeall,genres,states,text`: run only those groups.
 /// - `LIVE=1`: also run the live check. Linux only. Needs the plugins clone
 ///   served at `http://localhost:8765/plugins.json`
-///   (`python3 -m http.server 8765` in `kanaru-plugins/`) and network.
+///   (`python3 -m http.server 8765` in `hilody-plugins/`) and network.
 ///
 /// Run: `it-prepare.sh <ref> linux online_playlist_genre_selfcheck_test.dart`
 /// then `it-run.sh --timeout 900 <dir>` (see `parallel-worktrees.md`).

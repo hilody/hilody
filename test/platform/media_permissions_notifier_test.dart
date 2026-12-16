@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
-import 'package:kanaru/src/platform/state/media_permissions_provider.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/state/media_permissions_provider.dart';
 
 const _granted = MediaPermissionStatus.granted;
 const _denied = MediaPermissionStatus.denied;

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/tag_pass_types.dart';
-import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
+import 'package:hilody/src/library/data/scan/tag_pass_types.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
 ListedFile _f({int mtime = 10, int size = 100}) =>
     ListedFile(locator: 'a.mp3', sizeBytes: size, mtimeMs: mtime);

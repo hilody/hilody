@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'online_rows_finders.dart';
 import 'online_rows_home.dart';

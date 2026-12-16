@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/text/text_sanitizer.dart';
+import 'package:hilody/src/ai/domain/text/text_sanitizer.dart';
 
 void main() {
   test('removes controls, bidi and zero-width characters', () {

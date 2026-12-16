@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/screens/plugins/install/package_controller.dart';
-import 'package:kanaru/src/screens/plugins/install/package_exit.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/screens/plugins/install/package_controller.dart';
+import 'package:hilody/src/screens/plugins/install/package_exit.dart';
 
 import '../support/install_fixtures.dart';
 

@@ -1,10 +1,10 @@
-import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_stage.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
-import 'package:kanaru/src/playback/ui/transport_buttons.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show SelectionRow;
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/ui/transport_buttons.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody_ui/hilody_ui.dart' show SelectionRow;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shell/support/player_panel_harness.dart';

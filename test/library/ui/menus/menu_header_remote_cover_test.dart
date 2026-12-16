@@ -3,18 +3,18 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/menus/menu_header.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:path/path.dart' as p;
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
 
 import '../../../support/fake_remote_covers.dart';
 import '../../../support/test_app_paths.dart';
 
-import 'package:kanaru/src/media/domain/track_art.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
 
 void main() {
   testWidgets('a header without remoteCover never asks the remote covers', (

@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../platform/domain/storage_volumes.dart';
 import '../../domain/music_folder.dart';

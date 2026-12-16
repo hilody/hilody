@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
-import 'package:kanaru/src/online/ui/genre/online_genres_button.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/source_scripts.dart';
+import 'package:hilody/src/online/ui/genre/online_genres_button.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../state/browse/browse_test_support.dart'
     show homePage, homeTabs, flatPage;

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
-import 'package:kanaru/src/library/state/scan/read_rules_settings.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 
 void main() {
   test('the default fingerprint is a fixed literal', () {

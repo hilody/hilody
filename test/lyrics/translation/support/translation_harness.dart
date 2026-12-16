@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_engine_providers.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_engine_providers.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../../plugins/data/store_test_support.dart';
 import '../../../plugins/domain/plugin_test_support.dart';

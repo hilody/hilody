@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:kanaru/src/platform/domain/app_paths.dart';
+import 'package:hilody/src/platform/domain/app_paths.dart';
 
 /// [AppPaths] for tests, in one of two shapes:
 /// - [TestAppPaths.under]: `root/data`, `root/cache`, `root/config`;

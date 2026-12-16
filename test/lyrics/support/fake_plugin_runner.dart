@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:kanaru/src/plugins/data/run/plugin_runner.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 /// What a scripted source answers to one run.
 typedef FakeScript = FutureOr<RunOutcome> Function(

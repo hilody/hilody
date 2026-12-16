@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 
 TrackInfo _t(int id, {TrackAvailability status = TrackAvailability.present}) =>
     TrackInfo(

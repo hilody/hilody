@@ -1,8 +1,8 @@
 // dart format width=80
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
-import 'package:kanaru/src/database/tables/extension_tables.drift.dart' as i1;
-import 'package:kanaru/src/database/tables/extension_tables.dart' as i2;
+import 'package:hilody/src/database/tables/extension_tables.drift.dart' as i1;
+import 'package:hilody/src/database/tables/extension_tables.dart' as i2;
 
 typedef $$ExtensionSchemaTableCreateCompanionBuilder =
     i1.ExtensionSchemaCompanion Function({

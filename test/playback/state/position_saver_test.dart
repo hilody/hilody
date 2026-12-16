@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/playback/state/position_saver.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/playback/state/position_saver.dart';
 
 import '../../support/memory_settings_store.dart';
 

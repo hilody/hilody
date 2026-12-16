@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/lrc_file_read.dart';
-import 'package:kanaru/src/lyrics/data/local_lyrics_reader.dart';
-import 'package:kanaru/src/lyrics/data/native_local_lyrics_reader.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/rust/api/error.dart';
-import 'package:kanaru/src/rust/api/lyrics.dart';
+import 'package:hilody/src/lyrics/data/lrc_file_read.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_reader.dart';
+import 'package:hilody/src/lyrics/data/native_local_lyrics_reader.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/rust/api/error.dart';
+import 'package:hilody/src/rust/api/lyrics.dart';
 
 NativeError _error(NativeErrorKind kind, {bool transient = false}) =>
     NativeError(kind: kind, detail: 'secret/path', transient: transient);

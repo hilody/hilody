@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../online/ui/cloud/accounts/account_form_page.dart';
 import '../../online/ui/cloud/cloud_folder_picker_page.dart';

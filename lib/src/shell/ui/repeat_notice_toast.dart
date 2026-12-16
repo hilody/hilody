@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The toast of the repeat button ("Lặp: cả hàng đợi", with Undo when a count

@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/lyrics/domain/translation/translation_status.dart';
-import 'package:kanaru/src/lyrics/state/translation/track_translation_notifier.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_credit_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_providers.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_view.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
+import 'package:hilody/src/lyrics/state/translation/track_translation_notifier.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_credit_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_providers.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 /// The translation every track shows in a test, set by the test.
 class ViewBox extends Notifier<TranslationView> {

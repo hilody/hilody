@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/ui/library_settings_links.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/settings_scaffold.dart';
-import 'package:kanaru/src/shell/state/nav_history.dart';
-import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/library_settings_links.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
+import 'package:hilody/src/shell/state/nav_history.dart';
+import 'package:hilody/src/shell/ui/desktop_top_bar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -63,7 +63,7 @@ Future<ProviderContainer> _pump(
   WidgetTester tester, {
   double width = 400,
   double height = 500,
-}) => pumpKanaruApp(tester, width: width, height: height);
+}) => pumpHilodyApp(tester, width: width, height: height);
 
 void main() {
   const folders = librarySettingsFoldersLocation;

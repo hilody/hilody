@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
-import 'package:kanaru/src/library/domain/scan/split_rules_file.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/platform/state/document_picker_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/scan/split_rules_file.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_document_picker.dart';

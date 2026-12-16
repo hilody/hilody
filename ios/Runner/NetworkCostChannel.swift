@@ -2,7 +2,7 @@ import Flutter
 import Network
 
 /// Tells Dart whether the network costs the user (event channel
-/// `kanaru/network_cost`; every message is `unmetered`, `metered`, `offline`
+/// `hilody/network_cost`; every message is `unmetered`, `metered`, `offline`
 /// or `unknown`).
 ///
 /// Same contract as `NetworkCostChannel.kt`: the level is sent as soon as Dart
@@ -10,7 +10,7 @@ import Network
 /// listens. An expensive (cellular, hotspot) or constrained (Low Data Mode)
 /// path is `metered`; an unsatisfied path is `offline`.
 enum NetworkCostChannel {
-  private static let channelName = "kanaru/network_cost"
+  private static let channelName = "hilody/network_cost"
   private static let handler = Handler()
 
   static func register(messenger: FlutterBinaryMessenger) {

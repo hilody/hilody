@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'online_ui_support.dart';

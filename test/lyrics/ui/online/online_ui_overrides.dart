@@ -1,17 +1,17 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_rows.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
+import 'package:hilody/src/lyrics/domain/online/online_text.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart';
 
 import '../../../screens/plugins/support/plugin_fixtures.dart' show liveRow;
 

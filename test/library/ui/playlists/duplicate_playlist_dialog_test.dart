@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/custom_covers_store.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/ui/playlists/dialogs/duplicate_playlist_dialog.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/custom_covers_store.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/playlists/dialogs/duplicate_playlist_dialog.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/playlist_ui_harness.dart';

@@ -1,11 +1,11 @@
 // dart format width=80
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
-import 'package:kanaru/src/database/tables/remote_library_folder_tables.drift.dart'
+import 'package:hilody/src/database/tables/remote_library_folder_tables.drift.dart'
     as i1;
-import 'package:kanaru/src/database/tables/remote_library_folder_tables.dart'
+import 'package:hilody/src/database/tables/remote_library_folder_tables.dart'
     as i2;
-import 'package:kanaru/src/database/tables/library_source_tables.drift.dart'
+import 'package:hilody/src/database/tables/library_source_tables.drift.dart'
     as i3;
 import 'package:drift/internal/modular.dart' as i4;
 

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
 
 /// A clock the test advances by hand: timers fire in order, nothing waits.
 class ManualOpenClock implements OpenClock {

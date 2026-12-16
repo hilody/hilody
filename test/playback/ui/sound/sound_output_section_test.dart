@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/system_audio.dart';
-import 'package:kanaru/src/platform/state/system_audio_provider.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_output_section.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/domain/system_audio.dart';
+import 'package:hilody/src/platform/state/system_audio_provider.dart';
+import 'package:hilody/src/playback/ui/sound/sound_output_section.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';

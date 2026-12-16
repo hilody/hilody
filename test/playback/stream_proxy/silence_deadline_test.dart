@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/body_pace.dart';
-import 'package:kanaru/src/online/data/proxy/playthroughs.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/silence_deadline.dart';
+import 'package:hilody/src/playback/data/stream_proxy/body_pace.dart';
+import 'package:hilody/src/online/data/proxy/playthroughs.dart';
+import 'package:hilody/src/playback/data/stream_proxy/silence_deadline.dart';
 
 import '../../online/proxy/support/proxy_world.dart';
 

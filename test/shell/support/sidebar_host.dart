@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/extension/state/registry_entries.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/sleep_estimates.dart';
-import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
-import 'package:kanaru/src/shell/ui/desktop_sidebar.dart';
-import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/sleep_estimates.dart';
+import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
+import 'package:hilody/src/shell/ui/desktop_sidebar.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart'
@@ -92,7 +92,7 @@ Future<SidebarRig> pumpSidebar(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         locale: locale,
         localizationsDelegates: [
           AppLocalizations.delegate,

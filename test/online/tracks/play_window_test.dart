@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/tracks/play_window.dart';
+import 'package:hilody/src/online/domain/tracks/play_window.dart';
 
 void main() {
   List<int> list(int n) => List.generate(n, (i) => i);

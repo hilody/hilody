@@ -2,20 +2,20 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/custom_covers_store.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/domain/covers/cover_preview.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/covers/cover_dialog_options.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/ui/playlist_common/playlist_cover.dart';
-import 'package:kanaru/src/library/ui/playlists/dialogs/edit_playlist_dialog.dart';
-import 'package:kanaru/src/platform/domain/image_file_picker.dart';
-import 'package:kanaru/src/platform/state/image_file_picker_provider.dart';
-import 'package:kanaru/src/library/ui/covers/cover_preview_frame.dart';
-import 'package:kanaru/src/library/ui/playlists/dialogs/edit_playlist_cover.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/database/custom_covers_store.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/covers/cover_preview.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/covers/cover_dialog_options.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/ui/playlist_common/playlist_cover.dart';
+import 'package:hilody/src/library/ui/playlists/dialogs/edit_playlist_dialog.dart';
+import 'package:hilody/src/platform/domain/image_file_picker.dart';
+import 'package:hilody/src/platform/state/image_file_picker_provider.dart';
+import 'package:hilody/src/library/ui/covers/cover_preview_frame.dart';
+import 'package:hilody/src/library/ui/playlists/dialogs/edit_playlist_cover.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
@@ -437,7 +437,7 @@ void main() {
     late FakePicker picker;
 
     setUp(() {
-      dir = Directory.systemTemp.createTempSync('kanaru_edit_cover_');
+      dir = Directory.systemTemp.createTempSync('hilody_edit_cover_');
       covers = FakeCoverController(dir);
       picker = FakePicker();
     });

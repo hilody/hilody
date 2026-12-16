@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A value with icon buttons (the file path, the web link of an online song):

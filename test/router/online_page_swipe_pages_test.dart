@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/shell/ui/desktop_top_bar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../library/ui/info/song_info_harness.dart' show link;
 import '../library/ui/support/ui_harness.dart' show unmountApp;

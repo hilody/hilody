@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KCappedList;
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/card_results.dart';
-import 'package:kanaru/src/ai/domain/loop/driver_results.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KCappedList;
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
+import 'package:hilody/src/ai/domain/loop/driver_results.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 
-import '../../../support/kanaru_ui_finders.dart';
+import '../../../support/hilody_ui_finders.dart';
 import 'card_harness.dart';
 
 final _call = writeCall('create_playlist', {

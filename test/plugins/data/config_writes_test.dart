@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/install/config_writes.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
+import 'package:hilody/src/plugins/data/install/config_writes.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
 
 import 'install_test_support.dart';
 

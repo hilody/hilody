@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
-import 'package:kanaru/src/playback/state/cover_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru/src/screens/first_run/ui/first_run_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/playback/state/cover_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody/src/screens/first_run/ui/first_run_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_scan_commands.dart';
@@ -22,7 +22,7 @@ SetupNextButton _button(WidgetTester tester) =>
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   double width = 1280,
-}) => pumpKanaruApp(
+}) => pumpHilodyApp(
   tester,
   width: width,
   scanner: FakeScanCommands(),

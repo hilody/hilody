@@ -1,21 +1,21 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/data/tool_env_impl.dart';
-import 'package:kanaru/src/ai/data/tool_env_write.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool_registry.dart';
-import 'package:kanaru/src/ai/domain/tools/read_tools.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/history/history_repository.dart';
-import 'package:kanaru/src/library/data/library_overview_query.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_repository.dart';
-import 'package:kanaru/src/library/data/search/track_lookup_query.dart';
-import 'package:kanaru/src/library/data/search/track_search_query.dart';
-import 'package:kanaru/src/library/domain/overview/library_overview.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/data/track_info_rows.dart';
+import 'package:hilody/src/ai/data/tool_env_impl.dart';
+import 'package:hilody/src/ai/data/tool_env_write.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
+import 'package:hilody/src/ai/domain/tools/read_tools.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/history/history_repository.dart';
+import 'package:hilody/src/library/data/library_overview_query.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/library/data/search/track_lookup_query.dart';
+import 'package:hilody/src/library/data/search/track_search_query.dart';
+import 'package:hilody/src/library/domain/overview/library_overview.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
 
 import '../../database/support/test_db.dart';
 import '../../library/search/search_test_support.dart';

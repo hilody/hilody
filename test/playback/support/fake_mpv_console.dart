@@ -1,4 +1,4 @@
-import 'package:kanaru/src/playback/data/mpv_options.dart';
+import 'package:hilody/src/playback/data/mpv_options.dart';
 
 /// An [MpvConsole] with media_kit's real contract: `set` never throws (a name
 /// that is not accepted is silently ignored), `get` returns `""` for an

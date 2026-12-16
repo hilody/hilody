@@ -3,7 +3,7 @@ import 'package:logging/logging.dart';
 
 import '../app_database.dart';
 
-/// Overridden by `runKanaru` with the opened database (tests: in-memory).
+/// Overridden by `runHilody` with the opened database (tests: in-memory).
 final appDatabaseProvider = Provider<AppDatabase>(
   (ref) => throw UnimplementedError('appDatabaseProvider must be overridden'),
 );

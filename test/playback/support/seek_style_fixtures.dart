@@ -5,17 +5,17 @@ import 'dart:ui' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/package/manifest_parser.dart';
-import 'package:kanaru/src/platform/domain/setting.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
-import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
-import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/package/manifest_parser.dart';
+import 'package:hilody/src/platform/domain/setting.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 
 import 'fake_skin_codec.dart';
 

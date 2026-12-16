@@ -2,10 +2,10 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/play_intent.dart';
-import 'package:kanaru/src/playback/ui/play_pause_button.dart';
-import 'package:kanaru/src/shell/ui/player_bar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/ui/play_pause_button.dart';
+import 'package:hilody/src/shell/ui/player_bar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/ui_host.dart';

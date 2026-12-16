@@ -25,7 +25,7 @@ import 'support/online_source_page_walk.dart';
 ///   Without it every PNG is printed as `KSHOT` lines.
 /// - `LIVE=1`: also run the live check. Linux only. Needs the plugins clone
 ///   served at `http://localhost:8765/plugins.json`
-///   (`python3 -m http.server 8765` in `kanaru-plugins/`) and network.
+///   (`python3 -m http.server 8765` in `hilody-plugins/`) and network.
 ///
 /// Run: `it-prepare.sh <ref> linux online_source_page_selfcheck_test.dart`
 /// then `it-run.sh --timeout 900 <dir>` (see `parallel-worktrees.md`).

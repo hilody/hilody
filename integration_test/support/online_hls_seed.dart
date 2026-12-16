@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../test/online/proxy/support/world_rows.dart';
 import '../../test/online/tracks/tracks_test_support.dart';

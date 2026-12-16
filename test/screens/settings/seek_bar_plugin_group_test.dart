@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncError, AsyncValue;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import 'dart:ui' show Size;
 

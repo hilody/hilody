@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/ui/folders/folder_locations.dart';
-import 'package:kanaru/src/library/ui/folders/folder_tile.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/ui/folders/folder_locations.dart';
+import 'package:hilody/src/library/ui/folders/folder_tile.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import '../browse/support/library_fixture.dart';

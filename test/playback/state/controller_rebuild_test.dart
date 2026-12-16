@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/domain/play_intent.dart';
-import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
-import 'package:kanaru/src/playback/state/media_session_bridge.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/state/audio_engine_provider.dart';
+import 'package:hilody/src/playback/state/media_session_bridge.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/memory_settings_store.dart';

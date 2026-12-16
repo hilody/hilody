@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
+import 'package:hilody/hilody.dart';
 
 import 'support/test_db.dart';
 
@@ -57,7 +57,7 @@ void main() {
     late File file;
 
     setUp(() {
-      dir = Directory.systemTemp.createTempSync('kanaru_db_');
+      dir = Directory.systemTemp.createTempSync('hilody_db_');
       file = File('${dir.path}/hilody.db');
     });
     tearDown(() => dir.deleteSync(recursive: true));

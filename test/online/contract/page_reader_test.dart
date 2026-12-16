@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/page_reader.dart';
-import 'package:kanaru/src/online/domain/contract/online_output_exception.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/data/contract/page_reader.dart';
+import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 
 Map<String, Object?> c(Object id, [String title = 'T']) => {
   'id': '$id',

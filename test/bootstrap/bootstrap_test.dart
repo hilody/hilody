@@ -3,15 +3,15 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/kanaru_bootstrap.dart';
-import 'package:kanaru/src/platform/domain/settings_store.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/hilody_bootstrap.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
 
 import '../support/test_app_paths.dart';
 
 /// Paths that do not exist: bootstrap must not touch the disk here.
 TestAppPaths _paths() =>
-    TestAppPaths.under(Directory('/kanaru-test'), create: false);
+    TestAppPaths.under(Directory('/hilody-test'), create: false);
 
 class _Store implements SettingsStore {
   @override
@@ -27,7 +27,7 @@ class _Store implements SettingsStore {
 Future<SettingsStore> _settings(AppPaths _) async => _Store();
 Future<String> _deviceId(AppPaths _) async => 'ID';
 
-class _Ext implements KanaruExtension {
+class _Ext implements HilodyExtension {
   _Ext(this.log, {this.hook, this.secondHook});
   final List<String> log;
   final StartupHook? hook;

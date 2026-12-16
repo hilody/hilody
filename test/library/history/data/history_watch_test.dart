@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/history/history_repository.dart';
-import 'package:kanaru/src/library/data/history/history_watch.dart';
-import 'package:kanaru/src/library/domain/history/history_change.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/history/history_repository.dart';
+import 'package:hilody/src/library/data/history/history_watch.dart';
+import 'package:hilody/src/library/domain/history/history_change.dart';
 
 import '../../../database/support/test_db.dart';
 import 'history_fixture.dart';

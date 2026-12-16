@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:kanaru/src/database/database.dart' show configureConnection;
+import 'package:hilody/src/database/database.dart' show configureConnection;
 import 'package:sqlite3/sqlite3.dart' as raw;
 
 import 'paired_format.dart';

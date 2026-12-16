@@ -25,7 +25,7 @@ Future<List<String?>> detectTitleLanguages({required List<String> titles}) =>
 Future<List<TagReadDto>> readTagsBatch({required List<String> paths}) =>
     RustLib.instance.api.crateApiTagsReadTagsBatch(paths: paths);
 
-/// What one file says about itself. Mirrors `kanaru_media::tags::TrackTags`.
+/// What one file says about itself. Mirrors `hilody_media::tags::TrackTags`.
 class TagFieldsDto {
   final String? title;
   final List<String> artists;

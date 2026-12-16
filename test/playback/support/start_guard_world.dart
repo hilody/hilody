@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/library/state/saved_queues/saved_queue_providers.dart';
-import 'package:kanaru/src/library/ui/browse/play_actions.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/player_controller.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart'
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/library/state/saved_queues/saved_queue_providers.dart';
+import 'package:hilody/src/library/ui/browse/play_actions.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/player_controller.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart'
     show PluginSource;
 
 import '../../database/support/test_db.dart';

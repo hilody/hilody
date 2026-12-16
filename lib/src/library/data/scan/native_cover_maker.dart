@@ -4,7 +4,7 @@ import '../../domain/scan/cover_read.dart';
 import 'native_error_mapping.dart';
 
 /// Start of the detail Rust gives to a failure writing under the cache
-/// folder (`kanaru_bridge/src/api/covers.rs` `cache_error`).
+/// folder (`hilody_bridge/src/api/covers.rs` `cache_error`).
 const String coverCacheErrorPrefix = 'cover cache';
 
 /// Makes covers and reads their colours. The Rust calls run on its

@@ -1,19 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
-import 'package:kanaru/src/shell/state/nav_history.dart';
-import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
-import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
+import 'package:hilody/src/shell/state/nav_history.dart';
+import 'package:hilody/src/shell/ui/desktop_top_bar.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 
 /// A list tab with detail pages that are opened with `push`.
-class _Pushed implements KanaruExtension {
+class _Pushed implements HilodyExtension {
   const _Pushed();
   @override
   String get id => 'pushed-pages';
@@ -101,7 +101,7 @@ Future<void> _pop(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpDesktop(WidgetTester tester) => pumpKanaruApp(
+Future<void> _pumpDesktop(WidgetTester tester) => pumpHilodyApp(
   tester,
   extensions: [const NavFixture(), const _Pushed()],
   width: 1280,
@@ -381,7 +381,7 @@ void main() {
   });
 
   group('mobile sidebar re-select', () {
-    Future<ProviderContainer> pump(WidgetTester tester) => pumpKanaruApp(
+    Future<ProviderContainer> pump(WidgetTester tester) => pumpHilodyApp(
       tester,
       extensions: [const NavFixture(), const _Pushed()],
       width: 400,

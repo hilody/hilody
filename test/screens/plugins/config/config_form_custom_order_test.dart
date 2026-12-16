@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/state/config_form_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/state/config_form_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/config_harness.dart';

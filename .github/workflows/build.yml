@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      RS_TARGET_DIR: build/rust_lib_kanaru/build
+      RS_TARGET_DIR: build/rust_lib_hilody/build
       PLATFORM: ${{ github.ref_name == 'ci-build/android-all' && 'android-all' || 'android' }}
       # The debug certificate of the installed test builds: another one cannot update them.
       EXPECTED_CERT_SHA256: 7c9eb77e46e48d07de46710518e213af239f18eb5ecd2223fa19996acf552fc3
@@ -186,7 +186,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      RS_TARGET_DIR: build/linux/x64/release/plugins/rust_lib_kanaru/cargokit_build
+      RS_TARGET_DIR: build/linux/x64/release/plugins/rust_lib_hilody/cargokit_build
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

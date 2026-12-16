@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 import 'bench_case.dart';
 import 'bench_config.dart';

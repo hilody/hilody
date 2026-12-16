@@ -4,10 +4,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http_stream.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http_stream.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../../support/async_settle.dart';
 import 'net_test_support.dart';

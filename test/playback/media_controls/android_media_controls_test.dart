@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/media_controls/noop_media_controls.dart';
-import 'package:kanaru/src/platform/data/media_controls/android_audio_session_port.dart';
-import 'package:kanaru/src/platform/data/media_controls/android_media_controls.dart';
-import 'package:kanaru/src/platform/data/media_controls/android_media_handler.dart';
-import 'package:kanaru/src/platform/data/media_controls/command_buffer.dart';
-import 'package:kanaru/src/platform/domain/media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/noop_media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/android_audio_session_port.dart';
+import 'package:hilody/src/platform/data/media_controls/android_media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/android_media_handler.dart';
+import 'package:hilody/src/platform/data/media_controls/command_buffer.dart';
+import 'package:hilody/src/platform/domain/media_controls.dart';
 
 class FakeSession implements AudioSessionPort {
   bool grant = true;

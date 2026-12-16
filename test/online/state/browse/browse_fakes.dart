@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:kanaru/src/online/data/run/online_browse_client.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/genre_list.dart';
-import 'package:kanaru/src/online/domain/contract/home_answer.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/contract/script_call.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/online/data/run/online_browse_client.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/genre_list.dart';
+import 'package:hilody/src/online/domain/contract/home_answer.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/contract/script_call.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 /// One call the page made; the test answers it by hand.
 class FakeCall<T> {

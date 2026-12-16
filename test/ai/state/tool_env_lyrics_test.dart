@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
-import 'package:kanaru/src/ai/state/tool_env_provider.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/state/tool_env_provider.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../lyrics/support/lyrics_harness.dart';
 

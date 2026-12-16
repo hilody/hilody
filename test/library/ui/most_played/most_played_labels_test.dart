@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/library/domain/history/history_ranges.dart';
-import 'package:kanaru/src/library/ui/most_played/most_played_labels.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/library/domain/history/history_ranges.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_labels.dart';
 
 final _today = DateTime(2026, 11, 20);
 final _en = AppLocalizationsEn();

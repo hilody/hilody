@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/media_sniff.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/data/stream_proxy/media_sniff.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 
 import '../../online/proxy/support/sniff_bytes.dart';
 

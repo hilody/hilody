@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/ui/image_drop_target.dart';
+import 'package:hilody/src/platform/ui/image_drop_target.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

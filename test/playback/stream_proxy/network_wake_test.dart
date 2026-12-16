@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/network_wake.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/playback/data/stream_proxy/network_wake.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
 
 import '../../online/proxy/support/scripted_network_cost.dart';
 

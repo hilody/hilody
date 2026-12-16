@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
+import 'package:hilody/src/library/data/browse/genre_language_queries.dart';
 
 import '../../database/support/test_db.dart';
 

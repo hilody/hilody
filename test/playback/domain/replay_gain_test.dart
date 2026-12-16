@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/playback/domain/replay_gain.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/playback/domain/replay_gain.dart';
 
 void main() {
   ReplayGainOptions opts(

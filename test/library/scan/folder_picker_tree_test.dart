@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/path/posix_path.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/domain/scan/folder_picker_tree.dart';
-import 'package:kanaru/src/library/domain/scan/root_rules.dart';
-import 'package:kanaru/src/library/state/scan/music_folder_editor_lists.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/foundation/path/posix_path.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/domain/scan/folder_picker_tree.dart';
+import 'package:hilody/src/library/domain/scan/root_rules.dart';
+import 'package:hilody/src/library/state/scan/music_folder_editor_lists.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 const _internal = StorageVolume(
   root: '/storage/emulated/0',

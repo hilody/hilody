@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/online/data/proxy/upstream_fetch.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 
 import '../../plugins/net/net_test_support.dart';
 import '../../support/async_settle.dart';

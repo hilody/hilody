@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/widgets.dart' show Navigator, NavigatorState;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show MediaQuery;
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;

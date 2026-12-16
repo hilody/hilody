@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 
 void main() {
   test('round trip keeps both fields and the version', () {

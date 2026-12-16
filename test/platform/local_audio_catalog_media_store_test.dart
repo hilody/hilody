@@ -5,11 +5,11 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/media_store/media_index_targets.dart';
-import 'package:kanaru/src/platform/data/media_store/media_store_audio_catalog.dart';
-import 'package:kanaru/src/platform/data/media_store/media_store_channel_client.dart';
-import 'package:kanaru/src/platform/data/media_store/media_store_like_pattern.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/data/media_store/media_index_targets.dart';
+import 'package:hilody/src/platform/data/media_store/media_store_audio_catalog.dart';
+import 'package:hilody/src/platform/data/media_store/media_store_channel_client.dart';
+import 'package:hilody/src/platform/data/media_store/media_store_like_pattern.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 
 const _music = '/storage/emulated/0/Music';
 

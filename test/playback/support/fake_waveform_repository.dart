@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:kanaru/src/playback/data/waveform_cache.dart';
-import 'package:kanaru/src/playback/data/waveform_repository.dart';
-import 'package:kanaru/src/playback/domain/waveform.dart';
+import 'package:hilody/src/playback/data/waveform_cache.dart';
+import 'package:hilody/src/playback/data/waveform_repository.dart';
+import 'package:hilody/src/playback/domain/waveform.dart';
 
 /// One load the fake repository started.
 class FakeLoad {
@@ -21,7 +21,7 @@ class FakeLoad {
 class FakeWaveformRepository extends WaveformRepository {
   FakeWaveformRepository()
     : super(
-        cache: WaveformCache(Directory('/nonexistent/kanaru-waveform-test')),
+        cache: WaveformCache(Directory('/nonexistent/hilody-waveform-test')),
         start: (_) => throw StateError('the fake never decodes'),
       );
 

@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru/src/screens/first_run/ui/setup_handoff_guard.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody/src/screens/first_run/ui/setup_handoff_guard.dart';
 
 class _Gate extends Notifier<bool> {
   @override

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/browse/play_actions.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/library/ui/browse/play_actions.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 
 import 'online_hls_harness.dart';
 import 'online_hls_live_steps.dart';

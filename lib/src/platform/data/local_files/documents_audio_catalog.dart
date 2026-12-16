@@ -18,7 +18,7 @@ class DocumentsAudioCatalog extends FileTreeAudioCatalog {
   @override
   Future<String?> suggestedMusicFolder() => documentsPath();
 
-  static const _channel = MethodChannel('kanaru/documents');
+  static const _channel = MethodChannel('hilody/documents');
   final _bookmarks = <String, Uint8List>{};
 
   @override

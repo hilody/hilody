@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'online_search_shots.dart';

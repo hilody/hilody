@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/plugins/install/link_install_dialog.dart';
+import 'package:hilody/src/screens/plugins/install/link_install_dialog.dart';
 
 import '../support/install_fixtures.dart';
 
@@ -86,7 +86,7 @@ void main() {
         tester,
       ) async {
         final ops = await _open(tester, wide: wide);
-        const url = 'https://raw.example.com/kanaru/plugins.json';
+        const url = 'https://raw.example.com/hilody/plugins.json';
         await tester.enterText(find.byType(EditableText), url);
         await tester.pump();
         expect(

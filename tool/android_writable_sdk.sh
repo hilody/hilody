@@ -10,17 +10,17 @@
 # a temporary, gitignored pubspec_overrides.yaml.
 #
 #   source tool/android_writable_sdk.sh
-#   kanaru_sdk_setup      # from the repo root; no-op when the SDK is writable
+#   hilody_sdk_setup      # from the repo root; no-op when the SDK is writable
 #   ...flutter build / flutter test...
-#   kanaru_sdk_restore    # removes the override, `pub get`, keeps pubspec.lock as it was
+#   hilody_sdk_restore    # removes the override, `pub get`, keeps pubspec.lock as it was
 #
-# Callers must trap kanaru_sdk_restore on EXIT / INT / TERM. It is safe to call
+# Callers must trap hilody_sdk_restore on EXIT / INT / TERM. It is safe to call
 # more than once and when setup did nothing. Needs `flutter` on PATH.
 
 HILODY_SDK_OVERRIDE_MADE=0
 HILODY_SDK_LOCK_BACKUP=""
 
-kanaru_sdk_setup() {
+hilody_sdk_setup() {
   [ -f pubspec.yaml ] || { echo "android_writable_sdk: run from the repo root" >&2; return 1; }
   local sdk_pkg
   sdk_pkg=$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")/packages/integration_test
@@ -36,7 +36,7 @@ kanaru_sdk_setup() {
   # One copy per checkout, so two checkouts never clobber each other.
   local key base copy
   key=$(pwd -P | cksum | cut -d' ' -f1)
-  base=${TMPDIR:-/tmp}/kanaru-sdk-$(id -u)/$key
+  base=${TMPDIR:-/tmp}/hilody-sdk-$(id -u)/$key
   copy=$base/integration_test
   command rm -rf "$base"
   mkdir -p "$base"
@@ -51,7 +51,7 @@ kanaru_sdk_setup() {
   flutter pub get >/dev/null
 }
 
-kanaru_sdk_restore() {
+hilody_sdk_restore() {
   [ "$HILODY_SDK_OVERRIDE_MADE" = 1 ] || return 0
   HILODY_SDK_OVERRIDE_MADE=0
   command rm -f pubspec_overrides.yaml

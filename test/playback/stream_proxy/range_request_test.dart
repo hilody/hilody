@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/range_request.dart';
+import 'package:hilody/src/playback/data/stream_proxy/range_request.dart';
 
 void main() {
   group('parse', () {

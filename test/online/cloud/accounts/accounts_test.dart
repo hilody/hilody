@@ -3,20 +3,20 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/remote_library_folders.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
-import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart';
-import 'package:kanaru/src/online/ui/cloud/accounts/account_form_states.dart';
-import 'package:kanaru/src/online/ui/cloud/cloud_routes.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/storage/data/net/host_limiter.dart';
-import 'package:kanaru/src/storage/domain/cloud/cloud_folder.dart';
-import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
-import 'package:kanaru/src/storage/domain/cloud/connection_result.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/online/ui/cloud/accounts/account_form_states.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/storage/data/net/host_limiter.dart';
+import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
+import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
+import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart' show addTrack;
@@ -136,7 +136,7 @@ void main() {
         container: container,
         child: MaterialApp.router(
           routerConfig: router,
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('vi'),
           localizationsDelegates: const [
             AppLocalizations.delegate,

@@ -3,17 +3,17 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/data/font_downloader.dart';
-import 'package:kanaru/src/fonts/data/font_registrar.dart';
-import 'package:kanaru/src/fonts/data/font_storage.dart';
-import 'package:kanaru/src/fonts/data/zip_font_extractor.dart';
-import 'package:kanaru/src/fonts/domain/font_catalog.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/data/net/fetcher.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
-import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
+import 'package:hilody/src/fonts/data/font_downloader.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
+import 'package:hilody/src/fonts/data/font_storage.dart';
+import 'package:hilody/src/fonts/data/zip_font_extractor.dart';
+import 'package:hilody/src/fonts/domain/font_catalog.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/data/net/fetcher.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 import '../plugins/fixtures/zip_builders.dart';
 import '../support/test_app_paths.dart';

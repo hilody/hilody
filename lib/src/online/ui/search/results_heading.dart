@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -20,7 +20,7 @@ Widget resultsHeadingSliver(BuildContext context, String query) {
     sliver: SliverToBoxAdapter(
       // Mockup `.kdt.olrh`: 24/32 w700, the M3 headlineSmall role.
       // KGridHeading reads titleLarge, so it gets that role swapped here
-      // instead of a new style in kanaru_ui.
+      // instead of a new style in hilody_ui.
       child: Theme(
         data: _headingTheme(Theme.of(context)),
         child: KGridHeading(

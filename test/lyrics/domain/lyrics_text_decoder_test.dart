@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_text_decoder.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_text_decoder.dart';
 
 Uint8List _bytes(List<int> values) => Uint8List.fromList(values);
 

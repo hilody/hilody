@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../../playback/support/manual_open_clock.dart';
 import '../../../support/async_settle.dart';

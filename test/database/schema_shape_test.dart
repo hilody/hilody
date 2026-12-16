@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
+import 'package:hilody/src/database/app_database.dart';
 
 import 'support/test_db.dart';
 

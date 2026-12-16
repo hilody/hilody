@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../support/manual_open_clock.dart';
 

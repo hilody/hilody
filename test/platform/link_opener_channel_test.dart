@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/link_opener_channel.dart';
+import 'package:hilody/src/platform/data/link_opener_channel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final link = Uri.parse('https://audius.co/ed-sheeran/shape-of-you');
-  const channel = MethodChannel('kanaru/links');
+  const channel = MethodChannel('hilody/links');
   late List<MethodCall> calls;
   late ChannelLinkOpener opener;
 

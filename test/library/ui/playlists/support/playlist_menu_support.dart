@@ -1,7 +1,7 @@
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/platform/domain/file_manager.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/platform/domain/file_manager.dart';
 
 final enL10n = AppLocalizationsEn();
 

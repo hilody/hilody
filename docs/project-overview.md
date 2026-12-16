@@ -31,7 +31,7 @@ and cargokit, `media_kit` for playback (planned use).
 
 ## Current state
 
-Wave-1 foundation: pub workspace, design system (`packages/kanaru_ui`),
+Wave-1 foundation: pub workspace, design system (`packages/hilody_ui`),
 architecture gate, module DAG, two shells, extension registry, the settings
 store and device id, the schema v1 tables and helpers, and the shared contracts
 the playback and library lanes code against. Playback, the scanner and the

@@ -1,17 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/autocomplete_reader.dart';
-import 'package:kanaru/src/online/data/contract/page_reader.dart';
-import 'package:kanaru/src/online/data/contract/stream_reader.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_output_exception.dart';
-import 'package:kanaru/src/online/domain/contract/stream_answer.dart';
-import 'package:kanaru/src/online/domain/tracks/cover_rule.dart';
-import 'package:kanaru/src/plugins/domain/package/host_rules.dart';
+import 'package:hilody/src/online/data/contract/autocomplete_reader.dart';
+import 'package:hilody/src/online/data/contract/page_reader.dart';
+import 'package:hilody/src/online/data/contract/stream_reader.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
+import 'package:hilody/src/online/domain/contract/stream_answer.dart';
+import 'package:hilody/src/online/domain/tracks/cover_rule.dart';
+import 'package:hilody/src/plugins/domain/package/host_rules.dart';
 
 /// Hosts of each plugin's manifest, copied from
-/// `kanaru-plugins/src/streaming/<slug>/plugin.json` (tests never read the
+/// `hilody-plugins/src/streaming/<slug>/plugin.json` (tests never read the
 /// plugins clone). Re-copy them when a plugin changes its hosts.
 const _manifestHosts = <String, List<String>>{
   // audius, plugin version 4

@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/data/document_picker_unsupported.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/data/document_picker_unsupported.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 
 void main() {
   const picker = UnsupportedDocumentPicker();

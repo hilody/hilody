@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/app_logger.dart';
+import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:logging/logging.dart';
 
 void main() {

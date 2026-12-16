@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/settings/builtin_templates.dart';
-import 'package:kanaru/src/ai/domain/settings/prompt_template.dart';
-import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
-import 'package:kanaru/src/ai/domain/variables/variable_catalog.dart';
-import 'package:kanaru/src/ai/state/ai_settings_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/screens/settings/state/ai_prompt_editor.dart';
-import 'package:kanaru/src/screens/settings/state/ai_prompt_editor_guard.dart';
-import 'package:kanaru/src/screens/settings/state/ai_prompt_preview.dart';
+import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
+import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
+import 'package:hilody/src/ai/state/ai_settings_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/screens/settings/state/ai_prompt_editor.dart';
+import 'package:hilody/src/screens/settings/state/ai_prompt_editor_guard.dart';
+import 'package:hilody/src/screens/settings/state/ai_prompt_preview.dart';
 
 import '../../../support/memory_settings_store.dart';
 

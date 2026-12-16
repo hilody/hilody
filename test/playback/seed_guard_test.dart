@@ -4,9 +4,9 @@ import 'support/seed_guard.dart';
 
 Map<String, String> _ok() => {
   'HILODY_SEED': '1',
-  'XDG_CONFIG_HOME': '/tmp/kanaru-lane-b/config',
-  'XDG_DATA_HOME': '/tmp/kanaru-lane-b/data',
-  'XDG_CACHE_HOME': '/tmp/kanaru-lane-b/cache',
+  'XDG_CONFIG_HOME': '/tmp/hilody-lane-b/config',
+  'XDG_DATA_HOME': '/tmp/hilody-lane-b/data',
+  'XDG_CACHE_HOME': '/tmp/hilody-lane-b/cache',
 };
 
 String same(String p) => p;

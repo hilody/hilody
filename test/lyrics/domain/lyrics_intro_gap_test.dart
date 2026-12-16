@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_intro_gap.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_intro_gap.dart';
 
 Lyrics _synced(Duration first, {String text = 'a', bool synced = true}) =>
     Lyrics(

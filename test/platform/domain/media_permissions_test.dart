@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
 
 void main() {
   group('audioBlocked', () {

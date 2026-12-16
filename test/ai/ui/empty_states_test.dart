@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/ui/chat_host.dart';
-import 'package:kanaru/src/ai/ui/empty_states.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/ai/ui/empty_states.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/chat_ui_support.dart';
@@ -24,7 +24,7 @@ Future<AppLocalizations> _pump(
       overrides: [chatHostProvider.overrideWithValue(RecordingChatHost())],
       child: MaterialApp(
         locale: const Locale('vi'),
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         localizationsDelegates: [
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,

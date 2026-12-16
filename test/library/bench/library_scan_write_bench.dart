@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/scan_writer.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
-import 'package:kanaru/src/library/domain/scan/scan_diff.dart';
-import 'package:kanaru/src/library/domain/scan/scan_folder.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
-import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/scan/scan_diff.dart';
+import 'package:hilody/src/library/domain/scan/scan_folder.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
 import '../../database/support/test_db.dart';
 import 'bench_db.dart';

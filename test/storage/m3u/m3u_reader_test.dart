@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/storage/data/m3u/m3u_reader.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_limits.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/storage/data/m3u/m3u_reader.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_limits.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_parse.dart';
 
 import '../../support/fake_document_picker.dart';
 

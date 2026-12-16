@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/seek_skin_loader.dart';
-import 'package:kanaru/src/plugins/domain/package/image_header.dart';
-import 'package:kanaru/src/plugins/domain/package/lottie_rules.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/playback/data/seek_skin_loader.dart';
+import 'package:hilody/src/plugins/domain/package/image_header.dart';
+import 'package:hilody/src/plugins/domain/package/lottie_rules.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 
 import '../../plugins/fixtures/image_bytes.dart';
 import '../../support/async_settle.dart';

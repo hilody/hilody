@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_language.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_language.dart';
 
 void main() {
   test('sameLanguage ignores case and region, merges Chinese scripts', () {

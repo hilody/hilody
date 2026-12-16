@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KRowNumberStyle;
+import 'package:hilody_ui/hilody_ui.dart' show KRowNumberStyle;
 
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';

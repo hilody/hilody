@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/package/manifest_parser.dart';
-import 'package:kanaru/src/plugins/domain/package/package_problem.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/package/manifest_parser.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 import 'chat_test_support.dart';
 import 'config_test_support.dart';

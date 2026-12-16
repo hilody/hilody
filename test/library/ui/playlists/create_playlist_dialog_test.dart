@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/playlists/dialogs/create_playlist_dialog.dart';
+import 'package:hilody/src/library/ui/playlists/dialogs/create_playlist_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/playlist_ui_harness.dart';

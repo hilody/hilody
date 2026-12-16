@@ -1,6 +1,6 @@
 # Integration tests
 
-Tests in `integration_test/` start the **real app** (real `runKanaru`
+Tests in `integration_test/` start the **real app** (real `runHilody`
 bootstrap, Rust library, libmpv, drift database on disk) and drive it inside
 its own window. They complement the widget tests, which never touch FFI, files
 or the audio engine.
@@ -11,14 +11,14 @@ Builds happen only in the main checkout, one at a time, so go through the
 machine build lock (it needs a committed branch):
 
 ```bash
-/home/hieunm/dev/apps/kanaru/.claude/scripts/main-build.sh <branch> sh -c 'tool/integration_test.sh linux'
-/home/hieunm/dev/apps/kanaru/.claude/scripts/main-build.sh <branch> sh -c 'tool/integration_test.sh android'
+/home/hieunm/dev/apps/hilody/.claude/scripts/main-build.sh <branch> sh -c 'tool/integration_test.sh linux'
+/home/hieunm/dev/apps/hilody/.claude/scripts/main-build.sh <branch> sh -c 'tool/integration_test.sh android'
 tool/integration_test.sh linux app_smoke_test.dart     # one file
 ```
 
 Debug mode is fine for these runs. `tool/integration_test.sh [--clear] [--keep-fixtures] <platform> [file]` itself:
 
-- **linux:** recreates `/tmp/kanaru-it/{config,data,cache,music}` (fresh for every test file, one app launch per file), points
+- **linux:** recreates `/tmp/hilody-it/{config,data,cache,music}` (fresh for every test file, one app launch per file), points
   `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME` at it, copies the
   fixtures into `music/` and writes `user-dirs.dirs` with `XDG_MUSIC_DIR`
   there, then runs `flutter test <file> -d linux` for each file.
@@ -26,7 +26,7 @@ Debug mode is fine for these runs. `tool/integration_test.sh [--clear] [--keep-f
   **`flutter test` installs the debug app fresh for every file and uninstalls
   it afterwards: the Hilody build installed on the phone and all its data are
   removed** (accepted for dev data; the script prints a warning). It pushes the
-  fixtures to `/sdcard/Music/kanaru-it/`, indexes them, and runs a background
+  fixtures to `/sdcard/Music/hilody-it/`, indexes them, and runs a background
   loop that keeps granting `READ_MEDIA_AUDIO` and `READ_MEDIA_IMAGES` with
   `pm grant` until the test ends (the app is not installed before the test, so
   a one-off grant would be lost). On exit it removes the fixture folder and
@@ -47,23 +47,23 @@ read-only Nix SDK, Gradle 9 fails at configuration for every `flutter build
 apk` ("Configuring project ':integration_test' without an existing directory is
 not allowed"). Build APKs with `tool/build_apk.sh [--release|--profile|--debug]
 [flutter args]` (default release): it copies the SDK package to
-`${TMPDIR:-/tmp}/kanaru-sdk-<uid>/<checkout hash>/`, writes a temporary
+`${TMPDIR:-/tmp}/hilody-sdk-<uid>/<checkout hash>/`, writes a temporary
 `pubspec_overrides.yaml`, builds, then removes the override, runs `pub get` and
 puts `pubspec.lock` back, so the checkout stays clean. On a writable SDK it
 changes nothing. CI is unaffected (its SDK is writable; it does not use the
 script).
 
 ```bash
-/home/hieunm/dev/apps/kanaru/.claude/scripts/main-build.sh <branch> tool/build_apk.sh --release
+/home/hieunm/dev/apps/hilody/.claude/scripts/main-build.sh <branch> tool/build_apk.sh --release
 ```
 
 ## What the harness does
 
-`integration_test/support/harness.dart` (`startKanaru`):
+`integration_test/support/harness.dart` (`startHilody`):
 
 1. writes `library.min_duration_ms = 0` into `settings.json` (the fixtures are
    3 s long; the default minimum is 30 s), keeping other values;
-2. calls `runKanaru` (no test-only seam in `lib/`);
+2. calls `runHilody` (no test-only seam in `lib/`);
 3. on a first run, waits for the first-run page to add the platform's default
    music folder (the fixtures) and presses its arrow; an already set-up data
    folder skips this;
@@ -72,7 +72,7 @@ script).
 5. returns a `RunningApp` with the `ProviderContainer`, `pumpUntil` (real-time
    waiting with a timeout and a message) and `trackIdsByTitle`.
 
-Each test file starts the app once (one `runKanaru` per process). Tests assert
+Each test file starts the app once (one `runHilody` per process). Tests assert
 state (providers, finders), never pixels.
 
 ## Fixtures

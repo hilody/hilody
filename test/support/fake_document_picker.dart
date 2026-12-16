@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 
 /// Strict [DocumentPicker]: a member whose handler the test did not set
 /// records itself in [unexpectedCalls] and throws [StateError]. A tear-down

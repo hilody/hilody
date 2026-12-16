@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/source/source_prefs.dart';
+import 'package:hilody/src/online/domain/source/source_prefs.dart';
 
 void main() {
   final now = DateTime(2026, 11, 29, 10);

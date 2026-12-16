@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/cover_pass.dart';
-import 'package:kanaru/src/library/data/scan/cover_reextract.dart';
-import 'package:kanaru/src/library/data/scan/cover_work.dart';
-import 'package:kanaru/src/library/domain/scan/cover_read.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/cover_pass.dart';
+import 'package:hilody/src/library/data/scan/cover_reextract.dart';
+import 'package:hilody/src/library/data/scan/cover_work.dart';
+import 'package:hilody/src/library/domain/scan/cover_read.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/cover_fixtures.dart';

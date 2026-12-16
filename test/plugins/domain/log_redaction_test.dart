@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/logs/log_redaction.dart';
-import 'package:kanaru/src/plugins/domain/logs/run_log_event.dart';
-import 'package:kanaru/src/plugins/domain/logs/run_log_limits.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/logs/log_redaction.dart';
+import 'package:hilody/src/plugins/domain/logs/run_log_event.dart';
+import 'package:hilody/src/plugins/domain/logs/run_log_limits.dart';
 
 RunLogEvent event({
   Object? query,

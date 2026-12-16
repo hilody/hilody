@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_repository.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../../library/ui/add_to_playlist/support/flow_harness.dart';
 import '../../../library/ui/add_to_playlist/support/picker_host.dart';

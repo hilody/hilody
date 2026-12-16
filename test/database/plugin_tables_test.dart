@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_repo_rows.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 
 import 'support/test_db.dart';
 

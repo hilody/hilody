@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/favorites_repository.dart';
-import 'package:kanaru/src/library/data/membership/membership_repository.dart';
-import 'package:kanaru/src/library/domain/membership/library_membership.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/domain/membership/library_membership.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
 

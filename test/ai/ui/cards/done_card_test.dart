@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KCappedList;
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/state/chat_session.dart' show ReplayResult;
+import 'package:hilody_ui/hilody_ui.dart' show KCappedList;
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/state/chat_session.dart' show ReplayResult;
 
 import '../support/chat_list_harness.dart' show fakeTrack;
 import 'card_harness.dart';

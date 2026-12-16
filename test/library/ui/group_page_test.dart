@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/collections/album_tile.dart';
-import 'package:kanaru/src/library/ui/collections/artist_tile.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/library/ui/collections/artist_tile.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_playback_commands.dart';

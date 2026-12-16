@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/driver_results.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/ai/state/chat_attachments.dart';
-import 'package:kanaru/src/ai/state/chat_messages_provider.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/driver_results.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/state/chat_messages_provider.dart';
 
 import '../../support/async_settle.dart';
 import 'chat_harness.dart';

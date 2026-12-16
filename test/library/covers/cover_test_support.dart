@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/domain/covers/cover_preview.dart';
-import 'package:kanaru/src/library/domain/custom_cover_controller.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/platform/domain/image_file_picker.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/covers/cover_preview.dart';
+import 'package:hilody/src/library/domain/custom_cover_controller.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/platform/domain/image_file_picker.dart';
 
 /// A track of [album] (null: no album) with [cover] (null: none).
 TrackInfo track(int id, {String? album, String? cover, int? year}) => TrackInfo(

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/plugins/domain/install/free_rule.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/plugins/domain/install/free_rule.dart';
 
 import '../../playback/support/manual_open_clock.dart';
 import 'support/impl_rig.dart';

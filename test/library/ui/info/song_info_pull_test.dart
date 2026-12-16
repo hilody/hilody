@@ -3,18 +3,18 @@ import 'dart:ui' show SemanticsAction, SemanticsFlag;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/library/ui/info/song_info_skeleton.dart';
-import 'package:kanaru/src/library/ui/info/song_info_view.dart';
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/lyrics_extension.dart';
-import 'package:kanaru/src/lyrics/state/online/playing_source_provider.dart';
-import 'package:kanaru/src/lyrics/state/stored_track_lyrics_provider.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/song_info/full_lyrics_lines.dart';
-import 'package:kanaru/src/platform/state/file_manager_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/library/ui/info/song_info_skeleton.dart';
+import 'package:hilody/src/library/ui/info/song_info_view.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/lyrics_extension.dart';
+import 'package:hilody/src/lyrics/state/online/playing_source_provider.dart';
+import 'package:hilody/src/lyrics/state/stored_track_lyrics_provider.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/song_info/full_lyrics_lines.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../lyrics/ui/song_info/song_info_lyrics_host.dart'

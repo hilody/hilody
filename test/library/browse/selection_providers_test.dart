@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/data/browse/menu_queries.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/browse/menu_queries.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';

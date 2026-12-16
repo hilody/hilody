@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
-import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart'
+import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
+import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
@@ -74,7 +74,7 @@ void main() {
     testWidgets('no bar: from $root the menu button leads everywhere', (
       tester,
     ) async {
-      final c = await pumpKanaruApp(tester, width: 800, height: 600);
+      final c = await pumpHilodyApp(tester, width: 800, height: 600);
       await _reachesEverything(tester, c, root);
       await unmountApp(tester);
     });
@@ -83,7 +83,7 @@ void main() {
   testWidgets('no bar: Online with a source installed leads everywhere', (
     tester,
   ) async {
-    final c = await pumpKanaruApp(
+    final c = await pumpHilodyApp(
       tester,
       width: 800,
       height: 600,

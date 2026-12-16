@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_size.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_credit_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_view.dart';
-import 'package:kanaru/src/lyrics/ui/plain_lyrics_view.dart';
-import 'package:kanaru/src/lyrics/ui/translation/translation_placeholder.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_credit_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../lyrics_ui_host.dart';
@@ -56,7 +56,7 @@ void main() {
     expect(style.fontSize, closeTo(_plain * 0.8, 1e-9));
     expect(
       style.color,
-      buildKanaruTheme(brightness: Brightness.light)
+      buildHilodyTheme(brightness: Brightness.light)
           .colorScheme
           .onSurfaceVariant,
     );

@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/online/data/lookup/link_rule_inputs.dart';
-import 'package:kanaru/src/online/state/actions/online_copy_link.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/online/data/lookup/link_rule_inputs.dart';
+import 'package:hilody/src/online/state/actions/online_copy_link.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';

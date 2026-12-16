@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/scan/folder_display_path.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/library/ui/scan/folder_display_path.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 const _labels = VolumeLabels(
   iCloudDrive: 'iCloud Drive',

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart' show Icon, IconButton, IconTheme;
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// Finds a [KIconButton] by its tooltip text. `find.byTooltip` cannot: the
 /// button keeps its tooltip out of semantics, which is where that finder

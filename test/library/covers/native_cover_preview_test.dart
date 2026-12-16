@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/rust/api/covers.dart';
-import 'package:kanaru/src/rust/api/error.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/rust/api/covers.dart';
+import 'package:hilody/src/rust/api/error.dart';
 
 CoverPreviewDto _failed(NativeErrorKind kind, {required bool transient}) =>
     CoverPreviewDto(
@@ -18,13 +18,13 @@ void main() {
     test('a success carries the file and the original size', () {
       final p = coverPreviewOf(
         const CoverPreviewDto(
-          previewPath: '/tmp/p/.kanaru-tmp-preview-1.jpg',
+          previewPath: '/tmp/p/.hilody-tmp-preview-1.jpg',
           width: 6000,
           height: 2000,
         ),
         '/src.jpg',
       );
-      expect(p.file.path, '/tmp/p/.kanaru-tmp-preview-1.jpg');
+      expect(p.file.path, '/tmp/p/.hilody-tmp-preview-1.jpg');
       expect((p.width, p.height), (6000, 2000));
     });
 

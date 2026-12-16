@@ -2,7 +2,7 @@
 
 ## Embedded lyrics reader
 
-Code: `rust/crates/kanaru_media/src/tags/lyrics_reader.rs` (flow, types) and
+Code: `rust/crates/hilody_media/src/tags/lyrics_reader.rs` (flow, types) and
 `lyrics_sylt.rs` (ID3v2 `SYLT` frames). Plain Rust, no FFI, no threads. The
 caller opens the file and passes it with an extension hint:
 
@@ -151,7 +151,7 @@ from the same broken tags (`tags/tags_fallback.rs`, see
 
 ## Bridge API
 
-Code: `rust/crates/kanaru_bridge/src/api/lyrics.rs`; Dart binding
+Code: `rust/crates/hilody_bridge/src/api/lyrics.rs`; Dart binding
 `lib/src/rust/api/lyrics.dart` (generated).
 
 ```rust
@@ -174,7 +174,7 @@ The path is opened with `open_source` (regular files only), the extension
 | `Panic` | no | the parser panicked (caught by `guarded`) |
 | `Timeout` | yes | no answer within 10 s, or refused at once while two earlier reads are still stuck |
 
-Threading: each call spawns its own thread (`kanaru-lyrics`, 8 MiB stack) and
+Threading: each call spawns its own thread (`hilody-lyrics`, 8 MiB stack) and
 waits at most 10 s (`READ_TIMEOUT`). No pool. A read blocked in the kernel
 (dead network mount) cannot be cancelled; the caller gets `Timeout` and the
 stuck thread is left behind, because a pool would let one dead mount block
@@ -213,7 +213,7 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
   `readTag`, `statLrc`, `readLrc`; failures are `LyricsReadFailure(kind,
   transient)`. The default `localLyricsReaderProvider` is the inert
   `NoLocalLyricsReader` (no I/O, so widget tests never touch files or FFI);
-  `lib/kanaru.dart` overrides it with `NativeLocalLyricsReader`: the tag
+  `lib/hilody.dart` overrides it with `NativeLocalLyricsReader`: the tag
   through `readEmbeddedLyrics` (native `Timeout` is transient, every other
   kind permanent), the `.lrc` through `dart:io`.
 - **`.lrc` file read** (`lrc_file_read.dart`): regular files only (a FIFO,
@@ -280,7 +280,7 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
 
 ## Dart side: views (`lyrics/ui/`)
 
-- **Sizes** (`kanaru_ui` `KLyricsMetrics`, `KLyricsMetricsBuilder`): the only place a width becomes a lyrics size, so `lib/src/` has no
+- **Sizes** (`hilody_ui` `KLyricsMetrics`, `KLyricsMetricsBuilder`): the only place a width becomes a lyrics size, so `lib/src/` has no
   `LayoutBuilder`. The builder also hands the viewport height (anchor room, resize re-reveal). Line size, side padding (the caller
   multiplies the size by the font scale setting):
 
@@ -366,7 +366,7 @@ Where they are used: the card in `MobileNowPlaying`, the lyrics screen (`screens
 - **`showLyricsForTrack(context, id, {followsPlaying})`**: a bottom sheet (`showKSheet`, root navigator) on the mobile shell, a dialog
   of `KLayout.dialog` (`showKDialog`) on the desktop shell, chosen with `FormFactor`. With `followsPlaying` it closes once when the
   playing track changes or stops (Now Playing entry points); opened from a song menu it stays on its track. Every close goes through
-  one guarded path (`KModalCloseOnce` in `kanaru_ui`, shared with the sleep timer modal): it pops only while the modal is the current route (a later pop waits for that), and a second request (a double tap,
+  one guarded path (`KModalCloseOnce` in `hilody_ui`, shared with the sleep timer modal): it pops only while the modal is the current route (a later pop waits for that), and a second request (a double tap,
   a track change during the exit animation) does nothing; a waiting pop re-checks that the modal is still the current route.
 - **Body** (`LyricsForTrackBody`, optional `onFindOnline`): header "Lời cho bài này" and a settings button (`KIcons.settings`, tooltip
   "Cài đặt lời bài") and a close button; a status line (`LyricsStatusLine.of`, `surfaceContainerHighest` r16: searching with a spinner,
@@ -402,7 +402,7 @@ Where they are used: the card in `MobileNowPlaying`, the lyrics screen (`screens
   with "Không đúng bài". One `Wrap`: the buttons sit beside the words when both fit on a line, else under them; a label never wraps. After the write a snack bar says what happened (`LyricsNotices`: "Đã giữ bản … cho bài này", "Đã bỏ bản này, đang tìm lại…", "Đã bỏ bản đã giữ", and for the picker "Đã chọn lời từ … cho bài này"; a refused or failed write says "Không lưu được lời" instead). The right-click / L toggle shows no toast. The command is taken and called in the
   turn of the guarded close, while the modal still watches the track (the commands read what the track shows at that moment).
 - **Song menu entry** (`song_lyrics_entry_impl.dart`, `LyricsSongEntry`, implements the library's `SongLyricsEntry`; the app overrides
-  `songLyricsEntryProvider` in `lib/kanaru.dart`): `label` makes the subtitle of "Nguồn lời bài" with one one-shot read of the
+  `songLyricsEntryProvider` in `lib/hilody.dart`): `label` makes the subtitle of "Nguồn lời bài" with one one-shot read of the
   song's choice (`watchLyricsFacts(...).first`): off → "Tắt lời"; a kept online copy (`PinStore.read`) unless the file was chosen →
   "NetEase · Đồng bộ"; the playing song showing online lyrics → the same (for the playing source's lyrics, a kept copy whose provider is
   `facts.item.installId` or an automatic one with `fromPlaying`: "ZingMP3" only; an instrumental result stays "Nhạc không lời"); else `LyricsLoader.peek` (memory cache) with `pickLocalLyrics`
@@ -500,7 +500,7 @@ A streaming plugin that declares a `lyrics` script is asked for the lyrics of it
 
 ### UI › Online (`lyrics/ui/online/`)
 
-- `KSourceAvatar(imageBytes, label, size, removed)` (`kanaru_ui`): the plugin's icon or its first letter on `secondaryContainer`; `removed` is
+- `KSourceAvatar(imageBytes, label, size, removed)` (`hilody_ui`): the plugin's icon or its first letter on `secondaryContainer`; `removed` is
   always the letter on `outlineVariant`. Radius is a quarter of the size. `PluginAvatar(providerId, name, size)` feeds it from
   `pluginIconProvider` and `onlineSourceRemovedProvider` (no installed lyrics plugin with that id in `installedPluginsProvider`; decided from the list alone); the name comes from the lyrics reference, so a removed plugin keeps its name.
 - `online_labels.dart`: `onlineRowSubtitle`, `onlineSourceLabel`, failure reasons (`failReasonLong` / `failReasonShort`), `failedAreaMessage`,
@@ -595,7 +595,7 @@ The block lists `lyricsSourceListProvider`: the row "Nguồn đang phát" (`play
 music source with lyrics, no plugin name (none: "Chưa có nguồn nào đã cài cho lời"; no subtitle until every music source's manifest is read; off appends " · chỉ lấy khi bạn bấm"), never a problem line or a link to a plugin
 page. It is always in the list (also with no lyrics plugin), counted in "n / N nguồn đang bật", draggable, and the toggle toast names it. "Chưa có nguồn lời nào đang bật"
 shows on the auto-search row only when every row, this one included, is off. The plugin page's "Tự tìm lời" position counts the same list.
-The block is a `ReorderableToggleList` (kanaru_ui) with `keepOneOn: false` (every source may be off). `ReorderableToggleItem` carries
+The block is a `ReorderableToggleList` (hilody_ui) with `keepOneOn: false` (every source may be off). `ReorderableToggleItem` carries
 `leading` (the `PluginAvatar`, 24 dp), `subtitle`, `problem` and `onProblemTap` as intent; the first-run tabs list does not use them.
 The section subtitle "n / N nguồn đang bật" shows when N > 0 (the row makes it always so once loaded), and rows show only once `lyricsSourcesLoadedProvider` is true
 (no flash of the empty state). A switch or a drag calls `lyricsSourceActionsProvider` (`LyricsSourceActions.setEnabled` / `.reorder`),

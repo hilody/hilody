@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 import 'support/test_db.dart';
 

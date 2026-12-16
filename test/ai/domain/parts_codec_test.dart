@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts_codec.dart';
-import 'package:kanaru/src/ai/domain/conversation/track_ref_snapshot.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/database/tables/ai_tables.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
+import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/database/tables/ai_tables.dart';
 
 const _song = TrackRefSnapshot(
   trackId: 7,

@@ -1,14 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
-import 'package:kanaru/src/shell/state/right_panel.dart';
-import 'package:kanaru/src/shell/ui/desktop_shell.dart';
-import 'package:kanaru/src/shell/ui/desktop_sidebar.dart';
-import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
-import 'package:kanaru/src/shell/ui/player_bar.dart';
-import 'package:kanaru/src/shell/ui/right_panel/right_panel_host.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody/src/shell/ui/desktop_shell.dart';
+import 'package:hilody/src/shell/ui/desktop_sidebar.dart';
+import 'package:hilody/src/shell/ui/desktop_top_bar.dart';
+import 'package:hilody/src/shell/ui/player_bar.dart';
+import 'package:hilody/src/shell/ui/right_panel/right_panel_host.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/desktop_now_playing_host.dart';

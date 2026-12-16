@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/listen_clear_scope.dart';
+import 'package:hilody/src/playback/domain/listen_clear_scope.dart';
 
 void main() {
   group('boundsCover', () {

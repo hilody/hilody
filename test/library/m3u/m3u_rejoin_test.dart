@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_scan_rules.dart';
-import 'package:kanaru/src/platform/data/local_files/audio_tree_walk.dart';
-import 'package:kanaru/src/library/data/scan/scan_pipeline.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/data/m3u/m3u_scan_rules.dart';
+import 'package:hilody/src/platform/data/local_files/audio_tree_walk.dart';
+import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
 
 import '../scan/support/cover_fixtures.dart';
 import '../scan/support/pipeline_fixtures.dart';

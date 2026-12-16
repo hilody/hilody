@@ -2,16 +2,16 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_labels.dart';
-import 'package:kanaru/src/lyrics/ui/online/online_labels.dart';
-import 'package:kanaru/src/lyrics/ui/online/online_row_info.dart';
-import 'package:kanaru/src/lyrics/ui/online/plugin_avatar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_labels.dart';
+import 'package:hilody/src/lyrics/ui/online/online_labels.dart';
+import 'package:hilody/src/lyrics/ui/online/online_row_info.dart';
+import 'package:hilody/src/lyrics/ui/online/plugin_avatar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../lyrics_ui_host.dart' show syncedLyrics;
@@ -204,7 +204,7 @@ void main() {
             loaded: loaded,
           ),
           child: MaterialApp(
-            theme: buildKanaruTheme(brightness: Brightness.light),
+            theme: buildHilodyTheme(brightness: Brightness.light),
             home: Scaffold(
               body: PluginAvatar(providerId: id, name: 'Name', size: 24),
             ),

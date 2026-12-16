@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/ui/saved_queues/saved_queue_hero.dart';
-import 'package:kanaru/src/library/ui/songs/song_tile.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_hero.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';

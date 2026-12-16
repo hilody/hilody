@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/data/subsonic/subsonic_mapping.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 
 Map<String, dynamic> fixture(String server, String endpoint) {
   final data =

@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/data/conversation_store.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_conversation.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts_codec.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/ai/state/ai_chat_stats_provider.dart';
-import 'package:kanaru/src/ai/state/ai_conversation_store_provider.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:hilody/src/ai/data/conversation_store.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/state/ai_chat_stats_provider.dart';
+import 'package:hilody/src/ai/state/ai_conversation_store_provider.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 
 import 'conversation_store_fixtures.dart';
 

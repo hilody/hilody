@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:kanaru_architecture/src/architecture_core.dart';
-import 'package:kanaru_architecture/src/cli.dart';
+import 'package:hilody_architecture/src/architecture_core.dart';
+import 'package:hilody_architecture/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -26,8 +26,8 @@ void main() {
       expect(cfg.allowed['media'], isNot(contains('library')));
     });
 
-    test('package defaults to kanaru', () {
-      expect(ArchitectureConfig.parse('modules:\n  a: []\n').package, 'kanaru');
+    test('package defaults to hilody', () {
+      expect(ArchitectureConfig.parse('modules:\n  a: []\n').package, 'hilody');
     });
 
     test('detects a cycle', () {
@@ -40,14 +40,14 @@ void main() {
   group('ignore and layout helpers', () {
     test('architecture ignore comments are recognised', () {
       expect(isArchitectureIgnore('// ignore: module_dependency'), isTrue);
-      expect(isArchitectureIgnore('// ignore_for_file: kanaru_architecture'), isTrue);
+      expect(isArchitectureIgnore('// ignore_for_file: hilody_architecture'), isTrue);
       expect(isArchitectureIgnore('// ignore: unused_import, screens_no_data'), isTrue);
       expect(isArchitectureIgnore('// ignore: unused_import'), isFalse);
       expect(isArchitectureIgnore('// module_dependency is a rule'), isFalse);
     });
 
-    test('layout API allowed only in kanaru_ui and shell', () {
-      expect(layoutApiAllowed('/r/packages/kanaru_ui/lib/a.dart'), isTrue);
+    test('layout API allowed only in hilody_ui and shell', () {
+      expect(layoutApiAllowed('/r/packages/hilody_ui/lib/a.dart'), isTrue);
       expect(layoutApiAllowed('/r/lib/src/shell/a.dart'), isTrue);
       expect(layoutApiAllowed('/r/lib/src/library/ui/a.dart'), isFalse);
     });

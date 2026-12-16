@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
@@ -92,7 +92,7 @@ class StatefulPageState extends State<StatefulPage> {
 }
 
 /// Two tabs (Alpha at `/`, Beta at `/beta`) of [StatefulPage]s.
-class StatefulNav implements KanaruExtension {
+class StatefulNav implements HilodyExtension {
   const StatefulNav();
 
   @override
@@ -132,9 +132,9 @@ Future<ProviderContainer> pumpStatefulShell(
   double width = 393,
   double height = 852,
   bool song = true,
-  List<KanaruExtension> extensions = const [StatefulNav()],
+  List<HilodyExtension> extensions = const [StatefulNav()],
 }) async {
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     tester,
     extensions: extensions,
     width: width,

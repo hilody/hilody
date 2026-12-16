@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/failure_log.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/remote_failure_map.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/online/data/proxy/failure_log.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
+import 'package:hilody/src/online/data/proxy/remote_failure_map.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../../playback/support/manual_open_clock.dart';
 

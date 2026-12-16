@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/playback/domain/sleep_timer_state.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_announce.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_clock_builder.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_texts.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/playback/domain/sleep_timer_state.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_announce.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_clock_builder.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_texts.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<SleepTimerTexts> texts(

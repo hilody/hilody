@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/stream_refresh.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/online/data/proxy/stream_refresh.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
 
 import '../../../playback/support/manual_open_clock.dart';
 import '../../../support/async_settle.dart';

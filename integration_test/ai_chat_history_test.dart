@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
-import 'package:kanaru/src/ai/ui/history_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/ui/history_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/ai/ui/support/chat_ui_support.dart';
@@ -19,7 +19,7 @@ import 'support/ai_chat_harness.dart';
 ///
 /// It asserts state (finders, semantics), never pixels. Screenshots
 /// `NN-<state>-<shell>.png` go to `$HILODY_IT_SHOTS` (default
-/// `/tmp/kanaru-it/shots-ai-chat`) for comparing with `mockups/*/08-ai-chat`.
+/// `/tmp/hilody-it/shots-ai-chat`) for comparing with `mockups/*/08-ai-chat`.
 ///
 /// This file: the History page (P3, P4).
 

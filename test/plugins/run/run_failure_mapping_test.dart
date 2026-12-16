@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
-import 'package:kanaru/src/plugins/domain/run/run_failure_mapping.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/run_failure_mapping.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 void main() {
   RunOutcome map(

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
 
 import 'browse_test_support.dart';
 

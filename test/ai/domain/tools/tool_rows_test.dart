@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_rows.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/domain/tools/tool_rows.dart';
 
 void main() {
   test('title with newline and pipe cannot forge a row', () {

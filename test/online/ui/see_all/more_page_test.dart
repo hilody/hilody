@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
-import 'package:kanaru/src/online/ui/states/paged_list_skeleton.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/browse/source_page_controller.dart';
+import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/ui/states/paged_list_skeleton.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
-import '../../../../packages/kanaru_ui/test/support/finders.dart'
+import '../../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
 import '../../state/browse/browse_fixtures.dart' show failed, flatPage;
 import '../genre/genre_support.dart' show genreBrowseKey;

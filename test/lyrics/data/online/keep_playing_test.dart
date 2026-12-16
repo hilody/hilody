@@ -1,17 +1,17 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/lyrics/data/lyrics_choice_store.dart';
-import 'package:kanaru/src/lyrics/data/online/online_cache_store.dart';
-import 'package:kanaru/src/lyrics/data/online/online_lyrics_commands.dart';
-import 'package:kanaru/src/lyrics/data/online/online_row_mapper.dart';
-import 'package:kanaru/src/lyrics/data/online/pin_store.dart';
-import 'package:kanaru/src/lyrics/data/online/reject_store.dart';
-import 'package:kanaru/src/lyrics/data/online/store_result.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_resolution.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/lyrics/data/lyrics_choice_store.dart';
+import 'package:hilody/src/lyrics/data/online/online_cache_store.dart';
+import 'package:hilody/src/lyrics/data/online/online_lyrics_commands.dart';
+import 'package:hilody/src/lyrics/data/online/online_row_mapper.dart';
+import 'package:hilody/src/lyrics/data/online/pin_store.dart';
+import 'package:hilody/src/lyrics/data/online/reject_store.dart';
+import 'package:hilody/src/lyrics/data/online/store_result.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/online_resolution.dart';
+import 'package:hilody/src/lyrics/domain/online/source_item.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../support/online_lookup_rig.dart'

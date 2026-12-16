@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/favorites.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/domain/favorites.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 /// Strict [FavoritesController]: a member the test did not enable records
 /// itself in [unexpectedCalls] and throws [StateError]. A tear-down check

@@ -1,11 +1,11 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
+import 'package:hilody/hilody.dart';
 
-class _Ext implements KanaruExtension {
+class _Ext implements HilodyExtension {
   _Ext(this.id, [this.onRegister]);
   @override
   final String id;

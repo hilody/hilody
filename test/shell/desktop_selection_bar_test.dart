@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/library/ui/selection/selection_panel.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/ui/selection/selection_panel.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 
 import 'support/desktop_now_playing_host.dart';
 

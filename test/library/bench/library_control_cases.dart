@@ -1,4 +1,4 @@
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 import 'bench_case.dart';
 

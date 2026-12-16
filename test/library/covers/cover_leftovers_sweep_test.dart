@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
-import 'package:kanaru/src/library/state/covers/cover_leftovers_sweep.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/state/covers/cover_leftovers_sweep.dart';
 
 void main() {
   late Directory dir;
-  setUp(() => dir = Directory.systemTemp.createTempSync('kanaru_sweep_'));
+  setUp(() => dir = Directory.systemTemp.createTempSync('hilody_sweep_'));
   tearDown(() => dir.deleteSync(recursive: true));
 
   File make(String name, {Duration age = Duration.zero}) {

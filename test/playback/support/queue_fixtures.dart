@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/ordering/fractional_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/foundation/ordering/fractional_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
 
 /// A queue of [n] entries (entry id i + 1, track id i) in sort order.
 /// With [shuffled], the shuffle order is [shuffleOrder] (indexes into the

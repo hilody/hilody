@@ -4,15 +4,15 @@ import 'dart:ui' show Size;
 import 'package:flutter/widgets.dart' show Scrollable, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Brightness;
 
 import 'support/harness.dart';
@@ -33,7 +33,7 @@ import 'support/online_rows_shots.dart';
 /// Online (scripted source, hermetic; each view and theme): the style comes
 /// from the setting through the app root's own `AppNumberStyleScope` widget
 /// (the rig builds its own app around it, so only the real-app steps below
-/// and the widget test of `KanaruApp` prove the root itself); the ranked list, the flat ranked tab, the
+/// and the widget test of `HilodyApp` prove the root itself); the ranked list, the flat ranked tab, the
 /// album and playlist pages in column style, the artist page without
 /// numbers in both styles.
 ///
@@ -48,7 +48,7 @@ import 'support/online_rows_shots.dart';
 ///
 /// Pictures: `numstyle-linux-<light|dark>-<state>.png` (real app) and
 /// `numstyle-online-linux-<light|dark>-<mobile|desktop>-<state>.png` in
-/// `$SHOT_DIR` (without it `/tmp/kanaru-it-shots`). The setting, the theme,
+/// `$SHOT_DIR` (without it `/tmp/hilody-it-shots`). The setting, the theme,
 /// repeat mode, the text size, the plays seeded for Most played and the
 /// window are put back at the end, also after a failure. The queue is
 /// replaced and paused (the replaced queue goes into the saved queues).
@@ -105,7 +105,7 @@ Future<void> _realApp(WidgetTester tester) async {
   tester.view.physicalSize = _desktop;
   addTearDown(tester.view.reset);
   final semantics = tester.ensureSemantics();
-  final app = await startKanaru(tester);
+  final app = await startHilody(tester);
   final r = lib.RowsRig(tester, app, platform: 'linux', shotPrefix: 'numstyle');
   final container = app.container;
   final player = container.read(playerControllerProvider);

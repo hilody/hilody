@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
-import 'package:kanaru/src/platform/data/image_file_picker_gallery.dart';
+import 'package:hilody/src/platform/data/image_file_picker_gallery.dart';
 
 class _FakePlatform extends ImagePickerPlatform {
   XFile? result;

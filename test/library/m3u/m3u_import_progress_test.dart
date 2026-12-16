@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/state/m3u/m3u_import_progress.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/state/m3u/m3u_import_progress.dart';
 
 M3uImportProgress _p(int done, [int? total]) =>
     M3uImportProgress(fileName: 'a.m3u', done: done, total: total);

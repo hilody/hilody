@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/search_history/search_history.dart';
+import 'package:hilody/src/library/domain/search_history/search_history.dart';
 
 SearchHistory of(List<String> qs) {
   var h = const SearchHistory();

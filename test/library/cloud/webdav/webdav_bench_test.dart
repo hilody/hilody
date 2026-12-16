@@ -2,12 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/library/data/cloud/enrich_runner.dart';
-import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
-import 'package:kanaru/src/library/domain/cloud/cloud_versions.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
-import 'package:kanaru/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
+import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 
 import '../../../storage/webdav/server.dart';
 import '../fixture.dart';

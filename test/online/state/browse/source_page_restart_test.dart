@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart'
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart'
     show PagingIdle;
 
 import 'browse_test_support.dart';

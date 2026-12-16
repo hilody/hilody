@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/logs/plugin_log_reader.dart';
-import 'package:kanaru/src/plugins/data/logs/plugin_run_log.dart';
-import 'package:kanaru/src/plugins/domain/logs/run_log_event.dart';
+import 'package:hilody/src/plugins/data/logs/plugin_log_reader.dart';
+import 'package:hilody/src/plugins/data/logs/plugin_run_log.dart';
+import 'package:hilody/src/plugins/domain/logs/run_log_event.dart';
 import 'package:logging/logging.dart';
 
 import 'services_test_support.dart';

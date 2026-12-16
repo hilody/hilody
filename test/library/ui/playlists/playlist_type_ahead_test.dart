@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/list_sections.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/browse/section_providers.dart';
-import 'package:kanaru/src/library/ui/playlists/page/playlist_type_ahead.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:hilody/src/library/domain/browse/list_sections.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/browse/section_providers.dart';
+import 'package:hilody/src/library/ui/playlists/page/playlist_type_ahead.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 
 PlaylistEntryView _entry(int n, String title, {String? artist}) =>
     PlaylistEntryView(

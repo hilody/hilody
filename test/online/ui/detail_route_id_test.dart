@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/online/ui/detail/detail_route_id.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/detail/detail_route_id.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
 
 /// Opens [location] in a router that has the real route patterns and reports
 /// the `id` parameter the router hands to a route builder.

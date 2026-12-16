@@ -1,12 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_line.dart';
-import 'package:kanaru/src/lyrics/ui/synced_lyrics_scroll.dart';
-import 'package:kanaru/src/lyrics/ui/synced_lyrics_view.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_scroll.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../lyrics/ui/lyrics_ui_host.dart';

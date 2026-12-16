@@ -5,21 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/favorites_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/actions/online_copy_link.dart';
-import 'package:kanaru/src/online/state/actions/online_favorite.dart';
-import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
-import 'package:kanaru/src/online/state/online_browse_providers.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/platform/state/link_opener_provider.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/actions/online_copy_link.dart';
+import 'package:hilody/src/online/state/actions/online_favorite.dart';
+import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
+import 'package:hilody/src/online/state/online_browse_providers.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/platform/state/link_opener_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/info/song_info_online_support.dart'
@@ -171,7 +171,7 @@ class MenuRig {
       ProviderScope(
         overrides: [...overrides, ...extra],
         child: MaterialApp.router(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,

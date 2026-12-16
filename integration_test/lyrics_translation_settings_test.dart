@@ -7,27 +7,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_size.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_services_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
-import 'package:kanaru/src/lyrics/ui/synced_lyrics_view.dart';
-import 'package:kanaru/src/lyrics/ui/translation/modal/translate_service_row.dart'
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_service_row.dart'
     show TranslateServiceIcon;
-import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart'
+import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
-import 'package:kanaru/src/screens/plugins/remove/remove_flow.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/ui/lyrics/lyrics_translation_section.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/screens/plugins/remove/remove_flow.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_translation_section.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/lyrics/ui/lyrics_ui_host.dart';
@@ -44,7 +44,7 @@ import '../test/screens/settings/support/settings_host.dart';
 /// same file runs as a plain widget test and on the Linux device.
 ///
 /// It asserts state (finders, semantics, sizes), never pixels. The screenshots
-/// go to `/tmp/kanaru-it/shots-prc` (override with `HILODY_IT_SHOTS`) for
+/// go to `/tmp/hilody-it/shots-prc` (override with `HILODY_IT_SHOTS`) for
 /// comparing with the mockups by eye; the window is 1400 px wide (desktop
 /// shell width, but the page is pumped without the shell chrome).
 ///
@@ -91,7 +91,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
       final image = await layer.toImage(Offset.zero & view.size);
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       final dir = Directory(
-        Platform.environment['HILODY_IT_SHOTS'] ?? '/tmp/kanaru-it/shots-prc',
+        Platform.environment['HILODY_IT_SHOTS'] ?? '/tmp/hilody-it/shots-prc',
       )..createSync(recursive: true);
       File('${dir.path}/$name.png')
           .writeAsBytesSync(bytes.buffer.asUint8List());

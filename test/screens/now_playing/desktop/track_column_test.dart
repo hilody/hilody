@@ -1,20 +1,20 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/playback/ui/play_pause_button.dart';
-import 'package:kanaru/src/playback/ui/playback_time_row.dart';
-import 'package:kanaru/src/playback/ui/playback_time_label.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
-import 'package:kanaru/src/playback/ui/transport_buttons.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart'
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/playback/ui/play_pause_button.dart';
+import 'package:hilody/src/playback/ui/playback_time_row.dart';
+import 'package:hilody/src/playback/ui/playback_time_label.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/playback/ui/transport_buttons.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart'
     show
         KMarqueeText,
         KTimeRow,

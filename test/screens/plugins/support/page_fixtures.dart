@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
-import 'package:kanaru/src/plugins/state/alerts_provider.dart';
-import 'package:kanaru/src/plugins/state/config_form_provider.dart';
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/plugin_page_provider.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/plugins/state/alerts_provider.dart';
+import 'package:hilody/src/plugins/state/config_form_provider.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
 
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../config/support/config_harness.dart';

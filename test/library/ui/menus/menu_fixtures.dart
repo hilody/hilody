@@ -1,12 +1,12 @@
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 final l10n = AppLocalizationsEn();
 

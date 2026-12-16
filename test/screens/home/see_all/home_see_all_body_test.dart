@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/home/home_see_all_list.dart';
-import 'package:kanaru/src/screens/home/ui/see_all/home_see_all_body.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/home/home_see_all_list.dart';
+import 'package:hilody/src/screens/home/ui/see_all/home_see_all_body.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _rowHeight = 60.0;
@@ -22,7 +22,7 @@ Future<({List<String> events})> _pump(
   await tester.pumpWidget(
     ProviderScope(
       child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         locale: const Locale('en'),
         localizationsDelegates: [
           AppLocalizations.delegate,

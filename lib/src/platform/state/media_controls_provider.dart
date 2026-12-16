@@ -33,7 +33,7 @@ Future<void> _initAndroid() async {
   final handler = await AudioService.init(
     builder: AndroidMediaHandler.new,
     config: const AudioServiceConfig(
-      androidNotificationIcon: 'drawable/ic_stat_kanaru',
+      androidNotificationIcon: 'drawable/ic_stat_hilody',
       androidNotificationChannelId: 'io.github.hilody.hilody.playback',
       androidNotificationChannelName: 'Hilody',
       // Paused, the service stays in the foreground (as Namida does): Android

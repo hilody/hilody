@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
-import 'package:kanaru/src/screens/first_run/ui/exclusions_section.dart';
-import 'package:kanaru/src/screens/first_run/ui/library_tabs_section.dart';
-import 'package:kanaru/src/screens/first_run/ui/music_folders_section.dart';
-import 'package:kanaru/src/screens/first_run/ui/no_music_card_note.dart';
-import 'package:kanaru/src/screens/first_run/ui/setup_mode.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/screens/first_run/ui/exclusions_section.dart';
+import 'package:hilody/src/screens/first_run/ui/library_tabs_section.dart';
+import 'package:hilody/src/screens/first_run/ui/music_folders_section.dart';
+import 'package:hilody/src/screens/first_run/ui/no_music_card_note.dart';
+import 'package:hilody/src/screens/first_run/ui/setup_mode.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/first_run_host.dart';

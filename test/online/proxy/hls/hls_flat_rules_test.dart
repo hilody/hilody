@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_flat_rules.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_media_load.dart';
-import 'package:kanaru/src/online/domain/hls/hls_playlist_parser.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_flat_rules.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_media_load.dart';
+import 'package:hilody/src/online/domain/hls/hls_playlist_parser.dart';
 
 import 'support/hls_fixtures.dart';
 

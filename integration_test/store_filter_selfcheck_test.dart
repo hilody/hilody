@@ -7,12 +7,12 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
-import 'package:kanaru/src/screens/plugins/store/store_filter_body.dart';
-import 'package:kanaru/src/screens/plugins/store/store_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KChip, KIconButton;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
+import 'package:hilody/src/screens/plugins/store/store_filter_body.dart';
+import 'package:hilody/src/screens/plugins/store/store_page.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KChip, KIconButton;
 import 'package:material_ui/material_ui.dart' show FilledButton, TextButton;
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
@@ -41,7 +41,7 @@ void main() {
     }
     final semantics = tester.ensureSemantics();
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
 
     final shotRoot = Platform.environment['SHOT_DIR'];
@@ -74,7 +74,7 @@ void main() {
         }
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it-shots'
+              ? '/tmp/hilody-it-shots'
               : shotRoot,
         )..createSync(recursive: true);
         File('${dir.path}/$name.png').writeAsBytesSync(png);

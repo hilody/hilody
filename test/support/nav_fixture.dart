@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A small synthetic navigation for shell and router mechanics tests: no
@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 /// Search is a branch without a bar button or a sidebar row: the header's
 /// Search button opens it. Its page has a text field and a page to push
 /// (`/search/result`), to check that the branch keeps its state.
-class NavFixture implements KanaruExtension {
+class NavFixture implements HilodyExtension {
   const NavFixture();
 
   @override

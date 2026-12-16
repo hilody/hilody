@@ -1,7 +1,7 @@
 // dart format width=80
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
-import 'package:kanaru/src/database/tables/playback_stats.drift.dart' as i1;
+import 'package:hilody/src/database/tables/playback_stats.drift.dart' as i1;
 import 'package:drift/internal/modular.dart' as i2;
 
 typedef $PlayStatsCtlCreateCompanionBuilder =

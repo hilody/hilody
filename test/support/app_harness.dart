@@ -4,22 +4,22 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/platform/data/noop_window_close_guard.dart';
-import 'package:kanaru/src/platform/domain/settings_store.dart';
-import 'package:kanaru/src/platform/domain/window_close.dart';
-import 'package:kanaru/src/platform/state/device_id_provider.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/platform/state/window_close_provider.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/router/ui/kanaru_app.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/platform/data/noop_window_close_guard.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
+import 'package:hilody/src/platform/domain/window_close.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/window_close_provider.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/router/ui/hilody_app.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
 
 import '../database/support/test_db.dart';
 import 'fake_playback_commands.dart';
@@ -27,7 +27,7 @@ import 'fake_scan_commands.dart';
 import 'memory_settings_store.dart';
 import 'test_app_paths.dart';
 
-/// Pumps [KanaruApp] with every provider that has a replaceable body
+/// Pumps [HilodyApp] with every provider that has a replaceable body
 /// (scanner, player, first run) and every platform/database provider pinned
 /// to a test value, so a test never depends on what a module seeds.
 ///
@@ -44,9 +44,9 @@ import 'test_app_paths.dart';
 ///
 /// Returns the container. The database is closed after the container is
 /// disposed, and the temporary directory is removed last.
-Future<ProviderContainer> pumpKanaruApp(
+Future<ProviderContainer> pumpHilodyApp(
   WidgetTester tester, {
-  List<KanaruExtension>? extensions,
+  List<HilodyExtension>? extensions,
   List<Override> overrides = const [],
   double width = 1280,
   double height = 800,
@@ -64,7 +64,7 @@ Future<ProviderContainer> pumpKanaruApp(
   addTearDown(tester.view.reset);
 
   // Teardowns run last-in first: container, then database, then directory.
-  final root = Directory.systemTemp.createTempSync('kanaru_widget_test');
+  final root = Directory.systemTemp.createTempSync('hilody_widget_test');
   addTearDown(() => root.deleteSync(recursive: true));
   final db = openTestDb();
   addTearDown(db.close);
@@ -98,7 +98,7 @@ Future<ProviderContainer> pumpKanaruApp(
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: const KanaruApp()),
+    UncontrolledProviderScope(container: container, child: const HilodyApp()),
   );
   if (settle) await tester.pumpAndSettle();
   return container;

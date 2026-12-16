@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
+import 'package:hilody/hilody.dart';
 import 'package:material_ui/material_ui.dart';
 
 SongDetailSection _section(String id, int order) =>

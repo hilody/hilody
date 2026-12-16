@@ -4,13 +4,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/storage/data/net/host_limiter.dart';
-import 'package:kanaru/src/storage/data/net/source_http_client.dart';
-import 'package:kanaru/src/storage/domain/net/source_address.dart';
-import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
-import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
-import 'package:kanaru/src/storage/domain/net/source_priority.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/storage/data/net/host_limiter.dart';
+import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
+import 'package:hilody/src/storage/domain/net/source_http_types.dart';
+import 'package:hilody/src/storage/domain/net/source_net_error.dart';
+import 'package:hilody/src/storage/domain/net/source_priority.dart';
 import 'package:logging/logging.dart';
 
 import '../../support/async_settle.dart';

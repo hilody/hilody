@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/scan_folders.dart';
-import 'package:kanaru/src/library/domain/library_tabs.dart';
-import 'package:kanaru/src/library/state/library_tabs_providers.dart';
-import 'package:kanaru/src/library/state/music_folders_providers.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/data/scan/scan_folders.dart';
+import 'package:hilody/src/library/domain/library_tabs.dart';
+import 'package:hilody/src/library/state/library_tabs_providers.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';

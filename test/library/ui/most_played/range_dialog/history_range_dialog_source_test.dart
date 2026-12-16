@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
-import 'package:kanaru/src/library/state/home/home_store_provider.dart';
-import 'package:kanaru/src/library/ui/most_played/range_dialog/history_calendar_style.dart';
-import 'package:kanaru/src/library/ui/most_played/range_dialog/history_range_dialog.dart';
-import 'package:kanaru/src/screens/home/ui/added_window_chips.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/state/home/home_store_provider.dart';
+import 'package:hilody/src/library/ui/most_played/range_dialog/history_calendar_style.dart';
+import 'package:hilody/src/library/ui/most_played/range_dialog/history_range_dialog.dart';
+import 'package:hilody/src/screens/home/ui/added_window_chips.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/icon_button_finders.dart';
@@ -37,7 +37,7 @@ Future<List<HistoryDayRange?>> _open(
         historyClockProvider.overrideWithValue(() => DateTime(2026, 12, 9, 12)),
       ],
       child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         locale: locale,
         localizationsDelegates: [
           AppLocalizations.delegate,

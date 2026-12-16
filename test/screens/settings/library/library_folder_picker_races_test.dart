@@ -4,15 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncValueExtensions;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/folder_exclusion_repository.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/state/folder_exclusion_providers.dart';
-import 'package:kanaru/src/library/state/music_folders_providers.dart';
-import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
-import 'package:kanaru/src/library/state/scan/music_folder_editor_provider.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/library/data/folder_exclusion_repository.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/state/folder_exclusion_providers.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
+import 'package:hilody/src/library/state/scan/folder_candidates_provider.dart';
+import 'package:hilody/src/library/state/scan/music_folder_editor_provider.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'library_host.dart';

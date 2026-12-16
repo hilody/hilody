@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/language_names.dart';
+import 'package:hilody/src/library/domain/browse/language_names.dart';
 
 void main() {
   test('known codes', () {

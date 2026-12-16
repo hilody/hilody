@@ -1,13 +1,13 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_info_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
+import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/plugins/state/plugin_run_info_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart'
     show PluginConfigStatus, pluginConfigStatusProvider;
-import 'package:kanaru/src/screens/plugins/page/soon_blocks.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show SetupRowFrame;
+import 'package:hilody/src/screens/plugins/page/soon_blocks.dart';
+import 'package:hilody_ui/hilody_ui.dart' show SetupRowFrame;
 import 'package:material_ui/material_ui.dart' show TextButton;
 
 import '../../settings/support/settings_host.dart' show SettingsHarness;

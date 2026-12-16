@@ -4,10 +4,10 @@ import 'dart:ui' show FontFeature, Locale, Size, Tristate;
 
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/sound/now_playing_sound_bar.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_speed_field.dart';
-import 'package:kanaru/src/playback/ui/sound/sound_speed_section.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
+import 'package:hilody/src/playback/ui/sound/sound_speed_field.dart';
+import 'package:hilody/src/playback/ui/sound/sound_speed_section.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/ui_host.dart';

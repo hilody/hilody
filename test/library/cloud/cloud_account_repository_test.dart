@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/remote_library_folders.dart';
-import 'package:kanaru/src/library/data/cloud/cloud_account_repository.dart';
-import 'package:kanaru/src/library/data/cloud/cloud_credentials.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
-import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
 import 'fixture.dart';
 

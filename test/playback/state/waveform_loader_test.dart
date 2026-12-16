@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/waveform.dart';
-import 'package:kanaru/src/playback/state/waveform_loader.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/waveform.dart';
+import 'package:hilody/src/playback/state/waveform_loader.dart';
 
 import '../support/fake_waveform_repository.dart';
 

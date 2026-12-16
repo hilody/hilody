@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart' show IconData;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// Names of the glyphs the online search states use, all from the design
 /// system; call sites name the intent, so a change is one line here.

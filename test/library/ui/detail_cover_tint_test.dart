@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/detail/detail_tint.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/playback/state/cover_providers.dart';
+import 'package:hilody/src/library/ui/detail/detail_tint.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/playback/state/cover_providers.dart';
 
 Future<DetailTint> _tintOf(
   WidgetTester tester,

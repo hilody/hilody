@@ -2,15 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/detail_reader.dart';
-import 'package:kanaru/src/online/data/contract/genre_reader.dart';
-import 'package:kanaru/src/online/data/contract/home_reader.dart';
-import 'package:kanaru/src/online/data/contract/page_reader.dart';
-import 'package:kanaru/src/online/data/contract/resolve_reader.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/home_answer.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_output_exception.dart';
+import 'package:hilody/src/online/data/contract/detail_reader.dart';
+import 'package:hilody/src/online/data/contract/genre_reader.dart';
+import 'package:hilody/src/online/data/contract/home_reader.dart';
+import 'package:hilody/src/online/data/contract/page_reader.dart';
+import 'package:hilody/src/online/data/contract/resolve_reader.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/home_answer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 
 /// The script map of every streaming plugin's `plugin.json` (plugin versions:
 /// audius 4, jamendo 1, bilibili 3, soundcloud 7, zingmp3-source 3); the tests

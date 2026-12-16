@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/state/config_form_provider.dart';
-import 'package:kanaru/src/screens/plugins/config/config_commit.dart';
+import 'package:hilody/src/plugins/state/config_form_provider.dart';
+import 'package:hilody/src/screens/plugins/config/config_commit.dart';
 
 class _Send {
   final sent = <Object?>[];

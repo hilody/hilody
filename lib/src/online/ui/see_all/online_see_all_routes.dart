@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../state/paged/more_route.dart';
 import '../../state/see_all/see_all_ref.dart';

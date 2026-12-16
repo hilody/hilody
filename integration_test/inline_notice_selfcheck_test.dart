@@ -6,12 +6,12 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show MediaQuery, Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/history/history_locations.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KInlineNotice, KSpace;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/history/history_locations.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KInlineNotice, KSpace;
 import 'package:material_ui/material_ui.dart' show TextButton;
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
@@ -43,7 +43,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
 
     final shotRoot = Platform.environment['SHOT_DIR'];
@@ -76,7 +76,7 @@ void main() {
         }
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it-shots'
+              ? '/tmp/hilody-it-shots'
               : shotRoot,
         )..createSync(recursive: true);
         File('${dir.path}/$name.png').writeAsBytesSync(png);

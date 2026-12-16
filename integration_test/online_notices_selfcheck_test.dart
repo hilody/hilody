@@ -6,11 +6,11 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Device check of the online playback notices (snack bars with Thử lại /
@@ -22,7 +22,7 @@ import 'package:material_ui/material_ui.dart';
 /// the enabled state of the action (semantics); screenshots are for comparing
 /// with `mockups/screens/00-online-parts.md` (part 5) and `10-online.md` by
 /// eye and never fail the test. Linux writes
-/// `/tmp/kanaru-online-foundation/shots/<name>.png`; other platforms print the
+/// `/tmp/hilody-online-foundation/shots/<name>.png`; other platforms print the
 /// PNG as `KSHOT <name> <chunk index> <base64>` lines.
 ///
 /// Run through the main checkout's `main-build.sh`:
@@ -48,7 +48,7 @@ void main() {
       });
       final png = bytes!.buffer.asUint8List();
       if (Platform.isLinux) {
-        final dir = Directory('/tmp/kanaru-online-foundation/shots')
+        final dir = Directory('/tmp/hilody-online-foundation/shots')
           ..createSync(recursive: true);
         File('${dir.path}/$tag-$name.png').writeAsBytesSync(png);
       } else {
@@ -109,7 +109,7 @@ void main() {
       MaterialApp.router(
         routerConfig: router,
         locale: const Locale('vi'),
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         localizationsDelegates: [
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
@@ -315,7 +315,7 @@ void main() {
           await tester.pumpWidget(
             MaterialApp(
               locale: const Locale('vi'),
-              theme: buildKanaruTheme(brightness: b),
+              theme: buildHilodyTheme(brightness: b),
               localizationsDelegates: [
                 AppLocalizations.delegate,
                 ...GlobalMaterialLocalizations.delegates,

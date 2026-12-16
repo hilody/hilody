@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/media_kit_engine.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../support/async_settle.dart';
@@ -94,7 +94,7 @@ void main() {
       bytes.add(mp3);
     }
     server = await _StallServer.start(bytes.takeBytes());
-    dir = Directory.systemTemp.createTempSync('kanaru_sounding');
+    dir = Directory.systemTemp.createTempSync('hilody_sounding');
     File('${dir.path}/a.mp3').writeAsBytesSync(mp3);
   });
   tearDownAll(() async {

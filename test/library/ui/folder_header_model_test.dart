@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/folder_tree.dart';
-import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/ui/folders/folder_header_model.dart';
-import 'package:kanaru/src/library/ui/folders/folder_locations.dart';
-import 'package:kanaru/src/library/ui/folders/folder_place.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
+import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/ui/folders/folder_header_model.dart';
+import 'package:hilody/src/library/ui/folders/folder_locations.dart';
+import 'package:hilody/src/library/ui/folders/folder_place.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 const _home = StorageVolume(root: '/home/u', kind: StorageVolumeKind.home);
 const _sd = StorageVolume(

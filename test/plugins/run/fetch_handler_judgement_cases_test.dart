@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
-import 'package:kanaru/src/plugins/data/run/fetch_handler.dart';
-import 'package:kanaru/src/plugins/data/run/plugin_limiter.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/plugins/data/run/fetch_handler.dart';
+import 'package:hilody/src/plugins/data/run/plugin_limiter.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 import '../net/net_test_support.dart';
 import 'support/fetch_judgement_cases.dart';

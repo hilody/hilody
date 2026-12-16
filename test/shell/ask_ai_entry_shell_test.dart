@@ -1,17 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/ai/ai_extension.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/state/chat_attachments.dart';
-import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
-import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
-import 'package:kanaru/src/ai/ui/chat_surface.dart';
-import 'package:kanaru/src/ai/ui/composer/composer.dart';
-import 'package:kanaru/src/library/domain/ask_ai_target.dart';
-import 'package:kanaru/src/library/ui/menus/ask_ai_entry.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/shell/state/right_panel.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/ai/ui/chat_surface.dart';
+import 'package:hilody/src/ai/ui/composer/composer.dart';
+import 'package:hilody/src/library/domain/ask_ai_target.dart';
+import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
@@ -24,7 +24,7 @@ const _song = AskAiTarget.song(AskAiTrack(id: 5, title: 'So What'));
 Future<ProviderContainer> _pumpApp(
   WidgetTester tester, {
   required double width,
-}) => pumpKanaruApp(
+}) => pumpHilodyApp(
   tester,
   extensions: [const NavFixture(), const AiExtension()],
   width: width,

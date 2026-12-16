@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/plugins/data/run/stream_event_gate.dart';
+import 'package:hilody/src/plugins/data/run/stream_event_gate.dart';
 
 // Short settle so the timeout path runs in real time.
 const _settle = Duration(milliseconds: 50);

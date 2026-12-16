@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 import 'support/fake_plugin_engine.dart';
 

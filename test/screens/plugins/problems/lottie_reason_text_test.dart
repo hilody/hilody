@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/plugins/domain/package/lottie_rules.dart';
-import 'package:kanaru/src/screens/plugins/problems/problem_texts.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/plugins/domain/package/lottie_rules.dart';
+import 'package:hilody/src/screens/plugins/problems/problem_texts.dart';
 
 const _codes = [
   LottieProblem.format,

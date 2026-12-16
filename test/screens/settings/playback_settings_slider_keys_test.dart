@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/screens/settings/ui/playback/playback_settings_page.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/screens/settings/ui/playback/playback_settings_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shell/support/desktop_now_playing_host.dart';

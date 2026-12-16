@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../test/lyrics/support/fake_plugin_runner.dart';
 import '../../test/online/ui/online_ui_support.dart' show sourceId;

@@ -1,13 +1,13 @@
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/scan/music_folder_editor.dart';
-import 'package:kanaru/src/library/state/scan/music_folder_editor_provider.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
-import 'package:kanaru/src/screens/first_run/ui/first_run_page.dart';
-import 'package:kanaru/src/screens/first_run/ui/folder_actions.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/scan/music_folder_editor.dart';
+import 'package:hilody/src/library/state/scan/music_folder_editor_provider.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/screens/first_run/ui/first_run_page.dart';
+import 'package:hilody/src/screens/first_run/ui/folder_actions.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/first_run_host.dart';

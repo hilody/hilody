@@ -1,4 +1,4 @@
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 import '../../database/support/test_db.dart';
 import 'library_scale_fixture.dart';

@@ -8,23 +8,23 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show Navigator, Offset, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/domain/logs/log_redaction.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/domain/logs/log_redaction.dart'
     show redactionMask;
-import 'package:kanaru/src/plugins/state/plugin_logs_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/plugins/page/data_block.dart';
-import 'package:kanaru/src/screens/settings/ui/settings_scaffold.dart';
-import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KChip, KIconButton;
+import 'package:hilody/src/plugins/state/plugin_logs_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/plugins/page/data_block.dart';
+import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KChip, KIconButton;
 import 'package:material_ui/material_ui.dart' show TextButton;
 
 import 'support/harness.dart';
@@ -39,7 +39,7 @@ const _pluginName = 'Demo Lyrics';
 /// Lỗi), the 429 band and the remove dialog. The plugin is installed through
 /// the real install path from a zip built here; the run data comes from two
 /// real runs of its scripts (no network). Screenshots (app window only, in
-/// `$HILODY_SHOT_DIR`, default `/tmp/kanaru-plugin-page-run/shots`) are for
+/// `$HILODY_SHOT_DIR`, default `/tmp/hilody-plugin-page-run/shots`) are for
 /// comparing with mockup 09 by eye and never fail the test.
 ///
 /// Run: `tool/integration_test.sh linux plugin_page_run_test.dart` (through
@@ -54,7 +54,7 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     addTearDown(tester.view.reset);
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final router = container.read(routerProvider);
 
@@ -63,7 +63,7 @@ void main() {
 
     final shotDir = Directory(
       Platform.environment['HILODY_SHOT_DIR'] ??
-          '/tmp/kanaru-plugin-page-run/shots',
+          '/tmp/hilody-plugin-page-run/shots',
     )..createSync(recursive: true);
 
     Future<void> shot(String name) async {
@@ -104,7 +104,7 @@ void main() {
     }
 
     // Install from a zip through the real install path.
-    final temp = Directory.systemTemp.createTempSync('kanaru-plugin-run-');
+    final temp = Directory.systemTemp.createTempSync('hilody-plugin-run-');
     addTearDown(() => temp.deleteSync(recursive: true));
     final zipFile = File('${temp.path}/demo-lyrics.zip')
       ..writeAsBytesSync(_demoZip());
@@ -280,7 +280,7 @@ List<int> _demoZip() {
       'name': _pluginName,
       'version': 1,
       'hosts': ['music.example.com'],
-      'author': 'kanaru-it',
+      'author': 'hilody-it',
       'description': 'Self-check plugin',
     },
     'script': {'search': 'search.js', 'lyrics': 'lyrics.js'},

@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/home/home_limits.dart';
-import 'package:kanaru/src/library/state/home/home_see_all_list.dart';
-import 'package:kanaru/src/library/state/home/home_store_provider.dart';
-import 'package:kanaru/src/library/ui/collections/album_tile.dart';
-import 'package:kanaru/src/library/ui/collections/artist_tile.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/home/home_locations.dart';
-import 'package:kanaru/src/screens/home/ui/see_all/home_grid_page.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/home/home_limits.dart';
+import 'package:hilody/src/library/state/home/home_see_all_list.dart';
+import 'package:hilody/src/library/state/home/home_store_provider.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/library/ui/collections/artist_tile.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/home/home_locations.dart';
+import 'package:hilody/src/screens/home/ui/see_all/home_grid_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/home/state/fake_home_store.dart';
@@ -30,7 +30,7 @@ Future<ProviderContainer> _open(
   String location, {
   double width = 400,
 }) async {
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     width: width,
     height: 800,

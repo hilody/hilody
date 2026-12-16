@@ -3,16 +3,16 @@ import 'dart:io';
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/logs/plugin_log_reader.dart';
-import 'package:kanaru/src/plugins/data/logs/plugin_run_log.dart';
-import 'package:kanaru/src/plugins/domain/logs/log_redaction.dart';
-import 'package:kanaru/src/plugins/domain/logs/run_log_limits.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/screens/plugins/logs/log_rows.dart'
+import 'package:hilody/src/plugins/data/logs/plugin_log_reader.dart';
+import 'package:hilody/src/plugins/data/logs/plugin_run_log.dart';
+import 'package:hilody/src/plugins/domain/logs/log_redaction.dart';
+import 'package:hilody/src/plugins/domain/logs/run_log_limits.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/screens/plugins/logs/log_rows.dart'
     show logKindLabel;
-import 'package:kanaru_ui/kanaru_ui.dart' show KChip, KIconButton;
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KChip, KIconButton;
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 
 import '../support/install_fixtures.dart';
 import '../support/page_fixtures.dart';

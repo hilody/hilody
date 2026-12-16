@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/install/held_package.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/script_checker.dart';
-import 'package:kanaru/src/plugins/domain/install/update_diff.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/script_checker.dart';
+import 'package:hilody/src/plugins/domain/install/update_diff.dart';
 
 void main() {
   group('failureOfProblems', () {

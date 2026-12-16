@@ -2,11 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/playback/state/sleep_estimates.dart';
-import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/playback/state/sleep_estimates.dart';
+import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/ui_host.dart';
@@ -266,7 +266,7 @@ Future<SleepModalHost> pumpSleepModal(
     UncontrolledProviderScope(
       container: ui.container,
       child: MaterialApp(
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         locale: const Locale('vi'),
         localizationsDelegates: [
           AppLocalizations.delegate,

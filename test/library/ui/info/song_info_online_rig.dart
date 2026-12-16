@@ -2,10 +2,10 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/info/song_details.dart';
-import 'package:kanaru/src/library/ui/menus/online_song_entry.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'song_info_fixtures.dart';

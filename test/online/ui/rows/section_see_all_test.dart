@@ -2,18 +2,18 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/contract/script_call.dart';
-import 'package:kanaru/src/online/state/browse/browse_queue.dart';
-import 'package:kanaru/src/online/state/search/online_list_key.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/ui/rows/online_section.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/contract/script_call.dart';
+import 'package:hilody/src/online/state/browse/browse_queue.dart';
+import 'package:hilody/src/online/state/search/online_list_key.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/rows/online_section.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../packages/kanaru_ui/test/support/finders.dart'
+import '../../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
 import '../results_test_support.dart' show songs;
 import '../source/source_page_support.dart' show pageKey;
@@ -43,7 +43,7 @@ Future<List<int>> _pump(
         nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
       ],
       child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         locale: const Locale('vi'),
         localizationsDelegates: [
           AppLocalizations.delegate,

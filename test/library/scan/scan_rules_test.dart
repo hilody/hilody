@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/scan_rules.dart';
-import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
+import 'package:hilody/src/library/domain/scan/scan_rules.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
 ListedFile _file(String locator, {int size = 5000000}) =>
     ListedFile(locator: locator, sizeBytes: size, mtimeMs: 1);

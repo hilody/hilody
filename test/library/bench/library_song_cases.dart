@@ -1,9 +1,9 @@
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
-import 'package:kanaru/src/library/data/browse/song_sections_query.dart';
-import 'package:kanaru/src/library/data/browse/song_type_ahead_query.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/browse/song_sections_query.dart';
+import 'package:hilody/src/library/data/browse/song_type_ahead_query.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
 
 import 'bench_case.dart';
 

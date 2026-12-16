@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/linux_app_paths.dart';
+import 'package:hilody/src/platform/data/linux_app_paths.dart';
 
 void main() {
   test('uses XDG variables when absolute', () {

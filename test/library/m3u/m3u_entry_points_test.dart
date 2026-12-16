@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/state/m3u/m3u_import_progress.dart';
-import 'package:kanaru/src/library/ui/m3u/m3u_entry_points.dart';
-import 'package:kanaru/src/library/ui/m3u/m3u_import_progress_card.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/state/m3u/m3u_import_progress.dart';
+import 'package:hilody/src/library/ui/m3u/m3u_entry_points.dart';
+import 'package:hilody/src/library/ui/m3u/m3u_import_progress_card.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/m3u_flow_harness.dart';

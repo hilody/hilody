@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/router/state/app_flush.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/router/state/app_flush.dart';
 
 void main() {
   test('hidden and paused flush everything, on both shells', () {

@@ -43,7 +43,7 @@ def frame(frame_id, data):
 def text_frame(frame_id, text):
     return frame(frame_id, b"\x03" + text.encode("utf-8"))
 
-frames = [text_frame("TIT2", title), text_frame("TPE1", "Kanaru Fixture")]
+frames = [text_frame("TIT2", title), text_frame("TPE1", "Hilody Fixture")]
 if kind in ("uslt", "uslt-broken"):
     frames.append(frame("USLT", b"\x03eng\x00" + value.encode("utf-8")))
     if kind == "uslt-broken":
@@ -81,18 +81,18 @@ id3 "$OUT/it_broken_id3_tag.mp3" "it_broken_id3_tag" uslt-broken $'Broken tag fi
 
 # FLAC with LRC text in the LYRICS comment (synced, tag).
 tone "$OUT/flac_lrc.flac" -c:a flac -compression_level 8 \
-  -metadata title="IT Flac Lrc Tag" -metadata artist="Kanaru Fixture" \
+  -metadata title="IT Flac Lrc Tag" -metadata artist="Hilody Fixture" \
   -metadata LYRICS=$'[00:00.50]Flac first line\n[00:01.50]Flac second line'
 
 # OGG with plain text in the LYRICS comment (plain, tag).
 tone "$OUT/ogg_plain.ogg" -c:a libvorbis -q:a -1 \
-  -metadata title="IT Ogg Plain Tag" -metadata artist="Kanaru Fixture" \
+  -metadata title="IT Ogg Plain Tag" -metadata artist="Hilody Fixture" \
   -metadata LYRICS=$'Ogg first line\nOgg second line'
 
 # FLAC with foobar2000's `UNSYNCED LYRICS` comment (key with a space) and no
 # `LYRICS` key (plain, tag).
 tone "$OUT/flac_unsynced_space.flac" -c:a flac -compression_level 8 \
-  -metadata title="IT Flac Unsynced Space" -metadata artist="Kanaru Fixture" \
+  -metadata title="IT Flac Unsynced Space" -metadata artist="Hilody Fixture" \
   -metadata "UNSYNCED LYRICS"=$'Unsynced first line\nUnsynced second line'
 
 # Tracks without tag lyrics, with `.lrc` sidecars.
@@ -121,8 +121,8 @@ row_album() {
   local file=$1 title=$2
   shift 2
   tone "$OUT/$file" -c:a flac -compression_level 8 \
-    -metadata title="$title" -metadata artist="Kanaru Fixture" \
-    -metadata album="IT Row Album" -metadata album_artist="Kanaru Fixture" \
+    -metadata title="$title" -metadata artist="Hilody Fixture" \
+    -metadata album="IT Row Album" -metadata album_artist="Hilody Fixture" \
     -metadata date=2020 "$@"
 }
 row_album row_album_1.flac "IT Row Album 1" -metadata track=1

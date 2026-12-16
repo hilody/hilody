@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/platform/domain/system_audio.dart';
+import 'package:hilody/src/platform/domain/system_audio.dart';
 
 /// A phone's media volume behind [SystemAudio], with the real quirks: a muted
 /// stream reads its minimum, setting 0 mutes, unmuting a level 0 stays at 0,

@@ -19,9 +19,9 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * The phone's media volume and output for Dart: method channel
- * `kanaru/system_audio` (set, step, mute, panel, output switcher; each volume
+ * `hilody/system_audio` (set, step, mute, panel, output switcher; each volume
  * call answers with the state read back) and event channel
- * `kanaru/system_audio/events` (the state as a map, as soon as Dart listens
+ * `hilody/system_audio/events` (the state as a map, as soon as Dart listens
  * and on every change).
  *
  * Everything runs on the application context and on the main thread. The
@@ -30,8 +30,8 @@ import io.flutter.plugin.common.MethodChannel
  * is registered once, and its watcher stops when the engine is destroyed.
  */
 object SystemAudioChannel {
-    private const val CHANNEL = "kanaru/system_audio"
-    private const val EVENTS = "kanaru/system_audio/events"
+    private const val CHANNEL = "hilody/system_audio"
+    private const val EVENTS = "hilody/system_audio/events"
 
     // Main thread only. An entry leaves when its engine is destroyed.
     private val watchers = HashMap<FlutterEngine, Watcher>()

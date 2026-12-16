@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/app_paths.dart';
 
-/// Overridden by `runKanaru` (and by tests) with the real value.
+/// Overridden by `runHilody` (and by tests) with the real value.
 final appPathsProvider = Provider<AppPaths>(
   (ref) => throw UnimplementedError('appPathsProvider must be overridden'),
 );

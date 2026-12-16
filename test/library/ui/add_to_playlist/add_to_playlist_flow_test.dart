@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/flow_harness.dart';

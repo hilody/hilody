@@ -1,7 +1,7 @@
 # Plugin host API
 
 What a plugin script (lyrics, translate, source) sees and the limits it runs
-under. Code: `rust/crates/kanaru_plugin_runtime/` (`src/limits.rs` holds every
+under. Code: `rust/crates/hilody_plugin_runtime/` (`src/limits.rs` holds every
 cap, `src/js/host_prelude.js` the script-facing objects). The runtime knows
 nothing about hosts, consent or the network: the app answers `fetch` and stream
 calls through the `PluginHost` trait (see
@@ -525,10 +525,10 @@ function prototype and `globalThis` for the global object.
 
 ## Compatibility check
 
-`rust/crates/kanaru_plugin_runtime/tests/compat_repo.rs` runs every plugin of a
+`rust/crates/hilody_plugin_runtime/tests/compat_repo.rs` runs every plugin of a
 plugin repository against a fake host (every fetch answered `200 {}`), locally
 only: `HILODY_PLUGIN_REPO=http://127.0.0.1:8765/plugins.json cargo test -p
-kanaru_plugin_runtime --test compat_repo -- --nocapture`, with the repository
+hilody_plugin_runtime --test compat_repo -- --nocapture`, with the repository
 folder served by `python3 -m http.server 8765 --bind 127.0.0.1`. Without the
 variable the test skips itself, so CI never runs it. It fails on `Internal`,
 `Stack`, `Memory` or `Timeout`, on a missing host global, on a failing

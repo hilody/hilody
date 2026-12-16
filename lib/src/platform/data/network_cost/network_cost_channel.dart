@@ -16,14 +16,14 @@ NetworkCostLevel networkCostLevelOfName(Object? name) => switch (name) {
   _ => NetworkCostLevel.unknown,
 };
 
-/// Android and iOS: the event channel `kanaru/network_cost`. The native side
+/// Android and iOS: the event channel `hilody/network_cost`. The native side
 /// (`NetworkCostChannel.kt`: `ConnectivityManager`; `NetworkCostChannel.swift`:
 /// `NWPathMonitor`) sends the level as soon as it is listened to and again on
 /// every change. Until the first message, and after any error, the level is
 /// `unknown`.
 class ChannelNetworkCost extends NetworkCostHolder {
   ChannelNetworkCost({EventChannel? channel}) : super() {
-    _sub = (channel ?? const EventChannel('kanaru/network_cost'))
+    _sub = (channel ?? const EventChannel('hilody/network_cost'))
         .receiveBroadcastStream()
         .listen(
           (name) => update(networkCostLevelOfName(name)),

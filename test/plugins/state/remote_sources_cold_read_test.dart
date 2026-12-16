@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
-import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart'
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
+import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart'
     show RestoreAction;
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/streaming_slot_preference.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/streaming_slot_preference.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 
 import '../../support/async_settle.dart';
 import '../data/store_test_support.dart';

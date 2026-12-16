@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_limits.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_limits.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_parse.dart';
 
 M3uParse parse(String s) => parseM3u(Uint8List.fromList(utf8.encode(s)));
 List<String> texts(M3uParse p) => p.entries.map((e) => e.text).toList();

@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show InsertMode, Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/play_stats_bulk.dart';
-import 'package:kanaru/src/database/tables.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/play_stats_bulk.dart';
+import 'package:hilody/src/database/tables.dart';
 
 import 'support/test_db.dart';
 
@@ -59,7 +59,7 @@ void main() {
 
   test('the barrels do not export the play_stats_ctl type', () {
     for (final f in [
-      'lib/kanaru.dart',
+      'lib/hilody.dart',
       'lib/src/database/database.dart',
       'lib/src/database/tables.dart',
     ]) {

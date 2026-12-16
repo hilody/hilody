@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/data/tool_env_write.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_repository.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/ai/data/tool_env_write.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';

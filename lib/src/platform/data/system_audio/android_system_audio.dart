@@ -52,16 +52,16 @@ SystemAudioState? systemAudioStateOf(Object? message) {
   );
 }
 
-/// Android: the channels `kanaru/system_audio` (calls) and
-/// `kanaru/system_audio/events` (state). The native side
+/// Android: the channels `hilody/system_audio` (calls) and
+/// `hilody/system_audio/events` (state). The native side
 /// (`SystemAudioChannel.kt`) reads and sets the music stream of `AudioManager`
 /// and sends the state when it is listened to and on every change; it watches
 /// the system only while someone listens to [watch].
 class AndroidSystemAudio implements SystemAudio {
   AndroidSystemAudio({MethodChannel? method, EventChannel? events})
-    : _method = method ?? const MethodChannel('kanaru/system_audio'),
+    : _method = method ?? const MethodChannel('hilody/system_audio'),
       _eventChannel =
-          events ?? const EventChannel('kanaru/system_audio/events');
+          events ?? const EventChannel('hilody/system_audio/events');
 
   final MethodChannel _method;
   final EventChannel _eventChannel;

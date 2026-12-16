@@ -9,19 +9,19 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/state/online_playback_providers.dart';
-import 'package:kanaru/src/playback/data/media_kit_engine.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/state/online_playback_providers.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/state/audio_engine_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
 import 'package:material_ui/material_ui.dart' show Navigator;
 
@@ -64,7 +64,7 @@ void main() {
     final port = _SeamPort(server, token);
     final hooks = <Map<String, String>>[];
 
-    final app = await startKanaru(
+    final app = await startHilody(
       tester,
       overrides: [
         onlineRemotePlaybackProvider.overrideWithValue(port),
@@ -206,7 +206,7 @@ void main() {
           final bytes = (await image.toByteData(
             format: ui.ImageByteFormat.png,
           ))!;
-          final dir = Directory('/tmp/kanaru-it/shots')
+          final dir = Directory('/tmp/hilody-it/shots')
             ..createSync(recursive: true);
           File('${dir.path}/linux-remoteseam-$name.png')
               .writeAsBytesSync(bytes.buffer.asUint8List());
@@ -344,7 +344,7 @@ void main() {
     expect(refused, isNotEmpty);
     expect(
       refused.first['stream-open-filename'],
-      'kanaru-refused://',
+      'hilody-refused://',
       reason: 'the hook refused through stream-open-filename',
     );
     await shot('05-refused-format');
@@ -384,7 +384,7 @@ const _hookProps = [
 Future<Uint8List> _readFixture() async {
   for (final path in const [
     'integration_test/fixtures/music/none.mp3',
-    '/sdcard/Music/kanaru-it/none.mp3',
+    '/sdcard/Music/hilody-it/none.mp3',
   ]) {
     final f = File(path);
     if (f.existsSync()) return f.readAsBytes();

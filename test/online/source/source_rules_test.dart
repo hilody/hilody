@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/source/source_labels.dart';
-import 'package:kanaru/src/online/domain/source/source_list.dart';
-import 'package:kanaru/src/online/domain/source/source_prefs.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/source/source_labels.dart';
+import 'package:hilody/src/online/domain/source/source_list.dart';
+import 'package:hilody/src/online/domain/source/source_prefs.dart';
 
 SourceEntry _e(String id, {bool broken = false}) =>
     SourceEntry(installId: id, name: id.toUpperCase(), broken: broken);

@@ -5,16 +5,16 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_gap_mark.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_spinner.dart';
-import 'package:kanaru/src/lyrics/ui/now_playing_lyric_line.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_spinner.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_spinner_finders.dart';
@@ -229,7 +229,7 @@ void main() {
 
   testWidgets('the line is primary where it reads on the ground, else '
       'onSurface', (tester) async {
-    final scheme = buildKanaruTheme(brightness: Brightness.light).colorScheme;
+    final scheme = buildHilodyTheme(brightness: Brightness.light).colorScheme;
     Color color() => tester.widget<Text>(find.text('Short')).style!.color!;
     final host = LyricsUiHost(lyrics: LyricsShown(_one('Short')), line: 0);
     await host.pump(tester, _page());

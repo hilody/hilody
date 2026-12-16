@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/format/time_of_day_text.dart';
+import 'package:hilody/src/foundation/format/time_of_day_text.dart';
 
 void main() {
   test('morning time is zero padded', () {

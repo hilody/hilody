@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -27,7 +27,7 @@ void main() {
   for (final h in [500.0, 800.0]) {
     testWidgets('Tab in the desktop sidebar follows the screen order, '
         'height $h', (tester) async {
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         extensions: [const NavFixture()],
         width: 1280,

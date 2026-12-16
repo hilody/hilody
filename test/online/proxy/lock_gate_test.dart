@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/lock_gate.dart';
+import 'package:hilody/src/online/data/proxy/lock_gate.dart';
 
 import '../../playback/support/manual_open_clock.dart';
 

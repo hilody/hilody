@@ -1,4 +1,4 @@
-import '../extension/kanaru_extension.dart';
+import '../extension/hilody_extension.dart';
 import '../extension/state/extension_registry.dart';
 import 'ui/history/history_registration.dart';
 import 'ui/library_browse_registration.dart';
@@ -7,7 +7,7 @@ import 'ui/scan/library_scan_registration.dart';
 
 /// Library and Playlists: nav entries and root pages. Each concern registers
 /// from its own file.
-class LibraryExtension implements KanaruExtension {
+class LibraryExtension implements HilodyExtension {
   const LibraryExtension();
 
   @override

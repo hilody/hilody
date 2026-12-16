@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/domain/online/source_prefs.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/source_prefs.dart';
 
 LyricsSource _source(String id, {LyricsSourceOrigin? origin}) {
   final o = origin ?? LyricsSourceOrigin.repo;

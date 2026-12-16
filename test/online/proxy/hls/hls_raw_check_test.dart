@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_raw_check.dart';
-import 'package:kanaru/src/online/domain/hls/hls_values.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_raw_check.dart';
+import 'package:hilody/src/online/domain/hls/hls_values.dart';
 
 void main() {
   final base = Uri.parse('https://cdn.example.com/a/index.m3u8');

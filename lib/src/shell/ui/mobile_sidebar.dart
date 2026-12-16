@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../extension/state/registry_entries.dart';
@@ -95,7 +95,7 @@ class _Head extends StatelessWidget {
         spacing: KSpace.x3,
         children: [
           const SizedBox(width: KSpace.x3),
-          const KanaruLogo(size: KIconSize.lg),
+          const HilodyLogo(size: KIconSize.lg),
           // Flexible: at a large text size the name gives way instead of
           // running out of the 232 dp.
           Flexible(

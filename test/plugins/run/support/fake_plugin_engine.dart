@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 /// What a scripted run does: answer from the request and the fetch callback.
 typedef EngineScript = Future<EngineResult> Function(

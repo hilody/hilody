@@ -5,26 +5,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
-import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/search/online_search_controller.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/state/search/suggest_controller.dart';
-import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
-import 'package:kanaru/src/online/ui/genre/online_genre_routes.dart';
-import 'package:kanaru/src/online/ui/see_all/online_see_all_routes.dart';
-import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/library/state/search_history/search_history_provider.dart';
+import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/search/suggest_controller.dart';
+import 'package:hilody/src/online/ui/search/online_search_routes.dart';
+import 'package:hilody/src/online/ui/genre/online_genre_routes.dart';
+import 'package:hilody/src/online/ui/see_all/online_see_all_routes.dart';
+import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
-import 'package:kanaru/src/online/ui/states/online_clock.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/online/ui/states/online_clock.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_search.dart';
@@ -168,7 +168,7 @@ Future<OnlineHarness> pumpOnline(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         locale: const Locale('vi'),
         localizationsDelegates: [
           AppLocalizations.delegate,

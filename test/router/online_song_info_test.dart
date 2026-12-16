@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart' show FocusManager, FocusHighlightMode;
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/online/ui/detail/online_album_page.dart';
-import 'package:kanaru/src/online/ui/detail/online_artist_page.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/online/ui/detail/online_album_page.dart';
+import 'package:hilody/src/online/ui/detail/online_artist_page.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../library/ui/info/song_info_harness.dart' show link;
 import '../library/ui/info/song_info_online_rig.dart' show focusName;

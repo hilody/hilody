@@ -1,10 +1,10 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/play_pause_button.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
-import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/ui/play_pause_button.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_controls.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
 

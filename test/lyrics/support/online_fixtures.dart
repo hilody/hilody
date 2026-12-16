@@ -1,4 +1,4 @@
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
 
 const syncedBody = LyricsBody(syncedLrc: '[00:01.00] a', plain: 'a');
 

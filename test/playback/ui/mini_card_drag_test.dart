@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/ui/mini_card_drag.dart';
+import 'package:hilody/src/playback/ui/mini_card_drag.dart';
 
 class _Log {
   final events = <String>[];

@@ -2,17 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
-import 'package:kanaru/src/online/state/browse/source_page_state.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/ui/source/source_page.dart';
-import 'package:kanaru/src/online/ui/states/online_clock.dart';
-import 'package:kanaru/src/online/ui/states/online_plugin_links.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/state/browse/source_page_controller.dart';
+import 'package:hilody/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/source/source_page.dart';
+import 'package:hilody/src/online/ui/states/online_clock.dart';
+import 'package:hilody/src/online/ui/states/online_plugin_links.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'source_page_support.dart';
@@ -128,7 +128,7 @@ Future<ShellHandle> pumpSource(
       container: container,
       child: MaterialApp.router(
         routerConfig: router,
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         locale: const Locale('vi'),
         localizationsDelegates: [
           AppLocalizations.delegate,

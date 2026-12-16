@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'online_detail_rig.dart';

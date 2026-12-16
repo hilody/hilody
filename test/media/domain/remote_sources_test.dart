@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 
 RemoteTrackInfo song(String installId, {String? account}) => RemoteTrackInfo(
   sourceId: 1,

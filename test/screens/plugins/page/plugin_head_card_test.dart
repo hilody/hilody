@@ -2,9 +2,9 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart' show Size, Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 
 import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';

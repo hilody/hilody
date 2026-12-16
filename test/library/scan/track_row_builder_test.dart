@@ -2,18 +2,18 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
-import 'package:kanaru/src/library/domain/scan/lrc_match.dart';
-import 'package:kanaru/src/library/domain/scan/native_failure.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
-import 'package:kanaru/src/library/domain/scan/scan_diff.dart';
-import 'package:kanaru/src/library/domain/scan/scan_folder.dart';
-import 'package:kanaru/src/library/domain/scan/scan_versions.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
-import 'package:kanaru/src/library/domain/tags/extra_tags.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/scan/lrc_match.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/scan/scan_diff.dart';
+import 'package:hilody/src/library/domain/scan/scan_folder.dart';
+import 'package:hilody/src/library/domain/scan/scan_versions.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
 const _folder = ScanFolder(sourceId: 7, sourceUid: 'src-7', root: '/music');
 const _file = ListedFile(

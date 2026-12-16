@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/domain/scan/artist_split.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/domain/scan/artist_split.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 /// Writes one track the way the scanner does: through `upsertTrackSnapshot`
 /// and `writeTrackNames`, with every stored search, sort and key column

@@ -3,17 +3,17 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/library/data/cloud/enrich_runner.dart';
-import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
-import 'package:kanaru/src/library/domain/cloud/cloud_versions.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
-import 'package:kanaru/src/library/state/cloud/cloud_accounts_providers.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru/src/storage/data/webdav/webdav_provider.dart';
-import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
+import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
 import '../../../storage/webdav/server.dart';
 import '../../../support/test_app_paths.dart';

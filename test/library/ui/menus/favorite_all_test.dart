@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/ui/menus/album_menu.dart';
-import 'package:kanaru/src/library/ui/menus/artist_menu.dart';
-import 'package:kanaru/src/library/ui/menus/favorite_all.dart';
-import 'package:kanaru/src/library/ui/menus/group_menu.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/ui/menus/album_menu.dart';
+import 'package:hilody/src/library/ui/menus/artist_menu.dart';
+import 'package:hilody/src/library/ui/menus/favorite_all.dart';
+import 'package:hilody/src/library/ui/menus/group_menu.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import 'package:material_ui/material_ui.dart' show SnackBar;
 

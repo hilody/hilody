@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/data/repos/repo_address_guard.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_repo_rows.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/data/repos/repo_address_guard.dart';
+import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 
 import '../../database/support/test_db.dart';
 import '../fixtures/catalog_support.dart';

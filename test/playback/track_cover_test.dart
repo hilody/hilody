@@ -3,20 +3,20 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/remote_track_info.dart';
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru/src/playback/state/cover_providers.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/playback/state/cover_providers.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../support/async_settle.dart';
 import '../support/fake_remote_covers.dart';
 import '../support/test_app_paths.dart';
 
-import 'package:kanaru/src/media/domain/track_art.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
 
 void main() {
   const key = 'ab/0123456789abcdef0123456789abcdef';

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:kanaru/src/library/domain/playlists/playlist_import.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_store.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_import.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_store.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 /// A [PlaylistStore] that forwards to a real one and can be told to fail or
 /// to wait, so the dialogs' error and double-submit paths run against the

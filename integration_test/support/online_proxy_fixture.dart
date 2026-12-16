@@ -6,22 +6,22 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/online/data/playback/remote_playback_impl.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
-import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
-import 'package:kanaru/src/online/state/online_playback_providers.dart';
-import 'package:kanaru/src/playback/domain/playable.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/online/data/playback/remote_playback_impl.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/online/data/proxy/proxy_paths.dart';
+import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/online/state/online_playback_providers.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../test/lyrics/support/fake_plugin_runner.dart';
 import '../../test/online/proxy/support/fixture_upstream.dart';
@@ -269,7 +269,7 @@ class OnlineWorld {
     return w;
   }
 
-  /// The overrides the test passes to `startKanaru`.
+  /// The overrides the test passes to `startHilody`.
   List<Override> overrides({required ProxyLimits limits}) => [
     // The fixture hosts are `.test` names a manifest may not declare: the
     // rows report them as the declared ones, like the unit tests do.

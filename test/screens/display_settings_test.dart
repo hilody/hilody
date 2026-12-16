@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/screens/settings/state/display_settings.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/screens/settings/state/display_settings.dart';
 
 import '../support/memory_settings_store.dart';
 

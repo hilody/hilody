@@ -2,7 +2,7 @@
 
 ## Order
 
-1. **Repository skeleton** (done): pub workspace, `kanaru_ui`, architecture
+1. **Repository skeleton** (done): pub workspace, `hilody_ui`, architecture
    gate, module DAG, two shells, router, registry, empty database, docs, CI.
 2. **Storage design and schema v1** (done): tables and helpers of schema v1
    (spec: `docs/system-architecture-database.md`). Groups that belong to later
@@ -13,7 +13,7 @@
      storage volumes), schema additions (scan columns, `track_artists`,
      `queue_entries`, `cover_colors`, folder exclusions), media domain types and
      library keys, cross-lane contracts with seeds, router registry with nav
-     bands and flush hooks, shared `kanaru_ui` widgets, Rust base crates
+     bands and flush hooks, shared `hilody_ui` widgets, Rust base crates
      (error DTO, panic guard, worker pools).
    - **Lane A, scanner and first run**: media permissions, music folders,
      tag and cover passes in Rust, the scan itself, the first-run screen and the
@@ -29,7 +29,7 @@
    Repository, install / update / remove flows, the plugin page); the form of
    "Cài đặt của plugin" is next (its slot is on the page), then the lyrics and
    translation consumers and the plugin runtime parts the page shows as "Sắp có".
-   **Fast scroller** (`KFastScroller` in `kanaru_ui`): wired to the five
+   **Fast scroller** (`KFastScroller` in `hilody_ui`): wired to the five
    Library tabs (Songs, Albums, Artists, Genres, Folders; lists and grids, the
    folder tree as two targets) with group bubble, jump sheet and desktop
    type-ahead, and to the detail pages (album, playlist, artist, genre,
@@ -66,7 +66,7 @@ Database:
 - Mood playlists: callers must set `name_key` (lower case, collapsed spaces,
   NFC); the database does not compute it.
 - A failing startup hook of an extension stops the app at the error screen;
-  per-extension disable is undecided (`lib/kanaru_bootstrap.dart`).
+  per-extension disable is undecided (`lib/hilody_bootstrap.dart`).
 - Cover colour rows are not collected yet (`cover_colors`, `lib/src/database/cover_colors_store.dart`). Online rows are added lazily (played plugin covers); a future sweep of unreferenced rows may drop the unadopted ones (recomputed on next play) and keeps those an adopted cover references through `tracks.cover_key`.
 
 Scanner (lane A, on the foundation's columns and helpers):
@@ -94,7 +94,7 @@ Wave 1 follow-ups (not in wave 1 by decision; each needs its own design):
 - Add-to-playlist (done).
 - Play and pause fades done (settings `playback.fade_in_ms` and `playback.fade_out_ms`, default Off; the fade-out ends before mpv moves to the next entry). Playback speed engine done (0.5× to 2×, pitch kept, saved, followed by media controls, listens and the sleep estimates); its control in the app comes later.
 - Font picker done (SET-03 font part): Settings › Appearance › Fonts with built-in, downloadable catalog (release `fonts-v1`) and custom imported fonts; spec: `docs/system-architecture-fonts.md`.
-- Golden tests for `kanaru_ui` widgets once a golden setup exists.
+- Golden tests for `hilody_ui` widgets once a golden setup exists.
 - `cargo deny` license and duplicate check.
 - Linux packaging with an LGPL libmpv build (mpv `-Dgpl=false`, FFmpeg without `--enable-gpl`) before any Linux release: a GPL libmpv cannot ship with the EULA app.
 - Shared menu model for the queue row and the song menu.
@@ -102,4 +102,4 @@ Wave 1 follow-ups (not in wave 1 by decision; each needs its own design):
 Gate and tooling:
 - UI rules (no `Colors.*`, numeric `EdgeInsets`, `Divider`, `ListTile`, ...)
   are not in the gate yet (`tool/architecture_lint`).
-- Window screenshots on Wayland (skill `kanaru-run`).
+- Window screenshots on Wayland (skill `hilody-run`).

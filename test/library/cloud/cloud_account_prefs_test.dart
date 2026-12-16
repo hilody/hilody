@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/cloud/cloud_account_prefs.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_account_prefs.dart';
 
 void main() {
   const initial = CloudAccountPrefs();

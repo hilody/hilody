@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/lyrics/ui/online/online_source_providers.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/lyrics/ui/online/online_source_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../../screens/plugins/support/plugin_fixtures.dart' show liveRow;
 

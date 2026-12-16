@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/image_picker_leftovers.dart';
+import 'package:hilody/src/platform/data/image_picker_leftovers.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/state/font_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/router/ui/app_theme_provider.dart';
+import 'package:hilody/src/fonts/state/font_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/router/ui/app_theme_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/memory_settings_store.dart';

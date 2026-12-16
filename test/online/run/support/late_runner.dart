@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:kanaru/src/plugins/data/run/plugin_runner.dart';
-import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 /// A `PluginRunner` whose runs the test ends by hand, and that ignores the
 /// turn token: the real runner decides a run's outcome (and whether storage

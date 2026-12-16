@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/state/chat_view/page_suggestions.dart';
-import 'package:kanaru/src/library/domain/ask_ai_target.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/browse/detail_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/state/chat_view/page_suggestions.dart';
+import 'package:hilody/src/library/domain/ask_ai_target.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/browse/detail_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 
 final _l10n = AppLocalizationsEn();
 final _album = albumKeyFor(

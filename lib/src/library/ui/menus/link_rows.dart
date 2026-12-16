@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart' show IconData;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../domain/browse/menu_targets.dart';
 import '../folders/folder_locations.dart';

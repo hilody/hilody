@@ -5,7 +5,7 @@ const seekbarBaselineRange = (min: 0.2, max: 0.9);
 const seekbarDefaultBaseline = 0.5;
 const seekbarGlowRange = (min: 0.0, max: 16.0);
 
-/// Height of the seek bar band in dp. Mirrors `seekBandHeight` of kanaru_ui
+/// Height of the seek bar band in dp. Mirrors `seekBandHeight` of hilody_ui
 /// (this domain code cannot import it; a test keeps them equal). `baseline`
 /// is a share of it: `translateY = (baseline - 0.5) * seekbarBandHeight`.
 const double seekbarBandHeight = 72;

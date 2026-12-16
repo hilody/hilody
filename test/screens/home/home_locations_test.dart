@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/home/home_windows.dart';
-import 'package:kanaru/src/screens/home/home_locations.dart';
+import 'package:hilody/src/library/domain/home/home_windows.dart';
+import 'package:hilody/src/screens/home/home_locations.dart';
 
 void main() {
   test('the four see-all pages sit under /home', () {

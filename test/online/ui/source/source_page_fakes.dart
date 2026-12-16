@@ -1,9 +1,9 @@
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
-import 'package:kanaru/src/online/state/browse/source_page_state.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/browse/source_page_controller.dart';
+import 'package:hilody/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
 
 import '../results_test_support.dart';
 import 'source_page_support.dart' show pageKey;

@@ -1,8 +1,8 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/gen/app_localizations.dart';
-import '../extension/kanaru_extension.dart';
+import '../extension/hilody_extension.dart';
 import '../extension/state/extension_registry.dart';
 import '../extension/state/registry_entries.dart';
 import 'ui/cloud/cloud_routes.dart';
@@ -13,7 +13,7 @@ import 'ui/see_all/online_see_all_routes.dart';
 import 'ui/search/online_search_routes.dart';
 
 /// Online sources: nav entry and root page.
-class OnlineExtension implements KanaruExtension {
+class OnlineExtension implements HilodyExtension {
   const OnlineExtension();
 
   @override

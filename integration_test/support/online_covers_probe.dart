@@ -7,17 +7,17 @@ import 'package:flutter/widgets.dart' show Element, Navigator, Text;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
-import 'package:kanaru/src/plugins/domain/catalog/repo_url.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KCover;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/plugins/domain/catalog/repo_url.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KCover;
 
 import 'harness.dart';
 
@@ -265,7 +265,7 @@ Future<List<String>> openMenuExpectNoGoneNotice(
 }) async {
   final l10n = appL10n(tester);
   final gone = find.text(l10n.libraryNotFoundMessage);
-  // KLayeredMenu is private to kanaru_ui: a menu is "open" when one of the
+  // KLayeredMenu is private to hilody_ui: a menu is "open" when one of the
   // song menu's queue / playlist rows is on screen.
   final actions = [l10n.libraryMenuPlayNext, l10n.libraryMenuAddToPlaylist];
   List<String> seen() => [

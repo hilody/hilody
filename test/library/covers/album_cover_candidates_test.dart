@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/covers/album_cover_candidates.dart';
+import 'package:hilody/src/library/domain/covers/album_cover_candidates.dart';
 
 import 'cover_test_support.dart';
 

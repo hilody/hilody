@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:kanaru/src/library/data/playlists/playlist_repository.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 /// The real [PlaylistRepository] with a failure or a stall injected per
 /// method. Everything else (and every method with nothing injected) is the

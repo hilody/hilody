@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/setting.dart';
+import 'package:hilody/src/platform/domain/setting.dart';
 
 enum _Color { red, green }
 

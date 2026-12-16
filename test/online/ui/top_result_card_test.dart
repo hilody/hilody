@@ -1,17 +1,17 @@
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/ui/rows/online_top_result_buttons.dart';
-import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/rows/online_top_result_buttons.dart';
+import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncData, AsyncLoading;
 import 'package:flutter_riverpod/misc.dart' show Override;

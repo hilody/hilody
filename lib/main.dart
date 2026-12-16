@@ -1,4 +1,4 @@
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru_extensions/kanaru_extensions.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody_extensions/hilody_extensions.dart';
 
-Future<void> main() => runKanaru(extensions: bundledExtensions);
+Future<void> main() => runHilody(extensions: bundledExtensions);

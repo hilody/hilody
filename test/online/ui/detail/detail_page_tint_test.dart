@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/detail/detail_header.dart';
-import 'package:kanaru/src/library/ui/detail/detail_tint.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
-import 'package:kanaru/src/media/state/remote_covers_provider.dart';
-import 'package:kanaru/src/online/domain/contract/online_detail.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/library/ui/detail/detail_header.dart';
+import 'package:hilody/src/library/ui/detail/detail_tint.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
 
 import '../../../support/fake_remote_covers.dart';
 import 'detail_support.dart';

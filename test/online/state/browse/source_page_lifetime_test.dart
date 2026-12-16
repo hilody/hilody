@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
-import 'package:kanaru/src/online/state/browse/source_page_state.dart';
+import 'package:hilody/src/online/domain/contract/source_scripts.dart';
+import 'package:hilody/src/online/state/browse/source_page_state.dart';
 
 import '../../ui/online_ui_support.dart' show audius;
 import 'browse_test_support.dart';

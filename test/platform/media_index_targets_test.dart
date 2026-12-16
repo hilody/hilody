@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/media_store/media_index_targets.dart';
+import 'package:hilody/src/platform/data/media_store/media_index_targets.dart';
 
 void main() {
   const internal = '/storage/emulated/0';

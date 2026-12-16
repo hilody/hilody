@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Gate. Run from anywhere inside the nix shell:
-#   tool/check                  static + app tests + kanaru_ui tests (the full local gate)
+#   tool/check                  static + app tests + hilody_ui tests (the full local gate)
 #   tool/check --rust           the above, then tool/check_rust (fmt, unsafe grep, audit, test, clippy)
 # Parts, one per CI job:
 #   tool/check static           merge_arb --check, check_reuse, check_names, gen-l10n, flutter analyze, dart analyze,
 #                               check_architecture, the architecture_lint package tests
 #   tool/check app-tests [I/N] [-- <flutter test args>]
 #                               gen-l10n, then the app tests (test/**/*_test.dart); with I/N only shard I of N
-#   tool/check ui-tests         packages/kanaru_ui tests
+#   tool/check ui-tests         packages/hilody_ui tests
 #
 # Shard contract (owner: plans/261203-2200-ci-test-sharding; CI relies on it):
 #   1. CI selects app tests only through `tool/check app-tests I/N`. I is 1-based (1..N).
@@ -102,7 +102,7 @@ run_app_tests() {
 }
 
 ui_tests() {
-  (cd packages/kanaru_ui && flutter test)
+  (cd packages/hilody_ui && flutter test)
 }
 
 case "${1:-}" in

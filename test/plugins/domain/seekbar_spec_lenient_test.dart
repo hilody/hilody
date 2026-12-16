@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_spec_read.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec_read.dart';
 
 import 'seekbar_spec_test.dart' show block, emitter, thumb;
 

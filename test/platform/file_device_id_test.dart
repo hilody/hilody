@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/ids/ulid.dart';
-import 'package:kanaru/src/platform/data/file_device_id.dart';
+import 'package:hilody/src/foundation/ids/ulid.dart';
+import 'package:hilody/src/platform/data/file_device_id.dart';
 
 void main() {
   late Directory dir;

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../test/online/ui/online_ui_support.dart' show sourceId;
 import 'online_playlist_genre_data.dart';

@@ -5,20 +5,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
 
 import '../support/fake_scan_commands.dart';
 import '../support/icon_button_finders.dart';
 
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/platform/domain/settings_store.dart';
-import 'package:kanaru/src/shell/ui/mobile_shell.dart';
-import 'package:kanaru/src/router/ui/kanaru_app.dart' show KanaruApp;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
+import 'package:hilody/src/shell/ui/mobile_shell.dart';
+import 'package:hilody/src/router/ui/hilody_app.dart' show HilodyApp;
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
@@ -38,7 +38,7 @@ class _ThrowingStore extends MemorySettingsStore {
   Future<void> flush() => Future.error(StateError('disk'));
 }
 
-class _Ext implements KanaruExtension {
+class _Ext implements HilodyExtension {
   _Ext(this.onRegister);
   final void Function(ExtensionRegistry r) onRegister;
   @override
@@ -50,7 +50,7 @@ class _Ext implements KanaruExtension {
 Future<void> _pump(
   WidgetTester tester,
   double width, {
-  List<KanaruExtension> extra = const [],
+  List<HilodyExtension> extra = const [],
   SettingsStore? store,
   FakeScanCommands? scanner,
   ScanStatus scan = const ScanIdle(),
@@ -58,8 +58,8 @@ Future<void> _pump(
   // A second app in one test replaces the first: take the first down fully,
   // so the autoDispose providers the sidebar watches finish disposing (a
   // timer each) instead of leaving one pending at the end of the test.
-  if (find.byType(KanaruApp).evaluate().isNotEmpty) await unmountApp(tester);
-  await pumpKanaruApp(
+  if (find.byType(HilodyApp).evaluate().isNotEmpty) await unmountApp(tester);
+  await pumpHilodyApp(
     tester,
     width: width,
     extensions: [const NavFixture(), ...extra],

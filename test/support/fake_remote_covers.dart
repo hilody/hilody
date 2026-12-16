@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
 
 /// One load of [FakeRemoteCovers]: answered by hand with [complete], or at
 /// once when the port has an `answer`. Releasing an unanswered load completes

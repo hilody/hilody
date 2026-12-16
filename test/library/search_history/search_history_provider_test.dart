@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/library/state/search_history/search_history_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 import '../../support/memory_settings_store.dart';
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/hls/hls_playlist_parser.dart';
+import 'package:hilody/src/online/domain/hls/hls_playlist_parser.dart';
 
 import 'hls_test_support.dart';
 

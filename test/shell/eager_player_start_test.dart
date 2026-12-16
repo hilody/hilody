@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
@@ -11,7 +11,7 @@ void main() {
     testWidgets('the $name shell creates the player after its first frame', (
       tester,
     ) async {
-      final container = await pumpKanaruApp(
+      final container = await pumpHilodyApp(
         tester,
         extensions: [const NavFixture()],
         width: width,

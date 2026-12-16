@@ -2,23 +2,23 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/scan_pipeline.dart';
-import 'package:kanaru/src/foundation/path/posix_path.dart' show fileStemOf;
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/library/domain/scan/scan_rules.dart';
-import 'package:kanaru/src/library/state/scan/duplicate_hiding.dart';
-import 'package:kanaru/src/library/state/scan/scan_settings.dart';
-import 'package:kanaru/src/platform/data/json_settings_store.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/storage/data/local_folder_source.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
+import 'package:hilody/src/foundation/path/posix_path.dart' show fileStemOf;
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/domain/scan/scan_rules.dart';
+import 'package:hilody/src/library/state/scan/duplicate_hiding.dart';
+import 'package:hilody/src/library/state/scan/scan_settings.dart';
+import 'package:hilody/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/storage/data/local_folder_source.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/cover_fixtures.dart';
 import 'support/pipeline_fixtures.dart';
 import 'support/scan_fixtures.dart';
 
-import 'package:kanaru/src/foundation/path/posix_path.dart';
+import 'package:hilody/src/foundation/path/posix_path.dart';
 
 void main() {
   late AppDatabase db;

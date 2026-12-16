@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/storage/data/root_presence.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/storage/data/root_presence.dart';
 
 class _Catalog with NoFolderAccess implements LocalAudioCatalog {
   _Catalog({this.android = false, this.documents, this.reachable = true});
@@ -48,7 +48,7 @@ void main() {
   late Directory tmp;
   late String root;
   setUp(() {
-    tmp = Directory.systemTemp.createTempSync('kanaru_presence_test');
+    tmp = Directory.systemTemp.createTempSync('hilody_presence_test');
     root = '${tmp.path}/usb';
     Directory(root).createSync();
   });

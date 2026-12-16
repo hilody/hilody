@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_languages.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_languages.dart';
 
 void main() {
   test('missing or non-list values are global', () {

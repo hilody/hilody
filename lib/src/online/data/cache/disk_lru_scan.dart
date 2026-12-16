@@ -10,7 +10,7 @@ import 'cover_names.dart';
 final _log = Logger('online.cover');
 
 /// Prefix of a folder that is being deleted after a purge.
-const String coverTrashPrefix = '.kanaru-trash-';
+const String coverTrashPrefix = '.hilody-trash-';
 
 /// One stored cover: a complete `thumb` + `full` pair.
 class LruEntry {

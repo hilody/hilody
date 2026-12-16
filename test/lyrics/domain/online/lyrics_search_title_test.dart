@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_match_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_target.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_match_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 void main() {
   group('searchTitle', () {

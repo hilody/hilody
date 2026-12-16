@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/saved_queue_store.dart'
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/saved_queue_store.dart'
     show SavedQueueOutcome;
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/replaced_queue.dart';
-import 'package:kanaru/src/playback/data/saved_queue_writer.dart';
-import 'package:kanaru/src/playback/state/saved_queue_recorder.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/replaced_queue.dart';
+import 'package:hilody/src/playback/data/saved_queue_writer.dart';
+import 'package:hilody/src/playback/state/saved_queue_recorder.dart';
 import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';

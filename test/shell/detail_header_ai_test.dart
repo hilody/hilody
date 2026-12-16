@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/detail/detail_header.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/detail/detail_header.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
@@ -12,7 +12,7 @@ import '../support/nav_fixture.dart';
 
 /// A detail page: a header with a back button and one page action (the
 /// playlist's edit toggle), the way `DetailHeader` builds it.
-class _Detail implements KanaruExtension {
+class _Detail implements HilodyExtension {
   const _Detail();
   @override
   String get id => 'detail-header';
@@ -79,7 +79,7 @@ Future<void> _openDetail(
   double width, {
   String page = 'detail',
 }) async {
-  await pumpKanaruApp(
+  await pumpHilodyApp(
     tester,
     extensions: [const NavFixture(), const _Detail()],
     width: width,

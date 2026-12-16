@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
 
 void main() {
   final ok = 'ab/${'0123456789abcdef' * 2}';

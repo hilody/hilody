@@ -3,26 +3,26 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/folder_exclusion_providers.dart';
-import 'package:kanaru/src/library/state/music_folders_providers.dart';
-import 'package:kanaru/src/library/state/scan/music_folder_editor.dart';
-import 'package:kanaru/src/library/state/scan/music_folder_editor_provider.dart';
-import 'package:kanaru/src/library/state/scan/scan_settings.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
-import 'package:kanaru/src/platform/state/local_audio_catalog_provider.dart';
-import 'package:kanaru/src/platform/state/media_permissions_provider.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/platform/state/storage_volumes_provider.dart';
-import 'package:kanaru/src/screens/first_run/ui/first_run_page.dart';
-import 'package:kanaru/src/screens/first_run/ui/folder_actions.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/folder_exclusion_providers.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
+import 'package:hilody/src/library/state/scan/music_folder_editor.dart';
+import 'package:hilody/src/library/state/scan/music_folder_editor_provider.dart';
+import 'package:hilody/src/library/state/scan/scan_settings.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/platform/state/local_audio_catalog_provider.dart';
+import 'package:hilody/src/platform/state/media_permissions_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/storage_volumes_provider.dart';
+import 'package:hilody/src/screens/first_run/ui/first_run_page.dart';
+import 'package:hilody/src/screens/first_run/ui/folder_actions.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -337,8 +337,8 @@ class _App extends ConsumerWidget {
     final theme = ref.watch(themeChoiceProvider);
     final language = ref.watch(appLanguageProvider);
     return MaterialApp(
-      theme: buildKanaruTheme(brightness: Brightness.light),
-      darkTheme: buildKanaruTheme(brightness: Brightness.dark),
+      theme: buildHilodyTheme(brightness: Brightness.light),
+      darkTheme: buildHilodyTheme(brightness: Brightness.dark),
       themeMode: theme.mode,
       locale: Locale(language.name),
       localizationsDelegates: [

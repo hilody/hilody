@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/domain/track_art.dart';
-import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
+import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
 
 import 'support/fake_saved_queue_store.dart';
 import 'support/saved_queue_harness.dart';

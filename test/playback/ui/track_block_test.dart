@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/media/domain/cloud_account_states.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/playback/ui/track_block.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
 
 import '../../support/blocked_source_support.dart';
 

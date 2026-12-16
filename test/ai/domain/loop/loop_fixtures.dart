@@ -1,21 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:kanaru/src/ai/data/conversation_store.dart';
-import 'package:kanaru/src/ai/data/loop_store_adapter.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_conversation.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_driver.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_ports.dart';
-import 'package:kanaru/src/ai/domain/permission.dart';
-import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool_registry.dart';
-import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/ai/data/conversation_store.dart';
+import 'package:hilody/src/ai/data/loop_store_adapter.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
+import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../data/conversation_store_fixtures.dart';
 import '../tools/fake_tool_env.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart' show VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/menu_loaders.dart' show ItemGoneException;

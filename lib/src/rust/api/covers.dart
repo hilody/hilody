@@ -73,9 +73,9 @@ Future<CoverImportDto> importCoverFile({
 /// Decodes the image at `path` once (same read limits, format sniffing and
 /// decode limits as [`import_cover_file`]: the whole file is read, at most
 /// 32 MiB) and writes it turned upright, long side at most 1024 px, as a JPEG
-/// q85 to `<out_dir>/.kanaru-tmp-preview-<unique>.jpg` (`out_dir` is an
+/// q85 to `<out_dir>/.hilody-tmp-preview-<unique>.jpg` (`out_dir` is an
 /// absolute folder, created when missing; the caller deletes the file, and
-/// leftovers are the files there that start with `.kanaru-tmp-preview-`).
+/// leftovers are the files there that start with `.hilody-tmp-preview-`).
 /// `width` and `height` are the upright size of the original, the space
 /// `CoverCropDto` is given in. Runs on the background pool under `guarded`,
 /// so a stalled read cannot starve the small interactive pool.

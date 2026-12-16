@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/system_audio.dart';
-import 'package:kanaru/src/playback/domain/silence_rule.dart';
+import 'package:hilody/src/platform/domain/system_audio.dart';
+import 'package:hilody/src/playback/domain/silence_rule.dart';
 
 const _speaker = SystemAudioOutput(kind: SystemAudioOutputKind.speaker);
 SystemAudioOutput _bt([String? name]) =>

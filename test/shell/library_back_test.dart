@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/domain/library_tabs.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/domain/library_tabs.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
@@ -49,7 +49,7 @@ bool _isListRoot(String path) =>
 void main() {
   testWidgets('a list page: Back goes Home, Back again exits', (tester) async {
     final exits = _trackExit(tester);
-    await pumpKanaruApp(tester, width: 400);
+    await pumpHilodyApp(tester, width: 400);
     _router(tester).go('/library/songs');
     await tester.pumpAndSettle();
 
@@ -66,7 +66,7 @@ void main() {
     tester,
   ) async {
     final exits = _trackExit(tester);
-    await pumpKanaruApp(tester, width: 400);
+    await pumpHilodyApp(tester, width: 400);
     _router(tester).go('/library/songs');
     await tester.pumpAndSettle();
     _router(tester).push('/library/albums/x');
@@ -84,7 +84,7 @@ void main() {
   testWidgets('an album opened with go: Back goes to a list, then Home, then '
       'exits', (tester) async {
     final exits = _trackExit(tester);
-    await pumpKanaruApp(tester, width: 400);
+    await pumpHilodyApp(tester, width: 400);
     _router(tester).go('/library/albums/x');
     await tester.pumpAndSettle();
 

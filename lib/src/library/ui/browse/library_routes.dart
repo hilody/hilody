@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KDetailPage;
+import 'package:hilody_ui/hilody_ui.dart' show KDetailPage;
 
 import '../../domain/browse/browse_items.dart' show ArtistRole;
 import '../../domain/library_tabs.dart';

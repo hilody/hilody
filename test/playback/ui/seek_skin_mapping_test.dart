@@ -3,10 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart' show Offset, Rect, Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart' as spec;
-import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
-import 'package:kanaru/src/playback/ui/seek_skin_mapping.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/playback/ui/seek_skin_mapping.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../support/fake_skin_codec.dart';
 import '../support/seek_style_fixtures.dart';

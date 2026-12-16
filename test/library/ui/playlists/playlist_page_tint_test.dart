@@ -3,15 +3,15 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/ui/playlists/playlist_page.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
-import 'package:kanaru/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_page.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 
 import '../../../support/blocked_source_support.dart';
 import '../../../support/real_player_blocked_support.dart';

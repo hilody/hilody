@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KEscClaim;
+import 'package:hilody_ui/hilody_ui.dart' show KEscClaim;
 
 import '../../state/browse/selection_providers.dart';
 import '../selection/selection_back.dart' show rootModalOpen;

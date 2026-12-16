@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/playback/state/player_ready.dart';
+import 'package:hilody/src/playback/state/player_ready.dart';
 
 class _FixedPhase extends PlayerPhaseNotifier {
   _FixedPhase(this._phase);

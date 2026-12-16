@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/ui/states/failure_style.dart';
-import 'package:kanaru/src/online/ui/states/rate_length.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/ui/states/failure_style.dart';
+import 'package:hilody/src/online/ui/states/rate_length.dart';
 
 void main() {
   final l10n = AppLocalizationsVi();

@@ -3,19 +3,19 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/ai/ai_extension.dart';
-import 'package:kanaru/src/ai/state/chat_return.dart';
-import 'package:kanaru/src/ai/ui/chat_host.dart';
-import 'package:kanaru/src/ai/ui/chat_return.dart'
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
+import 'package:hilody/src/ai/state/chat_return.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/ai/ui/chat_return.dart'
     show pathInStack, routerTopPath;
-import 'package:kanaru/src/library/library_extension.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/screens_extension.dart';
-import 'package:kanaru/src/shell/ui/chat_host_shell.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/library_extension.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/screens_extension.dart';
+import 'package:hilody/src/shell/ui/chat_host_shell.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
     show Navigator, Size, TargetPlatform;
 
@@ -37,7 +37,7 @@ Future<(ProviderContainer, GoRouter)> _open(
   WidgetTester tester, {
   double width = 400,
 }) async {
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     extensions: const [ScreensExtension(), LibraryExtension(), AiExtension()],
     width: width,

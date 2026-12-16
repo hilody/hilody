@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/net/address_class.dart';
-import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
-import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
+import 'package:hilody/src/plugins/domain/net/address_class.dart';
+import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 List<int> _ip(String s) => parseIpLiteral(s)!;
 

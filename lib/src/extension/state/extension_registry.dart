@@ -2,10 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../domain/license.dart';
-import '../kanaru_extension.dart';
+import '../hilody_extension.dart';
 import 'registry_entries.dart';
 
-/// Collects contributions from every [KanaruExtension]. Only list-like
+/// Collects contributions from every [HilodyExtension]. Only list-like
 /// extension points live here; each list keeps registration order.
 class ExtensionRegistry {
   ExtensionRegistry();
@@ -186,7 +186,7 @@ class ExtensionRegistry {
   }
 
   /// Registers [extensions] in order. Throws [StateError] on a repeated id.
-  void install(Iterable<KanaruExtension> extensions) {
+  void install(Iterable<HilodyExtension> extensions) {
     for (final extension in extensions) {
       if (!_extensionIds.add(extension.id)) {
         throw StateError('Duplicate extension id "${extension.id}"');

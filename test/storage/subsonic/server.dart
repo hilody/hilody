@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/storage/data/net/source_http_client.dart';
-import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:kanaru/src/storage/domain/net/source_address.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
 
 class Server {
   final http = SourceHttpClient();

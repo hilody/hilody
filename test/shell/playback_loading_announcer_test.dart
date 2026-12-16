@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/playback_loading.dart';
-import 'package:kanaru/src/shell/ui/playback_loading_announcer.dart';
-import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
+import 'package:hilody/src/playback/domain/playback_loading.dart';
+import 'package:hilody/src/shell/ui/playback_loading_announcer.dart';
+import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/fake_remote_playback.dart';

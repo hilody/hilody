@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 
 import '../../state/browse/browse_fixtures.dart' show failed;
 
-import 'package:kanaru/src/online/ui/source/refresh_keys.dart';
+import 'package:hilody/src/online/ui/source/refresh_keys.dart';
 import 'package:material_ui/material_ui.dart' show Text;
 
 import 'more_page_support.dart';

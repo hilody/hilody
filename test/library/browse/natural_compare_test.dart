@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/natural_compare.dart';
+import 'package:hilody/src/library/domain/browse/natural_compare.dart';
 
 List<String> sorted(List<String> l) => [...l]..sort(naturalCompare);
 

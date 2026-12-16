@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/script_ref_reader.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/read_notes.dart';
+import 'package:hilody/src/online/data/contract/script_ref_reader.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/read_notes.dart';
 
 final scripts = DeclaredScripts('inst', {'stream': 'stream.js', 'new': 'n.js'});
 

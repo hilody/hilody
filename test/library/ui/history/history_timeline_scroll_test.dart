@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
-import 'package:kanaru/src/library/ui/history/history_line_metrics.dart';
-import 'package:kanaru/src/library/ui/history/history_timeline_data.dart';
-import 'package:kanaru/src/library/ui/history/history_timeline_scroll.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/library/ui/history/history_line_metrics.dart';
+import 'package:hilody/src/library/ui/history/history_timeline_data.dart';
+import 'package:hilody/src/library/ui/history/history_timeline_scroll.dart';
 
 import 'history_page_harness.dart';
 

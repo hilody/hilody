@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/audio_engine.dart';
-import 'package:kanaru/src/playback/domain/play_intent.dart';
-import 'package:kanaru/src/playback/domain/queue_logic.dart';
-import 'package:kanaru/src/playback/state/queue_row_infos.dart';
-import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/playback/state/queue_row_infos.dart';
+import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:logging/logging.dart';
 
 import '../support/sleep_timer_harness.dart';

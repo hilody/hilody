@@ -1,8 +1,8 @@
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/online/data/proxy/install_view.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart'
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/online/data/proxy/install_view.dart';
+import 'package:hilody/src/online/data/proxy/upstream_fetch.dart'
     show UpstreamResult;
-import 'package:kanaru/src/online/domain/contract/stream_answer.dart';
+import 'package:hilody/src/online/domain/contract/stream_answer.dart';
 
 import '../../support/proxy_harness.dart' show declaredHosts;
 

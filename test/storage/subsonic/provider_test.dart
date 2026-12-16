@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/storage/data/net/source_http_client.dart';
-import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:kanaru/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:kanaru/src/storage/domain/cloud/remote_scan_provider.dart';
-import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
-import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
-import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
-import 'package:kanaru/src/storage/state/subsonic_provider_factory.dart';
-import 'package:kanaru/src/storage/state/webdav_provider_factory.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:hilody/src/storage/domain/cloud/remote_scan_provider.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/net/source_http_types.dart';
+import 'package:hilody/src/storage/domain/net/source_net_error.dart';
+import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
+import 'package:hilody/src/storage/state/webdav_provider_factory.dart';
 
 import 'server.dart';
 

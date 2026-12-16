@@ -2,9 +2,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
-import 'package:kanaru/src/rust/api/covers.dart';
-import 'package:kanaru/src/rust/api/error.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/rust/api/covers.dart';
+import 'package:hilody/src/rust/api/error.dart';
 
 void main() {
   const key = 'ab/0123456789abcdef0123456789abcdef';

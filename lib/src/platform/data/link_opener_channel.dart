@@ -2,13 +2,13 @@ import 'package:flutter/services.dart';
 
 import '../domain/link_opener.dart';
 
-/// Android and iOS: the `kanaru/links` channel. The native side
+/// Android and iOS: the `hilody/links` channel. The native side
 /// (`LinkChannel.kt`: `ACTION_VIEW`; `LinkChannel.swift`:
 /// `UIApplication.open`) checks the link again; any failure answers false.
 /// The link is never logged (platform exception texts can hold it).
 class ChannelLinkOpener implements LinkOpener {
   ChannelLinkOpener({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('kanaru/links');
+    : _channel = channel ?? const MethodChannel('hilody/links');
 
   final MethodChannel _channel;
 

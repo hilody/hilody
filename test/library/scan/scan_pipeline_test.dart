@@ -4,11 +4,11 @@ import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/scan_pipeline.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/cover_fixtures.dart';

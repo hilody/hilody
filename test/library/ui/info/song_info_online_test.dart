@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/menus/online_song_entry.dart';
-import 'package:kanaru/src/library/ui/info/song_info_hero.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/ui/info/song_info_hero.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Size, Text;
 
 import 'song_info_fixtures.dart';

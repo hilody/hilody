@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/domain/catalog/catalog.dart';
-import 'package:kanaru/src/plugins/domain/catalog/catalog_parser.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
+import 'package:hilody/src/plugins/domain/catalog/catalog_parser.dart';
 import '../fixtures/catalog_support.dart';
 
 void main() {

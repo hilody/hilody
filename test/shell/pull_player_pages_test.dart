@@ -1,25 +1,25 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/ai/ai_extension.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/state/chat_attachments.dart';
-import 'package:kanaru/src/ai/ui/chat_header_title.dart';
-import 'package:kanaru/src/ai/ui/chat_host.dart';
-import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
-import 'package:kanaru/src/ai/ui/chat_surface.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
-import 'package:kanaru/src/screens/screens_extension.dart';
-import 'package:kanaru/src/shell/ui/desktop_now_playing_overlay.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/ui/chat_header_title.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/ai/ui/chat_surface.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
+import 'package:hilody/src/screens/screens_extension.dart';
+import 'package:hilody/src/shell/ui/desktop_now_playing_overlay.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
 import '../playback/support/ui_host.dart';
@@ -73,7 +73,7 @@ void main() {
   testWidgets('lyrics yield to desktop Now Playing and stay closed on return', (
     t,
   ) async {
-    final c = await pumpKanaruApp(
+    final c = await pumpHilodyApp(
       t,
       width: 599,
       extensions: const [ScreensExtension()],
@@ -113,7 +113,7 @@ void main() {
   testWidgets(
     'AI chat moves to the right pane and back before pulling to the shell',
     (t) async {
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         t,
         width: 599,
         extensions: const [NavFixture(), AiExtension()],

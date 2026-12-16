@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 

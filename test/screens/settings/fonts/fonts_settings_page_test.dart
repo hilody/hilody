@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/data/font_registrar.dart';
-import 'package:kanaru/src/fonts/data/font_storage.dart';
-import 'package:kanaru/src/fonts/domain/app_font.dart';
-import 'package:kanaru/src/fonts/state/font_providers.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/fonts/font_choice_row.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
+import 'package:hilody/src/fonts/data/font_storage.dart';
+import 'package:hilody/src/fonts/domain/app_font.dart';
+import 'package:hilody/src/fonts/state/font_providers.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/fonts/font_choice_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';

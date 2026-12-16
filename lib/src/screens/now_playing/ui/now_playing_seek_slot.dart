@@ -1,10 +1,10 @@
-import 'package:kanaru_ui/kanaru_ui.dart' show seekBandHeight;
+import 'package:hilody_ui/hilody_ui.dart' show seekBandHeight;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/ui/playback_waveform_seek_bar.dart';
 
 /// Height of the seek slot on Now Playing (mobile page, desktop track column,
-/// lyrics screen footer): the waveform band of kanaru_ui, one source. The
+/// lyrics screen footer): the waveform band of hilody_ui, one source. The
 /// layouts reserve it, so no bar style, waveform state or song moves anything.
 const double nowPlayingSeekSlotHeight = seekBandHeight;
 

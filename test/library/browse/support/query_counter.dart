@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:kanaru/src/database/database.dart';
+import 'package:hilody/src/database/database.dart';
 
 /// Counts the finished SELECT statements of a test database, so a test can
 /// wait until the provider under test has really loaded.

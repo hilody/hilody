@@ -3,25 +3,25 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dart';
-import 'package:kanaru/src/library/state/browse/detail_providers.dart';
-import 'package:kanaru/src/library/state/covers/cover_dialog_controller.dart';
-import 'package:kanaru/src/library/state/covers/cover_dialog_options.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/state/music_folders_providers.dart';
-import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/library/ui/covers/cover_dialog.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/open_menu.dart';
-import 'package:kanaru/src/library/ui/playlists/menu/playlist_menu_rows.dart';
-import 'package:kanaru/src/platform/state/file_manager_provider.dart';
-import 'package:kanaru/src/platform/state/image_file_picker_provider.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/browse/custom_cover_index_providers.dart';
+import 'package:hilody/src/library/state/browse/detail_providers.dart';
+import 'package:hilody/src/library/state/covers/cover_dialog_controller.dart';
+import 'package:hilody/src/library/state/covers/cover_dialog_options.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/covers/cover_dialog.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/open_menu.dart';
+import 'package:hilody/src/library/ui/playlists/menu/playlist_menu_rows.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/platform/state/image_file_picker_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
@@ -63,7 +63,7 @@ void main() {
   late StreamController<PlaylistDetail?> detailFeed;
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync('kanaru_dlg_life_');
+    dir = Directory.systemTemp.createTempSync('hilody_dlg_life_');
     cover = FakeCoverController(dir);
     picker = FakePicker();
     life = _Lifecycle();
@@ -145,7 +145,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('vi'),
           localizationsDelegates: [
             AppLocalizations.delegate,

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/source/source_list.dart';
-import 'package:kanaru/src/online/state/source/online_sources_provider.dart';
+import 'package:hilody/src/online/domain/source/source_list.dart';
+import 'package:hilody/src/online/state/source/online_sources_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'online_source_root_support.dart';

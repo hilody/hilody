@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/ui/menus/online_song_entry.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/fake_remote_playback.dart';

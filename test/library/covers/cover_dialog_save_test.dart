@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
-import 'package:kanaru/src/library/state/covers/cover_dialog_controller.dart';
-import 'package:kanaru/src/library/state/covers/cover_dialog_options.dart';
-import 'package:kanaru/src/library/state/covers/cover_texts.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/platform/domain/image_file_picker.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/state/covers/cover_dialog_controller.dart';
+import 'package:hilody/src/library/state/covers/cover_dialog_options.dart';
+import 'package:hilody/src/library/state/covers/cover_texts.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/platform/domain/image_file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'cover_test_support.dart';
@@ -34,7 +34,7 @@ void main() {
   late FakeCoverController cover;
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync('kanaru_dlg_save_');
+    dir = Directory.systemTemp.createTempSync('hilody_dlg_save_');
     cover = FakeCoverController(dir);
   });
   tearDown(() => dir.deleteSync(recursive: true));

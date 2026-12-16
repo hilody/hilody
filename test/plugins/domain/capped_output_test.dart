@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/capped_output.dart';
+import 'package:hilody/src/plugins/domain/package/capped_output.dart';
 
 import '../fixtures/zip_builders.dart';
 

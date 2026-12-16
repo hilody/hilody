@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/ui/tool_card.dart';
-import 'package:kanaru/src/library/state/browse/song_list_providers.dart'
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/ui/tool_card.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/chat_ui_support.dart';
-import '../../support/kanaru_ui_finders.dart';
+import '../../support/hilody_ui_finders.dart';
 
 Future<void> _pump(
   WidgetTester tester,

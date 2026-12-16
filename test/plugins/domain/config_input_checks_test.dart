@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/config/config_collection_rules.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/config/config_input_checks.dart';
+import 'package:hilody/src/plugins/domain/config/config_collection_rules.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/config/config_input_checks.dart';
 
 ConfigIssueKind? _kind(ConfigCheck c) => c.issue?.kind;
 

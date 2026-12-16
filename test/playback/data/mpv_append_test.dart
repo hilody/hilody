@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/mpv_append.dart';
-import 'package:kanaru/src/playback/data/mpv_options.dart';
+import 'package:hilody/src/playback/data/mpv_append.dart';
+import 'package:hilody/src/playback/data/mpv_options.dart';
 
 /// A scripted mpv. From mpv 0.38 the 4th `loadfile` argument is the insertion
 /// index (an integer, so `append -1 start=0` is accepted and `append start=0`

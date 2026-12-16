@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/domain/settings_save_status.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/platform/state/settings_save_status_provider.dart';
+import 'package:hilody/src/platform/domain/settings_save_status.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/settings_save_status_provider.dart';
 
 import '../support/memory_settings_store.dart';
 

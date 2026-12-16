@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:kanaru/src/online/domain/hls/hls_playlist_parser.dart';
+import 'package:hilody/src/online/domain/hls/hls_playlist_parser.dart';
 
 final testBase = Uri.parse('https://cdn.example.com/audio/index.m3u8');
 

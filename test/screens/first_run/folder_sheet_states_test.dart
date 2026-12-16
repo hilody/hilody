@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/scan_folders.dart';
-import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
-import 'package:kanaru/src/library/state/scan/media_index_refresh.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/platform/domain/media_permissions.dart';
-import 'package:kanaru/src/screens/first_run/ui/folder_sheet_states.dart';
+import 'package:hilody/src/library/data/scan/scan_folders.dart';
+import 'package:hilody/src/library/state/scan/folder_candidates_provider.dart';
+import 'package:hilody/src/library/state/scan/media_index_refresh.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/screens/first_run/ui/folder_sheet_states.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/first_run_host.dart';

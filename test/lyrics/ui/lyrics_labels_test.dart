@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_summary.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_labels.dart';
-import 'package:kanaru/src/lyrics/ui/online/online_labels.dart';
-import 'package:kanaru/src/lyrics/ui/online/online_source_of.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_summary.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_labels.dart';
+import 'package:hilody/src/lyrics/ui/online/online_labels.dart';
+import 'package:hilody/src/lyrics/ui/online/online_source_of.dart';
 
 import 'online/online_ui_overrides.dart' show onlineLyrics;
 

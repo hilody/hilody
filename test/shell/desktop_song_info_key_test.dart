@@ -4,16 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/track_info_providers.dart';
-import 'package:kanaru/src/shell/ui/desktop_song_info_key.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/shell/ui/desktop_song_info_key.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/menus/menu_fixtures.dart';
@@ -21,7 +21,7 @@ import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 
 /// A page with a text field, to prove Alt+Enter leaves it alone.
-class _Field implements KanaruExtension {
+class _Field implements HilodyExtension {
   const _Field();
   @override
   String get id => 'field';
@@ -39,7 +39,7 @@ final _asked = <int>[];
 
 Future<ProviderContainer> _pump(WidgetTester tester) async {
   _asked.clear();
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     tester,
     extensions: const [NavFixture(), _Field()],
     overrides: [
@@ -127,7 +127,7 @@ void main() {
     addTearDown(feed.close);
     var silent = true;
     _asked.clear();
-    final c = await pumpKanaruApp(
+    final c = await pumpHilodyApp(
       tester,
       extensions: const [NavFixture()],
       overrides: [

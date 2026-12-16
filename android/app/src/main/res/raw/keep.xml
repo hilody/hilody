@@ -4,4 +4,4 @@
      drop them from release builds: no small icon crashes the notification,
      missing button icons leave blank buttons on Android 12 and older. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_kanaru,@drawable/audio_service_*" />
+    tools:keep="@drawable/ic_stat_hilody,@drawable/audio_service_*" />

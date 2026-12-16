@@ -3,9 +3,9 @@
 // against known data:
 //
 //   HILODY_SEED=1 \
-//   XDG_CONFIG_HOME=/tmp/kanaru-lane-b/config \
-//   XDG_DATA_HOME=/tmp/kanaru-lane-b/data \
-//   XDG_CACHE_HOME=/tmp/kanaru-lane-b/cache \
+//   XDG_CONFIG_HOME=/tmp/hilody-lane-b/config \
+//   XDG_DATA_HOME=/tmp/hilody-lane-b/data \
+//   XDG_CACHE_HOME=/tmp/hilody-lane-b/cache \
 //   flutter test test/playback/support/seed_lane_b_session.dart
 //
 // It refuses to run unless all three XDG roots are under /tmp/ (see
@@ -18,12 +18,12 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/foundation/ids/ulid.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/data/json_settings_store.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
-import 'package:kanaru/src/playback/data/queue_repository.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/foundation/ids/ulid.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/domain/app_paths.dart';
+import 'package:hilody/src/playback/data/queue_repository.dart';
 import 'package:path/path.dart' as p;
 
 import '../../database/support/test_db.dart';
@@ -70,7 +70,7 @@ void main() {
     if (problem != null) fail(problem);
 
     final count = int.tryParse(env['HILODY_SEED_TRACKS'] ?? '') ?? 6;
-    final musicDir = Directory('/tmp/kanaru-lane-b/music')
+    final musicDir = Directory('/tmp/hilody-lane-b/music')
       ..createSync(recursive: true);
     final mountRoot = env['HILODY_SEED_ANDROID_ROOT'] ?? musicDir.path;
     final perFile = _sampleRate * _seconds;
@@ -113,7 +113,7 @@ void main() {
                 relPath: locator,
                 title: title,
                 titleSearch: Value(title.toLowerCase()),
-                artist: const Value('Kanaru Test'),
+                artist: const Value('Hilody Test'),
                 durationMs: const Value(_seconds * 1000),
                 addedAt: now,
                 updatedAt: now,

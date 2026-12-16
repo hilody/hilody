@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_layout.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';

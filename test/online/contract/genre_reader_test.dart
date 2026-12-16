@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/contract/genre_reader.dart';
-import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/genre_list.dart';
-import 'package:kanaru/src/online/domain/contract/online_output_exception.dart';
+import 'package:hilody/src/online/data/contract/genre_reader.dart';
+import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
+import 'package:hilody/src/online/domain/contract/genre_list.dart';
+import 'package:hilody/src/online/domain/contract/online_output_exception.dart';
 
 final scripts = DeclaredScripts('inst', {'genre': 'genre.js'});
 

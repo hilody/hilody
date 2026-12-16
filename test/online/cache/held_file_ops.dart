@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:kanaru/src/online/data/cache/cover_file_ops.dart';
+import 'package:hilody/src/online/data/cache/cover_file_ops.dart';
 
 /// A hold a test opens by hand; every gate still closed is opened by
 /// [HeldFileOps.openAll] so a failing test never leaves a trim waiting.

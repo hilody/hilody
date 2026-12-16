@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/item_ref.dart';
+import 'package:hilody/src/online/domain/contract/item_ref.dart';
 
 void main() {
   test('round trips', () {

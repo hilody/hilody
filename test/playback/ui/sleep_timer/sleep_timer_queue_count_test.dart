@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/queue_view_provider.dart';
-import 'package:kanaru/src/playback/state/sleep_estimates.dart';
-import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
-import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_entries.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/queue_view_provider.dart';
+import 'package:hilody/src/playback/state/sleep_estimates.dart';
+import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_entries.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../support/ui_host.dart';

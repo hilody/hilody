@@ -8,7 +8,7 @@ class DocumentChannel {
   DocumentChannel([MethodChannel? channel])
     : _channel = channel ?? const MethodChannel(name);
 
-  static const name = 'kanaru/documents';
+  static const name = 'hilody/documents';
   final MethodChannel _channel;
 
   Future<Result<Uint8List, DocumentError>> read(

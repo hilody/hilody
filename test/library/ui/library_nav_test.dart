@@ -3,9 +3,9 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
@@ -36,7 +36,7 @@ void main() {
     testWidgets(
       'lists every item in order, dividers between bands, no Search',
       (tester) async {
-        await pumpKanaruApp(tester);
+        await pumpHilodyApp(tester);
         final sidebar = find.byKey(const ValueKey('sidebar'));
         const labels = [
           'Home',
@@ -77,7 +77,7 @@ void main() {
     testWidgets('no item is coming soon; Queue is live and opens its page', (
       tester,
     ) async {
-      await pumpKanaruApp(tester);
+      await pumpHilodyApp(tester);
       // The dimmed "Coming soon" state is covered with a synthetic navigation
       // in `test/shell`; the shipped navigation has no such item left.
       expect(_byTooltip('Coming soon'), findsNothing);
@@ -98,7 +98,7 @@ void main() {
     });
 
     testWidgets('the item of the open page is selected', (tester) async {
-      await pumpKanaruApp(tester);
+      await pumpHilodyApp(tester);
       expect(_isSelected(tester, 'Home'), isTrue);
       expect(_isSelected(tester, 'Songs'), isFalse);
       await tester.tap(find.text('Songs'));
@@ -112,7 +112,7 @@ void main() {
     testWidgets('a detail page keeps its list lit in the sidebar', (
       tester,
     ) async {
-      await pumpKanaruApp(tester);
+      await pumpHilodyApp(tester);
       final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
       for (final (location, label) in [
         (LibraryLocations.album(AlbumKey('a', 'b')), 'Albums'),
@@ -132,14 +132,14 @@ void main() {
     testWidgets('Search opens from the page header and has its own page', (
       tester,
     ) async {
-      await pumpKanaruApp(tester);
+      await pumpHilodyApp(tester);
       await tester.tap(_byTooltip('Search'));
       await tester.pumpAndSettle();
       expect(find.text('Search your music.'), findsOneWidget);
     });
 
     testWidgets('Back and Forward follow the Library pages', (tester) async {
-      await pumpKanaruApp(tester);
+      await pumpHilodyApp(tester);
       await tester.tap(find.text('Songs'));
       await tester.pumpAndSettle();
       expect(find.text('Library is empty'), findsOneWidget);
@@ -157,7 +157,7 @@ void main() {
     testWidgets('five destinations in order, Settings is the last', (
       tester,
     ) async {
-      await pumpKanaruApp(tester, width: 360);
+      await pumpHilodyApp(tester, width: 360);
       final labels = bottomBarLabels(tester);
       expect(labels, ['Home', 'Library', 'Playlists', 'Online', 'Settings']);
     });
@@ -165,7 +165,7 @@ void main() {
     testWidgets('the Library tab shows the Songs list under sub-tabs', (
       tester,
     ) async {
-      await pumpKanaruApp(tester, width: 360);
+      await pumpHilodyApp(tester, width: 360);
       expect(find.text('Library is empty'), findsNothing);
       await tester.tap(_byTooltip('Library'));
       await tester.pumpAndSettle();
@@ -175,7 +175,7 @@ void main() {
     });
 
     testWidgets('Search is a header button, not a bar button', (tester) async {
-      await pumpKanaruApp(tester, width: 360);
+      await pumpHilodyApp(tester, width: 360);
       expect(byIconButton('Search'), findsOneWidget);
       expect(bottomBarButton('Search'), findsNothing);
     });
@@ -183,7 +183,7 @@ void main() {
     testWidgets('labels follow the locale', (tester) async {
       tester.platformDispatcher.localesTestValue = const [Locale('vi')];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-      await pumpKanaruApp(tester, width: 360);
+      await pumpHilodyApp(tester, width: 360);
       expect(_byTooltip('Thư viện'), findsOneWidget);
     });
   });

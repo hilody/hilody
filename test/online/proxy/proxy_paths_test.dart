@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
+import 'package:hilody/src/online/data/proxy/proxy_paths.dart';
 
 const _token = 'tok_en-0123456789012345678901234567890123456';
 const _install = 'plugin-0123456789abcdef0123456789abcdef';

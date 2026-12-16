@@ -2,18 +2,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/shell/ui/player_bar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/shell/ui/player_bar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 
 /// Page with a scrollable list, to see that the covered region keeps state.
-class _ListPage implements KanaruExtension {
+class _ListPage implements HilodyExtension {
   const _ListPage();
   @override
   String get id => 'list-page';
@@ -46,7 +46,7 @@ class _ListPage implements KanaruExtension {
     );
 }
 
-Future<ProviderContainer> _pump(WidgetTester tester) => pumpKanaruApp(
+Future<ProviderContainer> _pump(WidgetTester tester) => pumpHilodyApp(
   tester,
   extensions: [const NavFixture(), const _ListPage()],
   overrides: [hasCurrentTrackProvider.overrideWithValue(true)],

@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/home/home_limits.dart';
-import 'package:kanaru/src/library/domain/home/home_windows.dart';
-import 'package:kanaru/src/library/state/home/home_see_all_list.dart';
-import 'package:kanaru/src/library/state/home/home_store_provider.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:hilody/src/library/domain/home/home_limits.dart';
+import 'package:hilody/src/library/domain/home/home_windows.dart';
+import 'package:hilody/src/library/state/home/home_see_all_list.dart';
+import 'package:hilody/src/library/state/home/home_store_provider.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 
 import '../../../support/async_settle.dart';
 import 'fake_home_store.dart';

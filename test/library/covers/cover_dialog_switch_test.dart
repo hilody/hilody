@@ -3,16 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/covers/cover_dialog_options.dart';
-import 'package:kanaru/src/library/state/custom_cover_providers.dart';
-import 'package:kanaru/src/library/ui/covers/cover_dialog.dart';
-import 'package:kanaru/src/library/ui/covers/cover_frame_art.dart';
-import 'package:kanaru/src/library/ui/covers/cover_preview_frame.dart';
-import 'package:kanaru/src/library/ui/covers/pick_custom_cover.dart';
-import 'package:kanaru/src/platform/state/image_file_picker_provider.dart';
-import 'package:kanaru/src/playback/ui/track_cover.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/covers/cover_dialog_options.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
+import 'package:hilody/src/library/ui/covers/cover_dialog.dart';
+import 'package:hilody/src/library/ui/covers/cover_frame_art.dart';
+import 'package:hilody/src/library/ui/covers/cover_preview_frame.dart';
+import 'package:hilody/src/library/ui/covers/pick_custom_cover.dart';
+import 'package:hilody/src/platform/state/image_file_picker_provider.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/async_settle.dart';
@@ -30,7 +30,7 @@ void main() {
   late FakePicker picker;
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync('kanaru_dlg_switch_');
+    dir = Directory.systemTemp.createTempSync('hilody_dlg_switch_');
     cover = FakeCoverController(dir);
     picker = FakePicker();
   });
@@ -67,7 +67,7 @@ void main() {
           imageFilePickerProvider.overrideWithValue(picker),
         ],
         child: MaterialApp(
-          theme: buildKanaruTheme(brightness: Brightness.light),
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('vi'),
           localizationsDelegates: [
             AppLocalizations.delegate,

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/setting.dart';
 import '../domain/settings_store.dart';
 
-/// Overridden by `runKanaru` (and by tests) with the real store.
+/// Overridden by `runHilody` (and by tests) with the real store.
 final settingsStoreProvider = Provider<SettingsStore>(
   (ref) => throw UnimplementedError('settingsStoreProvider must be overridden'),
 );

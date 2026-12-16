@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// Expects the first [KMediaCard] under [within] (the whole tree by default)
 /// to be an ordinary row: filled, not playing, not selected. How the fill
-/// looks is tested in `kanaru_ui`, not here.
+/// looks is tested in `hilody_ui`, not here.
 void expectRowFilled(WidgetTester tester, {Finder? within}) {
   final card = within == null
       ? find.byType(KMediaCard).first

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translation_lines.dart';
-import 'package:kanaru/src/plugins/domain/package/translate_spec.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_lines.dart';
+import 'package:hilody/src/plugins/domain/package/translate_spec.dart';
 
 LyricLine l(String t) => LyricLine(Duration.zero, t);
 

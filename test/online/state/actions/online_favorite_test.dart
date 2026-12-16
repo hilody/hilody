@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/actions/online_favorite.dart';
-import 'package:kanaru/src/online/state/actions/online_queue_actions.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/actions/online_favorite.dart';
+import 'package:hilody/src/online/state/actions/online_queue_actions.dart';
 
 import '../../../support/fake_favorites.dart';
 

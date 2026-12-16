@@ -1,14 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/ai/state/chat_return.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/ai/state/chat_return.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
@@ -16,7 +16,7 @@ import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 import 'support/player_panel_harness.dart';
 
-class _Child implements KanaruExtension {
+class _Child implements HilodyExtension {
   const _Child();
   @override
   String get id => 'back-child';
@@ -45,7 +45,7 @@ class _Child implements KanaruExtension {
 
 /// A tab like Library: the root route only redirects to a child list page;
 /// `b` holds a page that claims Back (an open filter); `d` is a detail page.
-class _Lists implements KanaruExtension {
+class _Lists implements HilodyExtension {
   const _Lists();
   @override
   String get id => 'back-lists';
@@ -133,7 +133,7 @@ void main() {
     'Back: sidebar, then child page, then tab root to Home, then exit',
     (tester) async {
       final exits = _trackExit(tester);
-      final c = await pumpKanaruApp(
+      final c = await pumpHilodyApp(
         tester,
         extensions: [const NavFixture(), const _Child()],
         width: 400,
@@ -166,7 +166,7 @@ void main() {
   testWidgets('Back from a pushed Settings page closes it, not the tab', (
     tester,
   ) async {
-    await pumpKanaruApp(
+    await pumpHilodyApp(
       tester,
       extensions: [const NavFixture(), const _Child()],
       width: 400,
@@ -202,7 +202,7 @@ void main() {
       ),
     );
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final c = await pumpKanaruApp(
+    final c = await pumpHilodyApp(
       tester,
       extensions: [const NavFixture(), const _Child()],
       width: 400,
@@ -252,7 +252,7 @@ void main() {
       ),
     );
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final c = await pumpKanaruApp(
+    final c = await pumpHilodyApp(
       tester,
       extensions: [const NavFixture()],
       width: 400,
@@ -286,7 +286,7 @@ void main() {
   group('tab whose root only redirects to a list page', () {
     Future<void> pump(WidgetTester tester) async {
       _filterOpen.value = true;
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         extensions: [const NavFixture(), const _Lists()],
         width: 400,
@@ -385,7 +385,7 @@ void main() {
       tester,
     ) async {
       final exits = _trackExit(tester);
-      await pumpKanaruApp(
+      await pumpHilodyApp(
         tester,
         extensions: [const NavFixture(), const _Child()],
         width: 400,

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translate_output.dart';
+import 'package:hilody/src/lyrics/domain/translation/translate_output.dart';
 
 TranslateChunk ok(TranslateOutput o) => o as TranslateChunk;
 

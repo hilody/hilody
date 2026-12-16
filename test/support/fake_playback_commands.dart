@@ -1,6 +1,6 @@
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/playback_commands.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/playback_commands.dart';
 
 /// One recorded call of [FakePlaybackCommands].
 sealed class PlayCall {

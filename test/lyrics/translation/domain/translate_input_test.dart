@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/translation/translate_input.dart';
+import 'package:hilody/src/lyrics/domain/translation/translate_input.dart';
 
 void main() {
   test('input has lines, target and song, nothing else', () {

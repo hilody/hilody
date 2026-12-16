@@ -3,16 +3,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_aes.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
-import 'package:kanaru/src/online/data/proxy/hls/hls_segment_fetch.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_refusal.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_aes.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_open.dart';
+import 'package:hilody/src/online/data/proxy/hls/hls_segment_fetch.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
+import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';

@@ -1,16 +1,16 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/ask_ai_target.dart';
-import 'package:kanaru/src/library/domain/browse/browse_items.dart';
-import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
-import 'package:kanaru/src/library/ui/menus/album_menu.dart';
-import 'package:kanaru/src/library/ui/menus/artist_menu.dart';
-import 'package:kanaru/src/library/ui/menus/ask_ai_entry.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
-import 'package:kanaru/src/library/ui/menus/selection_menu.dart';
-import 'package:kanaru/src/library/ui/menus/song_menu.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/domain/ask_ai_target.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
+import 'package:hilody/src/library/ui/menus/album_menu.dart';
+import 'package:hilody/src/library/ui/menus/artist_menu.dart';
+import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/library/ui/menus/selection_menu.dart';
+import 'package:hilody/src/library/ui/menus/song_menu.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import 'menu_fixtures.dart';
 

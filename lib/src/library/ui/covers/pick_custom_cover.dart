@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -82,7 +82,7 @@ Future<Object?> _open(
     context,
     maxWidth: KLayout.dialogWide,
     // Height: at most 760 and, through the Dialog's own inset, the window's
-    // height less 48 (reading the window here is only allowed in kanaru_ui).
+    // height less 48 (reading the window here is only allowed in hilody_ui).
     builder: (context) => Dialog(
       // No side inset: the 620 dp width is the dialog's own (the desktop
       // shell is at least 1200 dp wide).

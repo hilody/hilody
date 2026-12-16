@@ -5,24 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart' hide CoverColors;
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/platform/data/noop_window_close_guard.dart';
-import 'package:kanaru/src/platform/state/device_id_provider.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/platform/state/window_close_provider.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/router/ui/app_theme_provider.dart';
-import 'package:kanaru/src/router/ui/kanaru_app.dart';
-import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
-import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart' hide CoverColors;
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/platform/data/noop_window_close_guard.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/window_close_provider.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/playback/state/playing_cover_colors.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/router/ui/app_theme_provider.dart';
+import 'package:hilody/src/router/ui/hilody_app.dart';
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
@@ -32,7 +32,7 @@ import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
 import '../support/test_app_paths.dart';
 
-class _Welcome implements KanaruExtension {
+class _Welcome implements HilodyExtension {
   const _Welcome();
   @override
   String get id => 'welcome';
@@ -71,7 +71,7 @@ Future<ProviderContainer> _pump(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  final root = Directory.systemTemp.createTempSync('kanaru_theme_test');
+  final root = Directory.systemTemp.createTempSync('hilody_theme_test');
   addTearDown(() => root.deleteSync(recursive: true));
   final db = openTestDb();
   addTearDown(db.close);
@@ -95,7 +95,7 @@ Future<ProviderContainer> _pump(
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: const KanaruApp()),
+    UncontrolledProviderScope(container: container, child: const HilodyApp()),
   );
   if (extraFrame) await tester.pump();
   return container;
@@ -157,7 +157,7 @@ void main() {
     );
     expect(
       _scheme(tester).primary,
-      buildKanaruTheme(
+      buildHilodyTheme(
         brightness: Brightness.light,
         seed: const Color(stored),
       ).colorScheme.primary,
@@ -167,7 +167,7 @@ void main() {
     expect(_scheme(tester).brightness, Brightness.dark);
     expect(
       _scheme(tester).primary,
-      buildKanaruTheme(
+      buildHilodyTheme(
         brightness: Brightness.dark,
         seed: const Color(stored),
       ).colorScheme.primary,
@@ -225,7 +225,7 @@ void main() {
     expect(observer.built, [Brightness.light]);
     expect(
       _scheme(tester).primary,
-      buildKanaruTheme(
+      buildHilodyTheme(
         brightness: Brightness.light,
         seed: const Color(stored),
       ).colorScheme.primary,
@@ -236,7 +236,7 @@ void main() {
     await tester.pump();
     expect(
       _scheme(tester).primary,
-      buildKanaruTheme(
+      buildHilodyTheme(
         brightness: Brightness.dark,
         seed: const Color(stored),
       ).colorScheme.primary,
@@ -247,7 +247,7 @@ void main() {
     await _pump(tester, settings: MemorySettingsStore(), firstRun: false);
     expect(
       _scheme(tester).primary,
-      buildKanaruTheme(brightness: Brightness.light).colorScheme.primary,
+      buildHilodyTheme(brightness: Brightness.light).colorScheme.primary,
     );
   });
 
@@ -280,7 +280,7 @@ void main() {
     expect(settings.read('app.coverSeed'), stored);
     expect(
       _scheme(tester).primary,
-      buildKanaruTheme(
+      buildHilodyTheme(
         brightness: Brightness.light,
         seed: const Color(stored),
       ).colorScheme.primary,

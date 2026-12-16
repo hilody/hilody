@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/folder_tree.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 MusicFolder folder(int id, String name) => MusicFolder(
   sourceId: id,

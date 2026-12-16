@@ -1,14 +1,14 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/title_language.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
-import 'package:kanaru/src/library/domain/scan/album_grouping.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
-import 'package:kanaru/src/library/domain/scan/tag_read.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/online/data/tracks/card_library_names.dart';
-import 'package:kanaru/src/online/data/tracks/card_track_row.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/library/data/scan/title_language.dart';
+import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/online/data/tracks/card_library_names.dart';
+import 'package:hilody/src/online/data/tracks/card_track_row.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 
 import 'tracks_test_support.dart';
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/release_kind.dart';
+import 'package:hilody/src/library/domain/browse/release_kind.dart';
 
 void main() {
   test('kindOf classifies by isVa, isOwner, and releaseType', () {

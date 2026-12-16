@@ -2,24 +2,24 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart' show BuildContext, Locale;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart' show PluginRows;
-import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
-import 'package:kanaru/src/database/tables.dart' show PluginRow;
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
+import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart' show PluginRows;
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart'
     show
         PluginConfigStatus,
         installedPluginsProvider,
         pluginConfigProvider,
         pluginConfigStatusProvider,
         pluginRowsProvider;
-import 'package:kanaru/src/plugins/state/install_ops.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_info_provider.dart';
-import 'package:kanaru/src/screens/plugins/remove/remove_flow.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
+import 'package:hilody/src/plugins/state/plugin_run_info_provider.dart';
+import 'package:hilody/src/screens/plugins/remove/remove_flow.dart';
 import 'package:material_ui/material_ui.dart' show FilledButton;
 
 import '../support/install_fixtures.dart';

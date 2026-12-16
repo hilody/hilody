@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/online/source_run.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/lyrics/data/online/source_run.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 String _fail(SourceFailed<Never> f) =>
     '${f.kind.name}${f.retryAfter == null ? '' : '@${f.retryAfter!.inSeconds}'}';

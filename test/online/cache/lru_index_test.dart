@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/cache/disk_lru_scan.dart';
-import 'package:kanaru/src/online/data/cache/lru_index.dart';
+import 'package:hilody/src/online/data/cache/disk_lru_scan.dart';
+import 'package:hilody/src/online/data/cache/lru_index.dart';
 
 void main() {
   LruEntry entry(String item, int bytes, {String group = 'g', int at = 0}) =>

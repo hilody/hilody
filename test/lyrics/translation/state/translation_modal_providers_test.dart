@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_commands.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_services_provider.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_settings.dart';
-import 'package:kanaru/src/lyrics/state/translation/translation_tune_provider.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_commands.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_tune_provider.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
 
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/translation_harness.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/online/data/cache/cover_names.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/online/data/cache/cover_names.dart';
 
 void main() {
   const item =
@@ -61,7 +61,7 @@ void main() {
       '$item.ab0123.thumb.jpg',
       '${item.substring(1)}.ab0123456789abcdef0123456789abcdef.thumb.jpg',
       '$item.ab0123456789abcdef0123456789abcdef.huge.jpg',
-      '.kanaru-tmp-1',
+      '.hilody-tmp-1',
     ]) {
       expect(parseCoverFileName(bad), isNull, reason: bad);
     }

@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/state/playback_position_provider.dart';
-import 'package:kanaru/src/playback/ui/play_mark_for.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/state/playback_scrub_provider.dart';
-import 'package:kanaru/src/playback/state/track_info_providers.dart';
-import 'package:kanaru/src/playback/ui/playback_time_row.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/ui/play_mark_for.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/state/playback_scrub_provider.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/playback/ui/playback_time_row.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Size, VoidCallback;
 
 import '../../support/async_settle.dart';

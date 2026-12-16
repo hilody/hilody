@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A cover preview of [width] x [height] upright pixels shown square-cut the

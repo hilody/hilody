@@ -1,19 +1,19 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/router/app_router.dart';
-import 'package:kanaru/src/shell/ui/mobile_shell.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/router/app_router.dart';
+import 'package:hilody/src/shell/ui/mobile_shell.dart';
 
-import 'package:kanaru/src/router/ui/kanaru_app.dart' show KanaruApp;
+import 'package:hilody/src/router/ui/hilody_app.dart' show HilodyApp;
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 import '../support/bottom_bar_finders.dart';
 
-class _Fake implements KanaruExtension {
+class _Fake implements HilodyExtension {
   @override
   String get id => 'fake';
   @override
@@ -44,7 +44,7 @@ class _Fake implements KanaruExtension {
   }
 }
 
-class _Early implements KanaruExtension {
+class _Early implements HilodyExtension {
   @override
   String get id => 'early';
   @override
@@ -66,7 +66,7 @@ class _Early implements KanaruExtension {
   }
 }
 
-class _Orphan implements KanaruExtension {
+class _Orphan implements HilodyExtension {
   @override
   String get id => 'orphan';
   @override
@@ -85,13 +85,13 @@ class _Orphan implements KanaruExtension {
 Future<void> _pump(
   WidgetTester tester,
   double width, {
-  List<KanaruExtension> extra = const [],
+  List<HilodyExtension> extra = const [],
   bool builtIns = false,
 }) async {
   // A second app in one test replaces the first: take the first down fully,
   // so the providers the sidebar watches finish disposing (a timer each).
-  if (find.byType(KanaruApp).evaluate().isNotEmpty) await unmountApp(tester);
-  await pumpKanaruApp(
+  if (find.byType(HilodyApp).evaluate().isNotEmpty) await unmountApp(tester);
+  await pumpHilodyApp(
     tester,
     width: width,
     extensions: builtIns

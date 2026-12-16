@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/domain/loop/card_results.dart';
-import 'package:kanaru/src/ai/state/chat_view/message_view.dart';
-import 'package:kanaru/src/ai/state/chat_view/card_view.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
+import 'package:hilody/src/ai/state/chat_view/message_view.dart';
+import 'package:hilody/src/ai/state/chat_view/card_view.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../support/chat_list_harness.dart';
 import '../support/chat_ui_support.dart';

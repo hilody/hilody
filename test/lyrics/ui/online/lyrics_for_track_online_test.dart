@@ -1,18 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/lyrics/data/online/store_result.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
-import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/data/online/store_result.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_online_bar.dart';
-import 'package:kanaru/src/lyrics/ui/online/online_row_info.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_online_bar.dart';
+import 'package:hilody/src/lyrics/ui/online/online_row_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../lyrics_ui_host.dart' show syncedLyrics;
@@ -601,7 +601,7 @@ void main() {
                 ),
               ],
               child: MaterialApp(
-                theme: buildKanaruTheme(brightness: Brightness.light),
+                theme: buildHilodyTheme(brightness: Brightness.light),
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 builder: (context, app) => MediaQuery(
                   data: MediaQuery.of(context)

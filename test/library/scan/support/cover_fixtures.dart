@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:kanaru/src/database/database.dart' show AppDatabase;
-import 'package:kanaru/src/library/data/scan/cover_pass.dart';
-import 'package:kanaru/src/library/data/scan/native_cover_maker.dart';
-import 'package:kanaru/src/library/domain/scan/cover_read.dart';
-import 'package:kanaru/src/library/domain/scan/native_failure.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:hilody/src/database/database.dart' show AppDatabase;
+import 'package:hilody/src/library/data/scan/cover_pass.dart';
+import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
+import 'package:hilody/src/library/domain/scan/cover_read.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
 
 import 'scan_fixtures.dart';
 
@@ -92,7 +92,7 @@ class FakeCoverMaker implements CoverMaker {
 }
 
 Directory makeCacheDir() =>
-    Directory.systemTemp.createTempSync('kanaru_cover_test');
+    Directory.systemTemp.createTempSync('hilody_cover_test');
 
 /// Marks the cache layout as current, so a pass does not reset anything.
 void writeLayoutMarker(Directory cache) {

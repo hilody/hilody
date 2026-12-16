@@ -3,12 +3,12 @@ import 'dart:ui' show SemanticsFlag;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
-import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
-import 'package:kanaru/src/screens/plugins/common/seekbar_preview_block.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/screens/plugins/common/seekbar_preview_block.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
@@ -44,7 +44,7 @@ Future<void> _pump(
         installedSeekStylesProvider.overrideWith(() => _Styles(installed)),
       ],
       child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
+        theme: buildHilodyTheme(brightness: Brightness.light),
         home: Builder(
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context)

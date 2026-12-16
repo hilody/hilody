@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
+import 'package:hilody/hilody.dart';
 
 void main() {
   test('FreeLicenseService locks every feature', () {

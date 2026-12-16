@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/remote_failure_map.dart';
-import 'package:kanaru/src/playback/domain/playback_notice.dart';
-import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
+import 'package:hilody/src/online/data/proxy/remote_failure_map.dart';
+import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 
 final _now = DateTime.utc(2026, 11, 29, 12);
 const _id = 'plugin-0123456789abcdef0123456789abcdef';

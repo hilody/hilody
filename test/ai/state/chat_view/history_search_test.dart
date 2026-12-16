@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/state/chat_view/history_view.dart';
+import 'package:hilody/src/ai/state/chat_view/history_view.dart';
 
 import '../../../support/async_settle.dart';
 

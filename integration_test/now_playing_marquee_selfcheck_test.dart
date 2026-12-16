@@ -7,17 +7,17 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show Offset, Size, Text, TextOverflow;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
-import 'package:kanaru/src/shell/ui/player_bar.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KMarqueeText;
-import 'package:kanaru_ui/src/tokens/k_motion.dart';
-import 'package:kanaru_ui/src/widgets/k_marquee_text_loop.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
+import 'package:hilody/src/shell/ui/player_bar.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KMarqueeText;
+import 'package:hilody_ui/src/tokens/k_motion.dart';
+import 'package:hilody_ui/src/widgets/k_marquee_text_loop.dart';
 import 'package:material_ui/material_ui.dart' show Tooltip;
 
 import 'support/harness.dart';
@@ -38,7 +38,7 @@ const _shortAlbum = 'Short Album';
 /// two-line title with its tooltip in Now Playing, plus the unchanged player
 /// bar title. Real time (the marquee runs on real frames). Window 1400x900.
 /// Screenshots (the app's own root layer) go to `$SHOT_DIR`
-/// (default `/tmp/kanaru-it/shots`) as `linux-NN-*.png`.
+/// (default `/tmp/hilody-it/shots`) as `linux-NN-*.png`.
 ///
 /// Run (build lock for the compile only, device lock for the run):
 /// ```
@@ -55,7 +55,7 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     addTearDown(tester.view.reset);
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final db = container.read(appDatabaseProvider);
 
@@ -111,7 +111,7 @@ void main() {
         });
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it/shots'
+              ? '/tmp/hilody-it/shots'
               : shotRoot,
         )..createSync(recursive: true);
         File('${dir.path}/$name.png')

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/config/config_collection_rules.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/domain/config/config_number_text.dart';
-import 'package:kanaru/src/plugins/domain/config/config_required.dart';
-import 'package:kanaru/src/plugins/domain/config/config_value_rules.dart';
+import 'package:hilody/src/plugins/domain/config/config_collection_rules.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/domain/config/config_number_text.dart';
+import 'package:hilody/src/plugins/domain/config/config_required.dart';
+import 'package:hilody/src/plugins/domain/config/config_value_rules.dart';
 
 InputField _input(
   InputFormat format, {

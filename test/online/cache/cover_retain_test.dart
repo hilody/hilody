@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show UpdateKind, Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/media/domain/remote_covers.dart';
-import 'package:kanaru/src/online/data/cache/cover_names.dart';
-import 'package:kanaru/src/online/data/cache/cover_retain.dart';
-import 'package:kanaru/src/online/data/cache/disk_lru.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/online/data/cache/cover_names.dart';
+import 'package:hilody/src/online/data/cache/cover_retain.dart';
+import 'package:hilody/src/online/data/cache/disk_lru.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 
 import '../../support/async_settle.dart';
 import '../tracks/tracks_test_support.dart';

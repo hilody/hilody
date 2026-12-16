@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
-import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
-import 'package:kanaru/src/online/ui/genre/online_genre_list_page.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/see_all/online_more_page.dart';
+import 'package:hilody/src/online/state/browse/source_page_controller.dart';
+import 'package:hilody/src/online/state/see_all/see_all_ref.dart';
+import 'package:hilody/src/online/ui/genre/online_genre_list_page.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/see_all/online_more_page.dart';
 
 import 'genre/genre_support.dart';
 import 'online_ui_support.dart';

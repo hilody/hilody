@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
-import 'package:kanaru/src/database/tables.dart';
+import 'package:hilody/src/database/tables.dart';
 
 import 'pro_like_database.drift.dart';
 

@@ -9,12 +9,12 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/fonts/domain/font_catalog.dart';
-import 'package:kanaru/src/fonts/state/font_providers.dart';
-import 'package:kanaru/src/fonts/state/installed_catalog_fonts.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/fonts/domain/font_catalog.dart';
+import 'package:hilody/src/fonts/state/font_providers.dart';
+import 'package:hilody/src/fonts/state/installed_catalog_fonts.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 
 import 'support/harness.dart';
 
@@ -23,7 +23,7 @@ import 'support/harness.dart';
 /// selects it, opens the import consent dialog and walks back with the header
 /// arrow and Esc. Asserts state (providers, theme family, widget presence),
 /// never icons. Screenshots of the app window only go to
-/// `FONT_SHOTS_DIR` (default `/tmp/kanaru-it/shots`).
+/// `FONT_SHOTS_DIR` (default `/tmp/hilody-it/shots`).
 ///
 /// The flutter_test tooltip finder matches the Flutter SDK's Tooltip only; the
 /// app builds its tooltips with `material_ui`, so match that class by message.
@@ -36,7 +36,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   final shotsDir =
-      Platform.environment['FONT_SHOTS_DIR'] ?? '/tmp/kanaru-it/shots';
+      Platform.environment['FONT_SHOTS_DIR'] ?? '/tmp/hilody-it/shots';
 
   testWidgets('font page: download, select, import dialog, back on desktop', (
     tester,
@@ -61,10 +61,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    final app = await startKanaru(tester);
+    final app = await startHilody(tester);
     final container = app.container;
     final router = container.read(routerProvider);
-    // Localizations sit below KanaruApp: read them from any Text on the page.
+    // Localizations sit below HilodyApp: read them from any Text on the page.
     final l10n = AppLocalizations.of(tester.element(find.byType(Text).first));
 
     // Target: first catalog font that is not installed yet (the fixtures

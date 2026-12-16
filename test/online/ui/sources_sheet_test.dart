@@ -1,16 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/online/state/source/online_source_prefs_provider.dart';
-import 'package:kanaru/src/online/ui/sheet/online_sources_sheet.dart';
-import 'package:kanaru/src/online/ui/states/online_plugin_links.dart';
-import 'package:kanaru/src/plugins/domain/search/store_search.dart';
-import 'package:kanaru/src/online/ui/sheet/sources_sheet_header.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/state/source/online_source_prefs_provider.dart';
+import 'package:hilody/src/online/ui/sheet/online_sources_sheet.dart';
+import 'package:hilody/src/online/ui/states/online_plugin_links.dart';
+import 'package:hilody/src/plugins/domain/search/store_search.dart';
+import 'package:hilody/src/online/ui/sheet/sources_sheet_header.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/icon_button_finders.dart';
-import '../../support/kanaru_ui_finders.dart';
+import '../../support/hilody_ui_finders.dart';
 import 'sources_sheet_support.dart';
 
 const freeLine = 'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.';

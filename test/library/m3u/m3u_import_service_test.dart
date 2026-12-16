@@ -1,16 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_import_service.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_scan_rules.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_repository.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_import.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_limits.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/m3u/m3u_import_service.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/data/m3u/m3u_scan_rules.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_parse.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_import.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_limits.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/m3u_env.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
+import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
 
 import 'chat_test_support.dart';
 

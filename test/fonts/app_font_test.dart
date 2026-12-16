@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/domain/app_font.dart';
-import 'package:kanaru/src/fonts/domain/builtin_fonts.dart';
+import 'package:hilody/src/fonts/domain/app_font.dart';
+import 'package:hilody/src/fonts/domain/builtin_fonts.dart';
 
 void main() {
   group('isValidFontId', () {

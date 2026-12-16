@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_cover_rule.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_cover_rule.dart';
 
 List<({String group, String? coverKey})> items(int n) => [
   for (var i = 0; i < n; i++) (group: 'g$i', coverKey: 'c$i'),

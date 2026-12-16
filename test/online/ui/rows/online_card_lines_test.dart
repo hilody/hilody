@@ -1,9 +1,9 @@
 import 'package:flutter/painting.dart' show TextScaler;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_lines.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KGridCard;
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/ui/rows/online_card_lines.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KGridCard;
 
 final _l10n = AppLocalizationsEn();
 

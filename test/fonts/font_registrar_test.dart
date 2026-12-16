@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/data/font_registrar.dart';
-import 'package:kanaru/src/fonts/data/font_storage.dart';
-import 'package:kanaru/src/fonts/domain/app_font.dart';
-import 'package:kanaru/src/fonts/domain/builtin_fonts.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
+import 'package:hilody/src/fonts/data/font_storage.dart';
+import 'package:hilody/src/fonts/domain/app_font.dart';
+import 'package:hilody/src/fonts/domain/builtin_fonts.dart';
 
 import '../support/test_app_paths.dart';
 

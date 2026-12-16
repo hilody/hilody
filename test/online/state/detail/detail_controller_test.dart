@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
-import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/state/detail/detail_state.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
+import 'package:hilody/src/online/domain/contract/source_scripts.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/state/detail/detail_state.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 
 import '../../ui/online_ui_support.dart' show audius, configStatus;
 import '../browse/browse_fixtures.dart' show browseScripts;

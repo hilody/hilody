@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/extension/state/registry_entries.dart';
-import 'package:kanaru/src/library/domain/history/history_days.dart';
-import 'package:kanaru/src/library/library_extension.dart';
-import 'package:kanaru/src/library/state/history/local_day_provider.dart';
-import 'package:kanaru/src/library/ui/history/history_locations.dart';
-import 'package:kanaru/src/library/ui/history/history_page.dart';
-import 'package:kanaru/src/library/ui/history/track/track_history_page.dart';
-import 'package:kanaru/src/library/ui/most_played/most_played_page.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/domain/history/history_days.dart';
+import 'package:hilody/src/library/library_extension.dart';
+import 'package:hilody/src/library/state/history/local_day_provider.dart';
+import 'package:hilody/src/library/ui/history/history_locations.dart';
+import 'package:hilody/src/library/ui/history/history_page.dart';
+import 'package:hilody/src/library/ui/history/track/track_history_page.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
@@ -58,7 +58,7 @@ void main() {
   testWidgets('History and one song\'s plays resolve under /playlists', (
     tester,
   ) async {
-    await pumpKanaruApp(tester);
+    await pumpHilodyApp(tester);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(HistoryLocations.history);
     await tester.pumpAndSettle();
@@ -75,7 +75,7 @@ void main() {
 
   testWidgets('Most played and one song\'s plays from it resolve under '
       '/playlists', (tester) async {
-    await pumpKanaruApp(
+    await pumpHilodyApp(
       tester,
       // No midnight timer to leave pending when the page is left.
       overrides: [localDayProvider.overrideWith(_DayWithoutTimer.new)],

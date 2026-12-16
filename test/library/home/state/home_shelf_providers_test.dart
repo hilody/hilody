@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/home/home_windows.dart';
-import 'package:kanaru/src/library/state/home/home_shelf_providers.dart';
-import 'package:kanaru/src/library/state/home/home_store_provider.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/domain/home/home_windows.dart';
+import 'package:hilody/src/library/state/home/home_shelf_providers.dart';
+import 'package:hilody/src/library/state/home/home_store_provider.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:logging/logging.dart';
 
 import 'fake_home_store.dart';

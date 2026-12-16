@@ -3,12 +3,12 @@ import 'dart:ui' show Size, Tristate;
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/extension/state/extension_providers.dart';
-import 'package:kanaru/src/extension/state/extension_registry.dart';
-import 'package:kanaru/src/media/domain/remote_sources.dart';
-import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/queue_host.dart';
-import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_host.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 
 import '../../playback/support/ui_host.dart';
 import 'support/song_menu_pump.dart';

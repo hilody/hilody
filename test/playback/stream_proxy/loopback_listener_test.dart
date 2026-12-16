@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/loopback_listener.dart';
-import 'package:kanaru/src/playback/data/stream_proxy/proxy_limits.dart';
+import 'package:hilody/src/playback/data/stream_proxy/loopback_listener.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:shelf/shelf.dart';
 
 import '../../online/proxy/support/proxy_rig.dart';

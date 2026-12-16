@@ -11,7 +11,7 @@ import io.flutter.plugin.common.EventChannel
 
 /**
  * Tells Dart whether the active network is metered (event channel
- * `kanaru/network_cost`; every message is `unmetered`, `metered`, `offline`
+ * `hilody/network_cost`; every message is `unmetered`, `metered`, `offline`
  * or `unknown`).
  *
  * The level is sent as soon as Dart listens and again on every change of the
@@ -21,7 +21,7 @@ import io.flutter.plugin.common.EventChannel
  * answer is `unknown` (Dart treats that like metered).
  */
 object NetworkCostChannel {
-    private const val CHANNEL = "kanaru/network_cost"
+    private const val CHANNEL = "hilody/network_cost"
 
     fun register(engine: FlutterEngine, context: Context) {
         EventChannel(engine.dartExecutor.binaryMessenger, CHANNEL)

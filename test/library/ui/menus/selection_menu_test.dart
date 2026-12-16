@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/membership/library_membership.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/selection_menu.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:hilody/src/library/domain/membership/library_membership.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/selection_menu.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 
 import 'menu_fixtures.dart';
 

@@ -1,17 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
-import 'package:kanaru/src/platform/domain/file_manager.dart';
-import 'package:kanaru/src/platform/state/file_manager_provider.dart';
-import 'package:kanaru/src/plugins/domain/logs/run_log_event.dart';
-import 'package:kanaru/src/plugins/data/run/plugin_pauses.dart';
-import 'package:kanaru/src/plugins/state/plugin_logs_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_info_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
+import 'package:hilody/src/platform/domain/file_manager.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/plugins/domain/logs/run_log_event.dart';
+import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
+import 'package:hilody/src/plugins/state/plugin_logs_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_run_info_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 
 /// Deletes of the Dữ liệu block, recorded; [fail] makes them throw.
 class FakeDataOps implements PluginDataOps {

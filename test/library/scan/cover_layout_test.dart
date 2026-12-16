@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/scan/cover_layout.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/scan/cover_layout.dart';
 
 import 'support/cover_fixtures.dart';
 import 'support/scan_fixtures.dart';

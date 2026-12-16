@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/format_groups.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/library/domain/scan/format_groups.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 
 void main() {
   test('the groups together hold exactly the scanned extensions', () {

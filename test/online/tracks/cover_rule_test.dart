@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/tracks/cover_rule.dart';
+import 'package:hilody/src/online/domain/tracks/cover_rule.dart';
 
 String? rule(
   String? url, {

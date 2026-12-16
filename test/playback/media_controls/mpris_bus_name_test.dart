@@ -1,6 +1,6 @@
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_bus_name.dart';
+import 'package:hilody/src/platform/data/media_controls/mpris/mpris_bus_name.dart';
 
 void main() {
   test('the first name is the app name', () {

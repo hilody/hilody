@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/state/link/link_open_controller.dart';
-import 'package:kanaru/src/online/state/link/link_open_state.dart';
-import 'package:kanaru/src/online/state/search/online_search_controller.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/link/link_open_controller.dart';
+import 'package:hilody/src/online/state/link/link_open_state.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'online_ui_support.dart';

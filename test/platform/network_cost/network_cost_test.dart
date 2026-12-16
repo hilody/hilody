@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/network_cost/network_cost_channel.dart';
-import 'package:kanaru/src/platform/data/network_cost/network_cost_holder.dart';
-import 'package:kanaru/src/platform/data/network_cost/network_cost_linux.dart';
-import 'package:kanaru/src/platform/data/network_cost/network_cost_unsupported.dart';
-import 'package:kanaru/src/platform/domain/network_cost.dart';
-import 'package:kanaru/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/platform/data/network_cost/network_cost_channel.dart';
+import 'package:hilody/src/platform/data/network_cost/network_cost_holder.dart';
+import 'package:hilody/src/platform/data/network_cost/network_cost_linux.dart';
+import 'package:hilody/src/platform/data/network_cost/network_cost_unsupported.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 
 class _Holder extends NetworkCostHolder {
   _Holder() : super();

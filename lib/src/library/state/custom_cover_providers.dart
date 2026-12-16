@@ -26,7 +26,7 @@ final coverPreviewerProvider = Provider<CoverPreviewer>(
 );
 
 /// Folder of the crop dialog's preview files, in the cache folder. The app
-/// removes `.kanaru-tmp-preview-*` leftovers in it at startup only.
+/// removes `.hilody-tmp-preview-*` leftovers in it at startup only.
 final coverPreviewDirProvider = Provider<Directory>(
   (ref) =>
       Directory('${ref.watch(appPathsProvider).cacheDir.path}/cover-preview'),

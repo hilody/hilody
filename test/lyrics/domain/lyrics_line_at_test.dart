@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lrc_parser.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lrc_parser.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 
 Duration _ms(int ms) => Duration(milliseconds: ms);
 

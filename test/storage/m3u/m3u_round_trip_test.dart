@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_relative_path.dart';
-import 'package:kanaru/src/storage/domain/m3u/m3u_write.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_parse.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_relative_path.dart';
+import 'package:hilody/src/storage/domain/m3u/m3u_write.dart';
 
 M3uParse roundTrip(List<M3uWriteItem> items) =>
     parseM3u(Uint8List.fromList(utf8.encode(writeM3u(items).text)));

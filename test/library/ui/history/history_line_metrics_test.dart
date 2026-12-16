@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/history/history_line_metrics.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/ui/history/history_line_metrics.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The text theme the app resolves (the sizes come from the app's theme).
@@ -8,7 +8,7 @@ Future<TextTheme> _theme(WidgetTester tester) async {
   late TextTheme theme;
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildKanaruTheme(brightness: Brightness.light),
+      theme: buildHilodyTheme(brightness: Brightness.light),
       home: Builder(
         builder: (context) {
           theme = Theme.of(context).textTheme;

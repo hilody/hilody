@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/covers/cover_leftovers_sweep.dart';
-import 'package:kanaru/src/library/state/scan/scan_capabilities.dart';
-import 'package:kanaru/src/library/state/scan/scan_startup.dart';
-import 'package:kanaru/src/library/state/scan_providers.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/covers/cover_leftovers_sweep.dart';
+import 'package:hilody/src/library/state/scan/scan_capabilities.dart';
+import 'package:hilody/src/library/state/scan/scan_startup.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
 
 import '../../support/fake_scan_commands.dart';
 

@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/data/custom_font_store.dart';
-import 'package:kanaru/src/fonts/data/font_registrar.dart';
-import 'package:kanaru/src/fonts/data/font_storage.dart';
-import 'package:kanaru/src/fonts/data/startup_font.dart';
-import 'package:kanaru/src/fonts/domain/app_font.dart';
+import 'package:hilody/src/fonts/data/custom_font_store.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
+import 'package:hilody/src/fonts/data/font_storage.dart';
+import 'package:hilody/src/fonts/data/startup_font.dart';
+import 'package:hilody/src/fonts/domain/app_font.dart';
 
 import '../support/memory_settings_store.dart';
 import 'support/font_bytes.dart';

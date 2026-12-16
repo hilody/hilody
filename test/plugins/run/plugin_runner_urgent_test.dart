@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../data/install_test_support.dart';
 import 'support/fake_plugin_engine.dart';

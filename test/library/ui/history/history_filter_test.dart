@@ -1,13 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/history/history_models.dart';
-import 'package:kanaru/src/library/state/history/history_providers.dart';
-import 'package:kanaru/src/library/ui/history/history_day_bar.dart';
-import 'package:kanaru/src/library/ui/history/history_filter.dart';
-import 'package:kanaru/src/library/ui/history/history_row.dart';
-import 'package:kanaru/src/library/ui/history/history_sticky_bar.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/library/state/history/history_providers.dart';
+import 'package:hilody/src/library/ui/history/history_day_bar.dart';
+import 'package:hilody/src/library/ui/history/history_filter.dart';
+import 'package:hilody/src/library/ui/history/history_row.dart';
+import 'package:hilody/src/library/ui/history/history_sticky_bar.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';

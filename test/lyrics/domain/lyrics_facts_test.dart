@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_facts.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_facts.dart';
 
 void main() {
   test('the .lrc path is the audio folder plus the locator file name', () {

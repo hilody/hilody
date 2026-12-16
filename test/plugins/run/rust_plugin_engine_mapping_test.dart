@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/plugins/data/run/rust_plugin_engine.dart';
-import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
-import 'package:kanaru/src/rust/api/plugin_runtime.dart' as rust;
-import 'package:kanaru/src/rust/api/plugin_stream.dart' as rust;
+import 'package:hilody/src/plugins/data/run/rust_plugin_engine.dart';
+import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
+import 'package:hilody/src/rust/api/plugin_runtime.dart' as rust;
+import 'package:hilody/src/rust/api/plugin_stream.dart' as rust;
 
 void main() {
   test('open call keeps the request and lifetime', () {

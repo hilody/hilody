@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/state/browse/selection_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
@@ -34,7 +34,7 @@ void main() {
         '(${focused ? 'focus in the page' : 'nothing focused'})', (
       tester,
     ) async {
-      final c = await pumpKanaruApp(tester, width: 1280, height: 800);
+      final c = await pumpHilodyApp(tester, width: 1280, height: 800);
       final db = c.read(appDatabaseProvider);
       final source = await addSource(db, name: 'Music');
       final ids = <TrackId>[];
@@ -88,7 +88,7 @@ void main() {
 
   testWidgets('Esc with Now Playing over a page with an open selection panel '
       'closes Now Playing and leaves the panel', (tester) async {
-    final c = await pumpKanaruApp(tester, width: 1280, height: 800);
+    final c = await pumpHilodyApp(tester, width: 1280, height: 800);
     final db = c.read(appDatabaseProvider);
     final source = await addSource(db, name: 'Music');
     final id = TrackId(

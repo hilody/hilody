@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/tracks/online_play_context.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/tracks/online_play_context.dart';
 
 void main() {
   test('a list outside an album, playlist or artist page is the plugin', () {

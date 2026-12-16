@@ -1,14 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/online/ui/states/online_plugin_links.dart';
-import 'package:kanaru/src/plugins/domain/plugin_page_location.dart';
-import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
-import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/online/ui/states/online_plugin_links.dart';
+import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
+import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/bottom_bar_finders.dart';

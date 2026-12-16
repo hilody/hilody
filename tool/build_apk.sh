@@ -26,14 +26,14 @@ esac
 cleanup() {
   rc=$?
   trap - EXIT INT TERM
-  kanaru_sdk_restore
+  hilody_sdk_restore
   exit $rc
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-kanaru_sdk_setup
+hilody_sdk_setup
 flutter build apk "$MODE" "$@"
 
 APK_DIR=$ROOT/build/app/outputs/flutter-apk

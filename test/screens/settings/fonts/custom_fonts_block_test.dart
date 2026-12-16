@@ -3,17 +3,17 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/fonts/data/custom_font_store.dart';
-import 'package:kanaru/src/fonts/data/font_registrar.dart';
-import 'package:kanaru/src/fonts/data/font_storage.dart';
-import 'package:kanaru/src/fonts/domain/custom_font.dart';
-import 'package:kanaru/src/fonts/state/custom_fonts.dart';
-import 'package:kanaru/src/fonts/state/font_providers.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
-import 'package:kanaru/src/platform/state/document_picker_provider.dart';
-import 'package:kanaru/src/screens/settings/settings_routes.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/fonts/font_choice_row.dart';
+import 'package:hilody/src/fonts/data/custom_font_store.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
+import 'package:hilody/src/fonts/data/font_storage.dart';
+import 'package:hilody/src/fonts/domain/custom_font.dart';
+import 'package:hilody/src/fonts/state/custom_fonts.dart';
+import 'package:hilody/src/fonts/state/font_providers.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/fonts/font_choice_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../fonts/support/font_bytes.dart';

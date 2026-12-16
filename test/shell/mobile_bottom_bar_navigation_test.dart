@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/app_harness.dart';
@@ -15,7 +15,7 @@ void main() {
 
   testWidgets('the bar has five buttons: Home, Library, Playlists, Online, '
       'Settings', (tester) async {
-    await pumpKanaruApp(tester, width: w, height: h);
+    await pumpHilodyApp(tester, width: w, height: h);
     expect(bottomBarLabels(tester), [
       'Home',
       'Library',
@@ -29,7 +29,7 @@ void main() {
   testWidgets('Settings is never highlighted and opens its root', (
     tester,
   ) async {
-    final c = await pumpKanaruApp(tester, width: w, height: h);
+    final c = await pumpHilodyApp(tester, width: w, height: h);
     final router = c.read(routerProvider);
     for (final path in ['/', '/search', '/playlists']) {
       router.go(path);
@@ -54,7 +54,7 @@ void main() {
     ]) {
       testWidgets('from $label: bar stays, none lit, no magnifier, Back goes '
           'Home', (tester) async {
-        final c = await pumpKanaruApp(tester, width: w, height: h);
+        final c = await pumpHilodyApp(tester, width: w, height: h);
         final router = c.read(routerProvider);
         router.go(path);
         await tester.pumpAndSettle();
@@ -77,7 +77,7 @@ void main() {
     testWidgets('no magnifier on Settings pages or on a child page', (
       tester,
     ) async {
-      final c = await pumpKanaruApp(tester, width: w, height: h);
+      final c = await pumpHilodyApp(tester, width: w, height: h);
       await openSettings(tester);
       expect(byIconButton('Search'), findsNothing);
       c.read(routerProvider).go('/playlists/favorites');
@@ -90,7 +90,7 @@ void main() {
   group('desktop is unchanged', () {
     testWidgets('no bottom bar; Search stays in the top bar and Settings at '
         'the sidebar foot', (tester) async {
-      await pumpKanaruApp(tester, width: 1400, height: 900);
+      await pumpHilodyApp(tester, width: 1400, height: 900);
       expect(bottomBar(), findsNothing);
       expect(byIconButton('Search'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);

@@ -1,18 +1,18 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/async/cancel_token.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/storage/data/net/source_http_client.dart';
-import 'package:kanaru/src/storage/data/webdav/webdav_provider.dart';
-import 'package:kanaru/src/storage/data/webdav/webdav_tree_listing.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_capabilities.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_cursor.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_scope.dart';
-import 'package:kanaru/src/storage/domain/cloud/scan_state_reader.dart';
-import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
-import 'package:kanaru/src/storage/domain/net/source_address.dart';
-import 'package:kanaru/src/storage/state/webdav_provider_factory.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_tree_listing.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_capabilities.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_cursor.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_scope.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_state_reader.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
+import 'package:hilody/src/storage/state/webdav_provider_factory.dart';
 
 import 'package:logging/logging.dart';
 

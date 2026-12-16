@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/data/home/home_sql.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/home/home_sql.dart';
 
 import '../../../database/support/test_db.dart';
 import 'home_fixture.dart';

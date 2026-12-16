@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/music_folders_providers.dart';
-import 'package:kanaru/src/library/ui/menus/menu_action_runner.dart';
-import 'package:kanaru/src/library/ui/menus/menu_header.dart';
-import 'package:kanaru/src/library/ui/menus/menu_loaders.dart';
-import 'package:kanaru/src/library/ui/menus/menu_model.dart';
-import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
-import 'package:kanaru/src/library/ui/menus/open_menu.dart';
-import 'package:kanaru/src/library/ui/menus/song_menu.dart';
-import 'package:kanaru/src/platform/state/file_manager_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
+import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
+import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/library/ui/menus/open_menu.dart';
+import 'package:hilody/src/library/ui/menus/song_menu.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'menu_fakes.dart';
@@ -35,7 +35,7 @@ MenuItemSpec _row(MenuItemId id) =>
     MenuItemSpec(id, icon: KIcons.close, title: 'row ${id.name}');
 
 Widget _app(Widget child, {double width = 400}) => MaterialApp(
-  theme: buildKanaruTheme(brightness: Brightness.light),
+  theme: buildHilodyTheme(brightness: Brightness.light),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(

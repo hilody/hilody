@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_preview_clock.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_clock.dart';
 
 /// Owns a [SeekPreviewClock] the way the page does: as its ticker provider,
 /// with motion switched by [motion].

@@ -1,4 +1,4 @@
-name: kanaru
+name: hilody
 description: "Material 3 music player for local files and your own cloud."
 publish_to: 'none'
 
@@ -7,10 +7,10 @@ version: 1.0.0+1
 environment:
   sdk: ^3.13.3
 
-# Pub workspace: members share one lockfile. kanaru_extensions is NOT a member
+# Pub workspace: members share one lockfile. hilody_extensions is NOT a member
 # (so external builds can override it), only a plain path dependency.
 workspace:
-  - packages/kanaru_ui
+  - packages/hilody_ui
   - rust_builder
 
 dependencies:
@@ -54,17 +54,17 @@ dependencies:
   logging: ^1.3.0
   shelf: ^1.4.3
   flutter_rust_bridge: 2.13.0
-  rust_lib_kanaru:
+  rust_lib_hilody:
     path: rust_builder
   path: ^1.9.1
   path_provider: ^2.1.5
   pointycastle: ^4.0.0
 
   # Workspace packages
-  kanaru_ui:
-    path: packages/kanaru_ui
-  kanaru_extensions:
-    path: packages/kanaru_extensions
+  hilody_ui:
+    path: packages/hilody_ui
+  hilody_extensions:
+    path: packages/hilody_extensions
   audio_service: ^0.18.19
   audio_session: ^0.2.4
   permission_handler: ^13.0.2

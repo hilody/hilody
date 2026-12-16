@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/history/history_line_metrics.dart';
-import 'package:kanaru/src/library/ui/history/history_timeline_index.dart';
+import 'package:hilody/src/library/ui/history/history_line_metrics.dart';
+import 'package:hilody/src/library/ui/history/history_timeline_index.dart';
 
 /// Round numbers: a row is 100, a day bar 60.
 const _m = HistoryLineMetrics(row: 100, dayBar: 60);

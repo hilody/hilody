@@ -3,14 +3,14 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
-import 'package:kanaru/src/plugins/domain/package/package_problem.dart';
-import 'package:kanaru/src/plugins/domain/package/package_reader.dart';
-import 'package:kanaru/src/plugins/domain/package/plugin_package.dart';
-import 'package:kanaru/src/plugins/domain/package/seekbar_assets.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/package_reader.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_package.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_assets.dart';
 
 import '../fixtures/zip_builders.dart';
 import 'install_test_support.dart';

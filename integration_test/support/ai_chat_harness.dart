@@ -5,21 +5,21 @@ import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/ai/ai_extension.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
-import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
-import 'package:kanaru/src/ai/state/chat_providers.dart';
-import 'package:kanaru/src/ai/state/chat_view/card_view.dart';
-import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
-import 'package:kanaru/src/ai/ui/cards/playlist_link.dart';
-import 'package:kanaru/src/ai/ui/track_actions.dart';
-import 'package:kanaru/src/library/state/browse/song_list_providers.dart'
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/state/chat_view/card_view.dart';
+import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/ui/cards/playlist_link.dart';
+import 'package:hilody/src/ai/ui/track_actions.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
-import 'package:kanaru/src/media/domain/track_info.dart';
-import 'package:kanaru/src/playback/state/track_info_providers.dart';
-import 'package:kanaru/src/shell/state/right_panel.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../test/ai/ui/composer/composer_harness.dart' show chatPlugin;
@@ -48,7 +48,7 @@ Future<void> chatShot(WidgetTester tester, String name) async {
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       final dir = Directory(
         Platform.environment['HILODY_IT_SHOTS'] ??
-            '/tmp/kanaru-it/shots-ai-chat',
+            '/tmp/hilody-it/shots-ai-chat',
       )..createSync(recursive: true);
       File('${dir.path}/$name.png')
           .writeAsBytesSync(bytes.buffer.asUint8List());
@@ -135,7 +135,7 @@ Future<ChatUnderTest> openChat(
     ...extra,
   ];
   final session = FakeChatSession();
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     extensions: [const NavFixture(), const AiExtension()],
     width: shell == ChatShell.phone ? phoneSize.width : desktopSize.width,

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/cache/cover_job_queue.dart';
+import 'package:hilody/src/online/data/cache/cover_job_queue.dart';
 
 void main() {
   test('ten requests run four at a time', () async {

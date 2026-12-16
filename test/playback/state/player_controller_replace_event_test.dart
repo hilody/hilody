@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/playback/domain/replaced_queue.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/playback/domain/replaced_queue.dart';
 
 import '../support/controller_harness.dart';
 

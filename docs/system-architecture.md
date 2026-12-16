@@ -6,7 +6,7 @@ pieces fit at runtime.
 
 ```
 main.dart
-  runKanaru(extensions)
+  runHilody(extensions)
     bootstrap
       native library      (Rust via flutter_rust_bridge)
       AppPaths            (platform/)
@@ -17,7 +17,7 @@ main.dart
       startup hooks       (receive the database connection, the app folders, the device id)
       startup font        (fonts/, loads app.font, falls back to Nunito)
     ProviderScope(overrides: paths, settings, device id, database, registry, native versions)
-      KanaruApp           (router/)
+      HilodyApp           (router/)
         GoRouter built from the registry
           AppShell        (shell/): desktop sidebar + top bar, or mobile bottom bar
             pages         (screens/, library/, online/, extensions)
@@ -62,13 +62,13 @@ main.dart
   answer until `changes` emits, so a time-based answer (an expiry) must be
   emitted by the implementation itself when it comes (its own timer). The Free build
   (`FreeLicenseService`) is always `locked` and never emits.
-- **Flush and exit**: `KanaruApp` owns one `AppLifecycleListener`. On hidden or
+- **Flush and exit**: `HilodyApp` owns one `AppLifecycleListener`. On hidden or
   paused it flushes the settings store, then the registry's flush hooks, then
   checkpoints the database log (`AppDatabase.checkpointWal`, see the database doc). On an
   exit request it first runs the registry's before-exit hooks (pause), then does
   the same, capped at 2 s in total. On Linux the window close goes
   through `WindowCloseGuard` (`window_manager` close callbacks), installed by
-  `KanaruApp` after the first frame, because the plugin disconnects the
+  `HilodyApp` after the first frame, because the plugin disconnects the
   engine's exit request.
 - **Settings**: per-device JSON file `configDir/settings.json`, one
   `Setting<T>` per key (`<module>.<name>`). Sync reads from memory, writes are
@@ -89,14 +89,14 @@ main.dart
   Linux host and the Android ABIs. The bridge owns the media worker pools
   (background, interactive, waveform), the panic guard and the error DTO
   (`NativeError`), and holds the plugin runtime, which owns its JS threads;
-  `kanaru_media` and `kanaru_plugin_runtime` stay plain Rust.
+  `hilody_media` and `hilody_plugin_runtime` stay plain Rust.
 - **Extensions**: contribute through `ExtensionRegistry`; downstream builds
-  can supply more through `packages/kanaru_extensions`.
+  can supply more through `packages/hilody_extensions`.
 - **System audio**: `SystemAudio` (`platform/domain/system_audio.dart`) is the phone's own
   media volume and output: `SystemAudioState` (index, min, max, muted, fixed, output kind and
   name), `watch()`, `setVolume`, `step`, `setMuted` (each answers with the state read back),
   `showVolumePanel`, `openOutputSwitcher`. Android only (`AndroidSystemAudio`, channels
-  `kanaru/system_audio` and `kanaru/system_audio/events`, `SystemAudioChannel.kt`); the native
+  `hilody/system_audio` and `hilody/system_audio/events`, `SystemAudioChannel.kt`); the native
   side watches the system (volume, mute and device broadcasts, audio device callback, media
   router) only while Dart listens, and the output switcher tries the system dialog by Android
   version, then Bluetooth settings (`OutputSwitcher.kt`). Linux and iOS: `NoSystemAudio`
@@ -168,7 +168,7 @@ only through `storage/data/net/`; plugins and every other client keep their own 
 - **Network cost**: `NetworkCost` (`platform/domain/network_cost.dart`) is
   `unmetered | metered | offline | unknown` with a change stream. Android:
   `ConnectivityManager` (needs `ACCESS_NETWORK_STATE`), iOS: `NWPathMonitor`, both on
-  the event channel `kanaru/network_cost`; Linux: NetworkManager `Metered` and `State`
+  the event channel `hilody/network_cost`; Linux: NetworkManager `Metered` and `State`
   over D-Bus, `unmetered` when unreadable; other systems: `unknown`. `networkCostProvider`
   picks the implementation by platform. `unknown` counts as metered for scans.
 - iOS asks for local network access with `NSLocalNetworkUsageDescription`; a refusal
@@ -177,7 +177,7 @@ only through `storage/data/net/`; plugins and every other client keep their own 
 ## Layout
 
 Two shells, chosen only in `lib/src/shell/ui/app_shell.dart` by form factor
-from `packages/kanaru_ui`. Pages are shell-agnostic and use `KPage` /
+from `packages/hilody_ui`. Pages are shell-agnostic and use `KPage` /
 `PageHeader`.
 
 **Leaving a tab.** The nav (sidebar, bottom bar, Search button) switches tabs through `leaveBranch` (`shell/ui/leave_branch.dart`): the Settings pages (footer nav items) another tab pushed into the current branch, and every page pushed above the lowest of them, are popped first, then the switch runs after the next frame (go_router saves a branch location from the widget on rebuild). Pages of the tab's own branch and pages of other regular tabs pushed into it (a library page opened from Home) stay. A page with an `onExit` (the prompt editor) answers first, a dialog included; when it stays ("Keep editing") the switch is cancelled. The newest nav tap wins over an older one still waiting. On desktop the drop counts as a pop in `NavHistory`, and the switch then cuts its forward entry, so Back from the new tab goes to the tab that was left, not to the dropped page.
@@ -186,7 +186,7 @@ from `packages/kanaru_ui`. Pages are shell-agnostic and use `KPage` /
 
 `flake.nix` pins the toolchain. `.github/workflows/ci.yml` runs, on every push and
 pull request, parallel jobs: `Static checks` (`tool/check static`), six `App tests`
-shards (`tool/check app-tests I/6`, files split round-robin), `kanaru_ui tests`
+shards (`tool/check app-tests I/6`, files split round-robin), `hilody_ui tests`
 (`tool/check ui-tests`) and `Rust`, plus a `Gate` job that is green only when all of
 them succeeded. `tool/check` with no argument runs the Dart parts in one command.
 

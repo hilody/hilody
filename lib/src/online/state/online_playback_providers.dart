@@ -31,7 +31,7 @@ final onlineProxyLimitsProvider = Provider<ProxyLimits>(
 /// `autoDispose`) that watches nothing, so the instance, its server and its
 /// port outlive every rebuild around it. It closes the server on dispose.
 /// Tests override this provider, not `remotePlaybackProvider` (the app
-/// overrides that one once, in `lib/kanaru.dart`).
+/// overrides that one once, in `lib/hilody.dart`).
 final onlineRemotePlaybackProvider = Provider<RemotePlayback>((ref) {
   final impl = OnlineRemotePlayback(
     rows: ref.read(pluginRowsProvider),

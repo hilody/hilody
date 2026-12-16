@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/data/proxy/hls/flat_refusal.dart';
-import 'package:kanaru/src/online/data/proxy/hls/fmp4_segment_check.dart';
-import 'package:kanaru/src/online/data/proxy/hls/mp4_boxes.dart';
+import 'package:hilody/src/online/data/proxy/hls/flat_refusal.dart';
+import 'package:hilody/src/online/data/proxy/hls/fmp4_segment_check.dart';
+import 'package:hilody/src/online/data/proxy/hls/mp4_boxes.dart';
 
 import 'support/fmp4_builder.dart';
 

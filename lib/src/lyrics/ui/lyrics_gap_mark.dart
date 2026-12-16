@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 /// One pulse cycle of the notes (3.5 slow steps).
 final Duration _cycle = KMotion.slow * 3.5;

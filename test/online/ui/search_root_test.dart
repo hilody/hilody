@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/online_root/online_search_root.dart';
+import 'package:hilody/src/online/ui/online_root/online_search_root.dart';
 
 import 'online_ui_support.dart';
 
-import 'package:kanaru/src/online/ui/states/online_icons.dart';
+import 'package:hilody/src/online/ui/states/online_icons.dart';
 
 const _root = OnlineSearchRoot(installId: sourceId);
 

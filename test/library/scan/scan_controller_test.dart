@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/data/scan/library_counts.dart';
-import 'package:kanaru/src/library/data/scan/scan_pipeline_types.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/scan/scan_controller.dart';
+import 'package:hilody/src/library/data/scan/library_counts.dart';
+import 'package:hilody/src/library/data/scan/scan_pipeline_types.dart';
+import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/library/state/scan/scan_controller.dart';
 
 import 'support/fake_timers.dart';
 

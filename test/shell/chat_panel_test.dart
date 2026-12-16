@@ -3,34 +3,34 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/ai/ai_extension.dart';
-import 'package:kanaru/src/ai/ui/chat_host.dart';
-import 'package:kanaru/src/ai/state/chat_session.dart';
-import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_draft.dart';
-import 'package:kanaru/src/ai/state/chat_view/page_suggestions.dart';
-import 'package:kanaru/src/ai/ui/history_page.dart';
-import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
-import 'package:kanaru/src/ai/ui/chat_surface.dart';
-import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/playback/state/player_ready.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/screens_extension.dart';
-import 'package:kanaru/src/ai/state/chat_return.dart';
-import 'package:kanaru/src/plugins/domain/plugin_page_location.dart';
-import 'package:kanaru/src/shell/state/right_panel.dart';
-import 'package:kanaru/src/shell/ui/right_panel/right_panel_host.dart'
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
+import 'package:hilody/src/ai/state/chat_view/page_suggestions.dart';
+import 'package:hilody/src/ai/ui/history_page.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/ai/ui/chat_surface.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/screens/now_playing/now_playing_path.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/playback/state/player_ready.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/screens_extension.dart';
+import 'package:hilody/src/ai/state/chat_return.dart';
+import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody/src/shell/ui/right_panel/right_panel_host.dart'
     show rightPanelFrameKey;
-import 'package:kanaru/src/shell/ui/chat_host_shell.dart';
+import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
@@ -44,7 +44,7 @@ import 'support/player_panel_harness.dart' show panelState;
 
 /// A minimal library tab + album detail route so `_isLibraryDetail` runs
 /// without starting background library scanners.
-class _LibraryAlbumProbe implements KanaruExtension {
+class _LibraryAlbumProbe implements HilodyExtension {
   const _LibraryAlbumProbe();
   @override
   String get id => 'library_album_probe';
@@ -82,7 +82,7 @@ class _LibraryAlbumProbe implements KanaruExtension {
 }
 
 /// A shell tab whose page shows its `extra`, to prove what a return restores.
-class _Probe implements KanaruExtension {
+class _Probe implements HilodyExtension {
   const _Probe();
   @override
   String get id => 'probe';
@@ -144,11 +144,11 @@ Future<(ProviderContainer, FakeChatSession)> _pumpApp(
   WidgetTester tester, {
   required double width,
   MemorySettingsStore? settings,
-  List<KanaruExtension>? extensions,
+  List<HilodyExtension>? extensions,
   NowPlaying nowPlaying = NowPlaying.none,
 }) async {
   final session = FakeChatSession();
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     extensions: extensions ?? [const NavFixture(), const AiExtension()],
     width: width,

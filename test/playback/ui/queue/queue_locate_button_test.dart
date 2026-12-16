@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/domain/playback_views.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_list.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_locate_button.dart';
-import 'package:kanaru/src/playback/ui/queue/queue_row_hooks.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/ui/queue/queue_list.dart';
+import 'package:hilody/src/playback/ui/queue/queue_locate_button.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row_hooks.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'queue_test_support.dart';

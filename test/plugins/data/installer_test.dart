@@ -1,18 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/plugins/data/install/package_writer.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
-import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/domain/install/held_package.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/install_rules.dart';
-import 'package:kanaru/src/plugins/domain/install/script_checker.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/install/package_writer.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
+import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/install_rules.dart';
+import 'package:hilody/src/plugins/domain/install/script_checker.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import '../../support/async_settle.dart';
 import '../domain/plugin_test_support.dart';

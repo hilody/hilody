@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/row_uids.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/library/data/favorites_repository.dart';
-import 'package:kanaru/src/online/data/lookup/online_favorite_locators.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/online/data/lookup/online_favorite_locators.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';

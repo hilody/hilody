@@ -1,14 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_export_entries.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_export_service.dart';
-import 'package:kanaru/src/library/data/m3u/m3u_results.dart';
-import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/m3u/m3u_export_entries.dart';
+import 'package:hilody/src/library/data/m3u/m3u_export_service.dart';
+import 'package:hilody/src/library/data/m3u/m3u_results.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/m3u_env.dart';

@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/browse/folder_tree.dart';
-import 'package:kanaru/src/library/domain/browse/list_sort.dart';
-import 'package:kanaru/src/library/domain/browse/sort_order.dart';
-import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
-import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/state/browse/folder_providers.dart';
-import 'package:kanaru/src/library/ui/folders/folder_locations.dart';
-import 'package:kanaru/src/library/ui/folders/folder_place.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/state/browse/folder_providers.dart';
+import 'package:hilody/src/library/ui/folders/folder_locations.dart';
+import 'package:hilody/src/library/ui/folders/folder_place.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 final _music = MusicFolder(
   sourceId: 1,

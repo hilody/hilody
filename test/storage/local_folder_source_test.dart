@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
-import 'package:kanaru/src/storage/data/local_folder_source.dart';
-import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
+import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/storage/data/local_folder_source.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
 class _FakeCatalog with NoFolderAccess implements LocalAudioCatalog {
   _FakeCatalog(this.listing);

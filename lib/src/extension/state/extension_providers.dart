@@ -4,7 +4,7 @@ import 'package:logging/logging.dart';
 import '../domain/license.dart';
 import 'extension_registry.dart';
 
-/// Overridden by `runKanaru` with the filled registry.
+/// Overridden by `runHilody` with the filled registry.
 final extensionRegistryProvider = Provider<ExtensionRegistry>(
   (ref) =>
       throw UnimplementedError('extensionRegistryProvider must be overridden'),

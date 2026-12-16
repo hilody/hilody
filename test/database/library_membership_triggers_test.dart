@@ -1,13 +1,13 @@
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/database/playlist_entry_sql.dart';
-import 'package:kanaru/src/library/data/playlists/favorite_entries.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_import_writes.dart';
-import 'package:kanaru/src/library/data/playlists/playlist_sql.dart'
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/playlist_entry_sql.dart';
+import 'package:hilody/src/library/data/playlists/favorite_entries.dart';
+import 'package:hilody/src/library/data/playlists/playlist_import_writes.dart';
+import 'package:hilody/src/library/data/playlists/playlist_sql.dart'
     show writablePlaylistPredicate;
-import 'package:kanaru/src/library/domain/playlists/playlist_import.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_import.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 import 'support/test_db.dart';
 

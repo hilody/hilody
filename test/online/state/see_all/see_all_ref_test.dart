@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/domain/contract/contract_limits.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/domain/contract/contract_limits.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/see_all/see_all_ref.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
 
 /// The query the router hands over for [ref]'s location.
 Map<String, String> _queryOf(SeeAllRef ref) =>

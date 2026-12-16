@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/lyrics/data/local_lyrics_read.dart';
-import 'package:kanaru/src/lyrics/data/lyrics_read_cache.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:hilody/src/lyrics/data/local_lyrics_read.dart';
+import 'package:hilody/src/lyrics/data/lyrics_read_cache.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 
 LyricsCacheKey _key(int id, [String rev = 'r']) =>
     (TrackId(id), '/m/$id', rev, null);

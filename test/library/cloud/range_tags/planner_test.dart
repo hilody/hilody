@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/cloud/range_tags/range_planner.dart';
-import 'package:kanaru/src/library/domain/cloud/range_tags/tag_budget.dart';
+import 'package:hilody/src/library/domain/cloud/range_tags/range_planner.dart';
+import 'package:hilody/src/library/domain/cloud/range_tags/tag_budget.dart';
 
 List<int> number(int n, {bool sync = false, int bytes = 4}) => [
   for (var i = bytes - 1; i >= 0; i--)

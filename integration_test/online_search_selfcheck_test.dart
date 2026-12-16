@@ -6,46 +6,46 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/database/queue_store.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/ui/browse/play_actions.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
-import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
-import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/state/actions/online_copy_link.dart';
-import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
-import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/domain/tracks/play_window.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/state/search/online_search_controller.dart';
-import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/state/search/play_queue_cards.dart';
-import 'package:kanaru/src/online/ui/online_root/online_search_root.dart';
-import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
-import 'package:kanaru/src/online/ui/search/online_locations.dart';
-import 'package:kanaru/src/online/ui/search/online_results_page.dart';
-import 'package:kanaru/src/playback/domain/playback_commands.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
-import 'package:kanaru/src/plugins/domain/catalog/repo_url.dart';
-import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
-import 'package:kanaru/src/plugins/state/store_ops.dart'
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/queue_store.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/ui/browse/play_actions.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
+import 'package:hilody/src/online/state/actions/online_copy_link.dart';
+import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/domain/tracks/play_window.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
+import 'package:hilody/src/online/state/search/play_queue_cards.dart';
+import 'package:hilody/src/online/ui/online_root/online_search_root.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/ui/search/online_locations.dart';
+import 'package:hilody/src/online/ui/search/online_results_page.dart';
+import 'package:hilody/src/playback/domain/playback_commands.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/catalog/repo_url.dart';
+import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
-import 'package:kanaru/src/plugins/domain/install/install_result.dart';
-import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
-import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
-import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/lyrics/support/fake_plugin_runner.dart';
@@ -75,7 +75,7 @@ import 'support/online_search_shots.dart';
 ///   Without it Linux has no folder and every PNG is printed as `KSHOT` lines.
 /// - `LIVE=1`: also run the live path. Needs the plugins clone served at
 ///   `http://localhost:8765/plugins.json` (`python3 -m http.server 8765` in
-///   `kanaru-plugins/`) and network. Without it that check is skipped.
+///   `hilody-plugins/`) and network. Without it that check is skipped.
 ///
 /// The cost check prints lines that start with `MEASURE`.
 ///
@@ -479,7 +479,7 @@ Future<void> _rootStates(
 /// the plugin's page; the system Back returns to the results.
 Future<void> _openPluginSettingsAndBack(WidgetTester tester) async {
   final semantics = tester.ensureSemantics();
-  final container = await pumpKanaruApp(
+  final container = await pumpHilodyApp(
     tester,
     width: 412,
     height: 915,
@@ -758,7 +758,7 @@ Future<void> _livePath(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = desktopShell.size;
   addTearDown(tester.view.reset);
-  final app = await startKanaru(tester);
+  final app = await startHilody(tester);
   final c = app.container;
   final installId = await _installAudius(c);
   final db = c.read(appDatabaseProvider);

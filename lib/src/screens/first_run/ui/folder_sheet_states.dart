@@ -1,4 +1,4 @@
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -222,7 +222,7 @@ class FolderSheetFailed extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return FolderSheetFrame(
-      // The existing warning glyph: kanaru_ui has no error icon yet.
+      // The existing warning glyph: hilody_ui has no error icon yet.
       icon: KIcons.permissionMissing,
       isError: true,
       title: Text(title),

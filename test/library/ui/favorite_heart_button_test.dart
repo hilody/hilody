@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/ui/favorite_heart_button.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/favorite_heart_button.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/kanaru_ui_finders.dart';
+import '../../support/hilody_ui_finders.dart';
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -12,7 +12,7 @@ Future<void> _pump(
   VoidCallback? onPressed,
 }) => tester.pumpWidget(
   MaterialApp(
-    theme: buildKanaruTheme(brightness: Brightness.light),
+    theme: buildHilodyTheme(brightness: Brightness.light),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(

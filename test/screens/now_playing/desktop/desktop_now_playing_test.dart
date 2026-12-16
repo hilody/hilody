@@ -3,32 +3,32 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/src/library/ui/menus/song_lyrics_entry.dart';
-import 'package:kanaru/src/lyrics/ui/song_lyrics_entry_impl.dart';
-import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
-import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_settings_link.dart';
-import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
-import 'package:kanaru/src/media/domain/cover_colors.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/playback/ui/transport_buttons.dart'
+import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
+import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
+import 'package:hilody/src/playback/ui/transport_buttons.dart'
     show RepeatButton;
-import 'package:kanaru/src/screens/now_playing/state/desktop_view.dart';
-import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
-import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_side_pane.dart';
-import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/screens/now_playing/state/desktop_view.dart';
+import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
+import 'package:hilody/src/playback/state/playing_cover_colors.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_side_pane.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
@@ -638,7 +638,7 @@ void main() {
   testWidgets('narrowing the window hands Now Playing to the mobile panel', (
     tester,
   ) async {
-    final container = await pumpKanaruApp(
+    final container = await pumpHilodyApp(
       tester,
       overrides: [hasCurrentTrackProvider.overrideWithValue(true)],
     );

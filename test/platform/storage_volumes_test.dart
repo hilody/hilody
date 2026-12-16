@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/android_storage_volumes.dart';
-import 'package:kanaru/src/platform/data/linux_storage_volumes.dart';
-import 'package:kanaru/src/platform/domain/storage_volumes.dart';
+import 'package:hilody/src/platform/data/android_storage_volumes.dart';
+import 'package:hilody/src/platform/data/linux_storage_volumes.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 
 void main() {
   group('Android', () {

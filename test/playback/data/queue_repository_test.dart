@@ -2,10 +2,10 @@ import 'dart:math';
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/app_database.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/data/queue_repository.dart';
-import 'package:kanaru/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/queue_repository.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
 
 import '../../database/support/test_db.dart';
 import '../support/queue_fixtures.dart';

@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
-import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
-import 'package:kanaru/src/ai/state/chat_view/composer_inputs.dart';
-import 'package:kanaru/src/ai/ui/auto_mode_confirm.dart';
-import 'package:kanaru/src/ai/ui/chat_auto_confirm_provider.dart';
-import 'package:kanaru/src/ai/ui/composer/model_picker.dart'
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/ui/auto_mode_confirm.dart';
+import 'package:hilody/src/ai/ui/chat_auto_confirm_provider.dart';
+import 'package:hilody/src/ai/ui/composer/model_picker.dart'
     show contextSizeText;
-import 'package:kanaru/src/platform/state/settings_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KChip, SelectionRow;
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KChip, SelectionRow;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
-import '../../../support/kanaru_ui_finders.dart';
+import '../../../support/hilody_ui_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import 'composer_harness.dart';
 

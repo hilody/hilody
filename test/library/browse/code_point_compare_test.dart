@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart';
-import 'package:kanaru/src/library/domain/browse/code_point_compare.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/domain/browse/code_point_compare.dart';
 
 import '../../database/support/test_db.dart';
 

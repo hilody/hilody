@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/ai/domain/settings/builtin_templates.dart';
-import 'package:kanaru/src/ai/domain/settings/prompt_template.dart';
-import 'package:kanaru/src/ai/state/prompt_template_ops.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
+import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
+import 'package:hilody/src/ai/state/prompt_template_ops.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
 import 'ai_settings_host.dart';

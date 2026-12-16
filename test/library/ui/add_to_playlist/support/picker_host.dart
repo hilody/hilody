@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dart';
-import 'package:kanaru/src/platform/state/platform_providers.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/browse/custom_cover_index_providers.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../support/test_app_paths.dart';
 
@@ -18,7 +18,7 @@ const desktop = Size(1280, 800);
 AppLocalizations l10nOf(String locale) =>
     lookupAppLocalizations(Locale(locale));
 
-/// The app around a "open" button: Kanaru theme, localizations, a window of
+/// The app around a "open" button: Hilody theme, localizations, a window of
 /// [size] and the providers a [PlaylistCover] reads. [onOpen] runs on tap.
 Future<void> pumpOpener(
   WidgetTester tester, {
@@ -51,7 +51,7 @@ Future<void> pumpOpener(
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        theme: buildKanaruTheme(brightness: brightness),
+        theme: buildHilodyTheme(brightness: brightness),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(textScale),

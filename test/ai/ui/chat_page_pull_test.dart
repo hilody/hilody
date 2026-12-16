@@ -1,28 +1,28 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/kanaru.dart';
-import 'package:kanaru/src/ai/ai_extension.dart';
-import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
-import 'package:kanaru/src/ai/domain/conversation/parts.dart';
-import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
-import 'package:kanaru/src/ai/ui/chat_header_title.dart';
-import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
-import 'package:kanaru/src/ai/ui/chat_surface.dart';
-import 'package:kanaru/src/ai/ui/composer/composer_field.dart';
-import 'package:kanaru/src/ai/ui/empty_states.dart';
-import 'package:kanaru/src/ai/ui/history_page.dart';
-import 'package:kanaru/src/ai/ui/message_list.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/playback/domain/now_playing.dart';
-import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
-import 'package:kanaru/src/screens/screens_extension.dart';
-import 'package:kanaru/src/shell/state/right_panel.dart';
-import 'package:kanaru/src/shell/ui/chat_host_shell.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
+import 'package:hilody/src/ai/ui/chat_header_title.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/ai/ui/chat_surface.dart';
+import 'package:hilody/src/ai/ui/composer/composer_field.dart';
+import 'package:hilody/src/ai/ui/empty_states.dart';
+import 'package:hilody/src/ai/ui/history_page.dart';
+import 'package:hilody/src/ai/ui/message_list.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/screens_extension.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody/src/shell/ui/chat_host_shell.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../shell/support/player_panel_harness.dart';
 import '../../support/app_harness.dart';
@@ -41,7 +41,7 @@ Future<ProviderContainer> _open(
   bool deepLink = false,
   bool playing = false,
 }) async {
-  final c = await pumpKanaruApp(
+  final c = await pumpHilodyApp(
     t,
     width: width,
     extensions: [
