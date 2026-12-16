@@ -3628,6 +3628,15 @@
     }
   },
   "settingsLibraryRemovedRestoreAll": "Restore all",
+  "settingsLibraryRemovedRestoreAllNote": "{count, plural, =1{1 song back to the library} other{{count} songs back to the library}}",
+  "@settingsLibraryRemovedRestoreAllNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "settingsLibraryRemovedRestored": "“{title}” is back in the library",
   "@settingsLibraryRemovedRestored": {
     "placeholders": {

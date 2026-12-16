@@ -9,6 +9,7 @@ import 'package:kanaru/src/library/state/membership/membership_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../library/browse/support/library_fixture.dart';
@@ -93,6 +94,7 @@ void main() {
       expect(find.text('Yellow'), findsOneWidget);
       expect(find.text('Fix You'), findsOneWidget);
       expect(find.text('Restore all'), findsOneWidget);
+      expect(find.text('2 songs back to the library'), findsOneWidget);
 
       // Semantics label on each Restore button includes the song title.
       final restoreYellow = find.bySemanticsLabel('Restore “Yellow”');
@@ -171,6 +173,11 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Restore “Broken”'));
     await tester.pumpAndSettle();
     expect(find.text('Could not restore'), findsOneWidget);
+    // Clear the first toast so the next assert proves Restore all has its own.
+    ScaffoldMessenger.of(tester.element(find.text('Restore all')))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+    expect(find.text('Could not restore'), findsNothing);
 
     await tester.tap(find.text('Restore all'));
     await tester.pumpAndSettle();

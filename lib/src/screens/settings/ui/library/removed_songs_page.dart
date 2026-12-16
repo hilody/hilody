@@ -83,7 +83,7 @@ class RemovedSongsPage extends ConsumerWidget {
         children: [
           KEmpty(
             icon: KIcons.permissionMissing,
-            message: l10n.libraryMenuLoadFailed,
+            message: l10n.libraryLoadFailed,
             announce: true,
           ),
         ],
@@ -131,6 +131,9 @@ class RemovedSongsPage extends ConsumerWidget {
                 KListRow(
                   leading: const Icon(KIcons.reset),
                   title: Text(l10n.settingsLibraryRemovedRestoreAll),
+                  subtitle: Text(
+                    l10n.settingsLibraryRemovedRestoreAllNote(songs.length),
+                  ),
                   onTap: () => unawaited(_restoreAll(context, ref)),
                 ),
               ],

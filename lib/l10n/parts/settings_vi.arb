@@ -925,6 +925,15 @@
     }
   },
   "settingsLibraryRemovedRestoreAll": "Đưa lại tất cả",
+  "settingsLibraryRemovedRestoreAllNote": "{count} bài về lại thư viện",
+  "@settingsLibraryRemovedRestoreAllNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "settingsLibraryRemovedRestored": "“{title}” đã về lại thư viện",
   "@settingsLibraryRemovedRestored": {
     "placeholders": {
