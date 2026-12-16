@@ -119,10 +119,12 @@ class RemovedSongsPage extends ConsumerWidget {
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
-            for (final song in songs)
+            for (final (i, song) in songs.indexed)
               _RemovedSongRow(
                 key: ValueKey(song.id),
                 song: song,
+                first: i == 0,
+                last: i == songs.length - 1,
                 onRestore: () => unawaited(_restoreOne(context, ref, song)),
               ),
             const KGap(SettingsScaffold.blockGap - KMediaCard.gap),
@@ -149,10 +151,16 @@ class _RemovedSongRow extends ConsumerWidget {
   const _RemovedSongRow({
     super.key,
     required this.song,
+    required this.first,
+    required this.last,
     required this.onRestore,
   });
 
   final ExcludedSong song;
+
+  /// Ends of the list: the rows read as one rounded settings block.
+  final bool first;
+  final bool last;
   final VoidCallback onRestore;
 
   @override
@@ -173,7 +181,7 @@ class _RemovedSongRow extends ConsumerWidget {
     final albumLine = info != null
         ? trackAlbumLine(info)
         : (song.album == null || song.album!.isEmpty ? null : song.album);
-    return KMediaCard(
+    final card = KMediaCard(
       title: song.title,
       line2: artistLine,
       line3: albumLine,
@@ -196,5 +204,39 @@ class _RemovedSongRow extends ConsumerWidget {
         ),
       ),
     );
+    if (!first && !last) return card;
+    final corner = KRadius.lg.topLeft; // the settings block corner
+    return ClipRRect(
+      clipper: _BlockEndClipper(
+        top: first ? corner : Radius.zero,
+        bottom: last ? corner : Radius.zero,
+      ),
+      child: card,
+    );
   }
+}
+
+/// Rounds the outer corners of the first / last row. The bottom edge sits
+/// above the card's own gap, so the last row's visible fill gets the corner.
+class _BlockEndClipper extends CustomClipper<RRect> {
+  const _BlockEndClipper({required this.top, required this.bottom});
+
+  final Radius top;
+  final Radius bottom;
+
+  @override
+  RRect getClip(Size size) => RRect.fromLTRBAndCorners(
+    0,
+    0,
+    size.width,
+    size.height - KMediaCard.gap,
+    topLeft: top,
+    topRight: top,
+    bottomLeft: bottom,
+    bottomRight: bottom,
+  );
+
+  @override
+  bool shouldReclip(_BlockEndClipper old) =>
+      old.top != top || old.bottom != bottom;
 }
