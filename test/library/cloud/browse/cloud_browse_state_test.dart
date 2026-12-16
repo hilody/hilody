@@ -46,6 +46,7 @@ import 'package:kanaru/src/storage/domain/cloud/source_error.dart';
 import 'package:kanaru/src/storage/domain/net/source_address.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/test_app_paths.dart';
 import '../../../storage/subsonic/browse/fake_cloud_browse.dart';
 
 final class _SelectCounter extends QueryInterceptor {
@@ -60,21 +61,6 @@ final class _SelectCounter extends QueryInterceptor {
     selects++;
     return super.runSelect(executor, statement, args);
   }
-}
-
-final class _TestAppPaths implements AppPaths {
-  _TestAppPaths(this.root);
-
-  final Directory root;
-
-  @override
-  Directory get dataDir => Directory('${root.path}/data');
-
-  @override
-  Directory get cacheDir => Directory('${root.path}/cache');
-
-  @override
-  Directory get configDir => Directory('${root.path}/config');
 }
 
 final class _FakeNetworkCost implements NetworkCost {
@@ -1827,7 +1813,7 @@ void main() {
     test('uses account-scoped local library artwork before remote fallback with zero requests even offline', () async {
       final tempDir = await Directory.systemTemp.createTemp('browse-cov-');
       addTearDown(() => tempDir.delete(recursive: true));
-      final paths = _TestAppPaths(tempDir);
+      final paths = TestAppPaths.under(tempDir, create: false);
       await paths.ensureCreated();
 
       const coverKey1 = 'aa/0123456789abcdef0123456789abcdef';
@@ -2042,7 +2028,7 @@ void main() {
     test('second build of the same cover request runs zero DB queries for both local hit and local miss', () async {
       final tempDir = await Directory.systemTemp.createTemp('browse-cov-q-');
       addTearDown(() => tempDir.delete(recursive: true));
-      final paths = _TestAppPaths(tempDir);
+      final paths = TestAppPaths.under(tempDir, create: false);
       await paths.ensureCreated();
 
       final counter = _SelectCounter();

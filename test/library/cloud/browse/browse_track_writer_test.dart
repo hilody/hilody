@@ -25,7 +25,6 @@ import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart'
     show SourceError, SourceErrorKind, cloudStorageProvider;
 import 'package:kanaru/src/library/state/scan/read_rules_settings.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
 import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
@@ -40,6 +39,7 @@ import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/test_app_paths.dart';
 import '../../../storage/subsonic/server.dart';
 import '../../../storage/webdav/server.dart' as dav_server;
 import '../fixture.dart';
@@ -175,19 +175,6 @@ final class _ConcurrentHiddenInjector extends QueryInterceptor {
     }
     return rows;
   }
-}
-
-final class _TestAppPaths implements AppPaths {
-  _TestAppPaths(this.cacheDir);
-
-  @override
-  final Directory cacheDir;
-
-  @override
-  Directory get dataDir => cacheDir;
-
-  @override
-  Directory get configDir => cacheDir;
 }
 
 CloudSongItem _subsonicItem(
@@ -1182,7 +1169,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          appPathsProvider.overrideWithValue(_TestAppPaths(cacheDir)),
+          appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
           currentReadRulesProvider.overrideWithValue(LibraryReadRules.defaults),
           cloudStorageProvider.overrideWith((ref, uid) async {
             builds++;
@@ -1225,7 +1212,7 @@ void main() {
           final failingContainer = ProviderContainer(
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
-              appPathsProvider.overrideWithValue(_TestAppPaths(cacheDir)),
+              appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
               currentReadRulesProvider.overrideWithValue(
                 LibraryReadRules.defaults,
               ),
