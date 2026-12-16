@@ -1,0 +1,11 @@
+{
+ "status": "ok",
+ "version": "1.15.0",
+ "type": "gonic",
+ "serverVersion": "0.22.0",
+ "openSubsonic": true,
+ "scanStatus": {
+  "scanning": false,
+  "count": 10017
+ }
+}

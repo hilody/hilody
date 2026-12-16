@@ -1,0 +1,827 @@
+{
+ "status": "ok",
+ "version": "1.15.0",
+ "type": "gonic",
+ "serverVersion": "0.22.0",
+ "openSubsonic": true,
+ "searchResult3": {
+  "artist": [
+   {
+    "id": "ar-1",
+    "name": "Unknown Artist",
+    "albumCount": 1,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-2",
+    "name": "Adele",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-3",
+    "name": "Adele 1",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-4",
+    "name": "Adele 2",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-5",
+    "name": "Adele 3",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-6",
+    "name": "Adele 4",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-7",
+    "name": "Adele 5",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-8",
+    "name": "Adele 6",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-9",
+    "name": "Adele 7",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-10",
+    "name": "Adele 8",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-11",
+    "name": "Adele 9",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-12",
+    "name": "Billie Eilish",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-13",
+    "name": "Billie Eilish 1",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-14",
+    "name": "Billie Eilish 2",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-15",
+    "name": "Billie Eilish 3",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-16",
+    "name": "Billie Eilish 4",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-17",
+    "name": "Billie Eilish 5",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-18",
+    "name": "Billie Eilish 6",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-19",
+    "name": "Billie Eilish 7",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   },
+   {
+    "id": "ar-20",
+    "name": "Billie Eilish 8",
+    "albumCount": 10,
+    "roles": [
+     "albumartist",
+     "artist"
+    ]
+   }
+  ],
+  "album": [
+   {
+    "id": "al-1",
+    "created": "2026-12-11T22:24:23.25437088+07:00",
+    "artist": "",
+    "artists": [],
+    "displayArtist": "",
+    "title": "",
+    "album": "",
+    "name": "",
+    "songCount": 0,
+    "duration": 0,
+    "playCount": 0,
+    "genres": [],
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-2",
+    "created": "2026-12-11T22:13:53.15781858+07:00",
+    "artistId": "ar-1",
+    "artist": "Unknown Artist",
+    "artists": [
+     {
+      "id": "ar-1",
+      "name": "Unknown Artist"
+     }
+    ],
+    "displayArtist": "Unknown Artist",
+    "title": "Unknown Album",
+    "album": "Unknown Album",
+    "name": "Unknown Album",
+    "songCount": 4,
+    "duration": 4,
+    "playCount": 0,
+    "genres": [],
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-3",
+    "created": "2026-12-11T22:24:23.650118681+07:00",
+    "artist": "",
+    "artists": [],
+    "displayArtist": "",
+    "title": "",
+    "album": "",
+    "name": "",
+    "songCount": 0,
+    "duration": 0,
+    "playCount": 0,
+    "genres": [],
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-4",
+    "created": "2026-12-11T22:13:54.345522845+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Divide 2",
+    "album": "Divide 2",
+    "name": "Divide 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-5",
+    "created": "2026-12-11T22:13:54.6618218+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Doo-Wops 2",
+    "album": "Doo-Wops 2",
+    "name": "Doo-Wops 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-6",
+    "created": "2026-12-11T22:13:54.762822017+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Evolve 2",
+    "album": "Evolve 2",
+    "name": "Evolve 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-7",
+    "created": "2026-12-11T22:13:54.545821552+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Fearless 2",
+    "album": "Fearless 2",
+    "name": "Fearless 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-8",
+    "created": "2026-12-11T22:13:54.694821871+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Future 2",
+    "album": "Future 2",
+    "name": "Future 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-9",
+    "created": "2026-12-11T22:13:54.820822141+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Happier 2",
+    "album": "Happier 2",
+    "name": "Happier 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-10",
+    "created": "2026-12-11T22:13:54.440821327+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Hello 2",
+    "album": "Hello 2",
+    "name": "Hello 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-11",
+    "created": "2026-12-11T22:13:54.604821678+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Jazz 2",
+    "album": "Jazz 2",
+    "name": "Jazz 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-12",
+    "created": "2026-12-11T22:13:54.499821453+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Parachutes 2",
+    "album": "Parachutes 2",
+    "name": "Parachutes 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-13",
+    "created": "2026-12-11T22:13:54.400748045+07:00",
+    "artistId": "ar-2",
+    "artist": "Adele",
+    "artists": [
+     {
+      "id": "ar-2",
+      "name": "Adele"
+     }
+    ],
+    "displayArtist": "Adele",
+    "title": "Starboy 2",
+    "album": "Starboy 2",
+    "name": "Starboy 2",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-14",
+    "created": "2026-12-11T22:24:23.884444173+07:00",
+    "artist": "",
+    "artists": [],
+    "displayArtist": "",
+    "title": "",
+    "album": "",
+    "name": "",
+    "songCount": 0,
+    "duration": 0,
+    "playCount": 0,
+    "genres": [],
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-15",
+    "created": "2026-12-11T22:14:05.248844591+07:00",
+    "artistId": "ar-3",
+    "artist": "Adele 1",
+    "artists": [
+     {
+      "id": "ar-3",
+      "name": "Adele 1"
+     }
+    ],
+    "displayArtist": "Adele 1",
+    "title": "Divide 12",
+    "album": "Divide 12",
+    "name": "Divide 12",
+    "songCount": 5,
+    "duration": 5,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-16",
+    "created": "2026-12-11T22:14:06.146909497+07:00",
+    "artistId": "ar-3",
+    "artist": "Adele 1",
+    "artists": [
+     {
+      "id": "ar-3",
+      "name": "Adele 1"
+     }
+    ],
+    "displayArtist": "Adele 1",
+    "title": "Doo-Wops 12",
+    "album": "Doo-Wops 12",
+    "name": "Doo-Wops 12",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-17",
+    "created": "2026-12-11T22:14:06.482847261+07:00",
+    "artistId": "ar-3",
+    "artist": "Adele 1",
+    "artists": [
+     {
+      "id": "ar-3",
+      "name": "Adele 1"
+     }
+    ],
+    "displayArtist": "Adele 1",
+    "title": "Evolve 12",
+    "album": "Evolve 12",
+    "name": "Evolve 12",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-18",
+    "created": "2026-12-11T22:14:05.845845882+07:00",
+    "artistId": "ar-3",
+    "artist": "Adele 1",
+    "artists": [
+     {
+      "id": "ar-3",
+      "name": "Adele 1"
+     }
+    ],
+    "displayArtist": "Adele 1",
+    "title": "Fearless 12",
+    "album": "Fearless 12",
+    "name": "Fearless 12",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-19",
+    "created": "2026-12-11T22:14:06.322027661+07:00",
+    "artistId": "ar-3",
+    "artist": "Adele 1",
+    "artists": [
+     {
+      "id": "ar-3",
+      "name": "Adele 1"
+     }
+    ],
+    "displayArtist": "Adele 1",
+    "title": "Future 12",
+    "album": "Future 12",
+    "name": "Future 12",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   },
+   {
+    "id": "al-20",
+    "created": "2026-12-11T22:14:06.583847479+07:00",
+    "artistId": "ar-3",
+    "artist": "Adele 1",
+    "artists": [
+     {
+      "id": "ar-3",
+      "name": "Adele 1"
+     }
+    ],
+    "displayArtist": "Adele 1",
+    "title": "Happier 12",
+    "album": "Happier 12",
+    "name": "Happier 12",
+    "songCount": 10,
+    "duration": 10,
+    "playCount": 0,
+    "genres": [],
+    "year": 2017,
+    "isCompilation": false,
+    "releaseTypes": [
+     ""
+    ],
+    "recordLabels": [],
+    "discTitles": []
+   }
+  ],
+  "song": [
+   {
+    "id": "tr-1",
+    "album": "Unknown Album",
+    "albumId": "al-2",
+    "artist": "Unknown Artist",
+    "artistId": "ar-1",
+    "artists": [
+     {
+      "id": "ar-1",
+      "name": "Unknown Artist"
+     }
+    ],
+    "displayArtist": "Unknown Artist",
+    "albumArtists": [
+     {
+      "id": "ar-1",
+      "name": "Unknown Artist"
+     }
+    ],
+    "displayAlbumArtist": "Unknown Artist",
+    "contributors": [],
+    "bitRate": 2,
+    "contentType": "audio/x-flac",
+    "created": "2026-12-11T22:13:53.15781858+07:00",
+    "duration": 1,
+    "genres": [],
+    "isDir": false,
+    "isVideo": false,
+    "parent": "al-2",
+    "path": ".base/b.flac",
+    "size": 8530,
+    "suffix": "flac",
+    "title": "b.flac",
+    "type": "music",
+    "musicBrainzId": "",
+    "isrc": [],
+    "replayGain": null
+   },
+   {
+    "id": "tr-2",
+    "album": "Unknown Album",
+    "albumId": "al-2",
+    "artist": "Unknown Artist",
+    "artistId": "ar-1",
+    "artists": [
+     {
+      "id": "ar-1",
+      "name": "Unknown Artist"
+     }
+    ],
+    "displayArtist": "Unknown Artist",
+    "albumArtists": [
+     {
+      "id": "ar-1",
+      "name": "Unknown Artist"
+     }
+    ],
+    "displayAlbumArtist": "Unknown Artist",
+    "contributors": [],
+    "bitRate": 1,
+    "contentType": "audio/mp4",
+    "created": "2026-12-11T22:13:53.174818616+07:00",
+    "duration": 1,
+    "genres": [],
+    "isDir": false,
+    "isVideo": false,
+    "parent": "al-2",
+    "path": ".base/b.m4a",
+    "size": 1005,
+    "suffix": "m4a",
+    "title": "b.m4a",
+    "type": "music",
+    "musicBrainzId": "",
+    "isrc": [],
+    "replayGain": null
+   },
+   {
+    "id": "tr-3",
+    "album": "Unknown Album",
+    "albumId": "al-2",
+    "artist": "Unknown Artist",
+    "artistId": "ar-1",
+    "artists": [
+     {
+      "id": "ar-1",
+      "name": "Unknown Artist"
+     }
+    ],
+    "displayArtist": "Unknown Artist",
+    "albumArtists": [
+     {
+      "id": "ar-1",
+      "name": "Unknown Artist"
+     }
+    ],
+    "displayAlbumArtist": "Unknown Artist",
+    "contributors": [],
+    "bitRate": 17,
+    "contentType": "audio/mpeg",
+    "created": "2026-12-11T22:13:53.135818533+07:00",
+    "duration": 1,
+    "genres": [],
+    "isDir": false,
+    "isVideo": false,
+    "parent": "al-2",
+    "path": ".base/b.mp3",
+    "size": 2368,
+    "suffix": "mp3",
+    "title": "b.mp3",
+    "type": "music",
+    "musicBrainzId": "",
+    "isrc": [],
+    "replayGain": null
+   }
+  ]
+ }
+}

@@ -6,42 +6,39 @@ import '../../../../foundation/async/cancel_token.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_mapping.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
-import '../../../domain/scan/tag_read.dart';
+import '../../../domain/scan/read_rules.dart';
 import '../../scan/track_row_builder.dart';
 import 'subsonic_cover_import.dart';
+import 'subsonic_row_builder.dart';
 
-/// Shared with the browse writer. Keep server paths out of the library.
+/// Builds a `tracks` snapshot row from a [SubsonicSong] via
+/// [buildSubsonicTrackRow], keeping server paths out of `rel_path`.
 BuiltTrack buildSubsonicRow(
   SubsonicSong song, {
   required int sourceId,
   required String sourceUid,
   required int now,
-}) => buildSnapshotRow(
+  LibraryReadRules? readRules,
+}) => buildSubsonicTrackRow(
   sourceId: sourceId,
   sourceUid: sourceUid,
   locator: song.locator,
-  relPath: '',
-  mtimeMs: null,
   sizeBytes: song.size,
   revision: song.revision,
   now: now,
-  read: TagRead(
-    path: '',
-    fields: TagFields(
-      title: song.title,
-      artists: song.artists,
-      album: song.album,
-      albumArtists: song.albumArtists,
-      genres: song.genres,
-      composers: song.composers,
-      year: song.year,
-      trackNo: song.trackNo,
-      discNo: song.discNo,
-      durationMs: song.durationMs,
-      bitrate: song.bitrate,
-      codec: song.codec,
-    ),
-  ),
+  readRules: readRules,
+  title: song.title,
+  artists: song.artists,
+  album: song.album,
+  albumArtists: song.albumArtists,
+  genres: song.genres,
+  composers: song.composers,
+  year: song.year,
+  trackNo: song.trackNo,
+  discNo: song.discNo,
+  durationMs: song.durationMs,
+  bitrate: song.bitrate,
+  codec: song.codec,
 );
 
 typedef _Target = ({
@@ -61,6 +58,7 @@ final class SubsonicSongRefresh {
     required this.clientFor,
     required this.reportAuthFailed,
     required this.covers,
+    this.readRules,
   });
   final AppDatabase db;
 
@@ -68,6 +66,7 @@ final class SubsonicSongRefresh {
   final SubsonicClient? Function(String uid) clientFor;
   final Future<void> Function(String uid) reportAuthFailed;
   final SubsonicCoverImport covers;
+  final LibraryReadRules Function()? readRules;
   final _pending = <int, Future<void>>{};
 
   Future<void> refresh(int trackId, {CancelToken? cancel}) =>
@@ -146,6 +145,7 @@ final class SubsonicSongRefresh {
         sourceId: old.sourceId,
         sourceUid: old.uid,
         now: DateTime.now().millisecondsSinceEpoch,
+        readRules: readRules?.call(),
       );
       final row = built.row.copyWith(
         coverKey: changed ? const Value(null) : const Value.absent(),

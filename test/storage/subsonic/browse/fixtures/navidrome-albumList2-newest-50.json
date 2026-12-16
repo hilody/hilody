@@ -1,0 +1,104 @@
+{
+ "request": {
+  "endpoint": "getAlbumList2",
+  "type": "newest",
+  "size": 50
+ },
+ "response": {
+  "albumList2": {
+   "album": [
+    {
+     "id": "5O0Zx2ynr1avVgIdpJEzmV",
+     "name": "NewDrop",
+     "artist": "Queen",
+     "artistId": "3Ip9OhiD4x1NDAKaSF7NQW",
+     "songCount": 20,
+     "duration": 21,
+     "created": "2026-12-11T22:22:46.90415886+07:00",
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "newdrop",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "3Ip9OhiD4x1NDAKaSF7NQW",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "4ZKaZTYd0oAn2BpTwbWqg8",
+     "name": "Happier 99",
+     "artist": "Billie Eilish 9",
+     "artistId": "4wArSfoVRbXaCfzhRgKwwB",
+     "songCount": 1,
+     "duration": 1,
+     "created": "2026-12-11T22:16:05.885118077+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "happier 99",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {
+      "year": 2017
+     },
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "4wArSfoVRbXaCfzhRgKwwB",
+       "name": "Billie Eilish 9"
+      }
+     ],
+     "displayArtist": "Billie Eilish 9",
+     "explicitStatus": "",
+     "version": ""
+    },
+    {
+     "id": "1ONSi9ga5IpoALrWMCxOjy",
+     "name": "Happier 99",
+     "artist": "Billie Eilish 9",
+     "artistId": "4wArSfoVRbXaCfzhRgKwwB",
+     "songCount": 9,
+     "duration": 9,
+     "created": "2026-12-11T22:16:05.787117846+07:00",
+     "year": 2017,
+     "userRating": 0,
+     "genres": [],
+     "musicBrainzId": "",
+     "isCompilation": false,
+     "sortName": "happier 99",
+     "discTitles": [],
+     "originalReleaseDate": {},
+     "releaseDate": {},
+     "releaseTypes": [],
+     "recordLabels": [],
+     "moods": [],
+     "artists": [
+      {
+       "id": "4wArSfoVRbXaCfzhRgKwwB",
+       "name": "Billie Eilish 9"
+      }
+     ],
+     "displayArtist": "Billie Eilish 9",
+     "explicitStatus": "",
+     "version": ""
+    }
+   ]
+  }
+ }
+}

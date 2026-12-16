@@ -1,0 +1,2235 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/database/remote_library_folders.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
+import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/library/data/cloud/browse/account_browse_runner.dart';
+import 'package:kanaru/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:kanaru/src/library/data/cloud/listing_runner.dart';
+import 'package:kanaru/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:kanaru/src/library/data/cloud/subsonic/subsonic_row_builder.dart';
+import 'package:kanaru/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
+import 'package:kanaru/src/library/domain/cloud/remote_revision.dart';
+import 'package:kanaru/src/library/domain/scan/read_rules.dart';
+import 'package:kanaru/src/library/state/cloud/browse/cloud_browse_lookup.dart';
+import 'package:kanaru/src/library/state/cloud/cloud_account_states_impl.dart'
+    show SourceError, SourceErrorKind, StorageProvider, cloudStorageProvider;
+import 'package:kanaru/src/library/state/scan/read_rules_settings.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/platform/state/platform_providers.dart';
+import 'package:kanaru/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_mapping.dart';
+import 'package:kanaru/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:kanaru/src/storage/data/webdav/browse/webdav_folder_browse.dart';
+import 'package:kanaru/src/storage/data/webdav/webdav_provider.dart';
+import 'package:kanaru/src/storage/domain/cloud/browse/browse_page.dart';
+import 'package:kanaru/src/storage/domain/cloud/browse/cloud_cards.dart';
+import 'package:kanaru/src/storage/domain/cloud/remote_entry.dart';
+import 'package:kanaru/src/storage/domain/cloud/scan_probe.dart';
+import 'package:logging/logging.dart';
+
+import '../../../database/support/test_db.dart';
+import '../../../support/test_app_paths.dart';
+import '../../../storage/subsonic/server.dart';
+import '../../../storage/webdav/server.dart' as dav_server;
+import '../fixture.dart';
+
+final class _ManualZoneTimer implements Timer {
+  _ManualZoneTimer(this.duration, this._callback);
+
+  final Duration duration;
+  final void Function() _callback;
+  bool _active = true;
+  int _tick = 0;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => _tick;
+
+  @override
+  void cancel() {
+    _active = false;
+  }
+
+  void fire() {
+    if (!_active) return;
+    _active = false;
+    _tick++;
+    _callback();
+  }
+}
+
+class _FakeCoverImporter implements CoverImporter {
+  _FakeCoverImporter({this.fail = false, this.gate});
+
+  final bool fail;
+  final Completer<void>? gate;
+  int started = 0;
+  int completed = 0;
+  int failedAttempts = 0;
+  final importedKeys = <String>[];
+  final receivedBytes = <List<int>>[];
+  final failureObserved = Completer<void>();
+
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    Object? crop,
+  }) async {
+    started++;
+    receivedBytes.add(await File(path).readAsBytes());
+    if (gate != null) {
+      await gate!.future;
+    }
+    if (fail) {
+      failedAttempts++;
+      if (!failureObserved.isCompleted) failureObserved.complete();
+      throw StateError('import failed');
+    }
+    completed++;
+    final key = 'cov-key-$completed';
+    importedKeys.add(key);
+    return CoverImportResult.done(key: key);
+  }
+}
+
+class _CountingCoverImport extends SubsonicCoverImport {
+  _CountingCoverImport(
+    super.db,
+    super.outDir, {
+    super.importer,
+    this.throwOnRef,
+    this.gates,
+  });
+
+  final String? throwOnRef;
+  final Map<String, Completer<void>>? gates;
+  final dispatchedRefs = <String>[];
+  final loads = <Future<void>>[];
+  final _waiters = <({int count, Completer<void> completer})>[];
+  int inFlight = 0;
+  int maxInFlight = 0;
+
+  Future<void> waitForDispatches(int count) {
+    if (dispatchedRefs.length >= count) return Future.value();
+    final c = Completer<void>();
+    _waiters.add((count: count, completer: c));
+    return c.future;
+  }
+
+  @override
+  Future<void> load(
+    int sourceId,
+    String ref,
+    SubsonicClient client,
+    CancelToken cancel,
+  ) {
+    dispatchedRefs.add(ref);
+    for (final w in _waiters.toList()) {
+      if (dispatchedRefs.length >= w.count && !w.completer.isCompleted) {
+        w.completer.complete();
+        _waiters.remove(w);
+      }
+    }
+    if (ref == throwOnRef) {
+      throw StateError('load threw synchronously for $ref');
+    }
+    final gate = gates?[ref];
+    final f = gate != null
+        ? () async {
+            inFlight++;
+            if (inFlight > maxInFlight) maxInFlight = inFlight;
+            try {
+              await gate.future;
+            } finally {
+              inFlight--;
+            }
+          }()
+        : super.load(sourceId, ref, client, cancel);
+    loads.add(f);
+    return f;
+  }
+}
+
+final class _ConcurrentHiddenInjector extends QueryInterceptor {
+  _ConcurrentHiddenInjector({
+    required this.sourceId,
+    required this.targetLocator,
+  });
+
+  final int sourceId;
+  final String targetLocator;
+  bool injected = false;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    final rows = await super.runSelect(executor, statement, args);
+    if (!injected && rows.isEmpty && args.contains(targetLocator)) {
+      injected = true;
+      await executor.runInsert(
+        'INSERT INTO tracks (uid, source_id, locator, rel_path, title, status, '
+        'missing_since, added_at, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          'concurrent-$targetLocator',
+          sourceId,
+          targetLocator,
+          targetLocator,
+          'Concurrent Hidden',
+          TrackStatus.hidden,
+          999,
+          1000,
+          1000,
+        ],
+      );
+    }
+    return rows;
+  }
+}
+
+CloudSongItem _subsonicItem(
+  String uid,
+  String locator, {
+  String title = 'Song',
+  String? album = 'Album',
+  List<String> artists = const ['Artist'],
+  List<String> albumArtists = const ['Album Artist'],
+  List<String> genres = const ['Rock'],
+  List<String> composers = const ['Composer'],
+  String? coverRef,
+  String? revision = 'rev-1',
+  int? sizeBytes = 4096,
+}) => CloudSongItem(
+  accountUid: uid,
+  locator: locator,
+  relPath: '',
+  revision: revision,
+  sizeBytes: sizeBytes,
+  serverTags: CloudSongTags(
+    title: title,
+    coverRef: coverRef,
+    album: album,
+    artists: artists,
+    albumArtists: albumArtists,
+    genres: genres,
+    composers: composers,
+    trackNo: 3,
+    discNo: 1,
+    year: 2024,
+    durationMs: 185000,
+    bitrate: 320,
+    codec: 'flac',
+  ),
+);
+
+CloudSongItem _webDavItem(
+  String uid,
+  String path, {
+  String? revision = '["fid",1024,"etag-1",1000]',
+  int? sizeBytes = 1024,
+}) => CloudSongItem(
+  accountUid: uid,
+  locator: path,
+  relPath: path,
+  revision: revision,
+  sizeBytes: sizeBytes,
+);
+
+void main() {
+  late AppDatabase db;
+  late BrowseTrackWriter writer;
+  late int clock;
+  late int subsonicSourceId;
+  late int webDavSourceId;
+  const subsonicUid = 'subsonic-acc';
+  const webDavUid = 'webdav-acc';
+
+  Future<Track> trackById(int id) =>
+      (db.select(db.tracks)..where((t) => t.id.equals(id))).getSingle();
+
+  Future<List<Track>> allTracks() => db.select(db.tracks).get();
+
+  Future<void> installUpdateCounter([AppDatabase? target]) async {
+    final targetDb = target ?? db;
+    await targetDb.customStatement(
+      'CREATE TEMP TABLE track_updates (id INTEGER)',
+    );
+    await targetDb.customStatement(
+      'CREATE TEMP TRIGGER count_track_updates AFTER UPDATE ON tracks '
+      'BEGIN INSERT INTO track_updates VALUES (NEW.id); END',
+    );
+  }
+
+  Future<int> updateCount([AppDatabase? target]) async =>
+      (await (target ?? db)
+              .customSelect('SELECT count(*) AS n FROM track_updates')
+              .getSingle())
+          .read<int>('n');
+
+  setUp(() async {
+    db = openTestDb();
+    addTearDown(db.close);
+    clock = 5000;
+    subsonicSourceId = await addSource(
+      db,
+      kind: SourceKind.subsonic,
+      uid: subsonicUid,
+      name: 'Navidrome',
+    );
+    await addMount(db, subsonicSourceId, root: 'https://sub.example');
+    webDavSourceId = await addSource(
+      db,
+      kind: SourceKind.webdav,
+      uid: webDavUid,
+      name: 'WebDAV',
+    );
+    await addMount(db, webDavSourceId, root: 'https://dav.example/root');
+    writer = BrowseTrackWriter(db, now: () => clock);
+  });
+
+  group('Subsonic ensureTrack and addToLibrary', () {
+    test('creates remote track without touching in_library', () async {
+      final item = _subsonicItem(
+        subsonicUid,
+        's-1',
+        title: 'Midnight',
+        coverRef: 'al-1',
+        revision: 'fp-1',
+      );
+      final ids = await writer.ensureTrack(subsonicUid, [item]);
+      expect(ids, hasLength(1));
+
+      final t = await trackById(ids.single.value);
+      expect(t.status, TrackStatus.remote);
+      expect(t.inLibrary, 0);
+      expect(t.lib, 0);
+      expect(t.relPath, '');
+      expect(t.revision, 'fp-1');
+      expect(t.sizeBytes, 4096);
+      expect(t.title, 'Midnight');
+      expect(t.artist, 'Artist');
+      expect(t.album, 'Album');
+      expect(t.albumArtist, 'Album Artist');
+      expect(t.genre, 'Rock');
+      expect(t.composer, 'Composer');
+      expect(t.trackNo, 3);
+      expect(t.discNo, 1);
+      expect(t.year, 2024);
+      expect(t.durationMs, 185000);
+      expect(t.bitrate, 320);
+      expect(t.codec, 'flac');
+
+      final details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(t.id))).getSingle();
+      expect(details.coverSrc, 'al-1');
+
+      expect(
+        (await db.select(db.trackArtists).get()).single.artistName,
+        'Artist',
+      );
+      expect(
+        (await db.select(db.trackAlbumArtists).get()).single.artistName,
+        'Album Artist',
+      );
+      expect((await db.select(db.trackGenres).get()).single.genreName, 'Rock');
+      expect(
+        (await db.select(db.trackComposers).get()).single.composerName,
+        'Composer',
+      );
+    });
+
+    test('ensureTrack ignores caller mutations to item list and tag lists after call', () async {
+      final artists = ['Orig Artist'];
+      final albumArtists = ['Orig Album Artist'];
+      final genres = ['Orig Genre'];
+      final composers = ['Orig Composer'];
+      final items = [
+        _subsonicItem(
+          subsonicUid,
+          'orig-1',
+          title: 'Original',
+          artists: artists,
+          albumArtists: albumArtists,
+          genres: genres,
+          composers: composers,
+          coverRef: 'orig-cov',
+        ),
+      ];
+
+      final future = writer.ensureTrack(subsonicUid, items);
+      // Mutate every caller-owned list synchronously before awaiting.
+      items[0] = _subsonicItem(
+        'other-account',
+        'tampered-1',
+        title: 'Tampered',
+        coverRef: 'tampered-cov',
+      );
+      items.add(_subsonicItem(subsonicUid, 'appended-1', title: 'Appended'));
+      artists[0] = 'Mutated Artist';
+      artists.add('Extra Artist');
+      albumArtists[0] = 'Mutated Album Artist';
+      genres[0] = 'Mutated Genre';
+      composers[0] = 'Mutated Composer';
+
+      final ids = await future;
+      expect(ids, hasLength(1));
+
+      final rows = await allTracks();
+      expect(rows, hasLength(1));
+      final t = rows.single;
+      expect(t.id, ids.single.value);
+      expect(t.locator, 'orig-1');
+      expect(t.title, 'Original');
+      expect(t.artist, 'Orig Artist');
+      expect(t.albumArtist, 'Orig Album Artist');
+      expect(t.genre, 'Orig Genre');
+      expect(t.composer, 'Orig Composer');
+      expect(
+        (await db.select(db.trackArtists).get()).map((r) => r.artistName),
+        ['Orig Artist'],
+      );
+      expect(
+        (await db.select(db.trackAlbumArtists).get()).map((r) => r.artistName),
+        ['Orig Album Artist'],
+      );
+      expect((await db.select(db.trackGenres).get()).map((r) => r.genreName), [
+        'Orig Genre',
+      ]);
+      expect(
+        (await db.select(db.trackComposers).get()).map((r) => r.composerName),
+        ['Orig Composer'],
+      );
+      final details = await db.select(db.trackDetails).get();
+      expect(details.single.coverSrc, 'orig-cov');
+    });
+
+    test('addToLibrary snapshots items and tags synchronously and keeps the batch cap', () async {
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          r.response
+            ..headers.set('content-type', 'image/png')
+            ..add([137, 80, 78, 71]);
+        } else {
+          respond(r, data: {});
+        }
+      });
+      final importer = _FakeCoverImporter();
+      final covers = _CountingCoverImport(db, 'unused', importer: importer);
+      final coverWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        now: () => clock,
+      );
+
+      final artists = ['Snap Artist'];
+      final items = [
+        _subsonicItem(
+          subsonicUid,
+          'snap-1',
+          title: 'Snap Song',
+          artists: artists,
+          coverRef: 'snap-cov',
+        ),
+      ];
+
+      final future = coverWriter.addToLibrary(subsonicUid, items);
+      items[0] = _subsonicItem(
+        'other-account',
+        'evil-1',
+        title: 'Evil',
+        coverRef: 'evil-cov',
+      );
+      items.add(_subsonicItem(subsonicUid, 'extra-1', coverRef: 'extra-cov'));
+      artists[0] = 'Mutated Artist';
+
+      final result = await future;
+      expect(result, (added: 1, already: 0, notRemote: 0));
+      await covers.waitForDispatches(1);
+      await Future.wait(covers.loads);
+
+      expect(covers.dispatchedRefs, ['snap-cov']);
+      final rows = await allTracks();
+      expect(rows, hasLength(1));
+      expect(rows.single.locator, 'snap-1');
+      expect(rows.single.artist, 'Snap Artist');
+      expect(rows.single.inLibrary, 1);
+
+      // Starting with 1001 items and shrinking immediately still trips the cap.
+      final over = [
+        for (var i = 0; i < 1001; i++) _subsonicItem(subsonicUid, 'over-$i'),
+      ];
+      final overFuture = writer.addToLibrary(subsonicUid, over);
+      over.removeLast();
+      await expectLater(overFuture, throwsArgumentError);
+
+      // Starting with 1000 items and appending immediately still writes only 1000.
+      final exact = [
+        for (var i = 0; i < 1000; i++) _subsonicItem(subsonicUid, 'cap-$i'),
+      ];
+      final exactFuture = writer.addToLibrary(subsonicUid, exact);
+      exact.add(_subsonicItem(subsonicUid, 'cap-1000'));
+      expect(await exactFuture, (added: 1000, already: 0, notRemote: 0));
+      expect(await allTracks(), hasLength(1001));
+    });
+
+    test('compact browse JSON missing a required key stores null revision, then refreshes once then zero', () async {
+      final albumJson = jsonDecode(
+        File('test/fixtures/subsonic/navidrome/getAlbum.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final albumObj =
+          (albumJson['subsonic-response'] as Map<String, dynamic>)['album']
+              as Map<String, dynamic>;
+      albumObj['id'] ??= 'al-1';
+      albumObj['name'] ??= 'Divide 0';
+      final compactSong =
+          (albumObj['song'] as List).first as Map<String, dynamic>;
+      compactSong.remove('replayGain');
+
+      final songJson = jsonDecode(
+        File('test/fixtures/subsonic/navidrome/getSong.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final detailSong =
+          (songJson['subsonic-response'] as Map<String, dynamic>)['song']
+              as Map<String, dynamic>;
+      final expectedDetailRevision = SubsonicSong.fromJson(
+        detailSong,
+        detail: true,
+      ).revision;
+      expect(expectedDetailRevision, isNotNull);
+
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getAlbum.view')) {
+          r.response
+            ..headers.contentType = ContentType.json
+            ..write(jsonEncode(albumJson));
+        } else if (r.uri.path.endsWith('getSong.view')) {
+          r.response
+            ..headers.contentType = ContentType.json
+            ..write(jsonEncode(songJson));
+        } else {
+          respond(r, data: {});
+        }
+      });
+
+      final browse = SubsonicLibraryBrowse(
+        SubsonicProvider(server.client),
+        accountUid: subsonicUid,
+      );
+      final detail = (await browse.album(
+        'al-1',
+        cancel: CancelToken(),
+      ) as Ok<CloudAlbumDetail, Object>).value;
+      final browsedSong = detail.songs.single;
+      expect(browsedSong.revision, isNull);
+
+      final ids = await writer.ensureTrack(subsonicUid, [browsedSong]);
+      expect((await trackById(ids.single.value)).revision, isNull);
+
+      await installUpdateCounter();
+      final refresh = SubsonicSongRefresh(
+        db,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        reportAuthFailed: (_) async {},
+        covers: SubsonicCoverImport(
+          db,
+          'unused',
+          importer: _FakeCoverImporter(),
+        ),
+      );
+
+      await refresh.refresh(ids.single.value);
+      expect(
+        server.requests.where((r) => r.uri.path.endsWith('getSong.view')),
+        hasLength(1),
+      );
+      expect(await updateCount(), 1);
+      expect(
+        (await trackById(ids.single.value)).revision,
+        expectedDetailRevision,
+      );
+
+      await refresh.refresh(ids.single.value);
+      expect(
+        server.requests.where((r) => r.uri.path.endsWith('getSong.view')),
+        hasLength(2),
+      );
+      expect(await updateCount(), 1);
+    });
+
+    test(
+      'ensureTrack twice returns same ids with 0 new rows and 0 updates',
+      () async {
+        final items = [
+          _subsonicItem(subsonicUid, 's-1', title: 'One'),
+          _subsonicItem(subsonicUid, 's-2', title: 'Two'),
+          _subsonicItem(subsonicUid, 's-1', title: 'One Again'),
+        ];
+        final first = await writer.ensureTrack(subsonicUid, items);
+        expect(first, hasLength(3));
+        expect(first[0], first[2]);
+        expect(first[0], isNot(first[1]));
+        expect(await allTracks(), hasLength(2));
+
+        await installUpdateCounter();
+        final second = await writer.ensureTrack(subsonicUid, items);
+        expect(second, first);
+        expect(await allTracks(), hasLength(2));
+        expect(await updateCount(), 0);
+      },
+    );
+
+    test(
+      'addToLibrary of 20-track album adds all once and reruns as already',
+      () async {
+        final album = [
+          for (var i = 0; i < 20; i++)
+            _subsonicItem(subsonicUid, 'alb-$i', title: 'Track $i'),
+        ];
+        final first = await writer.addToLibrary(subsonicUid, album);
+        expect(first, (added: 20, already: 0, notRemote: 0));
+
+        final rows = await allTracks();
+        expect(rows, hasLength(20));
+        for (final row in rows) {
+          expect(row.status, TrackStatus.remote);
+          expect(row.inLibrary, 1);
+          expect(row.lib, 1);
+          expect(row.addedAt, 5000);
+        }
+
+        clock = 9000;
+        final second = await writer.addToLibrary(subsonicUid, album);
+        expect(second, (added: 0, already: 20, notRemote: 0));
+        expect(await allTracks(), hasLength(20));
+        for (final row in await allTracks()) {
+          expect(row.addedAt, 5000);
+        }
+      },
+    );
+
+    test('addToLibrary enforces exact bounds 1..1000', () async {
+      await expectLater(
+        writer.addToLibrary(subsonicUid, const []),
+        throwsArgumentError,
+      );
+      final tooMany = [
+        for (var i = 0; i < 1001; i++) _subsonicItem(subsonicUid, 'over-$i'),
+      ];
+      await expectLater(
+        writer.addToLibrary(subsonicUid, tooMany),
+        throwsArgumentError,
+      );
+      expect(await allTracks(), isEmpty);
+
+      final exact = [
+        for (var i = 0; i < 1000; i++) _subsonicItem(subsonicUid, 'ok-$i'),
+      ];
+      expect(await writer.addToLibrary(subsonicUid, exact), (
+        added: 1000,
+        already: 0,
+        notRemote: 0,
+      ));
+      expect(await allTracks(), hasLength(1000));
+    });
+
+    test('failure mid-transaction rolls back promotion, inserts and starts no artwork in addToLibrary', () async {
+      final seededId = await addAgedTrack(
+        db,
+        subsonicSourceId,
+        'seeded-hidden',
+        TrackStatus.hidden,
+        at: 1000,
+        rating: 42,
+      );
+      await db.customStatement(
+        'CREATE TEMP TRIGGER abort_membership BEFORE UPDATE OF in_library ON tracks '
+        "WHEN NEW.in_library = 1 BEGIN SELECT RAISE(ABORT, 'mid-tx failure'); END",
+      );
+
+      var resolverCalls = 0;
+      final covers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: _FakeCoverImporter(),
+      );
+      final guardedWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (_) {
+          resolverCalls++;
+          return null;
+        },
+        now: () => clock,
+      );
+
+      final album = [
+        _subsonicItem(
+          subsonicUid,
+          'seeded-hidden',
+          title: 'Ignored',
+          coverRef: 'cov-seeded',
+        ),
+        for (var i = 0; i < 5; i++)
+          _subsonicItem(
+            subsonicUid,
+            'fail-$i',
+            title: 'Song $i',
+            coverRef: 'cov-$i',
+          ),
+      ];
+      await expectLater(
+        guardedWriter.addToLibrary(subsonicUid, album),
+        throwsConstraint('mid-tx failure'),
+      );
+      await pumpEventQueue();
+
+      final rows = await allTracks();
+      expect(rows, hasLength(1));
+      final original = rows.single;
+      expect(original.id, seededId);
+      expect(original.status, TrackStatus.hidden);
+      expect(original.rating, 42);
+      expect(original.inLibrary, 0);
+      expect(original.updatedAt, 1000);
+      expect(await db.select(db.trackArtists).get(), isEmpty);
+      expect(await db.select(db.trackDetails).get(), isEmpty);
+      expect(resolverCalls, 0);
+      expect(covers.dispatchedRefs, isEmpty);
+    });
+
+    test('child-name insert failure after promotion and details rolls back ensureTrack completely', () async {
+      final seededId = await addAgedTrack(
+        db,
+        subsonicSourceId,
+        'seed-missing',
+        TrackStatus.missing,
+        at: 1000,
+        rating: 65,
+      );
+      await db.customStatement(
+        'CREATE TEMP TRIGGER abort_child_name BEFORE INSERT ON track_artists '
+        "WHEN NEW.artist_name = 'Abort Artist' BEGIN SELECT RAISE(ABORT, 'child name insert failed'); END",
+      );
+
+      var resolverCalls = 0;
+      final covers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: _FakeCoverImporter(),
+      );
+      final guardedWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (_) {
+          resolverCalls++;
+          return null;
+        },
+        now: () => clock,
+      );
+
+      await expectLater(
+        guardedWriter.ensureTrack(subsonicUid, [
+          _subsonicItem(subsonicUid, 'seed-missing', coverRef: 'cov-seed'),
+          _subsonicItem(
+            subsonicUid,
+            'new-1',
+            coverRef: 'cov-1',
+            artists: const ['Abort Artist'],
+          ),
+        ]),
+        throwsConstraint('child name insert failed'),
+      );
+      await pumpEventQueue();
+
+      final rows = await allTracks();
+      expect(rows, hasLength(1));
+      final original = rows.single;
+      expect(original.id, seededId);
+      expect(original.status, TrackStatus.missing);
+      expect(original.missingSince, 1000);
+      expect(original.rating, 65);
+      expect(original.updatedAt, 1000);
+      expect(await db.select(db.trackArtists).get(), isEmpty);
+      expect(await db.select(db.trackDetails).get(), isEmpty);
+      expect(resolverCalls, 0);
+      expect(covers.dispatchedRefs, isEmpty);
+    });
+
+    test(
+      'clears cloud_gone on existing row without altering tags or user columns',
+      () async {
+        final id = await addTrack(
+          db,
+          subsonicSourceId,
+          locator: 'gone-1',
+          title: 'Stored Title',
+          status: TrackStatus.remote,
+          rating: 85,
+          now: 1000,
+        );
+        await db.customStatement(
+          "UPDATE tracks SET scan_error = 'cloud_gone', in_library = 1 WHERE id = ?",
+          [id],
+        );
+
+        final ids = await writer.ensureTrack(subsonicUid, [
+          _subsonicItem(subsonicUid, 'gone-1', title: 'Different Browse Title'),
+        ]);
+        expect(ids, [TrackId(id)]);
+
+        final t = await trackById(id);
+        expect(t.scanError, isNull);
+        expect(t.title, 'Stored Title');
+        expect(t.rating, 85);
+        expect(t.inLibrary, 1);
+        expect(t.status, TrackStatus.remote);
+      },
+    );
+
+    test(
+      'does not clear unrelated scan_error or overwrite existing tags',
+      () async {
+        final ids = await writer.ensureTrack(subsonicUid, [
+          _subsonicItem(
+            subsonicUid,
+            'keep-1',
+            title: 'Original Title',
+            artists: const ['Original Artist'],
+          ),
+        ]);
+        final id = ids.single.value;
+        await db.customStatement(
+          "UPDATE tracks SET scan_error = 'corrupt', rating = 77, lyrics_offset_ms = 250 WHERE id = ?",
+          [id],
+        );
+
+        final second = await writer.ensureTrack(subsonicUid, [
+          _subsonicItem(
+            subsonicUid,
+            'keep-1',
+            title: 'Overwritten Title',
+            artists: const ['New Artist'],
+            album: 'New Album',
+          ),
+        ]);
+        expect(second, [TrackId(id)]);
+
+        final t = await trackById(id);
+        expect(t.title, 'Original Title');
+        expect(t.artist, 'Original Artist');
+        expect(t.album, 'Album');
+        expect(t.scanError, 'corrupt');
+        expect(t.rating, 77);
+        expect(t.lyricsOffsetMs, 250);
+        expect(
+          (await db.select(db.trackArtists).get()).single.artistName,
+          'Original Artist',
+        );
+      },
+    );
+
+    test('addToLibrary dispatches distinct cover refs asynchronously after returning', () async {
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          r.response
+            ..headers.set('content-type', 'image/png')
+            ..add([137, 80, 78, 71]);
+        } else {
+          respond(r, data: {});
+        }
+      });
+      final gate = Completer<void>();
+      final importer = _FakeCoverImporter(gate: gate);
+      final covers = _CountingCoverImport(db, 'unused', importer: importer);
+      var resolverCalls = 0;
+      final coverWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (uid) {
+          resolverCalls++;
+          return uid == subsonicUid ? server.client : null;
+        },
+        now: () => clock,
+      );
+
+      final result = await coverWriter.addToLibrary(subsonicUid, [
+        _subsonicItem(subsonicUid, 'c-1', coverRef: 'art-A'),
+        _subsonicItem(subsonicUid, 'c-2', coverRef: 'art-A'),
+        _subsonicItem(subsonicUid, 'c-3', coverRef: 'art-B'),
+        _subsonicItem(subsonicUid, 'c-4', coverRef: null),
+        _subsonicItem(subsonicUid, 'c-5', coverRef: '   '),
+      ]);
+      expect(result, (added: 5, already: 0, notRemote: 0));
+      expect(importer.completed, 0);
+
+      await covers.waitForDispatches(2);
+      expect(importer.completed, 0);
+      expect(resolverCalls, 1);
+      expect(covers.dispatchedRefs, ['art-A', 'art-B']);
+
+      gate.complete();
+      await Future.wait(covers.loads);
+
+      final requestedIds = server.params
+          .where((p) => p.containsKey('id'))
+          .map((p) => p['id'])
+          .toList();
+      expect(requestedIds, hasLength(2));
+      expect(requestedIds, unorderedEquals(['art-A', 'art-B']));
+
+      final rows = {for (final r in await allTracks()) r.locator: r};
+      expect(rows['c-1']!.coverKey, isNotNull);
+      expect(rows['c-2']!.coverKey, rows['c-1']!.coverKey);
+      expect(rows['c-3']!.coverKey, isNotNull);
+      expect(rows['c-3']!.coverKey, isNot(rows['c-1']!.coverKey));
+      expect(rows['c-4']!.coverKey, isNull);
+      expect(rows['c-5']!.coverKey, isNull);
+    });
+
+    test(
+      'addToLibrary skips client resolution when no cover refs or no importer',
+      () async {
+        var resolverCalls = 0;
+        final covers = _CountingCoverImport(
+          db,
+          'unused',
+          importer: _FakeCoverImporter(),
+        );
+        final withCovers = BrowseTrackWriter(
+          db,
+          covers: covers,
+          clientFor: (_) {
+            resolverCalls++;
+            return null;
+          },
+          now: () => clock,
+        );
+        expect(
+          await withCovers.addToLibrary(subsonicUid, [
+            _subsonicItem(subsonicUid, 'no-cov-1', coverRef: null),
+            _subsonicItem(subsonicUid, 'no-cov-2', coverRef: '   '),
+          ]),
+          (added: 2, already: 0, notRemote: 0),
+        );
+
+        final withoutImporter = BrowseTrackWriter(
+          db,
+          covers: null,
+          clientFor: (_) {
+            resolverCalls++;
+            return null;
+          },
+          now: () => clock,
+        );
+        expect(
+          await withoutImporter.addToLibrary(subsonicUid, [
+            _subsonicItem(subsonicUid, 'has-cov-1', coverRef: 'art-1'),
+          ]),
+          (added: 1, already: 0, notRemote: 0),
+        );
+
+        await pumpEventQueue();
+        expect(resolverCalls, 0);
+        expect(covers.dispatchedRefs, isEmpty);
+      },
+    );
+
+    test('addToLibrary succeeds and persists membership when client resolver throws', () async {
+      final covers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: _FakeCoverImporter(),
+      );
+      final syncAttempted = Completer<void>();
+      final syncThrowWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (_) {
+          if (!syncAttempted.isCompleted) syncAttempted.complete();
+          throw StateError('sync resolver failure');
+        },
+        now: () => clock,
+      );
+      expect(
+        await syncThrowWriter.addToLibrary(subsonicUid, [
+          _subsonicItem(subsonicUid, 'throw-sync', coverRef: 'art-sync'),
+        ]),
+        (added: 1, already: 0, notRemote: 0),
+      );
+      await syncAttempted.future;
+
+      final asyncAttempted = Completer<void>();
+      final asyncThrowWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (_) async {
+          if (!asyncAttempted.isCompleted) asyncAttempted.complete();
+          throw StateError('async resolver failure');
+        },
+        now: () => clock,
+      );
+      expect(
+        await asyncThrowWriter.addToLibrary(subsonicUid, [
+          _subsonicItem(subsonicUid, 'throw-async', coverRef: 'art-async'),
+        ]),
+        (added: 1, already: 0, notRemote: 0),
+      );
+      await asyncAttempted.future;
+      await pumpEventQueue();
+
+      final rows = {for (final r in await allTracks()) r.locator: r};
+      expect(rows['throw-sync']!.inLibrary, 1);
+      expect(rows['throw-sync']!.lib, 1);
+      expect(rows['throw-async']!.inLibrary, 1);
+      expect(rows['throw-async']!.lib, 1);
+      expect(covers.dispatchedRefs, isEmpty);
+    });
+
+    test(
+      'addToLibrary imports covers once async client resolver completes later',
+      () async {
+        final server = Server();
+        await server.start((r) {
+          if (r.uri.path.endsWith('getCoverArt.view')) {
+            r.response
+              ..headers.set('content-type', 'image/png')
+              ..add([137, 80, 78, 71]);
+          } else {
+            respond(r, data: {});
+          }
+        });
+        final importer = _FakeCoverImporter();
+        final covers = _CountingCoverImport(db, 'unused', importer: importer);
+        final clientReady = Completer<SubsonicClient?>();
+        var resolverCalls = 0;
+        final coverWriter = BrowseTrackWriter(
+          db,
+          covers: covers,
+          clientFor: (uid) {
+            resolverCalls++;
+            return clientReady.future;
+          },
+          now: () => clock,
+        );
+
+        final result = await coverWriter.addToLibrary(subsonicUid, [
+          _subsonicItem(subsonicUid, 'late-1', coverRef: 'art-L1'),
+          _subsonicItem(subsonicUid, 'late-2', coverRef: 'art-L2'),
+        ]);
+        expect(result, (added: 2, already: 0, notRemote: 0));
+        expect(covers.dispatchedRefs, isEmpty);
+
+        clientReady.complete(server.client);
+        await covers.waitForDispatches(2);
+        await Future.wait(covers.loads);
+
+        expect(resolverCalls, 1);
+        expect(covers.dispatchedRefs, ['art-L1', 'art-L2']);
+        final rows = {for (final r in await allTracks()) r.locator: r};
+        expect(rows['late-1']!.coverKey, isNotNull);
+        expect(rows['late-2']!.coverKey, isNotNull);
+      },
+    );
+
+    test('addToLibrary observes real-byte cover import failure and isolates per-ref load errors', () async {
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          r.response
+            ..headers.set('content-type', 'image/png')
+            ..add([137, 80, 78, 71]);
+        } else {
+          respond(r, data: {});
+        }
+      });
+      final failingImporter = _FakeCoverImporter(fail: true);
+      final failingCovers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: failingImporter,
+      );
+      final coverWriter = BrowseTrackWriter(
+        db,
+        covers: failingCovers,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        now: () => clock,
+      );
+
+      final result = await coverWriter.addToLibrary(subsonicUid, [
+        _subsonicItem(subsonicUid, 'err-1', coverRef: 'art-fail'),
+      ]);
+      expect(result, (added: 1, already: 0, notRemote: 0));
+
+      await failingImporter.failureObserved.future;
+      await Future.wait(failingCovers.loads);
+      expect(failingCovers.dispatchedRefs, ['art-fail']);
+      expect(failingImporter.failedAttempts, 1);
+      expect(failingImporter.receivedBytes.single, [137, 80, 78, 71]);
+      final failedRow = (await allTracks()).single;
+      expect(failedRow.inLibrary, 1);
+      expect(failedRow.coverKey, isNull);
+
+      // Synchronous throw from one load does not prevent the other ref from importing.
+      final okImporter = _FakeCoverImporter();
+      final isolatedCovers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: okImporter,
+        throwOnRef: 'art-throw',
+      );
+      final isolatedWriter = BrowseTrackWriter(
+        db,
+        covers: isolatedCovers,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        now: () => clock,
+      );
+      expect(
+        await isolatedWriter.addToLibrary(subsonicUid, [
+          _subsonicItem(subsonicUid, 'iso-1', coverRef: 'art-throw'),
+          _subsonicItem(subsonicUid, 'iso-2', coverRef: 'art-ok'),
+        ]),
+        (added: 2, already: 0, notRemote: 0),
+      );
+      await isolatedCovers.waitForDispatches(2);
+      await Future.wait(isolatedCovers.loads);
+      expect(isolatedCovers.dispatchedRefs, ['art-throw', 'art-ok']);
+      final rows = {for (final r in await allTracks()) r.locator: r};
+      expect(rows['iso-1']!.coverKey, isNull);
+      expect(rows['iso-2']!.coverKey, isNotNull);
+    });
+
+    test('failed background cover HTTP request does not log credentials or query URL', () async {
+      final server = Server();
+      await server.start((r) {
+        r.response.statusCode = 500;
+      });
+      final previousLevel = Logger.root.level;
+      Logger.root.level = Level.ALL;
+      final logs = <LogRecord>[];
+      final logSub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(() async {
+        await logSub.cancel();
+        Logger.root.level = previousLevel;
+      });
+
+      final covers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: _FakeCoverImporter(),
+      );
+      final coverWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        now: () => clock,
+      );
+
+      expect(
+        await coverWriter.addToLibrary(subsonicUid, [
+          _subsonicItem(subsonicUid, 'http-err', coverRef: 'art-500'),
+        ]),
+        (added: 1, already: 0, notRemote: 0),
+      );
+      await covers.waitForDispatches(1);
+      await Future.wait(covers.loads);
+
+      expect(
+        server.requests.where((r) => r.uri.path.endsWith('getCoverArt.view')),
+        hasLength(1),
+      );
+      for (final record in logs) {
+        final text = '${record.message} ${record.error} ${record.stackTrace}';
+        for (final forbidden in const [
+          'päss',
+          'A+B',
+          'A%2BB',
+          't=',
+          's=',
+          'server-secret',
+          'getCoverArt.view?',
+        ]) {
+          expect(text, isNot(contains(forbidden)));
+        }
+      }
+    });
+
+    test('browseTrackWriterProvider resolves client after storage provider disposes and swallows restore errors', () async {
+      final coverRequested = Completer<void>();
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          if (!coverRequested.isCompleted) coverRequested.complete();
+          r.response.statusCode = 404;
+        } else {
+          respond(r, data: {});
+        }
+      });
+      final cacheDir = await Directory.systemTemp.createTemp('writer-prov-');
+      addTearDown(() => cacheDir.delete(recursive: true));
+
+      var builds = 0;
+      var disposes = 0;
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+          currentReadRulesProvider.overrideWithValue(LibraryReadRules.defaults),
+          cloudStorageProvider.overrideWith((ref, uid) async {
+            builds++;
+            ref.onDispose(() => disposes++);
+            return SubsonicProvider(server.client);
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(cloudStorageProvider(subsonicUid).future);
+      await pumpEventQueue();
+      expect(builds, 1);
+      expect(disposes, 1);
+
+      final result = await container
+          .read(browseTrackWriterProvider)
+          .addToLibrary(subsonicUid, [
+            _subsonicItem(subsonicUid, 'prov-1', coverRef: 'art-prov'),
+          ]);
+      expect(result, (added: 1, already: 0, notRemote: 0));
+      await coverRequested.future;
+      expect(builds, 2);
+      expect(
+        server.params
+            .where((p) => p.containsKey('id'))
+            .map((p) => p['id'])
+            .toList(),
+        ['art-prov'],
+      );
+
+      // Failed restoration in background runs once without retry timers and
+      // does not fail addToLibrary.
+      final activeTimers = <Timer>[];
+      await runZoned(
+        () async {
+          var restoreAttempts = 0;
+          var storageDisposes = 0;
+          final failedRestore = Completer<void>();
+          final failingContainer = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+              currentReadRulesProvider.overrideWithValue(
+                LibraryReadRules.defaults,
+              ),
+              cloudStorageProvider.overrideWith((ref, uid) async {
+                restoreAttempts++;
+                ref.onDispose(() => storageDisposes++);
+                if (!failedRestore.isCompleted) failedRestore.complete();
+                throw const SourceError(SourceErrorKind.authFailed);
+              }),
+            ],
+          );
+          addTearDown(failingContainer.dispose);
+
+          expect(
+            await failingContainer.read(browseTrackWriterProvider).addToLibrary(
+              subsonicUid,
+              [_subsonicItem(subsonicUid, 'prov-fail', coverRef: 'art-err')],
+            ),
+            (added: 1, already: 0, notRemote: 0),
+          );
+          await failedRestore.future;
+          await pumpEventQueue();
+
+          expect(restoreAttempts, 1);
+          expect(storageDisposes, 1);
+          expect(activeTimers.where((t) => t.isActive), isEmpty);
+          final rows = {for (final r in await allTracks()) r.locator: r};
+          expect(rows['prov-fail']!.inLibrary, 1);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            final timer = parent.createTimer(zone, duration, f);
+            activeTimers.add(timer);
+            return timer;
+          },
+        ),
+      );
+    });
+
+    test('browseTrackWriterProvider bounds hung storage resolution, disposes storage, ignores late values, and cancels its timer on every exit', () async {
+      var coverRequests = 0;
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          coverRequests++;
+          r.response.statusCode = 404;
+        } else {
+          respond(r, data: {});
+        }
+      });
+      final cacheDir = await Directory.systemTemp.createTemp('writer-hung-');
+      addTearDown(() => cacheDir.delete(recursive: true));
+
+      final capturedTimers = <_ManualZoneTimer>[];
+      await runZoned(
+        () async {
+          var storageDisposes = 0;
+          final hungGate = Completer<StorageProvider>();
+          final container = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+              currentReadRulesProvider.overrideWithValue(
+                LibraryReadRules.defaults,
+              ),
+              cloudStorageProvider.overrideWith((ref, uid) {
+                ref.onDispose(() => storageDisposes++);
+                return hungGate.future;
+              }),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          // Keep the writer provider mounted for the entire test.
+          final writerSub = container.listen(
+            browseTrackWriterProvider,
+            (_, _) {},
+          );
+          addTearDown(writerSub.close);
+
+          final added = await container
+              .read(browseTrackWriterProvider)
+              .addToLibrary(subsonicUid, [
+                _subsonicItem(subsonicUid, 'hung-song', coverRef: 'art-hung'),
+              ]);
+          expect(added, (added: 1, already: 0, notRemote: 0));
+          await pumpEventQueue();
+
+          // Background lookup created one 10-second deadline timer and has
+          // not disposed storage yet.
+          final deadlineTimers = capturedTimers
+              .where((t) => t.duration == AccountBrowseRunner.defaultTimeout)
+              .toList();
+          expect(deadlineTimers, hasLength(1));
+          expect(deadlineTimers.single.isActive, isTrue);
+          expect(storageDisposes, 0);
+
+          // Firing the 10 s deadline settles background lookup and disposes
+          // storage once while the writer and container stay alive.
+          deadlineTimers.single.fire();
+          await pumpEventQueue();
+          expect(storageDisposes, 1);
+          expect(deadlineTimers.single.isActive, isFalse);
+
+          // A late value from the stalled restore starts no cover import and
+          // leaves the committed membership intact.
+          hungGate.complete(SubsonicProvider(server.client));
+          await pumpEventQueue();
+          expect(coverRequests, 0);
+          final rows = {for (final r in await allTracks()) r.locator: r};
+          expect(rows['hung-song']!.inLibrary, 1);
+          expect(rows['hung-song']!.coverKey, isNull);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            if (duration == AccountBrowseRunner.defaultTimeout) {
+              final manual = _ManualZoneTimer(duration, f);
+              capturedTimers.add(manual);
+              return manual;
+            }
+            return parent.createTimer(zone, duration, f);
+          },
+        ),
+      );
+
+      // Normal resolution also creates and cancels its deadline timer on exit.
+      final successTimers = <(Duration, Timer)>[];
+      await runZoned(
+        () async {
+          var okDisposes = 0;
+          final okContainer = ProviderContainer(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+              currentReadRulesProvider.overrideWithValue(
+                LibraryReadRules.defaults,
+              ),
+              cloudStorageProvider.overrideWith((ref, uid) async {
+                ref.onDispose(() => okDisposes++);
+                return SubsonicProvider(server.client);
+              }),
+            ],
+          );
+          addTearDown(okContainer.dispose);
+
+          final resolved = await okContainer
+              .read(browseTrackWriterProvider)
+              .clientFor!(subsonicUid);
+          await pumpEventQueue();
+          expect(resolved, same(server.client));
+          expect(okDisposes, 1);
+          expect(
+            successTimers.where(
+              (entry) => entry.$1 == AccountBrowseRunner.defaultTimeout,
+            ),
+            hasLength(1),
+          );
+          expect(successTimers.where((entry) => entry.$2.isActive), isEmpty);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            final timer = parent.createTimer(zone, duration, f);
+            successTimers.add((duration, timer));
+            return timer;
+          },
+        ),
+      );
+    });
+
+    test(
+      'bounds background cover imports to four concurrent workers',
+      () async {
+        final server = Server();
+        await server.start((r) => respond(r, data: {}));
+        final gates = {
+          for (var i = 1; i <= 5; i++) 'cap-$i': Completer<void>(),
+        };
+        final covers = _CountingCoverImport(db, 'unused', gates: gates);
+        final coverWriter = BrowseTrackWriter(
+          db,
+          covers: covers,
+          clientFor: (uid) => uid == subsonicUid ? server.client : null,
+          now: () => clock,
+        );
+
+        final result = await coverWriter.addToLibrary(subsonicUid, [
+          for (var i = 1; i <= 5; i++)
+            _subsonicItem(subsonicUid, 'cap-song-$i', coverRef: 'cap-$i'),
+        ]);
+        expect(result, (added: 5, already: 0, notRemote: 0));
+
+        await covers.waitForDispatches(4);
+        await pumpEventQueue();
+        expect(covers.dispatchedRefs, hasLength(4));
+        expect(covers.inFlight, 4);
+        expect(covers.maxInFlight, 4);
+
+        // Releasing one worker allows the 5th ref to start.
+        gates['cap-1']!.complete();
+        await covers.waitForDispatches(5);
+        for (var i = 2; i <= 5; i++) {
+          gates['cap-$i']!.complete();
+        }
+        await Future.wait(covers.loads);
+        expect(covers.dispatchedRefs, hasLength(5));
+        expect(covers.maxInFlight, 4);
+        expect(covers.inFlight, 0);
+      },
+    );
+
+    test(
+      'CloudSongItem.frozen preserves every field and isolates all tag lists',
+      () {
+        final artists = ['Artist A'];
+        final albumArtists = ['Album Artist A'];
+        final genres = ['Jazz'];
+        final composers = ['Composer A'];
+        final original = CloudSongItem(
+          accountUid: subsonicUid,
+          locator: 'song-freeze',
+          relPath: 'Album/01.flac',
+          revision: 'rev-1',
+          sizeBytes: 123456,
+          serverTags: CloudSongTags(
+            title: 'Frozen Song',
+            coverRef: 'cov-99',
+            album: 'Frozen Album',
+            artists: artists,
+            albumArtists: albumArtists,
+            genres: genres,
+            composers: composers,
+            trackNo: 3,
+            discNo: 2,
+            year: 2024,
+            durationMs: 185000,
+            bitrate: 320,
+            codec: 'flac',
+          ),
+        );
+
+        final frozen = original.frozen();
+        artists.add('Mutated');
+        albumArtists.add('Mutated');
+        genres.add('Mutated');
+        composers.add('Mutated');
+
+        expect(frozen.accountUid, subsonicUid);
+        expect(frozen.locator, 'song-freeze');
+        expect(frozen.relPath, 'Album/01.flac');
+        expect(frozen.revision, 'rev-1');
+        expect(frozen.sizeBytes, 123456);
+        final tags = frozen.serverTags!;
+        expect(tags.title, 'Frozen Song');
+        expect(tags.coverRef, 'cov-99');
+        expect(tags.album, 'Frozen Album');
+        expect(tags.artists, ['Artist A']);
+        expect(tags.albumArtists, ['Album Artist A']);
+        expect(tags.genres, ['Jazz']);
+        expect(tags.composers, ['Composer A']);
+        expect(tags.trackNo, 3);
+        expect(tags.discNo, 2);
+        expect(tags.year, 2024);
+        expect(tags.durationMs, 185000);
+        expect(tags.bitrate, 320);
+        expect(tags.codec, 'flac');
+        expect(() => tags.artists.add('x'), throwsUnsupportedError);
+        expect(() => tags.albumArtists.add('x'), throwsUnsupportedError);
+        expect(() => tags.genres.add('x'), throwsUnsupportedError);
+        expect(() => tags.composers.add('x'), throwsUnsupportedError);
+      },
+    );
+  });
+
+  group('SubsonicSongRefresh after ensureTrack with real fixtures', () {
+    for (final vendor in ['navidrome', 'gonic']) {
+      test(
+        '$vendor: matches detail fingerprint, writes 0 updates when unchanged, and updates on detail change',
+        () async {
+          final albumJson = jsonDecode(
+            File('test/fixtures/subsonic/$vendor/getAlbum.json')
+                .readAsStringSync(),
+          ) as Map<String, dynamic>;
+          final albumObj =
+              (albumJson['subsonic-response'] as Map<String, dynamic>)['album']
+                  as Map<String, dynamic>;
+          albumObj['id'] ??= 'al-1';
+          albumObj['name'] ??= 'Divide 0';
+          final songJson = jsonDecode(
+            File('test/fixtures/subsonic/$vendor/getSong.json')
+                .readAsStringSync(),
+          ) as Map<String, dynamic>;
+          final detailSong =
+              (songJson['subsonic-response'] as Map<String, dynamic>)['song']
+                  as Map<String, dynamic>;
+          final expectedDetailRevision = SubsonicSong.fromJson(
+            detailSong,
+            detail: true,
+          ).revision;
+          expect(expectedDetailRevision, isNotNull);
+
+          final server = Server();
+          await server.start((r) {
+            if (r.uri.path.endsWith('getAlbum.view')) {
+              r.response
+                ..headers.contentType = ContentType.json
+                ..write(jsonEncode(albumJson));
+            } else if (r.uri.path.endsWith('getSong.view')) {
+              r.response
+                ..headers.contentType = ContentType.json
+                ..write(jsonEncode(songJson));
+            } else {
+              respond(r, data: {});
+            }
+          });
+
+          final browse = SubsonicLibraryBrowse(
+            SubsonicProvider(server.client),
+            accountUid: subsonicUid,
+          );
+          final detail = (await browse.album(
+            'al-1',
+            cancel: CancelToken(),
+          ) as Ok<CloudAlbumDetail, Object>).value;
+          expect(detail.songs, isNotEmpty);
+          final song = detail.songs.first;
+          expect(song.revision, expectedDetailRevision);
+
+          final ids = await writer.ensureTrack(subsonicUid, [song]);
+          final stored = await trackById(ids.single.value);
+          expect(stored.revision, expectedDetailRevision);
+
+          await installUpdateCounter();
+          final refresh = SubsonicSongRefresh(
+            db,
+            clientFor: (uid) => uid == subsonicUid ? server.client : null,
+            reportAuthFailed: (_) async {},
+            covers: SubsonicCoverImport(
+              db,
+              'unused',
+              importer: _FakeCoverImporter(),
+            ),
+          );
+          await refresh.refresh(ids.single.value);
+
+          expect(
+            server.requests.where((r) => r.uri.path.endsWith('getSong.view')),
+            hasLength(1),
+          );
+          expect(await updateCount(), 0);
+
+          // Positive control: a changed detail field updates the row and revision.
+          detailSong['title'] = 'Updated Detail Title';
+          final changedRevision = SubsonicSong.fromJson(
+            detailSong,
+            detail: true,
+          ).revision;
+          expect(changedRevision, isNot(expectedDetailRevision));
+
+          await refresh.refresh(ids.single.value);
+          expect(
+            server.requests.where((r) => r.uri.path.endsWith('getSong.view')),
+            hasLength(2),
+          );
+          expect(await updateCount(), 1);
+          final updated = await trackById(ids.single.value);
+          expect(updated.title, 'Updated Detail Title');
+          expect(updated.revision, changedRevision);
+        },
+      );
+    }
+
+    test('browse then refresh under custom artist splitting preserves identical derived names and album keys', () async {
+      final customRules = LibraryReadRules(
+        separators: const [';', '|'],
+        keepWhole: const ['Duo/Band'],
+      );
+      final rawSong = <String, dynamic>{
+        'id': 'split-1',
+        'title': 'Split Track',
+        'album': 'Split Album',
+        'albumId': 'al-split',
+        'artist': 'Alpha | Beta',
+        'artists': [
+          {'name': 'Alpha | Beta'},
+        ],
+        'albumArtist': 'Duo/Band',
+        'albumArtists': [
+          {'name': 'Duo/Band'},
+        ],
+        'genres': [
+          {'name': 'Indie'},
+        ],
+        'duration': 200,
+        'size': 5000,
+        'suffix': 'flac',
+        'bitRate': 900,
+        'musicBrainzId': 'mb-initial',
+        'replayGain': <String, Object?>{},
+      };
+
+      // Confirm default rules would diverge on both artist splitting and keep-whole.
+      final defaultBuilt = buildSubsonicTrackRow(
+        sourceId: subsonicSourceId,
+        sourceUid: subsonicUid,
+        locator: 'split-1',
+        sizeBytes: 5000,
+        revision: 'r',
+        now: clock,
+        title: 'Split Track',
+        artists: const ['Alpha | Beta'],
+        album: 'Split Album',
+        albumArtists: const ['Duo/Band'],
+      );
+      expect(
+        defaultBuilt.names.lists[TrackNameTable.artists]!.map((n) => n.name),
+        ['Alpha | Beta'],
+      );
+      expect(
+        defaultBuilt.names.lists[TrackNameTable.albumArtists]!.map(
+          (n) => n.name,
+        ),
+        ['Duo', 'Band'],
+      );
+
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getAlbum.view')) {
+          respond(
+            r,
+            data: {
+              'album': {
+                'id': 'al-split',
+                'name': 'Split Album',
+                'song': [rawSong],
+              },
+            },
+          );
+        } else if (r.uri.path.endsWith('getSong.view')) {
+          respond(r, data: {'song': rawSong});
+        } else {
+          respond(r, data: {});
+        }
+      });
+
+      final browse = SubsonicLibraryBrowse(
+        SubsonicProvider(server.client),
+        accountUid: subsonicUid,
+      );
+      final detail = (await browse.album(
+        'al-split',
+        cancel: CancelToken(),
+      ) as Ok<CloudAlbumDetail, Object>).value;
+      final customWriter = BrowseTrackWriter(
+        db,
+        now: () => clock,
+        readRules: () => customRules,
+      );
+      final ids = await customWriter.ensureTrack(subsonicUid, detail.songs);
+      final id = ids.single.value;
+
+      final before = await trackById(id);
+      final beforeArtists = (await db.select(db.trackArtists).get())
+          .map((r) => r.artistName)
+          .toList();
+      final beforeAlbumArtists = (await db.select(db.trackAlbumArtists).get())
+          .map((r) => r.artistName)
+          .toList();
+      expect(beforeArtists, ['Alpha', 'Beta']);
+      expect(beforeAlbumArtists, ['Duo/Band']);
+      expect(
+        before.albumArtistKey,
+        isNot(defaultBuilt.row.albumArtistKey.value),
+      );
+
+      // Change only an unrelated fingerprinted field so refresh must rebuild.
+      rawSong['musicBrainzId'] = 'mb-changed';
+      final refresh = SubsonicSongRefresh(
+        db,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        reportAuthFailed: (_) async {},
+        covers: SubsonicCoverImport(
+          db,
+          'unused',
+          importer: _FakeCoverImporter(),
+        ),
+        readRules: () => customRules,
+      );
+      await refresh.refresh(id);
+
+      final after = await trackById(id);
+      expect(after.revision, isNot(before.revision));
+      expect(
+        (await db.select(db.trackArtists).get())
+            .map((r) => r.artistName)
+            .toList(),
+        beforeArtists,
+      );
+      expect(
+        (await db.select(db.trackAlbumArtists).get())
+            .map((r) => r.artistName)
+            .toList(),
+        beforeAlbumArtists,
+      );
+      expect(after.albumArtistKey, before.albumArtistKey);
+      expect(after.albumTitleKey, before.albumTitleKey);
+      expect(after.albumBaseArtistKey, before.albumBaseArtistKey);
+      expect(after.songKey, before.songKey);
+    });
+  });
+
+  group('WebDAV ensureTrack, folder scope, promotion and scan continuity', () {
+    test('outside live folder creates remote row with tags_version 0 and stem title', () async {
+      await addRemoteLibraryFolder(db, webDavSourceId, 'Music', 'Music', 1000);
+
+      final ids = await writer.ensureTrack(webDavUid, [
+        _webDavItem(webDavUid, 'Other/01 - Track.flac'),
+        _webDavItem(webDavUid, 'Music2/neighbor.mp3'),
+        _webDavItem(webDavUid, 'Music 2/space-neighbor.mp3'),
+      ]);
+      expect(ids, hasLength(3));
+
+      for (final (i, expectedTitle) in [
+        '01 - Track',
+        'neighbor',
+        'space-neighbor',
+      ].indexed) {
+        final t = await trackById(ids[i].value);
+        expect(t.status, TrackStatus.remote);
+        expect(t.tagsVersion, 0);
+        expect(t.title, expectedTitle);
+        expect(t.inLibrary, 0);
+        expect(t.lib, 0);
+        expect(t.revision, '["fid",1024,"etag-1",1000]');
+      }
+    });
+
+    test('concurrent hidden row inserted before upsert stays hidden outside live folders and promotes inside live folders', () async {
+      late _ConcurrentHiddenInjector injector;
+      final outsideDb = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection).interceptWith(
+          injector = _ConcurrentHiddenInjector(
+            sourceId: 1,
+            targetLocator: 'Loose/outside.mp3',
+          ),
+        ),
+      );
+      addTearDown(outsideDb.close);
+
+      final outSrcId = await addSource(
+        outsideDb,
+        kind: SourceKind.webdav,
+        uid: 'dav-policy-out',
+        name: 'WebDAV',
+      );
+      expect(outSrcId, 1);
+      await addMount(outsideDb, outSrcId, root: 'https://dav.example/root');
+      await addRemoteLibraryFolder(outsideDb, outSrcId, 'Music', 'Music', 1000);
+
+      final outsideWriter = BrowseTrackWriter(outsideDb, now: () => 5000);
+      final outIds = await outsideWriter.ensureTrack('dav-policy-out', [
+        _webDavItem('dav-policy-out', 'Loose/outside.mp3'),
+      ]);
+      expect(injector.injected, isTrue);
+      final outsideRow = await (outsideDb.select(
+        outsideDb.tracks,
+      )..where((t) => t.id.equals(outIds.single.value))).getSingle();
+      expect(outsideRow.status, TrackStatus.hidden);
+      expect(outsideRow.missingSince, 999);
+
+      late _ConcurrentHiddenInjector insideInjector;
+      final insideDb = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection).interceptWith(
+          insideInjector = _ConcurrentHiddenInjector(
+            sourceId: 1,
+            targetLocator: 'Music/inside.mp3',
+          ),
+        ),
+      );
+      addTearDown(insideDb.close);
+
+      final inSrcId = await addSource(
+        insideDb,
+        kind: SourceKind.webdav,
+        uid: 'dav-policy-in',
+        name: 'WebDAV',
+      );
+      expect(inSrcId, 1);
+      await addMount(insideDb, inSrcId, root: 'https://dav.example/root');
+      await addRemoteLibraryFolder(insideDb, inSrcId, 'Music', 'Music', 1000);
+
+      final insideWriter = BrowseTrackWriter(insideDb, now: () => 5000);
+      final inIds = await insideWriter.ensureTrack('dav-policy-in', [
+        _webDavItem('dav-policy-in', 'Music/inside.mp3'),
+      ]);
+      expect(insideInjector.injected, isTrue);
+      final insideRow = await (insideDb.select(
+        insideDb.tracks,
+      )..where((t) => t.id.equals(inIds.single.value))).getSingle();
+      expect(insideRow.status, TrackStatus.present);
+      expect(insideRow.missingSince, isNull);
+    });
+
+    test(
+      'inside live folder creates present row with tags_version 0',
+      () async {
+        await addRemoteLibraryFolder(
+          db,
+          webDavSourceId,
+          'Music',
+          'Music',
+          1000,
+        );
+
+        final ids = await writer.ensureTrack(webDavUid, [
+          _webDavItem(webDavUid, 'Music/Album/02 - Echo.ogg'),
+        ]);
+        final t = await trackById(ids.single.value);
+        expect(t.status, TrackStatus.present);
+        expect(t.tagsVersion, 0);
+        expect(t.title, '02 - Echo');
+        expect(t.relPath, 'Music/Album/02 - Echo.ogg');
+        expect(t.lib, 1);
+      },
+    );
+
+    test(
+      'account root live folder covers any WebDAV file as present',
+      () async {
+        await addRemoteLibraryFolder(db, webDavSourceId, '', '', 1000);
+
+        final ids = await writer.ensureTrack(webDavUid, [
+          _webDavItem(webDavUid, 'Anywhere/song.mp3'),
+        ]);
+        final t = await trackById(ids.single.value);
+        expect(t.status, TrackStatus.present);
+        expect(t.tagsVersion, 0);
+        expect(t.lib, 1);
+      },
+    );
+
+    test('addToLibrary handles WebDAV inside folder as notRemote and outside as added', () async {
+      await addRemoteLibraryFolder(db, webDavSourceId, 'Music', 'Music', 1000);
+
+      final result = await writer.addToLibrary(webDavUid, [
+        _webDavItem(webDavUid, 'Music/in.mp3'),
+        _webDavItem(webDavUid, 'Loose/out.mp3'),
+      ]);
+      expect(result, (added: 1, already: 0, notRemote: 1));
+
+      final rows = {for (final r in await allTracks()) r.locator: r};
+      expect(rows['Music/in.mp3']!.status, TrackStatus.present);
+      expect(rows['Music/in.mp3']!.lib, 1);
+      expect(rows['Loose/out.mp3']!.status, TrackStatus.remote);
+      expect(rows['Loose/out.mp3']!.inLibrary, 1);
+      expect(rows['Loose/out.mp3']!.lib, 1);
+    });
+
+    for (final initialStatus in [TrackStatus.hidden, TrackStatus.missing]) {
+      test(
+        'promotes $initialStatus WebDAV row to remote outside and present inside while preserving tags and user columns',
+        () async {
+          await addRemoteLibraryFolder(
+            db,
+            webDavSourceId,
+            'Music',
+            'Music',
+            1000,
+          );
+          final outsideId = await addAgedTrack(
+            db,
+            webDavSourceId,
+            'Other/old.mp3',
+            initialStatus,
+            at: 1000,
+            rating: 60,
+          );
+          final insideId = await addAgedTrack(
+            db,
+            webDavSourceId,
+            'Music/old.mp3',
+            initialStatus,
+            at: 1000,
+            rating: 90,
+          );
+          final excludedInsideId = await addAgedTrack(
+            db,
+            webDavSourceId,
+            'Music/excluded.mp3',
+            initialStatus,
+            at: 1000,
+            rating: 75,
+          );
+          await db.customStatement(
+            "UPDATE tracks SET title = 'Keep Tag', tags_version = 7 WHERE id IN (?, ?, ?)",
+            [outsideId, insideId, excludedInsideId],
+          );
+          await db.customStatement(
+            'UPDATE tracks SET excluded_at = 2500, in_library = 1 WHERE id IN (?, ?)',
+            [outsideId, excludedInsideId],
+          );
+
+          final ids = await writer.ensureTrack(webDavUid, [
+            _webDavItem(webDavUid, 'Other/old.mp3'),
+            _webDavItem(webDavUid, 'Music/old.mp3'),
+            _webDavItem(webDavUid, 'Music/excluded.mp3'),
+          ]);
+          expect(ids, [
+            TrackId(outsideId),
+            TrackId(insideId),
+            TrackId(excludedInsideId),
+          ]);
+
+          final outTrack = await trackById(outsideId);
+          expect(outTrack.status, TrackStatus.remote);
+          expect(outTrack.missingSince, isNull);
+          expect(outTrack.title, 'Keep Tag');
+          expect(outTrack.tagsVersion, 7);
+          expect(outTrack.rating, 60);
+          expect(outTrack.excludedAt, 2500);
+          expect(outTrack.inLibrary, 1);
+
+          final inTrack = await trackById(insideId);
+          expect(inTrack.status, TrackStatus.present);
+          expect(inTrack.missingSince, isNull);
+          expect(inTrack.title, 'Keep Tag');
+          expect(inTrack.tagsVersion, 7);
+          expect(inTrack.rating, 90);
+          expect(inTrack.excludedAt, isNull);
+          expect(inTrack.lib, 1);
+
+          final excludedInTrack = await trackById(excludedInsideId);
+          expect(excludedInTrack.status, TrackStatus.present);
+          expect(excludedInTrack.missingSince, isNull);
+          expect(excludedInTrack.title, 'Keep Tag');
+          expect(excludedInTrack.tagsVersion, 7);
+          expect(excludedInTrack.rating, 75);
+          expect(excludedInTrack.excludedAt, 2500);
+          expect(excludedInTrack.inLibrary, 1);
+
+          // Outside target with in_library = 0 stays out of library after
+          // ensureTrack alone and is added only by explicit addToLibrary.
+          final nonMemberId = await addAgedTrack(
+            db,
+            webDavSourceId,
+            'Other/non-member.mp3',
+            initialStatus,
+            at: 1000,
+          );
+          final ensuredNonMember = await writer.ensureTrack(webDavUid, [
+            _webDavItem(webDavUid, 'Other/non-member.mp3'),
+          ]);
+          expect(ensuredNonMember, [TrackId(nonMemberId)]);
+          final afterEnsure = await trackById(nonMemberId);
+          expect(afterEnsure.status, TrackStatus.remote);
+          expect(afterEnsure.inLibrary, 0);
+          expect(afterEnsure.lib, 0);
+
+          final addedNonMember = await writer.addToLibrary(webDavUid, [
+            _webDavItem(webDavUid, 'Other/non-member.mp3'),
+          ]);
+          expect(addedNonMember, (added: 1, already: 0, notRemote: 0));
+          final afterAdd = await trackById(nonMemberId);
+          expect(afterAdd.inLibrary, 1);
+          expect(afterAdd.lib, 1);
+        },
+      );
+
+      test(
+        'promotes $initialStatus Subsonic row to remote while preserving user columns',
+        () async {
+          final id = await addAgedTrack(
+            db,
+            subsonicSourceId,
+            'sub-old',
+            initialStatus,
+            at: 1000,
+            rating: 50,
+          );
+          await db.customStatement(
+            "UPDATE tracks SET title = 'Sub Tag', scan_error = 'cloud_gone', "
+            'excluded_at = 3200, in_library = 1 WHERE id = ?',
+            [id],
+          );
+
+          final ids = await writer.ensureTrack(subsonicUid, [
+            _subsonicItem(subsonicUid, 'sub-old', title: 'Ignored'),
+          ]);
+          expect(ids, [TrackId(id)]);
+
+          final t = await trackById(id);
+          expect(t.status, TrackStatus.remote);
+          expect(t.missingSince, isNull);
+          expect(t.scanError, isNull);
+          expect(t.title, 'Sub Tag');
+          expect(t.rating, 50);
+          expect(t.excludedAt, 3200);
+          expect(t.inLibrary, 1);
+
+          // Subsonic row with in_library = 0 stays out of library after
+          // ensureTrack alone and is added only by explicit addToLibrary.
+          final nonMemberId = await addAgedTrack(
+            db,
+            subsonicSourceId,
+            'sub-non-member',
+            initialStatus,
+            at: 1000,
+          );
+          final ensured = await writer.ensureTrack(subsonicUid, [
+            _subsonicItem(subsonicUid, 'sub-non-member'),
+          ]);
+          expect(ensured, [TrackId(nonMemberId)]);
+          final afterEnsure = await trackById(nonMemberId);
+          expect(afterEnsure.status, TrackStatus.remote);
+          expect(afterEnsure.inLibrary, 0);
+          expect(afterEnsure.lib, 0);
+
+          final added = await writer.addToLibrary(subsonicUid, [
+            _subsonicItem(subsonicUid, 'sub-non-member'),
+          ]);
+          expect(added, (added: 1, already: 0, notRemote: 0));
+          final afterAdd = await trackById(nonMemberId);
+          expect(afterAdd.inLibrary, 1);
+          expect(afterAdd.lib, 1);
+        },
+      );
+    }
+
+    test('never demotes present row even when outside live folders', () async {
+      final davId = await addTrack(
+        db,
+        webDavSourceId,
+        locator: 'Loose/present.mp3',
+        title: 'Present Dav',
+        status: TrackStatus.present,
+      );
+      final subId = await addTrack(
+        db,
+        subsonicSourceId,
+        locator: 'sub-present',
+        title: 'Present Sub',
+        status: TrackStatus.present,
+      );
+
+      final davIds = await writer.ensureTrack(webDavUid, [
+        _webDavItem(webDavUid, 'Loose/present.mp3'),
+      ]);
+      final subIds = await writer.ensureTrack(subsonicUid, [
+        _subsonicItem(subsonicUid, 'sub-present'),
+      ]);
+      expect(davIds, [TrackId(davId)]);
+      expect(subIds, [TrackId(subId)]);
+
+      expect((await trackById(davId)).status, TrackStatus.present);
+      expect((await trackById(subId)).status, TrackStatus.present);
+    });
+
+    test('concurrent addToLibrary and ensureTrack stay consistent including duplicate locators', () async {
+      final items = [
+        for (var i = 0; i < 10; i++)
+          _subsonicItem(subsonicUid, 'conc-$i', title: 'Concurrent $i'),
+        _subsonicItem(subsonicUid, 'conc-0', title: 'Duplicate 0'),
+        _subsonicItem(subsonicUid, 'conc-5', title: 'Duplicate 5'),
+      ];
+
+      final results = await Future.wait([
+        writer.addToLibrary(subsonicUid, items),
+        writer.ensureTrack(subsonicUid, items),
+        writer.addToLibrary(subsonicUid, items),
+      ]);
+
+      final add1 = results[0] as ({int added, int already, int notRemote});
+      final ensuredIds = results[1] as List<TrackId>;
+      final add2 = results[2] as ({int added, int already, int notRemote});
+
+      expect(
+        [add1, add2],
+        unorderedEquals([
+          (added: 10, already: 0, notRemote: 0),
+          (added: 0, already: 10, notRemote: 0),
+        ]),
+      );
+
+      final rows = await allTracks();
+      expect(rows, hasLength(10));
+      final locatorById = {for (final r in rows) r.id: r.locator};
+      expect(ensuredIds, hasLength(items.length));
+      expect(
+        [for (final id in ensuredIds) locatorById[id.value]],
+        [for (final item in items) item.locator],
+      );
+      expect(ensuredIds[0], ensuredIds[10]);
+      expect(ensuredIds[5], ensuredIds[11]);
+
+      for (final row in rows) {
+        expect(row.status, TrackStatus.remote);
+        expect(row.inLibrary, 1);
+        expect(row.lib, 1);
+      }
+    });
+
+    test('later library folder add and scan keeps row id, uid and seeded tags with zero unchanged updates', () async {
+      final fixture = Fixture();
+      addTearDown(fixture.db.close);
+      final uid = await fixture.add();
+      final source = await (fixture.db.select(
+        fixture.db.sources,
+      )..where((s) => s.uid.equals(uid))).getSingle();
+
+      final modifiedAt = DateTime.utc(2026, 12, 11, 15, 33, 55);
+      final entry = RemoteEntry(
+        locator: 'Music/song.mp3',
+        name: 'song.mp3',
+        size: 2048,
+        etag: 'e1',
+        modifiedAt: modifiedAt,
+        fileId: 'fid-1',
+      );
+
+      final browse = WebDavFolderBrowse(
+        WebDavProvider(
+          await dav_server.serve((req) async {
+            req.response.statusCode = 207;
+            req.response.write(
+              dav_server.multi(
+                dav_server.item('Music/') +
+                    dav_server.item(
+                      'Music/song.mp3',
+                      etag: 'e1',
+                      extra:
+                          '<getcontentlength>2048</getcontentlength>'
+                          '<fileid>fid-1</fileid>'
+                          '<getlastmodified>${HttpDate.format(modifiedAt)}</getlastmodified>',
+                    ),
+              ),
+            );
+            await req.response.close();
+          }),
+        ),
+        accountUid: uid,
+      );
+      final page = (await browse.level(
+        'Music',
+        cancel: CancelToken(),
+      ) as Ok<FolderBrowsePage, Object>).value;
+      final browsedItem = page.files.single;
+
+      final davWriter = BrowseTrackWriter(fixture.db, now: () => 5000);
+      final ensured = await davWriter.ensureTrack(uid, [browsedItem]);
+      final before = await (fixture.db.select(
+        fixture.db.tracks,
+      )..where((t) => t.id.equals(ensured.single.value))).getSingle();
+      expect(before.status, TrackStatus.remote);
+      expect(before.lib, 0);
+      expect(before.revision, remoteRevision(entry));
+
+      // Seed a distinctive tag to verify promotion preserves tags on matching revision.
+      await fixture.db.customStatement(
+        "UPDATE tracks SET title = 'Seeded Distinctive Tag', "
+        "artist = 'Seeded Artist', tags_version = 7 WHERE id = ?",
+        [before.id],
+      );
+
+      await addRemoteLibraryFolder(
+        fixture.db,
+        source.id,
+        'Music',
+        'Music',
+        6000,
+      );
+      fixture.probes['Music'] = const ScanProbe(caps: caps, rootEtag: 'r1');
+      fixture.files['Music'] = [entry];
+
+      await ListingRunner(fixture.db, fixture).run(uid, CancelToken());
+
+      final rows = await fixture.db.select(fixture.db.tracks).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.id, before.id);
+      expect(rows.single.uid, before.uid);
+      expect(rows.single.status, TrackStatus.present);
+      expect(rows.single.lib, 1);
+      expect(rows.single.title, 'Seeded Distinctive Tag');
+      expect(rows.single.artist, 'Seeded Artist');
+      expect(rows.single.tagsVersion, 7);
+
+      // Re-scan the now-present unchanged file (forcing listing via new rootEtag) -> 0 updates.
+      await installUpdateCounter(fixture.db);
+      fixture.probes['Music'] = const ScanProbe(caps: caps, rootEtag: 'r2');
+      await ListingRunner(fixture.db, fixture).run(uid, CancelToken());
+      expect(await updateCount(fixture.db), 0);
+    });
+  });
+}

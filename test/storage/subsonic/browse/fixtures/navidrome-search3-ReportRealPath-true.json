@@ -1,0 +1,63 @@
+{
+ "status": "ok",
+ "version": "1.16.1",
+ "type": "navidrome",
+ "serverVersion": "0.64.2 (v0.64.2)",
+ "openSubsonic": true,
+ "searchResult3": {
+  "song": [
+   {
+    "id": "3Nj6stAt4Zqiqbg9NcFJiU",
+    "parent": "7BxHsTx0Q2QGX0OtcoULXK",
+    "isDir": false,
+    "title": "Song 0-0-3",
+    "album": "Divide 0",
+    "artist": "Ed Sheeran",
+    "track": 3,
+    "year": 2017,
+    "size": 2483,
+    "contentType": "audio/mpeg",
+    "suffix": "mp3",
+    "duration": 1,
+    "bitRate": 17,
+    "path": "/<server-abs-root>/lib/Moved/Dir/renamed.mp3",
+    "created": "2026-12-11T22:16:47.67022803+07:00",
+    "albumId": "7BxHsTx0Q2QGX0OtcoULXK",
+    "artistId": "7dB07x8Q2P9jPvGeDHxIFa",
+    "type": "music",
+    "bpm": 0,
+    "comment": "",
+    "sortName": "song 0-0-3",
+    "mediaType": "song",
+    "musicBrainzId": "",
+    "isrc": [],
+    "genres": [],
+    "replayGain": {},
+    "channelCount": 1,
+    "samplingRate": 22050,
+    "bitDepth": 0,
+    "moods": [],
+    "artists": [
+     {
+      "id": "7dB07x8Q2P9jPvGeDHxIFa",
+      "name": "Ed Sheeran"
+     }
+    ],
+    "displayArtist": "Ed Sheeran",
+    "albumArtists": [
+     {
+      "id": "7dB07x8Q2P9jPvGeDHxIFa",
+      "name": "Ed Sheeran"
+     }
+    ],
+    "displayAlbumArtist": "Ed Sheeran",
+    "contributors": [],
+    "displayComposer": "",
+    "explicitStatus": "",
+    "groupings": [],
+    "works": [],
+    "movements": []
+   }
+  ]
+ }
+}

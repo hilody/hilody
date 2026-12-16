@@ -1,0 +1,15 @@
+{
+ "status": "ok",
+ "version": "1.16.1",
+ "type": "navidrome",
+ "serverVersion": "0.64.2 (v0.64.2)",
+ "openSubsonic": true,
+ "scanStatus": {
+  "scanning": false,
+  "count": 10013,
+  "folderCount": 1003,
+  "lastScan": "2026-12-11T22:25:54.013722487+07:00",
+  "scanType": "quick-selective",
+  "elapsedTime": 1013722487
+ }
+}

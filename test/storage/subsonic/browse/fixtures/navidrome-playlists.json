@@ -1,0 +1,21 @@
+{
+ "request": {
+  "endpoint": "getPlaylists"
+ },
+ "response": {
+  "playlists": {
+   "playlist": [
+    {
+     "id": "24VzoZN7BmJrVE5Z5VDPPp",
+     "name": "Roadtrip",
+     "songCount": 1,
+     "duration": 1,
+     "owner": "spike",
+     "created": "2026-12-11T22:27:10.004286187+07:00",
+     "changed": "2026-12-11T22:27:10.004622268+07:00",
+     "readonly": false
+    }
+   ]
+  }
+ }
+}

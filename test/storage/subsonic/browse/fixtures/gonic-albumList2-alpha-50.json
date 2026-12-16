@@ -1,0 +1,95 @@
+{
+ "request": {
+  "endpoint": "getAlbumList2",
+  "type": "alphabeticalByName",
+  "size": 50,
+  "offset": 0
+ },
+ "response": {
+  "albumList2": {
+   "album": [
+    {
+     "id": "al-554",
+     "created": "2026-12-11T22:13:53.230980788+07:00",
+     "artistId": "ar-52",
+     "artist": "Ed Sheeran",
+     "artists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayArtist": "Ed Sheeran",
+     "title": "Divide 0",
+     "album": "Divide 0",
+     "name": "Divide 0",
+     "songCount": 5,
+     "duration": 5,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    },
+    {
+     "id": "al-774",
+     "created": "2026-12-11T22:13:53.231818738+07:00",
+     "artistId": "ar-52",
+     "artist": "Ed Sheeran",
+     "artists": [
+      {
+       "id": "ar-52",
+       "name": "Ed Sheeran"
+      }
+     ],
+     "displayArtist": "Ed Sheeran",
+     "title": "Divide 0",
+     "album": "Divide 0",
+     "name": "Divide 0",
+     "songCount": 3,
+     "duration": 3,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    },
+    {
+     "id": "al-997",
+     "created": "2026-12-11T22:13:53.800819956+07:00",
+     "artistId": "ar-92",
+     "artist": "The Weeknd",
+     "artists": [
+      {
+       "id": "ar-92",
+       "name": "The Weeknd"
+      }
+     ],
+     "displayArtist": "The Weeknd",
+     "title": "Divide 1",
+     "album": "Divide 1",
+     "name": "Divide 1",
+     "songCount": 10,
+     "duration": 10,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    }
+   ]
+  }
+ }
+}

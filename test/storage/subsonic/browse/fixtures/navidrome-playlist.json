@@ -1,0 +1,72 @@
+{
+ "request": {
+  "endpoint": "getPlaylist",
+  "id": "24VzoZN7BmJrVE5Z5VDPPp"
+ },
+ "response": {
+  "playlist": {
+   "id": "24VzoZN7BmJrVE5Z5VDPPp",
+   "name": "Roadtrip",
+   "songCount": 1,
+   "duration": 1,
+   "owner": "spike",
+   "created": "2026-12-11T22:27:10.004286187+07:00",
+   "changed": "2026-12-11T22:27:10.004622268+07:00",
+   "readonly": false,
+   "entry": [
+    {
+     "id": "3DaYzwVkJdwu47E8gQxPyf",
+     "parent": "6hgxrbQx8rL3NcBTUAIJeA",
+     "isDir": false,
+     "title": "Song 11-1-1",
+     "album": "Starboy 11",
+     "artist": "The Weeknd 1",
+     "track": 1,
+     "year": 2017,
+     "size": 2490,
+     "contentType": "audio/mpeg",
+     "suffix": "mp3",
+     "duration": 1,
+     "bitRate": 17,
+     "path": "The Weeknd 1/Starboy 11/01 - Song 11-1-1.mp3",
+     "created": "2026-12-11T22:16:59.738616403+07:00",
+     "albumId": "6hgxrbQx8rL3NcBTUAIJeA",
+     "artistId": "3lIgHsOKH0lpGp5W5FsrGE",
+     "type": "music",
+     "bpm": 0,
+     "comment": "",
+     "sortName": "song 11-1-1",
+     "mediaType": "song",
+     "musicBrainzId": "",
+     "isrc": [],
+     "genres": [],
+     "replayGain": {},
+     "channelCount": 1,
+     "samplingRate": 22050,
+     "bitDepth": 0,
+     "moods": [],
+     "artists": [
+      {
+       "id": "3lIgHsOKH0lpGp5W5FsrGE",
+       "name": "The Weeknd 1"
+      }
+     ],
+     "displayArtist": "The Weeknd 1",
+     "albumArtists": [
+      {
+       "id": "3lIgHsOKH0lpGp5W5FsrGE",
+       "name": "The Weeknd 1"
+      }
+     ],
+     "displayAlbumArtist": "The Weeknd 1",
+     "contributors": [],
+     "displayComposer": "",
+     "explicitStatus": "",
+     "groupings": [],
+     "works": [],
+     "movements": []
+    }
+   ]
+  }
+ }
+}

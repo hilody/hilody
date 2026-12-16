@@ -1,0 +1,142 @@
+{
+ "request": {
+  "endpoint": "getArtists"
+ },
+ "response": {
+  "artists": {
+   "index": [
+    {
+     "name": "A",
+     "artist": [
+      {
+       "id": "2UgnWTB2KC9t49tsAqC0nr",
+       "name": "Adele",
+       "coverArt": "ar-2UgnWTB2KC9t49tsAqC0nr_c688e39412e7f8ef",
+       "albumCount": 20,
+       "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTJVZ25XVEIyS0M5dDQ5dHNBcUMwbnJfYzY4OGUzOTQxMmU3ZjhlZiIsImlzcyI6Ik5EIn0.pzTt3X3vdlqoq2nAz_Vkg93wvYGHsc2O3MbxYuJJ9NY?size=600",
+       "musicBrainzId": "",
+       "sortName": "adele",
+       "roles": [
+        "maincredit",
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "0CvnGIw5eiQ9Z8j2V5MSp6",
+       "name": "Adele 1",
+       "albumCount": 20,
+       "musicBrainzId": "",
+       "sortName": "adele 1",
+       "roles": [
+        "albumartist",
+        "artist",
+        "maincredit"
+       ]
+      },
+      {
+       "id": "6IUmTMd6jwFbEj7cAs2OdY",
+       "name": "Adele 2",
+       "albumCount": 20,
+       "musicBrainzId": "",
+       "sortName": "adele 2",
+       "roles": [
+        "albumartist",
+        "artist",
+        "maincredit"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "B",
+     "artist": [
+      {
+       "id": "2cUlR50RVMP4dAUFB7ghi6",
+       "name": "Billie Eilish",
+       "coverArt": "ar-2cUlR50RVMP4dAUFB7ghi6_49180089f2812d86",
+       "albumCount": 20,
+       "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTJjVWxSNTBSVk1QNGRBVUZCN2doaTZfNDkxODAwODlmMjgxMmQ4NiIsImlzcyI6Ik5EIn0.uhVGnUxMU48GzFW9vwRhDKu5QTXJuDmb8ulNNl_BiB0?size=600",
+       "musicBrainzId": "",
+       "sortName": "billie eilish",
+       "roles": [
+        "artist",
+        "maincredit",
+        "albumartist"
+       ]
+      },
+      {
+       "id": "1rANarIMR8SE6fTevRfYzb",
+       "name": "Billie Eilish 1",
+       "albumCount": 20,
+       "musicBrainzId": "",
+       "sortName": "billie eilish 1",
+       "roles": [
+        "maincredit",
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "50jLqjixvLvMzGlk7Mziqd",
+       "name": "Billie Eilish 2",
+       "albumCount": 20,
+       "musicBrainzId": "",
+       "sortName": "billie eilish 2",
+       "roles": [
+        "artist",
+        "maincredit",
+        "albumartist"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "C",
+     "artist": [
+      {
+       "id": "1QysC2aNmk7JZCUfiCaZZz",
+       "name": "Coldplay",
+       "coverArt": "ar-1QysC2aNmk7JZCUfiCaZZz_4150a131b25448e0",
+       "albumCount": 20,
+       "artistImageUrl": "http://127.0.0.1:4533/share/img/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFyLTFReXNDMmFObWs3SlpDVWZpQ2FaWnpfNDE1MGExMzFiMjU0NDhlMCIsImlzcyI6Ik5EIn0.Tazc3JimvGto4kQl8AVur7bjxsoOx-VTXc_XxNGI-ps?size=600",
+       "musicBrainzId": "",
+       "sortName": "coldplay",
+       "roles": [
+        "albumartist",
+        "artist",
+        "maincredit"
+       ]
+      },
+      {
+       "id": "2BmftPJPlaw4Ow7zbTTA6G",
+       "name": "Coldplay 1",
+       "albumCount": 20,
+       "musicBrainzId": "",
+       "sortName": "coldplay 1",
+       "roles": [
+        "artist",
+        "maincredit",
+        "albumartist"
+       ]
+      },
+      {
+       "id": "7coBTNU4wWKYCq53JyXs2s",
+       "name": "Coldplay 2",
+       "albumCount": 20,
+       "musicBrainzId": "",
+       "sortName": "coldplay 2",
+       "roles": [
+        "albumartist",
+        "artist",
+        "maincredit"
+       ]
+      }
+     ]
+    }
+   ],
+   "lastModified": 1797002753000,
+   "ignoredArticles": "The El La Los Las Le Les Os As O A"
+  }
+ }
+}

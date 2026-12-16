@@ -1,0 +1,93 @@
+{
+ "request": {
+  "endpoint": "getAlbumList2",
+  "type": "newest",
+  "size": 50
+ },
+ "response": {
+  "albumList2": {
+   "album": [
+    {
+     "id": "al-775",
+     "created": "2026-12-11T22:22:46.90415886+07:00",
+     "artistId": "ar-72",
+     "artist": "Queen",
+     "artists": [
+      {
+       "id": "ar-72",
+       "name": "Queen"
+      }
+     ],
+     "displayArtist": "Queen",
+     "title": "NewDrop",
+     "album": "NewDrop",
+     "name": "NewDrop",
+     "songCount": 20,
+     "duration": 20,
+     "playCount": 0,
+     "genres": [],
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    },
+    {
+     "id": "al-218",
+     "created": "2026-12-11T22:16:05.787117846+07:00",
+     "artistId": "ar-21",
+     "artist": "Billie Eilish 9",
+     "artists": [
+      {
+       "id": "ar-21",
+       "name": "Billie Eilish 9"
+      }
+     ],
+     "displayArtist": "Billie Eilish 9",
+     "title": "Happier 99",
+     "album": "Happier 99",
+     "name": "Happier 99",
+     "songCount": 10,
+     "duration": 10,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    },
+    {
+     "id": "al-215",
+     "created": "2026-12-11T22:16:05.642117503+07:00",
+     "artistId": "ar-21",
+     "artist": "Billie Eilish 9",
+     "artists": [
+      {
+       "id": "ar-21",
+       "name": "Billie Eilish 9"
+      }
+     ],
+     "displayArtist": "Billie Eilish 9",
+     "title": "Evolve 99",
+     "album": "Evolve 99",
+     "name": "Evolve 99",
+     "songCount": 10,
+     "duration": 10,
+     "playCount": 0,
+     "genres": [],
+     "year": 2017,
+     "isCompilation": false,
+     "releaseTypes": [
+      ""
+     ],
+     "recordLabels": [],
+     "discTitles": []
+    }
+   ]
+  }
+ }
+}
