@@ -317,8 +317,8 @@ class _PinnedAttempt {
             : tlsRemaining;
         // shortcut: after SecureSocket.secure the plain socket is detached and
         // cannot be closed; a stalled handshake keeps its connection until the
-        // peer closes it. Upgrade: own a RawSocket + RawSecureSocket if leaks
-        // show up.
+        // peer closes it or TCP gives up, and a cancel waits for the TLS slice.
+        // Upgrade: own a RawSocket + RawSecureSocket if leaks show up.
         final upgrading = SecureSocket.secure(
           plain,
           host: host,
@@ -327,7 +327,6 @@ class _PinnedAttempt {
         final tls = await upgrading.timeout(
           tlsSlice,
           onTimeout: () {
-            plain.destroy();
             _open = null;
             unawaited(upgrading.then((s) => s.destroy(), onError: (_) {}));
             throw const ConnectTimeout();

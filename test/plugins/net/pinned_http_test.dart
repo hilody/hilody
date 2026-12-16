@@ -394,7 +394,7 @@ void main() {
       final clock = Stopwatch()..start();
       final task = await factory(pub('/c.json'), null, null);
       await expectLater(task.socket, throwsA(isA<ConnectTimeout>()));
-      expect(clock.elapsed, lessThan(const Duration(seconds: 15)));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 7)));
       expect(dialed, [_fourV4[0], _fourV4[1]]);
       expect(silent.accepted, 2);
       expect(silent.bytesReceived, greaterThan(0));
