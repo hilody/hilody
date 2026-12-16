@@ -57,6 +57,7 @@ class KIconButton extends StatefulWidget {
     this.badgeSemanticLabel,
     this.busy = false,
     this.ringOnTarget = false,
+    this.showTooltip = true,
   }) : assert(
          (icon == null) != (child == null),
          'give exactly one of icon and child',
@@ -152,6 +153,11 @@ class KIconButton extends StatefulWidget {
   /// and moves nothing.
   final bool ringOnTarget;
 
+  /// Shows [tooltip] in a Material [Tooltip] on hover / long press. Set to
+  /// false when the button already opens its own hover popover (such as
+  /// [KHelpIcon]) while keeping [tooltip] as its accessible name.
+  final bool showTooltip;
+
   @override
   State<KIconButton> createState() => _KIconButtonState();
 }
@@ -229,6 +235,62 @@ class _KIconButtonState extends State<KIconButton>
     final label = hasBadge && widget.badgeSemanticLabel != null
         ? '$base, ${widget.badgeSemanticLabel}'
         : base;
+    final button = KIconButtonScope(
+      child: FocusableActionDetector(
+        enabled: _enabled,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        mouseCursor: _enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onPressed?.call();
+              return null;
+            },
+          ),
+        },
+        onShowFocusHighlight: _setRing,
+        onShowHoverHighlight: _setHover,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: _enabled ? (_) => _pulse.press() : null,
+          onTapUp: _enabled ? (_) => _release() : null,
+          onTapCancel: _enabled ? _release : null,
+          onTap: _enabled ? _tap : null,
+          onLongPress: _enabled ? _longPress : null,
+          child: _TargetRing(
+            color: widget.ringOnTarget && _ring ? scheme.primary : null,
+            enabled: widget.ringOnTarget,
+            child: Padding(
+              padding: widget.shape == KIconButtonShape.circle
+                  ? EdgeInsets.zero
+                  : widget.padding,
+              child: _withBadge(
+                scheme,
+                KIconButtonFace(
+                  circle: widget.shape == KIconButtonShape.circle,
+                  fill: scheme.onSurface.withValues(alpha: 0.10 * _pulse.value),
+                  key: KIconButton.ringKey,
+                  icon: widget.selected == true
+                      ? widget.selectedIcon ?? widget.icon
+                      : widget.icon,
+                  size: widget.size,
+                  color: color,
+                  ring: _ring && !widget.ringOnTarget
+                      ? (widget.busy ? scheme.onSurface : scheme.primary)
+                      : null,
+                  busy: widget.busy,
+                  busyShape: busyShapeDiameter(widget.size, widget.padding),
+                  child: widget.child,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     return Semantics(
       container: true,
       button: true,
@@ -236,68 +298,13 @@ class _KIconButtonState extends State<KIconButton>
       label: label,
       toggled: widget.selected,
       customSemanticsActions: _enabled ? widget.customSemanticsActions : null,
-      child: Tooltip(
-        message: widget.tooltip,
-        excludeFromSemantics: true,
-        child: KIconButtonScope(
-          child: FocusableActionDetector(
-            enabled: _enabled,
-            focusNode: widget.focusNode,
-            autofocus: widget.autofocus,
-            mouseCursor: _enabled
-                ? SystemMouseCursors.click
-                : SystemMouseCursors.basic,
-            actions: {
-              ActivateIntent: CallbackAction<ActivateIntent>(
-                onInvoke: (_) {
-                  widget.onPressed?.call();
-                  return null;
-                },
-              ),
-            },
-            onShowFocusHighlight: _setRing,
-            onShowHoverHighlight: _setHover,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: _enabled ? (_) => _pulse.press() : null,
-              onTapUp: _enabled ? (_) => _release() : null,
-              onTapCancel: _enabled ? _release : null,
-              onTap: _enabled ? _tap : null,
-              onLongPress: _enabled ? _longPress : null,
-              child: _TargetRing(
-                color: widget.ringOnTarget && _ring ? scheme.primary : null,
-                enabled: widget.ringOnTarget,
-                child: Padding(
-                  padding: widget.shape == KIconButtonShape.circle
-                      ? EdgeInsets.zero
-                      : widget.padding,
-                  child: _withBadge(
-                    scheme,
-                    KIconButtonFace(
-                      circle: widget.shape == KIconButtonShape.circle,
-                      fill: scheme.onSurface.withValues(
-                        alpha: 0.10 * _pulse.value,
-                      ),
-                      key: KIconButton.ringKey,
-                      icon: widget.selected == true
-                          ? widget.selectedIcon ?? widget.icon
-                          : widget.icon,
-                      size: widget.size,
-                      color: color,
-                      ring: _ring && !widget.ringOnTarget
-                          ? (widget.busy ? scheme.onSurface : scheme.primary)
-                          : null,
-                      busy: widget.busy,
-                      busyShape: busyShapeDiameter(widget.size, widget.padding),
-                      child: widget.child,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: widget.showTooltip
+          ? Tooltip(
+              message: widget.tooltip,
+              excludeFromSemantics: true,
+              child: button,
+            )
+          : button,
     );
   }
 

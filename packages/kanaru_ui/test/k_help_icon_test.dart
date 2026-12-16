@@ -467,4 +467,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_short), findsNothing);
   });
+
+  testWidgets(
+    'desktop: sustained hover does not show a Material Tooltip behind the popover',
+    (tester) async {
+      useWindow(tester, const Size(1400, 900));
+      await tester.pumpWidget(host(_icon(_short)));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(5, 5));
+      await mouse.moveTo(tester.getCenter(byIconButton('Giải thích')));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(_short), findsOneWidget);
+      expect(find.text('Giải thích'), findsNothing);
+      expect(find.byType(Tooltip), findsNothing);
+      final semantics = tester.getSemantics(byIconButton('Giải thích'));
+      expect(semantics.label, 'Giải thích');
+    },
+  );
 }

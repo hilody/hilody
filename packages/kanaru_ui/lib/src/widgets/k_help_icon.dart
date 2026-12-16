@@ -280,6 +280,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
           icon: KIcons.help,
           size: KIconSize.xs,
           tooltip: widget.tooltip,
+          showTooltip: false,
           padding: const EdgeInsets.all(_buttonPad),
           onPressed: _press,
         ),
