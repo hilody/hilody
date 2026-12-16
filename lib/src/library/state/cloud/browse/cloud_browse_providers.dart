@@ -247,8 +247,8 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   return BrowseTrackWriter(
     db,
     covers: covers,
-    clientFor: (uid) {
-      final storage = ref.read(cloudStorageProvider(uid)).value;
+    clientFor: (uid) async {
+      final storage = await ref.read(cloudStorageProvider(uid).future);
       return storage is SubsonicProvider ? storage.client : null;
     },
     readRules: () => ref.read(currentReadRulesProvider),

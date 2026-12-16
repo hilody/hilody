@@ -8,6 +8,7 @@ import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
 import 'package:kanaru/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
 import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
+import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/library/domain/scan/scan_versions.dart';
 import 'package:kanaru/src/storage/data/net/source_http_client.dart';
 import 'package:kanaru/src/storage/data/subsonic/subsonic_client.dart';
@@ -250,5 +251,34 @@ void main() {
     ]);
     expect(server.requests, hasLength(1));
     expect((await track(id)).coverKey, "new-key");
+  });
+
+  test('applies custom read rules when rebuilding refreshed tags', () async {
+    song['artist'] = 'Alpha | Beta';
+    song['artists'] = [
+      {'name': 'Alpha | Beta'},
+    ];
+    song['albumArtists'] = [
+      {'name': 'Duo/Band'},
+    ];
+    final customRefresh = SubsonicSongRefresh(
+      db,
+      clientFor: (uid) => uid == 'account' ? client : null,
+      reportAuthFailed: (_) async {},
+      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      readRules: () => LibraryReadRules(
+        separators: const [';', '|'],
+        keepWhole: const ['Duo/Band'],
+      ),
+    );
+    await customRefresh.refresh(id);
+    expect((await db.select(db.trackArtists).get()).map((r) => r.artistName), [
+      'Alpha',
+      'Beta',
+    ]);
+    expect(
+      (await db.select(db.trackAlbumArtists).get()).map((r) => r.artistName),
+      ['Duo/Band'],
+    );
   });
 }

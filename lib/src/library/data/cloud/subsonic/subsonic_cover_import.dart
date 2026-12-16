@@ -9,7 +9,7 @@ import '../../../domain/scan/scan_versions.dart';
 import '../../scan/native_cover_import.dart';
 
 /// Call after committing cover_src. Concurrent adds on one account share work.
-final class SubsonicCoverImport {
+class SubsonicCoverImport {
   SubsonicCoverImport(
     this.db,
     this.outDir, {

@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show FutureOr, unawaited;
 
 import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 
@@ -16,11 +16,13 @@ import '../../membership/membership_writes.dart';
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
 import '../subsonic/subsonic_cover_import.dart';
+import '../subsonic/subsonic_row_builder.dart';
 
 /// Most browsed songs one [BrowseTrackWriter.addToLibrary] call takes.
 const maxBrowseLibraryAdd = 1000;
 
 const _sqlChunk = 500;
+const _maxConcurrentCoverImports = 4;
 
 typedef _ExistingRow = ({int id, String status, String? scanError});
 
@@ -44,7 +46,7 @@ final class BrowseTrackWriter {
 
   final AppDatabase _db;
   final SubsonicCoverImport? covers;
-  final SubsonicClient? Function(String uid)? clientFor;
+  final FutureOr<SubsonicClient?> Function(String uid)? clientFor;
   final int Function() _now;
   final LibraryReadRules Function()? readRules;
 
@@ -60,36 +62,40 @@ final class BrowseTrackWriter {
     String accountUid,
     List<CloudSongItem> items,
   ) async {
-    if (items.isEmpty) return const [];
-    _validateItems(accountUid, items);
+    final snapshot = _snapshotItems(items);
+    if (snapshot.isEmpty) return const [];
+    _validateItems(accountUid, snapshot);
     final stamp = _now();
     final outcome = await _db.transaction(
-      () => _ensureInTx(accountUid, items, stamp),
+      () => _ensureInTx(accountUid, snapshot, stamp),
     );
     _notifyAfterCommit(outcome);
     return outcome.ids;
   }
 
   /// Ensures rows for [items] (1 to [maxBrowseLibraryAdd]) and marks the
-  /// distinct `remote` rows as in-library, all in one transaction.
+  /// distinct `remote` rows as in-library in one transaction.
   ///
-  /// After commit, imports distinct Subsonic cover art in the background
-  /// (errors ignored).
+  /// After the transaction completes, asynchronously resolves the Subsonic
+  /// client once and imports distinct cover references in the background with
+  /// resolver and per-cover errors isolated and ignored. Call outside an outer
+  /// transaction so background import starts only after a durable commit.
   Future<RemoteAdd> addToLibrary(
     String accountUid,
     List<CloudSongItem> items,
   ) async {
-    _checkCount(items, maxBrowseLibraryAdd);
-    _validateItems(accountUid, items);
+    final snapshot = _snapshotItems(items);
+    _checkCount(snapshot, maxBrowseLibraryAdd);
+    _validateItems(accountUid, snapshot);
     final stamp = _now();
     late _EnsureOutcome outcome;
     final added = await _db.transaction(() async {
-      outcome = await _ensureInTx(accountUid, items, stamp);
+      outcome = await _ensureInTx(accountUid, snapshot, stamp);
       return addRemoteWrite(_db, outcome.ids, stamp);
     });
     _notifyAfterCommit(outcome);
     if (outcome.sourceKind == SourceKind.subsonic) {
-      _importCovers(outcome.sourceId, accountUid, items);
+      _importCovers(outcome.sourceId, accountUid, snapshot);
     }
     return added;
   }
@@ -190,9 +196,7 @@ final class BrowseTrackWriter {
       source: source,
       isWebDav: isWebDav,
       items: newRemote,
-      statusPolicy: isWebDav
-          ? SnapshotStatusPolicy.promoteHidden(TrackStatus.remote)
-          : SnapshotStatusPolicy.remoteRef,
+      statusPolicy: SnapshotStatusPolicy.remoteRef,
       now: now,
       rules: rules,
       idByLocator: idByLocator,
@@ -352,8 +356,6 @@ final class BrowseTrackWriter {
     );
   }
 
-  /// Mirrors `buildSubsonicRow` in `subsonic_song_refresh.dart`, keeping server
-  /// paths out of the library and using the item's computed revision.
   BuiltTrack _buildSubsonicBrowseRow(
     CloudSongItem item,
     Source source,
@@ -361,35 +363,26 @@ final class BrowseTrackWriter {
     LibraryReadRules? rules,
   ) {
     final tags = item.serverTags;
-    return buildSnapshotRow(
+    return buildSubsonicTrackRow(
       sourceId: source.id,
       sourceUid: source.uid,
       locator: item.locator,
-      relPath: '',
-      mtimeMs: null,
       sizeBytes: item.sizeBytes,
       revision: item.revision,
       now: now,
       readRules: rules,
-      read: TagRead(
-        path: '',
-        fields: tags == null
-            ? const TagFields()
-            : TagFields(
-                title: tags.title,
-                artists: tags.artists,
-                album: tags.album,
-                albumArtists: tags.albumArtists,
-                genres: tags.genres,
-                composers: tags.composers,
-                year: tags.year,
-                trackNo: tags.trackNo,
-                discNo: tags.discNo,
-                durationMs: tags.durationMs,
-                bitrate: tags.bitrate,
-                codec: tags.codec,
-              ),
-      ),
+      title: tags?.title,
+      artists: tags?.artists ?? const [],
+      album: tags?.album,
+      albumArtists: tags?.albumArtists ?? const [],
+      genres: tags?.genres ?? const [],
+      composers: tags?.composers ?? const [],
+      year: tags?.year,
+      trackNo: tags?.trackNo,
+      discNo: tags?.discNo,
+      durationMs: tags?.durationMs,
+      bitrate: tags?.bitrate,
+      codec: tags?.codec,
     );
   }
 
@@ -430,22 +423,87 @@ final class BrowseTrackWriter {
     List<CloudSongItem> items,
   ) {
     final coverImport = covers;
-    final client = clientFor?.call(accountUid);
-    if (coverImport == null || client == null) return;
-    final refs = <String>{
-      for (final item in items)
-        if (item.serverTags?.coverRef case final ref?
-            when ref.trim().isNotEmpty)
-          ref,
-    };
-    for (final ref in refs) {
-      unawaited(
-        Future<void>.sync(
-          () => coverImport.load(sourceId, ref, client, CancelToken()),
-        ).catchError((Object _) {}),
-      );
+    final resolveClient = clientFor;
+    if (coverImport == null || resolveClient == null) return;
+    final refs = <String>[];
+    final seen = <String>{};
+    for (final item in items) {
+      final ref = item.serverTags?.coverRef;
+      if (ref != null && ref.trim().isNotEmpty && seen.add(ref)) {
+        refs.add(ref);
+      }
     }
+    if (refs.isEmpty) return;
+    unawaited(
+      _runCoverImport(coverImport, resolveClient, sourceId, accountUid, refs),
+    );
   }
+
+  Future<void> _runCoverImport(
+    SubsonicCoverImport coverImport,
+    FutureOr<SubsonicClient?> Function(String uid) resolveClient,
+    int sourceId,
+    String accountUid,
+    List<String> refs,
+  ) async {
+    final SubsonicClient? client;
+    try {
+      await Future<void>.value();
+      client = await resolveClient(accountUid);
+    } catch (_) {
+      return;
+    }
+    if (client == null) return;
+    final resolved = client;
+    var next = 0;
+    final workerCount = refs.length < _maxConcurrentCoverImports
+        ? refs.length
+        : _maxConcurrentCoverImports;
+    Future<void> worker() async {
+      while (next < refs.length) {
+        final ref = refs[next++];
+        try {
+          await coverImport.load(sourceId, ref, resolved, CancelToken());
+        } catch (_) {
+          // Keep individual cover failures isolated.
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
+  }
+}
+
+List<CloudSongItem> _snapshotItems(List<CloudSongItem> items) =>
+    List<CloudSongItem>.unmodifiable([
+      for (final item in items) _freezeItem(item),
+    ]);
+
+CloudSongItem _freezeItem(CloudSongItem item) {
+  final tags = item.serverTags;
+  if (tags == null) return item;
+  return CloudSongItem(
+    accountUid: item.accountUid,
+    locator: item.locator,
+    relPath: item.relPath,
+    revision: item.revision,
+    sizeBytes: item.sizeBytes,
+    serverTags: CloudSongTags(
+      title: tags.title,
+      coverRef: tags.coverRef,
+      album: tags.album,
+      artists: List<String>.unmodifiable(tags.artists),
+      albumArtists: List<String>.unmodifiable(tags.albumArtists),
+      genres: List<String>.unmodifiable(tags.genres),
+      composers: List<String>.unmodifiable(tags.composers),
+      trackNo: tags.trackNo,
+      discNo: tags.discNo,
+      year: tags.year,
+      durationMs: tags.durationMs,
+      bitrate: tags.bitrate,
+      codec: tags.codec,
+    ),
+  );
 }
 
 bool _inLiveFolder(String locator, List<({String from, String to})?> ranges) {

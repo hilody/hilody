@@ -97,19 +97,26 @@ runs browse calls for that single viewed account:
 lists into `tracks` rows in a single transaction that reads live
 `remote_library_folders` inside the transaction:
 
-- `ensureTrack(accountUid, items)`: returns `List<TrackId>` in input order.
+- `ensureTrack(accountUid, items)`: snapshots the input list and mutable tag
+  lists synchronously on entry and returns `List<TrackId>` in input order.
   Existing `present` or `remote` rows are kept untouched (only clearing a stale
   `scan_error = 'cloud_gone'`), never downgrading `present` to `remote` and
   never modifying user columns or existing tags. Existing `hidden` or `missing`
   rows are promoted to `present` (WebDAV inside a live library folder) or
   `remote` (Subsonic or WebDAV outside live folders). New Subsonic rows are
-  always inserted with `status = 'remote'` (`SnapshotStatusPolicy.remoteRef`),
-  server tags, and the fingerprint revision; new WebDAV rows are inserted as
-  `present` (in a live folder) or `remote` (outside) with `tags_version = 0`.
+  built through the shared `buildSubsonicTrackRow` helper (shared with
+  `SubsonicSongRefresh` using the same `LibraryReadRules`) and inserted with
+  `status = 'remote'` (`SnapshotStatusPolicy.remoteRef`), server tags, and the
+  fingerprint revision; new WebDAV rows are inserted as `present` (in a live
+  folder, `promoteHidden`) or `remote` (outside, `SnapshotStatusPolicy.remoteRef`)
+  with `tags_version = 0` and revision encoded via `encodeRemoteRevision`.
 - `addToLibrary(accountUid, items)`: accepts 1 to 1000 items
   (`maxBrowseLibraryAdd`), runs `ensureTrack` and `addRemoteWrite`
-  (`in_library = 1`) in one transaction, then kicks off background
-  `SubsonicCoverImport` for distinct Subsonic `coverRef` values (errors ignored).
+  (`in_library = 1`) in one transaction, then asynchronously resolves the
+  Subsonic client once per batch (skipped when there are no cover references or
+  no importer) and imports distinct Subsonic `coverRef` values in the background
+  with bounded concurrency and isolated resolver/import error handling. Call
+  outside an outer transaction so background import starts only after commit.
 
 ## Playing a browsed list
 

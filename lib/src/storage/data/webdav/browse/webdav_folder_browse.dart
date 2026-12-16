@@ -1,12 +1,10 @@
-import 'dart:convert';
-
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
 import '../../../domain/cloud/browse/browse_page.dart';
 import '../../../domain/cloud/browse/cloud_cards.dart';
 import '../../../domain/cloud/browse/folder_cloud_browse.dart';
 import '../../../domain/cloud/cloud_folder.dart';
-import '../../../domain/cloud/remote_entry.dart';
+import '../../../domain/cloud/remote_revision.dart';
 import '../../../domain/cloud/source_error.dart';
 import '../../../domain/net/source_priority.dart';
 import '../propfind_parser.dart';
@@ -27,14 +25,6 @@ int _compareName(String a, String b) {
   final lower = a.toLowerCase().compareTo(b.toLowerCase());
   return lower != 0 ? lower : a.compareTo(b);
 }
-
-/// Computes the same revision fingerprint as the library scanner's remoteRevision.
-String webDavEntryRevision(RemoteEntry entry) => jsonEncode([
-  entry.fileId,
-  entry.size,
-  entry.etag,
-  entry.modifiedAt?.millisecondsSinceEpoch,
-]);
 
 /// WebDAV implementation of [FolderCloudBrowse].
 final class WebDavFolderBrowse implements FolderCloudBrowse {
@@ -79,7 +69,7 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
             accountUid: accountUid,
             locator: item.key,
             relPath: item.key,
-            revision: webDavEntryRevision(item.entry),
+            revision: encodeRemoteRevision(item.entry),
             sizeBytes: item.entry.size,
           ),
         );
