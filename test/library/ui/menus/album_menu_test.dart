@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/browse/browse_items.dart';
 import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
+import 'package:kanaru/src/library/domain/membership/library_membership.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:kanaru/src/library/ui/menus/album_menu.dart';
@@ -18,6 +19,7 @@ MenuSpec _menu({
   bool canReveal = true,
   List<ArtistRef> owners = const [],
   bool isVa = false,
+  SongKinds? kinds,
 }) {
   final base = albumSummary('Blue', 'Miles', tracks: 3);
   final album = isVa
@@ -40,6 +42,7 @@ MenuSpec _menu({
       owners: owners,
       ids: trackIds(tracks),
       folders: [for (final n in folders) folderRef('Dir$n', songs: n)],
+      kinds: kinds ?? (local: tracks, remote: 0),
     ),
     origin,
     env(canReveal: canReveal),
@@ -112,16 +115,18 @@ void main() {
     expect(rowOf(_menu(tracks: 0), MenuItemId.favorite).enabled, isFalse);
   });
 
-  test('dimmed set', () {
-    final spec = _menu();
-    for (final id in [
-      MenuItemId.edit,
-      MenuItemId.ai,
-      MenuItemId.hide,
-      MenuItemId.delete,
-    ]) {
-      expect(rowOf(spec, id).soon, isTrue, reason: '$id');
+  test('dimmed set and hide row for local vs remote scopes', () {
+    final local = _menu();
+    for (final id in [MenuItemId.edit, MenuItemId.ai, MenuItemId.delete]) {
+      expect(rowOf(local, id).soon, isTrue, reason: '$id');
     }
+    expect(rowOf(local, MenuItemId.hide).soon, isFalse);
+    expect(rowOf(local, MenuItemId.hide).active, isTrue);
+    expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
+
+    final mixed = _menu(kinds: (local: 2, remote: 1));
+    expect(rowOf(mixed, MenuItemId.hide).soon, isTrue);
+    expect(rowOf(mixed, MenuItemId.hide).active, isFalse);
   });
 
   test('own page: no "Go to album", no play, no shuffle', () {

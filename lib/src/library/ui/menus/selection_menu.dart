@@ -4,7 +4,9 @@ import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
+import '../../domain/membership/library_membership.dart';
 import '../browse/library_labels.dart';
+import '../membership/exclude_flow.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 
@@ -14,6 +16,7 @@ class SelectionMenuData {
     required this.ids,
     required this.durationMs,
     required this.allFavorite,
+    this.kinds,
   });
 
   final List<TrackId> ids;
@@ -21,6 +24,9 @@ class SelectionMenuData {
 
   /// Every selected track is a favourite: the row removes them.
   final bool allFavorite;
+
+  /// Local vs remote track counts in the selection; null when not loaded.
+  final SongKinds? kinds;
 }
 
 /// Menu of the selected songs. Play all, edit and add-to-playlist are on the
@@ -28,7 +34,14 @@ class SelectionMenuData {
 MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   final l10n = env.l10n;
   final count = data.ids.length;
-  final advanced = [removeRows(env, count)];
+  final hide =
+      data.ids.isNotEmpty &&
+          data.kinds != null &&
+          data.kinds!.remote == 0 &&
+          data.kinds!.local > 0
+      ? MenuAction.run((ctx) => excludeAndSay(ctx, data.ids))
+      : null;
+  final advanced = [removeRows(env, count, hide: hide)];
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,

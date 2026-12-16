@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/membership/library_membership.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/library/domain/browse/browse_items.dart';
 import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
@@ -16,6 +17,7 @@ MenuSpec _menu({
   MenuOrigin origin = const MenuOrigin.list(),
   int own = 2,
   int appears = 1,
+  SongKinds? kinds,
 }) => buildArtistMenu(
   ArtistMenuData(
     artist: const ArtistSummary(
@@ -35,6 +37,7 @@ MenuSpec _menu({
     ),
     ids: trackIds(10),
     folders: [folderRef('A'), folderRef('B')],
+    kinds: kinds ?? (local: 10, remote: 0),
   ),
   origin,
   env(),
@@ -115,4 +118,18 @@ void main() {
   test('several folders open a page', () {
     expect(_menu().pages['folders']!.groups.single, hasLength(2));
   });
+
+  test(
+    'hide row is live for local-only artist and soon when remote present',
+    () {
+      final local = _menu();
+      expect(rowOf(local, MenuItemId.hide).soon, isFalse);
+      expect(rowOf(local, MenuItemId.hide).active, isTrue);
+      expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
+
+      final mixed = _menu(kinds: (local: 8, remote: 2));
+      expect(rowOf(mixed, MenuItemId.hide).soon, isTrue);
+      expect(rowOf(mixed, MenuItemId.hide).active, isFalse);
+    },
+  );
 }

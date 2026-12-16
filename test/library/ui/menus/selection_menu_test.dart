@@ -1,18 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/membership/library_membership.dart';
 import 'package:kanaru/src/library/ui/menus/menu_model.dart';
 import 'package:kanaru/src/library/ui/menus/selection_menu.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 
 import 'menu_fixtures.dart';
 
-MenuSpec _menu({bool allFavorite = false, int count = 4}) => buildSelectionMenu(
-  SelectionMenuData(
-    ids: trackIds(count),
-    durationMs: 720000,
-    allFavorite: allFavorite,
-  ),
-  env(),
-);
+MenuSpec _menu({bool allFavorite = false, int count = 4, SongKinds? kinds}) =>
+    buildSelectionMenu(
+      SelectionMenuData(
+        ids: trackIds(count),
+        durationMs: 720000,
+        allFavorite: allFavorite,
+        kinds: kinds ?? (local: count, remote: 0),
+      ),
+      env(),
+    );
 
 void main() {
   test('header, rows and queue ids', () {
@@ -64,4 +67,18 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'hide row is live for local-only selection and soon when remote present',
+    () {
+      final local = _menu();
+      expect(rowOf(local, MenuItemId.hide).soon, isFalse);
+      expect(rowOf(local, MenuItemId.hide).active, isTrue);
+      expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
+
+      final mixed = _menu(kinds: (local: 3, remote: 1));
+      expect(rowOf(mixed, MenuItemId.hide).soon, isTrue);
+      expect(rowOf(mixed, MenuItemId.hide).active, isFalse);
+    },
+  );
 }

@@ -6,6 +6,7 @@ import '../../../media/domain/track_info.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../library_locations.dart';
+import '../membership/exclude_flow.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -117,7 +118,15 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     folderRow = folderLinks(env, [folder], intro: '', pageTitle: '')!.item;
   }
 
-  final advanced = <List<MenuItemSpec>>[removeRows(env, 1)];
+  final advanced = <List<MenuItemSpec>>[
+    removeRows(
+      env,
+      1,
+      hide: MenuAction.run(
+        (ctx) => excludeAndSay(ctx, [id], singleTitle: info.title),
+      ),
+    ),
+  ];
 
   return MenuSpec(
     header: songMenuHeader(

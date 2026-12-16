@@ -1018,5 +1018,23 @@
         "type": "String"
       }
     }
-  }
+  },
+  "libraryHideOne": "Đã loại “{title}” khỏi thư viện",
+  "@libraryHideOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryHideMany": "Đã loại {count} bài khỏi thư viện",
+  "@libraryHideMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryHideFailed": "Không loại được bài"
 }

@@ -159,17 +159,27 @@ MenuItemSpec favoriteAllRow(
   action: MenuAction.run((ctx) => addAllToFavoritesAndSay(ctx, add)),
 );
 
-/// The two "Advanced" rows that are not built yet: remove from the library,
-/// delete the files ([count] of them; the Trash on desktop).
-List<MenuItemSpec> removeRows(MenuEnv env, int count) {
+/// The two "Advanced" rows: hide from the library (live when [hide] is passed,
+/// coming soon otherwise), and delete the files ([count] of them; the Trash on
+/// desktop, still coming soon).
+List<MenuItemSpec> removeRows(MenuEnv env, int count, {MenuAction? hide}) {
   final l10n = env.l10n;
   return [
-    soonRow(
-      MenuItemId.hide,
-      KIcons.hideFromLibrary,
-      l10n.libraryMenuHide,
-      subtitle: l10n.libraryMenuHideNote,
-    ),
+    if (hide != null)
+      MenuItemSpec(
+        MenuItemId.hide,
+        icon: KIcons.hideFromLibrary,
+        title: l10n.libraryMenuHide,
+        subtitle: l10n.libraryMenuHideNote,
+        action: hide,
+      )
+    else
+      soonRow(
+        MenuItemId.hide,
+        KIcons.hideFromLibrary,
+        l10n.libraryMenuHide,
+        subtitle: l10n.libraryMenuHideNote,
+      ),
     soonRow(
       MenuItemId.delete,
       KIcons.delete,

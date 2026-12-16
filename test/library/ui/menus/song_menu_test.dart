@@ -242,17 +242,15 @@ void main() {
 
   test('rows that are not built are dimmed with the coming-soon label', () {
     final spec = _menu();
-    for (final id in [
-      MenuItemId.edit,
-      MenuItemId.ai,
-      MenuItemId.hide,
-      MenuItemId.delete,
-    ]) {
+    for (final id in [MenuItemId.edit, MenuItemId.ai, MenuItemId.delete]) {
       expect(rowOf(spec, id).soon, isTrue, reason: '$id');
       expect(rowOf(spec, id).active, isFalse);
     }
     expect(rowOf(spec, MenuItemId.ai).pro, isFalse);
     expect(rowOf(spec, MenuItemId.delete).danger, isTrue);
+    expect(rowOf(spec, MenuItemId.hide).soon, isFalse);
+    expect(rowOf(spec, MenuItemId.hide).active, isTrue);
+    expect(rowOf(spec, MenuItemId.hide).action, isA<RunAction>());
     expect(rowOf(spec, MenuItemId.playlist).soon, isFalse);
     expect(rowOf(spec, MenuItemId.playlist).active, isTrue);
     expect(rowOf(spec, MenuItemId.favorite).active, isTrue);

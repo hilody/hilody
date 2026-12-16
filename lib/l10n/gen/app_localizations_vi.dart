@@ -2483,6 +2483,23 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String libraryHideOne(String title) {
+    return 'Đã loại “$title” khỏi thư viện';
+  }
+
+  @override
+  String libraryHideMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Đã loại $countString bài khỏi thư viện';
+  }
+
+  @override
+  String get libraryHideFailed => 'Không loại được bài';
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -4996,6 +5013,48 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsAlbumGroupingRegrouping =>
       'Đang cập nhật lại nhóm album ở nền (không đọc lại tag)';
+
+  @override
+  String get settingsLibraryRemovedNone => 'Không có';
+
+  @override
+  String get settingsLibraryRemovedIntro =>
+      'Các bài này không hiện trong thư viện, kể cả sau khi quét lại. Tệp vẫn còn trong máy.';
+
+  @override
+  String get settingsLibraryRemovedEmpty =>
+      'Không có bài nào bị loại. Loại bài bằng menu ⋮ › Loại khỏi thư viện.';
+
+  @override
+  String get settingsLibraryRemovedRestore => 'Đưa lại';
+
+  @override
+  String settingsLibraryRemovedRestoreLabel(String title) {
+    return 'Đưa lại “$title”';
+  }
+
+  @override
+  String get settingsLibraryRemovedRestoreAll => 'Đưa lại tất cả';
+
+  @override
+  String settingsLibraryRemovedRestoreAllNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString bài về lại thư viện';
+  }
+
+  @override
+  String settingsLibraryRemovedRestored(String title) {
+    return '“$title” đã về lại thư viện';
+  }
+
+  @override
+  String get settingsLibraryRemovedRestoredAll => 'Đã đưa lại mọi bài';
+
+  @override
+  String get settingsLibraryRemovedRestoreFailed => 'Không đưa lại được bài';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';

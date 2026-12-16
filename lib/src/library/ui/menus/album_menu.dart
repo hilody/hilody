@@ -7,10 +7,12 @@ import '../../../media/domain/track_id.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/menu_targets.dart';
+import '../../domain/membership/library_membership.dart';
 import '../browse/library_labels.dart';
 import '../../state/custom_cover_providers.dart' show CustomCoverKind;
 import '../covers/pick_custom_cover.dart';
 import '../library_locations.dart';
+import '../membership/exclude_flow.dart';
 import 'favorite_all.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
@@ -25,6 +27,7 @@ class AlbumMenuData {
     this.owners = const [],
     required this.ids,
     required this.folders,
+    this.kinds,
   });
 
   final AlbumSummary album;
@@ -37,6 +40,9 @@ class AlbumMenuData {
   /// The album's tracks in track order.
   final List<TrackId> ids;
   final List<FolderRef> folders;
+
+  /// Local vs remote track counts in this album; null when not loaded.
+  final SongKinds? kinds;
 }
 
 /// Menu of an album. On the album's own page ([OwnOrigin]) there is no
@@ -91,7 +97,14 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     ref: album.key,
     label: album.title,
   );
-  final advanced = [removeRows(env, data.ids.length)];
+  final hide =
+      data.ids.isNotEmpty &&
+          data.kinds != null &&
+          data.kinds!.remote == 0 &&
+          data.kinds!.local > 0
+      ? MenuAction.run((ctx) => excludeAndSay(ctx, data.ids))
+      : null;
+  final advanced = [removeRows(env, data.ids.length, hide: hide)];
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.album,

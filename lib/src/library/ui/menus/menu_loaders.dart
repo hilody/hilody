@@ -22,6 +22,7 @@ import '../../domain/browse/folder_tree.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/favorites_providers.dart';
+import '../../state/membership/membership_providers.dart';
 import '../../state/music_folders_providers.dart';
 import '../browse/group_play.dart';
 import '../browse/library_labels.dart';
@@ -176,6 +177,7 @@ Future<MenuSpec> albumMenuSpec(
         '',
       ),
       folders: await foldersOf(db, scope),
+      kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
     env,
@@ -231,6 +233,7 @@ Future<MenuSpec> artistMenuSpec(
         '',
       ),
       folders: await foldersOf(db, scope),
+      kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
     env,
@@ -400,11 +403,20 @@ Future<MenuSpec> selectionMenuSpec(
       if (!gone.contains(id)) id,
   ];
   final favorites = await _first(container, favoriteTrackIdsProvider);
+  final kinds = ids.isEmpty
+      ? (local: 0, remote: 0)
+      : await container
+            .read(libraryMembershipProvider)
+            .impactOf(ids)
+            .then(
+              (i) => (local: i.localIds.length, remote: i.remoteIds.length),
+            );
   return buildSelectionMenu(
     SelectionMenuData(
       ids: ids,
       durationMs: measured.durationMs,
       allFavorite: ids.isNotEmpty && ids.every(favorites.contains),
+      kinds: kinds,
     ),
     env,
   );

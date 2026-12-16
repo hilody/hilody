@@ -911,5 +911,37 @@
   "settingsAlbumGroupingRegroup": "Regroup albums",
   "settingsAlbumGroupingRegroupDesc": "Rebuild album groups from stored data without re-reading tags",
   "settingsAlbumGroupingUpdated": "Album grouping updated · library updating in the background",
-  "settingsAlbumGroupingRegrouping": "Updating album grouping in the background (without re-reading tags)"
+  "settingsAlbumGroupingRegrouping": "Updating album grouping in the background (without re-reading tags)",
+  "settingsLibraryRemovedNone": "None",
+  "settingsLibraryRemovedIntro": "These songs do not appear in the library, even after a rescan. The files stay on your device.",
+  "settingsLibraryRemovedEmpty": "No removed songs. Remove a song from the ⋮ menu › Remove from library.",
+  "settingsLibraryRemovedRestore": "Restore",
+  "settingsLibraryRemovedRestoreLabel": "Restore “{title}”",
+  "@settingsLibraryRemovedRestoreLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestoreAll": "Restore all",
+  "settingsLibraryRemovedRestoreAllNote": "{count, plural, =1{1 song back to the library} other{{count} songs back to the library}}",
+  "@settingsLibraryRemovedRestoreAllNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestored": "“{title}” is back in the library",
+  "@settingsLibraryRemovedRestored": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestoredAll": "Restored all songs",
+  "settingsLibraryRemovedRestoreFailed": "Could not restore"
 }

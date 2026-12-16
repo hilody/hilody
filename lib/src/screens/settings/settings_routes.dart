@@ -17,6 +17,7 @@ import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
 import 'ui/library/genre_split_page.dart';
 import 'ui/library/library_settings_page.dart';
+import 'ui/library/removed_songs_page.dart';
 import 'ui/lyrics/lyrics_settings_page.dart';
 import '../../playback/ui/playback_settings_link.dart';
 import 'ui/playback/playback_settings_page.dart';
@@ -34,6 +35,7 @@ abstract final class SettingsPaths {
   static const artistSplit = '/settings/library/artist-split';
   static const genreSplit = '/settings/library/genre-split';
   static const albumGrouping = '/settings/library/album-grouping';
+  static const removed = '/settings/library/removed';
   static const playback = playbackSettingsLocation;
   static const lyrics = lyricsSettingsLocation;
   static const ai = aiSettingsLocation;
@@ -78,6 +80,10 @@ GoRoute buildSettingsRoute() => GoRoute(
         GoRoute(
           path: 'album-grouping',
           pageBuilder: (_, s) => _page(s, const AlbumGroupingPage()),
+        ),
+        GoRoute(
+          path: 'removed',
+          pageBuilder: (_, s) => _page(s, const RemovedSongsPage()),
         ),
       ],
     ),

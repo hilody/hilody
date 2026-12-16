@@ -2678,6 +2678,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String libraryHideOne(String title) {
+    return 'Removed “$title” from the library';
+  }
+
+  @override
+  String libraryHideMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed $countString songs from the library',
+      one: 'Removed 1 song from the library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryHideFailed => 'Could not remove from the library';
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -5444,6 +5467,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAlbumGroupingRegrouping =>
       'Updating album grouping in the background (without re-reading tags)';
+
+  @override
+  String get settingsLibraryRemovedNone => 'None';
+
+  @override
+  String get settingsLibraryRemovedIntro =>
+      'These songs do not appear in the library, even after a rescan. The files stay on your device.';
+
+  @override
+  String get settingsLibraryRemovedEmpty =>
+      'No removed songs. Remove a song from the ⋮ menu › Remove from library.';
+
+  @override
+  String get settingsLibraryRemovedRestore => 'Restore';
+
+  @override
+  String settingsLibraryRemovedRestoreLabel(String title) {
+    return 'Restore “$title”';
+  }
+
+  @override
+  String get settingsLibraryRemovedRestoreAll => 'Restore all';
+
+  @override
+  String settingsLibraryRemovedRestoreAllNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString songs back to the library',
+      one: '1 song back to the library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsLibraryRemovedRestored(String title) {
+    return '“$title” is back in the library';
+  }
+
+  @override
+  String get settingsLibraryRemovedRestoredAll => 'Restored all songs';
+
+  @override
+  String get settingsLibraryRemovedRestoreFailed => 'Could not restore';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';

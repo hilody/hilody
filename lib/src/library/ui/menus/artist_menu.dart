@@ -7,10 +7,12 @@ import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/menu_targets.dart';
+import '../../domain/membership/library_membership.dart';
 import '../browse/library_labels.dart';
 import '../../state/custom_cover_providers.dart' show CustomCoverKind;
 import '../covers/pick_custom_cover.dart';
 import '../library_locations.dart';
+import '../membership/exclude_flow.dart';
 import 'favorite_all.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
@@ -25,6 +27,7 @@ class ArtistMenuData {
     required this.albums,
     required this.ids,
     required this.folders,
+    this.kinds,
   });
 
   final ArtistSummary artist;
@@ -36,6 +39,9 @@ class ArtistMenuData {
   /// The tracks Play and the queue buttons take.
   final List<TrackId> ids;
   final List<FolderRef> folders;
+
+  /// Local vs remote track counts for this artist; null when not loaded.
+  final SongKinds? kinds;
 }
 
 /// Menu of an artist. The albums row lists the artist's own albums first,
@@ -101,6 +107,13 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     ref: artist.key,
     label: artist.name,
   );
+  final hide =
+      data.ids.isNotEmpty &&
+          data.kinds != null &&
+          data.kinds!.remote == 0 &&
+          data.kinds!.local > 0
+      ? MenuAction.run((ctx) => excludeAndSay(ctx, data.ids))
+      : null;
   final advanced = [
     [
       soonRow(
@@ -110,7 +123,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         subtitle: l10n.libraryMenuSplitArtistsNote,
       ),
     ],
-    removeRows(env, data.ids.length),
+    removeRows(env, data.ids.length, hide: hide),
   ];
   return MenuSpec(
     header: MenuHeader(

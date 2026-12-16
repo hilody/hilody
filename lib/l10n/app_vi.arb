@@ -1819,6 +1819,24 @@
       }
     }
   },
+  "libraryHideOne": "Đã loại “{title}” khỏi thư viện",
+  "@libraryHideOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryHideMany": "Đã loại {count} bài khỏi thư viện",
+  "@libraryHideMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryHideFailed": "Không loại được bài",
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",
@@ -3584,6 +3602,38 @@
   "settingsAlbumGroupingRegroupDesc": "Gom lại album từ dữ liệu đã có, không đọc lại tag",
   "settingsAlbumGroupingUpdated": "Đã đổi cách nhóm album · thư viện cập nhật ở nền",
   "settingsAlbumGroupingRegrouping": "Đang cập nhật lại nhóm album ở nền (không đọc lại tag)",
+  "settingsLibraryRemovedNone": "Không có",
+  "settingsLibraryRemovedIntro": "Các bài này không hiện trong thư viện, kể cả sau khi quét lại. Tệp vẫn còn trong máy.",
+  "settingsLibraryRemovedEmpty": "Không có bài nào bị loại. Loại bài bằng menu ⋮ › Loại khỏi thư viện.",
+  "settingsLibraryRemovedRestore": "Đưa lại",
+  "settingsLibraryRemovedRestoreLabel": "Đưa lại “{title}”",
+  "@settingsLibraryRemovedRestoreLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestoreAll": "Đưa lại tất cả",
+  "settingsLibraryRemovedRestoreAllNote": "{count} bài về lại thư viện",
+  "@settingsLibraryRemovedRestoreAllNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestored": "“{title}” đã về lại thư viện",
+  "@settingsLibraryRemovedRestored": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryRemovedRestoredAll": "Đã đưa lại mọi bài",
+  "settingsLibraryRemovedRestoreFailed": "Không đưa lại được bài",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",

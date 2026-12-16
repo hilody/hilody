@@ -183,6 +183,36 @@ void main() {
       },
     );
 
+    test(
+      'an excluded local song stays in memories and leaves recent',
+      () async {
+        final kept = await addLibraryTrack(db, src, 'kept');
+        final excluded = await addLibraryTrack(db, src, 'excluded');
+        final dupHidden = await addLibraryTrack(db, src, 'dup');
+        final hidden = await addLibraryTrack(
+          db,
+          src,
+          'hidden',
+          status: TrackStatus.hidden,
+        );
+        await addPlay(db, hidden, playedAt: start + 4);
+        await addPlay(db, kept, playedAt: start + 1);
+        await addPlay(db, excluded, playedAt: start + 2);
+        await addPlay(db, dupHidden, playedAt: start + 3);
+        await db.customStatement(
+          'UPDATE tracks SET excluded_at = 1 WHERE id = ?',
+          [excluded],
+        );
+        // A hidden duplicate copy stays out of memories, excluded or not.
+        await db.customStatement(
+          'UPDATE tracks SET dup_hidden = 1, excluded_at = 1 WHERE id = ?',
+          [dupHidden],
+        );
+        expect(_v(await repo.memoryTrackIds(start, end, 20)), [excluded, kept]);
+        expect(_v(await repo.recentTrackIds(20)), [kept]);
+      },
+    );
+
     test('a gone song never shortens the list below the limit', () async {
       for (var i = 0; i < 25; i++) {
         final id = await addLibraryTrack(db, src, 'v$i');

@@ -8,6 +8,8 @@
 //   `status = 'present'`, the artist keys add `notOnlineLibraryWhere` (it
 //   keeps the covering `tracks_visible` read).
 // * played: the library predicate or a `remote` row. Nghe gần đây and Kí ức.
+//   Kí ức also keeps a local song the user excluded (Loại): a memory of
+//   what was played, not a library view (duplicate-hidden copies still go).
 //
 // No query knows the state of a plugin: a locked or removed plugin's song
 // stays on the played shelves and the card shows it. Numbered parameters
@@ -33,6 +35,7 @@ final _library = libraryWhere('t');
 final _localLibrary = localFileWhere('t');
 final _localLibraryCovered = '$_library AND ${notOnlineLibraryWhere('t')}';
 final _played = playedWhere('t');
+final _remembered = "($_played OR (t.status = 'present' AND t.dup_hidden = 0))";
 
 /// Newest played songs, `?1` = limit. `CROSS JOIN` keeps `play_stats` the
 /// outer loop (its partial index orders it), the track is a rowid probe.
@@ -42,14 +45,15 @@ final homeRecentSql =
     'WHERE s.last_played_at IS NOT NULL AND $_played '
     'ORDER BY s.last_played_at DESC, s.track_id DESC LIMIT ?1';
 
-/// Songs played in `[?1, ?2)`, most plays first, at most `?3`. The played
-/// predicate is inside the limited read, so a gone song never shortens it.
+/// Songs played in `[?1, ?2)`, most plays first, at most `?3`: played songs
+/// plus excluded local files. The predicate is inside the limited read, so a
+/// gone song never shortens it.
 final homeMemoriesSql =
     'SELECT p.track_id AS id, count(*) AS n, max(p.played_at) AS last '
     'FROM play_log p INDEXED BY play_log_played_at '
     'CROSS JOIN tracks t ON t.id = p.track_id '
     'WHERE p.deleted_at IS NULL AND p.skipped = 0 '
-    'AND p.played_at >= ?1 AND p.played_at < ?2 AND $_played '
+    'AND p.played_at >= ?1 AND p.played_at < ?2 AND $_remembered '
     'GROUP BY p.track_id ORDER BY n DESC, last DESC, p.track_id LIMIT ?3';
 
 /// Library songs added in `[?1, ?2)` (a null bound is open), newest first,
