@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:kanaru_ui/src/widgets/k_help_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/finders.dart';
@@ -12,6 +13,11 @@ final _long = List.filled(30, 'Một câu giải thích khá dài.').join(' ');
 
 Widget _icon(String message, {String? title}) => Center(
   child: KHelpIcon(message: message, tooltip: 'Giải thích', title: title),
+);
+
+Widget _nestedOverlay(Widget child) => Navigator(
+  onGenerateRoute: (_) =>
+      PageRouteBuilder<void>(pageBuilder: (_, _, _) => Material(child: child)),
 );
 
 void main() {
@@ -308,4 +314,175 @@ void main() {
     expect(find.text(_short), findsNothing);
     expect(FocusManager.instance.primaryFocus, icon);
   });
+
+  testWidgets('mobile nested Overlay under SafeArea anchors 4 dp below glyph', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(padding: const EdgeInsets.only(top: 59)),
+            child: SafeArea(
+              bottom: false,
+              child: _nestedOverlay(
+                const Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 80, top: 40),
+                    child: KHelpIcon(message: _short, tooltip: 'Giải thích'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(byIconButton('Giải thích'));
+    await tester.pumpAndSettle();
+    final glyph = tester.getRect(find.byIcon(KIcons.help));
+    final icon = tester.getRect(find.byType(KHelpIcon));
+    final card = tester.getRect(find.byType(KHelpPopoverCard));
+    expect(card.top - glyph.bottom, closeTo(KSpace.x1, 0.5));
+    expect(card.left, closeTo(icon.left, 0.5));
+    expect(card.right, lessThanOrEqualTo(400 - KSpace.x4 + 0.5));
+    expect(card.bottom, lessThanOrEqualTo(800 - KSpace.x4 + 0.5));
+  });
+
+  testWidgets(
+    'desktop nested Overlay offset by top bar and sidebar anchors accurately',
+    (tester) async {
+      useWindow(tester, const Size(1400, 900));
+      await tester.pumpWidget(
+        host(
+          Padding(
+            padding: const EdgeInsets.only(left: 240, top: 40),
+            child: _nestedOverlay(
+              const Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(left: 120, top: 60),
+                  child: KHelpIcon(message: _short, tooltip: 'Giải thích'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(byIconButton('Giải thích'));
+      await tester.pumpAndSettle();
+      final glyph = tester.getRect(find.byIcon(KIcons.help));
+      final icon = tester.getRect(find.byType(KHelpIcon));
+      final card = tester.getRect(find.byType(KHelpPopoverCard));
+      expect(card.top - glyph.bottom, closeTo(KSpace.x1, 0.5));
+      expect(card.left, closeTo(icon.left, 0.5));
+    },
+  );
+
+  testWidgets('near bottom with bottomInset flips popover above the glyph', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(padding: const EdgeInsets.only(bottom: 48)),
+            child: _nestedOverlay(
+              const Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(left: 40, bottom: 72),
+                  child: KHelpIcon(message: _short, tooltip: 'Giải thích'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(byIconButton('Giải thích'));
+    await tester.pumpAndSettle();
+    final glyph = tester.getRect(find.byIcon(KIcons.help));
+    final card = tester.getRect(find.byType(KHelpPopoverCard));
+    expect(card.bottom, lessThan(glyph.top));
+    expect(glyph.top - card.bottom, closeTo(KSpace.x1, 0.5));
+  });
+
+  testWidgets('short popover caps width at popoverWidth with distinct surface', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    const message =
+        'Chọn các mục xuất hiện trong Thư viện. Bạn có thể ẩn bớt các tab ít dùng để giao diện gọn gàng hơn.';
+    expect(message.length, lessThanOrEqualTo(KHelpIcon.longMessageLength));
+    await tester.pumpWidget(host(_icon(message)));
+    await tester.tap(byIconButton('Giải thích'));
+    await tester.pumpAndSettle();
+    final cardFinder = find.byType(KHelpPopoverCard);
+    expect(
+      tester.getSize(cardFinder).width,
+      lessThanOrEqualTo(KHelpIcon.popoverWidth),
+    );
+    final scheme = Theme.of(tester.element(cardFinder)).colorScheme;
+    final material = tester.widget<Material>(
+      find.descendant(of: cardFinder, matching: find.byType(Material)),
+    );
+    expect(material.color, scheme.surfaceContainerHighest);
+    expect(material.elevation, 0);
+    final shape = material.shape as OutlinedBorder;
+    expect(shape.side, isNot(BorderSide.none));
+    expect(shape.side.color, scheme.outlineVariant.withValues(alpha: 0.6));
+    final box = tester.widget<DecoratedBox>(
+      find.descendant(of: cardFinder, matching: find.byType(DecoratedBox)),
+    );
+    final decoration = box.decoration as BoxDecoration;
+    expect(decoration.boxShadow, isNotEmpty);
+  });
+
+  testWidgets('turning TickerMode off closes the popover and keeps it closed', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(TickerMode(enabled: true, child: _icon(_short))),
+    );
+    await tester.tap(byIconButton('Giải thích'));
+    await tester.pumpAndSettle();
+    expect(find.text(_short), findsOneWidget);
+
+    await tester.pumpWidget(
+      host(TickerMode(enabled: false, child: _icon(_short))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_short), findsNothing);
+
+    await tester.pumpWidget(
+      host(TickerMode(enabled: true, child: _icon(_short))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_short), findsNothing);
+  });
+
+  testWidgets(
+    'desktop: sustained hover does not show a Material Tooltip behind the popover',
+    (tester) async {
+      useWindow(tester, const Size(1400, 900));
+      await tester.pumpWidget(host(_icon(_short)));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(5, 5));
+      await mouse.moveTo(tester.getCenter(byIconButton('Giải thích')));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(_short), findsOneWidget);
+      expect(find.text('Giải thích'), findsNothing);
+      expect(find.byType(Tooltip), findsNothing);
+      final semantics = tester.getSemantics(byIconButton('Giải thích'));
+      expect(semantics.label, 'Giải thích');
+    },
+  );
 }

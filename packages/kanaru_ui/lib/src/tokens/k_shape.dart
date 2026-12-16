@@ -22,8 +22,11 @@ abstract final class KRadius {
 abstract final class KShape {
   /// Rounded rectangle; [continuous] gives the squircle corner of large
   /// surfaces such as dialogs.
-  static ShapeBorder of(BorderRadius radius, {bool continuous = false}) =>
-      continuous
-      ? RoundedSuperellipseBorder(borderRadius: radius)
-      : RoundedRectangleBorder(borderRadius: radius);
+  static ShapeBorder of(
+    BorderRadius radius, {
+    bool continuous = false,
+    BorderSide side = BorderSide.none,
+  }) => continuous
+      ? RoundedSuperellipseBorder(borderRadius: radius, side: side)
+      : RoundedRectangleBorder(borderRadius: radius, side: side);
 }

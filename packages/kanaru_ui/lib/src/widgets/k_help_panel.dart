@@ -68,6 +68,11 @@ class KHelpPopoverCard extends StatelessWidget {
     this.title,
   });
 
+  static const double _shadowAlpha = 0.20;
+  static const Offset _shadowOffset = Offset(0, 3);
+  static const double _shadowBlur = 10;
+  static const double _borderAlpha = 0.6;
+
   final String message;
   final String? title;
   final double maxWidth;
@@ -77,6 +82,9 @@ class KHelpPopoverCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final animate = !MediaQuery.disableAnimationsOf(context);
+    final padding = title == null
+        ? const EdgeInsets.symmetric(horizontal: KSpace.x4, vertical: KSpace.x3)
+        : const EdgeInsets.all(KSpace.x4);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: animate ? 0 : 1, end: 1),
       duration: animate ? KMotion.fast : Duration.zero,
@@ -85,29 +93,51 @@ class KHelpPopoverCard extends StatelessWidget {
       child: Semantics(
         container: true,
         liveRegion: true,
-        child: Material(
-          elevation: 3,
-          color: scheme.surfaceContainerHigh,
-          shape: KShape.of(KRadius.md, continuous: true),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: Padding(
-              padding: const EdgeInsets.all(KSpace.x4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (title != null) ...[
-                    Text(
-                      title!,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: KRadius.sm,
+            boxShadow: [
+              BoxShadow(
+                color: scheme.shadow.withValues(alpha: _shadowAlpha),
+                offset: _shadowOffset,
+                blurRadius: _shadowBlur,
+              ),
+            ],
+          ),
+          child: Material(
+            elevation: 0,
+            color: scheme.surfaceContainerHighest,
+            shape: KShape.of(
+              KRadius.sm,
+              continuous: true,
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: _borderAlpha),
+              ),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Padding(
+                padding: padding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (title != null) ...[
+                      Text(
+                        title!,
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const KGap(KSpace.x2),
+                    ],
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Text(message, style: textTheme.bodyMedium),
                       ),
                     ),
-                    const KGap(KSpace.x2),
                   ],
-                  Text(message, style: textTheme.bodyMedium),
-                ],
+                ),
               ),
             ),
           ),
