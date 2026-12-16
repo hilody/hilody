@@ -140,6 +140,7 @@ class SegmentFetcher {
     switch (got) {
       case WholeOk(:final bytes):
         var plain = bytes;
+        Uint8List? keyBytes;
         if (key != null) {
           final keyRead = await _keys.get(
             key.uri,
@@ -150,7 +151,6 @@ class SegmentFetcher {
             takeRequest: takeRequest,
           );
           if (cancel.isCancelled) return const SegmentCut.cancelled();
-          final Uint8List keyBytes;
           switch (keyRead) {
             case KeyCancelled():
               return const SegmentCut.cancelled();
@@ -163,21 +163,26 @@ class SegmentFetcher {
             final iv = key.iv ?? hlsIv(flat.mediaSequence + k);
             plain = await _decryptOffThread(decrypt, keyBytes, iv, bytes);
           } on FlatRefusal catch (e) {
-            _keys.forget(key.uri);
+            if (cancel.isCancelled) return const SegmentCut.cancelled();
+            _keys.forget(key.uri, keyBytes);
             _log.info(
               'hls segment decrypt refused ${e.kind.name} (${site.installId})',
             );
             return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
           } on Object catch (e) {
-            _keys.forget(key.uri);
+            if (cancel.isCancelled) return const SegmentCut.cancelled();
+            _keys.forget(key.uri, keyBytes);
             _log.warning('hls segment decrypt failed (${e.runtimeType})');
             return SegmentCut(refusal(ProxyRefusal.badAnswer), gen: snap.gen);
           }
           if (cancel.isCancelled) return const SegmentCut.cancelled();
         }
         final checked = _checked(snap, site, k, plain, cap);
-        if (key != null && checked is! SegmentOk) {
-          _keys.forget(key.uri);
+        if (key != null &&
+            keyBytes != null &&
+            checked is! SegmentOk &&
+            !cancel.isCancelled) {
+          _keys.forget(key.uri, keyBytes);
         }
         return checked;
       case WholeTooLarge():

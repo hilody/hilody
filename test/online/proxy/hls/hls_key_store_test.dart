@@ -137,6 +137,21 @@ void main() {
     expect(badKeyLogs.length, 2);
   });
 
+  test(
+    'key fetch caps requests at 64 bytes and refuses 65-byte bodies',
+    () async {
+      final store = makeStore();
+      up.put('/key65', Uint8List(65));
+      final r65 = await fetch(
+        store,
+        uri: Uri.parse('https://stream.example.test/key65'),
+      );
+      expect((r65 as KeyFailed).failure.code, 'bad-answer');
+      final keyReq = up.requests.lastWhere((r) => r.path == '/key65');
+      expect(keyReq.range, 'bytes=0-63');
+    },
+  );
+
   test('403 answers with http-403 failure', () async {
     up.answer('/secret-key-path', 403);
     final store = makeStore();
@@ -204,6 +219,9 @@ void main() {
 
     final hex = _toHex(keyBytes);
     final b64 = base64.encode(keyBytes);
+    final decimalList = keyBytes.toString();
+    final decimalCsv = keyBytes.join(', ');
+    final decimalCompact = keyBytes.join(',');
     final allText = [
       store.toString(),
       ok.toString(),
@@ -213,6 +231,9 @@ void main() {
       final lower = text.toLowerCase();
       expect(lower, isNot(contains(hex)));
       expect(text, isNot(contains(b64)));
+      expect(text, isNot(contains(decimalList)));
+      expect(text, isNot(contains(decimalCsv)));
+      expect(text, isNot(contains(decimalCompact)));
       expect(text, isNot(contains('secret-key-path')));
       expect(text, isNot(contains('KeySecretToken')));
       expect(text, isNot(contains('bad-key-path')));
@@ -232,4 +253,29 @@ void main() {
       throwsA(isA<StateError>()),
     );
   });
+
+  test(
+    'forget drops the cached key only when given the same key instance',
+    () async {
+      up.put('/secret-key-path', keyBytes);
+      final store = makeStore();
+
+      final first = await fetch(store) as KeyOk;
+      expect(first.bytes, keyBytes);
+      expect(up.hits('/secret-key-path'), 1);
+
+      final copy = Uint8List.fromList(first.bytes);
+      expect(identical(copy, first.bytes), isFalse);
+      store.forget(keyUri, copy);
+
+      final stillCached = await fetch(store) as KeyOk;
+      expect(identical(stillCached.bytes, first.bytes), isTrue);
+      expect(up.hits('/secret-key-path'), 1);
+
+      store.forget(keyUri, first.bytes);
+      final refetched = await fetch(store) as KeyOk;
+      expect(refetched.bytes, keyBytes);
+      expect(up.hits('/secret-key-path'), 2);
+    },
+  );
 }

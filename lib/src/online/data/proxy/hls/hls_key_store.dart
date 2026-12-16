@@ -101,9 +101,13 @@ class HlsKeyStore {
     }
   }
 
-  /// Drops any cached key for [uri] so the next demand refetches it.
-  void forget(Uri uri) {
-    _keys.remove(uri);
+  /// Drops the cached key for [uri] only if it is still the exact [stale]
+  /// instance, so a late failure on an older key cannot evict a newer key
+  /// cached in the meantime.
+  void forget(Uri uri, Uint8List stale) {
+    if (identical(_keys[uri], stale)) {
+      _keys.remove(uri);
+    }
   }
 
   Future<KeyRead> _fetch(

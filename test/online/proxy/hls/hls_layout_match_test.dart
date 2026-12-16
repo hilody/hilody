@@ -130,6 +130,26 @@ void main() {
     expect(sameFlatStream(explicit, derived), isFalse);
   });
 
+  test('two different explicit IVs do not match', () async {
+    const ivA = '0x000102030405060708090a0b0c0d0e0f';
+    const ivB = '0x000102030405060708090a0b0c0d0e10';
+    final first = await open(
+      '/a',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key",IV=$ivA\n#EXTINF:',
+      ),
+    );
+    final second = await open(
+      '/b',
+      edit: (t) => t.replaceFirst(
+        '#EXTINF:',
+        '#EXT-X-KEY:METHOD=AES-128,URI="key",IV=$ivB\n#EXTINF:',
+      ),
+    );
+    expect(sameFlatStream(first, second), isFalse);
+  });
+
   test('keyed vs clear does not match', () async {
     final clear = await open('/a');
     final keyed = await open(
