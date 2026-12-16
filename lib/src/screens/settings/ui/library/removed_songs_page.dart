@@ -204,7 +204,10 @@ class _RemovedSongRow extends ConsumerWidget {
         ),
       ),
     );
-    if (!first && !last) return card;
+    // Desktop rows are separate rounded cards already (KMediaCard auto).
+    if ((!first && !last) || FormFactor.of(context) != FormFactor.mobile) {
+      return card;
+    }
     final corner = KRadius.lg.topLeft; // the settings block corner
     return ClipRRect(
       clipper: _BlockEndClipper(
