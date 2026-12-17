@@ -102,9 +102,38 @@ void main() {
           wide: wide,
         );
         expect(find.text('Needs a newer Hilody'), findsOneWidget);
-        expect(find.textContaining('apiVersion 3'), findsOneWidget);
+        expect(
+          find.text(
+            'lyrics-lan.zip uses a newer plugin API than this Hilody supports '
+            '(apiVersion 3, this version supports up to 1). Update Hilody, '
+            'then install it again.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Reasons'), findsNothing);
       });
+
+      testWidgets(
+        'an unsupported feature opens the newer-Hilody dialog without a reasons box',
+        (tester) async {
+          final ops = FakeInstallOps();
+          await _open(
+            tester,
+            ops,
+            () => const Err(PackageUnreadable(UnsupportedFeature('x'))),
+            wide: wide,
+          );
+          expect(find.text('Needs a newer Hilody'), findsOneWidget);
+          expect(
+            find.text(
+              'lyrics-lan.zip uses a newer plugin API than this Hilody '
+              'supports. Update Hilody, then install it again.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Reasons'), findsNothing);
+        },
+      );
 
       testWidgets('a script error names the file and the line', (tester) async {
         final ops = FakeInstallOps();
