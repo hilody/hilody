@@ -1,5 +1,5 @@
-//! Operating-system calls. The only file in the workspace (besides generated
-//! code) allowed to contain `unsafe`.
+//! Operating-system calls. The only file of this crate (besides generated
+//! code) with hand-written `unsafe`.
 
 /// Nice value of background workers: yields CPU to the UI and the audio thread.
 #[cfg(any(target_os = "linux", target_os = "android"))]

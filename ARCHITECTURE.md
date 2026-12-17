@@ -163,13 +163,13 @@ itself. `FreeLicenseService` always returns `locked` and never emits.
 ### Nav order bands
 
 Sidebars draw a divider whenever `order ~/ 100` changes between adjacent items
-(see `lib/src/shell/ui/desktop_sidebar.dart`). Choose `NavItem.order` by band:
+(`lib/src/shell/ui/nav_groups.dart`; cited by `desktop_sidebar.dart`). Choose `NavItem.order` by band:
 
 | Band | Orders | Items |
 |---|---|---|
 | 0 | 10-99 | Home (`10`), Online (`20`, `mobileOrder: 50`) |
 | 1 | 100-199 | Library (`105`, `mobileOrder: 20`, `sidebar: false`), plus its 6 child lists (`110`-`160`: Songs, Albums, Artists, Genres, Languages, Folders) |
-| 2 | 200-299 | Playlists (`210`, `mobileOrder: 30`), Favorites (`220`), Saved queues (`230`), History (`240`), Most played (`250`) |
+| 2 | 200-299 | Playlists (`210`, `mobileOrder: 30`), Favorites (`220`), Saved queues (`230`, id `queue`), History (`240`), Most played (`250`) |
 | 9 | 900-999 | Search (`900`, `sidebar: false`, `mobileTab: false`) |
 | footer | 1000 | Settings (`1000`, `mobileOrder: 60`, `footer: true`, shell branch) |
 
@@ -179,8 +179,9 @@ higher (reserved for footer items). Detailed shell and router behavior lives in
 
 ## Flush and exit
 
-`HilodyApp` owns the sole `AppLifecycleListener` (modules register hooks and
-never add their own listener). Lifecycle mapping (`lib/src/router/state/app_flush.dart`):
+`HilodyApp`'s `AppLifecycleListener` is the only one that flushes: modules
+persist state through flush hooks, not their own lifecycle flush (playback,
+the sleep timer and first run keep listeners for other work). Lifecycle mapping (`lib/src/router/state/app_flush.dart`):
 
 - `hidden` or `paused`: runs `flushApp` — `SettingsStore.flush()`, then
   `flushHooks` in registration order, then WAL checkpoint (`checkpointWalOnFlush`).
@@ -234,7 +235,7 @@ quotas:
 
 All user-visible strings live in `lib/l10n/parts/<part>_<locale>.arb` (`en` is
 the template locale; `vi` must match its key set). `tool/merge_arb.dart`
-defines the 21 parts and their mandatory key prefixes (`arbParts`: `app`,
+defines the 21 parts and their key prefixes (`app` has none) (`arbParts`: `app`,
 `scan`, `playback`, `library`, `playlist`, `plscreens`, `pladd`, `m3u`,
 `covers`, `settings`, `sleep`, `history`, `home`, `savedqueue`, `lyrics`,
 `plugins`, `fonts`, `aichat`, `aiset`, `online`, `cloud`).

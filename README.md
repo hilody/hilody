@@ -10,6 +10,9 @@ Targets Android (primary) and Linux desktop, each with its own shell (bottom
 bar on mobile, sidebar and top bar on desktop). A sideloadable iOS build uses
 the mobile shell (see [iOS](#ios)).
 
+Status: pre-release. No published release yet; the database schema is edited
+in place until the first release.
+
 This repository is the core app and the only Flutter runner. Downstream builds
 can add features through extension packages (see
 [ARCHITECTURE.md](ARCHITECTURE.md)). Open pull requests against `dev`; `main`

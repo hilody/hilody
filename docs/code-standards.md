@@ -40,7 +40,9 @@ CI jobs and release builds live in [docs/ci-and-builds.md](ci-and-builds.md).
   "checkOnLeft", `tint`, `iconColor`). Layout decisions (check placement, tint
   edges via `KRowEdgesScope`, dense row metrics) stay inside `hilody_ui`.
 - **Tokens and motion:** use `KSpace`, `KGap`, `KRadius`, `KShape`, `KLayout`,
-  `KIconSize`, `KMotion`, and `KSpring`. Widgets honour
+  `KIconSize`, `KMotion`, and `KSpring`. Spacing between siblings is
+  `KGap(KSpace.xN)`, not a sized box. `hilody_ui` has no music types: app
+  covers wrap `KCover`. Widgets honour
   `MediaQuery.disableAnimationsOf` internally; screens never branch on it. No
   width-based layout switching outside `packages/hilody_ui` and
   `lib/src/shell/`.
@@ -119,7 +121,8 @@ active rule ids.
   `test-real-sleep` unless marked with
   `// reuse-ok: test-real-sleep: <class>: <reason>`, where `<class>` is one of
   `negative-wait`, `negative-past-interval`, `clock-under-test`,
-  `simulated-latency`, `setup`, `still-true`, or `toolkit`. Prefer waiting on
+  `simulated-latency`, `setup`, `still-true`, `toolkit`, `external-poll`, or
+  `slow-spawn` (the class is a convention; `tool/check_reuse` does not check it). Prefer waiting on
   the observable result (`until`, `pumpUntil`, `settleIo`, a fake `Completer`,
   or `pumpEventQueue`). A converted wait must prove its condition is false
   before the trigger. `settleIo` drains in-memory work only; real file,
@@ -141,7 +144,7 @@ active rule ids.
 | Read or write a setting with fallback | `readSetting` / `writeSetting` | `lib/src/platform/domain/setting.dart` | `settings-decode` |
 | Playable track check | `isPlayableTrack`, `PlayableQueue`; SQL `playableTrackWhere` | `lib/src/media/domain/track_playable.dart`, `lib/src/database/track_visibility.dart` | `playable-rule` |
 | Add all to Favorites | `favoriteAllRow` + `addAllToFavoritesAndSay` | `lib/src/library/ui/menus/` | `favorites-all` |
-| Start playback | `PlayRequests.begin()` then `playIds` (contract in `docs/library.md`) | `lib/src/library/state/play/play_requests.dart` | `play-start`, `play-request` |
+| Start playback | `PlayRequests.begin()` then `playIds` (contract in `docs/system-architecture-library.md`, `docs/library.md` after the library docs rewrite) | `lib/src/library/state/play/play_requests.dart` | `play-start`, `play-request` |
 | List filter and Back/Esc layer | `ListFilter`, `PageLayerScope` | `lib/src/library/ui/browse/` | `page-layer` |
 | Plugin run failure mapping | `classifyFault` -> `RunFault` | `lib/src/plugins/domain/run/run_fault.dart` | `run-fault` |
 | Confirm / destructive confirm | `confirmAction`, `KDestructiveButton` | `packages/hilody_ui/lib/src/widgets/k_dialog.dart`, `packages/hilody_ui/lib/src/widgets/k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
@@ -153,7 +156,7 @@ active rule ids.
 | Audio permission blocked check | `MediaPermissionState.audioBlocked` | `lib/src/platform/domain/media_permissions.dart` | `audio-blocked` |
 | Link to a plugin page | `pluginPageLocation` | `lib/src/plugins/domain/plugin_page_location.dart` | `plugin-page-location` |
 | Top route check | `routerTopLocation` | `lib/src/library/ui/router_top_location.dart` | `router-top-location` |
-| Open settings at a section | `?section=` + `KReveal` | `packages/hilody_ui/lib/src/widgets/setup/k_reveal.dart` | |
+| Open settings at a section | `?section=` + `KRevealScope` / `KRevealTarget` | `packages/hilody_ui/lib/src/widgets/setup/k_reveal.dart` | |
 | Empty state, notice, detail title, section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/hilody_ui/lib/src/widgets/` | |
 | Test double of `AppPaths` | `TestAppPaths.under`, `TestAppPaths.single` | `test/support/test_app_paths.dart` | `test-fake` |
 | Test double of `LibraryScanCommands` | `FakeScanCommands` | `test/support/fake_scan_commands.dart` | `test-fake` |
@@ -186,7 +189,8 @@ unused ARB keys.
 
 ## Settings, database, and covers
 
-- **Settings:** use `SettingsStore` (`configDir/settings.json`) exclusively; do
+- **Settings:** use `SettingsStore` (`configDir/settings.json`) exclusively
+  (nothing reads the file directly); do
   not add shared_preferences or a settings DB table. Declare each key once as
   a top-level `Setting<T>` and expose it with a top-level
   `settingNotifierProvider` (never call `settingNotifierProvider` inside a
@@ -202,9 +206,11 @@ unused ARB keys.
   `lib/src/database/tables/<module>_<group>_tables.dart` and SQL-only objects
   (FTS5, triggers, seeds) in sibling `.drift` files. `schemaVersion` stays `1`
   until the first release (edit in place; debug builds guard schema drift).
-  Every schema change must update `docs/database.md`
-  (`test/database/schema_doc_test.dart` verifies every table, index, and
-  trigger is named there).
+  Every schema change must update the database doc
+  (`docs/system-architecture-database.md`, `docs/database.md` after the
+  database docs rewrite; `test/database/schema_doc_test.dart` verifies every
+  table, index, and trigger is named there). From the first release on, bump
+  `schemaVersion` and add a migration step instead of editing in place.
 - **Track integrity:** every foreign key into `tracks` must explicitly specify
   `ON DELETE RESTRICT` (never `NO ACTION`, `CASCADE`, or `SET NULL`). Never use
   `INSERT OR REPLACE` on `tracks` or `play_log`; use `ON CONFLICT` helpers
@@ -226,13 +232,15 @@ unused ARB keys.
 
 ## Rust
 
-- **`unsafe` allowlist:** `rust/Cargo.toml` sets `unsafe_code = "forbid"` at
-  the workspace level, and `hilody_plugin_runtime` enforces
-  `clippy::undocumented_unsafe_blocks`. Hand-written `unsafe` is permitted only
-  in three files, each with `// SAFETY:` comments:
-  1. `rust/crates/hilody_bridge/src/os.rs` (thread priority / QoS)
-  2. `rust/crates/hilody_plugin_runtime/src/memory.rs` (QuickJS allocator)
-  3. `rust/crates/hilody_plugin_runtime/src/compile_check.rs` (raw engine compile check)
+- **`unsafe` allowlist:** `rust/Cargo.toml` sets `unsafe_code = "forbid"` in
+  `[workspace.lints]`; `hilody_media` uses the workspace lints.
+  `hilody_plugin_runtime` sets its own `unsafe_code = "deny"` and
+  `clippy::undocumented_unsafe_blocks`, with `#![allow(unsafe_code)]` only in
+  `src/memory.rs` (QuickJS allocator) and `src/compile_check.rs` (raw engine
+  compile check). `hilody_bridge` does not use the workspace lints (generated
+  FFI code needs `unsafe`); its hand-written `unsafe` lives only in
+  `rust/crates/hilody_bridge/src/os.rs` (thread priority / QoS), guarded by the
+  grep in `tool/check_rust`. Every block carries a `// SAFETY:` comment.
   `tool/check_rust` enforces this allowlist (plus generated `frb_generated.rs`),
   checks the cargokit patch, and runs `cargo fmt --check`, `cargo audit`,
   `cargo deny check licenses bans sources` (`rust/deny.toml`), `cargo test`
