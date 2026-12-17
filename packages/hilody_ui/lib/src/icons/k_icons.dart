@@ -288,4 +288,7 @@ abstract final class KIcons {
   static const IconData server = FluentIcons.server_24_regular;
   static const IconData cloudAdd = FluentIcons.cloud_add_24_regular;
   static const IconData cloud = FluentIcons.cloud_24_regular;
+
+  /// Cloud account switcher (person + gear).
+  static const IconData personSettings = FluentIcons.person_settings_20_regular;
 }

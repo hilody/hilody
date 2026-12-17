@@ -3,11 +3,17 @@ import 'package:flutter/foundation.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
+import '../layout/form_factor.dart';
+import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
+import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
 import 'k_gap.dart';
 import 'k_icon_button.dart';
+import 'k_icon_button_scope.dart';
+import 'k_inset_shape.dart';
+import 'k_row_edges.dart';
 import 'picker_frame.dart';
 import 'k_side_sheet.dart';
 import 'k_sheet.dart';
@@ -461,26 +467,24 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
         )
       : _textRow(o);
 
-  Widget _textRow(SelectionOption<T> o) {
-    return SelectionRow(
-      dense: widget.compact,
-      trailingAction: o.onRemove == null
-          ? null
-          : SelectionRowAction(
-              icon: KIcons.close,
-              tooltip: o.removeTooltip!,
-              onPressed: _busy ? null : () => _remove(o),
-            ),
-      title: o.title,
-      subtitle: o.subtitle,
-      leading: o.leading,
-      enabled: o.enabled && !_busy,
-      selected: o.value == (widget.footer ? _pending : _selected),
-      onTap: widget.footer
-          ? () => setState(() => _pending = o.value)
-          : () => _pick(o.value),
-    );
-  }
+  Widget _textRow(SelectionOption<T> o) => SelectionRow(
+    dense: widget.compact,
+    trailingAction: o.onRemove == null
+        ? null
+        : SelectionRowAction(
+            icon: KIcons.close,
+            tooltip: o.removeTooltip!,
+            onPressed: _busy ? null : () => _remove(o),
+          ),
+    title: o.title,
+    subtitle: o.subtitle,
+    leading: o.leading,
+    enabled: o.enabled && !_busy,
+    selected: o.value == (widget.footer ? _pending : _selected),
+    onTap: widget.footer
+        ? () => setState(() => _pending = o.value)
+        : () => _pick(o.value),
+  );
 
   Widget _errorLine(BuildContext context, String message) {
     final theme = Theme.of(context);
@@ -502,6 +506,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
 
   Widget _actionFooter() {
     final action = widget.footerAction!;
+    if (action.link) return _linkFooter(action);
     return PickerFooter(
       buttons: [
         TextButton.icon(
@@ -510,6 +515,90 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
           label: Text(action.label),
         ),
       ],
+    );
+  }
+
+  Widget _linkFooter(SelectionPickerAction action) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final compact = widget.compact;
+    final mobile = FormFactor.of(context) == FormFactor.mobile;
+    final edges = KRowEdgesScope.maybeOf(context);
+    final corners = edges.corners(KRadius.md);
+    final minHeight = compact
+        ? KLayout.dropdownRowHeight
+        : (mobile ? KLayout.minTarget + KSpace.x2 : KLayout.minTarget);
+    final band = compact
+        ? (KLayout.dropdownRowHeight - KLayout.dropdownRowVisible) / 2
+        : 0.0;
+    final bodyStyle = compact ? textTheme.bodyMedium : textTheme.bodyLarge;
+    final iconSize = compact ? KIconSize.sm : KIconSize.md;
+    final active = !_busy;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: edges.sideGap,
+          vertical: KSpace.x1,
+        ),
+        child: Semantics(
+          button: true,
+          enabled: active,
+          child: Opacity(
+            opacity: active ? 1 : 0.5,
+            child: Material(
+              type: MaterialType.transparency,
+              child: KIconButtonScope(
+                child: InkWell(
+                  customBorder: KInsetShape(KShape.of(corners), band),
+                  hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+                  focusColor: scheme.onSurface.withValues(alpha: 0.10),
+                  highlightColor: scheme.onSurface.withValues(alpha: 0.10),
+                  onTap: active ? _runAction : null,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: minHeight),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal:
+                            (compact ? KSpace.x3 : KSpace.x4) +
+                            edges.contentExtra,
+                        vertical: KSpace.x2,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            action.icon,
+                            size: iconSize,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          KGap(compact ? KSpace.x3 : KSpace.x4),
+                          Expanded(
+                            child: Text(
+                              action.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: bodyStyle,
+                            ),
+                          ),
+                          const KGap(KSpace.x2),
+                          Icon(
+                            KIcons.chevronRight,
+                            size: KIconSize.sm,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

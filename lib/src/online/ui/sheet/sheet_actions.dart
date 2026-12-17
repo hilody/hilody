@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -6,8 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
+import '../../state/source/cloud_kind_setting.dart';
 import '../../state/source/online_source_prefs_provider.dart';
 import '../../state/source/online_sources_provider.dart';
+import '../cloud/cloud_kinds.dart';
 import '../states/online_clock.dart';
 import '../states/online_plugin_links.dart';
 import 'sheet_result.dart';
@@ -24,16 +28,21 @@ class SheetActions {
   /// close animation runs does nothing.
   bool _closing = false;
 
-  /// A tap on a source row: the current one just closes, a locked or refused
-  /// one explains the Free limit and the sheet stays, any other becomes the
-  /// current source.
+  /// A tap on a source row: the current one just closes (clearing any active
+  /// cloud kind when returning to it), a locked or refused one explains the
+  /// Free limit and the sheet stays, any other becomes the current source.
   void pick(String id) {
     if (_closing) return;
     final view = ref.read(onlineSourcesProvider).value;
     final row = view?.rows.where((r) => r.installId == id).firstOrNull;
     if (view == null || row == null) return;
-    if (row.isCurrent) return _close(SourcesSheetResult.closed);
+    final cloudActive = ref.read(cloudKindSettingProvider) != null;
+    if (row.isCurrent && !cloudActive) return _close(SourcesSheetResult.closed);
     if (row.locked) return _freeLine();
+    if (row.isCurrent) {
+      unawaited(ref.read(cloudKindSettingProvider.notifier).clear());
+      return _close(SourcesSheetResult.closed);
+    }
     final applied = ref
         .read(onlineSourcePrefsProvider.notifier)
         .pick(
@@ -42,6 +51,17 @@ class SheetActions {
           now: ref.read(onlineClockProvider)(),
         );
     if (!applied) return _freeLine();
+    if (cloudActive) {
+      unawaited(ref.read(cloudKindSettingProvider.notifier).clear());
+    }
+    _close(SourcesSheetResult.closed);
+  }
+
+  /// A tap on an implemented cloud kind: selects it as the active source of
+  /// the Online tab without touching plugin streaming slots, then closes.
+  void pickCloud(CloudKind kind) {
+    if (_closing) return;
+    unawaited(ref.read(cloudKindSettingProvider.notifier).select(kind.name));
     _close(SourcesSheetResult.closed);
   }
 

@@ -242,6 +242,71 @@ void main() {
       expect(decoration.filled, isTrue);
       expect(decoration.fillColor, scheme.surfaceContainerHighest);
     });
+
+    testWidgets('disabled field ignores text entry and hides clear button', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      controller.text = 'ed sheeran';
+      final changes = <String>[];
+      await tester.pumpWidget(
+        host(
+          Align(
+            alignment: Alignment.topCenter,
+            child: KFilterField(
+              controller: controller,
+              hint: 'Search on Navidrome',
+              closeTooltip: 'Clear',
+              persistent: true,
+              enabled: false,
+              onClose: () {},
+              onChanged: changes.add,
+            ),
+          ),
+        ),
+      );
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      expect(find.byIcon(KIcons.close), findsNothing);
+      await tester.enterText(find.byType(TextField), 'adele');
+      expect(changes, isEmpty);
+      expect(controller.text, 'ed sheeran');
+    });
+
+    testWidgets('disabled field ignores Esc even if previously focused', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1300, 800));
+      final enabled = ValueNotifier<bool>(true);
+      addTearDown(enabled.dispose);
+      final changes = <String>[];
+      await tester.pumpWidget(
+        host(
+          ValueListenableBuilder<bool>(
+            valueListenable: enabled,
+            builder: (_, isEnabled, _) => Align(
+              alignment: Alignment.topCenter,
+              child: KFilterField(
+                controller: controller,
+                hint: 'Search on Navidrome',
+                closeTooltip: 'Clear',
+                persistent: true,
+                enabled: isEnabled,
+                onClose: () {},
+                onChanged: changes.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'ed sheeran');
+      changes.clear();
+      enabled.value = false;
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(changes, isEmpty);
+      expect(controller.text, 'ed sheeran');
+    });
   });
 
   group('tap outside', () {

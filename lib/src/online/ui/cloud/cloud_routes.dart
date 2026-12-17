@@ -4,10 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../../../storage/domain/cloud/browse/cloud_cards.dart';
 import 'accounts/account_form_page.dart';
 import 'accounts/account_list_page.dart';
 import 'cloud_folder_picker_page.dart';
 import 'cloud_kinds.dart';
+import 'library/detail/cloud_album_page.dart';
+import 'library/detail/cloud_artist_page.dart';
+import 'library/detail/cloud_playlist_page.dart';
 
 List<RouteBase> cloudRoutes() {
   CloudKind kind(GoRouterState s) =>
@@ -21,6 +25,15 @@ List<RouteBase> cloudRoutes() {
         : '/online',
     pageBuilder: (_, s) => KDetailPage(key: s.pageKey, child: build(s)),
   );
+  GoRoute detailRoute(String segment, Widget Function(GoRouterState) build) =>
+      GoRoute(
+        path: 'cloud/:kind/$segment/:uid/:id',
+        redirect: (_, s) =>
+            CloudKind.values.any((k) => k.name == s.pathParameters['kind'])
+            ? null
+            : '/online',
+        pageBuilder: (_, s) => KDetailPage(key: s.pageKey, child: build(s)),
+      );
   return [
     route('', (s) => CloudAccountListPage(kind: kind(s))),
     route(
@@ -41,11 +54,72 @@ List<RouteBase> cloudRoutes() {
       '/:uid',
       (s) => CloudAccountFormPage(kind: kind(s), uid: s.pathParameters['uid']!),
     ),
+    detailRoute(
+      'album',
+      (s) => CloudAlbumPage(
+        kind: kind(s),
+        accountUid: s.pathParameters['uid']!,
+        albumId: s.pathParameters['id']!,
+        cardHint: s.extra is CloudAlbumCard ? s.extra as CloudAlbumCard : null,
+      ),
+    ),
+    detailRoute(
+      'artist',
+      (s) => CloudArtistPage(
+        kind: kind(s),
+        accountUid: s.pathParameters['uid']!,
+        artistId: s.pathParameters['id']!,
+        cardHint: s.extra is CloudArtistCard
+            ? s.extra as CloudArtistCard
+            : null,
+      ),
+    ),
+    GoRoute(
+      path: 'cloud/:kind/artist/:uid/:id/top-songs',
+      redirect: (_, s) =>
+          CloudKind.values.any((k) => k.name == s.pathParameters['kind'])
+          ? null
+          : '/online',
+      pageBuilder: (_, s) => KDetailPage(
+        key: s.pageKey,
+        child: CloudArtistTopSongsPage(
+          kind: kind(s),
+          accountUid: s.pathParameters['uid']!,
+          artistId: s.pathParameters['id']!,
+          cardHint: s.extra is CloudArtistCard
+              ? s.extra as CloudArtistCard
+              : null,
+        ),
+      ),
+    ),
+    detailRoute(
+      'playlist',
+      (s) => CloudPlaylistPage(
+        kind: kind(s),
+        accountUid: s.pathParameters['uid']!,
+        playlistId: s.pathParameters['id']!,
+        cardHint: s.extra is CloudPlaylistCard
+            ? s.extra as CloudPlaylistCard
+            : null,
+      ),
+    ),
   ];
 }
 
 String cloudAccountPath(String kind, String uid) =>
     '/online/cloud/$kind/accounts/${Uri.encodeComponent(uid)}';
+
+String cloudAlbumPath(String kind, String uid, String id) =>
+    '/online/cloud/$kind/album/${Uri.encodeComponent(uid)}/${Uri.encodeComponent(id)}';
+
+String cloudArtistPath(String kind, String uid, String id) =>
+    '/online/cloud/$kind/artist/${Uri.encodeComponent(uid)}/${Uri.encodeComponent(id)}';
+
+String cloudArtistTopSongsPath(String kind, String uid, String id) =>
+    '${cloudArtistPath(kind, uid, id)}/top-songs';
+
+String cloudPlaylistPath(String kind, String uid, String id) =>
+    '/online/cloud/$kind/playlist/${Uri.encodeComponent(uid)}/${Uri.encodeComponent(id)}';
 
 void openCloudAccountPage(BuildContext context, String kind, String uid) =>
     context.push(cloudAccountPath(kind, uid));

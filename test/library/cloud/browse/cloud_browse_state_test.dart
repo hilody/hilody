@@ -3637,13 +3637,28 @@ void main() {
           isA<CloudSearchLibraryResults>(),
         );
         await searchCtrl.loadMore();
+        final sMore = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        );
         expect(
-          container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
-          isA<CloudSearchFailure>().having(
-            (f) => f.error.kind,
-            'kind',
-            SourceErrorKind.protocol,
-          ),
+          sMore,
+          isA<CloudSearchLibraryResults>()
+              .having((r) => r.loadingMoreSongs, 'loadingMoreSongs', isFalse)
+              .having(
+                (r) => r.result.songs.items.map((s) => s.locator),
+                'songs',
+                ['s1'],
+              )
+              .having(
+                (r) => r.result.songs.nextPageToken,
+                'nextPageToken',
+                'p2',
+              )
+              .having(
+                (r) => r.loadMoreError?.kind,
+                'loadMoreError',
+                SourceErrorKind.protocol,
+              ),
         );
 
         // Folder loadMore throws -> clears loadingMore, preserves page 1.
@@ -3994,5 +4009,190 @@ void main() {
       expect(oldLib.trackedGenerationCount, 0);
       expect(oldFolder.trackedGenerationCount, 0);
     });
+
+    testWidgets(
+      'search loadMore keeps page 1 results and token on failure and offline, then retries',
+      (tester) async {
+        var libraryPage2Outcome = 'error';
+        var folderPage2Outcome = 'error';
+        final fakeSub = FakeCloudBrowse(
+          onLibrarySearch: (query, pageToken, _) async {
+            if (pageToken == null) {
+              return const Ok(
+                CloudLibrarySearchResult(
+                  songs: BrowsePage(
+                    items: [
+                      CloudSongItem(
+                        accountUid: 'sub-1',
+                        locator: 'song-1',
+                        relPath: '',
+                        serverTags: CloudSongTags(title: 'Shape of You'),
+                      ),
+                    ],
+                    nextPageToken: 'page-2',
+                  ),
+                  albums: BrowsePage(
+                    items: [
+                      CloudAlbumCard(
+                        accountUid: 'sub-1',
+                        id: 'alb-1',
+                        title: 'Divide',
+                        artist: 'Ed Sheeran',
+                      ),
+                    ],
+                  ),
+                  artists: BrowsePage(items: []),
+                ),
+              );
+            }
+            if (libraryPage2Outcome == 'error') {
+              return const Err(SourceError(SourceErrorKind.unreachable));
+            }
+            if (libraryPage2Outcome == 'offline') {
+              return const Err(SourceError(SourceErrorKind.offline));
+            }
+            return const Ok(
+              CloudLibrarySearchResult(
+                songs: BrowsePage(
+                  items: [
+                    CloudSongItem(
+                      accountUid: 'sub-1',
+                      locator: 'song-2',
+                      relPath: '',
+                      serverTags: CloudSongTags(title: 'Perfect'),
+                    ),
+                  ],
+                ),
+                albums: BrowsePage(items: []),
+                artists: BrowsePage(items: []),
+              ),
+            );
+          },
+        );
+        final fakeFolder = FakeCloudBrowse(
+          supportsServerSearch: true,
+          onFolderSearch: (query, pageToken, _) async {
+            if (pageToken == null) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'dir-1', name: 'Pop')],
+                  files: [],
+                  nextPageToken: 'fp-2',
+                ),
+              );
+            }
+            if (folderPage2Outcome == 'error') {
+              return const Err(SourceError(SourceErrorKind.timeout));
+            }
+            if (folderPage2Outcome == 'offline') {
+              return const Err(SourceError(SourceErrorKind.offline));
+            }
+            return const Ok(
+              FolderBrowsePage(
+                folders: [CloudFolder(id: 'dir-2', name: 'Rock')],
+                files: [],
+              ),
+            );
+          },
+        );
+        final container = createContainer(
+          accounts: [
+            _account('sub-1', SourceKind.subsonic),
+            _account('dav-1', SourceKind.webdav),
+          ],
+          adapters: {'sub-1': fakeSub, 'dav-1': fakeFolder},
+        );
+        container.listen(cloudAccountsProvider, (_, _) {});
+        container.listen(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+          (_, _) {},
+        );
+        container.listen(
+          cloudFolderSearchProvider(SourceKind.webdav),
+          (_, _) {},
+        );
+        await tester.pump(Duration.zero);
+
+        final libCtrl = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
+        );
+        libCtrl.setQuery('ed sheeran');
+        await tester.pump(CloudSearchController.debounceDuration);
+        await tester.pump(Duration.zero);
+
+        // Library page 2 error preserves page 1 + token.
+        await libCtrl.loadMore();
+        final libErr = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        ) as CloudSearchLibraryResults;
+        expect(libErr.result.songs.items.map((s) => s.locator), ['song-1']);
+        expect(libErr.result.albums.items.map((a) => a.id), ['alb-1']);
+        expect(libErr.result.songs.nextPageToken, 'page-2');
+        expect(libErr.loadMoreError?.kind, SourceErrorKind.unreachable);
+        expect(libErr.loadMoreOffline, isFalse);
+
+        // Library page 2 offline preserves page 1 + token.
+        libraryPage2Outcome = 'offline';
+        await libCtrl.loadMore();
+        final libOff = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        ) as CloudSearchLibraryResults;
+        expect(libOff.result.songs.items.map((s) => s.locator), ['song-1']);
+        expect(libOff.result.songs.nextPageToken, 'page-2');
+        expect(libOff.loadMoreOffline, isTrue);
+        expect(libOff.loadMoreError, isNull);
+
+        // Retry succeeds and appends page 2.
+        libraryPage2Outcome = 'ok';
+        await libCtrl.loadMore();
+        final libOk = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        ) as CloudSearchLibraryResults;
+        expect(libOk.result.songs.items.map((s) => s.locator), [
+          'song-1',
+          'song-2',
+        ]);
+        expect(libOk.loadMoreOffline, isFalse);
+        expect(libOk.loadMoreError, isNull);
+        expect(libOk.hasMoreSongs, isFalse);
+
+        // Folder search page 2 failure & offline preserve page 1 + token.
+        final folderCtrl = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav).notifier,
+        );
+        folderCtrl.setQuery('pop');
+        await tester.pump(CloudSearchController.debounceDuration);
+        await tester.pump(Duration.zero);
+
+        await folderCtrl.loadMore();
+        final folderErr = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(folderErr.folders.map((f) => f.folder.id), ['dir-1']);
+        expect(folderErr.nextPageToken, 'fp-2');
+        expect(folderErr.loadMoreError?.kind, SourceErrorKind.timeout);
+        expect(folderErr.loadMoreOffline, isFalse);
+
+        folderPage2Outcome = 'offline';
+        await folderCtrl.loadMore();
+        final folderOff = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(folderOff.folders.map((f) => f.folder.id), ['dir-1']);
+        expect(folderOff.nextPageToken, 'fp-2');
+        expect(folderOff.loadMoreOffline, isTrue);
+        expect(folderOff.loadMoreError, isNull);
+
+        folderPage2Outcome = 'ok';
+        await folderCtrl.loadMore();
+        final folderOk = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(folderOk.folders.map((f) => f.folder.id), ['dir-1', 'dir-2']);
+        expect(folderOk.loadMoreOffline, isFalse);
+        expect(folderOk.loadMoreError, isNull);
+        expect(folderOk.hasMore, isFalse);
+      },
+    );
   });
 }

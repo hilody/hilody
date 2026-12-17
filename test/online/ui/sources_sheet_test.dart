@@ -197,45 +197,47 @@ void main() {
       expect(env.results, [SourcesSheetResult.navigated]);
     });
 
-    testWidgets('cloud chip: five dim rows, Subsonic first, Pro on three', (
-      tester,
-    ) async {
-      final env = await pumpSheet(
-        tester,
-        sources: [audius],
-        preferred: audius.id,
-      );
-      await env.open(tester);
-      await tester.tap(find.text('Đám mây'));
-      await tester.pumpAndSettle();
-      expect(
-        rowOrder(tester, [
-          'Subsonic / Navidrome',
-          'WebDAV',
-          'Google Drive',
-          'Dropbox',
-          'OneDrive',
-        ]),
-        [
-          'Subsonic / Navidrome',
-          'WebDAV',
-          'Google Drive',
-          'Dropbox',
-          'OneDrive',
-        ],
-      );
-      expect(find.text('Pro'), findsNWidgets(3));
-      expect(find.text('Máy chủ nhạc của bạn · Sắp có'), findsOneWidget);
-      expect(find.textContaining('· 5'), findsOneWidget);
-      expect(find.text(freeLine), findsNothing);
-      await tester.tap(find.text('Dropbox'));
-      await tester.pumpAndSettle();
-      expect(env.results, isEmpty);
-      expect(find.byType(SnackBar), findsNothing);
+    testWidgets(
+      'cloud chip: Subsonic and WebDAV tappable, three Pro rows dim',
+      (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: [audius],
+          preferred: audius.id,
+        );
+        await env.open(tester);
+        await tester.tap(find.text('Đám mây'));
+        await tester.pumpAndSettle();
+        expect(
+          rowOrder(tester, [
+            'Subsonic / Navidrome',
+            'WebDAV',
+            'Google Drive',
+            'Dropbox',
+            'OneDrive',
+          ]),
+          [
+            'Subsonic / Navidrome',
+            'WebDAV',
+            'Google Drive',
+            'Dropbox',
+            'OneDrive',
+          ],
+        );
+        expect(find.text('Pro'), findsNWidgets(3));
+        expect(find.text('Navidrome, Gonic, Airsonic…'), findsOneWidget);
+        expect(find.text('Nextcloud, Synology, rclone…'), findsOneWidget);
+        expect(find.textContaining('· 5'), findsOneWidget);
+        expect(find.text(freeLine), findsNothing);
+        await tester.tap(find.text('Dropbox'));
+        await tester.pumpAndSettle();
+        expect(env.results, isEmpty);
+        expect(find.byType(SnackBar), findsNothing);
 
-      await env.setUnlocked(tester, true);
-      expect(find.text('Pro'), findsNothing);
-    });
+        await env.setUnlocked(tester, true);
+        expect(find.text('Pro'), findsNothing);
+      },
+    );
   });
 
   testWidgets('chips: the chosen one is tinted, no outline on either', (
@@ -297,6 +299,35 @@ void main() {
       await env.open(tester);
       expect(find.byType(KFilterField), findsNothing);
     });
+
+    testWidgets(
+      'filter field stays visible while populated even when rows drop below six',
+      (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: many,
+          unlocked: true,
+          preferred: audius.id,
+        );
+        await env.open(tester);
+        expect(find.byType(KFilterField), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text('Không có nguồn nào khớp “zzz”.'), findsOneWidget);
+
+        // Live removal drops the source count below six while the query is set.
+        await env.setSources(tester, many.take(5).toList());
+        await tester.pumpAndSettle();
+        expect(find.byType(KFilterField), findsOneWidget);
+        expect(find.text('Không có nguồn nào khớp “zzz”.'), findsOneWidget);
+
+        // Clearing the query removes the filter and hides the field again.
+        await tester.enterText(find.byType(TextField), '');
+        await tester.pumpAndSettle();
+        expect(find.byType(KFilterField), findsNothing);
+        expect(find.text('Audius'), findsOneWidget);
+      },
+    );
   });
 
   group('taps', () {

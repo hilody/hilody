@@ -163,6 +163,20 @@ abstract final class KMotion {
       MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
       : null;
+
+  /// Moves [controller] to [page], jumping without animation when reduced
+  /// motion is active so screen code never branches on `disableAnimationsOf`.
+  static Future<void> goToPage(
+    BuildContext context,
+    PageController controller,
+    int page,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.jumpToPage(page);
+      return Future<void>.value();
+    }
+    return controller.animateToPage(page, duration: normal, curve: slide);
+  }
 }
 
 /// Spring tokens (04 §3.5): snappy = select/press, gentle = sheets/pages,

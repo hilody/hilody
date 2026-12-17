@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -227,6 +229,158 @@ void main() {
       );
       await _open(tester);
       expect(tester.getSize(_surface).width, KLayout.dialog);
+    });
+  });
+
+  group('link footer action', () {
+    Widget linkOpener(
+      void Function(Future<int?>) onFuture, {
+      required Future<SelectionActionResult> Function(BuildContext) onPressed,
+      GlobalKey? anchor,
+    }) => Builder(
+      builder: (context) => TextButton(
+        key: anchor,
+        onPressed: () => onFuture(
+          showSelectionPicker<int>(
+            context,
+            options: _options,
+            selected: 1,
+            title: const Text('Accounts'),
+            anchor: anchor,
+            anchorAlign: KAnchorAlign.end,
+            footerAction: SelectionPickerAction.link(
+              label: 'Manage accounts (3)',
+              onPressed: onPressed,
+            ),
+          ),
+        ),
+        child: const Text('open'),
+      ),
+    );
+
+    testWidgets('mobile sheet: link row runs action and closes', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final handle = tester.ensureSemantics();
+      var ran = 0;
+      late Future<int?> result;
+      await tester.pumpWidget(
+        host(
+          linkOpener(
+            (f) => result = f,
+            onPressed: (_) async {
+              ran++;
+              return const SelectionActionResult.close();
+            },
+          ),
+        ),
+      );
+      await _open(tester);
+      expect(find.text('Manage accounts (3)'), findsOneWidget);
+      expect(find.byType(PickerFooter), findsNothing);
+      expect(
+        tester.getSemantics(find.text('Manage accounts (3)')),
+        isSemantics(isButton: true, isEnabled: true, hasEnabledState: true),
+      );
+      // Full-width bottom sheet row, >= 48 dp tall.
+      final row = tester.getRect(
+        find.ancestor(
+          of: find.text('Manage accounts (3)'),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(row.width, greaterThanOrEqualTo(360));
+      expect(row.height, greaterThanOrEqualTo(KLayout.minTarget));
+      await tester.tap(find.text('Manage accounts (3)'));
+      await tester.pumpAndSettle();
+      expect(ran, 1);
+      expect(await result, isNull);
+      expect(find.text('Accounts'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets(
+      'desktop anchored panel: link row fits and disables while busy',
+      (tester) async {
+        useWindow(tester, const Size(1400, 900));
+        final handle = tester.ensureSemantics();
+        final anchor = GlobalKey();
+        final gate = Completer<SelectionActionResult>();
+        var calls = 0;
+        await tester.pumpWidget(
+          host(
+            Align(
+              alignment: Alignment.topRight,
+              child: linkOpener(
+                (_) {},
+                anchor: anchor,
+                onPressed: (_) {
+                  calls++;
+                  return gate.future;
+                },
+              ),
+            ),
+          ),
+        );
+        await _open(tester);
+        expect(find.text('Manage accounts (3)'), findsOneWidget);
+        await tester.tap(find.text('Manage accounts (3)'));
+        await tester.pump();
+        expect(calls, 1);
+        // Busy disables the link row and blocks repeat taps.
+        expect(
+          tester.getSemantics(find.text('Manage accounts (3)')),
+          isSemantics(isButton: true, isEnabled: false, hasEnabledState: true),
+        );
+        await tester.tap(find.text('Manage accounts (3)'));
+        await tester.pump();
+        expect(calls, 1);
+        gate.complete(const SelectionActionResult.close());
+        await tester.pumpAndSettle();
+        expect(find.text('Accounts'), findsNothing);
+        handle.dispose();
+      },
+    );
+
+    testWidgets('desktop anchored picker preserves default leading icon size', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1400, 900));
+      final anchor = GlobalKey();
+      double? observedSize;
+      await tester.pumpWidget(
+        host(
+          Align(
+            alignment: Alignment.topRight,
+            child: Builder(
+              builder: (context) => TextButton(
+                key: anchor,
+                onPressed: () => showSelectionPicker<int>(
+                  context,
+                  anchor: anchor,
+                  selected: 1,
+                  options: [
+                    SelectionOption<int>(
+                      value: 1,
+                      leading: Builder(
+                        builder: (ctx) {
+                          observedSize = IconTheme.of(ctx).size;
+                          return const Icon(KIcons.folders);
+                        },
+                      ),
+                      title: const Text('Music'),
+                    ),
+                  ],
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _open(tester);
+      expect(observedSize, KIconSize.md);
     });
   });
 }

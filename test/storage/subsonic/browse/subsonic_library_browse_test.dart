@@ -225,6 +225,7 @@ void main() {
           final album = _ok(await browse.album('id-1', cancel: cancel));
           expect(album.album.title, 'Divide 0');
           expect(album.album.artist, 'Ed Sheeran');
+          expect(album.album.artistId, albumRaw['artistId']);
           expect(album.album.year, 2017);
           expect(album.songs.length, 3);
           expect(album.songs.first.relPath, '');
@@ -233,7 +234,18 @@ void main() {
           expect(album.songs.first.revision, subsonicFingerprint(firstRawSong));
           expect(album.songs.first.serverTags, isNotNull);
           expect(album.songs.first.serverTags!.artists, ['Ed Sheeran']);
+          expect(
+            album.songs.first.serverTags!.albumId,
+            firstRawSong['albumId'],
+          );
+          expect(
+            album.songs.first.serverTags!.artistId,
+            firstRawSong['artistId'],
+          );
           expect(album.songs.first.serverTags!.coverRef, isNull);
+          final frozen = album.songs.first.frozen();
+          expect(frozen.serverTags!.albumId, firstRawSong['albumId']);
+          expect(frozen.serverTags!.artistId, firstRawSong['artistId']);
 
           final artist = _ok(await browse.artist('ar-1', cancel: cancel));
           expect(artist.artist.name, 'Adele');
@@ -546,10 +558,105 @@ void main() {
     _ok(await browse.search('q', cancel: cancel));
     _ok(await browse.cover('c', size: 300, cancel: cancel));
 
-    expect(http.requests.length, 9);
+    expect(http.requests.length, 10);
     expect(
       http.requests.every((r) => r.priority == SourcePriority.interactive),
       isTrue,
     );
   });
+
+  test('artist fetches getTopSongs and maps song albumId/artistId', () async {
+    await s.start((r) {
+      if (r.uri.path.endsWith('getArtist.view')) {
+        respond(
+          r,
+          data: {
+            'artist': {
+              'id': 'ar-ed',
+              'name': 'Ed Sheeran',
+              'albumCount': 1,
+              'album': [
+                {
+                  'id': 'al-div',
+                  'name': 'Divide',
+                  'artist': 'Ed Sheeran',
+                  'artistId': 'ar-ed',
+                },
+              ],
+            },
+          },
+        );
+      } else if (r.uri.path.endsWith('getTopSongs.view')) {
+        respond(
+          r,
+          data: {
+            'topSongs': {
+              'song': [
+                {
+                  'id': 'tr-shape',
+                  'title': 'Shape of You',
+                  'artist': 'Ed Sheeran',
+                  'album': 'Divide',
+                  'albumId': 'al-div',
+                  'artists': [
+                    {'id': 'ar-ed', 'name': 'Ed Sheeran'},
+                  ],
+                  'duration': 233,
+                },
+              ],
+            },
+          },
+        );
+      }
+    });
+    final browse = SubsonicLibraryBrowse(
+      SubsonicProvider(s.client),
+      accountUid: 'acc-1',
+    );
+
+    final detail = _ok(await browse.artist('ar-ed', cancel: cancel));
+    expect(detail.artist.name, 'Ed Sheeran');
+    expect(detail.albums.single.artistId, 'ar-ed');
+    expect(detail.topSongs.length, 1);
+    expect(detail.topSongs.single.serverTags?.title, 'Shape of You');
+    expect(detail.topSongs.single.serverTags?.albumId, 'al-div');
+    expect(detail.topSongs.single.serverTags?.artistId, 'ar-ed');
+    expect(s.params.last['artist'], 'Ed Sheeran');
+    expect(s.params.last['count'], '50');
+  });
+
+  test(
+    'artist returns empty topSongs when getTopSongs is unsupported',
+    () async {
+      await s.start((r) {
+        if (r.uri.path.endsWith('getArtist.view')) {
+          respond(
+            r,
+            data: {
+              'artist': {
+                'id': 'ar-ed',
+                'name': 'Ed Sheeran',
+                'album': [
+                  {'id': 'al-div', 'name': 'Divide', 'artist': 'Ed Sheeran'},
+                ],
+              },
+            },
+          );
+        } else {
+          r.response
+            ..statusCode = HttpStatus.notFound
+            ..write('Not Found');
+          r.response.close();
+        }
+      });
+      final browse = SubsonicLibraryBrowse(
+        SubsonicProvider(s.client),
+        accountUid: 'acc-1',
+      );
+
+      final detail = _ok(await browse.artist('ar-ed', cancel: cancel));
+      expect(detail.albums.length, 1);
+      expect(detail.topSongs, isEmpty);
+    },
+  );
 }
