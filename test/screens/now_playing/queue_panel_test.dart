@@ -76,6 +76,9 @@ void main() {
     testWidgets(
       'floating pill holds Shuffle, Add tracks and Clean up, centred and level with locate',
       (tester) async {
+        // A gesture bar: pill and locate both sit above it.
+        tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+        tester.view.padding = const FakeViewPadding(bottom: 24);
         final host = await pumpWithPlayer(
           tester,
           const QueuePanel(host: QueueHost.sheet),
@@ -123,6 +126,7 @@ void main() {
         final panelRect = tester.getRect(find.byType(QueuePanel));
         final pillRect = tester.getRect(pill);
         expect(pillRect.center.dx, closeTo(panelRect.center.dx, 1));
+        expect(pillRect.bottom, closeTo(800 - 24 - KSpace.x4, 1));
 
         // Scroll far from current (row 0) so the locate button appears.
         final scroll = tester.state<ScrollableState>(
