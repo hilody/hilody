@@ -59,8 +59,9 @@ class _SeekAlerts {
 /// error) before emitting, so a plugin whose package folder is missing at
 /// startup is not briefly drawn as readable before the startup scan reports
 /// it. When no seek bar plugin is installed, or if the activity stream errors,
-/// it does not wait. In production `startupRestore` always completes and emits
-/// an activity snapshot; tests that install a seek bar plugin must let
+/// it does not wait. This wait depends on the startup scan finishing (scan
+/// errors still emit a snapshot, while a hung scan keeps a stored plugin style
+/// pending); tests that install a seek bar plugin must let
 /// [pluginActivityProvider] emit (or override it).
 ///
 /// Later reloads of the alerts (a new plugin installed) keep the last list
@@ -96,6 +97,8 @@ class InstalledSeekStylesNotifier
       for (final row in live.requireValue)
         if (row.pluginKind == PluginKind.seekbar) row.installId,
     };
+    // Depends on the startup scan finishing: scan errors still emit a snapshot,
+    // while a hung scan keeps a stored plugin style pending.
     if (seekbarIds.isNotEmpty &&
         !ref.watch(
           pluginActivityProvider.select((a) => a.hasValue || a.hasError),
