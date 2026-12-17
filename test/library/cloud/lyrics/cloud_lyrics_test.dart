@@ -1,0 +1,466 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/cloud/lyrics/cloud_lyrics_impl.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_lyrics.dart';
+import 'package:hilody/src/lyrics/data/lyrics_facts_query.dart';
+import 'package:hilody/src/lyrics/data/online/pin_store.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_facts.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/domain/settings_store.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
+import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/cloud/storage_provider.dart';
+import 'package:hilody/src/storage/domain/net/source_http_types.dart';
+import 'package:hilody/src/storage/domain/net/source_priority.dart';
+
+import '../../../database/support/test_db.dart';
+
+class _MemSettings implements SettingsStore {
+  final _data = <String, Object?>{};
+  final _changes = StreamController<String>.broadcast();
+  @override
+  Object? read(String key) => _data[key];
+  @override
+  Future<void> write(String key, Object? value) async {
+    _data[key] = value;
+    _changes.add(key);
+  }
+
+  @override
+  Stream<String> get changes => _changes.stream;
+  @override
+  Future<void> flush() async {}
+}
+
+class _FakeLyricsProvider implements StorageProvider {
+  _FakeLyricsProvider(this.onFetch);
+  final Future<Result<String?, SourceError>> Function(
+    String locator,
+    CancelToken cancel,
+  )
+  onFetch;
+
+  @override
+  Future<Result<String?, SourceError>> fetchLyrics(
+    String locator, {
+    required CancelToken cancel,
+  }) => onFetch(locator, cancel);
+
+  @override
+  Future<Result<ConnectionResult, SourceError>> connect({
+    required CancelToken cancel,
+  }) async => const Ok(ConnectionResult(auth: {}));
+
+  @override
+  Future<Result<SourceStreamResponse, SourceError>> openRange(
+    String locator, {
+    required int start,
+    int? endInclusive,
+    SourcePriority priority = SourcePriority.playback,
+    required CancelToken cancel,
+  }) async => const Err(SourceError(SourceErrorKind.notFound));
+
+  @override
+  Future<Result<Uint8List?, SourceError>> fetchCover(
+    String locator, {
+    required CancelToken cancel,
+  }) async => const Ok(null);
+
+  @override
+  Future<Result<CloudFolderPage, SourceError>> browseFolders(
+    String? folderId, {
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(CloudFolderPage(folders: []));
+}
+
+class _CloudAllowPort extends NoRemotePlayback {
+  @override
+  Future<Playable> urlFor(RemoteTrackRef ref) async => RemoteStream(
+    Uri.parse('http://127.0.0.1:9999/tok/source-cloud/uid/1'),
+    ref.durationMs,
+    origin: ref.origin,
+    sourceName: 'Cloud',
+  );
+}
+
+void main() {
+  group('CloudLyricsImpl', () {
+    test(
+      'returns synced and plain text with sidecar flag by account kind',
+      () async {
+        final sub = _FakeLyricsProvider(
+          (_, _) async => const Ok('[00:01.00]Hello\n[00:02.00]World'),
+        );
+        final dav = _FakeLyricsProvider(
+          (_, _) async => const Ok('Plain line one\nPlain line two'),
+        );
+        final impl = CloudLyricsImpl(
+          providerFor: (uid) => uid == 'src:sub' ? sub : dav,
+          kindOf: (uid) =>
+              uid == 'src:sub' ? SourceKind.subsonic : SourceKind.webdav,
+          reportAuthFailed: (_) {},
+        );
+
+        final subText = await impl.fetch(
+          'src:sub',
+          's1',
+          cancel: CancelToken(),
+        );
+        expect(subText, const LyricsText('[00:01.00]Hello\n[00:02.00]World'));
+        expect(subText!.fromSidecar, isFalse);
+
+        final davText = await impl.fetch(
+          'src:dav',
+          'Album/a.lrc',
+          cancel: CancelToken(),
+        );
+        expect(
+          davText,
+          const LyricsText('Plain line one\nPlain line two', fromSidecar: true),
+        );
+        expect(davText!.fromSidecar, isTrue);
+      },
+    );
+
+    test(
+      'remembers misses in session LRU and evicts oldest past limit',
+      () async {
+        var calls = 0;
+        final provider = _FakeLyricsProvider((_, _) async {
+          calls++;
+          return const Ok(null);
+        });
+        final impl = CloudLyricsImpl(
+          providerFor: (_) => provider,
+          kindOf: (_) => SourceKind.subsonic,
+          reportAuthFailed: (_) {},
+          maxMissed: 3,
+        );
+
+        expect(await impl.fetch('src:1', 'a', cancel: CancelToken()), isNull);
+        expect(await impl.fetch('src:1', 'a', cancel: CancelToken()), isNull);
+        expect(calls, 1, reason: 'second fetch hits negative cache');
+
+        // Fill cache to capacity (3): a, b, c; touch a so b becomes oldest.
+        await impl.fetch('src:1', 'b', cancel: CancelToken());
+        await impl.fetch('src:1', 'c', cancel: CancelToken());
+        await impl.fetch('src:1', 'a', cancel: CancelToken());
+        expect(calls, 3);
+
+        // Adding d evicts b (LRU); a and c remain cached.
+        await impl.fetch('src:1', 'd', cancel: CancelToken());
+        expect(calls, 4);
+        await impl.fetch('src:1', 'a', cancel: CancelToken());
+        await impl.fetch('src:1', 'c', cancel: CancelToken());
+        expect(calls, 4);
+        await impl.fetch('src:1', 'b', cancel: CancelToken());
+        expect(calls, 5, reason: 'evicted entry refetched');
+
+        impl.clearAccount('src:1');
+        await impl.fetch('src:1', 'd', cancel: CancelToken());
+        expect(calls, 6);
+      },
+    );
+
+    test(
+      'does not cache transient errors and reports 401 auth failure',
+      () async {
+        final authFailed = <String>[];
+        var calls = 0;
+        late Result<String?, SourceError> reply;
+        final provider = _FakeLyricsProvider((_, _) async {
+          calls++;
+          return reply;
+        });
+        final impl = CloudLyricsImpl(
+          providerFor: (_) => provider,
+          kindOf: (_) => SourceKind.webdav,
+          reportAuthFailed: authFailed.add,
+        );
+
+        reply = const Err(SourceError(SourceErrorKind.offline));
+        expect(
+          await impl.fetch('src:1', 'a.lrc', cancel: CancelToken()),
+          isNull,
+        );
+        expect(impl.missedCount, 0);
+
+        reply = const Err(
+          SourceError(SourceErrorKind.authFailed, statusCode: 401),
+        );
+        expect(
+          await impl.fetch('src:1', 'a.lrc', cancel: CancelToken()),
+          isNull,
+        );
+        expect(authFailed, ['src:1']);
+        expect(impl.missedCount, 0);
+
+        reply = const Ok('[00:05.00]Recovered');
+        final text = await impl.fetch('src:1', 'a.lrc', cancel: CancelToken());
+        expect(text?.text, '[00:05.00]Recovered');
+        expect(calls, 3);
+      },
+    );
+  });
+
+  group('watchLyricsFacts cloudItem', () {
+    late AppDatabase db;
+
+    setUp(() => db = openTestDb());
+    tearDown(() => db.close());
+
+    test('selects source_uid and builds cloudItem for Subsonic remote and WebDAV present/remote with lrc_locator', () async {
+      final subId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        name: 'Nav',
+        root: 'https://nav.local',
+      );
+      final davId = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        name: 'Dav',
+        root: 'https://dav.local',
+      );
+      final subUid = (await (db.select(
+        db.sources,
+      )..where((s) => s.id.equals(subId))).getSingle()).uid;
+      final davUid = (await (db.select(
+        db.sources,
+      )..where((s) => s.id.equals(davId))).getSingle()).uid;
+
+      final subTrack = TrackId(
+        await addTrack(
+          db,
+          subId,
+          locator: 'song-7',
+          status: TrackStatus.remote,
+        ),
+      );
+      final davPresentWithLrc = TrackId(
+        await addTrack(db, davId, locator: 'a/song.flac'),
+      );
+      final davRemoteWithLrc = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'b/fav.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      final davRemoteNoLrc = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'c/browsed.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      final davMissingWithLrc = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'd/gone.flac',
+          status: TrackStatus.missing,
+        ),
+      );
+
+      for (final pair in [
+        (davPresentWithLrc, 'a/song.lrc'),
+        (davRemoteWithLrc, 'b/fav.lrc'),
+        (davMissingWithLrc, 'd/gone.lrc'),
+      ]) {
+        await db
+            .into(db.trackDetails)
+            .insert(
+              TrackDetailsCompanion.insert(
+                trackId: Value(pair.$1.value),
+                lrcLocator: Value(pair.$2),
+              ),
+            );
+      }
+
+      expect(
+        (await watchLyricsFacts(db, subTrack).first)!.cloudItem,
+        CloudLyricsItem(
+          sourceUid: subUid,
+          kind: SourceKind.subsonic,
+          locator: 'song-7',
+        ),
+      );
+      expect(
+        (await watchLyricsFacts(db, davPresentWithLrc).first)!.cloudItem,
+        CloudLyricsItem(
+          sourceUid: davUid,
+          kind: SourceKind.webdav,
+          locator: 'a/song.lrc',
+        ),
+      );
+      expect(
+        (await watchLyricsFacts(db, davRemoteWithLrc).first)!.cloudItem,
+        CloudLyricsItem(
+          sourceUid: davUid,
+          kind: SourceKind.webdav,
+          locator: 'b/fav.lrc',
+        ),
+      );
+      expect(
+        (await watchLyricsFacts(db, davRemoteNoLrc).first)!.cloudItem,
+        isNull,
+      );
+      expect(
+        (await watchLyricsFacts(db, davMissingWithLrc).first)!.cloudItem,
+        isNull,
+      );
+
+      // Deleted source clears cloudItem.
+      await (db.update(db.sources)..where((s) => s.id.equals(subId))).write(
+        const SourcesCompanion(deletedAt: Value(99)),
+      );
+      expect((await watchLyricsFacts(db, subTrack).first)!.cloudItem, isNull);
+    });
+  });
+
+  group('trackLyricsProvider with CloudLyrics', () {
+    late AppDatabase db;
+
+    setUp(() => db = openTestDb());
+    tearDown(() => db.close());
+
+    Future<TrackLyrics> settled(ProviderContainer container, TrackId id) async {
+      final sub = container.listen(trackLyricsProvider(id), (_, _) {});
+      addTearDown(sub.close);
+      for (var i = 0; i < 30; i++) {
+        await pumpEventQueue();
+        final value = container.read(trackLyricsProvider(id));
+        if (value is! LyricsLoading) return value;
+      }
+      return container.read(trackLyricsProvider(id));
+    }
+
+    test('shows synced/plain cloud lyrics as file lyrics, skips WebDAV remote without lrc_locator, and lets pin win', () async {
+      final subId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        name: 'Nav',
+        root: 'https://nav.local',
+      );
+      final davId = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        name: 'Dav',
+        root: 'https://dav.local',
+      );
+      final subTrack = TrackId(
+        await addTrack(db, subId, locator: 's-1', status: TrackStatus.remote),
+      );
+      final davRemoteLrc = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'x/song.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      final davRemoteBare = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'y/nolrc.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      await db
+          .into(db.trackDetails)
+          .insert(
+            TrackDetailsCompanion.insert(
+              trackId: Value(davRemoteLrc.value),
+              lrcLocator: const Value('x/song.lrc'),
+            ),
+          );
+
+      final fetchedLocators = <String>[];
+      final cloudLyrics = CloudLyricsImpl(
+        providerFor: (_) => _FakeLyricsProvider((locator, _) async {
+          fetchedLocators.add(locator);
+          if (locator == 's-1') {
+            return const Ok('[00:01.00]Synced cloud line');
+          }
+          if (locator == 'x/song.lrc') {
+            return const Ok('Plain sidecar line');
+          }
+          return const Ok(null);
+        }),
+        kindOf: (uid) =>
+            uid.contains('Nav') ? SourceKind.subsonic : SourceKind.webdav,
+        reportAuthFailed: (_) {},
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(_MemSettings()),
+          remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
+          cloudLyricsProvider.overrideWithValue(cloudLyrics),
+          installedPluginsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // 1. Subsonic synced lyrics.
+      final subState = await settled(container, subTrack);
+      expect(subState, isA<LyricsShown>());
+      final subShown = (subState as LyricsShown).lyrics;
+      expect(subShown.synced, isTrue);
+      expect(subShown.origin, LyricsOrigin.tag);
+      expect(subShown.lines.single.text, 'Synced cloud line');
+
+      // 2. WebDAV remote row with lrc_locator shows plain sidecar lyrics.
+      final davState = await settled(container, davRemoteLrc);
+      expect(davState, isA<LyricsShown>());
+      final davShown = (davState as LyricsShown).lyrics;
+      expect(davShown.synced, isFalse);
+      expect(davShown.origin, LyricsOrigin.lrc);
+      expect(davShown.lines.single.text, 'Plain sidecar line');
+
+      // 3. WebDAV remote row without lrc_locator makes ZERO requests.
+      final bareState = await settled(container, davRemoteBare);
+      expect(bareState, isNot(isA<LyricsShown>()));
+      expect(fetchedLocators, ['s-1', 'x/song.lrc']);
+
+      // 4. Pinned online copy wins over cloud file lyrics.
+      await PinStore(db).put(
+        subTrack,
+        providerId: 'plugin-lrclib',
+        providerName: 'LRCLIB',
+        remoteId: 'r-1',
+        syncedText: '[00:02.00]Pinned wins',
+        now: 1000,
+      );
+      await pumpEventQueue();
+      final afterPin = await settled(container, subTrack);
+      expect(afterPin, isA<LyricsShown>());
+      expect((afterPin as LyricsShown).lyrics.origin, LyricsOrigin.online);
+      expect(afterPin.lyrics.lines.single.text, 'Pinned wins');
+    });
+  });
+}

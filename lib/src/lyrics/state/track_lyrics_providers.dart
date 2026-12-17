@@ -3,11 +3,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/cancel_token.dart';
+import '../../library/domain/cloud/cloud_lyrics.dart';
 import '../../media/domain/track_id.dart';
 import '../../playback/domain/playable.dart';
+import '../../playback/domain/remote_origin.dart';
 import '../../playback/state/playback_data_providers.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/local_lyrics_read.dart';
+import '../data/lyrics_parse_jobs.dart';
+import '../domain/lrc_parser.dart';
 import '../domain/local_lyrics_pick.dart';
 import '../domain/lyrics_facts.dart';
 import '../domain/lyrics.dart';
@@ -37,10 +42,50 @@ final _log = Logger('lyrics_state');
 /// is shown as "no lyrics" and tried again the next time it is watched.
 Duration? _noRetry(int count, Object error) => null;
 
+/// Cloud lyrics port. Inert by default; overridden at the composition root.
+final cloudLyricsProvider = Provider<CloudLyrics>((_) => const NoCloudLyrics());
+
+Future<LocalLyricsRead> _readCloudLyrics(
+  TrackId id,
+  CloudLyrics cloudLyrics,
+  CloudLyricsItem item,
+  CancelToken cancel,
+) async {
+  final LyricsText? fetched;
+  try {
+    fetched = await cloudLyrics.fetch(
+      item.sourceUid,
+      item.locator,
+      cancel: cancel,
+    );
+  } on Object catch (e) {
+    _log.warning('track ${id.value}: cloud lyrics failed (${e.runtimeType})');
+    return const LocalLyricsRead();
+  }
+  if (fetched == null || cancel.isCancelled) return const LocalLyricsRead();
+  final origin = fetched.fromSidecar ? LyricsOrigin.lrc : LyricsOrigin.tag;
+  final text = fetched.text;
+  final Lyrics? parsed;
+  try {
+    parsed = text.length > lyricsIsolateThreshold
+        ? await runInIsolate(() => parseLyricsText(text, origin))
+        : parseLyricsText(text, origin);
+  } on Object catch (e) {
+    _log.warning(
+      'track ${id.value}: cloud lyrics parse failed (${e.runtimeType})',
+    );
+    return const LocalLyricsRead();
+  }
+  if (parsed == null) return const LocalLyricsRead();
+  return fetched.fromSidecar
+      ? LocalLyricsRead(lrc: parsed)
+      : LocalLyricsRead(tag: parsed);
+}
+
 /// What the local sources hold for one track. Re-runs only when the file
 /// identity changes (revisions, `.lrc` locator), never on a choice write or a
 /// setting flip. Playability comes only from the playback resolver; a track
-/// without a local file is answered without any I/O.
+/// without a local file is answered without any I/O except live cloud lyrics.
 final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
   (ref, id) async {
     final loader = ref.read(lyricsLoaderProvider);
@@ -48,9 +93,11 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
     final cancel = LoadCancel();
     ref.onDispose(cancel.cancel);
     final resolver = ref.read(playableResolverProvider);
-    final key = await ref.watch(
-      lyricsFactsProvider(id).selectAsync((f) => f?.readKey),
+    final selected = await ref.watch(
+      lyricsFactsProvider(id).selectAsync((f) => (f?.readKey, f?.cloudItem)),
     );
+    final key = selected.$1;
+    final cloudItem = selected.$2;
     final playable = (await resolver.resolve([id]))[id];
     switch (playable) {
       case LocalFile(:final path):
@@ -71,6 +118,15 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
           if (!cancel.isCancelled) rethrow;
           return await Completer<LocalLyricsRead>().future;
         }
+      case RemoteStream(origin: CloudOrigin()) when cloudItem != null:
+        final cloudCancel = CancelToken();
+        ref.onDispose(cloudCancel.cancel);
+        return _readCloudLyrics(
+          id,
+          ref.read(cloudLyricsProvider),
+          cloudItem,
+          cloudCancel,
+        );
       // A remote track has no local file, so it has no local lyrics: the
       // order goes on to the cache and the lookup. A `remote` failure of the
       // resolver is transient (timeout, proxy not ready) and reads the same.
