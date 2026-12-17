@@ -379,7 +379,7 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
   [system-architecture-lyrics-translation.md](./system-architecture-lyrics-translation.md) § UI.
 
 Where they are used: the card in `MobileNowPlaying`, the lyrics screen (`screens/now_playing/ui/mobile/lyrics_screen*.dart`, see
-[system-architecture-playback.md](./system-architecture-playback.md) Now Playing mobile) and the desktop `DesktopSidePane`.
+[shell-and-navigation.md](./shell-and-navigation.md#now-playing-miniplayer-and-queue-ui) Now Playing mobile) and the desktop `DesktopSidePane`.
 
 ## Dart side: "Lời cho bài này" and the source button (`lyrics/ui/`)
 
