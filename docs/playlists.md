@@ -15,8 +15,12 @@ and `playlist_entries` (schema and triggers: `docs/database.md`).
 - **Writable boundary (`playlist_sql.dart`):** `writablePlaylistPredicate`
   (`deleted_at IS NULL AND (kind IS NULL OR kind = 'favorites')`) gates every
   UI/AI write and `summarySql`. `queue` and `mood` rows count as gone for
-  playlist writes. Future callers inserting `kind = 'mood'` must set `name_key`
-  (enforced by `playlists_mood_name_unique`).
+  playlist writes. Callers inserting `kind = 'mood'` must set `name_key`: the
+  partial unique index `playlists_mood_name_unique` treats NULLs as distinct,
+  so a NULL silently bypasses it.
+- **Store atomicity & watching (`playlist_repository.dart`):** every
+  `PlaylistStore` write is one transaction; `watchSummaries` and `watchPlaylist`
+  use `throttledQuery`.
 - **Ordering and timestamps:**
   - `playlist_entries` (`sort_key`) uses fractional keys (`generateKeyBetween`).
     `moveEntryWrite` (`playlist_entry_writes.dart`) places the new key between
@@ -87,10 +91,13 @@ non-empty queue is replaced or cleared ([playback.md](playback.md)), mounted at
 - **Isolation:** `summarySql` and `writablePlaylistPredicate` exclude queues;
   `loadDetail`/`loadPlaylist` read them for M3U export (callers excluding
   queues check `summary.savedQueue`).
-- **Play and delete (`saved_queue_writes.dart`):** playing calls `touch(uid)`
-  first so saving the replaced queue cannot evict it. `deleteSavedQueueRow` and
-  `removeMissingSavedQueueEntries` hard-delete (`kind = 'queue'`, no
-  tombstones; not synced). Deleting navigates to `/playlists/queues` first.
+- **Actions, play, and delete (`saved_queue_play.dart`,
+  `saved_queue_actions.dart`, `saved_queue_writes.dart`):** saved-queue actions
+  read the queue when chosen, never from the menu snapshot. Playing calls
+  `touch(uid)` (`saved_queue_play.dart`) first so saving the replaced queue
+  cannot evict it. `deleteSavedQueueRow` and `removeMissingSavedQueueEntries`
+  hard-delete (`kind = 'queue'`, no tombstones; not synced). Deleting navigates
+  to `/playlists/queues` first.
 
 ## M3U import and export
 
@@ -127,8 +134,9 @@ Layer split:
 
 - `M3uExportService` handles `exportPlaylist` (playlists, Favorites, saved
   queues) and `exportTracks` (History, Most played).
-- Regular playlists offer relative or absolute paths (relative uses `Documents`
-  on iOS, target directory elsewhere); Favorites exports absolute paths only.
+- Only regular playlists offer relative paths (`Documents` on iOS, target
+  directory elsewhere); Favorites, saved queues, History, and Most played export
+  absolute paths only.
 - Rows without a local file (remote, CUE) or unrepresentable paths count as
   `skipped`. Any failure discards a created `SaveTarget` via
   `DocumentPicker.discard`.
