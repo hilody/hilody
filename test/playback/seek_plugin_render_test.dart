@@ -518,9 +518,7 @@ void main() {
 
         final installed = FakeInstalledSeekStyles([
           sampleStyle('firefly'),
-          sampleStyle('neon'),
           sampleStyle('snail'),
-          sampleStyle('runner'),
         ]);
         final host = await pumpWithPlayer(
           tester,
@@ -638,6 +636,40 @@ void main() {
         expect(identical(mainAfterTheme, mainAfterPaint), isFalse);
         expect(identical(starAfterTheme, starAfterPaint), isFalse);
 
+        // Changing main draw only (colour source) with the same plugin,
+        // decoded skin, paint and scheme rebuilds only the main render.
+        await host.container
+            .read(seekStyleTuningProvider.notifier)
+            .update(
+              (t) => t.withEntry('plugin:$mainId', const {'colour': 'mine'}),
+            );
+        await tester.pump();
+        final mainAfterDraw = waveBar(tester).skin!;
+        expect(identical(mainAfterDraw, mainAfterTheme), isFalse);
+        expect(
+          identical(mainAfterDraw.skin.emitter!.image, mainEmitter),
+          isTrue,
+        );
+        expect(identical(waveBar(tester).fallbackSkin, starAfterTheme), isTrue);
+
+        // Changing ★ draw only (colour source) rebuilds only the ★ render.
+        await host.container
+            .read(seekStyleTuningProvider.notifier)
+            .update(
+              (t) => t.withEntry('plugin:$starId', const {'colour': 'mine'}),
+            );
+        await tester.pump();
+        final starAfterDraw = waveBar(tester).fallbackSkin!;
+        expect(identical(starAfterDraw, starAfterTheme), isFalse);
+        expect(
+          identical(
+            (starAfterDraw.skin.thumb! as KSpriteThumb).image,
+            starThumb,
+          ),
+          isTrue,
+        );
+        expect(identical(waveBar(tester).skin, mainAfterDraw), isTrue);
+
         // Disposing the decoded skin prevents reusing the cached render.
         mainDecoded.dispose();
         positions.add(
@@ -649,24 +681,9 @@ void main() {
         );
         await tester.pump();
         final mainAfterDispose = waveBar(tester).skin!;
-        expect(identical(mainAfterDispose, mainAfterTheme), isFalse);
+        expect(identical(mainAfterDispose, mainAfterDraw), isFalse);
         expect(mainAfterDispose.skin.emitter, isNull);
-        expect(identical(waveBar(tester).fallbackSkin, starAfterTheme), isTrue);
-
-        // Changing draw (style choice) produces new instances.
-        await host.container
-            .read(seekStyleChoiceProvider.notifier)
-            .set(PluginSeekStyle(sampleId('neon')));
-        await host.container
-            .read(seekFallbackChoiceProvider.notifier)
-            .set(PluginFallback(sampleId('runner')));
-        await settleIo(tester);
-        await tester.pump();
-        expect(identical(waveBar(tester).skin, mainAfterDispose), isFalse);
-        expect(
-          identical(waveBar(tester).fallbackSkin, starAfterTheme),
-          isFalse,
-        );
+        expect(identical(waveBar(tester).fallbackSkin, starAfterDraw), isTrue);
       },
     );
   });
