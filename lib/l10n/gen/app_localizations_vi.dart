@@ -12281,4 +12281,74 @@ class AppLocalizationsVi extends AppLocalizations {
   String cloudSearchEmptyMessage(String account) {
     return 'Đã tìm trên $account.';
   }
+
+  @override
+  String cloudFolderFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tệp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudFolderCountEmpty => 'Trống';
+
+  @override
+  String get cloudFolderEmpty => 'Thư mục này trống.';
+
+  @override
+  String get cloudFolderLoading => 'Đang tải thư mục';
+
+  @override
+  String cloudFolderLoadErrorDetail(String account) {
+    return '$account không trả lời. Kiểm tra kết nối rồi thử lại.';
+  }
+
+  @override
+  String get cloudSearchFoldersAndFiles => 'Thư mục và tệp';
+
+  @override
+  String get cloudFolderMenuAdd => 'Thêm vào thư viện';
+
+  @override
+  String get cloudFolderMenuAddDesc => 'Quét thư mục này và mọi thư mục con';
+
+  @override
+  String get cloudFolderMenuRemove => 'Bỏ khỏi thư viện';
+
+  @override
+  String get cloudFolderMenuRemoveDesc => 'Tệp trên server không bị xoá';
+
+  @override
+  String cloudFolderAddedScanning(String name) {
+    return 'Đã thêm “$name” vào Thư viện · đang quét';
+  }
+
+  @override
+  String cloudFolderRemoveTitle(String name) {
+    return 'Bỏ “$name” khỏi Thư viện?';
+  }
+
+  @override
+  String get cloudFolderRemoveBody =>
+      'Bài trong thư mục này rời thư viện. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện. Lịch sử giữ tên bài.';
+
+  @override
+  String cloudFolderRemoveDetail(String account) {
+    return 'Tệp trên $account không bị xoá; thư mục vẫn duyệt được ở Trực tuyến.';
+  }
+
+  @override
+  String get cloudFolderRemoveConfirm => 'Bỏ thư mục';
+
+  @override
+  String cloudFolderRemoved(String name) {
+    return 'Đã bỏ “$name” khỏi Thư viện';
+  }
+
+  @override
+  String get cloudFolderUndoStale =>
+      'Không thể hoàn tác vì danh sách thư mục đã thay đổi';
 }

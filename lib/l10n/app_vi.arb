@@ -9851,5 +9851,64 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cloudFolderFileCount": "{count, plural, other{{count} tệp}}",
+  "@cloudFolderFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudFolderCountEmpty": "Trống",
+  "cloudFolderEmpty": "Thư mục này trống.",
+  "cloudFolderLoading": "Đang tải thư mục",
+  "cloudFolderLoadErrorDetail": "{account} không trả lời. Kiểm tra kết nối rồi thử lại.",
+  "@cloudFolderLoadErrorDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchFoldersAndFiles": "Thư mục và tệp",
+  "cloudFolderMenuAdd": "Thêm vào thư viện",
+  "cloudFolderMenuAddDesc": "Quét thư mục này và mọi thư mục con",
+  "cloudFolderMenuRemove": "Bỏ khỏi thư viện",
+  "cloudFolderMenuRemoveDesc": "Tệp trên server không bị xoá",
+  "cloudFolderAddedScanning": "Đã thêm “{name}” vào Thư viện · đang quét",
+  "@cloudFolderAddedScanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveTitle": "Bỏ “{name}” khỏi Thư viện?",
+  "@cloudFolderRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveBody": "Bài trong thư mục này rời thư viện. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện. Lịch sử giữ tên bài.",
+  "cloudFolderRemoveDetail": "Tệp trên {account} không bị xoá; thư mục vẫn duyệt được ở Trực tuyến.",
+  "@cloudFolderRemoveDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveConfirm": "Bỏ thư mục",
+  "cloudFolderRemoved": "Đã bỏ “{name}” khỏi Thư viện",
+  "@cloudFolderRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderUndoStale": "Không thể hoàn tác vì danh sách thư mục đã thay đổi"
 }

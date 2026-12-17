@@ -343,4 +343,52 @@ void main() {
       expect(tintOf(t, 'Music')!.a, 0);
     });
   });
+
+  testWidgets(
+    'KFolderPickerLoading.spinner renders a bare 24 dp spinner with live-region label',
+    (t) async {
+      await t.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: KFolderPickerLoading.spinner(
+                semanticLabel: 'Loading folder',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Loading folder'), findsNothing);
+      final label = find.bySemanticsLabel('Loading folder');
+      expect(label, findsOneWidget);
+      expect(
+        t.getSemantics(label),
+        isSemantics(label: 'Loading folder', isLiveRegion: true),
+      );
+      final indicator = find.byType(CircularProgressIndicator);
+      expect(indicator, findsOneWidget);
+      expect(t.getSize(indicator), const Size(KSpace.x6, KSpace.x6));
+    },
+  );
+
+  testWidgets('KFolderPickerLoading stays still when animations are off', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: Center(
+              child: KFolderPickerLoading.spinner(semanticLabel: 'Loading'),
+            ),
+          ),
+        ),
+      ),
+    );
+    // A spinning indicator keeps scheduling frames; a still one does not.
+    await t.pump(const Duration(milliseconds: 100));
+    expect(t.binding.hasScheduledFrame, isFalse);
+  });
 }

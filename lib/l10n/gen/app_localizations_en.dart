@@ -13163,4 +13163,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudSearchEmptyMessage(String account) {
     return 'Searched on $account.';
   }
+
+  @override
+  String cloudFolderFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudFolderCountEmpty => 'Empty';
+
+  @override
+  String get cloudFolderEmpty => 'This folder is empty.';
+
+  @override
+  String get cloudFolderLoading => 'Loading folder';
+
+  @override
+  String cloudFolderLoadErrorDetail(String account) {
+    return '$account didn’t respond. Check your connection and try again.';
+  }
+
+  @override
+  String get cloudSearchFoldersAndFiles => 'Folders and files';
+
+  @override
+  String get cloudFolderMenuAdd => 'Add to library';
+
+  @override
+  String get cloudFolderMenuAddDesc =>
+      'Scan this folder and all its subfolders';
+
+  @override
+  String get cloudFolderMenuRemove => 'Remove from library';
+
+  @override
+  String get cloudFolderMenuRemoveDesc =>
+      'Files on the server won’t be deleted';
+
+  @override
+  String cloudFolderAddedScanning(String name) {
+    return 'Added “$name” to library · scanning';
+  }
+
+  @override
+  String cloudFolderRemoveTitle(String name) {
+    return 'Remove “$name” from the library?';
+  }
+
+  @override
+  String get cloudFolderRemoveBody =>
+      'Songs in this folder leave the library. Liked songs and songs in playlists stay in the library. History keeps song titles.';
+
+  @override
+  String cloudFolderRemoveDetail(String account) {
+    return 'Files on $account won’t be deleted; you can still browse this folder in Online.';
+  }
+
+  @override
+  String get cloudFolderRemoveConfirm => 'Remove folder';
+
+  @override
+  String cloudFolderRemoved(String name) {
+    return 'Removed “$name” from the library';
+  }
+
+  @override
+  String get cloudFolderUndoStale =>
+      'Couldn’t undo because library folders changed';
 }

@@ -126,12 +126,14 @@ runs browse calls for that single viewed account:
   checking cancellation, account generation, and page generation across
   decoration and stopping further DB chunks once aborted.
 - `FolderBrowseController`: keeps the walked trail (`FolderTrailEntry` ids and
-  names), owns its per-level traversal seen-sets, supports `open`, `back`,
+  names), records discovered folder trails for `openFromSearch`, owns its
+  per-level traversal seen-sets, supports `open`, `openFromSearch`, `back`,
   `jumpTo`, `loadMore`, and `refresh`, and updates `FolderSessionEntries` per
-  parent folder: prunes removed children and subtrees (`replaceLevel`) only on
-  authoritative fresh listings (explicit `refresh` or a complete last page with
-  `nextPageToken == null`), while keeping accumulated multi-page entries on
-  ordinary cached Back navigation (`appendPage`).
+  parent folder: appends pages (`appendPage`) while more pages remain (including
+  page 1 of a multi-page `refresh`, so visited subtrees from later pages are not
+  pruned prematurely) and replaces the level (`replaceLevel`) only when the
+  final page (`nextPageToken == null`) completes with the full accumulated set
+  of children.
 - `CloudSearchController`: debounces input by 300 ms, cancels pending timers
   and in-flight `CancelToken`s immediately on replacement or disposal, and
   returns `CloudSearchIdle` with zero calls for blank queries. Both surfaces
@@ -267,6 +269,24 @@ the already-active plugin.
   (and `CloudServerBusyNotice` on `rateLimited`), and `LibrarySearchResults`
   (debounced `cloudLibrarySearchProvider` showing at most 5 Songs rows followed
   by Albums and Artists shelves, with no frame-1 auto-pagination).
+- **Folder browser body (`lib/src/online/ui/cloud/folder/`)**:
+  `FolderCloudBody` (wired to the `CloudBrowseView.folder` branch of
+  `CloudPage`) opens directly at the viewed account's root, renders the
+  non-interactive `FolderRootRow` at root on both shells and `KFolderHeader`
+  (mobile, tap up / long-press "Đi tới thư mục") or `KBreadcrumb` (desktop,
+  starting with the account name, collapsing deep paths behind "…") at deeper
+  levels, lists folders before audio files with pull-to-refresh / F5 /
+  `NearEndListener` pagination, scrolls and flashes the left folder on step-up,
+  and switches to `FolderSearchResults` ("Thư mục và tệp") while searching
+  (local session filter with zero extra requests when `supportsServerSearch` is
+  false, or paginated server search when true). `FolderCloudRow` renders child
+  counts only when supplied by the server, moves the grey live library status
+  line up under the name when counts are absent, and opens `openCloudFolderMenu`
+  from ⋮ or desktop right-click (Add via `addLibraryFolder` with SnackBar
+  `[Hoàn tác]` calling `undoAdd(receipt)`, Remove via `confirmRemoveCloudFolder`
+  + `removeLibraryFolder`, or a dimmed row when already covered by an ancestor
+  or whole account); files reuse `CloudSongRow`, `playCloudSongs`
+  (`ensureTrack`), and `openCloudSongMenu`.
 - **Detail routes (`lib/src/online/ui/cloud/cloud_routes.dart` & `library/detail/`)**:
   `/online/cloud/:kind/album/:uid/:id`, `…/artist/:uid/:id`,
   `…/artist/:uid/:id/top-songs`, and `…/playlist/:uid/:id` are wrapped in
