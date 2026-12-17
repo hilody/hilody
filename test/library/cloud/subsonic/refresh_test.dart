@@ -45,6 +45,7 @@ class _Offline extends SourceHttpClient {
     CancelToken? cancel,
     Duration? deadline,
     int? maxBytes,
+    bool deadlineIncludesQueue = false,
   }) async {
     sent = request;
     timeout = deadline;
@@ -281,4 +282,39 @@ void main() {
       ['Duo/Band'],
     );
   });
+
+  test(
+    'notifies artist and genre streams after refreshing track names',
+    () async {
+      await refresh.refresh(id);
+      final artistEmissions = <List<String>>[];
+      final genreEmissions = <List<String>>[];
+      final aSub = db
+          .select(db.trackArtists)
+          .watch()
+          .listen(
+            (rows) => artistEmissions.add([for (final r in rows) r.artistName]),
+          );
+      final gSub = db
+          .select(db.trackGenres)
+          .watch()
+          .listen(
+            (rows) => genreEmissions.add([for (final r in rows) r.genreName]),
+          );
+      addTearDown(aSub.cancel);
+      addTearDown(gSub.cancel);
+      await pumpEventQueue();
+      expect(artistEmissions.last, ['Alice']);
+      expect(genreEmissions.last, ['Folk']);
+
+      song['artist'] = 'Charlie';
+      song['genres'] = [
+        {'value': 'Jazz'},
+      ];
+      await refresh.refresh(id);
+      await pumpEventQueue();
+      expect(artistEmissions.last, ['Charlie']);
+      expect(genreEmissions.last, ['Jazz']);
+    },
+  );
 }

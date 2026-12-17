@@ -18,8 +18,9 @@ Stream<LyricsFacts?> watchLyricsFacts(AppDatabase db, TrackId id) {
         'd.lrc_revision AS lrc_revision, c.mode AS mode, '
         't.title AS title, t.artist AS artist, t.album AS album, '
         't.duration_ms AS duration_ms, t.status AS status, '
-        't.locator AS locator, s.kind AS source_kind, s.root AS source_root, '
-        's.account AS source_account, s.deleted_at AS source_deleted_at, '
+        't.locator AS locator, s.uid AS source_uid, s.kind AS source_kind, '
+        's.root AS source_root, s.account AS source_account, '
+        's.deleted_at AS source_deleted_at, '
         '(SELECT group_concat(artist_name, char(31)) FROM '
         '(SELECT artist_name FROM track_artists WHERE track_id = t.id '
         'ORDER BY position)) AS artists '
@@ -59,6 +60,7 @@ Stream<LyricsFacts?> watchLyricsFacts(AppDatabase db, TrackId id) {
                   _ => null,
                 },
                 item: _itemOf(row),
+                cloudItem: _cloudItemOf(row),
               ),
       )
       .distinct();
@@ -79,4 +81,39 @@ SourceItem? _itemOf(QueryRow row) {
     account: row.readNullable<String>('source_account'),
     itemId: row.read<String>('locator'),
   );
+}
+
+/// The cloud lyrics target of a live Subsonic or WebDAV row (`present` or
+/// `remote`). WebDAV only yields an item when `track_details.lrc_locator` is
+/// already known so no speculative requests are sent.
+CloudLyricsItem? _cloudItemOf(QueryRow row) {
+  if (row.readNullable<int>('source_deleted_at') != null) return null;
+  final status = row.readNullable<String>('status');
+  if (status != TrackStatus.present && status != TrackStatus.remote) {
+    return null;
+  }
+  final uid = row.readNullable<String>('source_uid');
+  if (uid == null || uid.isEmpty) return null;
+  final kind = row.readNullable<String>('source_kind');
+  if (kind == SourceKind.subsonic) {
+    final locator = row.readNullable<String>('locator');
+    if (locator == null || locator.isEmpty) return null;
+    return CloudLyricsItem(
+      sourceUid: uid,
+      kind: kind!,
+      locator: locator,
+      revision: row.readNullable<String>('revision'),
+    );
+  }
+  if (kind == SourceKind.webdav) {
+    final lrc = row.readNullable<String>('lrc_locator');
+    if (lrc == null || lrc.isEmpty) return null;
+    return CloudLyricsItem(
+      sourceUid: uid,
+      kind: kind!,
+      locator: lrc,
+      revision: row.readNullable<String>('lrc_revision'),
+    );
+  }
+  return null;
 }

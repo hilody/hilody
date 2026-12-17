@@ -44,8 +44,11 @@ List<RouteBase> cloudRoutes() {
   ];
 }
 
+String cloudAccountPath(String kind, String uid) =>
+    '/online/cloud/$kind/accounts/${Uri.encodeComponent(uid)}';
+
 void openCloudAccountPage(BuildContext context, String kind, String uid) =>
-    context.push('/online/cloud/$kind/accounts/${Uri.encodeComponent(uid)}');
+    context.push(cloudAccountPath(kind, uid));
 
 Future<void> openCloudAccountReAdd(
   BuildContext context,

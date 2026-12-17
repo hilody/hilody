@@ -73,4 +73,22 @@ void main() {
     raw.remove('size');
     expect(SubsonicSong.fromJson(raw).revision, isNull);
   });
+
+  test(
+    'accepts integer JSON values for id, title, album, artist and coverArt',
+    () {
+      final parsed = SubsonicSong.fromJson({
+        'id': 123,
+        'title': 1989,
+        'album': 21,
+        'artist': 777,
+        'coverArt': 456,
+      }, detail: true);
+      expect(parsed.locator, '123');
+      expect(parsed.title, '1989');
+      expect(parsed.album, '21');
+      expect(parsed.artists, ['777']);
+      expect(parsed.coverRef, '456');
+    },
+  );
 }

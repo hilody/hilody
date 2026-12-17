@@ -329,7 +329,7 @@ distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy to
 `source_mounts` (500 ids per query) and decides in this order (`decidePlayable`, pure):
 
 1. no track row: `unknownTrack`;
-2. `sources.deleted_at` set: `removedSource`;
+2. `sources.deleted_at` set: `remote` for tombstoned cloud sources (`webdav`, `subsonic`), else `removedSource`;
 3. status `missing`, `hidden`, `remote`: the same reason;
 4. locator ending in `#\d+` (the foundation CUE rule): `cue`;
 5. source kind not `local`: `remote`;
@@ -339,10 +339,14 @@ distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy to
 
 **Remote rows.** Before the local decision, `remoteRefOf` selects live sources for the
 `RemotePlayback` port. A plugin row with status `remote` uses `PluginOrigin(sources.root)` and
-the row's account. A scanned cloud file with status `present` uses `CloudOrigin(sources.uid)`
-and the source kind. WebDAV has scanned files. Subsonic and unscanned cloud entries have status
-`remote` and stay unplayable. A deleted source never reaches either port. The start guard
-looks up locks only for remote plugin rows.
+the row's account. A cloud row (`webdav` or `subsonic`) with status `present` or `remote`
+(excluding locators with a `#\d+` CUE suffix and rows marked `scan_error = 'cloud_gone'`,
+which resolve to `Unplayable(missing)`) uses `CloudOrigin(sources.uid, kind:)` regardless of
+which account is currently viewed in the browser. A deleted source never reaches either port:
+local and plugin sources resolve to `Unplayable(removedSource)`, while tombstoned cloud
+sources (`webdav` or `subsonic`) resolve to `Unplayable(remote)`. Cloud refs carry the
+selected `trackId` in `RemoteTrackRef` so `urlFor` stays in memory without repeating SQL.
+The start guard looks up locks only for remote plugin rows.
 
 `loadTrackInfos` reads cloud account identity in each chunk of tracks. `TrackInfo.cloudSourceUid`
 and `cloudSourceKind` identify the source independently of the active account in the browser.
@@ -354,13 +358,17 @@ route registry, range parsing, media sniff, playthrough lifecycle, failure memor
 a bounded pull stream and classifies transport errors. A normal response is read in closed
 ranges of up to 8 MiB. An opener that accepts a full GET for a range marks it
 `rangeHonoured = false`. The pump consumes one GET across chunk boundaries. A seek reopens
-and discards up to 32 MiB. Larger skips fail that body with `seek-unsupported`.
+and discards up to 32 MiB; larger skips, or a sequential discard that stalls, hits EOF, or
+exhausts its deadline, fail that body with `seek-unsupported` rather than restarting from
+byte 0.
 
 `BodyPump` asks `StreamCache` for bytes at the current offset and offers each upstream read
 at its starting offset. The default `NoStreamCache` retains nothing. `NetworkWake` and
 `ReconnectWait` let every route resume retries on connectivity changes within its existing
 deadline. `PausedNeedsConfig` uses the origin to open plugin settings or invoke
-`openCloudAccountProvider`, which defaults to the Online tab.
+`openCloudAccountProvider` (overridden in `lib/hilody.dart` to push the account edit page
+`/online/cloud/<kind>/accounts/<uid>`; `openCloudAccountReAddProvider` pushes the prefilled
+add-account page for removed sources).
 
 - **Port:** `urlFor(ref)` is an in-memory lookup: it never runs a script, never queries the database and never
   registers the URL. It may wait up to 1.5 s for the first plugin rows snapshot and the proxy's first bind, both
@@ -373,15 +381,18 @@ deadline. `PausedNeedsConfig` uses the origin to open plugin settings or invoke
 - **Implementation.** `lib/hilody.dart` installs `RoutedRemotePlayback` as `remotePlaybackProvider`.
   The resolver selects a port by origin. Subsequent engine calls use the second path segment
   (`source-plugin` or `source-cloud`). The app binds `pluginRemotePlaybackProvider` to
-  `onlineRemotePlaybackProvider`. The cloud provider defaults to `NoRemotePlayback`.
+  `onlineRemotePlaybackProvider` and `cloudRemotePlaybackProvider` to `cloudPlaybackProvider`
+  (`CloudRemotePlayback`).
 - **Default:** `NoRemotePlayback` (a bare container, or a test) answers `Unplayable(remote)` for every ref, which is
   what `decidePlayable` returns for a remote row. The provider is
   app-lifetime (a plain `Provider`, never `autoDispose`, watches nothing); every reader uses `ref.read`.
 - **Isolation:** each `urlFor` call is bounded by 2 s and has its own catch; a throw, a hang or an answer that is not
   its own origin's `RemoteStream` (a local file, another origin) leaves only that entry `Unplayable(remote)`. Other
   rows of the same window are unaffected.
-- **Lyrics and waveform:** `RemoteStream` gives lyrics `unavailable(remote)` and no waveform path (the seek bar uses
-  its fallback).
+- **Lyrics and waveform:** `RemoteStream` has no local waveform path (the seek bar uses
+  its fallback). Plugin streams have no local lyrics (`LocalLyricsRead()`); cloud streams
+  resolve file-tier lyrics through `CloudLyrics` (see
+  [system-architecture-lyrics.md](./system-architecture-lyrics.md)).
 
 ## Play log writer
 
@@ -464,7 +475,9 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
        `file://`) returns at once, nothing set. An empty or unreadable path is **not** local (media_kit's
        `getProperty` returns `""` on error);
     2. take the slot for `path`; none means refuse;
-    3. the format must be one of `mp3`, `mov`, `matroska`, else refuse with code `options-not-applied`;
+    3. the format must be in `remoteFormats(path)` — `mp3`, `mov`, `matroska` for
+       `source-plugin` (unchanged), or `mp3`, `mov`, `flac`, `ogg`, `wav`, `aiff`, `ape`,
+       `wv`, `dsf`, `aac` for `source-cloud` — else refuse with code `options-not-applied`;
     4. set `file-local-options/demuxer-lavf-format`, `file-local-options/demuxer-lavf-o=protocol_whitelist=[none]`
        and, for a resume offset, `file-local-options/start`;
        (mp3 only: `protocol_whitelist=[none],usetoc=1`, so ffmpeg seeks by the Xing/Info TOC instead of reading up to the target; no TOC = normal seek);

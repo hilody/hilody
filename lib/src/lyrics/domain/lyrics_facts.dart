@@ -4,6 +4,32 @@ import '../../media/domain/track_id.dart';
 import 'online/lyrics_candidate.dart';
 import 'online/source_item.dart';
 
+/// Cloud lyrics lookup target for a live Subsonic or WebDAV track.
+class CloudLyricsItem {
+  const CloudLyricsItem({
+    required this.sourceUid,
+    required this.kind,
+    required this.locator,
+    this.revision,
+  });
+
+  final String sourceUid;
+  final String kind;
+  final String locator;
+  final String? revision;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CloudLyricsItem &&
+      other.sourceUid == sourceUid &&
+      other.kind == kind &&
+      other.locator == locator &&
+      other.revision == revision;
+
+  @override
+  int get hashCode => Object.hash(sourceUid, kind, locator, revision);
+}
+
 /// What the database knows about the lyrics of one track. The audio path and
 /// whether the track is playable come from the playback resolver, never from
 /// here.
@@ -21,6 +47,7 @@ class LyricsFacts {
     this.album,
     this.duration,
     this.item,
+    this.cloudItem,
   });
 
   final TrackId trackId;
@@ -54,6 +81,10 @@ class LyricsFacts {
   /// files and for a removed source. Not part of [readKey].
   final SourceItem? item;
 
+  /// Cloud lyrics target for a live Subsonic or WebDAV track; null for local,
+  /// plugin, removed sources or WebDAV rows without a known `.lrc` sidecar.
+  final CloudLyricsItem? cloudItem;
+
   /// The online search key of the track.
   LyricsQuery get query => LyricsQuery(
     title: title,
@@ -81,7 +112,8 @@ class LyricsFacts {
       const ListEquality<String>().equals(other.artists, artists) &&
       other.album == album &&
       other.duration == duration &&
-      other.item == item;
+      other.item == item &&
+      other.cloudItem == cloudItem;
 
   @override
   int get hashCode => Object.hash(
@@ -97,6 +129,7 @@ class LyricsFacts {
     album,
     duration,
     item,
+    cloudItem,
   );
 }
 

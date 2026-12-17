@@ -80,6 +80,10 @@ extension _Stall on PlayerController {
   void _onStallTick() {
     if (!_watchActive) return _stopStallWatch();
     _askStartLost();
+    if (!_loadedOk) {
+      _askUnopenedCloudCut();
+      return;
+    }
     if (!_stallActive || _stallPending) return;
     final now = _mono();
     if (now - _stallAskMs < _stallAfter.inMilliseconds) return;
@@ -147,6 +151,54 @@ extension _Stall on PlayerController {
     final info = _remoteUri[token];
     final f = info == null ? null : _remote.startLost(info.uri);
     if (f == null) return;
+    _dirty = true;
+    _position = _startAt;
+    _furthest = _startAt;
+    await _pauseAt(token, f);
+    _saveNow();
+    _publish();
+    _flushTrackEnds();
+  }
+
+  /// Asks the port whether an unopened cloud entry already recorded a source or
+  /// network cut (for instance after a short head before the engine could
+  /// report duration). Rechecks token, generation and load state before pausing
+  /// so loaded playback, buffered audio and seeks stay untouched.
+  void _askUnopenedCloudCut() {
+    if (_lostPending || _stallPending) return;
+    final token = _loaded!;
+    final info = _remoteUri[token];
+    if (info == null || info.origin is! CloudOrigin) return;
+    _stallPending = true;
+    final generation = _generation;
+    _chain
+        .run(() => _onUnopenedCloudCut(token, generation))
+        .then<void>(
+          (_) {},
+          onError: (Object e) {
+            if (_disposed) {
+              _log.fine('unopened cloud cut check dropped: $e');
+            } else {
+              _log.warning('unopened cloud cut check failed: $e');
+            }
+          },
+        )
+        .whenComplete(() => _stallPending = false);
+  }
+
+  Future<void> _onUnopenedCloudCut(EngineToken token, int generation) async {
+    bool stale() =>
+        !_watchActive ||
+        _loadedOk ||
+        token != _loaded ||
+        generation != _generation;
+    if (stale()) return;
+    final info = _remoteUri[token];
+    if (info == null || info.origin is! CloudOrigin) return;
+    final f = await _failureWithin(info.uri);
+    if (stale() || f == null || f.failureClass == RemoteFailureClass.track) {
+      return;
+    }
     _dirty = true;
     _position = _startAt;
     _furthest = _startAt;
