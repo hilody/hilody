@@ -60,19 +60,13 @@ class _LibraryCloudTabsState extends ConsumerState<LibraryCloudTabs> {
   }
 
   Future<void> _goTo(int index) async {
-    if (!_pages.hasClients || _pages.page?.round() == index) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pages.jumpToPage(index);
+    if (!_pages.hasClients || (!_moving && _pages.page == index.toDouble())) {
       return;
     }
     final mine = ++_move;
     _moving = true;
     try {
-      await _pages.animateToPage(
-        index,
-        duration: KMotion.normal,
-        curve: KMotion.slide,
-      );
+      await KMotion.goToPage(context, _pages, index);
     } finally {
       if (mine == _move) _moving = false;
     }
@@ -119,9 +113,9 @@ class _LibraryCloudTabsState extends ConsumerState<LibraryCloudTabs> {
           KSecondaryTabBar(
             labels: [
               l10n.cloudTabNewest,
-              l10n.onlineKindAlbum,
-              l10n.onlineKindArtist,
-              l10n.onlineKindPlaylist,
+              l10n.libraryTabAlbums,
+              l10n.libraryTabArtists,
+              l10n.navPlaylists,
             ],
             selectedIndex: _selected,
             position: _position,
@@ -174,16 +168,59 @@ class _KeptLibraryTabState extends ConsumerState<_KeptLibraryTab>
   @override
   bool get wantKeepAlive => _loaded;
 
-  void _markLoaded(bool hasItems) {
-    if (hasItems && !_loaded) {
-      _loaded = true;
-      updateKeepAlive();
+  bool _hasItems() {
+    final kind = widget.kind.name;
+    return switch (widget.index) {
+      0 => ref.read(cloudNewestAlbumsProvider(kind)).items.isNotEmpty,
+      1 => ref.read(cloudAlbumsProvider(kind)).items.isNotEmpty,
+      2 => ref.read(cloudArtistsProvider(kind)).items.isNotEmpty,
+      _ => ref.read(cloudPlaylistsProvider(kind)).items.isNotEmpty,
+    };
+  }
+
+  void _listenKeepAlive() {
+    final kind = widget.kind.name;
+    void onChange(bool? _, bool now) {
+      if (_loaded != now) {
+        _loaded = now;
+        updateKeepAlive();
+      }
     }
+
+    switch (widget.index) {
+      case 0:
+        ref.listen(
+          cloudNewestAlbumsProvider(kind).select((s) => s.items.isNotEmpty),
+          onChange,
+        );
+      case 1:
+        ref.listen(
+          cloudAlbumsProvider(kind).select((s) => s.items.isNotEmpty),
+          onChange,
+        );
+      case 2:
+        ref.listen(
+          cloudArtistsProvider(kind).select((s) => s.items.isNotEmpty),
+          onChange,
+        );
+      default:
+        ref.listen(
+          cloudPlaylistsProvider(kind).select((s) => s.items.isNotEmpty),
+          onChange,
+        );
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loaded = _hasItems();
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    _listenKeepAlive();
     final l10n = AppLocalizations.of(context);
     final account = widget.account;
     return switch (widget.index) {
@@ -213,7 +250,6 @@ class _KeptLibraryTabState extends ConsumerState<_KeptLibraryTab>
         ? cloudNewestAlbumsProvider(kind.name)
         : cloudAlbumsProvider(kind.name);
     final state = ref.watch(albumProvider);
-    _markLoaded(state.items.isNotEmpty);
     return CloudPagedCardGrid(
       kind: kind,
       account: account,
@@ -233,7 +269,6 @@ class _KeptLibraryTabState extends ConsumerState<_KeptLibraryTab>
     final account = widget.account;
     final provider = cloudArtistsProvider(kind.name);
     final state = ref.watch(provider);
-    _markLoaded(state.items.isNotEmpty);
     return CloudPagedCardGrid(
       kind: kind,
       account: account,
@@ -253,7 +288,6 @@ class _KeptLibraryTabState extends ConsumerState<_KeptLibraryTab>
     final account = widget.account;
     final provider = cloudPlaylistsProvider(kind.name);
     final state = ref.watch(provider);
-    _markLoaded(state.items.isNotEmpty);
     return CloudPagedCardGrid(
       kind: kind,
       account: account,

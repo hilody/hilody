@@ -7,6 +7,8 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_states.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
@@ -21,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart' show addTrack;
 import '../../../library/cloud/fixture.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
 class _Server extends Fixture {
@@ -76,6 +79,7 @@ class _Server extends Fixture {
 void main() {
   late _Server f;
   late GoRouter router;
+  late ProviderContainer container;
   setUp(() {
     f = _Server();
     addTearDown(f.db.close);
@@ -107,7 +111,7 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    final container = ProviderContainer(
+    container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(f.db),
         if (realServices || metered)
@@ -665,4 +669,41 @@ void main() {
       expect(find.text('Quét lại toàn bộ'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'adding an account from the list page selects it as the viewed account',
+    (t) async {
+      final firstUid = await f.add('subsonic', 'https://first.example');
+      await start(t, target: null, kind: 'subsonic');
+      await container
+          .read(cloudAccountPrefsProvider.notifier)
+          .select('subsonic', firstUid);
+      await t.pumpAndSettle();
+      expect(
+        container.read(viewedCloudAccountUidProvider('subsonic')),
+        firstUid,
+      );
+
+      await t.tap(byIconButton('Thêm tài khoản'));
+      await t.pumpAndSettle();
+      await enter(t, 0, 'https://second.example');
+      await enter(t, 1, 'alice');
+      await enter(t, 2, 'secret');
+      await tap(t, 'Kiểm tra và thêm');
+      await t.pumpAndSettle();
+
+      final accounts = await container.read(cloudAccountsProvider.future);
+      final second = accounts.firstWhere(
+        (a) => a.uid != firstUid && a.kind == 'subsonic',
+      );
+      expect(
+        container.read(viewedCloudAccountUidProvider('subsonic')),
+        second.uid,
+      );
+      expect(
+        container.read(cloudAccountPrefsProvider).view['subsonic'],
+        second.uid,
+      );
+    },
+  );
 }

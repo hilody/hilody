@@ -113,6 +113,28 @@ void main() {
   );
 
   testWidgets(
+    'picking a non-current unlocked plugin while cloud kind is active clears cloudKind and switches plugin',
+    (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        preferred: audius.id,
+        store: const {'online.cloudKind': 'subsonic'},
+      );
+      await env.open(tester);
+      await tester.tap(find.text('Nguồn nhạc'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('YouTube'));
+      await tester.pumpAndSettle();
+
+      expect(env.container.read(cloudKindSettingProvider), isNull);
+      expect(env.current, youtube.id);
+      expect(env.results, [SourcesSheetResult.closed]);
+    },
+  );
+
+  testWidgets(
     'coming-soon cloud rows stay disabled with Pro badge in Free and hide Pro when unlocked',
     (tester) async {
       final handle = tester.ensureSemantics();

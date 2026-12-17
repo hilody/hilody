@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/state/cloud/cloud_account_prefs_provider.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../cloud_folder_picker_page.dart';
 import '../cloud_kinds.dart';
@@ -204,6 +205,10 @@ class _FormState extends ConsumerState<_AccountForm> {
       setState(() => checking = null);
       switch (result) {
         case Added(:final uid):
+          await ref
+              .read(cloudAccountPrefsProvider.notifier)
+              .select(kind.name, uid);
+          if (!mounted) return;
           showAppSnackBar(
             context,
             dav ? l.cloudAddedDav(label) : l.cloudAdded(label),

@@ -30,6 +30,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/hilody_ui_finders.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
@@ -277,6 +278,9 @@ Future<_Env> _pumpSubsonic(
   );
   addTearDown(container.dispose);
 
+  final sourcesFocus = FocusNode();
+  addTearDown(sourcesFocus.dispose);
+
   final router = GoRouter(
     initialLocation: '/online',
     routes: [
@@ -286,7 +290,7 @@ Future<_Env> _pumpSubsonic(
           body: CloudPage(
             kind: CloudKind.subsonic,
             onSources: () {},
-            sourcesFocus: FocusNode(),
+            sourcesFocus: sourcesFocus,
           ),
         ),
       ),
@@ -501,63 +505,47 @@ void main() {
   );
 
   testWidgets(
-    'search renders songs, albums, artists, keeps page 1 on page-2 error, and plays via BrowseTrackWriter',
+    'search caps songs at 5, shows Album and Artist shelves after, does not auto-fetch page 2, and plays via BrowseTrackWriter',
     (tester) async {
-      var failPage2 = true;
-      final song1 = _song(
-        'sub-1',
-        'song-1',
-        'Shape of You',
-        'Ed Sheeran',
-        album: '÷ (Divide)',
-        durationMs: 233000,
-        coverRef: 'cov-s1',
-      );
-      final song2 = _song(
-        'sub-1',
-        'song-2',
-        'Perfect',
-        'Ed Sheeran',
-        album: '÷ (Divide)',
-        durationMs: 263000,
-      );
+      var searchCalls = 0;
+      final songs = [
+        for (var i = 1; i <= 7; i++)
+          _song(
+            'sub-1',
+            'song-$i',
+            'Track $i',
+            'Ed Sheeran',
+            album: '÷ (Divide)',
+            durationMs: 200000 + i * 1000,
+            coverRef: 'cov-s$i',
+          ),
+      ];
       final browse = _FakeLibraryBrowse(
         onSearch: (query, token) async {
-          if (token == null) {
-            return Ok(
-              CloudLibrarySearchResult(
-                songs: BrowsePage(items: [song1], nextPageToken: 'sp2'),
-                albums: const BrowsePage(
-                  items: [
-                    CloudAlbumCard(
-                      accountUid: 'sub-1',
-                      id: 'al-div',
-                      title: '÷ (Divide)',
-                      artist: 'Ed Sheeran',
-                    ),
-                  ],
-                ),
-                artists: const BrowsePage(
-                  items: [
-                    CloudArtistCard(
-                      accountUid: 'sub-1',
-                      id: 'ar-ed',
-                      name: 'Ed Sheeran',
-                      albumCount: 5,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-          if (failPage2) {
-            return const Err(SourceError(SourceErrorKind.timeout));
-          }
+          searchCalls++;
           return Ok(
             CloudLibrarySearchResult(
-              songs: BrowsePage(items: [song2]),
-              albums: const BrowsePage(items: []),
-              artists: const BrowsePage(items: []),
+              songs: BrowsePage(items: songs, nextPageToken: 'sp2'),
+              albums: const BrowsePage(
+                items: [
+                  CloudAlbumCard(
+                    accountUid: 'sub-1',
+                    id: 'al-div',
+                    title: '÷ (Divide)',
+                    artist: 'Ed Sheeran',
+                  ),
+                ],
+              ),
+              artists: const BrowsePage(
+                items: [
+                  CloudArtistCard(
+                    accountUid: 'sub-1',
+                    id: 'ar-ed',
+                    name: 'Ed Sheeran',
+                    albumCount: 5,
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -568,11 +556,25 @@ void main() {
       await tester.pump(CloudSearchController.debounceDuration);
       await tester.pumpAndSettle();
 
-      // Page-1 results stay visible while page-2 failure notice shows.
+      // Page 2 must not be auto-fetched on frame 1.
+      expect(searchCalls, 1);
+      // Songs section caps at 5 rows.
       expect(find.text('Bài hát'), findsOneWidget);
-      expect(find.text('Shape of You'), findsOneWidget);
-      expect(find.text('÷ (Divide)'), findsWidgets);
-      expect(find.text('Không tải được trang tiếp theo.'), findsOneWidget);
+      for (var i = 1; i <= 5; i++) {
+        expect(find.text('Track $i'), findsOneWidget);
+      }
+      expect(find.text('Track 6'), findsNothing);
+      expect(find.text('Track 7'), findsNothing);
+      expect(find.text('Đang tải thêm…'), findsNothing);
+
+      // Album and Artist shelves follow immediately after songs.
+      final lastSongBottom = tester.getBottomLeft(find.text('Track 5')).dy;
+      final albumHeadingTop = tester.getTopLeft(find.text('Album')).dy;
+      expect(albumHeadingTop, greaterThan(lastSongBottom));
+      expect(
+        find.byWidgetPredicate((w) => w is KShelf && w.title == 'Nghệ sĩ'),
+        findsOneWidget,
+      );
 
       // Local cover hints passed for song row.
       expect(
@@ -585,22 +587,15 @@ void main() {
         isTrue,
       );
 
-      // Retry loads page 2 songs.
-      failPage2 = false;
-      await tester.tap(find.text('Thử lại'));
-      await tester.pumpAndSettle();
-      expect(find.text('Shape of You'), findsOneWidget);
-      expect(find.text('Perfect'), findsOneWidget);
-
       // Tapping song writes tracks via BrowseTrackWriter and plays them.
-      await tester.tap(find.text('Shape of You'));
+      await tester.tap(find.text('Track 1'));
       await tester.pumpAndSettle();
       final rows = await env.db.select(env.db.tracks).get();
-      expect(rows.map((r) => r.locator), containsAll(['song-1', 'song-2']));
+      expect(rows.map((r) => r.locator), hasLength(5));
       expect(env.commands.calls, hasLength(1));
       final playCall = env.commands.calls.single as PlayTracksCall;
       expect(playCall.startIndex, 0);
-      expect(playCall.tracks, hasLength(2));
+      expect(playCall.tracks, hasLength(5));
     },
   );
 
@@ -724,6 +719,167 @@ void main() {
         brightness: Brightness.dark,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('switching accounts resets Subsonic tabs back to the first tab', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final b1 = _FakeLibraryBrowse(
+      onNewest: (_) async => const Ok(
+        BrowsePage(
+          items: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'After Hours',
+              artist: 'The Weeknd',
+            ),
+          ],
+        ),
+      ),
+      onPlaylists: (_) async => const Ok(BrowsePage(items: [])),
+    );
+    final b2 = _FakeLibraryBrowse(
+      onNewest: (_) async => const Ok(
+        BrowsePage(
+          items: [
+            CloudAlbumCard(
+              accountUid: 'sub-2',
+              id: 'al-2',
+              title: 'Future Nostalgia',
+              artist: 'Dua Lipa',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final env = await _pumpSubsonic(
+      tester,
+      accounts: [
+        _account('sub-1', 'Navidrome Home'),
+        _account('sub-2', 'Gonic Office'),
+      ],
+      adapters: {'sub-1': b1, 'sub-2': b2},
+    );
+
+    await tester.ensureVisible(find.text('Playlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlist'));
+    await tester.pumpAndSettle();
+    expect(bySemanticsSelected('Playlist'), findsOneWidget);
+    expect(bySemanticsSelected('Mới thêm'), findsNothing);
+
+    await env.container
+        .read(cloudAccountPrefsProvider.notifier)
+        .select('subsonic', 'sub-2');
+    await tester.pumpAndSettle();
+
+    expect(bySemanticsSelected('Mới thêm'), findsOneWidget);
+    expect(bySemanticsSelected('Playlist'), findsNothing);
+    expect(find.text('Future Nostalgia'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('retargeting back to tab 0 mid-transition lands on tab 0', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final browse = _FakeLibraryBrowse(
+      onNewest: (_) async => const Ok(
+        BrowsePage(
+          items: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-newest',
+              title: 'After Hours',
+              artist: 'The Weeknd',
+            ),
+          ],
+        ),
+      ),
+      onAlbums: (_) async => const Ok(
+        BrowsePage(
+          items: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-all',
+              title: 'Divide',
+              artist: 'Ed Sheeran',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+    await tester.tap(find.text('Album'));
+    // Mid-flight (< half page so page.round() is still 0).
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.tap(find.text('Mới thêm'));
+    await tester.pumpAndSettle();
+
+    expect(bySemanticsSelected('Mới thêm'), findsOneWidget);
+    expect(find.text('After Hours'), findsOneWidget);
+    expect(find.text('Divide'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets(
+    'tab-0 initial unreachable replaces tab bar and recovers on retry',
+    (tester) async {
+      var fail = true;
+      final browse = _FakeLibraryBrowse(
+        onNewest: (_) async => fail
+            ? const Err(SourceError(SourceErrorKind.unreachable))
+            : const Ok(
+                BrowsePage(
+                  items: [
+                    CloudAlbumCard(
+                      accountUid: 'sub-1',
+                      id: 'al-1',
+                      title: 'After Hours',
+                      artist: 'The Weeknd',
+                    ),
+                  ],
+                ),
+              ),
+      );
+
+      await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      expect(find.text('Không kết nối được Navidrome Home.'), findsOneWidget);
+      expect(find.byType(KSecondaryTabBar), findsNothing);
+
+      fail = false;
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KSecondaryTabBar), findsOneWidget);
+      expect(find.text('After Hours'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'browse and search rateLimited show server busy notice instead of unreachable',
+    (tester) async {
+      final browse = _FakeLibraryBrowse(
+        onNewest: (_) async =>
+            const Err(SourceError(SourceErrorKind.rateLimited)),
+        onSearch: (_, _) async =>
+            const Err(SourceError(SourceErrorKind.rateLimited)),
+      );
+
+      await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+      expect(find.text('Không kết nối được Navidrome Home.'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Shape');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+      expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+      expect(find.text('Không kết nối được Navidrome Home.'), findsNothing);
     },
   );
 }

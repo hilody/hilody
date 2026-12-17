@@ -101,6 +101,7 @@ Future<void> showCloudAccountSheet(
     return;
   }
   if (chosen != null && chosen != viewedUid) {
+    if (!context.mounted) return;
     await ref
         .read(cloudAccountPrefsProvider.notifier)
         .select(kind.name, chosen);

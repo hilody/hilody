@@ -284,6 +284,16 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );
       }
+      if (state.error?.kind == SourceErrorKind.rateLimited) {
+        return Align(
+          alignment: Alignment.topCenter,
+          child: CloudServerBusyNotice(
+            kind: kind,
+            accountName: account.name,
+            onRetry: () => unawaited(onRefresh()),
+          ),
+        );
+      }
       if (state.error != null) {
         return CloudUnreachableView(
           accountName: account.name,

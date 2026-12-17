@@ -23,10 +23,16 @@ import 'cloud_search_field.dart';
 /// Reactive stream of the device's current [NetworkCostLevel].
 final cloudNetworkLevelProvider = StreamProvider.autoDispose<NetworkCostLevel>((
   ref,
-) async* {
+) {
   final cost = ref.watch(networkCostProvider);
-  yield cost.current;
-  yield* cost.changes;
+  final controller = StreamController<NetworkCostLevel>();
+  final sub = cost.changes.listen(controller.add, onError: controller.addError);
+  controller.add(cost.current);
+  ref.onDispose(() {
+    unawaited(sub.cancel());
+    unawaited(controller.close());
+  });
+  return controller.stream;
 });
 
 /// Root page of the Online tab when a cloud kind ([CloudKind]) is active.

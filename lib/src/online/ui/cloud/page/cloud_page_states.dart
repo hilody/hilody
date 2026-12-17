@@ -113,16 +113,19 @@ class CloudUnreachableView extends StatelessWidget {
   }
 }
 
-/// Non-error inline notice shown above content when the viewed server is busy.
+/// Non-error inline notice shown above content (no action) or as a busy state
+/// when the viewed server is busy ([onRetry] adds a retry action).
 class CloudServerBusyNotice extends StatelessWidget {
   const CloudServerBusyNotice({
     super.key,
     required this.kind,
     required this.accountName,
+    this.onRetry,
   });
 
   final CloudKind kind;
   final String accountName;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +139,8 @@ class CloudServerBusyNotice extends StatelessWidget {
         message: kind.primaryBrowseView == CloudBrowseView.library
             ? l10n.cloudServerBusyLibraryMessage
             : l10n.cloudServerBusyFolderMessage,
+        actionLabel: onRetry == null ? null : l10n.onlineRetry,
+        onAction: onRetry,
       ),
     );
   }

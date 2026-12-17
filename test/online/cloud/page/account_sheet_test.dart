@@ -9,6 +9,8 @@ import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/online/ui/cloud/account_sheet.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/page/cloud_page.dart';
 import 'package:hilody/src/online/ui/online_root/online_source_root.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -236,6 +238,82 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('Tài khoản Subsonic'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'selecting an account after opener unmounts does not throw on disposed ref',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 840);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final settings = MemorySettingsStore();
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(settings),
+          cloudSyncProvider.overrideWithValue(_FakeSync()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final mountedOpener = ValueNotifier<bool>(true);
+      addTearDown(mountedOpener.dispose);
+      final anchor = GlobalKey();
+      final accounts = fiveAccounts.take(2).toList();
+      Future<void>? sheetFuture;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('vi'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: mountedOpener,
+                builder: (_, show, _) => show
+                    ? Consumer(
+                        builder: (context, ref, _) => TextButton(
+                          key: anchor,
+                          onPressed: () {
+                            sheetFuture = showCloudAccountSheet(
+                              context,
+                              ref,
+                              kind: CloudKind.subsonic,
+                              anchor: anchor,
+                              kindAccounts: accounts,
+                              viewedUid: accounts.first.uid,
+                            );
+                          },
+                          child: const Text('open-sheet'),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('open-sheet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tài khoản Subsonic'), findsOneWidget);
+
+      // Unmount the opener Consumer while the bottom sheet is open.
+      mountedOpener.value = false;
+      await tester.pump();
+
+      await tester.tap(find.text('Gonic'));
+      await tester.pumpAndSettle();
+      await sheetFuture;
+      expect(tester.takeException(), isNull);
     },
   );
 }

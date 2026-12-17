@@ -37,11 +37,10 @@ class SheetActions {
     final row = view?.rows.where((r) => r.installId == id).firstOrNull;
     if (view == null || row == null) return;
     final cloudActive = ref.read(cloudKindSettingProvider) != null;
+    if (row.isCurrent && !cloudActive) return _close(SourcesSheetResult.closed);
     if (row.locked) return _freeLine();
     if (row.isCurrent) {
-      if (cloudActive) {
-        unawaited(ref.read(cloudKindSettingProvider.notifier).clear());
-      }
+      unawaited(ref.read(cloudKindSettingProvider.notifier).clear());
       return _close(SourcesSheetResult.closed);
     }
     final applied = ref
