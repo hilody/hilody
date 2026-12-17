@@ -100,9 +100,9 @@ crosses a port in `plugins/`:
 the single pure priority ladder:
 
 1. `LyricsChoice.off` -> `LyricsOff(available)`.
-2. `LyricsChoice.file` with local lyrics -> `LyricsShown(local)` (beats pin).
+2. `LyricsChoice.file` with local/cloud file lyrics -> `LyricsShown(local)` (beats pin).
 3. Usable `LyricsPins` row -> `LyricsShown` or `LyricsInstrumental`.
-4. Local lyrics (`tag` / `lrc`) -> `LyricsShown(local)`.
+4. Local or cloud file-tier lyrics (`tag` / `lrc`) -> `LyricsShown(local)`.
 5. `!sourcesLoaded` (plugin list or own-source manifest still loading) ->
    `LyricsLoading` (nothing asked).
 6. Cached online result of a known source (within `maxDurationDelta`, not

@@ -1,12 +1,10 @@
 # Online sources
 
-Read when changing `lib/src/online/` (streaming contracts, per-install run
-queue, source rows, `OnlineTrackWriter`, remote cover cache/colours,
-`SourceLyricsPort`, or online browse/search/detail/genre/menu UI).
-See [stream-proxy.md](stream-proxy.md) for `data/proxy/` and `domain/hls/`,
-[cloud.md](cloud.md) for `ui/cloud/`, [plugin-host-api.md](plugin-host-api.md#streaming-scripts)
-for schemas, [plugins.md](plugins.md) for `RunFault`/Free rule, and
-`docs/lyrics-online.md` for online lyrics.
+Read when changing `lib/src/online/` (streaming contracts, run queue, source
+rows, `OnlineTrackWriter`, remote cover cache/colours, `SourceLyricsPort`, or
+online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.md),
+[cloud.md](cloud.md), [plugin-host-api.md](plugin-host-api.md#streaming-scripts),
+[plugins.md](plugins.md), and [lyrics-online.md](lyrics-online.md).
 
 ## Module map and routes
 
@@ -22,26 +20,26 @@ for schemas, [plugins.md](plugins.md) for `RunFault`/Free rule, and
   (`OnlineCoverCache`, `DiskLru`, `CoverInstalls`, `OnlineCoverColors`),
   `lyrics/` (`OnlineSourceLyrics`), `link/` (`matchLinkPattern`), `lookup/`,
   `playback/` (`OnlineRemotePlayback`), `proxy/` ([stream-proxy.md](stream-proxy.md)).
-- `state/`: `source/`, `search/`, `browse/`, `detail/`, `genre/`, `paged/`,
-  `see_all/`, `link/`, `song_info/`, `actions/`.
+- `state/`: `source/` (incl. `cloud_kind_setting.dart`), `cloud/`
+  (`CloudCoverColors`, `cloudCoverColorsProvider`), `search/`, `browse/`,
+  `detail/`, `genre/`, `paged/`, `see_all/`, `link/`, `song_info/`, `actions/`.
 - `ui/`: `online_page.dart`, `online_root/`, `sheet/`, `search/`, `source/`,
   `detail/`, `genre/`, `see_all/`, `rows/`, `menus/`, `states/`, `cloud/`
   ([cloud.md](cloud.md)).
 
-`OnlineExtension` (`lib/src/online/online_extension.dart`) registers `/online`
-(`order: 20`, `mobileOrder: 50`) and child routes (`OnlineLocations`,
-`moreLocation`):
+`OnlineExtension` (`lib/src/online/online_extension.dart`) mounts `/online`
+(`order: 20`, `mobileOrder: 50`) and child routes (`OnlineLocations`, `moreLocation`):
 
 | Route under `/online` | Page | Notes |
 |---|---|---|
-| `/online` | `OnlinePage` -> `OnlineSourceRoot` | `SourcePage` (`home`) or `OnlineSearchRoot` |
+| `/online` | `OnlinePage` -> `OnlineSourceRoot` | `CloudPage` (`online.cloudKind`), else `SourcePage` (`home`), `OnlineSearchRoot`, or `NoSourcePage` |
 | `search/:installId` (`?q=`) | `OnlineInputPage` | Search box, recents, autocomplete, link row |
 | `search/:installId/results?q=` | `OnlineResultsPage` | Results or `OnlineLinkPage` for pasted links |
 | `source/:installId/{album,playlist,artist}/:id` | `OnlineAlbumPage` / `OnlinePlaylistPage` / `OnlineArtistPage` | `OnlineDetailPage`; `:id` encoded once (`encodeItemId`), `detailRouteId` |
 | `source/:installId/genres`, `.../genre?in=` | `OnlineGenreListPage`, `OnlineGenrePage` | `KColorTile` grid (title colour); `onlinePagedPageProvider` |
 | `source/:installId/more?from=...` | `OnlineSeeAllPage` | Loaded-cards-only (`seeAllRefOf`, no run) |
 | `source/:installId/paged?sc=...` | `OnlineMorePage` | `more.script` view (`moreRouteOf`, never log URI) |
-| `cloud/...` (`cloudRoutes()`) | Cloud accounts UI | [cloud.md](cloud.md#cloud-accounts-ui-settings-and-first-run) |
+| `cloud/...` (`cloudRoutes()`) | Cloud accounts & detail pages | `accounts`, `album`, `artist`, `artist/.../top-songs`, `playlist` ([cloud.md](cloud.md)) |
 
 ## Run queue, scheduling, and failures
 
@@ -143,15 +141,14 @@ Tracks are created **only** on user actions (`upsertCards` 1..200, `addToLibrary
   preserves other v1 keys and ignores unknown versions). Folded against stored
   text before upsert so valid ids replace, absent fields keep, and changed text
   without ids clears stale refs.
-- **Persistable URLs (`persistableCoverUrl`, `cover_rule.dart`).** Both
-  `cover_url` and `web_url` persist only for `https` URLs <= 2000 chars without
-  userinfo, port, or fragment, targeting a declared manifest host (never a
-  user-typed endpoint), with no credential-shaped query parameter (`token`,
-  `key`, `sig`, `hmac`, `t`, `s`, `u`, etc.) and no query value or path segment
-  matching user settings or plugin `localStorage` strings. Refused `web_url`
-  clears stale stored links. `LinkOpener` (`hilody/links` on Android/iOS,
-  `gio open`/`xdg-open` on Linux) opens validated `https` web links without
-  logging them.
+- **Persistable URLs (`persistableCoverUrl`, `cover_rule.dart`).** `cover_url`
+  and `web_url` persist only for `https` URLs <= 2000 chars without userinfo,
+  port, or fragment, targeting a declared manifest host (never user-typed),
+  with no credential-shaped query params (`token`, `key`, `sig`, `hmac`, `t`,
+  `s`, `u`, etc.) or values/segments matching user settings or plugin
+  `localStorage`. Refused `web_url` clears stale links. `LinkOpener`
+  (`hilody/links` mobile, `gio open`/`xdg-open` Linux) opens validated `https`
+  links without logging them.
 
 ## Remote cover cache and colours
 
@@ -166,83 +163,83 @@ tiles, top result, menus).
   itemId); `group` = sha256(installId, `pluginSourceAccount`), isolating file/link
   reinstalls while keeping repository folders across reinstall.
   `checkedOnlineCoversRoot` refuses any root not named `online-covers`.
-- **Fetch, queue, and import.** `OnlineCoverCache.load` deduplicates per
+- **Fetch, queue, import:** `OnlineCoverCache.load` dedupes per
   `(itemKey, account)` (`CoverJob`), holds against eviction while watched, and
-  cancels on last `release()`. Non-live accounts read disk only (no fetch,
-  queue, or lock). `CoverJobQueue` runs 4 concurrent fetches with `urgent`
-  promotion. `cover_fetch.dart` checks manifest hosts + consent, fetches via
-  proxy `fetchWhole` (<= 2 MiB, 15 s, redirects allowed off declared hosts to
-  public IPs, PNG/JPEG/WebP header check), and imports via `RustCoverImporter`
-  (60 s cap). `CoverFailureMemory` (512 entries) keeps definite failures for
-  the session and temporary ones for 60 s.
+  cancels on last `release()`. Non-live accounts read disk only (no fetch/queue/lock).
+  `CoverJobQueue` runs 4 concurrent fetches with `urgent` promotion.
+  `cover_fetch.dart` checks manifest hosts + consent, fetches via proxy
+  `fetchWhole` (<= 2 MiB, 15 s, redirects allowed off declared hosts to public
+  IPs, PNG/JPEG/WebP header check), and imports via `RustCoverImporter` (60 s
+  cap). `CoverFailureMemory` (512 entries) keeps definite failures for session
+  and temporary ones 60 s.
 - **Disk LRU and uninstall retention (`DiskLru`, `CoverInstalls`, `CoverRetain`).**
-  Live folders share a 100 MiB cap; trimmed sealed folders share a separate
-  100 MiB `sealedCapBytes` cap (evicted by mtime; active holds never evict).
-  On uninstall, `CoverInstalls` seals synchronously, cancels jobs, and trims to
-  covers referenced by `status = 'remote'` tracks (purging only if empty),
-  emitting `CoverPurged`. Per-folder ops run on a `SerialChain` so reinstall
-  waits for in-flight trim before reopening. Unreadable folders are never
-  trimmed or swept.
-- **Cover colours (`OnlineCoverColors`).** Lazy per-request extraction on the
-  cached thumb via `CoverMaker.colorsFor` (1 native call at a time, 10 s caller
-  wait, 512-entry miss memo for gray/bad images), stored in `cover_colors` by
-  `coverKey` and watched through `remoteCoverColorsProvider` (shared request key
-  with `remoteCoverProvider`).
+  Live folders share a 100 MiB cap; sealed folders share a separate 100 MiB
+  `sealedCapBytes` cap (mtime LRU; active holds never evict). On uninstall,
+  `CoverInstalls` seals synchronously, cancels jobs, trims to `status = 'remote'`
+  tracks (purging if empty), and emits `CoverPurged`. Per-folder ops run on a
+  `SerialChain` so reinstall waits for trim. Unreadable folders are never
+  trimmed/swept.
+- **Cover colours (`OnlineCoverColors`).** Lazy extraction on cached thumb via
+  `CoverMaker.colorsFor` (serialized, 10 s wait, 512-entry miss memo), stored
+  in `cover_colors` by `coverKey` and watched via `remoteCoverColorsProvider`
+  (shared key with `remoteCoverProvider`).
 
 ## UI architecture and state invariants
 
-- **Root and capability switch (`OnlineSourceRoot`).** Watches
-  `onlineSourcesProvider` and `onlineSourceScriptsProvider(installId)`: shows
+- **Root and capability switch (`OnlineSourceRoot`):** checks
+  `cloudKindSettingProvider` (`online.cloudKind`: `subsonic`/`webdav`/`null`,
+  separate from `plugins.streamingSlot` so Free's 2-plugin rule stays intact)
+  first and renders `CloudPage` even with 0 streaming plugins. Else watches
+  `onlineSourcesProvider` + `onlineSourceScriptsProvider(installId)`:
   `SourcePage` keyed by `BrowseKey(installId, installedAt, packageSha256)` when
-  `home` is ready, `OnlineSearchRoot` otherwise, `NoSourcePage` when empty.
-  `sourcePageBlocksSearchProvider` hides search on offline/server-down root
-  failures.
-- **Sources sheet (`ui/sheet/`).** Lists streaming plugins; wraps itself in an
-  interim `ScaffoldMessenger` for Free-locked taps until a Pro intro sheet exists.
-- **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`).** Sub-pages leave after
-  the frame (`OnlineLeaveAfterFrame`) if the source is removed, Free-locked, or
-  params are invalid, once `onlinePageCanLeave` holds (visible, top route of
-  every enclosing navigator, no back gesture). Pops its own navigator (never
-  `GoRouter.pop`), falling back to `/online` only if nothing sits below.
-- **Search and links (`state/search/`, `state/link/`).**
-  `OnlineSearchController` keeps results/empty 5 min (`SearchLifecycle`, never
-  failures/spinners), merges paging into the last `list` section (cap 50 pages /
-  1000 rows), and retries once on `pluginChanged` or `ConfigRetry` edges. Filter
-  chips use `onlineFilteredSearchProvider((SearchKey, filter))`; `more.script`
-  is ignored on search. `SuggestController` debounces 250 ms (max 6) and stops
-  on link text (`isPastedLinkText`). Pasted links never enter recent searches;
-  `LinkOpenController` checks `checkPastedLink`, runs `metadata.regexp` in a
-  killed isolate (`matchLinkPattern`: 100 ms match, 2 s spawn), and calls `resolve`.
-- **Source page, details, genres, paged.** `SourcePageController` listens to
-  `pluginConfigStatusProvider` (`PageConfig`): a missing required field gives
-  `SourcePageNeedsConfig` and runs nothing; a settings change while
-  needs-config/auth shows retries once after 1 s. Saves active tab title in
-  `online.lastTabs` (cap 50), schedules via `BrowseScheduler` (pauses on
-  `onCancel`). `onlineDetailProvider(DetailKey)`, `onlineGenreListProvider(BrowseKey)`,
-  and `onlinePagedPageProvider(PagedKey)` share `PagedRuns<R>` (generation guard,
-  pause while covered, 1000-row / 50-page `mergeCardPage` cap). Lazy sections in
+  `home` is ready, `OnlineSearchRoot` otherwise, `NoSourcePage` when empty;
+  `sourcePageBlocksSearchProvider` hides search on offline/server-down root fails.
+- **Sources sheet (`ui/sheet/`):** two chips — plugins and cloud (`CloudRows`:
+  tappable `Subsonic / Navidrome` and `WebDAV`, dimmed Coming Soon Pro rows for
+  Drive/Dropbox/OneDrive); opens on cloud when `online.cloudKind` is set.
+  `SheetActions.pickCloud` sets `online.cloudKind` (leaves
+  `plugins.streamingSlot` untouched); `SheetActions.pick` clears
+  `online.cloudKind` (keeps `plugins.streamingSlot` when returning to current
+  plugin). Interim `ScaffoldMessenger` handles Free-locked taps.
+- **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
+  post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
+  invalid once `onlinePageCanLeave` holds (visible, top route of enclosing
+  navigators, no back gesture). Pops its own navigator (never `GoRouter.pop`),
+  falling back to `/online` if empty.
+- **Search and links (`state/search/`, `state/link/`):** `OnlineSearchController`
+  keeps results/empty 5 min (`SearchLifecycle`, never failures/spinners), merges
+  paging into the last `list` section (50 pages / 1000 rows), and retries once
+  on `pluginChanged`/`ConfigRetry`. Chips use
+  `onlineFilteredSearchProvider((SearchKey, filter))`; `more.script` ignored on
+  search. `SuggestController` debounces 250 ms (max 6) and stops on
+  `isPastedLinkText`. Pasted links never enter recents; `LinkOpenController`
+  checks `checkPastedLink`, runs `metadata.regexp` in a killed isolate
+  (`matchLinkPattern`: 100 ms match, 2 s spawn), and calls `resolve`.
+- **Source page, details, genres, paged:** `SourcePageController` listens to
+  `pluginConfigStatusProvider` (`PageConfig`): missing required field ->
+  `SourcePageNeedsConfig` (runs nothing); settings change while
+  needs-config/auth retries once after 1 s. Saves active tab in `online.lastTabs`
+  (cap 50); schedules via `BrowseScheduler` (pauses on `onCancel`).
+  `onlineDetailProvider(DetailKey)`, `onlineGenreListProvider(BrowseKey)`, and
+  `onlinePagedPageProvider(PagedKey)` share `PagedRuns<R>` (generation guard,
+  pause while covered, 1000-row / 50-page `mergeCardPage`). Lazy sections in
   details drop; shelves use `KShelf` (no desktop chevrons).
-- **Play and menus.** `OnlinePlayAction.playFrom` uses `PlayRequests`
-  (newest tap wins, [library.md](library.md#navigation-play-request-contract-layers-menus-and-cover-tint)),
+- **Play and menus:** `OnlinePlayAction.playFrom` uses `PlayRequests` (newest
+  tap wins, [library.md](library.md#navigation-play-request-contract-layers-menus-and-cover-tint)),
   writes a 200-card `playWindow`, sets `onlinePlayContext` (`ref = null`), and
   tracks playing rows (`OnlineListKey`, `playedIdsProvider`). Hearts stream from
   `onlineFavoriteLocatorsProvider`; menus (`OnlineSongEntry`, `OnlineCardActions`,
-  `OnlineSavePlaylist`/`SaveAllLoader`, `OnlineRadio`) write DB rows only on
-  action and gate copy/open via `copyableLinkProvider` (`persistableCoverUrl`).
+  `OnlineSavePlaylist`/`SaveAllLoader`, `OnlineRadio`) write DB only on action
+  and gate copy/open via `copyableLinkProvider` (`persistableCoverUrl`).
 - **Song links (`OnlineSongEntry`, `state/song_info/compose_song_links.dart`).**
-  Now Playing (`nowPlayingSongLinksProvider`) and song menus read links per
-  track (previous song's answer never reaches the next); an online song never
-  opens a library page. Artist/album pages link only while the source is
-  `available` and the plugin has that page (album only via stored ref).
-  `songWebLink` always passes `persistableCoverUrl`: live sources check today's
-  hosts and settings; removed sources (or another install with the same id)
-  check only the link's own public host with no settings, never the current
-  package's hosts. `composeSongLinks` runs no plugin and makes no request.
+  `nowPlayingSongLinksProvider` and song menus read per track (prior answers
+  never leak); online songs never open library pages. Artist/album pages link
+  only while `available` and declared (album via stored ref). `songWebLink`
+  checks `persistableCoverUrl` (live: hosts + settings; removed/reinstalled:
+  public host only, no settings). `composeSongLinks` runs no plugin/network.
 
 ## Fixtures
 
-Sanitised live outputs of streaming plugins live in
-`test/online/fixtures/<slug>/<script>.json` and run offline in
-`test/online/contract/fixtures_test.dart` and `browse_fixtures_test.dart`.
-Recording, sanitisation, and leak-guard rules (`fixture-guard.js`) live in
-`test/online/fixtures/README.md`.
+Sanitised streaming plugin outputs live in `test/online/fixtures/<slug>/<script>.json`
+and run offline in `test/online/contract/fixtures_test.dart` and
+`browse_fixtures_test.dart`. Rules (`fixture-guard.js`): `test/online/fixtures/README.md`.

@@ -16,7 +16,8 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
                              │
                              ▼
      LyricsLoader (TagReadQueue + PathFlights + LyricsReadCache)
-                             │
+                             │   CloudLyrics (Subsonic / WebDAV .lrc)
+                             ▼     │ (cloud + lookup:true + no pin)
   DB (watchLyricsFacts, pins, cache, rejects) ──► resolveLyricsState(lookup:)
                              │                       ▲
                              ▼                       │ (playing + lookup:true)
@@ -41,6 +42,9 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
      [lyrics-translation.md](lyrics-translation.md)).
   5. `sourceLyricsOverride` binds `sourceLyricsPortProvider` to
      `onlineSourceLyricsProvider` (see [lyrics-online.md](lyrics-online.md)).
+  6. `cloudLyricsOverride` (in `cloudAppOverrides`) binds `cloudLyricsProvider`
+     (default `NoCloudLyrics`) to `cloudLyricsServiceProvider` (`CloudLyricsImpl`,
+     see [cloud.md](cloud.md)).
 - **Layer import contract:**
   - Only `lib/src/lyrics/data/native_local_lyrics_reader.dart` imports
     `lib/src/rust/`.
@@ -136,9 +140,13 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 - **Facts & user choices:**
   - `watchLyricsFacts` (`lyrics_facts_query.dart`) joins `tracks`, `sources`,
     `track_details`, `track_lyrics_choices`, and a `track_artists` subquery
-    (watching all five tables), producing `LyricsFacts` (including `SourceItem`
-    for live `plugin` + `remote` tracks). Audio path and playability come
-    exclusively from `PlayableResolver`.
+    (watching all five tables), selecting `sources.uid AS source_uid` and
+    producing `LyricsFacts` (including `SourceItem` for live `plugin` +
+    `remote` tracks, and `CloudLyricsItem` in `cloudItem` for live `subsonic` /
+    `webdav` tracks with `status` `present` or `remote` — WebDAV only when
+    `track_details.lrc_locator` is non-empty so missing sidecars incur no
+    network request). Audio path and playability come exclusively from
+    `PlayableResolver`.
   - `lyrics_choice_store.dart` / `lyricsChoiceCommandsProvider` expose
     `setOff`, `setFile`, `clear`, and `toggle` on `track_lyrics_choices`.
     Writing a choice or flipping `lyrics.local_first` never re-reads files.
@@ -152,15 +160,28 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     `LyricsOff`, `LyricsUnavailable`, `LyricsSearching`, `LyricsNotFound`,
     `LyricsNoSource`, `LyricsInstrumental`, `LyricsLookupFailed`,
     `LyricsLookupPaused`.
-  - `localLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) re-runs only when
-    `LyricsFacts.readKey` changes. Any `RemoteStream` or transient
-    `UnplayableReason.remote` returns an empty `LocalLyricsRead()` (zero I/O)
-    so online cache and lookup proceed; truly unplayable tracks return
-    `LocalLyricsRead.unavailable(reason)`.
+  - `localLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is strictly local
+    (zero network work) and re-runs only when `LyricsFacts.readKey` changes.
+    Any `RemoteStream` or transient `UnplayableReason.remote` returns an empty
+    `LocalLyricsRead()` so cloud file lyrics, online cache, and lookup proceed;
+    truly unplayable tracks return `LocalLyricsRead.unavailable(reason)`.
+  - `cloudLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is a separate
+    network-backed file-tier reader for a live `RemoteStream` with `CloudOrigin`
+    and `facts.cloudItem != null`. It calls `cloudLyricsProvider.fetch`
+    (`CloudLyricsImpl`: `StorageProvider.fetchLyrics`, 512-entry per-session
+    LRU miss cache skipping transient errors and Subsonic `extensionsPending`,
+    per-account drop cancellation, auth failure reporting), parses via
+    `parseLyricsText` (offloaded > `16 KiB`) as `LyricsOrigin.lrc` (WebDAV
+    sidecars) or `LyricsOrigin.tag` (Subsonic), and publishes hits to
+    `_publishedCloudLyricsProvider` (128-entry LRU).
   - `resolveLyricsState(ref, id, lookup:)` backs both `trackLyricsProvider(id)`
-    (`lookup: true`, starts online lookup only for the playing track) and
-    `storedTrackLyricsProvider(id)` (`lookup: false`, never starts lookups or
-    arms wake timers; used by Song Info and AI tools).
+    (`lookup: true`, starts cloud lyrics fetch when `!f.off` and no pin wins or
+    `f.file` is set, waiting on `lyricsPinProvider` first so pins skip network
+    work; starts online lookup only for the playing track) and
+    `storedTrackLyricsProvider(id)` (`lookup: false`, never starts cloud
+    fetches, online lookups, or wake timers, reusing `_publishedCloudLyricsProvider`
+    if already loaded; used by Song Info and AI tools). Cloud hits merge into
+    `pickLocalLyrics` so user pins win and online lookup acts as fallback.
   - `withIntroGap` (`lyrics_intro_gap.dart`) prepends a synthetic gap line at
     `Duration.zero` when synced lyrics start at or after `introGapThreshold`
     (`5 s`). Applied only on display, never stored or hashed.
