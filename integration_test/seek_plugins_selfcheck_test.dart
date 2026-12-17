@@ -177,6 +177,40 @@ class _FilePicker implements DocumentPicker {
   ) async => const Err(DocumentError.unsupported);
 }
 
+String _profileConflictMessage(Iterable<String> ids) =>
+    'profile đã có ${ids.join(', ')}: chạy trên profile sạch '
+    '(phone: `pm clear io.github.hilody.hilody`; '
+    'Linux: thư mục dữ liệu `hilody` mới)';
+
+/// Fails before any mutation when the profile already holds any test sample.
+Future<void> _ensureCleanProfile(
+  ProviderContainer container,
+  Set<String> existing,
+  String zipDir,
+  Iterable<String> slugs,
+) async {
+  if (existing.isEmpty) return;
+  final held = container.read(pluginServicesProvider).held;
+  final conflicts = <String>[];
+  for (final slug in slugs) {
+    final path = '$zipDir/$slug.zip';
+    if (!File(path).existsSync()) continue;
+    final prepared = await held
+        .prepareFromFile(
+          PickedDocument(name: '$slug.zip', handle: path, localPath: path),
+        )
+        .result;
+    if (prepared case Ok(:final value)) {
+      final id = value.installId;
+      held.discard(value.token);
+      if (existing.contains(id)) conflicts.add(id);
+    }
+  }
+  if (conflicts.isNotEmpty) {
+    fail(_profileConflictMessage(conflicts));
+  }
+}
+
 /// Self-check of PR C2a: plugin seek styles drawn on Now Playing (desktop
 /// panel, mobile page), on the lyrics screen and as the ★ track.
 ///
@@ -246,10 +280,12 @@ void main() {
     final theme0 = container.read(themeChoiceProvider);
     final textScale0 = container.read(appTextScaleProvider);
     final repeat0 = container.read(queueViewProvider).value?.repeat;
-    // The seek bar plugins already in the database (not the provider, which
-    // may not have loaded yet).
+    // The plugins already in the database (not the provider, which may not have
+    // loaded yet).
+    final liveRows = await container.read(pluginRowsProvider).live();
+    final existing = {for (final row in liveRows) row.installId};
     final seekPlugins0 = {
-      for (final row in await container.read(pluginRowsProvider).live())
+      for (final row in liveRows)
         if (row.pluginKind == PluginKind.seekbar) row.installId,
     };
     debugPrint(
@@ -261,6 +297,14 @@ void main() {
       'tuning=${tuning0.toJson()} paint=$paint0 theme=$theme0 '
       'text=$textScale0 repeat=$repeat0 seekPlugins=$seekPlugins0',
     );
+
+    String zipDir = Platform.environment['SEEKPLUG_ZIPS'] ?? '';
+    if (Platform.isAndroid) {
+      final base = await tester.runAsync(getExternalStorageDirectory);
+      zipDir = '${base!.path}/seekzips';
+    }
+    debugPrint('$_p zips from $zipDir');
+    await _ensureCleanProfile(container, existing, zipDir, _slugs);
 
     final problems = <String>[];
     void check(bool ok, String what) {
@@ -454,21 +498,14 @@ void main() {
     // ---- install the samples through the app's own path -------------------
     final installIds = <String, String>{}; // slug -> install id
     final installedHere = <String>[]; // install ids this run added
-    String zipDir = Platform.environment['SEEKPLUG_ZIPS'] ?? '';
-    if (Platform.isAndroid) {
-      final base = await tester.runAsync(getExternalStorageDirectory);
-      zipDir = '${base!.path}/seekzips';
-    }
-    debugPrint('$_p zips from $zipDir');
     String? original;
     int? originalUpdated;
     final db = container.read(appDatabaseProvider);
     try {
       Future<String?> install(String slug) async {
         final path = '$zipDir/$slug.zip';
-        final prepared = await container
-            .read(pluginServicesProvider)
-            .held
+        final heldService = container.read(pluginServicesProvider).held;
+        final prepared = await heldService
             .prepareFromFile(
               PickedDocument(name: '$slug.zip', handle: path, localPath: path),
             )
@@ -482,12 +519,9 @@ void main() {
             return null;
         }
         final installId = held.installId;
-        // A sample already installed when the run starts is a leftover of an
-        // aborted run of this check (nothing else installs them): it is used
-        // and removed at the end like the others.
-        final existed = seekPlugins0.contains(installId);
-        if (existed) {
-          debugPrint('$_p install $slug: leftover of an earlier run');
+        if (existing.contains(installId)) {
+          heldService.discard(held.token);
+          fail(_profileConflictMessage([installId]));
         }
         final result = await container
             .read(installOpsProvider)
@@ -499,10 +533,6 @@ void main() {
             return installId;
           case InstallRefused(:final failure):
             debugPrint('$_p install $slug: refused ${failure.name}');
-            if (existed) {
-              installedHere.add(installId);
-              return installId;
-            }
             check(false, 'install $slug: refused ${failure.name}');
             return null;
           default:
@@ -1247,6 +1277,7 @@ void main() {
       Future<void> brokenState(String prefix, Finder scope) async {
         if (installed('neon') == null) return;
         final id = idOf('neon');
+        if (!installedHere.contains(id)) return;
         final row = await (db.select(
           db.plugins,
         )..where((t) => t.installId.equals(id))).getSingle();
@@ -1307,6 +1338,9 @@ void main() {
         if (installed('notes') == null || installed('ghost') == null) return;
         final main = idOf('notes');
         final star = idOf('ghost');
+        if (!installedHere.contains(main) || !installedHere.contains(star)) {
+          return;
+        }
         await useMain('notes');
         await useStar('ghost');
         await shot('$prefix-removed-0-both');
@@ -1391,10 +1425,13 @@ void main() {
       }
       // The manifest back, whatever happened; then every plugin this run added
       // goes, and the choices return to what they were.
-      if (original != null) {
+      final neonId = installIds['neon'];
+      if (original != null &&
+          neonId != null &&
+          installedHere.contains(neonId)) {
         await (db.update(
           db.plugins,
-        )..where((t) => t.installId.equals(installIds['neon'] ?? ''))).write(
+        )..where((t) => t.installId.equals(neonId))).write(
           PluginsCompanion(
             manifestJson: Value(original!),
             updatedAt: Value((originalUpdated ?? 0) + 3),
