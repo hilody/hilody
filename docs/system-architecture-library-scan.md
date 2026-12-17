@@ -378,7 +378,7 @@ its `cover.jpg` without any lock between workers.
 - Stored with `upsertCoverColors`: `seed` (ARGB) and `colors` (JSON array of ARGB
   ints, most dominant first), `version` = `coverColorsVersion` (1).
 - A write with an older `version` than the stored row is ignored.
-- Read side: [system-architecture-playback.md](./system-architecture-playback.md#cover-colours-read-side).
+- Read side: [shell-and-navigation.md](./shell-and-navigation.md#cover-theming-tint-and-android-edge-to-edge).
 
 ## Cover pass
 
