@@ -13232,4 +13232,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudFolderRemoved(String name) {
     return 'Removed “$name” from the library';
   }
+
+  @override
+  String get cloudFolderUndoStale =>
+      'Couldn’t undo because library folders changed';
 }

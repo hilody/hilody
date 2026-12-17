@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_row.dart';
+import 'package:hilody/src/online/ui/cloud/page/cloud_page_states.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
 import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
@@ -51,6 +55,13 @@ void main() {
 
         expect(find.text('WebDAV'), findsOneWidget);
         expect(find.byType(FolderRootRow), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.byType(FolderRootRow))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isFalse,
+        );
         expect(find.text('Nextcloud'), findsOneWidget);
         expect(find.byType(KFolderHeader), findsNothing);
         expect(find.byType(KBreadcrumb), findsNothing);
@@ -423,12 +434,14 @@ void main() {
       await tester.tap(find.byType(KFolderHeader));
       await tester.pumpAndSettle();
 
-      // Subfolder loading shows header + spinner.
+      // Subfolder loading shows header + hilody_ui progress bar.
       subGate = Completer();
       await tester.tap(find.text('Flaky'));
       await tester.pump();
       expect(find.byType(KFolderHeader), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(KProgressBar), findsOneWidget);
+      expect(find.bySemanticsLabel('Đang tải thư mục'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
 
       // Load error keeps header and shows retry button.
       subGate.complete(const Err(SourceError(SourceErrorKind.unreachable)));
@@ -475,23 +488,27 @@ void main() {
   });
 
   testWidgets(
-    'switching viewed account resets to the new account root and updates search hint',
+    'switching viewed account resets initial skeleton and scroll position to the new account root and updates search hint',
     (tester) async {
+      final synGate = Completer<Result<FolderBrowsePage, SourceError>>();
+      addTearDown(() {
+        if (!synGate.isCompleted) {
+          synGate.complete(const Ok(FolderBrowsePage(folders: [], files: [])));
+        }
+      });
       final nc = FakeFolderBrowse(
-        onLevel: (folderId, pageToken, cancel) async => const Ok(
+        onLevel: (folderId, pageToken, cancel) async => Ok(
           FolderBrowsePage(
-            folders: [CloudFolder(id: 'NC_Dir', name: 'NC_Dir')],
-            files: [],
+            folders: [
+              for (var i = 1; i <= 25; i++)
+                CloudFolder(id: 'nc-$i', name: 'NC Dir $i'),
+            ],
+            files: const [],
           ),
         ),
       );
       final syn = FakeFolderBrowse(
-        onLevel: (folderId, pageToken, cancel) async => const Ok(
-          FolderBrowsePage(
-            folders: [CloudFolder(id: 'Syn_Dir', name: 'Syn_Dir')],
-            files: [],
-          ),
-        ),
+        onLevel: (folderId, pageToken, cancel) => synGate.future,
       );
       final env = await pumpFolderCloudPage(
         tester,
@@ -503,16 +520,42 @@ void main() {
       );
 
       expect(find.text('Tìm trên Nextcloud'), findsOneWidget);
-      expect(find.text('NC_Dir'), findsOneWidget);
+      expect(find.text('NC Dir 1'), findsOneWidget);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1000));
+      await tester.pumpAndSettle();
+      final scrollBefore = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!;
+      expect(scrollBefore.offset, greaterThan(0));
 
       await env.container
           .read(cloudAccountPrefsProvider.notifier)
           .select('webdav', 'dav-2');
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(KMediaCardSkeletonList), findsOneWidget);
+
+      synGate.complete(
+        Ok(
+          FolderBrowsePage(
+            folders: [
+              for (var i = 1; i <= 25; i++)
+                CloudFolder(id: 'syn-$i', name: 'Syn Dir $i'),
+            ],
+            files: const [],
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
+      final scrollAfter = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!;
+      expect(scrollAfter.offset, 0);
       expect(find.text('Tìm trên Synology'), findsOneWidget);
-      expect(find.text('Syn_Dir'), findsOneWidget);
-      expect(find.text('NC_Dir'), findsNothing);
+      expect(find.text('Syn Dir 1'), findsOneWidget);
+      expect(find.text('NC Dir 1'), findsNothing);
     },
   );
 
@@ -607,7 +650,7 @@ void main() {
   );
 
   testWidgets(
-    'stepping up from a deep folder scrolls the left folder back into view by id',
+    'stepping up from a deep folder scrolls the left folder back into view and reveals via KFastScroller',
     (tester) async {
       final browse = FakeFolderBrowse(
         onLevel: (folderId, pageToken, cancel) async => switch (folderId) {
@@ -642,10 +685,268 @@ void main() {
         'Folder 22',
       );
 
-      // Step back up: Folder 22 must be scrolled back into view.
+      // Step back up: KFastScroller reveals index 21 and scrolls it into view.
       await tester.tap(find.byType(KFolderHeader));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .state<KFastScrollerState>(find.byType(KFastScroller))
+            .debugFlashIndex,
+        21,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Folder 22'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'stepping up from a folder on a later page keeps that folder in the list and reveals it',
+    (tester) async {
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          if (folderId == null) {
+            if (pageToken == null) {
+              return Ok(
+                FolderBrowsePage(
+                  folders: [
+                    for (var i = 1; i <= 24; i++)
+                      CloudFolder(id: 'dir-$i', name: 'Folder $i'),
+                  ],
+                  files: const [],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(
+              FolderBrowsePage(
+                folders: [
+                  for (var i = 25; i <= 30; i++)
+                    CloudFolder(id: 'dir-$i', name: 'Folder $i'),
+                ],
+                files: const [],
+              ),
+            );
+          }
+          return const Ok(FolderBrowsePage(folders: [], files: []));
+        },
+      );
+      await pumpFolderCloudPage(
+        tester,
+        disableAnimations: true,
+        adapters: {'dav-1': browse},
+      );
+
+      // Scroll through page 1 so page 2 loads and Folder 30 appears.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));
+      await tester.pumpAndSettle();
+      expect(find.text('Folder 30'), findsOneWidget);
+
+      await tester.tap(find.text('Folder 30'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<KFolderHeader>(find.byType(KFolderHeader)).title,
+        'Folder 30',
+      );
+
+      // Stepping up keeps page 2 loaded and reveals Folder 30 (index 29).
+      await tester.tap(find.byType(KFolderHeader));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .state<KFastScrollerState>(find.byType(KFastScroller))
+            .debugFlashIndex,
+        29,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Folder 30'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'empty page with continuation token fetches the next page instead of showing empty folder',
+    (tester) async {
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          if (pageToken == null) {
+            return const Ok(
+              FolderBrowsePage(folders: [], files: [], nextPageToken: 'p2'),
+            );
+          }
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'p2-dir', name: 'Late Folder')],
+              files: [],
+            ),
+          );
+        },
+      );
+      await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+
+      expect(find.text('Thư mục này trống.'), findsNothing);
+      expect(find.text('Late Folder'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'busy 429 during refresh keeps previous content with one passive notice even alongside sync busy',
+    (tester) async {
+      var busy = false;
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          if (busy) {
+            return const Err(
+              SourceError(SourceErrorKind.rateLimited, statusCode: 429),
+            );
+          }
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'Music', name: 'Music')],
+              files: [],
+            ),
+          );
+        },
+      );
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {'dav-1': browse},
+      );
+      expect(find.text('Music'), findsOneWidget);
+
+      // Refresh hitting 429 keeps Music and renders one passive busy strip.
+      busy = true;
+      await env.container
+          .read(folderBrowseControllerProvider('webdav').notifier)
+          .refresh();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Music'), findsOneWidget);
+      expect(find.byType(CloudServerBusyNotice), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+
+      // Concurrent sync busy must not render a second busy strip.
+      env.sync.setStatus('dav-1', const CloudSyncStatus(SyncPhase.rateLimited));
+      await tester.pumpAndSettle();
+      expect(find.text('Music'), findsOneWidget);
+      expect(find.byType(CloudServerBusyNotice), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'initial 429 without previous content offers retry and recovers',
+    (tester) async {
+      var initialBusy = true;
+      final initialBrowse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          if (initialBusy) {
+            return const Err(
+              SourceError(SourceErrorKind.rateLimited, statusCode: 429),
+            );
+          }
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'Jazz', name: 'Jazz')],
+              files: [],
+            ),
+          );
+        },
+      );
+      await pumpFolderCloudPage(tester, adapters: {'dav-1': initialBrowse});
+      expect(find.byType(CloudServerBusyNotice), findsOneWidget);
+      expect(find.text('Thử lại'), findsOneWidget);
+
+      initialBusy = false;
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      expect(find.text('Jazz'), findsOneWidget);
+      expect(find.byType(CloudServerBusyNotice), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'partial folder counts show Empty only when both counts are known zero in row and menu',
+    (tester) async {
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async => const Ok(
+          FolderBrowsePage(
+            folders: [
+              CloudFolder(
+                id: 'both-zero',
+                name: 'Both Zero',
+                folderCount: 0,
+                fileCount: 0,
+              ),
+              CloudFolder(
+                id: 'zero-dirs-unknown-files',
+                name: 'Zero Dirs Unknown Files',
+                folderCount: 0,
+                fileCount: null,
+              ),
+              CloudFolder(
+                id: 'unknown-dirs-zero-files',
+                name: 'Unknown Dirs Zero Files',
+                folderCount: null,
+                fileCount: 0,
+              ),
+              CloudFolder(
+                id: 'known-dirs-only',
+                name: 'Known Dirs Only',
+                folderCount: 2,
+                fileCount: null,
+              ),
+              CloudFolder(
+                id: 'known-files-only',
+                name: 'Known Files Only',
+                folderCount: null,
+                fileCount: 4,
+              ),
+            ],
+            files: [],
+          ),
+        ),
+      );
+      await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+
+      KMediaCard cardFor(String name) => tester.widget<KMediaCard>(
+        find.ancestor(of: find.text(name), matching: find.byType(KMediaCard)),
+      );
+
+      expect(cardFor('Both Zero').line2, 'Trống');
+      expect(cardFor('Zero Dirs Unknown Files').line2, isNull);
+      expect(cardFor('Unknown Dirs Zero Files').line2, isNull);
+      expect(cardFor('Known Dirs Only').line2, '2 thư mục');
+      expect(cardFor('Known Files Only').line2, '4 tệp');
+      expect(find.text('Trống'), findsOneWidget);
+
+      // Menu header for partial-zero folders must also omit "Trống".
+      for (final name in [
+        'Zero Dirs Unknown Files',
+        'Unknown Dirs Zero Files',
+      ]) {
+        final moreButton = find.descendant(
+          of: find.ancestor(
+            of: find.text(name),
+            matching: find.byType(KMediaCard),
+          ),
+          matching: byIconButton('Tùy chọn khác'),
+        );
+        await tester.tap(moreButton);
+        await tester.pumpAndSettle();
+        final menuHeader = find.byType(MenuHeaderView);
+        expect(menuHeader, findsOneWidget);
+        expect(
+          find.descendant(of: menuHeader, matching: find.text('Trống')),
+          findsNothing,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
     },
   );
 }

@@ -9909,5 +9909,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cloudFolderUndoStale": "Không thể hoàn tác vì danh sách thư mục đã thay đổi"
 }

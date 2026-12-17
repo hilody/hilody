@@ -1631,6 +1631,10 @@ void main() {
         session.foldersOf('dav-1').map((f) => f.folder.id),
         isNot(contains('dir-gone')),
       );
+      expect(session.trailFor('dav-1', 'dir-gone'), isNull);
+      expect(session.trailFor('dav-1', 'dir-b')?.map((e) => e.id).toList(), [
+        'dir-b',
+      ]);
     });
 
     test('openFromSearch restores the recorded walked trail for a discovered folder', () async {

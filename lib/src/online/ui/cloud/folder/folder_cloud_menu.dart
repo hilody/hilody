@@ -150,7 +150,10 @@ Future<void> _undoAdd(
   FolderReceipt receipt,
 ) async {
   try {
-    await repo.undoAdd(accountUid, receipt);
+    final restored = await repo.undoAdd(accountUid, receipt);
+    if (!restored && messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.cloudFolderUndoStale);
+    }
   } on Object catch (e) {
     _log.warning('cloud folder undo failed: ${e.runtimeType}');
     if (messenger.mounted) {

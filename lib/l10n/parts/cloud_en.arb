@@ -295,5 +295,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cloudFolderUndoStale": "Couldn’t undo because library folders changed"
 }

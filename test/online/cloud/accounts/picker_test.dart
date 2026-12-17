@@ -27,6 +27,7 @@ class _FakeRepo extends Fake implements CloudAccountRepository {
 class _Server extends Fixture {
   Completer<void>? wait;
   bool failed = false;
+  List<CloudFolder>? rootFolders;
   @override
   Future<Result<CloudFolderPage, SourceError>> browseFolders(
     String? folderId, {
@@ -38,7 +39,7 @@ class _Server extends Fixture {
     return Ok(
       CloudFolderPage(
         folders: switch (folderId) {
-          null => const [CloudFolder(id: 'abc', name: 'Music')],
+          null => rootFolders ?? const [CloudFolder(id: 'abc', name: 'Music')],
           'abc' => const [CloudFolder(id: 'different', name: 'Đĩa nhạc')],
           _ => const [],
         },
@@ -59,6 +60,8 @@ void main() {
     bool mobile = true,
     bool settle = true,
     List<CloudAccountView>? accounts,
+    Stream<List<CloudAccountView>>? accountsStream,
+    Stream<Set<String>>? foldersStream,
     List<Override> extraOverrides = const [],
     Widget? child,
   }) async {
@@ -75,23 +78,27 @@ void main() {
           ),
       overrides: [
         cloudAccountsProvider.overrideWith(
-          (_) => Stream.value(
-            accounts ??
-                [
-                  (
-                    uid: 'uid',
-                    kind: 'webdav',
-                    name: 'Nextcloud',
-                    root: 'https://host',
-                    account: 'a',
-                    addedAt: 1,
-                    lastScanAt: null,
-                  ),
-                ],
-          ),
+          (_) =>
+              accountsStream ??
+              Stream.value(
+                accounts ??
+                    [
+                      (
+                        uid: 'uid',
+                        kind: 'webdav',
+                        name: 'Nextcloud',
+                        root: 'https://host',
+                        account: 'a',
+                        addedAt: 1,
+                        lastScanAt: null,
+                      ),
+                    ],
+              ),
         ),
         cloudStorageProvider.overrideWith((_, _) => server),
-        cloudFoldersProvider.overrideWith((_, _) => Stream.value(keys)),
+        cloudFoldersProvider.overrideWith(
+          (_, _) => foldersStream ?? Stream.value(keys),
+        ),
         ...extraOverrides,
       ],
     );
@@ -151,6 +158,9 @@ void main() {
   testWidgets('dismiss and back are blocked while saving a chosen folder', (
     t,
   ) async {
+    // Non-Music root keeps the picker at root so system Back targets the
+    // picker route itself rather than stepping up from an auto-opened child.
+    server.rootFolders = const [CloudFolder(id: 'albums', name: 'Albums')];
     final save = Completer<AddFolderResult>();
     final repo = _FakeRepo((_, _) => save.future);
     await start(
@@ -173,22 +183,32 @@ void main() {
       ),
     );
 
+    // First prove that Back through the picker's navigator pops when idle.
     await t.tap(find.text('open-picker'));
     await t.pumpAndSettle();
     expect(find.text('Dùng thư mục này'), findsOneWidget);
+    await Navigator.of(t.element(find.byType(CloudFolderPickerPage)))
+        .maybePop();
+    await t.pumpAndSettle();
+    expect(find.byType(CloudFolderPickerPage), findsNothing);
+    expect(find.text('open-picker'), findsOneWidget);
 
+    // Re-open and start a pending save at root.
+    await t.tap(find.text('open-picker'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Dùng thư mục này'));
     await t.pump();
 
     // Tapping Skip during save must neither pop nor show the skipped message.
     await t.tap(find.text('Bỏ qua'));
-    await t.pump();
+    await t.pumpAndSettle();
     expect(find.byType(CloudFolderPickerPage), findsOneWidget);
     expect(find.textContaining('Chưa thêm thư mục nào'), findsNothing);
 
-    // System back during save must also remain blocked.
-    await t.binding.handlePopRoute();
-    await t.pump();
+    // System back during save must also remain blocked after settling.
+    await Navigator.of(t.element(find.byType(CloudFolderPickerPage)))
+        .maybePop();
+    await t.pumpAndSettle();
     expect(find.byType(CloudFolderPickerPage), findsOneWidget);
 
     // Completing the commit closes the picker route cleanly.
@@ -203,8 +223,150 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(CloudFolderPickerPage), findsNothing);
     expect(find.text('open-picker'), findsOneWidget);
-    expect(find.textContaining('Đã thêm “Music” vào Thư viện'), findsOneWidget);
+    expect(
+      find.textContaining('Đã thêm “Nextcloud” vào Thư viện'),
+      findsOneWidget,
+    );
   });
+
+  testWidgets(
+    'dismiss and back stay blocked during a pending save when account disappears',
+    (t) async {
+      server.rootFolders = const [CloudFolder(id: 'albums', name: 'Albums')];
+      const account = (
+        uid: 'uid',
+        kind: 'webdav',
+        name: 'Nextcloud',
+        root: 'https://host',
+        account: 'a',
+        addedAt: 1,
+        lastScanAt: null,
+      );
+      final accountsStream = StreamController<List<CloudAccountView>>();
+      addTearDown(accountsStream.close);
+      final save = Completer<AddFolderResult>();
+      final repo = _FakeRepo((_, _) => save.future);
+      await start(
+        t,
+        {},
+        accountsStream: accountsStream.stream,
+        extraOverrides: [
+          cloudAccountRepositoryProvider.overrideWithValue(repo),
+        ],
+        settle: false,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(
+                    body: CloudFolderPickerPage(uid: 'uid', afterAdd: true),
+                  ),
+                ),
+              ),
+              child: const Text('open-picker'),
+            ),
+          ),
+        ),
+      );
+      accountsStream.add([account]);
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('open-picker'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dùng thư mục này'));
+      await t.pump();
+
+      accountsStream.add(const []);
+      await t.pumpAndSettle();
+      expect(find.text('Không tải được thư mục này.'), findsOneWidget);
+
+      await t.tap(find.text('Bỏ qua'));
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsOneWidget);
+
+      await Navigator.of(t.element(find.byType(CloudFolderPickerPage)))
+          .maybePop();
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsOneWidget);
+
+      save.complete(
+        const FolderAdded((
+          folderId: 1,
+          updatedAt: 1,
+          absorbedChildKeys: [],
+          revivedTombstone: false,
+        )),
+      );
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'dismiss and back stay blocked during a pending save when folders provider fails',
+    (t) async {
+      server.rootFolders = const [CloudFolder(id: 'albums', name: 'Albums')];
+      final foldersStream = StreamController<Set<String>>();
+      addTearDown(foldersStream.close);
+      final save = Completer<AddFolderResult>();
+      final repo = _FakeRepo((_, _) => save.future);
+      await start(
+        t,
+        {},
+        foldersStream: foldersStream.stream,
+        extraOverrides: [
+          cloudAccountRepositoryProvider.overrideWithValue(repo),
+        ],
+        settle: false,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(
+                    body: CloudFolderPickerPage(uid: 'uid', afterAdd: true),
+                  ),
+                ),
+              ),
+              child: const Text('open-picker'),
+            ),
+          ),
+        ),
+      );
+      foldersStream.add(const {});
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('open-picker'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dùng thư mục này'));
+      await t.pump();
+
+      foldersStream.addError(StateError('db error'));
+      await t.pumpAndSettle();
+      expect(find.byType(KErrorAction), findsOneWidget);
+
+      await t.tap(find.text('Bỏ qua'));
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsOneWidget);
+
+      await Navigator.of(t.element(find.byType(CloudFolderPickerPage)))
+          .maybePop();
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsOneWidget);
+
+      save.complete(
+        const FolderAdded((
+          folderId: 2,
+          updatedAt: 2,
+          absorbedChildKeys: [],
+          revivedTombstone: false,
+        )),
+      );
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsNothing);
+    },
+  );
 
   testWidgets('AlreadyCovered shows existing coverage instead of added toast', (
     t,
@@ -234,23 +396,59 @@ void main() {
     expect(find.byType(SafeArea), findsOneWidget);
   });
 
-  testWidgets('unexpected save failure logs a warning and unlocks retry', (
+  testWidgets('unexpected save failure logs type warning and unlocks retry', (
     t,
   ) async {
     final logs = <LogRecord>[];
     final sub = Logger('cloud.folder_picker').onRecord.listen(logs.add);
     addTearDown(sub.cancel);
-    final repo = _FakeRepo((_, _) async => throw StateError('disk full'));
+    var attempts = 0;
+    final repo = _FakeRepo((_, _) async {
+      attempts++;
+      if (attempts == 1) throw StateError('disk full');
+      return const FolderAdded((
+        folderId: 1,
+        updatedAt: 1,
+        absorbedChildKeys: [],
+        revivedTombstone: false,
+      ));
+    });
     await start(
       t,
       {},
       extraOverrides: [cloudAccountRepositoryProvider.overrideWithValue(repo)],
+      child: Scaffold(
+        body: Builder(
+          builder: (context) => FilledButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const Scaffold(
+                  body: CloudFolderPickerPage(uid: 'uid', afterAdd: true),
+                ),
+              ),
+            ),
+            child: const Text('open-picker'),
+          ),
+        ),
+      ),
     );
+    await t.tap(find.text('open-picker'));
+    await t.pumpAndSettle();
 
     await t.tap(find.text('Dùng thư mục này'));
     await t.pumpAndSettle();
 
     expect(find.text('Không tải được thư mục này.'), findsOneWidget);
-    expect(logs.any((r) => r.level >= Level.WARNING), isTrue);
+    final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
+    expect(warnings, hasLength(1));
+    expect(warnings.single.message, contains('StateError'));
+    expect(warnings.single.error, isNull);
+
+    // Retry actually executes a second write and closes cleanly.
+    await t.tap(find.text('Dùng thư mục này'));
+    await t.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.byType(CloudFolderPickerPage), findsNothing);
+    expect(find.textContaining('Đã thêm “Music” vào Thư viện'), findsOneWidget);
   });
 }

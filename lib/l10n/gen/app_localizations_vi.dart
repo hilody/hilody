@@ -12347,4 +12347,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String cloudFolderRemoved(String name) {
     return 'Đã bỏ “$name” khỏi Thư viện';
   }
+
+  @override
+  String get cloudFolderUndoStale =>
+      'Không thể hoàn tác vì danh sách thư mục đã thay đổi';
 }

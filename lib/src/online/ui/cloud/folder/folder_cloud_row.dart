@@ -12,9 +12,9 @@ import '../../../../storage/domain/cloud/cloud_folder.dart';
 
 /// Computes the live [LibraryFolderCover] for [entry] from [liveKeys].
 ///
-/// Falls back to [entry.cover] before [liveKeys] loads. When [trailIds] is
-/// empty (such as in search results), checks previously recorded ancestor cover
-/// keys and path prefixes against [liveKeys] so live adds/removals reflect
+/// Falls back to [entry.cover] before [liveKeys] loads. Uses the walked
+/// [trailIds] (never path splitting on opaque folder ids) and retains a live
+/// ancestor cover recorded on [entry.cover] so live adds/removals reflect
 /// immediately without extra network requests.
 LibraryFolderCover resolveFolderCover(
   BrowsedFolder entry,
@@ -27,14 +27,6 @@ LibraryFolderCover resolveFolderCover(
   final existing = entry.cover;
   if (existing is InLibraryVia && liveKeys.contains(existing.key)) {
     return existing;
-  }
-  final id = entry.folder.id;
-  if (id.contains('/')) {
-    final parts = id.split('/');
-    for (var i = 1; i < parts.length; i++) {
-      final prefix = parts.sublist(0, i).join('/');
-      if (liveKeys.contains(prefix)) return InLibraryVia(prefix);
-    }
   }
   return NoCover();
 }
@@ -51,20 +43,20 @@ String folderAncestorName(String key, List<FolderTrailEntry> trail) {
 
 /// Formats child counts for [folder] only when the server supplied them.
 ///
-/// Returns null when both [CloudFolder.folderCount] and
-/// [CloudFolder.fileCount] are null so servers without count metadata never
-/// render a placeholder count line.
+/// Returns "Trống" / "Empty" only when both [CloudFolder.folderCount] and
+/// [CloudFolder.fileCount] are known zero. Partial counts display only known
+/// positive counts and omit the line when the known side is zero while the
+/// other side is unknown.
 String? folderCountText(AppLocalizations l10n, CloudFolder folder) {
   final folders = folder.folderCount;
   final files = folder.fileCount;
   if (folders == null && files == null) return null;
-  final folderCount = folders ?? 0;
-  final fileCount = files ?? 0;
-  if (folderCount == 0 && fileCount == 0) return l10n.cloudFolderCountEmpty;
+  if (folders == 0 && files == 0) return l10n.cloudFolderCountEmpty;
   final parts = <String>[
-    if (folderCount > 0) l10n.libraryFolderCount(folderCount),
-    if (fileCount > 0) l10n.cloudFolderFileCount(fileCount),
+    if (folders != null && folders > 0) l10n.libraryFolderCount(folders),
+    if (files != null && files > 0) l10n.cloudFolderFileCount(files),
   ];
+  if (parts.isEmpty) return null;
   return parts.join(' · ');
 }
 
@@ -163,7 +155,6 @@ class FolderCloudRow extends StatelessWidget {
     required this.onTap,
     required this.onMenu,
     this.subtitleOverride,
-    this.revealStrength,
   });
 
   final CloudFolder folder;
@@ -175,10 +166,6 @@ class FolderCloudRow extends StatelessWidget {
   /// Optional line 2 text (e.g. parent path in search results), replacing the
   /// child count line.
   final String? subtitleOverride;
-
-  /// Optional reveal highlight strength (1 -> 0) after stepping up from this
-  /// folder.
-  final Animation<double>? revealStrength;
 
   @override
   Widget build(BuildContext context) {
@@ -194,38 +181,16 @@ class FolderCloudRow extends StatelessWidget {
       line2 = libraryLine;
       line3 = null;
     }
-    Widget card = KMediaCard(
-      title: folder.name,
-      line2: line2,
-      line3: line3,
-      leading: const _FolderLeadingTile(),
-      trailing: LibraryMoreButton(onPressed: onMenu),
-      onTap: onTap,
-    );
-    final reveal = revealStrength;
-    if (reveal != null) {
-      final scheme = Theme.of(context).colorScheme;
-      final mobile = FormFactor.of(context) == FormFactor.mobile;
-      card = AnimatedBuilder(
-        animation: reveal,
-        builder: (context, child) {
-          final alpha = reveal.value;
-          if (alpha <= 0) return child!;
-          return DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer.withValues(alpha: alpha * 0.45),
-              borderRadius: mobile ? BorderRadius.zero : KRadius.md,
-            ),
-            child: child,
-          );
-        },
-        child: card,
-      );
-    }
     return KContextRegion(
       onOpen: (at) => onMenu(viaKeyboard: at == null),
-      child: card,
+      child: KMediaCard(
+        title: folder.name,
+        line2: line2,
+        line3: line3,
+        leading: const _FolderLeadingTile(),
+        trailing: LibraryMoreButton(onPressed: onMenu),
+        onTap: onTap,
+      ),
     );
   }
 }

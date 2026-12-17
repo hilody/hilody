@@ -33,12 +33,14 @@ class FolderSearchResults extends ConsumerWidget {
     required this.account,
     required this.query,
     required this.onOpenFolder,
+    this.busyNoticeShown = false,
   });
 
   final CloudKind kind;
   final CloudAccountView account;
   final String query;
   final ValueChanged<CloudFolder> onOpenFolder;
+  final bool busyNoticeShown;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,20 +60,24 @@ class FolderSearchResults extends ConsumerWidget {
         ),
       CloudSearchFailure(:final error)
           when error.kind == SourceErrorKind.rateLimited =>
-        Align(
-          alignment: Alignment.topCenter,
-          child: CloudServerBusyNotice(
-            kind: kind,
-            accountName: account.name,
-            onRetry: retry,
-          ),
-        ),
+        busyNoticeShown
+            ? Center(
+                child: KErrorAction(label: l10n.onlineRetry, onPressed: retry),
+              )
+            : Align(
+                alignment: Alignment.topCenter,
+                child: CloudServerBusyNotice(
+                  kind: kind,
+                  accountName: account.name,
+                  onRetry: retry,
+                ),
+              ),
       CloudSearchFailure() => CloudUnreachableView(
         accountName: account.name,
         onRetry: retry,
       ),
       CloudSearchLibraryResults() => const SizedBox.shrink(),
-      CloudSearchFolderResults() when state.isEmpty => KEmpty(
+      CloudSearchFolderResults() when state.isEmpty && !state.hasMore => KEmpty(
         aboveDock: true,
         icon: KIcons.search,
         title: l10n.cloudSearchEmptyTitle(state.query),
@@ -103,23 +109,18 @@ class _FolderResultsList extends ConsumerWidget {
   final ValueChanged<CloudFolder> onOpenFolder;
   final VoidCallback onLoadMore;
 
-  String _parentPathFor(
-    CloudFolder folder,
-    List<FolderTrailEntry> parentTrail,
-  ) {
+  String _parentPathFor(List<FolderTrailEntry> parentTrail) {
     if (parentTrail.isNotEmpty) {
       return [account.name, for (final t in parentTrail) t.name].join(' › ');
     }
-    if (folder.id.contains('/')) {
-      final parts = folder.id.split('/').where((s) => s.isNotEmpty).toList();
-      if (parts.length > 1) {
-        return [
-          account.name,
-          ...parts.sublist(0, parts.length - 1),
-        ].join(' › ');
-      }
-    }
     return '${account.name} › /';
+  }
+
+  String _menuParentPathFor(List<FolderTrailEntry> parentTrail) {
+    if (parentTrail.isNotEmpty) {
+      return [account.name, for (final t in parentTrail) t.name].join(' › ');
+    }
+    return account.name;
   }
 
   @override
@@ -154,7 +155,8 @@ class _FolderResultsList extends ConsumerWidget {
                     : const <FolderTrailEntry>[];
                 final parentIds = [for (final t in parentTrail) t.id];
                 final cover = resolveFolderCover(entry, liveKeys, parentIds);
-                final parentPath = _parentPathFor(entry.folder, parentTrail);
+                final parentPath = _parentPathFor(parentTrail);
+                final menuParentPath = _menuParentPathFor(parentTrail);
                 return FolderCloudRow(
                   key: ValueKey('search-folder:${entry.folder.id}'),
                   folder: entry.folder,
@@ -170,7 +172,7 @@ class _FolderResultsList extends ConsumerWidget {
                       folder: entry.folder,
                       cover: cover,
                       trail: parentTrail,
-                      parentPath: parentPath,
+                      parentPath: menuParentPath,
                       viaKeyboard: viaKeyboard,
                     ),
                   ),

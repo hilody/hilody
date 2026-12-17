@@ -18716,6 +18716,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed “{name}” from the library'**
   String cloudFolderRemoved(String name);
+
+  /// No description provided for @cloudFolderUndoStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t undo because library folders changed'**
+  String get cloudFolderUndoStale;
 }
 
 class _AppLocalizationsDelegate

@@ -51,48 +51,53 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
     final storage = ref.watch(cloudStorageProvider(uid));
     final missingAccount =
         accounts.hasValue && !accounts.isLoading && name == null;
+    final Widget body;
     if (keys.hasError ||
         accounts.hasError ||
         storage.hasError ||
         missingAccount) {
-      return SafeArea(
+      body = SafeArea(
         child: KEmpty(
           icon: KIcons.warning,
           message: l.cloudLoadError,
           actions: [
             if (!missingAccount)
-              FilledButton.tonal(
-                onPressed: () {
-                  ref.invalidate(cloudFoldersProvider(uid));
-                  ref.invalidate(cloudAccountsProvider);
-                  ref.invalidate(cloudStorageProvider(uid));
-                },
-                child: Text(l.scanSetupRetry),
+              KErrorAction(
+                label: l.scanSetupRetry,
+                onPressed: _saving
+                    ? null
+                    : () {
+                        ref.invalidate(cloudFoldersProvider(uid));
+                        ref.invalidate(cloudAccountsProvider);
+                        ref.invalidate(cloudStorageProvider(uid));
+                      },
               ),
             TextButton(
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: _saving
+                  ? null
+                  : () {
+                      if (_saving) return;
+                      Navigator.of(context).maybePop();
+                    },
               child: Text(dismissLabel),
             ),
           ],
         ),
       );
-    }
-    if (name == null || keys.value == null) {
-      return Center(child: KProgressBar(semanticLabel: l.cloudLoading));
-    }
-    final source = _source ??= FolderCloudPickerSource(
-      name,
-      () => ref.read(cloudStorageProvider(uid).future),
-      onError: (e) => ref.read(cloudSyncProvider).reportError(uid, e),
-    );
-    LibraryFolderCover cover(KFolderLevel level) => coverOf(
-      keys.requireValue,
-      level.id ?? '',
-      level.trail.map((c) => c.id ?? ''),
-    );
-    return PopScope(
-      canPop: !_saving,
-      child: SafeArea(
+    } else if (name == null || keys.value == null) {
+      body = Center(child: KProgressBar(semanticLabel: l.cloudLoading));
+    } else {
+      final source = _source ??= FolderCloudPickerSource(
+        name,
+        () => ref.read(cloudStorageProvider(uid).future),
+        onError: (e) => ref.read(cloudSyncProvider).reportError(uid, e),
+      );
+      LibraryFolderCover cover(KFolderLevel level) => coverOf(
+        keys.requireValue,
+        level.id ?? '',
+        level.trail.map((c) => c.id ?? ''),
+      );
+      body = SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: KLayout.readable),
@@ -151,12 +156,8 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
                         showAppSnackBarOn(messenger, message);
                       }
                   }
-                } on Object catch (e, st) {
-                  _log.warning(
-                    'add library folder failed: ${e.runtimeType}',
-                    e,
-                    st,
-                  );
+                } on Object catch (e) {
+                  _log.warning('add library folder failed: ${e.runtimeType}');
                   if (!mounted) return;
                   setState(() => _saving = false);
                   if (messenger != null && messenger.mounted) {
@@ -172,7 +173,8 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
             ),
           ),
         ),
-      ),
-    );
+      );
+    }
+    return PopScope(canPop: !_saving, child: body);
   }
 }

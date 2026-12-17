@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,49 +39,43 @@ class FolderCloudBody extends ConsumerStatefulWidget {
     required this.account,
     required this.query,
     required this.onClearSearch,
+    this.busyNoticeShown = false,
   });
 
   final CloudKind kind;
   final CloudAccountView account;
   final String query;
   final VoidCallback onClearSearch;
+  final bool busyNoticeShown;
 
   @override
   ConsumerState<FolderCloudBody> createState() => _FolderCloudBodyState();
 }
 
-class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
-    with SingleTickerProviderStateMixin {
+class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   final _scroll = ScrollController();
   final _breadcrumbAnchor = GlobalKey();
-  late final AnimationController _revealController = AnimationController(
-    vsync: this,
-  );
-  CurvedAnimation? _revealCurve;
-  String? _revealFolderId;
+  final _folderTarget = KFastScrollTargetController();
   String? _pendingRevealId;
   int? _pendingRevealDepth;
+  KFastScrollReveal? _activeReveal;
+  int _revealNonce = 0;
   bool _hasLoadedOnce = false;
-
-  Animation<double> get _revealStrength =>
-      ReverseAnimation(_revealCurve ?? _revealController);
 
   @override
   void didUpdateWidget(FolderCloudBody old) {
     super.didUpdateWidget(old);
     if (old.account.uid != widget.account.uid) {
       _hasLoadedOnce = false;
-      _stopReveal();
       _pendingRevealId = null;
       _pendingRevealDepth = null;
+      _activeReveal = null;
       if (_scroll.hasClients) _scroll.jumpTo(0);
     }
   }
 
   @override
   void dispose() {
-    _revealCurve?.dispose();
-    _revealController.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -90,23 +83,18 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
   FolderBrowseController get _controller =>
       ref.read(folderBrowseControllerProvider(widget.kind.name).notifier);
 
-  void _stopReveal() {
-    _revealFolderId = null;
-    _revealController.stop();
-  }
-
   void _openFolder(CloudFolder folder) {
-    _stopReveal();
     _pendingRevealId = null;
     _pendingRevealDepth = null;
+    _activeReveal = null;
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_controller.open(folder));
   }
 
   void _openFromSearch(CloudFolder folder) {
-    _stopReveal();
     _pendingRevealId = null;
     _pendingRevealDepth = null;
+    _activeReveal = null;
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_controller.openFromSearch(folder));
     widget.onClearSearch();
@@ -116,6 +104,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
     if (!state.canGoBack) return;
     _pendingRevealId = state.trail.last.id;
     _pendingRevealDepth = state.trail.length - 1;
+    _activeReveal = null;
     unawaited(_controller.back());
   }
 
@@ -123,6 +112,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
     if (depth < 0 || depth >= state.trail.length) return;
     _pendingRevealId = state.trail[depth].id;
     _pendingRevealDepth = depth;
+    _activeReveal = null;
     unawaited(_controller.jumpTo(depth));
   }
 
@@ -130,43 +120,24 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
 
   void _loadMore() => unawaited(_controller.loadMore());
 
-  void _maybeTriggerReveal(FolderBrowseState state) {
+  void _onBrowseStateChanged(FolderBrowseState? prev, FolderBrowseState next) {
+    if (!next.loading && next.accountUid == widget.account.uid) {
+      _hasLoadedOnce = true;
+    }
     final targetId = _pendingRevealId;
     final targetDepth = _pendingRevealDepth;
     if (targetId == null || targetDepth == null) return;
-    if (state.loading || state.trail.length != targetDepth) return;
+    if (next.loading ||
+        next.accountUid != widget.account.uid ||
+        next.trail.length != targetDepth) {
+      return;
+    }
     _pendingRevealId = null;
     _pendingRevealDepth = null;
-    final index = state.folders.indexWhere((f) => f.folder.id == targetId);
+    final index = next.folders.indexWhere((f) => f.folder.id == targetId);
     if (index < 0) return;
-
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    _revealCurve?.dispose();
-    _revealController.duration = reduce
-        ? KMotion.revealHold
-        : KMotion.revealFlash;
-    _revealCurve = CurvedAnimation(
-      parent: _revealController,
-      curve: reduce ? const Threshold(1) : KMotion.revealFlashCurve,
-    );
-    _revealFolderId = targetId;
-    unawaited(_revealController.forward(from: 0));
-
-    final scaler = MediaQuery.textScalerOf(context);
-    final itemExtent = KMediaCard.extentOf(scaler);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      final pos = _scroll.position;
-      final top = index * itemExtent;
-      final bottom = top + itemExtent;
-      if (top >= pos.pixels && bottom <= pos.pixels + pos.viewportDimension) {
-        return;
-      }
-      final offset = (top - pos.viewportDimension / 3).clamp(
-        0.0,
-        pos.maxScrollExtent,
-      );
-      _scroll.jumpTo(offset);
+    setState(() {
+      _activeReveal = KFastScrollReveal(index, id: (targetId, ++_revealNonce));
     });
   }
 
@@ -210,30 +181,29 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
     final kind = widget.kind;
     final account = widget.account;
     final browseProvider = folderBrowseControllerProvider(kind.name);
+    ref.listen<FolderBrowseState>(browseProvider, _onBrowseStateChanged);
     // Keep the folder browse controller alive while searching so clearing the
     // query returns immediately to the open folder and walked trail.
     final state = ref.watch(browseProvider);
-    if (!state.loading && state.accountUid == account.uid) {
-      _hasLoadedOnce = true;
-    }
     if (widget.query.trim().isNotEmpty) {
       return FolderSearchResults(
         kind: kind,
         account: account,
         query: widget.query,
         onOpenFolder: _openFromSearch,
+        busyNoticeShown: widget.busyNoticeShown,
       );
     }
 
-    _maybeTriggerReveal(state);
-
     final liveKeys = ref.watch(cloudFoldersProvider(account.uid)).value;
+    final hasLoadedOnce =
+        _hasLoadedOnce || (!state.loading && state.accountUid == account.uid);
     final isInitialRootLoad =
         state.loading &&
         state.trail.isEmpty &&
         state.folders.isEmpty &&
         state.files.isEmpty &&
-        !_hasLoadedOnce;
+        !hasLoadedOnce;
 
     return PopScope(
       canPop: !state.canGoBack,
@@ -259,8 +229,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
     final kind = widget.kind;
     final account = widget.account;
     final empty = state.folders.isEmpty && state.files.isEmpty;
+    final isBusy = state.error?.kind == SourceErrorKind.rateLimited;
 
-    if (empty && !state.loading) {
+    if (empty && !state.hasMore && !state.loading) {
       if (state.offline) {
         return CloudOfflineView(onRetry: () => unawaited(_refresh()));
       }
@@ -270,7 +241,23 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );
       }
-      if (state.error?.kind == SourceErrorKind.rateLimited) {
+      if (isBusy) {
+        if (widget.busyNoticeShown) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _header(context, state),
+              Expanded(
+                child: Center(
+                  child: KErrorAction(
+                    label: AppLocalizations.of(context).onlineRetry,
+                    onPressed: () => unawaited(_refresh()),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         return Align(
           alignment: Alignment.topCenter,
           child: CloudServerBusyNotice(
@@ -295,13 +282,20 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
         children: [
           header,
           Expanded(
-            child: Semantics(
-              liveRegion: true,
-              label: AppLocalizations.of(context).cloudFolderLoading,
-              child: const Center(
-                child: SizedBox.square(
-                  dimension: KSpace.x6,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: libraryGutter(context),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: KLayout.readable),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: KProgressBar(
+                      semanticLabel: AppLocalizations.of(context)
+                          .cloudFolderLoading,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -310,7 +304,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
       );
     }
 
-    if (state.error != null && empty) {
+    if (state.error != null && empty && !state.hasMore) {
       final l10n = AppLocalizations.of(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -337,7 +331,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
       );
     }
 
-    if (empty) {
+    if (empty && !state.hasMore) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -356,6 +350,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isBusy && !widget.busyNoticeShown)
+          CloudServerBusyNotice(kind: kind, accountName: account.name),
         header,
         Expanded(child: _entriesList(context, state, liveKeys)),
       ],
@@ -454,93 +450,114 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody>
     final listKey =
         'cloud:folder:${account.uid}:${state.currentFolderId ?? ''}';
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: NearEndListener(
-        onNearEnd: () {
-          if (!state.offline && state.error == null) _loadMore();
-        },
-        child: CustomScrollView(
-          controller: _scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            if (folders.isNotEmpty)
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: rowGutter),
-                sliver: SliverFixedExtentList(
+    final l10n = AppLocalizations.of(context);
+    final isBusy = state.error?.kind == SourceErrorKind.rateLimited;
+    if (folders.isEmpty) {
+      _folderTarget.itemCount = 0;
+    }
+
+    return KFastScroller(
+      key: ValueKey('folder-scroller:${account.uid}'),
+      controller: _scroll,
+      targets: [_folderTarget],
+      semanticLabel: l10n.libraryFastScrollLabel,
+      enabled: false,
+      reveal: folders.isEmpty ? null : _activeReveal,
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: NearEndListener(
+          onNearEnd: () {
+            if (!state.offline && state.error == null) _loadMore();
+          },
+          child: CustomScrollView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              if (folders.isNotEmpty)
+                KFastScrollTarget(
+                  controller: _folderTarget,
+                  itemCount: folders.length,
                   itemExtent: itemExtent,
-                  delegate: SliverChildBuilderDelegate((_, i) {
-                    final entry = folders[i];
-                    final cover = resolveFolderCover(entry, liveKeys, trailIds);
-                    final revealed = entry.folder.id == _revealFolderId;
-                    return FolderCloudRow(
-                      key: ValueKey('folder:${entry.folder.id}'),
-                      folder: entry.folder,
-                      cover: cover,
-                      trail: state.trail,
-                      revealStrength: revealed ? _revealStrength : null,
-                      onTap: () => _openFolder(entry.folder),
-                      onMenu: ({required viaKeyboard}) => unawaited(
-                        openCloudFolderMenu(
-                          context,
-                          accountUid: account.uid,
-                          accountName: account.name,
+                  sliver: SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: rowGutter),
+                    sliver: SliverFixedExtentList(
+                      itemExtent: itemExtent,
+                      delegate: SliverChildBuilderDelegate((_, i) {
+                        final entry = folders[i];
+                        final cover = resolveFolderCover(
+                          entry,
+                          liveKeys,
+                          trailIds,
+                        );
+                        return FolderCloudRow(
+                          key: ValueKey('folder:${entry.folder.id}'),
                           folder: entry.folder,
                           cover: cover,
                           trail: state.trail,
-                          viaKeyboard: viaKeyboard,
-                        ),
-                      ),
-                    );
-                  }, childCount: folders.length),
+                          onTap: () => _openFolder(entry.folder),
+                          onMenu: ({required viaKeyboard}) => unawaited(
+                            openCloudFolderMenu(
+                              context,
+                              accountUid: account.uid,
+                              accountName: account.name,
+                              folder: entry.folder,
+                              cover: cover,
+                              trail: state.trail,
+                              viaKeyboard: viaKeyboard,
+                            ),
+                          ),
+                        );
+                      }, childCount: folders.length),
+                    ),
+                  ),
                 ),
-              ),
-            if (files.isNotEmpty)
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: rowGutter),
-                sliver: SliverFixedExtentList(
-                  itemExtent: itemExtent,
-                  delegate: SliverChildBuilderDelegate((_, i) {
-                    final file = files[i];
-                    return CloudSongRow(
-                      key: ValueKey('file:${file.item.locator}'),
-                      kind: kind,
-                      accountUid: account.uid,
-                      accountName: account.name,
-                      listKey: listKey,
-                      song: cloudSongForBrowsedFile(file),
-                      showAlbum: false,
-                      onPlay: () => unawaited(
-                        playCloudSongs(
-                          ProviderScope.containerOf(context, listen: false),
-                          context,
-                          accountUid: account.uid,
-                          listKey: listKey,
-                          items: fileItems,
-                          startIndex: i,
-                          playContext: PlayContext(
-                            PlayContextKind.folder,
-                            ref:
-                                '${account.uid}:${state.currentFolderId ?? ''}',
-                            label: currentLabel,
+              if (files.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: rowGutter),
+                  sliver: SliverFixedExtentList(
+                    itemExtent: itemExtent,
+                    delegate: SliverChildBuilderDelegate((_, i) {
+                      final file = files[i];
+                      return CloudSongRow(
+                        key: ValueKey('file:${file.item.locator}'),
+                        kind: kind,
+                        accountUid: account.uid,
+                        accountName: account.name,
+                        listKey: listKey,
+                        song: cloudSongForBrowsedFile(file),
+                        showAlbum: false,
+                        onPlay: () => unawaited(
+                          playCloudSongs(
+                            ProviderScope.containerOf(context, listen: false),
+                            context,
+                            accountUid: account.uid,
+                            listKey: listKey,
+                            items: fileItems,
+                            startIndex: i,
+                            playContext: PlayContext(
+                              PlayContextKind.folder,
+                              ref:
+                                  '${account.uid}:${state.currentFolderId ?? ''}',
+                              label: currentLabel,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }, childCount: files.length),
+                      );
+                    }, childCount: files.length),
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: CloudPagingFooter(
+                  loadingMore: state.loadingMore,
+                  hasMore: state.hasMore,
+                  offline: state.offline,
+                  error: isBusy ? null : state.error,
+                  onRetry: _loadMore,
                 ),
               ),
-            SliverToBoxAdapter(
-              child: CloudPagingFooter(
-                loadingMore: state.loadingMore,
-                hasMore: state.hasMore,
-                offline: state.offline,
-                error: state.error,
-                onRetry: _loadMore,
-              ),
-            ),
-            const SelectionInsetSliver(),
-          ],
+              const SelectionInsetSliver(),
+            ],
+          ),
         ),
       ),
     );

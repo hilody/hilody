@@ -243,6 +243,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         onRetry: () => unawaited(_retryAccount(viewed)),
       );
     }
+    final syncBusy = status.phase == SyncPhase.rateLimited;
     final content = switch (kind.primaryBrowseView) {
       CloudBrowseView.library => LibraryCloudBody(
         kind: kind,
@@ -254,9 +255,10 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         account: viewed,
         query: _query,
         onClearSearch: _clearSearch,
+        busyNoticeShown: syncBusy,
       ),
     };
-    if (status.phase != SyncPhase.rateLimited) return content;
+    if (!syncBusy) return content;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
