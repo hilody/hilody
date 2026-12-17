@@ -7,7 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
-import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/hilody_bootstrap.dart';
+import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/library/data/cloud/lyrics/cloud_lyrics_impl.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
@@ -19,8 +20,6 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
-import 'package:hilody/src/platform/state/platform_providers.dart';
-import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/routed_remote_playback.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -30,7 +29,9 @@ import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 import 'package:hilody/src/storage/domain/net/source_priority.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../support/test_app_paths.dart';
 
 class _FakeNetworkCost implements NetworkCost {
   _FakeNetworkCost(this._current);
@@ -54,63 +55,121 @@ class _FakeNetworkCost implements NetworkCost {
   Future<void> dispose() => _changes.close();
 }
 
-class _TestPaths implements AppPaths {
-  _TestPaths(this.dir);
-  final Directory dir;
-  @override
-  Directory get dataDir => dir;
-  @override
-  Directory get cacheDir => dir;
-  @override
-  Directory get configDir => dir;
-}
+BootstrapResult _bootstrapResult(AppDatabase db, Directory dir) =>
+    BootstrapResult(
+      nativeVersions: 'test',
+      paths: TestAppPaths.single(dir),
+      settings: MemorySettingsStore(),
+      deviceId: 'test-device',
+      database: db,
+      registry: ExtensionRegistry(),
+    );
 
 void main() {
-  test('cloudAppOverrides wires cloud playback, lyrics, refresh and lazy bootstrap', () async {
-    final db = openTestDb();
-    addTearDown(db.close);
-    final dir = await Directory.systemTemp.createTemp('cloud-boot-');
-    addTearDown(() => dir.delete(recursive: true));
-    final cost = _FakeNetworkCost(NetworkCostLevel.unmetered);
-    addTearDown(cost.dispose);
+  testWidgets(
+    'buildHilodyRoot installs cloudAppOverrides and watches cloudPlayTouchBootstrapProvider without creating player',
+    (tester) async {
+      final db = openTestDb();
+      addTearDown(() => tester.runAsync(db.close));
+      final dir = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('cloud-boot-'),
+      );
+      addTearDown(() => tester.runAsync(() => dir!.delete(recursive: true)));
+      final cost = _FakeNetworkCost(NetworkCostLevel.unmetered);
+      addTearDown(cost.dispose);
 
-    var playerCreated = false;
-    final container = ProviderContainer(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(_TestPaths(dir)),
-        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        networkCostProvider.overrideWithValue(cost),
-        cloudServicesOverride(
-          decode: (p, _) async => TagRead(path: p),
-          saveCover: (_) async => 'cover-key',
+      var playerCreated = false;
+      var bootstrapWatched = false;
+      late WidgetRef capturedRef;
+
+      await tester.pumpWidget(
+        buildHilodyRoot(
+          started: _bootstrapResult(db, dir!),
+          fontRegistrar: FontRegistrar(),
+          resolveWindowMode: () async => false,
+          edgeToEdge: false,
+          overrides: [
+            networkCostProvider.overrideWithValue(cost),
+            playerControllerProvider.overrideWith((_) {
+              playerCreated = true;
+              throw StateError('player must not be created during bootstrap');
+            }),
+            cloudPlayTouchBootstrapProvider.overrideWith((ref) {
+              bootstrapWatched = true;
+            }),
+          ],
+          child: Consumer(
+            builder: (_, ref, _) {
+              capturedRef = ref;
+              return const SizedBox.shrink();
+            },
+          ),
         ),
-        playerControllerProvider.overrideWith((_) {
-          playerCreated = true;
-          throw StateError('player must not be created during bootstrap');
-        }),
-        ...cloudAppOverrides,
-      ],
-    );
-    addTearDown(container.dispose);
+      );
+      await tester.pump();
 
-    // Bootstrap listener watches playerCreatedProvider first and does not create player.
-    container.read(cloudPlayTouchBootstrapProvider);
-    expect(playerCreated, isFalse);
+      expect(
+        bootstrapWatched,
+        isTrue,
+        reason: 'root Consumer must watch cloudPlayTouchBootstrapProvider',
+      );
+      expect(playerCreated, isFalse);
+      expect(
+        capturedRef.read(cloudRemotePlaybackProvider),
+        isA<CloudRemotePlayback>(),
+      );
+      expect(capturedRef.read(cloudLyricsProvider), isA<CloudLyricsImpl>());
+      expect(capturedRef.read(cloudSubsonicSongRefreshProvider), isNotNull);
+      expect(capturedRef.read(cloudAccountResolverProvider), isNotNull);
+      expect(capturedRef.read(openCloudAccountProvider), isNotNull);
+      expect(capturedRef.read(openCloudAccountReAddProvider), isNotNull);
 
-    expect(
-      container.read(cloudRemotePlaybackProvider),
-      isA<CloudRemotePlayback>(),
-    );
-    expect(container.read(cloudLyricsProvider), isA<CloudLyricsImpl>());
-    expect(container.read(cloudSubsonicSongRefreshProvider), isNotNull);
-    expect(container.read(cloudAccountResolverProvider), isNotNull);
-    expect(container.read(openCloudAccountProvider), isNotNull);
-    expect(container.read(openCloudAccountReAddProvider), isNotNull);
-  });
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
 
   testWidgets(
-    'cloudAppOverrides resolves cloud account states and opens account edit/re-add routes',
+    'buildHilodyRoot default cloudPlayTouchBootstrapProvider stays lazy before player creation',
+    (tester) async {
+      final db = openTestDb();
+      addTearDown(() => tester.runAsync(db.close));
+      final dir = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('cloud-boot-lazy-'),
+      );
+      addTearDown(() => tester.runAsync(() => dir!.delete(recursive: true)));
+      final cost = _FakeNetworkCost(NetworkCostLevel.unmetered);
+      addTearDown(cost.dispose);
+
+      var playerCreated = false;
+      await tester.pumpWidget(
+        buildHilodyRoot(
+          started: _bootstrapResult(db, dir!),
+          fontRegistrar: FontRegistrar(),
+          resolveWindowMode: () async => false,
+          edgeToEdge: false,
+          overrides: [
+            networkCostProvider.overrideWithValue(cost),
+            playerControllerProvider.overrideWith((_) {
+              playerCreated = true;
+              throw StateError('player must not be created during bootstrap');
+            }),
+          ],
+          child: const SizedBox.shrink(),
+        ),
+      );
+      await tester.pump();
+      expect(playerCreated, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'buildHilodyRoot resolves cloud account states and opens account edit/re-add routes',
     (tester) async {
       final db = openTestDb();
       addTearDown(() => tester.runAsync(db.close));
@@ -170,6 +229,7 @@ void main() {
       });
 
       late BuildContext capturedContext;
+      late WidgetRef capturedRef;
       CloudAccountState? resolvedLive;
       CloudAccountState? resolvedRemoved;
       const liveTrack = TrackInfo(
@@ -198,6 +258,7 @@ void main() {
             builder: (_, _) => Consumer(
               builder: (ctx, ref, _) {
                 capturedContext = ctx;
+                capturedRef = ref;
                 final resolver = ref.watch(cloudAccountResolverProvider)!;
                 resolvedLive = resolver(ref, liveTrack);
                 resolvedRemoved = resolver(ref, removedTrack);
@@ -223,34 +284,28 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          appPathsProvider.overrideWithValue(_TestPaths(dir!)),
-          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-          networkCostProvider.overrideWithValue(cost),
-          cloudServicesOverride(
-            decode: (p, _) async => TagRead(path: p),
-            saveCover: (_) async => 'cover-key',
-          ),
-          cloudStatusProvider.overrideWith(
-            (_, _) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
-          ),
-          ...cloudAppOverrides,
-        ],
-      );
-      addTearDown(container.dispose);
-
       await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
+        buildHilodyRoot(
+          started: _bootstrapResult(db, dir!),
+          fontRegistrar: FontRegistrar(),
+          resolveWindowMode: () async => false,
+          edgeToEdge: false,
+          overrides: [
+            networkCostProvider.overrideWithValue(cost),
+            cloudStatusProvider.overrideWith(
+              (_, _) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+            ),
+          ],
           child: MaterialApp.router(routerConfig: router),
         ),
       );
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      await pumpUntil(
+        tester,
+        () =>
+            resolvedLive?.availability == CloudAvailability.available &&
+            resolvedRemoved?.availability == CloudAvailability.removed,
+        what: 'cloud account states loaded',
       );
-      await tester.pump();
 
       expect(resolvedLive?.uid, 'src:sub/1');
       expect(resolvedLive?.availability, CloudAvailability.available);
@@ -258,7 +313,7 @@ void main() {
       expect(resolvedRemoved?.availability, CloudAvailability.removed);
 
       // Playback notice opener pushes account edit page with decoded uid.
-      container.read(notice_listener.openCloudAccountProvider(router))(
+      capturedRef.read(notice_listener.openCloudAccountProvider(router))(
         'subsonic',
         'src:sub/1',
       );
@@ -268,7 +323,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Track block opener pushes account edit page.
-      container.read(openCloudAccountProvider)!(
+      capturedRef.read(openCloudAccountProvider)!(
         capturedContext,
         'subsonic',
         'src:sub/1',
@@ -279,19 +334,23 @@ void main() {
       await tester.pumpAndSettle();
 
       // Track block re-add opener pushes add-account page with prefill extra.
-      await tester.runAsync(() async {
-        container.read(openCloudAccountReAddProvider)!(
-          capturedContext,
-          'src:dav-removed',
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      capturedRef.read(openCloudAccountReAddProvider)!(
+        capturedContext,
+        'src:dav-removed',
+      );
+      await pumpUntil(
+        tester,
+        () => find.text('add:webdav').evaluate().isNotEmpty,
+        what: 'add-account route pushed',
+      );
       expect(find.text('add:webdav'), findsOneWidget);
       final prefill = lastExtra as AccountPrefill?;
       expect(prefill?.kind, 'webdav');
       expect(prefill?.username, 'bob');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump(const Duration(milliseconds: 1));
     },
   );
 
@@ -368,7 +427,7 @@ void main() {
 
     // On a metered network only 2 scan requests reach the server concurrently.
     await twoArrived.future.timeout(const Duration(seconds: 2));
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await pumpEventQueue(times: 20);
     expect(activeRequests.length, 2);
 
     // Switching to unmetered opens the remaining 2 scan slots immediately.
@@ -387,7 +446,11 @@ void main() {
     }
 
     container.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await until(
+      () => !cost.hasListener,
+      timeout: const Duration(seconds: 2),
+      what: 'network cost listener removed',
+    );
     expect(cost.hasListener, isFalse);
   });
 }

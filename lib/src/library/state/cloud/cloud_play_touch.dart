@@ -9,7 +9,6 @@ import '../../../database/state/database_providers.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
-import '../../../playback/domain/now_playing.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
 import '../../../storage/domain/cloud/source_error.dart';
@@ -18,6 +17,7 @@ import '../../data/cloud/playback/cloud_account_sessions.dart';
 import '../../data/cloud/playback/cloud_remote_playback.dart';
 import '../../data/cloud/subsonic/subsonic_cover_import.dart';
 import '../../data/cloud/subsonic/subsonic_song_refresh.dart';
+import '../../domain/scan/read_rules.dart';
 import '../scan/read_rules_settings.dart';
 import 'cloud_account_prefs_provider.dart';
 import 'cloud_accounts_providers.dart';
@@ -70,15 +70,16 @@ final cloudSubsonicSongRefreshProvider = Provider<void Function(TrackId)?>(
   (_) => null,
 );
 
-/// Updates account recency when a cloud track starts playing and schedules
-/// non-blocking per-session Subsonic metadata refreshes on playback or Song
-/// Info open.
+/// Updates account recency once a cloud track is actually opened and playing,
+/// and schedules non-blocking per-session Subsonic metadata refreshes on
+/// opened playback or Song Info open.
 class CloudPlayTouch {
   CloudPlayTouch({
     required this.db,
     required this.touchAccount,
     required this.refreshSubsonic,
     required this.isAccountReady,
+    this.onError,
     DateTime Function()? now,
     this.touchThrottle = const Duration(minutes: 1),
   }) : _now = now ?? DateTime.now;
@@ -87,34 +88,47 @@ class CloudPlayTouch {
   final Future<void> Function(String uid) touchAccount;
   final Future<void> Function(int trackId) refreshSubsonic;
   final bool Function(String uid) isAccountReady;
+  final void Function(Object error, StackTrace stackTrace)? onError;
   final DateTime Function() _now;
   final Duration touchThrottle;
 
   final _lastTouched = <String, DateTime>{};
   final _refreshedTracks = <int>{};
   final _checkingTracks = <int>{};
-  TrackId? _lastTrackId;
+  (int, int)? _lastPlayKey;
+  bool _disposed = false;
 
-  /// Reacts to [NowPlaying] changes from the player.
-  void onNowPlaying(NowPlaying np) {
-    final id = np.trackId;
-    if (id == null) {
-      _lastTrackId = null;
-      return;
-    }
-    if (!np.playing || id == _lastTrackId) return;
-    _lastTrackId = id;
-    unawaited(_onTrackStarted(id));
+  void dispose() {
+    _disposed = true;
+  }
+
+  /// Reacts to an opened playing entry from the player (after `urlFor`, proxy
+  /// open and engine load have succeeded with play intent active).
+  void onOpenedPlaying(({int entryId, TrackId trackId, int loadId})? play) {
+    if (_disposed || play == null) return;
+    final key = (play.entryId, play.loadId);
+    if (key == _lastPlayKey) return;
+    _lastPlayKey = key;
+    unawaited(_onTrackStarted(play.trackId));
   }
 
   Future<void> _onTrackStarted(TrackId id) async {
-    final source = await _sourceOf(id.value);
-    if (source == null) return;
+    if (_disposed) return;
+    final ({String uid, String kind})? source;
+    try {
+      source = await _sourceOf(id.value);
+    } on Object catch (e, st) {
+      _log.fine('cloud play lookup failed (${e.runtimeType})');
+      onError?.call(e, st);
+      return;
+    }
+    if (_disposed || source == null) return;
     if (source.kind != SourceKind.subsonic &&
         source.kind != SourceKind.webdav) {
       return;
     }
     await _maybeTouch(source.uid);
+    if (_disposed) return;
     if (source.kind == SourceKind.subsonic) {
       refreshSubsonicSong(id, uid: source.uid);
     }
@@ -123,6 +137,7 @@ class CloudPlayTouch {
   /// Schedules a single fire-and-forget Subsonic metadata refresh per track
   /// per session when the track belongs to a live, signed-in Subsonic account.
   void refreshSubsonicSong(TrackId id, {String? uid}) {
+    if (_disposed) return;
     final rawId = id.value;
     if (_refreshedTracks.contains(rawId)) return;
     if (uid != null) {
@@ -138,22 +153,26 @@ class CloudPlayTouch {
   Future<void> _resolveAndRefresh(int trackId) async {
     try {
       final source = await _sourceOf(trackId);
-      if (source == null ||
+      if (_disposed ||
+          source == null ||
           source.kind != SourceKind.subsonic ||
           !isAccountReady(source.uid)) {
         return;
       }
       if (!_refreshedTracks.add(trackId)) return;
-    } on Object catch (e) {
+    } on Object catch (e, st) {
       _log.fine('subsonic refresh lookup failed (${e.runtimeType})');
+      onError?.call(e, st);
       return;
     } finally {
       _checkingTracks.remove(trackId);
     }
+    if (_disposed) return;
     await _runRefresh(trackId);
   }
 
   Future<void> _maybeTouch(String uid) async {
+    if (_disposed) return;
     final current = _now();
     final previous = _lastTouched[uid];
     if (previous != null && current.difference(previous) < touchThrottle) {
@@ -162,18 +181,22 @@ class CloudPlayTouch {
     _lastTouched[uid] = current;
     try {
       await touchAccount(uid);
-    } on Object catch (e) {
+    } on Object catch (e, st) {
       _log.fine('cloud account touch failed (${e.runtimeType})');
+      onError?.call(e, st);
     }
   }
 
   Future<void> _runRefresh(int trackId) async {
+    if (_disposed) return;
     try {
       await refreshSubsonic(trackId);
-    } on SourceError catch (e) {
+    } on SourceError catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.kind.name})');
-    } on Object catch (e) {
+      onError?.call(e, st);
+    } on Object catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.runtimeType})');
+      onError?.call(e, st);
     }
   }
 
@@ -204,28 +227,35 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
     clientFor: sessions.subsonicClientFor,
     reportAuthFailed: (uid) async => sessions.reportAuthFailed(uid),
     covers: covers,
-    readRules: () => ref.read(currentReadRulesProvider),
+    readRules: () =>
+        ref.mounted ? ref.read(currentReadRulesProvider) : LibraryReadRules(),
   );
-  return CloudPlayTouch(
+  final touch = CloudPlayTouch(
     db: db,
-    touchAccount: (uid) =>
-        ref.read(cloudAccountPrefsProvider.notifier).touch(uid),
+    touchAccount: (uid) async {
+      if (!ref.mounted) return;
+      await ref.read(cloudAccountPrefsProvider.notifier).touch(uid);
+    },
     refreshSubsonic: (trackId) async {
       await sessions.ready;
+      if (!ref.mounted) return;
       await refresher.refresh(trackId);
     },
-    isAccountReady: (uid) => sync.status(uid).phase != SyncPhase.needsLogin,
+    isAccountReady: (uid) =>
+        ref.mounted && sync.status(uid).phase != SyncPhase.needsLogin,
   );
+  ref.onDispose(touch.dispose);
+  return touch;
 });
 
-/// Attaches [CloudPlayTouch] to [nowPlayingProvider] once the player exists.
+/// Attaches [CloudPlayTouch] to [openedPlayingProvider] once the player exists.
 /// Watching [playerCreatedProvider] first ensures the player is never created
 /// while a widget builds.
 final cloudPlayTouchBootstrapProvider = Provider<void>((ref) {
   if (!ref.watch(playerCreatedProvider)) return;
   final touch = ref.watch(cloudPlayTouchProvider);
-  ref.listen(nowPlayingProvider, (_, next) {
-    final np = next.value;
-    if (np != null) touch.onNowPlaying(np);
+  ref.listen(openedPlayingProvider, (_, next) {
+    final play = next.value;
+    if (play != null) touch.onOpenedPlaying(play);
   }, fireImmediately: true);
 });

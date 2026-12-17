@@ -153,11 +153,8 @@ final openCloudAccountOverride = openCloudAccountProvider.overrideWithValue(
 final openCloudAccountNoticeOverride = notice_listener.openCloudAccountProvider
     .overrideWith(
       (ref, router) =>
-          (kind, uid) => unawaited(
-            router.push<void>(
-              '/online/cloud/$kind/accounts/${Uri.encodeComponent(uid)}',
-            ),
-          ),
+          (kind, uid) =>
+              unawaited(router.push<void>(cloudAccountPath(kind, uid))),
     );
 
 /// Opens the prefilled add-account page for tracks from a removed cloud source.
@@ -195,6 +192,65 @@ final remoteCoversOverride = remoteCoversProvider.overrideWith(
 final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
   (ref) => ref.read(onlineRemoteCoverColorsProvider),
 );
+
+/// Builds the root [ProviderScope] widget mounted by [runHilody].
+///
+/// Exposed so bootstrap tests exercise the real composition-root override list
+/// and startup provider watches directly.
+Widget buildHilodyRoot({
+  required BootstrapResult started,
+  required FontRegistrar fontRegistrar,
+  required Future<bool> Function() resolveWindowMode,
+  required bool edgeToEdge,
+  String? documents,
+  List<Override> overrides = const [],
+  Widget child = const HilodyApp(),
+}) {
+  final cloudMedia = NativeCloudMedia(started.paths.cacheDir);
+  return ProviderScope(
+    overrides: [
+      if (documents != null)
+        storageVolumesProvider.overrideWithValue(IosStorageVolumes(documents)),
+      nativeVersionsProvider.overrideWithValue(started.nativeVersions),
+      appPathsProvider.overrideWithValue(started.paths),
+      settingsStoreProvider.overrideWithValue(started.settings),
+      deviceIdProvider.overrideWithValue(started.deviceId),
+      fontLoaderProvider.overrideWithValue(fontRegistrar),
+      edgeToEdgeResolverProvider.overrideWithValue(resolveWindowMode),
+      edgeToEdgeProvider.overrideWith(
+        () => EdgeToEdgeNotifier(initial: edgeToEdge),
+      ),
+      appDatabaseProvider.overrideWithValue(started.database),
+      extensionRegistryProvider.overrideWithValue(started.registry),
+      localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
+      songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+      onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
+      translationAppLanguageOverride,
+      chatHostOverride,
+      askAiEntryOverride,
+      pluginRemotePlaybackOverride,
+      ...cloudAppOverrides,
+      remotePlaybackOverride,
+      sourceLyricsOverride,
+      cloudServicesOverride(
+        decode: cloudMedia.decode,
+        saveCover: cloudMedia.saveCover,
+      ),
+      remoteCoversOverride,
+      remoteCoverColorsOverride,
+      ...overrides,
+    ],
+    child: Consumer(
+      builder: (_, ref, child) {
+        // Start the schedule even when no account page is opened.
+        ref.watch(cloudSyncProvider);
+        ref.watch(cloudPlayTouchBootstrapProvider);
+        return child!;
+      },
+      child: child,
+    ),
+  );
+}
 
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
@@ -270,52 +326,14 @@ Future<void> runHilody({
     registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);
   });
 
-  final cloudMedia = NativeCloudMedia(started.paths.cacheDir);
   runApp(
-    ProviderScope(
-      overrides: [
-        if (documents != null)
-          storageVolumesProvider.overrideWithValue(
-            IosStorageVolumes(documents),
-          ),
-        nativeVersionsProvider.overrideWithValue(started.nativeVersions),
-        appPathsProvider.overrideWithValue(started.paths),
-        settingsStoreProvider.overrideWithValue(started.settings),
-        deviceIdProvider.overrideWithValue(started.deviceId),
-        fontLoaderProvider.overrideWithValue(fontRegistrar),
-        edgeToEdgeResolverProvider.overrideWithValue(resolveWindowMode),
-        edgeToEdgeProvider.overrideWith(
-          () => EdgeToEdgeNotifier(initial: edgeToEdge),
-        ),
-        appDatabaseProvider.overrideWithValue(started.database),
-        extensionRegistryProvider.overrideWithValue(started.registry),
-        localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
-        songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
-        onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
-        translationAppLanguageOverride,
-        chatHostOverride,
-        askAiEntryOverride,
-        pluginRemotePlaybackOverride,
-        ...cloudAppOverrides,
-        remotePlaybackOverride,
-        sourceLyricsOverride,
-        cloudServicesOverride(
-          decode: cloudMedia.decode,
-          saveCover: cloudMedia.saveCover,
-        ),
-        remoteCoversOverride,
-        remoteCoverColorsOverride,
-        ...overrides,
-      ],
-      child: Consumer(
-        builder: (_, ref, child) {
-          // Start the schedule even when no account page is opened.
-          ref.watch(cloudSyncProvider);
-          ref.watch(cloudPlayTouchBootstrapProvider);
-          return child!;
-        },
-        child: const HilodyApp(),
-      ),
+    buildHilodyRoot(
+      started: started,
+      fontRegistrar: fontRegistrar,
+      resolveWindowMode: resolveWindowMode,
+      edgeToEdge: edgeToEdge,
+      documents: documents,
+      overrides: overrides,
     ),
   );
 }
