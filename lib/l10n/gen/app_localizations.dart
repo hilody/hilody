@@ -18026,6 +18026,12 @@ abstract class AppLocalizations {
   /// **'Leave blank to keep your saved password.'**
   String get cloudKeep;
 
+  /// No description provided for @cloudOriginPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-enter your password when changing the server address'**
+  String get cloudOriginPassword;
+
   /// No description provided for @cloudAppPassword.
   ///
   /// In en, this message translates to:

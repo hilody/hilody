@@ -12773,6 +12773,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudKeep => 'Leave blank to keep your saved password.';
 
   @override
+  String get cloudOriginPassword =>
+      'Re-enter your password when changing the server address';
+
+  @override
   String get cloudAppPassword =>
       'Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.';
 

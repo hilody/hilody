@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
@@ -20,23 +23,40 @@ void main() {
     expect(view.toString(), isNot(contains('secret')));
     expect(view.toString(), isNot(contains('auth')));
   });
-  test(
-    'Subsonic stores token auth and restores it on empty password edit',
-    () async {
-      final uid = await f.add('subsonic');
-      const expected = {'mode': 'token', 't': 'token-value', 's': 'salt'};
-      Future<void> check() async {
-        final json = (await f.repo.accounts.live(uid)).source.configJson;
-        expect(json, isNot(contains('secret')));
-        expect(cloudAuth(json), expected);
-      }
+  test('Subsonic stores token auth and restores it on same-origin empty password edit', () async {
+    final uid = await f.add('subsonic');
+    const expected = {'mode': 'token', 't': 'token-value', 's': 'salt'};
+    Future<void> check() async {
+      final json = (await f.repo.accounts.live(uid)).source.configJson;
+      expect(json, isNot(contains('secret')));
+      expect(cloudAuth(json), expected);
+    }
 
-      await check();
-      await f.repo.edit(uid, address: 'https://other', password: '');
-      expect(f.restored, expected);
-      await check();
-    },
-  );
+    await check();
+    await f.repo.edit(uid, address: 'https://host/other', password: '');
+    expect(f.restored, expected);
+    await check();
+  });
+  test('origin change with empty password never connects or restores stored credentials', () async {
+    for (final kind in ['webdav', 'subsonic']) {
+      final uid = await f.add(kind);
+      f.restored = null;
+      final beforeConnects = f.connects;
+      for (final target in [
+        'https://other/dav',
+        'https://host:8443/dav',
+        'http://host/dav',
+      ]) {
+        expect(
+          await f.repo.edit(uid, address: target, password: ''),
+          isA<NeedsPassword>(),
+          reason: '$kind -> $target',
+        );
+        expect(f.connects, beforeConnects, reason: '$kind -> $target');
+        expect(f.restored, isNull, reason: '$kind -> $target');
+      }
+    }
+  });
   test(
     'WebDAV persists the connected password and replaces it on edit',
     () async {
@@ -81,11 +101,17 @@ void main() {
     expect((await f.repo.accounts.live(uid)).source.name, 'New');
     await f.repo.edit(
       uid,
-      address: 'https://other/dav',
+      address: 'https://host/other',
       username: 'other',
       password: '',
     );
     expect(f.restored, {'mode': 'token', 't': 'token-value', 's': 'salt'});
+    await f.repo.edit(
+      uid,
+      address: 'https://other/dav',
+      username: 'other',
+      password: 'secret',
+    );
     expect(f.touched, uid);
     await f.repo.remove(uid);
     expect(f.remaining, isEmpty);
@@ -113,7 +139,7 @@ void main() {
       't': 'new-token',
       's': 'salt',
     });
-    expect(f.connects, 4);
+    expect(f.connects, 5);
     expect(f.scans, 0);
     expect(f.checks, 0);
   });
@@ -121,11 +147,18 @@ void main() {
     final uid = await f.add();
     final other = await f.add('webdav', 'https://other/dav');
     expect(
-      (await f.repo.edit(uid, address: 'https://other/dav') as DuplicateOf).uid,
+      (await f.repo.edit(
+        uid,
+        address: 'https://other/dav',
+        password: 'secret',
+      ) as DuplicateOf).uid,
       other,
     );
     expect(f.stops, 0);
-    expect(await f.repo.edit(uid, address: 'https://new/dav'), isA<Edited>());
+    expect(
+      await f.repo.edit(uid, address: 'https://new/dav', password: 'secret'),
+      isA<Edited>(),
+    );
     expect(
       (await f.repo.accounts.live(uid)).source.root,
       startsWith('https://new/'),
@@ -149,7 +182,7 @@ void main() {
       }
       final result = await f.repo.edit(
         uid,
-        address: 'https://other/new',
+        address: 'https://host/new',
         password: '',
       ) as DifferentRoot;
       expect(result.prefill.password, 'secret');
@@ -159,14 +192,14 @@ void main() {
       expect(f.scans, 0);
       f.probes['music4'] = const ScanProbe(caps: caps);
       expect(
-        await f.repo.edit(uid, address: 'https://other/new'),
+        await f.repo.edit(uid, address: 'https://host/new'),
         isA<Edited>(),
       );
       expect(f.checks, 10);
       expect(f.scans, 1);
       expect(
         (await f.repo.accounts.live(uid)).source.root,
-        startsWith('https://other/'),
+        startsWith('https://host/new'),
       );
       expect(
         (await liveRemoteLibraryFolders(
@@ -207,6 +240,81 @@ void main() {
       expect(f.scans, scans + 1);
     },
   );
+  test(
+    'cancelled add or queued edit aborts before writing any database changes',
+    () async {
+      final addToken = CancelToken()..cancel();
+      await expectLater(
+        f.repo.add(
+          'webdav',
+          'https://cancelled.example/dav',
+          'u',
+          'secret',
+          'Cancelled',
+          cancel: addToken,
+        ),
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.cancelled,
+          ),
+        ),
+      );
+      expect(await f.repo.accounts.watch().first, isEmpty);
+
+      final uid = await f.add();
+      final before = await f.repo.accounts.live(uid);
+      await addRemoteLibraryFolder(
+        f.db,
+        before.source.id,
+        'Music/Albums',
+        'Music/Albums',
+        1,
+      );
+      final gate = Completer<void>();
+      final entered = Completer<void>();
+      final queuedRepo = CloudAccountRepository(
+        f.db,
+        f.repo.factory,
+        _GatedSync(f, gate.future, entered),
+        f,
+      );
+      final editToken = CancelToken();
+      var committed = false;
+      final pending = queuedRepo.edit(
+        uid,
+        address: 'https://host/dav/Music',
+        displayName: 'ShouldNotPersist',
+        cancel: editToken,
+        onCommit: () => committed = true,
+      );
+      await entered.future;
+      editToken.cancel();
+      gate.complete();
+      await expectLater(
+        pending,
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.cancelled,
+          ),
+        ),
+      );
+      expect(committed, isFalse);
+      final after = await f.repo.accounts.live(uid);
+      expect(after.source.root, 'https://host/dav');
+      expect(after.source.name, 'Cloud');
+      expect(
+        (await liveRemoteLibraryFolders(
+          f.db,
+          before.source.id,
+        )).single.folderKey,
+        'Music/Albums',
+      );
+    },
+  );
   test('credential decoding fails closed and options omit credentials', () {
     expect(
       cloudOptions(cloudConfig('{"path_style":"a"}', {'password': 'secret'})),
@@ -225,4 +333,25 @@ void main() {
       );
     }
   });
+}
+
+class _GatedSync implements AccountSync {
+  _GatedSync(this.delegate, this.gate, this.entered);
+  final AccountSync delegate;
+  final Future<void> gate;
+  final Completer<void> entered;
+
+  @override
+  Future<T> exclusive<T>(String uid, Future<T> Function() change) async {
+    if (!entered.isCompleted) entered.complete();
+    await gate;
+    return delegate.exclusive(uid, change);
+  }
+
+  @override
+  void clearAuthFailed(String uid) => delegate.clearAuthFailed(uid);
+
+  @override
+  void requestFull(String uid, {Set<String>? keys}) =>
+      delegate.requestFull(uid, keys: keys);
 }

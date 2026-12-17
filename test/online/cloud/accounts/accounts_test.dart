@@ -7,6 +7,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:hilody/src/library/data/cloud/cloud_accounts_query.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
@@ -23,6 +24,7 @@ import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
 import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart' show addTrack;
@@ -32,6 +34,7 @@ import '../../../support/memory_settings_store.dart';
 
 class _Server extends Fixture {
   SourceErrorKind? failure;
+  Object? unexpected;
   Completer<void>? delay;
   Completer<void>? scan;
   bool queued = false;
@@ -75,6 +78,7 @@ class _Server extends Fixture {
     token = cancel;
     if (slow) await _slowRequest();
     await delay?.future;
+    if (unexpected case final err?) throw err;
     if (failure case final e?) return Err(SourceError(e));
     return super.connect(cancel: cancel);
   }
@@ -96,10 +100,12 @@ void main() {
     double scale = 1,
     double width = 420,
     bool realServices = false,
+    bool realSync = false,
     bool noServices = false,
     bool metered = false,
     bool scaffold = true,
     bool realSongCount = false,
+    CloudAccountRepository? repoOverride,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -118,17 +124,19 @@ void main() {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(f.db),
-        if (realServices || metered)
+        if (realServices || realSync || metered)
           cloudServicesOverride(
             limiter: HostLimiter(),
             metered: () => metered,
             decode: (_, _) => throw UnsupportedError('No tags'),
             saveCover: (_) => throw UnsupportedError('No covers'),
           ),
-        if (!realServices && !noServices)
+        if (repoOverride != null)
+          cloudAccountRepositoryProvider.overrideWithValue(repoOverride)
+        else if (!realServices && !noServices)
           cloudAccountRepositoryProvider.overrideWithValue(f.repo),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        if (!realServices)
+        if (!realServices && !realSync)
           cloudStatusProvider.overrideWith(
             (ref, uid) => Stream.value(
               CloudSyncStatus(phase, done: 4, pending: 5, listed: 8),
@@ -403,7 +411,7 @@ void main() {
     );
   }
   testWidgets(
-    'login required edit keeps saved password and has no Subsonic scan',
+    'login required edit keeps saved password on same origin and blocks cross-origin without password',
     (t) async {
       final uid = await f.add('subsonic');
       await start(t, target: uid, phase: SyncPhase.needsLogin);
@@ -416,7 +424,24 @@ void main() {
         t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
-      await enter(t, 0, 'https://new.host');
+      f.restored = null;
+      final beforeConnects = f.connects;
+      for (final target in [
+        'https://new.host/dav',
+        'https://host:8443/dav',
+        'http://host/dav',
+      ]) {
+        await enter(t, 0, target);
+        await tap(t, 'Kiểm tra và lưu');
+        expect(
+          find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+          findsOneWidget,
+          reason: target,
+        );
+        expect(f.connects, beforeConnects, reason: target);
+        expect(f.restored, isNull, reason: target);
+      }
+      await enter(t, 0, 'https://host/dav/v2');
       await tap(t, 'Kiểm tra và lưu');
       expect(f.restored, containsPair('mode', 'token'));
       expect(find.text('home'), findsOneWidget);
@@ -428,22 +453,22 @@ void main() {
       final uid = await f.add();
       await f.repo.addLibraryFolder(uid, 'Albums');
       await start(t, target: uid, kind: 'webdav');
-      await enter(t, 0, 'https://other/new');
+      await enter(t, 0, 'https://host/new');
       await tap(t, 'Kiểm tra và lưu');
       expect(find.textContaining('Đường này là thư mục khác'), findsOneWidget);
       await tap(t, 'Thêm thành tài khoản mới');
       expect(router.state.uri.toString(), '/online/cloud/webdav/accounts/add');
-      expect(value(t, 0), 'https://other/new');
+      expect(value(t, 0), 'https://host/new');
       expect(value(t, 1), 'u');
       expect(value(t, 2), 'secret');
-      expect(value(t, 3), 'other');
+      expect(value(t, 3), 'host');
       expect(t.widget<EditableText>(field(2)).obscureText, true);
       await t.tap(find.bySemanticsLabel('Hiện mật khẩu'));
       await t.pump();
       expect(t.widget<EditableText>(field(2)).obscureText, false);
       router.pop();
       await t.pumpAndSettle();
-      expect(value(t, 0), 'https://other/new');
+      expect(value(t, 0), 'https://host/new');
       expect(value(t, 2), isEmpty);
       await enter(t, 0, 'https://host/dav');
       expect(find.text('Thêm thành tài khoản mới'), findsNothing);
@@ -637,7 +662,7 @@ void main() {
       (t) async {
         final original = await f.add('subsonic');
         final target = editing
-            ? await f.add('subsonic', 'https://other')
+            ? await f.add('subsonic', 'https://host/other')
             : 'add';
         await start(t, target: target);
         await enter(t, 0, 'https://host/dav');
@@ -864,4 +889,160 @@ void main() {
       expect(container.read(cloudKindSettingProvider), isNull);
     },
   );
+
+  testWidgets(
+    'cancelling a queued edit aborts the database commit and folder rebase',
+    (t) async {
+      final uid = await f.add();
+      final source = (await f.repo.accounts.live(uid)).source;
+      await f.repo.addLibraryFolder(uid, 'Music/Albums');
+      await start(t, target: uid, kind: 'webdav');
+      f.scan = Completer();
+      await enter(t, 0, 'https://host/dav/Music');
+      await enter(t, 3, 'ShouldNotPersist');
+      await tap(t, 'Kiểm tra và lưu', settle: false);
+      await t.pump();
+      expect(f.queued, isTrue);
+
+      await tap(t, 'Huỷ', settle: false);
+      await t.pump();
+      expect(find.text('Đang kiểm tra…'), findsOneWidget);
+      expect(
+        t.widget<TextField>(find.byType(TextField).first).enabled,
+        isFalse,
+      );
+      expect(
+        t.getSemantics(find.widgetWithText(TextButton, 'Huỷ')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+
+      f.scan!.complete();
+      await t.pumpAndSettle();
+      expect(find.text('home'), findsNothing);
+      expect(find.textContaining('Đã lưu'), findsNothing);
+      expect(t.widget<TextField>(find.byType(TextField).first).enabled, isTrue);
+      final after = await f.repo.accounts.live(uid);
+      expect(after.source.root, 'https://host/dav');
+      expect(after.source.name, 'Cloud');
+      expect(
+        (await liveRemoteLibraryFolders(f.db, source.id)).single.folderKey,
+        'Music/Albums',
+      );
+    },
+  );
+
+  for (final changeUsername in [true, false]) {
+    testWidgets(
+      'auth failure on proposed ${changeUsername ? 'username' : 'path'} with blank password does not block original account',
+      (t) async {
+        final uid = await f.add('webdav');
+        await start(t, target: uid, kind: 'webdav', realSync: true);
+        final sync = container.read(cloudSyncProvider);
+        expect(sync.status(uid).phase, SyncPhase.idle);
+
+        f.failure = SourceErrorKind.authFailed;
+        if (changeUsername) {
+          await enter(t, 1, 'another-user');
+        } else {
+          await enter(t, 0, 'https://host/other');
+        }
+        await tap(t, 'Kiểm tra và lưu');
+
+        expect(find.text('Sai tên đăng nhập hoặc mật khẩu'), findsOneWidget);
+        expect(sync.status(uid).phase, SyncPhase.idle);
+        expect(find.text('Cần đăng nhập lại'), findsNothing);
+
+        await t.pumpWidget(const SizedBox());
+        container.invalidate(cloudSyncProvider);
+        await t.pump();
+      },
+    );
+  }
+
+  for (final cancelDuringLookup in [false, true]) {
+    testWidgets(
+      'duplicate lookup retains form ownership (${cancelDuringLookup ? 'cancelled' : 'completed'})',
+      (t) async {
+        final original = await f.add('subsonic');
+        final gate = Completer<void>();
+        final entered = Completer<void>();
+        final slowRepo = _SlowDuplicateRepo(f, gate.future, entered);
+        await start(t, target: 'add', repoOverride: slowRepo);
+        await enter(t, 0, 'https://host/dav');
+        await enter(t, 1, 'u');
+        await enter(t, 2, 'pass');
+        await tap(t, 'Kiểm tra và thêm', settle: false);
+        await entered.future;
+        await t.pump();
+
+        expect(find.text('Đang kiểm tra…'), findsOneWidget);
+        expect(find.text('Kiểm tra và thêm'), findsNothing);
+        expect(
+          t.widget<TextField>(find.byType(TextField).first).enabled,
+          isFalse,
+        );
+
+        if (cancelDuringLookup) {
+          await tap(t, 'Huỷ', settle: false);
+          await t.pump();
+          gate.complete();
+          await t.pumpAndSettle();
+          expect(router.state.pathParameters['uid'], isNull);
+          expect(find.textContaining('Tài khoản này đã có'), findsNothing);
+          expect(
+            t.widget<TextField>(find.byType(TextField).first).enabled,
+            isTrue,
+          );
+        } else {
+          gate.complete();
+          await t.pumpAndSettle();
+          expect(router.state.pathParameters['uid'], original);
+          expect(find.textContaining('Tài khoản này đã có'), findsOneWidget);
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'unexpected submit failure logs safe operation and type without secrets',
+    (t) async {
+      final logs = <LogRecord>[];
+      final sub = Logger('cloud.account_form').onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
+      f.unexpected = StateError('https://secret.example/dav u:hunter2');
+      await start(t, target: 'add');
+      await fill(t);
+      await tap(t, 'Kiểm tra và thêm');
+
+      expect(find.text('Không thực hiện được thao tác'), findsOneWidget);
+      final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
+      expect(warnings, hasLength(1));
+      expect(warnings.single.message, contains('add'));
+      expect(warnings.single.message, contains('StateError'));
+      expect(warnings.single.message, isNot(contains('secret.example')));
+      expect(warnings.single.message, isNot(contains('hunter2')));
+      expect(warnings.single.error, isNull);
+    },
+  );
+}
+
+class _SlowDuplicateRepo extends CloudAccountRepository {
+  _SlowDuplicateRepo(Fixture f, Future<void> gate, Completer<void> entered)
+    : _accounts = _GatedAccountsQuery(f.db, gate, entered),
+      super(f.db, f.repo.factory, f, f);
+  final CloudAccountsQuery _accounts;
+  @override
+  CloudAccountsQuery get accounts => _accounts;
+}
+
+class _GatedAccountsQuery extends CloudAccountsQuery {
+  _GatedAccountsQuery(super.db, this.gate, this.entered);
+  final Future<void> gate;
+  final Completer<void> entered;
+  @override
+  Future<CloudAccount> live(String uid) async {
+    if (!entered.isCompleted) entered.complete();
+    await gate;
+    return super.live(uid);
+  }
 }

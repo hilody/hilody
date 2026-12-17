@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -16,6 +17,8 @@ import 'account_list_page.dart';
 import 'account_status_band.dart';
 import 'delete_account_dialog.dart';
 import 'rescan_actions.dart';
+
+final _log = Logger('cloud.account_form');
 
 class CloudAccountFormPage extends ConsumerWidget {
   const CloudAccountFormPage({
@@ -88,13 +91,24 @@ class _FormState extends ConsumerState<_AccountForm> {
       password = TextEditingController(),
       name = TextEditingController();
   final notice = GlobalKey();
-  bool customName = false, invalid = false;
+  bool customName = false,
+      invalid = false,
+      needPassword = false,
+      committing = false,
+      cancelling = false;
   CancelToken? checking;
   ({SourceErrorKind? kind})? failure;
   AccountPrefill? different;
   bool get busy => checking != null;
   bool get dav => widget.kind == CloudKind.webdav;
   bool get editing => widget.account != null;
+  bool _originChanged(SourceAddress? url) {
+    final root = widget.account?.root;
+    if (root == null || url == null) return false;
+    final saved = parseServer(root);
+    return saved != null && !sameCloudOrigin(saved, url);
+  }
+
   bool get enabled {
     final a = widget.account;
     if (busy || address.text.trim().isEmpty || user.text.trim().isEmpty) {
@@ -138,6 +152,7 @@ class _FormState extends ConsumerState<_AccountForm> {
 
   void _changed(String _) => setState(() {
     failure = null;
+    needPassword = false;
     if (different != null) {
       different = AccountPrefill(
         widget.kind.name,
@@ -150,9 +165,21 @@ class _FormState extends ConsumerState<_AccountForm> {
   void _addressChanged(String value) => setState(() {
     failure = null;
     invalid = false;
+    needPassword = false;
     different = null;
     if (!customName) name.text = parseServer(value)?.host ?? '';
   });
+  void _finishCheck() => setState(() {
+    checking = null;
+    committing = false;
+    cancelling = false;
+  });
+  void _cancel() {
+    if (committing || cancelling) return;
+    checking?.cancel();
+    setState(() => cancelling = true);
+  }
+
   void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = notice.currentContext;
@@ -178,38 +205,67 @@ class _FormState extends ConsumerState<_AccountForm> {
       return;
     }
     final a = widget.account;
+    final submittedPassword = password.text;
+    if (a != null && submittedPassword.isEmpty && _originChanged(url)) {
+      setState(() => needPassword = true);
+      _reveal();
+      return;
+    }
     final l = AppLocalizations.of(context);
     final token = CancelToken();
     setState(() {
       checking = token;
+      committing = false;
+      cancelling = false;
+      needPassword = false;
       failure = null;
       different = null;
       address.text = url.toString();
     });
     final label = name.text.trim().isEmpty ? url.host : name.text.trim();
     final login = user.text.trim();
+    void markCommit() {
+      if (mounted && checking == token && !committing) {
+        setState(() => committing = true);
+      }
+    }
+
     try {
       final repo = ref.read(cloudAccountRepositoryProvider);
       final check = checkingRepository(repo, token);
       final kind = widget.kind;
       final result = await (a == null
-          ? check.add(kind.name, url.toString(), login, password.text, label)
+          ? check.add(
+              kind.name,
+              url.toString(),
+              login,
+              submittedPassword,
+              label,
+              cancel: token,
+              onCommit: markCommit,
+            )
           : check.edit(
               a.uid,
               address: url.toString(),
               username: login,
-              password: password.text,
+              password: submittedPassword,
               displayName: label,
               dropFolderKeys: drop,
+              cancel: token,
+              onCommit: markCommit,
             ));
-      if (!mounted || token.isCancelled) return;
-      setState(() => checking = null);
+      if (!mounted || checking != token) return;
+      if (token.isCancelled && !committing) {
+        _finishCheck();
+        return;
+      }
       switch (result) {
         case Added(:final uid):
           if (!dav && widget.setupPath == null) {
             await ref.read(cloudKindSettingProvider.notifier).select(kind.name);
-            if (!mounted) return;
+            if (!mounted || checking != token) return;
           }
+          _finishCheck();
           showAppSnackBar(
             context,
             dav ? l.cloudAddedDav(label) : l.cloudAdded(label),
@@ -226,11 +282,17 @@ class _FormState extends ConsumerState<_AccountForm> {
             context.go(OnlineLocations.root);
           }
         case Edited():
+          _finishCheck();
           showAppSnackBar(context, l.cloudSaved(label));
           Navigator.pop(context);
         case AlreadyAdded(:final uid) || DuplicateOf(:final uid):
           final existing = await repo.accounts.live(uid);
-          if (!mounted) return;
+          if (!mounted || checking != token) return;
+          if (token.isCancelled) {
+            _finishCheck();
+            return;
+          }
+          _finishCheck();
           showAppSnackBar(context, l.cloudDuplicate(existing.source.name));
           _replace(
             '${kind.accountsPath}/${Uri.encodeComponent(uid)}',
@@ -241,9 +303,23 @@ class _FormState extends ConsumerState<_AccountForm> {
             ),
           );
         case DifferentRoot(:final prefill):
-          setState(() => different = prefill);
+          setState(() {
+            checking = null;
+            committing = false;
+            cancelling = false;
+            different = prefill;
+          });
+          _reveal();
+        case NeedsPassword():
+          setState(() {
+            checking = null;
+            committing = false;
+            cancelling = false;
+            needPassword = true;
+          });
           _reveal();
         case NeedsFolderDecision(:final outsideKeys):
+          _finishCheck();
           final parts = url.path.split('/');
           final path = parts.length > 3
               ? '…/${parts.sublist(parts.length - 2).join('/')}'
@@ -264,21 +340,30 @@ class _FormState extends ConsumerState<_AccountForm> {
             await _submit(outsideKeys);
           }
       }
-    } catch (e) {
-      if (!mounted || token.isCancelled) return;
-      token.cancel();
+    } on Object catch (e) {
       final kind = e is SourceError ? e.kind : null;
-      if (kind == SourceErrorKind.cancelled) {
-        setState(() => checking = null);
+      if (e is! SourceError) {
+        final op = a == null ? 'add' : 'edit';
+        _log.warning('cloud account $op failed: ${e.runtimeType}');
+      }
+      if (!mounted || checking != token) return;
+      if (token.isCancelled || kind == SourceErrorKind.cancelled) {
+        _finishCheck();
         return;
       }
+      token.cancel();
+      final saved = a?.root == null ? null : parseServer(a!.root!);
       if (a != null &&
-          password.text.isEmpty &&
+          submittedPassword.isEmpty &&
+          saved == url &&
+          login == a.account &&
           kind == SourceErrorKind.authFailed) {
         ref.read(cloudSyncProvider).reportAuthFailed(a.uid);
       }
       setState(() {
         checking = null;
+        committing = false;
+        cancelling = false;
         failure = (kind: kind);
       });
       _reveal();
@@ -318,7 +403,7 @@ class _FormState extends ConsumerState<_AccountForm> {
         status.phase == SyncPhase.needsLogin && password.text.isEmpty;
     final helper = [
       if (dav) l.cloudAppPassword,
-      if (editing) l.cloudKeep,
+      if (editing && !_originChanged(url)) l.cloudKeep,
     ].join(' ');
     void submit(String _) => _submit();
     final button = FilledButton(
@@ -390,7 +475,9 @@ class _FormState extends ConsumerState<_AccountForm> {
                     onSubmitted: submit,
                     onChanged: _changed,
                     helper: helper.isEmpty ? null : helper,
-                    error: bad
+                    error: needPassword
+                        ? l.cloudOriginPassword
+                        : bad
                         ? l.cloudBadPassword
                         : rejected
                         ? l.cloudRejected
@@ -424,10 +511,7 @@ class _FormState extends ConsumerState<_AccountForm> {
                 ),
               ),
               TextButton(
-                onPressed: () {
-                  checking?.cancel();
-                  setState(() => checking = null);
-                },
+                onPressed: committing || cancelling ? null : _cancel,
                 child: Text(l.scanSetupSheetCancel),
               ),
             ],

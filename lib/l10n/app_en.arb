@@ -9824,6 +9824,7 @@
   "cloudShow": "Show password",
   "cloudHide": "Hide password",
   "cloudKeep": "Leave blank to keep your saved password.",
+  "cloudOriginPassword": "Re-enter your password when changing the server address",
   "cloudAppPassword": "Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.",
   "cloudName": "Display name",
   "cloudAuto": "Filled in from the address. You can change it later.",

@@ -11899,6 +11899,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cloudKeep => 'Để trống để giữ mật khẩu đã lưu.';
 
   @override
+  String get cloudOriginPassword => 'Nhập lại mật khẩu khi đổi địa chỉ server';
+
+  @override
   String get cloudAppPassword =>
       'Nên dùng mật khẩu ứng dụng (thu hồi được). Nextcloud: Cài đặt › Bảo mật › Tạo mật khẩu ứng dụng.';
 
