@@ -36,8 +36,11 @@ final class SubsonicClient {
     this._username,
     String password, {
     this.errorBodyTimeout = const Duration(seconds: 10),
+    this.probeRetryCooldown = const Duration(minutes: 1),
+    DateTime Function()? now,
   }) : _credential = SubsonicAuth.token(password),
        _fallback = SubsonicAuth.ldap(password),
+       _now = now ?? DateTime.now,
        _needsNegotiation = false;
 
   SubsonicClient.restore(
@@ -46,7 +49,10 @@ final class SubsonicClient {
     this._username,
     SubsonicJson config, {
     this.errorBodyTimeout = const Duration(seconds: 10),
+    this.probeRetryCooldown = const Duration(minutes: 1),
+    DateTime Function()? now,
   }) : _credential = SubsonicAuth.tryParse(config['auth']),
+       _now = now ?? DateTime.now,
        openSubsonic = config['open_subsonic'] == true,
        formPost = config['form_post'] == true,
        songLyrics = config['song_lyrics'] == true,
@@ -59,12 +65,15 @@ final class SubsonicClient {
   final SourceAddress _address;
   final String _username;
   final Duration errorBodyTimeout;
+  final Duration probeRetryCooldown;
+  final DateTime Function() _now;
   SubsonicAuth? _credential;
   SubsonicAuth get _auth =>
       _credential ?? (throw const SourceError(SourceErrorKind.authFailed));
   SubsonicAuth? _fallback;
   bool openSubsonic = false, formPost = false, songLyrics = false;
   bool _needsNegotiation;
+  DateTime? _probeRetryAt;
   _ExtensionsProbe? _probe;
 
   Map<String, Object> get config => {
@@ -113,6 +122,7 @@ final class SubsonicClient {
     formPost = names.contains('formPost');
     songLyrics = names.contains('songLyrics');
     _needsNegotiation = false;
+    _probeRetryAt = null;
     return ConnectionResult(
       auth: _auth.toJson(),
       serverName: ping['type'] is String ? ping['type'] as String : null,
@@ -129,11 +139,21 @@ final class SubsonicClient {
   ///
   /// Uses a private [CancelToken] for the shared probe so one caller leaving
   /// does not abort another waiter; the probe is cancelled only when every
-  /// waiter has left.
-  Future<void> ensureExtensions(CancelToken cancel) {
+  /// waiter has left. Transient probe failures fall back to safe defaults
+  /// (GET, legacy lyrics) and retry after [probeRetryCooldown].
+  Future<void> ensureExtensions(
+    CancelToken cancel, {
+    SourcePriority priority = SourcePriority.interactive,
+    Duration? deadline,
+  }) {
     if (!_needsNegotiation) return Future.value();
+    final retryAt = _probeRetryAt;
+    if (retryAt != null && _now().isBefore(retryAt)) return Future.value();
     if (cancel.isCancelled) {
       return Future.error(const SourceError(SourceErrorKind.cancelled));
+    }
+    if (deadline != null && deadline <= Duration.zero) {
+      return Future.error(const SourceError(SourceErrorKind.timeout));
     }
     var probe = _probe;
     if (probe == null || probe.cancel.isCancelled) {
@@ -141,7 +161,11 @@ final class SubsonicClient {
       _probe = probe;
       final active = probe;
       unawaited(
-        _probeExtensions(active.cancel).then(
+        _probeExtensions(
+          active.cancel,
+          priority: priority,
+          deadline: deadline,
+        ).then(
           (_) {
             if (identical(_probe, active)) _probe = null;
             if (!active.done.isCompleted) active.done.complete();
@@ -156,10 +180,13 @@ final class SubsonicClient {
     final active = probe;
     active.waiters++;
     final waiter = Completer<void>();
+    Timer? deadlineTimer;
     var left = false;
     void leave({required bool cancelled}) {
       if (left) return;
       left = true;
+      deadlineTimer?.cancel();
+      deadlineTimer = null;
       active.waiters--;
       if (cancelled && active.waiters <= 0) {
         active.cancel.cancel();
@@ -173,6 +200,15 @@ final class SubsonicClient {
         waiter.completeError(const SourceError(SourceErrorKind.cancelled));
       }
     });
+    if (deadline != null) {
+      deadlineTimer = Timer(deadline, () {
+        unlink();
+        leave(cancelled: true);
+        if (!waiter.isCompleted) {
+          waiter.completeError(const SourceError(SourceErrorKind.timeout));
+        }
+      });
+    }
     active.done.future.then(
       (_) {
         unlink();
@@ -188,19 +224,33 @@ final class SubsonicClient {
     return waiter.future;
   }
 
-  Future<void> _probeExtensions(CancelToken cancel) async {
+  Future<void> _probeExtensions(
+    CancelToken cancel, {
+    required SourcePriority priority,
+    Duration? deadline,
+  }) async {
     SubsonicJson extensions = {};
     try {
-      extensions = await api('getOpenSubsonicExtensions', cancel: cancel);
+      extensions = await api(
+        'getOpenSubsonicExtensions',
+        cancel: cancel,
+        priority: priority,
+        deadline: deadline,
+      );
     } on SourceError catch (e) {
-      if (!{
-        SourceErrorKind.protocol,
-        SourceErrorKind.notFound,
-        SourceErrorKind.notThisProtocol,
-      }.contains(e.kind)) {
-        rethrow;
+      final unsupported =
+          e.kind == SourceErrorKind.notFound ||
+          e.kind == SourceErrorKind.notThisProtocol ||
+          (e.kind == SourceErrorKind.protocol &&
+              (e.statusCode == null || e.statusCode! < 500));
+      if (unsupported) {
+        _needsNegotiation = false;
+        _probeRetryAt = null;
+        return;
       }
-      _needsNegotiation = false;
+      if (!cancel.isCancelled) {
+        _probeRetryAt = _now().add(probeRetryCooldown);
+      }
       return;
     }
     final names = <String>{};
@@ -213,6 +263,7 @@ final class SubsonicClient {
     formPost = names.contains('formPost');
     songLyrics = names.contains('songLyrics');
     _needsNegotiation = false;
+    _probeRetryAt = null;
   }
 
   SourceRequest _request(
@@ -258,17 +309,25 @@ final class SubsonicClient {
     if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9]*$').hasMatch(endpoint)) {
       throw const SourceError(SourceErrorKind.protocol);
     }
+    var remaining = deadline;
     if (_needsNegotiation &&
         endpoint != 'ping' &&
         endpoint != 'getOpenSubsonicExtensions') {
-      await ensureExtensions(cancel);
+      final sw = remaining == null ? null : (Stopwatch()..start());
+      await ensureExtensions(cancel, priority: priority, deadline: remaining);
+      if (remaining != null) {
+        remaining = remaining - sw!.elapsed;
+        if (remaining <= Duration.zero) {
+          throw const SourceError(SourceErrorKind.timeout);
+        }
+      }
     }
     try {
       final r = _unwrap(
         await _http.send(
           _request(endpoint, args, priority),
           cancel: cancel,
-          deadline: deadline,
+          deadline: remaining,
         ),
       );
       if (r.status != 200) {
@@ -311,12 +370,16 @@ SubsonicJson decodeResponse(Uint8List bytes) {
 }
 
 extension SubsonicMedia on SubsonicClient {
-  Future<SubsonicJson> getSong(String id, CancelToken cancel) async {
+  Future<SubsonicJson> getSong(
+    String id,
+    CancelToken cancel, {
+    Duration deadline = const Duration(seconds: 10),
+  }) async {
     final response = await api(
       'getSong',
       args: {'id': id},
       priority: SourcePriority.scan,
-      deadline: const Duration(seconds: 10),
+      deadline: deadline,
       cancel: cancel,
     );
     if (response['song'] case SubsonicJson song

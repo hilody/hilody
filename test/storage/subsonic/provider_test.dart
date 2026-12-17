@@ -594,4 +594,220 @@ void main() {
       );
     },
   );
+
+  test('failed extension probe falls back to safe defaults without failing API calls and retries later', () async {
+    var allowExtensions = false;
+    await s.start((r) {
+      if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+        if (!allowExtensions) {
+          r.response.statusCode = 503;
+          return;
+        }
+        respond(
+          r,
+          data: {
+            'openSubsonicExtensions': [
+              {
+                'name': 'formPost',
+                'versions': [1],
+              },
+              {
+                'name': 'songLyrics',
+                'versions': [1],
+              },
+            ],
+          },
+        );
+        return;
+      }
+      if (r.uri.path.endsWith('getSong.view')) {
+        final id = r.uri.queryParameters['id'] ?? 's-3';
+        respond(
+          r,
+          data: {
+            'song': {'id': id, 'title': 'Song $id'},
+          },
+        );
+        return;
+      }
+      fail('Unexpected endpoint ${r.uri.path}');
+    });
+
+    var clock = DateTime.utc(2026, 12, 17, 12, 0, 0);
+    final restored = SubsonicClient.restore(
+      s.http,
+      s.address,
+      'u',
+      {
+        'auth': {
+          'mode': 'token',
+          's': '0123456789abcdef0123456789abcdef',
+          't': 'abcdef0123456789abcdef0123456789',
+        },
+      },
+      probeRetryCooldown: const Duration(minutes: 1),
+      now: () => clock,
+    );
+
+    // Probe returns 503 -> getSong still succeeds using safe GET default.
+    final first = await restored.getSong('s-1', cancel);
+    expect(first['title'], 'Song s-1');
+    expect(s.requests.map((r) => r.uri.path.split('/').last).toList(), [
+      'getOpenSubsonicExtensions.view',
+      'getSong.view',
+    ]);
+    expect(s.requests.last.method, 'GET');
+
+    // Immediate second call during cooldown skips re-probing and succeeds.
+    final second = await restored.getSong('s-2', cancel);
+    expect(second['title'], 'Song s-2');
+    expect(s.requests.map((r) => r.uri.path.split('/').last).toList(), [
+      'getOpenSubsonicExtensions.view',
+      'getSong.view',
+      'getSong.view',
+    ]);
+
+    // After cooldown, probe retries, negotiates formPost and upgrades to POST.
+    allowExtensions = true;
+    clock = clock.add(const Duration(minutes: 2));
+    final third = await restored.getSong('s-3', cancel);
+    expect(third['title'], 'Song s-3');
+    expect(s.requests.map((r) => r.uri.path.split('/').last).toList(), [
+      'getOpenSubsonicExtensions.view',
+      'getSong.view',
+      'getSong.view',
+      'getOpenSubsonicExtensions.view',
+      'getSong.view',
+    ]);
+    expect(s.requests.last.method, 'POST');
+    expect(s.requests.last.uri.hasQuery, isFalse);
+    expect(restored.formPost, isTrue);
+    expect(restored.songLyrics, isTrue);
+  });
+
+  test('extension probe wait stays inside caller deadline for solo and shared waiters', () async {
+    final firstProbeArrived = Completer<void>();
+    final secondProbeArrived = Completer<void>();
+    final releaseSecondProbe = Completer<void>();
+    var probeCalls = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() async {
+      if (!releaseSecondProbe.isCompleted) releaseSecondProbe.complete();
+      await server.close(force: true);
+    });
+    server.listen((r) async {
+      if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+        probeCalls++;
+        if (probeCalls == 1) {
+          if (!firstProbeArrived.isCompleted) firstProbeArrived.complete();
+          // Hang first probe until teardown.
+          await releaseSecondProbe.future;
+          await r.response.close();
+          return;
+        }
+        if (!secondProbeArrived.isCompleted) secondProbeArrived.complete();
+        await releaseSecondProbe.future;
+        respond(
+          r,
+          data: {
+            'openSubsonicExtensions': [
+              {
+                'name': 'formPost',
+                'versions': [1],
+              },
+              {
+                'name': 'songLyrics',
+                'versions': [1],
+              },
+            ],
+          },
+        );
+        await r.response.close();
+        return;
+      }
+      if (r.uri.path.endsWith('getLyricsBySongId.view')) {
+        respond(
+          r,
+          data: {
+            'lyricsList': {
+              'structuredLyrics': [
+                {
+                  'kind': 'main',
+                  'synced': true,
+                  'line': [
+                    {'start': 1000, 'value': 'Shared waiter ok'},
+                  ],
+                },
+              ],
+            },
+          },
+        );
+        await r.response.close();
+        return;
+      }
+      r.response.statusCode = 404;
+      await r.response.close();
+    });
+
+    final limiter = HostLimiter();
+    addTearDown(limiter.dispose);
+    final http = SourceHttpClient(
+      limiter: limiter,
+      defaultDeadline: const Duration(seconds: 30),
+    );
+    addTearDown(http.close);
+    final address = (SourceAddress.parse(
+      'http://127.0.0.1:${server.port}/music',
+    ) as Ok<SourceAddress, Object>).value;
+    final auth = {
+      'auth': {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+    };
+
+    // 1. Solo caller with a short deadline times out promptly instead of waiting 30 s.
+    final solo = SubsonicClient.restore(http, address, 'u', auth);
+    final sw = Stopwatch()..start();
+    await expectLater(
+      solo.getSong('s-1', cancel, deadline: const Duration(milliseconds: 120)),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.timeout,
+        ),
+      ),
+    );
+    sw.stop();
+    expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+
+    // 2. Shared waiter with a short deadline times out without aborting the longer waiter.
+    final sharedClient = SubsonicClient.restore(http, address, 'u', auth);
+    final sharedProvider = SubsonicProvider(sharedClient);
+    final lyricsFuture = sharedProvider.fetchLyrics('s-2', cancel: cancel);
+    await secondProbeArrived.future.timeout(const Duration(seconds: 2));
+
+    final sw2 = Stopwatch()..start();
+    await expectLater(
+      sharedClient.getSong(
+        's-2',
+        cancel,
+        deadline: const Duration(milliseconds: 120),
+      ),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.timeout,
+        ),
+      ),
+    );
+    sw2.stop();
+    expect(sw2.elapsed, lessThan(const Duration(seconds: 2)));
+
+    releaseSecondProbe.complete();
+    expect(value(await lyricsFuture), '[00:01.000]Shared waiter ok');
+  });
 }
