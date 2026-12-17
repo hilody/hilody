@@ -13135,4 +13135,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudServerBusyFolderMessage =>
       'The server is scanning its library. Hilody will try again in 5 minutes.';
+
+  @override
+  String get cloudTabNewest => 'Recently added';
+
+  @override
+  String cloudEmptyAlbums(String account) {
+    return 'No albums on $account yet.';
+  }
+
+  @override
+  String cloudEmptyArtists(String account) {
+    return 'No artists on $account yet.';
+  }
+
+  @override
+  String cloudEmptyPlaylists(String account) {
+    return 'No playlists on $account yet.';
+  }
+
+  @override
+  String cloudSearchEmptyTitle(String query) {
+    return 'No results for “$query”.';
+  }
+
+  @override
+  String cloudSearchEmptyMessage(String account) {
+    return 'Searched on $account.';
+  }
 }

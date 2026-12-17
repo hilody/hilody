@@ -196,5 +196,46 @@
     }
   },
   "cloudServerBusyLibraryMessage": "Server đang quét thư viện của nó. Bài mới thêm trên server có thể chưa hiện.",
-  "cloudServerBusyFolderMessage": "Server đang quét thư viện của nó. Hilody thử lại sau 5 phút."
+  "cloudServerBusyFolderMessage": "Server đang quét thư viện của nó. Hilody thử lại sau 5 phút.",
+  "cloudTabNewest": "Mới thêm",
+  "cloudEmptyAlbums": "Chưa có album nào trên {account}.",
+  "@cloudEmptyAlbums": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyArtists": "Chưa có nghệ sĩ nào trên {account}.",
+  "@cloudEmptyArtists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyPlaylists": "Chưa có playlist nào trên {account}.",
+  "@cloudEmptyPlaylists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyTitle": "Không có kết quả cho “{query}”.",
+  "@cloudSearchEmptyTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyMessage": "Đã tìm trên {account}.",
+  "@cloudSearchEmptyMessage": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  }
 }

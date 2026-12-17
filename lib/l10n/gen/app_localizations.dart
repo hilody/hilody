@@ -18584,6 +18584,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server is scanning its library. Hilody will try again in 5 minutes.'**
   String get cloudServerBusyFolderMessage;
+
+  /// No description provided for @cloudTabNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added'**
+  String get cloudTabNewest;
+
+  /// No description provided for @cloudEmptyAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'No albums on {account} yet.'**
+  String cloudEmptyAlbums(String account);
+
+  /// No description provided for @cloudEmptyArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'No artists on {account} yet.'**
+  String cloudEmptyArtists(String account);
+
+  /// No description provided for @cloudEmptyPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists on {account} yet.'**
+  String cloudEmptyPlaylists(String account);
+
+  /// No description provided for @cloudSearchEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for “{query}”.'**
+  String cloudSearchEmptyTitle(String query);
+
+  /// No description provided for @cloudSearchEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Searched on {account}.'**
+  String cloudSearchEmptyMessage(String account);
 }
 
 class _AppLocalizationsDelegate

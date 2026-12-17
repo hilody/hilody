@@ -1,0 +1,106 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/format/duration_clock.dart';
+import '../../../../library/ui/menus/more_button.dart';
+import '../../../../playback/state/playback_providers.dart';
+import '../../../../playback/ui/play_mark_for.dart';
+import '../../../../playback/ui/track_row_cover.dart';
+import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
+import '../cloud_kinds.dart';
+import 'cloud_cover.dart';
+import 'cloud_menus.dart';
+import 'cloud_play.dart';
+
+/// One song row on a cloud search results list, album page, or playlist page.
+class CloudSongRow extends ConsumerWidget {
+  const CloudSongRow({
+    super.key,
+    required this.kind,
+    required this.accountUid,
+    required this.accountName,
+    required this.listKey,
+    required this.song,
+    required this.onPlay,
+    this.number,
+    this.positionMax,
+    this.showAlbum = true,
+  });
+
+  final CloudKind kind;
+  final String accountUid;
+  final String accountName;
+  final String listKey;
+  final CloudSongItem song;
+  final VoidCallback onPlay;
+  final int? number;
+  final int? positionMax;
+  final bool showAlbum;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final playedId = ref.watch(
+      cloudPlayedIdsProvider(listKey).select((m) => m[song.locator]),
+    );
+    final playing =
+        playedId != null && ref.watch(isCurrentTrackProvider(playedId));
+    final duration = cloudSongDuration(song);
+    final tags = song.serverTags;
+    final album = tags?.album?.trim();
+    final albumArtist =
+        tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull;
+    void openMenu({required bool viaKeyboard}) => unawaited(
+      openCloudSongMenu(
+        context,
+        accountUid: accountUid,
+        accountName: accountName,
+        song: song,
+        viaKeyboard: viaKeyboard,
+      ),
+    );
+    return KContextRegion(
+      onOpen: (at) => openMenu(viaKeyboard: at == null),
+      child: KMediaCard(
+        title: cloudSongTitle(song),
+        line2: cloudSongArtist(song) ?? l10n.libraryInfoUnknownArtist,
+        line3: showAlbum && album != null && album.isNotEmpty ? album : null,
+        leading: TrackRowCover(
+          picture: CloudCover(
+            kind: kind,
+            accountUid: accountUid,
+            coverRef: tags?.coverRef,
+            placeholderSeed: song.locator,
+            dimension: KMediaCard.coverSize,
+            radius: KMediaCard.coverRadius,
+            trackLocators: [song.locator],
+            albumTitle: album,
+            albumArtist: albumArtist,
+          ),
+          current: playing,
+        ),
+        position: number,
+        positionMax: positionMax,
+        playMark: playMarkFor(ref, current: playing),
+        top: duration == null ? null : Text(formatClock(duration)),
+        bottom: CloudFavoriteButton(accountUid: accountUid, song: song),
+        trailing: LibraryMoreButton(
+          onPressed: ({required viaKeyboard}) =>
+              openMenu(viaKeyboard: viaKeyboard),
+        ),
+        current: playing,
+        currentLabel: currentRowLabel(
+          ref,
+          current: playing,
+          playingLabel: l10n.libraryNowPlaying,
+          loadingLabel: l10n.playbackRowLoading,
+        ),
+        onTap: onPlay,
+      ),
+    );
+  }
+}

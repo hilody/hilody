@@ -236,3 +236,43 @@ play actions (`playFrom`, `playAll`, `shuffleAll` in
 `lib/src/library/ui/browse/play_actions.dart`) or `playIds`
 (`lib/src/library/state/play/play_requests.dart`) with `playRequestsProvider`
 and `playbackCommandsProvider` (`PlaybackCommands.playTracks`).
+
+## Online tab cloud UI
+
+The Online tab (`lib/src/online/ui/online_root/online_source_root.dart`) tracks
+the active cloud kind independently of `plugins.streamingSlot` via
+`cloudKindSettingProvider` (`lib/src/online/state/source/cloud_kind_setting.dart`,
+key `online.cloudKind`). Selecting an implemented cloud kind (`Subsonic /
+Navidrome` or `WebDAV`) in the source sheet sets `online.cloudKind` and opens
+`CloudPage` (`lib/src/online/ui/cloud/page/cloud_page.dart`) even when zero
+streaming plugins are installed; picking a streaming plugin clears
+`online.cloudKind` without overwriting `plugins.streamingSlot` when returning to
+the already-active plugin.
+
+- **Shared page chrome (`lib/src/online/ui/cloud/page/` & `account_sheet.dart`)**:
+  single-line `kind.shortTitle` header with the kind icon button (no shell
+  actions or header search), `CloudSearchField` (`KFilterField` + plain
+  `KIconButton` with `KIcons.personSettings`), single-choice account picker via
+  `showSelectionPicker` (up to 3 most recently used accounts with the viewed
+  account first, icon rows tinted without a check mark, error status line, and
+  `SelectionPickerAction.link` footer `"Quản lý tài khoản (N)"`), and whole-body
+  empty / offline / `needsLogin` / unreachable states plus the plain
+  `CloudServerBusyNotice` above content.
+- **Structured library body (`lib/src/online/ui/cloud/library/`)**:
+  `LibraryCloudBody` switches between `LibraryCloudTabs` (4 `KSecondaryTabBar`
+  tabs — Mới thêm, Album, Nghệ sĩ, Playlist — keyed by `account.uid` so account
+  switches reset to tab 0, with `NearEndListener` pagination, pull-to-refresh,
+  and F5 `RefreshKeys`) and `LibrarySearchResults` (debounced
+  `cloudLibrarySearchProvider` showing Songs rows with page-2 error retry
+  preserving page-1 hits, Albums shelf, and Artists shelf).
+- **Detail routes (`lib/src/online/ui/cloud/cloud_routes.dart` & `library/detail/`)**:
+  `/online/cloud/:kind/album/:uid/:id`, `…/artist/:uid/:id`, and
+  `…/playlist/:uid/:id` render `DetailFrame` (`shellActions: false`) with
+  `CloudDetailHero`, pull-to-refresh and F5 wired to `.notifier.refresh()`, and
+  error/empty states (`DetailSkeleton`, `CloudOfflineView`, `CloudNeedsLoginView`,
+  `GoneView`, `CloudUnreachableView`, `DetailEmptyView`).
+- **Covers and playback**: `CloudCover` forwards `albumTitle`, `albumArtist`,
+  and `trackLocators` into `CloudBrowseCoverRequest` and paints via `KCover`
+  with `MemoryImage`. Playing songs, toggling Favorites (`CloudFavoriteButton`),
+  adding to playlists, queueing, and saving an album/playlist as a local playlist
+  all ensure rows on demand through `browseTrackWriterProvider.ensureTrack`.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
@@ -19,6 +21,9 @@ import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/streaming_slot_preference.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/library_cloud_browse.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,6 +46,70 @@ CloudAccountView _account(
 );
 
 class _FakePluginRows extends Fake implements PluginRows {}
+
+class _StubLibraryBrowse implements LibraryCloudBrowse {
+  @override
+  Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> newest({
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(BrowsePage(items: []));
+
+  @override
+  Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> albums({
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(BrowsePage(items: []));
+
+  @override
+  Future<Result<BrowsePage<CloudArtistCard>, SourceError>> artists({
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(BrowsePage(items: []));
+
+  @override
+  Future<Result<BrowsePage<CloudPlaylistCard>, SourceError>> playlists({
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(BrowsePage(items: []));
+
+  @override
+  Future<Result<CloudAlbumDetail, SourceError>> album(
+    String id, {
+    required CancelToken cancel,
+  }) async => const Err(SourceError(SourceErrorKind.notFound));
+
+  @override
+  Future<Result<CloudArtistDetail, SourceError>> artist(
+    String id, {
+    required CancelToken cancel,
+  }) async => const Err(SourceError(SourceErrorKind.notFound));
+
+  @override
+  Future<Result<CloudPlaylistDetail, SourceError>> playlist(
+    String id, {
+    required CancelToken cancel,
+  }) async => const Err(SourceError(SourceErrorKind.notFound));
+
+  @override
+  Future<Result<CloudLibrarySearchResult, SourceError>> search(
+    String query, {
+    String? pageToken,
+    required CancelToken cancel,
+  }) async => const Ok(
+    CloudLibrarySearchResult(
+      songs: BrowsePage(items: []),
+      albums: BrowsePage(items: []),
+      artists: BrowsePage(items: []),
+    ),
+  );
+
+  @override
+  Future<Result<Uint8List?, SourceError>> cover(
+    String coverRef, {
+    int? size,
+    required CancelToken cancel,
+  }) async => const Ok(null);
+}
 
 class _FakeNetworkCost implements NetworkCost {
   _FakeNetworkCost(this._current);
@@ -151,6 +220,13 @@ Future<_Env> _pumpRoot(
       pluginRowsProvider.overrideWithValue(_FakePluginRows()),
       pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       pluginStreamingUnlockedProvider.overrideWithValue(false),
+      cloudBrowseLookupProvider.overrideWithValue(
+        (uid, cancel) async => _StubLibraryBrowse(),
+      ),
+      cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
+      localLibraryCoverLookupProvider.overrideWithValue(
+        (req, {cancel}) async => null,
+      ),
       ...overrides,
     ],
   );

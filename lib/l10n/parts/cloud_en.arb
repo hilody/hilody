@@ -196,5 +196,46 @@
     }
   },
   "cloudServerBusyLibraryMessage": "The server is scanning its library. Newly added songs may not appear yet.",
-  "cloudServerBusyFolderMessage": "The server is scanning its library. Hilody will try again in 5 minutes."
+  "cloudServerBusyFolderMessage": "The server is scanning its library. Hilody will try again in 5 minutes.",
+  "cloudTabNewest": "Recently added",
+  "cloudEmptyAlbums": "No albums on {account} yet.",
+  "@cloudEmptyAlbums": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyArtists": "No artists on {account} yet.",
+  "@cloudEmptyArtists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyPlaylists": "No playlists on {account} yet.",
+  "@cloudEmptyPlaylists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyTitle": "No results for “{query}”.",
+  "@cloudSearchEmptyTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyMessage": "Searched on {account}.",
+  "@cloudSearchEmptyMessage": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -12253,4 +12253,32 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get cloudServerBusyFolderMessage =>
       'Server đang quét thư viện của nó. Hilody thử lại sau 5 phút.';
+
+  @override
+  String get cloudTabNewest => 'Mới thêm';
+
+  @override
+  String cloudEmptyAlbums(String account) {
+    return 'Chưa có album nào trên $account.';
+  }
+
+  @override
+  String cloudEmptyArtists(String account) {
+    return 'Chưa có nghệ sĩ nào trên $account.';
+  }
+
+  @override
+  String cloudEmptyPlaylists(String account) {
+    return 'Chưa có playlist nào trên $account.';
+  }
+
+  @override
+  String cloudSearchEmptyTitle(String query) {
+    return 'Không có kết quả cho “$query”.';
+  }
+
+  @override
+  String cloudSearchEmptyMessage(String account) {
+    return 'Đã tìm trên $account.';
+  }
 }

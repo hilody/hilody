@@ -278,13 +278,20 @@ void main() {
       );
       await _open(tester);
       expect(find.text('Manage accounts (3)'), findsOneWidget);
+      expect(find.byType(PickerFooter), findsNothing);
       expect(
         tester.getSemantics(find.text('Manage accounts (3)')),
         isSemantics(isButton: true, isEnabled: true, hasEnabledState: true),
       );
       // Full-width bottom sheet row, >= 48 dp tall.
-      final row = tester.getRect(find.text('Manage accounts (3)'));
-      expect(row.height, greaterThan(0));
+      final row = tester.getRect(
+        find.ancestor(
+          of: find.text('Manage accounts (3)'),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(row.width, greaterThanOrEqualTo(360));
+      expect(row.height, greaterThanOrEqualTo(KLayout.minTarget));
       await tester.tap(find.text('Manage accounts (3)'));
       await tester.pumpAndSettle();
       expect(ran, 1);

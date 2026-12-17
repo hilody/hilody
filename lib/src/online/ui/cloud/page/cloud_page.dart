@@ -15,6 +15,7 @@ import '../../../../platform/state/network_cost_provider.dart';
 import '../account_sheet.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
+import '../library/library_cloud_body.dart';
 import 'cloud_page_header.dart';
 import 'cloud_page_states.dart';
 import 'cloud_search_field.dart';
@@ -90,6 +91,9 @@ class _CloudPageState extends ConsumerState<CloudPage> {
   @override
   Widget build(BuildContext context) {
     final kind = widget.kind;
+    // Keep the auto-disposed search controller alive while this page is mounted
+    // so setQuery from a blank state is not disposed before results mount.
+    ref.listen(_searchProvider, (_, _) {});
     ref.listen<String?>(viewedCloudAccountUidProvider(kind.name), (prev, next) {
       if (prev != null &&
           next != null &&
@@ -228,7 +232,11 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       );
     }
     final content = switch (kind.primaryBrowseView) {
-      CloudBrowseView.library => const SizedBox.shrink(),
+      CloudBrowseView.library => LibraryCloudBody(
+        kind: kind,
+        account: viewed,
+        query: _query,
+      ),
       CloudBrowseView.folder => const SizedBox.shrink(),
     };
     if (status.phase != SyncPhase.rateLimited) return content;
