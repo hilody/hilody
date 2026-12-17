@@ -96,10 +96,10 @@ void main() {
       expect(_allRow(7), findsOneWidget);
     });
 
-    testWidgets('twenty-four: six cards and the row says 24', (tester) async {
+    testWidgets('twenty-eight: six cards and the row says 28', (tester) async {
       await _pump(tester, FakeInstalledSeekStyles(_all()));
       expect(_pluginTitles(tester), hasLength(6));
-      expect(_allRow(24), findsOneWidget);
+      expect(_allRow(28), findsOneWidget);
     });
   });
 
@@ -200,12 +200,12 @@ void main() {
       );
       // The page is a lazy list: the first scroll can land short.
       for (var i = 0; i < 2; i++) {
-        await tester.ensureVisible(_allRow(24));
+        await tester.ensureVisible(_allRow(28));
         await tester.pumpAndSettle();
       }
-      await tester.tap(_allRow(24));
+      await tester.tap(_allRow(28));
       await tester.pumpAndSettle();
-      expect(find.text('Styles from plugins (24)'), findsOneWidget);
+      expect(find.text('Styles from plugins (28)'), findsOneWidget);
       expect(
         find.text(
           'Tap to use now. Tap the style in use again or long-press any style to customise it.',
@@ -216,7 +216,7 @@ void main() {
       final built = tester
           .widgetList<KSeekStyleCard>(find.byType(KSeekStyleCard))
           .length;
-      expect(built, lessThan(SeekBarStyle.values.length + 6 + 24));
+      expect(built, lessThan(SeekBarStyle.values.length + 6 + 28));
       expect(find.byType(KSeekStyleCard).evaluate().length, built);
       final first = InstalledSeekStyles(_all()).list.first;
       await tester.tap(find.text(first.name).last);
@@ -225,7 +225,7 @@ void main() {
         h.store.read('playback.seek_bar_style'),
         'plugin:${first.installId}',
       );
-      expect(find.text('Styles from plugins (24)'), findsOneWidget);
+      expect(find.text('Styles from plugins (28)'), findsOneWidget);
       // A second tap on the style in use opens its own sheet.
       await tester.tap(find.text(first.name).last);
       await tester.pumpAndSettle();
@@ -335,7 +335,7 @@ void main() {
   ) async {
     await _pump(tester, FakeInstalledSeekStyles(_all()), textScale: 2);
     expect(tester.takeException(), isNull);
-    expect(_allRow(24), findsOneWidget);
+    expect(_allRow(28), findsOneWidget);
   });
 
   testWidgets(

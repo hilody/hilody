@@ -32,8 +32,8 @@ void main() {
 
   final samples = _samples();
 
-  test('there are 22 installable samples, the Lottie one included', () {
-    expect(samples, hasLength(22));
+  test('there are 28 installable samples, the Lottie one included', () {
+    expect(samples, hasLength(28));
     expect(samples.map(_slug), contains('vinyl'));
   });
 

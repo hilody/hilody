@@ -62,10 +62,11 @@ import 'support/open_lyrics_screen.dart';
 
 const _p = 'SEEKPLUGINS-CHECK';
 
-/// Every sample of `hilody-plugins/src/seekbar` (24). Every sample, including
+/// Every sample of `hilody-plugins/src/seekbar` (28). Every sample, including
 /// `vinyl` (Lottie thumb), must install cleanly.
 const _slugs = [
   'aurora',
+  'aurora-strands',
   'autumn',
   'bubble',
   'car',
@@ -73,11 +74,13 @@ const _slugs = [
   'cat',
   'coffee',
   'firefly',
+  'firefly-strands',
   'fish',
   'flame',
   'ghost',
   'heartbeat',
   'matrix',
+  'nebula-strands',
   'neon',
   'notes',
   'ocean',
@@ -85,6 +88,7 @@ const _slugs = [
   'rocket',
   'runner',
   'sakura',
+  'sakura-strands',
   'snail',
   'starfall',
   'sunset',
@@ -214,7 +218,7 @@ Future<void> _ensureCleanProfile(
 /// Self-check of PR C2a: plugin seek styles drawn on Now Playing (desktop
 /// panel, mobile page), on the lyrics screen and as the ★ track.
 ///
-/// Zips of the 24 samples come from `$SEEKPLUG_ZIPS` (Linux) or the app's
+/// Zips of the 28 samples come from `$SEEKPLUG_ZIPS` (Linux) or the app's
 /// external files dir `seekzips/` (Android, pushed with adb). Every sample is
 /// installed through the app's prepare / install path, chosen by writing
 /// `playback.seek_bar_style` (`plugin:<installId>`), looked at, and the test

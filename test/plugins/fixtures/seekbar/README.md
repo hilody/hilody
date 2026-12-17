@@ -1,11 +1,12 @@
 # Seekbar sample fixtures
 
 `manifests/<slug>.json` are the `plugin.json` files of
-`hilody-plugins/src/seekbar/<slug>/` (24 samples) and `catalog_seekbar.json`
-holds the `metadata` and the seekbar entries of its `plugins.json`, both taken
-at plugins commit `2f8f470` (the rename to Hilody). `zips/<slug>.zip` are the
-built packages of the same samples from the older commit `57a270c`.
-23 parse in strict mode and install; `vinyl` uses a Lottie thumb and is held
-to `lottie_rules.dart` (its fixtures are in `../lottie/`).
-Refresh by copying `plugin.json` and each built `plugin.zip` again and
-updating the commit above.
+`hilody-plugins/src/seekbar/<slug>/` (28 samples), `catalog_seekbar.json`
+holds the `metadata` and the seekbar entries of its `plugins.json`, and
+`zips/<slug>.zip` are the built packages (`dist/<slug>/plugin.zip`) of the
+same samples — all taken from plugins commit `11b848f`.
+All 28 parse in strict mode and install; `vinyl` uses a Lottie thumb and is
+held to `lottie_rules.dart` (its fixtures are in `../lottie/`).
+Refresh by building in `hilody-plugins` (`python3 tools/build.py`), copying
+`plugin.json` and each built `plugin.zip`, updating `catalog_seekbar.json`,
+and updating the commit above.

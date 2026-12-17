@@ -16,6 +16,17 @@
       "description": "Dạng sóng phản chiếu hai cực, chuyển màu xanh ngọc sang tím, phát sáng huyền ảo."
     },
     {
+      "slug": "aurora-strands",
+      "name": "Dải cực quang",
+      "version": 1,
+      "apiVersion": 1,
+      "type": "seekbar",
+      "hosts": [],
+      "path": "dist/aurora-strands/plugin.zip",
+      "author": "hilody",
+      "description": "Bốn sợi sóng phát sáng chuyển màu xanh ngọc sang tím, nhún nhịp theo âm nhạc."
+    },
+    {
       "slug": "autumn",
       "name": "Mùa thu lá bay",
       "version": 3,
@@ -93,6 +104,17 @@
       "description": "Hàng chấm ngọc phát sáng cùng đàn đom đóm dạ quang lập loè bay lượn."
     },
     {
+      "slug": "firefly-strands",
+      "name": "Dải đom đóm",
+      "version": 1,
+      "apiVersion": 1,
+      "type": "seekbar",
+      "hosts": [],
+      "path": "dist/firefly-strands/plugin.zip",
+      "author": "hilody",
+      "description": "Hai sợi ánh sáng vàng ấm gom vào điểm tròn nhún theo nhạc cùng đàn đom đóm bay lên."
+    },
+    {
       "slug": "fish",
       "name": "Cá bơi",
       "version": 3,
@@ -146,6 +168,17 @@
       "path": "dist/matrix/plugin.zip",
       "author": "hilody",
       "description": "Vạch sóng phong cách cyberpunk xanh neon rực rỡ, các khối mã số bay lên."
+    },
+    {
+      "slug": "nebula-strands",
+      "name": "Tinh vân",
+      "version": 2,
+      "apiVersion": 1,
+      "type": "seekbar",
+      "hosts": [],
+      "path": "dist/nebula-strands/plugin.zip",
+      "author": "hilody",
+      "description": "Bốn sợi sóng đổi sắc từng sợi gom qua ngôi sao phát sáng cùng bụi sao lấp lánh."
     },
     {
       "slug": "neon",
@@ -223,6 +256,17 @@
       "path": "dist/sakura/plugin.zip",
       "author": "hilody",
       "description": "Đường lượn màu hồng phấn dịu dàng, từng cánh hoa đào khẽ rơi theo gió."
+    },
+    {
+      "slug": "sakura-strands",
+      "name": "Dải anh đào",
+      "version": 2,
+      "apiVersion": 1,
+      "type": "seekbar",
+      "hosts": [],
+      "path": "dist/sakura-strands/plugin.zip",
+      "author": "hilody",
+      "description": "Ba sợi lụa hồng phấn trôi êm, thu gom qua cánh hoa đào cùng những cánh hoa khẽ rơi."
     },
     {
       "slug": "snail",
