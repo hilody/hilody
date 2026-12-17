@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -11,14 +12,17 @@ import 'package:hilody/src/playback/domain/waveform.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:hilody/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show Color, ColorScheme, Theme;
+import 'package:material_ui/material_ui.dart'
+    show Brightness, Color, ColorScheme, Theme, ThemeData;
 
 import '../support/async_settle.dart';
 import '../support/seek_bar_finders.dart';
+import 'support/fake_skin_codec.dart';
 import 'support/seek_style_fixtures.dart';
 import 'support/ui_host.dart';
 
@@ -496,5 +500,174 @@ void main() {
       expect(find.byType(KFlatSeekTrack), findsNothing);
       expect(find.byType(KSquiggleTrack), findsNothing);
     });
+  });
+
+  group('render cache', () {
+    testWidgets(
+      'reuses main and ★ KSeekSkinStyle across position ticks and rebuilds '
+      'when paint, scheme, draw, skin settle, or disposal changes',
+      (tester) async {
+        final positions = StreamController<PlaybackPosition>.broadcast();
+        addTearDown(positions.close);
+        final brightness = ValueNotifier<Brightness>(Brightness.light);
+        addTearDown(brightness.dispose);
+        final mainCompleter = Completer<DecodedSkin>();
+        final starCompleter = Completer<DecodedSkin>();
+        final mainId = sampleId('firefly');
+        final starId = sampleId('snail');
+
+        final installed = FakeInstalledSeekStyles([
+          sampleStyle('firefly'),
+          sampleStyle('neon'),
+          sampleStyle('snail'),
+          sampleStyle('runner'),
+        ]);
+        final host = await pumpWithPlayer(
+          tester,
+          ValueListenableBuilder<Brightness>(
+            valueListenable: brightness,
+            builder: (context, b, child) => Theme(
+              data: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFF336699),
+                  brightness: b,
+                ),
+              ),
+              child: child!,
+            ),
+            child: const Align(child: PlaybackWaveformSeekBar()),
+          ),
+          seekStyles: installed,
+          overrides: [
+            playbackPositionProvider.overrideWith((ref) => positions.stream),
+            _Waveform(status: WaveformStatus.none).override,
+            mainStyleIs('firefly'),
+            starIs('snail'),
+            seekSkinProvider.overrideWith((ref, key) {
+              if (key.style.installId == mainId) return mainCompleter.future;
+              if (key.style.installId == starId) return starCompleter.future;
+              return Future.value(DecodedSkin());
+            }),
+          ],
+        );
+
+        positions.add(
+          const PlaybackPosition(
+            entryId: 1,
+            position: Duration(seconds: 10),
+            duration: Duration(minutes: 4),
+          ),
+        );
+        await settleIo(tester);
+        await tester.pump();
+
+        // While skins are loading, position ticks keep identical base styles.
+        final mainLoading = waveBar(tester).skin!;
+        final starLoading = waveBar(tester).fallbackSkin!;
+        expect(mainLoading.skin.emitter, isNull);
+        expect(starLoading.skin.thumb, isNull);
+
+        positions.add(
+          const PlaybackPosition(
+            entryId: 1,
+            position: Duration(seconds: 11),
+            duration: Duration(minutes: 4),
+          ),
+        );
+        await tester.pump();
+        expect(waveBar(tester).position, const Duration(seconds: 11));
+        expect(identical(waveBar(tester).skin, mainLoading), isTrue);
+        expect(identical(waveBar(tester).fallbackSkin, starLoading), isTrue);
+
+        // Skin settle (loading -> data) produces new instances.
+        final mainEmitter = (await tester.runAsync(makeTestImage))!;
+        final starThumb = (await tester.runAsync(makeTestImage))!;
+        final mainDecoded = DecodedSkin(emitter: mainEmitter);
+        final starDecoded = DecodedSkin(thumb: starThumb);
+        addTearDown(mainDecoded.dispose);
+        addTearDown(starDecoded.dispose);
+
+        mainCompleter.complete(mainDecoded);
+        await settleIo(tester);
+        await tester.pump();
+        final mainSettled = waveBar(tester).skin!;
+        expect(identical(mainSettled, mainLoading), isFalse);
+        expect(mainSettled.skin.emitter, isNotNull);
+        expect(identical(waveBar(tester).fallbackSkin, starLoading), isTrue);
+
+        starCompleter.complete(starDecoded);
+        await settleIo(tester);
+        await tester.pump();
+        final starSettled = waveBar(tester).fallbackSkin!;
+        expect(identical(starSettled, starLoading), isFalse);
+        expect(starSettled.skin.thumb, isNotNull);
+
+        // Two position ticks with settled skins reuse exact instances.
+        positions.add(
+          const PlaybackPosition(
+            entryId: 1,
+            position: Duration(seconds: 12),
+            duration: Duration(minutes: 4),
+          ),
+        );
+        await tester.pump();
+        expect(waveBar(tester).position, const Duration(seconds: 12));
+        expect(identical(waveBar(tester).skin, mainSettled), isTrue);
+        expect(identical(waveBar(tester).fallbackSkin, starSettled), isTrue);
+
+        // Changing paint produces new instances.
+        await host.container
+            .read(seekPaintProvider.notifier)
+            .set(
+              const SeekPaint(
+                mode: SeekPaintMode.solid,
+                a: SeekBoxCustom(0xFF112233),
+              ),
+            );
+        await tester.pump();
+        final mainAfterPaint = waveBar(tester).skin!;
+        final starAfterPaint = waveBar(tester).fallbackSkin!;
+        expect(identical(mainAfterPaint, mainSettled), isFalse);
+        expect(identical(starAfterPaint, starSettled), isFalse);
+
+        // Changing theme scheme produces new instances.
+        brightness.value = Brightness.dark;
+        await tester.pump();
+        final mainAfterTheme = waveBar(tester).skin!;
+        final starAfterTheme = waveBar(tester).fallbackSkin!;
+        expect(identical(mainAfterTheme, mainAfterPaint), isFalse);
+        expect(identical(starAfterTheme, starAfterPaint), isFalse);
+
+        // Disposing the decoded skin prevents reusing the cached render.
+        mainDecoded.dispose();
+        positions.add(
+          const PlaybackPosition(
+            entryId: 1,
+            position: Duration(seconds: 13),
+            duration: Duration(minutes: 4),
+          ),
+        );
+        await tester.pump();
+        final mainAfterDispose = waveBar(tester).skin!;
+        expect(identical(mainAfterDispose, mainAfterTheme), isFalse);
+        expect(mainAfterDispose.skin.emitter, isNull);
+        expect(identical(waveBar(tester).fallbackSkin, starAfterTheme), isTrue);
+
+        // Changing draw (style choice) produces new instances.
+        await host.container
+            .read(seekStyleChoiceProvider.notifier)
+            .set(PluginSeekStyle(sampleId('neon')));
+        await host.container
+            .read(seekFallbackChoiceProvider.notifier)
+            .set(PluginFallback(sampleId('runner')));
+        await settleIo(tester);
+        await tester.pump();
+        expect(identical(waveBar(tester).skin, mainAfterDispose), isFalse);
+        expect(
+          identical(waveBar(tester).fallbackSkin, starAfterTheme),
+          isFalse,
+        );
+      },
+    );
   });
 }
