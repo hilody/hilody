@@ -70,12 +70,15 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
   bool _disposed = false;
   Set<String> _seenFolders = <String>{};
   Set<String> _seenFiles = <String>{};
+  Map<String, List<FolderTrailEntry>> _knownTrails =
+      <String, List<FolderTrailEntry>>{};
 
   @override
   FolderBrowseState build() {
     _disposed = false;
     _seenFolders = <String>{};
     _seenFiles = <String>{};
+    _knownTrails = <String, List<FolderTrailEntry>>{};
     final uid = ref.watch(viewedCloudAccountUidProvider(kind));
     ref.watch(folderBrowseServiceProvider(kind));
     ref.onDispose(() {
@@ -83,6 +86,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       _cancelInFlight();
       _seenFolders.clear();
       _seenFiles.clear();
+      _knownTrails.clear();
     });
     if (uid == null) {
       return const FolderBrowseState();
@@ -104,6 +108,22 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     ];
     return _loadLevel(uid: uid, trail: nextTrail, refresh: false);
   }
+
+  /// Opens a [folder] chosen from search results using its recorded walked
+  /// trail when known, falling back to a single-step trail from account root.
+  Future<void> openFromSearch(CloudFolder folder) {
+    if (_disposed) return Future.value();
+    final uid = state.accountUid;
+    if (uid == null) return Future.value();
+    final nextTrail =
+        _knownTrails[folder.id] ??
+        [FolderTrailEntry(id: folder.id, name: folder.name)];
+    return _loadLevel(uid: uid, trail: nextTrail, refresh: false);
+  }
+
+  /// Returns the walked trail leading to [folderId] (inclusive) when known in
+  /// this session, or null when the folder was not discovered by walking.
+  List<FolderTrailEntry>? trailFor(String folderId) => _knownTrails[folderId];
 
   /// Steps back one level in the trail. Returns false when already at root.
   Future<bool> back() async {
@@ -184,22 +204,32 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           ];
           _seenFolders = nextSeenFolders;
           _seenFiles = nextSeenFiles;
-          ref
-              .read(folderSessionEntriesProvider)
-              .appendPage(
-                uid,
-                current.currentFolderId,
-                FolderBrowseLevel(
-                  folders: addedFolders,
-                  files: addedFiles,
-                  nextPageToken: value.nextPageToken,
-                ),
-              );
+          _recordTrails(current.trail, addedFolders);
+          final allFolders = [...current.folders, ...addedFolders];
+          final allFiles = [...current.files, ...addedFiles];
+          final session = ref.read(folderSessionEntriesProvider);
+          if (value.nextPageToken == null) {
+            session.replaceLevel(
+              uid,
+              current.currentFolderId,
+              FolderBrowseLevel(folders: allFolders, files: allFiles),
+            );
+          } else {
+            session.appendPage(
+              uid,
+              current.currentFolderId,
+              FolderBrowseLevel(
+                folders: addedFolders,
+                files: addedFiles,
+                nextPageToken: value.nextPageToken,
+              ),
+            );
+          }
           state = FolderBrowseState(
             accountUid: uid,
             trail: current.trail,
-            folders: [...current.folders, ...addedFolders],
-            files: [...current.files, ...addedFiles],
+            folders: allFolders,
+            files: allFiles,
             nextPageToken: value.nextPageToken,
           );
         case BrowseOffline():
@@ -283,13 +313,14 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           ];
           _seenFolders = nextSeenFolders;
           _seenFiles = nextSeenFiles;
+          _recordTrails(trail, dedupedFolders);
           final level = FolderBrowseLevel(
             folders: dedupedFolders,
             files: dedupedFiles,
             nextPageToken: value.nextPageToken,
           );
           final session = ref.read(folderSessionEntriesProvider);
-          if (refresh || value.nextPageToken == null) {
+          if (value.nextPageToken == null) {
             session.replaceLevel(uid, folderId, level);
           } else {
             session.appendPage(uid, folderId, level);
@@ -323,6 +354,18 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       );
     } finally {
       _clearToken(token);
+    }
+  }
+
+  void _recordTrails(
+    List<FolderTrailEntry> parentTrail,
+    List<BrowsedFolder> folders,
+  ) {
+    for (final entry in folders) {
+      _knownTrails[entry.folder.id] = List<FolderTrailEntry>.unmodifiable([
+        ...parentTrail,
+        FolderTrailEntry(id: entry.folder.id, name: entry.folder.name),
+      ]);
     }
   }
 
