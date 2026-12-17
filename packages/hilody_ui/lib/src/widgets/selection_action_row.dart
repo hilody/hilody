@@ -17,11 +17,14 @@ import 'selection_action_row_content.dart';
 /// title; in a bottom sheet its tint is full width with square corners and the
 /// row reaches both sheet edges (the call site does not pad it; its content
 /// sits on the 16 dp axis). The running card keeps a tonal fill, radius 12,
-/// inside a 16 dp gutter. Desktop: the dense 40 / 36 row with
-/// the detail on the same line, right. `opensMore` (a button that opens a
-/// further screen instead of starting something) is an outlined button on both
-/// shells: inset from the edges (16 touch, 8 desktop), radius 12,
-/// `outlineVariant` outline, bold `onSurface` title, 56 / 48 dp high.
+/// inside a 16 dp gutter. Desktop: the dense 40 / 36 row with the detail on
+/// the same line, right. With [dense] true, that 40 / 36 dropdown geometry
+/// (detail on the same line to the right, `bodyMedium`, `onSurfaceVariant`
+/// icon, `KRadius.md` shape, no outer gutter) applies on every form factor.
+/// `opensMore` (a button that opens a further screen instead of starting
+/// something) is an outlined button on both shells: inset from the edges (16
+/// touch, 8 desktop), radius 12, `outlineVariant` outline, bold `onSurface`
+/// title, 56 / 48 dp high.
 /// Built only by `SelectionRow`.
 class SelectionActionRow extends StatefulWidget {
   const SelectionActionRow({
@@ -31,6 +34,7 @@ class SelectionActionRow extends StatefulWidget {
     required this.leading,
     required this.disabledReason,
     required this.enabled,
+    required this.dense,
     required this.opensMore,
     required this.running,
     required this.autofocus,
@@ -43,6 +47,7 @@ class SelectionActionRow extends StatefulWidget {
   final Widget? leading;
   final String? disabledReason;
   final bool enabled;
+  final bool dense;
   final bool opensMore;
   final bool running;
   final bool autofocus;
@@ -61,12 +66,15 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final compact = widget.dense || desktop;
     final reason = widget.disabledReason;
     final active = widget.enabled && reason == null && widget.onTap != null;
     final edges = KRowEdgesScope.maybeOf(context);
     final outlined = widget.opensMore;
     final radius = outlined
         ? KRadius.sm
+        : widget.dense
+        ? edges.corners(KRadius.md)
         : desktop
         ? KRadius.xs
         : (widget.running ? KRadius.sm : edges.corners(KRadius.sm));
@@ -76,21 +84,22 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
         !outlined &&
         edges == KRowEdges.fullBleed;
     // Dense geometry of KLayout: 40 hit area, 36 visible shape, centred.
-    final band = desktop && !outlined
+    final band = compact && !outlined
         ? (KLayout.dropdownRowHeight - KLayout.dropdownRowVisible) / 2
         : 0.0;
     final onCard = widget.running ? scheme.onPrimaryContainer : null;
     final fill = widget.running ? scheme.primaryContainer : null;
-    final titleStyle = (desktop ? text.bodyMedium : text.titleMedium)?.copyWith(
+    final titleStyle = (compact ? text.bodyMedium : text.titleMedium)?.copyWith(
       fontWeight: widget.opensMore || widget.running
           ? FontWeight.w700
-          : FontWeight.w500,
+          : (widget.dense ? null : FontWeight.w500),
       color: onCard,
     );
-    final detailStyle = text.bodySmall?.copyWith(
-      color: onCard ?? scheme.onSurfaceVariant,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final detailStyle = (widget.dense ? text.bodyMedium : text.bodySmall)
+        ?.copyWith(
+          color: onCard ?? scheme.onSurfaceVariant,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
     final Widget? detail = reason != null ? Text(reason) : widget.subtitle;
     final titleWidget = DefaultTextStyle.merge(
       style: titleStyle,
@@ -100,10 +109,10 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
         ? null
         : DefaultTextStyle.merge(
             style: detailStyle,
-            textAlign: desktop ? TextAlign.end : null,
+            textAlign: compact ? TextAlign.end : null,
             child: detail,
           );
-    final minHeight = desktop
+    final minHeight = compact
         ? (widget.running || outlined ? 48.0 : KLayout.dropdownRowHeight)
         : 56.0;
     return MergeSemantics(
@@ -115,13 +124,18 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
         focused: active ? _focused : null,
         hint: widget.hint,
         // A row in a bottom sheet spans the whole sheet width, so the call
-        // site leaves it out of its side padding; everywhere else the row
-        // keeps the 16 dp gutter itself.
+        // site leaves it out of its side padding; dense dropdown rows sit
+        // inside a menu that supplies its own padding; everywhere else the
+        // row keeps the 16 dp gutter itself.
         child: Padding(
           padding: EdgeInsets.only(
-            left: bleed ? 0 : (outlined && desktop ? KSpace.x2 : KSpace.x4),
-            right: bleed ? 0 : (outlined && desktop ? KSpace.x2 : KSpace.x4),
-            top: outlined ? (desktop ? KSpace.x1 + 2 : KSpace.x2) : 0,
+            left: bleed || widget.dense
+                ? 0
+                : (outlined && desktop ? KSpace.x2 : KSpace.x4),
+            right: bleed || widget.dense
+                ? 0
+                : (outlined && desktop ? KSpace.x2 : KSpace.x4),
+            top: outlined ? (compact ? KSpace.x1 + 2 : KSpace.x2) : 0,
           ),
           child: Opacity(
             opacity: active ? 1 : 0.38,
@@ -174,16 +188,28 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                           constraints: BoxConstraints(minHeight: minHeight),
                           child: Padding(
                             padding: EdgeInsets.symmetric(
-                              horizontal: desktop ? KSpace.x3 : KSpace.x4,
-                              vertical: desktop ? KSpace.x2 : KSpace.x1 + 2,
+                              horizontal: compact ? KSpace.x3 : KSpace.x4,
+                              vertical: compact ? KSpace.x2 : KSpace.x1 + 2,
                             ),
                             child: ActionRowContent(
                               leading: widget.leading,
-                              title: titleWidget,
-                              detail: detailWidget,
-                              desktop: desktop,
+                              title: widget.dense && detailWidget != null
+                                  ? Row(
+                                      children: [
+                                        Expanded(child: titleWidget),
+                                        const SizedBox(width: KSpace.x3),
+                                        detailWidget,
+                                      ],
+                                    )
+                                  : titleWidget,
+                              detail: widget.dense ? null : detailWidget,
+                              desktop: compact,
                               running: widget.running,
-                              color: onCard,
+                              color:
+                                  onCard ??
+                                  (widget.dense
+                                      ? scheme.onSurfaceVariant
+                                      : null),
                             ),
                           ),
                         ),

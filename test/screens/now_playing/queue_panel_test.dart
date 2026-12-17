@@ -1,13 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/playback/ui/queue/queue_header.dart';
-import 'package:hilody/src/playback/ui/queue/queue_row.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/ui/selection/selection_bar.dart';
+import 'package:hilody/src/library/ui/selection/selection_panel.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/playback/ui/queue/queue_actions.dart';
+import 'package:hilody/src/playback/ui/queue/queue_header.dart';
+import 'package:hilody/src/playback/ui/queue/queue_locate_button.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_host.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../playback/support/controller_harness.dart' show ctx;
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/queue/queue_test_support.dart' show rowExtent;
 import '../../support/async_settle.dart';
@@ -66,19 +73,132 @@ void main() {
       expect(closed, 1);
     });
 
-    testWidgets('footer holds Shuffle, Add tracks and Clean up only', (
-      tester,
-    ) async {
-      await pumpWithPlayer(tester, const QueuePanel(host: QueueHost.sheet));
-      expect(find.byIcon(KIcons.shuffle), findsOneWidget);
-      expect(find.byIcon(KIcons.libraryAdd), findsOneWidget);
-      expect(find.byIcon(KIcons.cleaning), findsOneWidget);
-      // Save is in the head, once.
-      expect(find.byIcon(KIcons.playlistAdd), findsOneWidget);
-      final shuffle = tester.getTopLeft(find.byIcon(KIcons.shuffle)).dy;
-      final firstRow = tester.getTopLeft(find.byType(QueueRow).first).dy;
-      expect(shuffle, greaterThan(firstRow));
-    });
+    testWidgets(
+      'floating pill holds Shuffle, Add tracks and Clean up, centred and level with locate',
+      (tester) async {
+        // A gesture bar: pill and locate both sit above it.
+        tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+        tester.view.padding = const FakeViewPadding(bottom: 24);
+        final host = await pumpWithPlayer(
+          tester,
+          const QueuePanel(host: QueueHost.sheet),
+          size: const Size(360, 800),
+          play: false,
+        );
+        await host.run(
+          tester,
+          () => host.h.c.playTracks([
+            for (var i = 0; i < 24; i++)
+              host.h.tracks[i % host.h.tracks.length],
+          ], context: ctx),
+        );
+        await settleIo(tester);
+
+        final pill = find.ancestor(
+          of: find.byType(QueueActions),
+          matching: find.byType(KFloatingBlock),
+        );
+        expect(pill, findsOneWidget);
+        for (final icon in [
+          KIcons.shuffle,
+          KIcons.libraryAdd,
+          KIcons.cleaning,
+        ]) {
+          expect(
+            find.descendant(of: pill, matching: find.byIcon(icon)),
+            findsOneWidget,
+            reason: '$icon',
+          );
+        }
+        // Save is in the head, once, not in the pill.
+        expect(find.byIcon(KIcons.playlistAdd), findsOneWidget);
+        expect(
+          find.descendant(of: pill, matching: find.byIcon(KIcons.playlistAdd)),
+          findsNothing,
+        );
+        for (final tip in ['Shuffle', 'Add tracks · Coming soon', 'Clean up']) {
+          expect(
+            tester.getSize(byIconButton(tip)),
+            const Size(48, 48),
+            reason: tip,
+          );
+        }
+        final panelRect = tester.getRect(find.byType(QueuePanel));
+        final pillRect = tester.getRect(pill);
+        expect(pillRect.center.dx, closeTo(panelRect.center.dx, 1));
+        expect(pillRect.bottom, closeTo(800 - 24 - KSpace.x4, 1));
+
+        // Scroll far from current (row 0) so the locate button appears.
+        final scroll = tester.state<ScrollableState>(
+          find.byType(Scrollable).first,
+        );
+        scroll.position.jumpTo(scroll.position.maxScrollExtent);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final locate = find.byTooltip('Go to current track');
+        expect(locate, findsOneWidget);
+        final locateRect = tester.getRect(find.byType(QueueLocateButton));
+        expect(locateRect.bottom, closeTo(pillRect.bottom, 1));
+        expect(pillRect.overlaps(locateRect), isFalse);
+      },
+    );
+
+    testWidgets(
+      'selecting swaps the pill for the selection panel and lifts locate above it',
+      (tester) async {
+        final host = await pumpWithPlayer(
+          tester,
+          const QueuePanel(host: QueueHost.sheet),
+          size: const Size(360, 800),
+          play: false,
+          routes: const <RouteBase>[],
+        );
+        await host.run(
+          tester,
+          () => host.h.c.playTracks([
+            for (var i = 0; i < 24; i++)
+              host.h.tracks[i % host.h.tracks.length],
+          ], context: ctx),
+        );
+        await settleIo(tester);
+
+        final scroll = tester.state<ScrollableState>(
+          find.byType(Scrollable).first,
+        );
+        scroll.position.jumpTo(scroll.position.maxScrollExtent);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(QueueActions), findsOneWidget);
+        expect(find.byType(LibrarySelectionBar), findsNothing);
+        expect(find.byTooltip('Go to current track'), findsOneWidget);
+
+        // Select a visible row via long press.
+        await tester.longPress(find.byType(QueueRow).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(QueueActions), findsNothing);
+        expect(find.byType(LibrarySelectionBar), findsOneWidget);
+        expect(find.byType(SelectionPanel), findsOneWidget);
+        final panelRect = tester.getRect(find.byType(SelectionPanel));
+        final locateRect = tester.getRect(find.byType(QueueLocateButton));
+        expect(locateRect.bottom, lessThanOrEqualTo(panelRect.top));
+
+        // Clear selection: pill returns.
+        host.container.read(librarySelectionProvider.notifier).clear();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        expect(find.byType(LibrarySelectionBar), findsNothing);
+        expect(find.byType(QueueActions), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byType(QueueActions),
+            matching: find.byType(KFloatingBlock),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('rows are mobile rows with the library ♥', (tester) async {
       await pumpWithPlayer(tester, const QueuePanel(host: QueueHost.sheet));
@@ -94,8 +214,53 @@ void main() {
       await _toggleHeart(tester, host);
     });
 
-    testWidgets('a failing toggle shows the toast', (tester) async {
-      await _failingToggle(tester, QueueHost.sheet, const Size(400, 800));
+    testWidgets('a failing toggle shows the toast above the pill', (
+      tester,
+    ) async {
+      // Mount without an outer Scaffold (as QueueStage and showChatQueueSheet
+      // do) so QueuePanel's own Scaffold owns the SnackBar, with a gesture bar.
+      tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+      tester.view.padding = const FakeViewPadding(bottom: 24);
+      final host = await pumpWithPlayer(
+        tester,
+        const SizedBox.shrink(),
+        size: const Size(360, 800),
+        routes: [
+          GoRoute(
+            path: '/q',
+            builder: (_, _) => const QueuePanel(host: QueueHost.sheet),
+          ),
+        ],
+        overrides: [
+          favoritesControllerProvider.overrideWithValue(
+            FakeFavorites.recording()..failure = StateError('write failed'),
+          ),
+        ],
+      );
+      host.router!.go('/q');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleIo(tester);
+
+      await host.tap(tester, byIconButton('Add to favorites').first);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Could not change favorites'), findsOneWidget);
+      final pill = tester.getRect(
+        find.ancestor(
+          of: find.byType(QueueActions),
+          matching: find.byType(KFloatingBlock),
+        ),
+      );
+      final snack = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(snack.bottom, lessThanOrEqualTo(pill.top));
+      expect(pill.top - snack.bottom, closeTo(KSpace.x2, 1));
     });
   });
 

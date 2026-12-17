@@ -201,7 +201,7 @@ void main() {
     expect(find.text('Removed “T3”'), findsOneWidget);
   });
 
-  for (final label in [_playThis, 'Select', 'Remove from queue']) {
+  for (final label in [_playThis, 'Play next', 'Select', 'Remove from queue']) {
     testWidgets(
       'an entry that left the queue raises the stale notice ($label)',
       (tester) async {
