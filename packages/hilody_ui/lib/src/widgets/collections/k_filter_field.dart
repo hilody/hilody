@@ -28,6 +28,7 @@ class KFilterField extends StatefulWidget {
     this.onSubmitted,
     this.autofocus,
     this.persistent = false,
+    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -51,6 +52,9 @@ class KFilterField extends StatefulWidget {
   /// ✕ and Esc clear the text but never close it, so [onClose] is not called;
   /// Esc on an empty field is left to whatever is above (a dialog, the page).
   final bool persistent;
+
+  /// False dims the field and blocks typing or clearing (e.g. while offline).
+  final bool enabled;
 
   static const double height = 48;
 
@@ -130,42 +134,50 @@ class _KFilterFieldState extends State<KFilterField> {
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _onKey,
-      child: SizedBox(
-        height: KFilterField.height,
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => TextField(
-            controller: controller,
-            focusNode: _focus,
-            autofocus: widget.autofocus ?? !persistent,
-            onTapOutside: _touchPlatform ? _onTapOutside : null,
-            onTapUpOutside: _touchPlatform ? _onTapUpOutside : null,
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: widget.hint,
-              filled: persistent,
-              fillColor: persistent ? scheme.surfaceContainerHighest : null,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: KSpace.x3,
-                vertical: KSpace.x3,
-              ),
-              prefixIcon: Icon(persistent ? KIcons.search : KIcons.filter),
-              suffixIcon: persistent && controller.text.isEmpty
-                  ? null
-                  : KIconButton(
-                      tooltip:
-                          widget.closeTooltip ??
-                          MaterialLocalizations.of(context).closeButtonTooltip,
-                      onPressed: _close,
-                      icon: KIcons.close,
-                    ),
-              border: border(rest),
-              enabledBorder: border(rest),
-              focusedBorder: border(
-                BorderSide(color: scheme.primary, width: 2),
+      child: Opacity(
+        opacity: widget.enabled ? 1 : 0.38,
+        child: SizedBox(
+          height: KFilterField.height,
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => TextField(
+              controller: controller,
+              focusNode: _focus,
+              enabled: widget.enabled,
+              autofocus: widget.enabled && (widget.autofocus ?? !persistent),
+              onTapOutside: _touchPlatform ? _onTapOutside : null,
+              onTapUpOutside: _touchPlatform ? _onTapUpOutside : null,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                hintMaxLines: 1,
+                filled: persistent,
+                fillColor: persistent ? scheme.surfaceContainerHighest : null,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: KSpace.x3,
+                  vertical: KSpace.x3,
+                ),
+                prefixIcon: Icon(persistent ? KIcons.search : KIcons.filter),
+                suffixIcon:
+                    !widget.enabled || (persistent && controller.text.isEmpty)
+                    ? null
+                    : KIconButton(
+                        tooltip:
+                            widget.closeTooltip ??
+                            MaterialLocalizations.of(context)
+                                .closeButtonTooltip,
+                        onPressed: _close,
+                        icon: KIcons.close,
+                      ),
+                border: border(rest),
+                enabledBorder: border(rest),
+                disabledBorder: border(rest),
+                focusedBorder: border(
+                  BorderSide(color: scheme.primary, width: 2),
+                ),
               ),
             ),
           ),

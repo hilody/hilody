@@ -242,6 +242,35 @@ void main() {
       expect(decoration.filled, isTrue);
       expect(decoration.fillColor, scheme.surfaceContainerHighest);
     });
+
+    testWidgets('disabled field ignores text entry and hides clear button', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      controller.text = 'ed sheeran';
+      final changes = <String>[];
+      await tester.pumpWidget(
+        host(
+          Align(
+            alignment: Alignment.topCenter,
+            child: KFilterField(
+              controller: controller,
+              hint: 'Search on Navidrome',
+              closeTooltip: 'Clear',
+              persistent: true,
+              enabled: false,
+              onClose: () {},
+              onChanged: changes.add,
+            ),
+          ),
+        ),
+      );
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      expect(find.byIcon(KIcons.close), findsNothing);
+      await tester.enterText(find.byType(TextField), 'adele');
+      expect(changes, isEmpty);
+      expect(controller.text, 'ed sheeran');
+    });
   });
 
   group('tap outside', () {
