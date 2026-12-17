@@ -114,15 +114,20 @@ void main() {
   ) async {
     await pumpWithPlayer(tester, const Center(child: QueueMoreMenu()));
     await tester.tap(find.byIcon(KIcons.moreVert));
-    await tester.pump();
-    expect(find.text('Coming soon'), findsOneWidget);
-    final item = tester.widget<MenuItemButton>(
-      find.ancestor(
-        of: find.text('Select several'),
-        matching: find.byType(MenuItemButton),
-      ),
+    await tester.pumpAndSettle();
+    final rowFinder = find.ancestor(
+      of: find.text('Select several'),
+      matching: find.byType(SelectionRow),
     );
-    expect(item.onPressed, isNull);
+    expect(find.text('Coming soon'), findsOneWidget);
+    expect(
+      find.descendant(of: rowFinder, matching: find.byIcon(KIcons.multiSelect)),
+      findsOneWidget,
+    );
+    expect(tester.getSize(rowFinder).height, KLayout.dropdownRowHeight);
+    final item = tester.widget<SelectionRow>(rowFinder);
+    expect(item.enabled, isFalse);
+    expect(item.onTap, isNull);
   });
 
   testWidgets('the head menu runs its callback, once a song is current', (
@@ -134,11 +139,21 @@ void main() {
       Center(child: QueueMoreMenu(onSelectMany: () => picked++)),
     );
     await tester.tap(find.byIcon(KIcons.moreVert));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    final rowFinder = find.ancestor(
+      of: find.text('Select several'),
+      matching: find.byType(SelectionRow),
+    );
     expect(find.text('Coming soon'), findsNothing);
+    expect(
+      find.descendant(of: rowFinder, matching: find.byIcon(KIcons.multiSelect)),
+      findsOneWidget,
+    );
+    expect(tester.getSize(rowFinder).height, KLayout.dropdownRowHeight);
     await tester.tap(find.text('Select several'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(picked, 1);
+    expect(find.text('Select several'), findsNothing);
   });
 
   testWidgets('nothing shows for an empty queue', (tester) async {

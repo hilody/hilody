@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
@@ -275,7 +277,7 @@ class _PlainName extends StatelessWidget {
           // Centred on the last name line at every text scale.
           padding: EdgeInsetsDirectional.only(
             start: _plainTickGap,
-            bottom: (line - _plainTickSize) / 2,
+            bottom: math.max(0.0, (line - _plainTickSize) / 2),
           ),
           // Only the chosen card shows the tick; its room stays so the name
           // never moves.

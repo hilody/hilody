@@ -1,0 +1,165 @@
+# Design system (`packages/hilody_ui`)
+
+Read this file when building or reviewing UI in `hilody-community` or adding
+shared widgets to `packages/hilody_ui`. `hilody_ui` is a pure Material 3 design
+system package (`package:material_ui/material_ui.dart`) that imports nothing
+from `package:hilody/`. General Dart rules live in
+[docs/code-standards.md](code-standards.md).
+
+## Core rules and Material widget ban
+
+- **Never use raw Material controls outside `packages/hilody_ui`** (enforced in
+  code review; `tool/check_reuse` already gates dialogs, sheets, and scrims).
+  Banned outside `packages/hilody_ui`:
+  - `Switch(`, `Checkbox(`, `Radio(`
+  - `FilterChip(`, `ChoiceChip(`, `SegmentedButton(`
+  - `ListTile(`, `RadioListTile(`
+  - `Scrollbar(`, `RawScrollbar(`
+  - `showDialog`, `showModalBottomSheet`, `showGeneralDialog`
+  - `Icon(KIcons.check)` used as a choice mark
+  - Plain `IconButton` (use `KIconButton`; reserve `IconButton.filled` and
+    `IconButton.filledTonal` with a local style for filled/tonal discs only)
+- **Intent parameters only:** pass semantic state (`multi`, `selected`,
+  `partial`, `destructive`, `enabled`, `fallback`, `onChanged: null` = locked)
+  to `hilody_ui` widgets, never appearance overrides ("showCheck",
+  "checkOnLeft", `tint`, `iconColor`).
+- **Reduced motion (`app.motion`):** widgets honour
+  `MediaQuery.disableAnimationsOf` internally (and `KSpring.animateTo` jumps to
+  target). Because Flutter routes ignore `disableAnimations`, `buildHilodyTheme`
+  wraps transitions in `KPageTransitionsBuilder` and every route-opening helper
+  (`showKDialog`, `showKSheet`, pickers, popovers, layered menus, slider sheets)
+  passes `KMotion.routeAnimationStyle(context)`. Any new route helper in
+  `hilody_ui` must do the same.
+- **Row tint edges (`KRowEdgesScope`):** modal hosts (`showKSheet`,
+  `showKDialog`, pickers, menus) provide `KRowEdgesScope` (`fullBleed` for
+  bottom sheets, `inset` for dialogs and anchored panels). `SelectionRow`,
+  `KListRow`, and menu rows read it; call sites never pad or round a row tint.
+  Use `kHostIsSheet(context)` when adapting layout to sheet vs dialog/panel.
+
+## Tokens
+
+All visual tokens live under `packages/hilody_ui/lib/src/tokens/` and
+`packages/hilody_ui/lib/src/icons/k_icons.dart`:
+
+| Token class | Purpose |
+|---|---|
+| `KSpace` | 4 dp spacing grid (`x1`..`x10`), paired with `KGap` for gaps between siblings |
+| `KRadius`, `KShape` | Corner radii (`xxs`..`xl`, `floating`, `full`) and `KShape.of(radius, continuous:)` |
+| `KIconSize` | Role-based icon sizes (`xs`, `sm`, `md`, `lg`, `xl`, `hero`); never numeric literals |
+| `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200`, `compactSheet = 600`) |
+| `KMotion`, `KSpring` | Durations, curves, `routeAnimationStyle`, and spring physics (`snappy`, `gentle`, `bouncy`) |
+| `KPanelFeel` | Now Playing panel and pull-down page physics and opacity windows |
+| `KFont` | Monospace font family (`KFont.mono`, `KFont.monoFallback`) for literal inputs |
+| `KIcons` | Single icon registry for the whole app |
+
+Text sizes always come from `Theme.of(context).textTheme` roles (never
+`fontSize:` literals).
+
+## Need X -> use Y
+
+| Need | Use (`packages/hilody_ui`) |
+|---|---|
+| Page shell and header | `KPage`, `PageHeader`, `KDetailPage`, `KDetailTitle` |
+| Plain icon button / overflow menu | `KIconButton`, `KMoreButton`, `KToggleIconButton` |
+| Switch or switch row | `KSwitch`, `KSwitchRow` |
+| Single or multi choice row / picker | `SelectionRow`, `SelectionRow.media`, `KCheckMark`, `showSelectionPicker`, `showMultiSelectionPicker` |
+| 2-4 always-visible mutually exclusive values | `KSegmented`, `KSegmentedOutlined` |
+| Wrapping filter chips | `KChip`, `KChipLine`, `KChipEditor` |
+| Preview card choice (theme, seek style) | `showPreviewCardPicker`, `KSeekStyleCard` |
+| Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KRevealScope` / `KRevealTarget` |
+| Library media row / grid / shelf | `KMediaCard`, `KMiniMediaRow`, `KGridCard`, `KCollectionGrid`, `KShelf`, `KShelfBlock` |
+| Collection sort / filter / detail / menu | `KListSortFilterBar`, `KFilterField`, `showKSortDialog`, `showKSortPopover`, `KDetailHero`, `KDetailLayout`, `showKLayeredMenu` |
+| Multi-select action bar | `KSelectionPanel` |
+| Fast scrolling on long lists | `KFastScroller` (thumb, group bubble, jump sheet, desktop type-ahead) |
+| Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KModalCloseOnce` |
+| Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost` |
+| Covers and plugin images | `KCover`, `KCoverMosaic`, `KImageTile` |
+| Info/metadata blocks and overlays | `KInfoGroup`, `KInfoRow`, `showKOverlayPage` |
+| Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker` |
+| Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showCountdownSnackBar` |
+| Section help icon in Settings | `KHelpIcon` (`KIcons.help`) |
+
+`KFastScroller` is used on long library lists and detail pages (Songs, Albums,
+Artists, Genres, Folders, and detail views); short or chronological views
+(Languages, Playlists, History, Queue, Search, Online) intentionally omit it.
+
+## Selection rows and pickers
+
+Never use radio buttons. Choose the control by what the user picks:
+
+| Values | Control |
+|---|---|
+| Text-only options | **Text row** (`SelectionRow` without `leading`) |
+| Options with icon, logo, or cover | **Icon row** (`SelectionRow` with `leading`) or **Media row** (`SelectionRow.media`) |
+| 2-4 short values, always visible, single choice | **Segmented button** (`KSegmented` / `KSegmentedOutlined`): tonal fill on chosen segment, no check mark |
+| Many wrapping short values (filters) | **Chips** (`KChip`): `secondaryContainer` tint on chosen chip, no check mark |
+| Visual options (color, cover, layout, seek style) | **Preview cards** (`showPreviewCardPicker` / `KSeekStyleCard`) in a grid: 2 px `primary` border + small check badge in corner |
+| Multi-select of songs or items in a list | Cover mark (`KCheckMark` cover style): disc + tick on selected cover, ring on unselected covers in selection mode |
+| Independent fallback/default flag on preview cards | **Fallback mark** (below) |
+
+### Text rows vs icon rows
+
+- **Text row (no icon):** `KCheckMark` at the start (faint ring when unselected,
+  `primary` disc + tick when selected), selected row gets tinted background and
+  bold title. Same for single and multi choice.
+- **Icon row (icon/logo + text):** icon on the left, selected row gets clearly
+  visible tinted background and bold title as the main signal.
+  - Single choice: no check mark by default; add a plain `primary` tick on the
+    right only when tint alone is insufficient.
+  - Multi choice: always show a plain tick on the right of chosen rows and
+    reserve an empty slot of the same width on unchosen rows so titles never
+    shift.
+- Subtitles under values are allowed; disabled rows are dimmed rather than
+  silently hidden. Marks animate and turn instant when animations are disabled.
+- Confirmations before changing a choice go through the `confirm:` callback of
+  `showSelectionPicker` so cancelling keeps the picker open (never pop then ask).
+
+### User rules for selection rows (word for word from the workspace rules; pointers to workspace files kept as written)
+
+> ## Fallback mark ★ (user 2026-11-25, changed 2026-12-03: passive mark, set elsewhere)
+>
+> - A second, independent flag: which eligible value stands in when the chosen one cannot be used (Thanh tua: the style shown while a song has no waveform; eligible = styles that need no waveform: Lượn, Thanh phẳng, plugin styles built on them).
+> - **On preview cards it is only a mark:** a small Fluent `star` (filled, `primary`) before the name on the title line of the one card that has it. Not a button, no outline stars on other cards, nothing to tap on the card. Never over the preview picture.
+> - **Set it elsewhere:** a row "Dùng ★ {value} ›" under the card grid opens a single-choice picker of the eligible values (icon rows: tinted background, no ✓); the eligible value's own settings sheet has a switch "Kiểu dự phòng ★" (locked on for the value that holds ★, since exactly one must have it).
+> - **Exactly one** value has ★ (a default is set, e.g. Thanh phẳng). Moving ★ **never changes the chosen card** (and choosing a card never moves ★).
+> - Widget: `KSeekStyleCard` in `hilody_ui` takes intent (`fallback: true`), never the icon; spec `mockups/screens/00-seekbar-styles.md` › Bản 15, catalogue `00-seekbar-controls.md`.
+
+> - **Rows with a cover (user 2026-11-19):** in every picker, sheet and dialog, an option that shows a cover (song, album, artist, playlist, image) uses the **same row as the library lists** (the `KMediaCard` row of `SongTile` / `AlbumTile`: height, cover size, radius, text styles, padding) and the **same gap between rows** as those lists, with the selection state on top. Never a separate smaller cover row. Only text rows and plain-icon rows use the compact `SelectionRow` sizes.
+> - **Tint shape vs edge (user 2026-11-19):** a selected / hovered / pressed row tint is either **full width with square corners** (it touches the container's left and right edges) or **rounded with an inset** (a gap of at least `KSpace.x2` to both edges of the sheet, dialog or panel). Never a rounded tint that touches an edge. Mobile bottom sheets use full width, square corners (rows stay flat full-width on mobile); desktop dialogs and anchored panels use rounded + inset. `SelectionRow` / the sheet and panel in `hilody_ui` decide it, never a call site.
+> - Multi-choice sheets (`showMultiSelectionPicker`) with two or more enabled options start with a tristate "Chọn tất cả" row and the count `n / N` as subtitle (exception, user 2026-11-17: the "Thêm vào playlist" picker has none); its mark follows the rows' kind (text rows: `KCheckMark` ring / dash / tick at the start; icon rows: plain ✓ / dash / nothing on the right).
+
+> Applies to all new UI. On mobile the same rows are used inside sheets; touch targets of the rows stay at least 48 dp tall. Exception (user 2026-11-17): dropdown item rows (compact menus anchored to a trigger, e.g. the sort dropdown, the template for every dropdown) are 40 dp tall on both shells with a 36 dp visible shape (tint, hover, pressed, focus) centred and 2 dp transparent above and below; everything else stays at least 48 dp on mobile. **Every dropdown uses the sort dropdown's size** (user 2026-11-19): a desktop anchored panel (anchored `SelectionPicker`, sort dropdown, any future dropdown) has 40 dp rows (36 dp visible tint), row text `bodyMedium`, subtitle `bodySmall`, title (if any) `titleSmall`, caption `bodySmall`, list padding 8 with no gap between rows, width following the content (sort: 160–280; pickers with subtitles: 200–360). Text rows keep their `KCheckMark` at the start, at the dense size. Bottom sheets on mobile keep the normal 48 dp rows and `bodyLarge`. One place decides it (`SelectionRow` dense + the panel in `hilody_ui`), never a call site. This 48 dp applies to the row, not to icon buttons inside it: those are `KIconButton` (tap area = icon + padding, see `04-ui-rules.md` §3.6 and §8).
+
+## Hints and help icons (`KHelpIcon`)
+
+Use `KHelpIcon` (`packages/hilody_ui/lib/src/widgets/k_help_icon.dart`, renders
+`KIcons.help` inside a `KIconButton`) for section-level help hints. Short
+messages (up to `KHelpIcon.longMessageLength`, 140 chars) open an anchored
+popover; longer messages open a bottom sheet on mobile or an anchored panel on
+desktop. Desktop opens on hover, click, or focus + Enter; mobile opens on tap.
+Esc, Back, or tapping outside closes it. No setting hides help icons, and screen
+readers expose the hint as the section's accessible description.
+
+### User rules for hints (word for word from the workspace rules; pointers to workspace files kept as written)
+
+> ## Rule (user 2026-11-18, replaces 2026-11-14)
+>
+> - **Exception (user 2026-11-24):** the *Dịch vụ dịch* page of the Dịch lời modal (07) has an ⓘ after its title holding "Lời, tên bài và nghệ sĩ được gửi tới plugin khi dịch.". No other ⓘ outside Cài đặt.
+> - **ⓘ only inside Cài đặt**: every page under `/settings` (06; Plugin 09 incl. Kho plugin and the install / update / detail screens opened from it; Trò chuyện AI, Skill, Tích hợp of 08) and the pickers and dialogs opened from those pages. **Outside Cài đặt there is no ⓘ at all.**
+> - **Only after a section title** (h2 / h3 level, `SetupSection` title). **Pickers and sheets have no ⓘ** (user 2026-11-18): their explanation is a visible caption under the picker title, and the row that opens the picker does not repeat it as a desc. Dialogs: a needed sentence is the dialog body. Never on a row, a menu item, a field label, next to a lone button, on the page title (`PageHeader`) or on a section without a title.
+> - **ⓘ holds only a note about the whole section** (it applies to every item under it, e.g. Thư mục nhạc "Hilody scans these folders and every subfolder", Loại trừ, Tab trong Thư viện). **A sentence about one row is that row's visible desc line** (`bodySmall` `onSurfaceVariant` under the row title, before its state line), never merged into the section ⓘ and never an ⓘ of its own. A section whose only explanations are per-row sentences has no ⓘ. A self-explanatory row has no sentence.
+> - **Outside Cài đặt**: a sentence the user really needs to use the thing right (unexpected behaviour, data sent somewhere, syntax they must know) is **one line of visible text**: dialog body, a line under a group title, M3 supporting text. Everything else is left out of the app; long how-tos belong on the future help website (todo `DOC-01`; no links in the app until it exists). Never go back to one explanation line under every row.
+> - **Help icon:** Fluent `question_circle`, `KIconSize.xs`/`sm`, `onSurfaceVariant`, at the end of the heading; a `KIconButton` (tap area = icon + padding).
+> - **Opening:** desktop on hover, click or keyboard focus (Tab + Enter); mobile on tap. Short text opens a small popover anchored to the icon; long text opens a bottom sheet (mobile) / anchored panel (desktop). Esc, Back or a tap outside closes it.
+> - **No setting hides the icons** (the "Hiện biểu tượng chú thích" switch was removed 2026-11-18).
+> - **Screen readers:** the explanation is the accessible description of its section (or picker / dialog).
+
+### Always visible as text (never hidden behind a help icon)
+
+- Row state or current value (e.g. lyrics status, active source count, saved state).
+- Warnings and consequences of an action, especially data loss (confirmation
+  dialog bodies, non-destructive notices).
+- Host-disclosure lists on plugin install, update, and detail screens
+  (installing is consent).
+- Errors, empty states, and progress indicators.
+- Input helper text (M3 supporting text, replaced in place by validation errors).

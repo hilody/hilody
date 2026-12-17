@@ -1,0 +1,270 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
+import '../../../../library/state/cloud/browse/cloud_search_controller.dart';
+import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../../platform/domain/network_cost.dart';
+import '../../../../platform/state/network_cost_provider.dart';
+import '../account_sheet.dart';
+import '../cloud_kinds.dart';
+import '../cloud_routes.dart';
+import '../folder/folder_cloud_body.dart';
+import '../library/library_cloud_body.dart';
+import 'cloud_page_header.dart';
+import 'cloud_page_states.dart';
+import 'cloud_search_field.dart';
+
+/// Reactive stream of the device's current [NetworkCostLevel].
+final cloudNetworkLevelProvider = StreamProvider.autoDispose<NetworkCostLevel>((
+  ref,
+) {
+  final cost = ref.watch(networkCostProvider);
+  final controller = StreamController<NetworkCostLevel>();
+  final sub = cost.changes.listen(controller.add, onError: controller.addError);
+  controller.add(cost.current);
+  ref.onDispose(() {
+    unawaited(sub.cancel());
+    unawaited(controller.close());
+  });
+  return controller.stream;
+});
+
+/// Root page of the Online tab when a cloud kind ([CloudKind]) is active.
+///
+/// Renders the shared chrome (header, search bar, account switcher, empty /
+/// offline / account-error / server-busy states) and selects the content body
+/// statically from [CloudKind.primaryBrowseView].
+class CloudPage extends ConsumerStatefulWidget {
+  const CloudPage({
+    super.key,
+    required this.kind,
+    required this.onSources,
+    required this.sourcesFocus,
+  });
+
+  final CloudKind kind;
+  final VoidCallback onSources;
+  final FocusNode sourcesFocus;
+
+  @override
+  ConsumerState<CloudPage> createState() => _CloudPageState();
+}
+
+class _CloudPageState extends ConsumerState<CloudPage> {
+  final _search = TextEditingController();
+  final _accountButtonKey = GlobalKey();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  NotifierProvider<CloudSearchController, CloudSearchState>
+  get _searchProvider => switch (widget.kind.primaryBrowseView) {
+    CloudBrowseView.library => cloudLibrarySearchProvider(widget.kind.name),
+    CloudBrowseView.folder => cloudFolderSearchProvider(widget.kind.name),
+  };
+
+  void _onQueryChanged(String value) {
+    setState(() => _query = value);
+    ref.read(_searchProvider.notifier).setQuery(value);
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    _onQueryChanged('');
+  }
+
+  void _retryOffline() {
+    ref.invalidate(cloudNetworkLevelProvider);
+    final trimmed = _query.trim();
+    if (trimmed.isNotEmpty) {
+      ref.read(_searchProvider.notifier).setQuery(_query);
+    }
+  }
+
+  Future<void> _retryAccount(CloudAccountView account) async {
+    await retryCloudAccount(ref, account.uid);
+    if (!mounted) return;
+    if (_query.trim().isNotEmpty) {
+      ref.read(_searchProvider.notifier).setQuery(_query);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = widget.kind;
+    // Keep the auto-disposed search controller alive while this page is mounted
+    // so setQuery from a blank state is not disposed before results mount.
+    ref.listen(_searchProvider, (_, _) {});
+    ref.listen<String?>(viewedCloudAccountUidProvider(kind.name), (prev, next) {
+      if (prev != null &&
+          next != null &&
+          prev != next &&
+          _query.trim().isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _query.trim().isNotEmpty) {
+            ref.read(_searchProvider.notifier).setQuery(_query);
+          }
+        });
+      }
+    });
+
+    final accountsAsync = ref.watch(cloudAccountsProvider);
+    if (accountsAsync.hasError && !accountsAsync.hasValue) {
+      final l10n = AppLocalizations.of(context);
+      return CloudPageHeader(
+        kind: kind,
+        onSources: widget.onSources,
+        sourcesFocus: widget.sourcesFocus,
+        child: Padding(
+          padding: EdgeInsets.all(libraryGutter(context)),
+          child: KInlineNotice(
+            icon: KIcons.warning,
+            message: l10n.libraryLoadFailed,
+            actionLabel: l10n.onlineRetry,
+            onAction: () => ref.invalidate(cloudAccountsProvider),
+          ),
+        ),
+      );
+    }
+
+    final allAccounts = accountsAsync.value;
+    if (allAccounts == null) {
+      return CloudPageHeader(
+        kind: kind,
+        onSources: widget.onSources,
+        sourcesFocus: widget.sourcesFocus,
+        child: const SizedBox.shrink(),
+      );
+    }
+
+    final kindAccounts = [
+      for (final account in allAccounts)
+        if (account.kind == kind.name) account,
+    ];
+    if (kindAccounts.isEmpty) {
+      return CloudPageHeader(
+        kind: kind,
+        onSources: widget.onSources,
+        sourcesFocus: widget.sourcesFocus,
+        child: CloudEmptyAccountsView(
+          kind: kind,
+          onAddAccount: () => context.push<void>('${kind.accountsPath}/add'),
+        ),
+      );
+    }
+
+    final viewed = ref.watch(viewedCloudAccountProvider(kind.name));
+    if (viewed == null) {
+      return CloudPageHeader(
+        kind: kind,
+        onSources: widget.onSources,
+        sourcesFocus: widget.sourcesFocus,
+        child: const SizedBox.shrink(),
+      );
+    }
+
+    final netLevel =
+        ref.watch(cloudNetworkLevelProvider).value ??
+        ref.read(networkCostProvider).current;
+    final offline = netLevel == NetworkCostLevel.offline;
+    final status =
+        ref.watch(cloudStatusProvider(viewed.uid)).value ??
+        const CloudSyncStatus(SyncPhase.idle);
+
+    return CloudPageHeader(
+      kind: kind,
+      onSources: widget.onSources,
+      sourcesFocus: widget.sourcesFocus,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CloudSearchField(
+            kind: kind,
+            accountName: viewed.name,
+            controller: _search,
+            accountButtonKey: _accountButtonKey,
+            enabled: !offline,
+            onChanged: _onQueryChanged,
+            onOpenAccounts: () => unawaited(
+              showCloudAccountSheet(
+                context,
+                ref,
+                kind: kind,
+                anchor: _accountButtonKey,
+                kindAccounts: kindAccounts,
+                viewedUid: viewed.uid,
+              ),
+            ),
+          ),
+          Expanded(
+            child: _body(
+              context,
+              kind: kind,
+              viewed: viewed,
+              offline: offline,
+              status: status,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(
+    BuildContext context, {
+    required CloudKind kind,
+    required CloudAccountView viewed,
+    required bool offline,
+    required CloudSyncStatus status,
+  }) {
+    if (offline) {
+      return CloudOfflineView(onRetry: _retryOffline);
+    }
+    if (status.phase == SyncPhase.needsLogin) {
+      return CloudNeedsLoginView(
+        accountName: viewed.name,
+        onSignIn: () => openCloudAccountPage(context, kind.name, viewed.uid),
+      );
+    }
+    if (status.phase == SyncPhase.failed) {
+      return CloudUnreachableView(
+        accountName: viewed.name,
+        onRetry: () => unawaited(_retryAccount(viewed)),
+      );
+    }
+    final syncBusy = status.phase == SyncPhase.rateLimited;
+    final content = switch (kind.primaryBrowseView) {
+      CloudBrowseView.library => LibraryCloudBody(
+        kind: kind,
+        account: viewed,
+        query: _query,
+      ),
+      CloudBrowseView.folder => FolderCloudBody(
+        kind: kind,
+        account: viewed,
+        query: _query,
+        onClearSearch: _clearSearch,
+        busyNoticeShown: syncBusy,
+      ),
+    };
+    if (!syncBusy) return content;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CloudServerBusyNotice(kind: kind, accountName: viewed.name),
+        Expanded(child: content),
+      ],
+    );
+  }
+}

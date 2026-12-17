@@ -6942,8 +6942,36 @@
       }
     }
   },
-  "pluginsReasonAssetSize": "{detail}: ảnh quá lớn, mỗi cạnh tối đa 2048 px",
+  "pluginsReasonAssetSize": "{detail}: ảnh quá lớn, mỗi cạnh tối đa {max} px",
   "@pluginsReasonAssetSize": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeOver": "{detail}: ảnh {width} × {height} px, mỗi cạnh tối đa {max} px",
+  "@pluginsReasonAssetSizeOver": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeZero": "{detail}: ảnh có cạnh 0 px",
+  "@pluginsReasonAssetSizeZero": {
     "placeholders": {
       "detail": {
         "type": "String"
@@ -6977,13 +7005,11 @@
       }
     }
   },
-  "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.",
-  "pluginsReasonLottie": "Cần bản Hilody mới hơn để dùng hình động Lottie",
-  "pluginsProblemNewerBodyLottie": "{name} dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.",
-  "@pluginsProblemNewerBodyLottie": {
+  "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa {max} px; cả gói tối đa 1 MB.",
+  "@pluginsReasonAssetNote": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "max": {
+        "type": "int"
       }
     }
   },
@@ -7114,7 +7140,14 @@
   "pluginsSkValueNone": "Không có",
   "pluginsSkFactImage": "Ảnh",
   "pluginsSkFactAnimation": "Hoạt ảnh",
-  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px",
+  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ {max} px",
+  "@pluginsSkFactImageSub": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsSkFactAnimationSub": "1 Lottie JSON, không tải gì thêm",
   "pluginsSkValuePass": "Đạt",
   "pluginsSkFactSize": "Kích thước",
@@ -9293,7 +9326,7 @@
     }
   },
   "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
-  "onlineSourcesCloudSubsonicDesc": "Máy chủ nhạc của bạn",
+  "onlineSourcesCloudSubsonicDesc": "Navidrome, Gonic, Airsonic…",
   "onlineSourcesCloudWebdav": "WebDAV",
   "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
   "onlineSourcesCloudDrive": "Google Drive",
@@ -9726,5 +9759,189 @@
   "cloudTags": "Chưa đọc tag",
   "cloudTrackId": "Mã bài",
   "cloudTagsHint": "Tên bài lấy từ tên tệp. Nghệ sĩ, album, bìa và thời lượng có sau khi Hilody đọc tag của tệp trên {name}.",
-  "cloudSetupHint": "Subsonic / Navidrome hoặc WebDAV (Nextcloud, Synology…)."
+  "cloudSetupHint": "Subsonic / Navidrome hoặc WebDAV (Nextcloud, Synology…).",
+  "cloudAccountCount": "{n} tài khoản",
+  "@cloudAccountCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudSourceButton": "Nguồn: {kind}",
+  "@cloudSourceButton": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptySubsonicDesc": "Kết nối server Navidrome, Gonic, Airsonic… của bạn để duyệt, tìm và nghe nhạc trên đó.",
+  "cloudEmptyWebdavDesc": "Kết nối Nextcloud, Synology, rclone… của bạn để duyệt thư mục và nghe nhạc trên đó.",
+  "cloudSearchHint": "Tìm trên {account}",
+  "@cloudSearchHint": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchClear": "Xoá chữ",
+  "cloudAccountButtonLabel": "Tài khoản {kind}: đang xem {account}. Đổi tài khoản",
+  "@cloudAccountButtonLabel": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountSheetTitle": "Tài khoản {kind}",
+  "@cloudAccountSheetTitle": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudManageAccounts": "Quản lý tài khoản ({n})",
+  "@cloudManageAccounts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudOfflineTitle": "Không có mạng.",
+  "cloudOfflineMessage": "Đám mây cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
+  "cloudAccountNeedsLoginTitle": "{account} cần đăng nhập lại.",
+  "@cloudAccountNeedsLoginTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountNeedsLoginMessage": "Server từ chối mật khẩu đã lưu (có thể bạn vừa đổi mật khẩu).",
+  "cloudAccountUnreachableTitle": "Không kết nối được {account}.",
+  "@cloudAccountUnreachableTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountUnreachableMessage": "Kiểm tra server đang chạy và máy này cùng mạng với nó.",
+  "cloudServerBusyTitle": "{account} đang bận",
+  "@cloudServerBusyTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServerBusyLibraryMessage": "Server đang quét thư viện của nó. Bài mới thêm trên server có thể chưa hiện.",
+  "cloudServerBusyFolderMessage": "Server đang quét thư viện của nó. Hilody thử lại sau 5 phút.",
+  "cloudTabNewest": "Mới thêm",
+  "cloudEmptyAlbums": "Chưa có album nào trên {account}.",
+  "@cloudEmptyAlbums": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyArtists": "Chưa có nghệ sĩ nào trên {account}.",
+  "@cloudEmptyArtists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyPlaylists": "Chưa có playlist nào trên {account}.",
+  "@cloudEmptyPlaylists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyTitle": "Không có kết quả cho “{query}”.",
+  "@cloudSearchEmptyTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyMessage": "Đã tìm trên {account}.",
+  "@cloudSearchEmptyMessage": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderFileCount": "{count, plural, other{{count} tệp}}",
+  "@cloudFolderFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudFolderCountEmpty": "Trống",
+  "cloudFolderEmpty": "Thư mục này trống.",
+  "cloudFolderLoading": "Đang tải thư mục",
+  "cloudFolderLoadErrorDetail": "{account} không trả lời. Kiểm tra kết nối rồi thử lại.",
+  "@cloudFolderLoadErrorDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchFoldersAndFiles": "Thư mục và tệp",
+  "cloudFolderMenuAdd": "Thêm vào thư viện",
+  "cloudFolderMenuAddDesc": "Quét thư mục này và mọi thư mục con",
+  "cloudFolderMenuRemove": "Bỏ khỏi thư viện",
+  "cloudFolderMenuRemoveDesc": "Tệp trên server không bị xoá",
+  "cloudFolderAddedScanning": "Đã thêm “{name}” vào Thư viện · đang quét",
+  "@cloudFolderAddedScanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveTitle": "Bỏ “{name}” khỏi Thư viện?",
+  "@cloudFolderRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveBody": "Bài trong thư mục này rời thư viện. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện. Lịch sử giữ tên bài.",
+  "cloudFolderRemoveDetail": "Tệp trên {account} không bị xoá; thư mục vẫn duyệt được ở Trực tuyến.",
+  "@cloudFolderRemoveDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveConfirm": "Bỏ thư mục",
+  "cloudFolderRemoved": "Đã bỏ “{name}” khỏi Thư viện",
+  "@cloudFolderRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderUndoStale": "Không thể hoàn tác vì danh sách thư mục đã thay đổi"
 }

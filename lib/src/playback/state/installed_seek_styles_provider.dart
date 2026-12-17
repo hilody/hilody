@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import '../../plugins/data/store/plugin_row_types.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/alerts_provider.dart';
+import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../domain/plugin_seek_style.dart';
 import '../domain/seek_bar_style.dart';
@@ -12,13 +13,62 @@ import 'seek_bar_style_provider.dart';
 
 final _log = Logger('seek_styles');
 
+/// The subset of [pluginAlertsProvider] that [InstalledSeekStylesNotifier]
+/// cares about: whether alerts have settled (value or error) and the alerts
+/// flagged on seek bar plugins. Compared by value so unrelated activity ticks
+/// do not rebuild the seek styles list.
+class _SeekAlerts {
+  const _SeekAlerts({required this.settled, required this.byId});
+
+  final bool settled;
+  final Map<String, Set<PluginAlert>> byId;
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! _SeekAlerts ||
+        settled != other.settled ||
+        byId.length != other.byId.length) {
+      return false;
+    }
+    for (final entry in byId.entries) {
+      final otherSet = other.byId[entry.key];
+      if (otherSet == null ||
+          entry.value.length != otherSet.length ||
+          !entry.value.containsAll(otherSet)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    settled,
+    Object.hashAllUnordered(
+      byId.entries.map(
+        (e) => Object.hash(e.key, Object.hashAllUnordered(e.value)),
+      ),
+    ),
+  );
+}
+
 /// Every installed seek bar plugin, readable or not. Loading while the
 /// installed plugins or their alerts load for the first time; an error when
-/// the plugin list cannot be read. Later reloads of the alerts (a new plugin
-/// installed) keep the last list instead of going back to loading, so Now
-/// Playing does not hold its band again. (A plugin removed while another
-/// plugin's config loads leaves the list only when that load ends; the first
-/// load waits for every plugin's config stream, of any kind.)
+/// the plugin list cannot be read. When at least one seek bar plugin is
+/// installed, also waits for the first [pluginActivityProvider] snapshot (or
+/// error) before emitting, so a plugin whose package folder is missing at
+/// startup is not briefly drawn as readable before the startup scan reports
+/// it. When no seek bar plugin is installed, or if the activity stream errors,
+/// it does not wait. This wait depends on the startup scan finishing (scan
+/// errors still emit a snapshot, while a hung scan keeps a stored plugin style
+/// pending); tests that install a seek bar plugin must let
+/// [pluginActivityProvider] emit (or override it).
+///
+/// Later reloads of the alerts (a new plugin installed) keep the last list
+/// instead of going back to loading, so Now Playing does not hold its band
+/// again. (A plugin removed while another plugin's config loads leaves the
+/// list only when that load ends; the first load waits for every plugin's
+/// config stream, of any kind.)
 ///
 /// A plugin is unreadable when its manifest no longer parses, or the app's
 /// own broken-plugin detection (`pluginAlertsProvider`) flags it (broken,
@@ -43,8 +93,32 @@ class InstalledSeekStylesNotifier
     final live = ref.watch(installedPluginsProvider);
     if (live.hasError) return AsyncError(live.error!, live.stackTrace!);
     if (!live.hasValue) return const AsyncLoading();
-    final alerts = ref.watch(pluginAlertsProvider);
-    if (!alerts.hasValue && !alerts.hasError) {
+    final seekbarIds = <String>{
+      for (final row in live.requireValue)
+        if (row.pluginKind == PluginKind.seekbar) row.installId,
+    };
+    // Depends on the startup scan finishing: scan errors still emit a snapshot,
+    // while a hung scan keeps a stored plugin style pending.
+    if (seekbarIds.isNotEmpty &&
+        !ref.watch(
+          pluginActivityProvider.select((a) => a.hasValue || a.hasError),
+        )) {
+      final last = _last;
+      return last == null ? const AsyncLoading() : AsyncData(last);
+    }
+    final alerts = ref.watch(
+      pluginAlertsProvider.select(
+        (a) => _SeekAlerts(
+          settled: a.hasValue || a.hasError,
+          byId: {
+            for (final id in seekbarIds)
+              if (a.value?.of(id) case final flagged? when flagged.isNotEmpty)
+                id: flagged,
+          },
+        ),
+      ),
+    );
+    if (!alerts.settled) {
       final last = _last;
       return last == null ? const AsyncLoading() : AsyncData(last);
     }
@@ -54,7 +128,7 @@ class InstalledSeekStylesNotifier
       if (row.pluginKind != PluginKind.seekbar) continue;
       final manifest = rows.manifestOf(row);
       final spec = manifest?.seekbar;
-      final flagged = alerts.value?.of(row.installId) ?? const {};
+      final flagged = alerts.byId[row.installId] ?? const {};
       final reason = spec == null || flagged.contains(PluginAlert.broken)
           ? UnreadableReason.broken
           : flagged.contains(PluginAlert.packageMissing)

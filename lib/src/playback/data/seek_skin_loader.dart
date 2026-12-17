@@ -30,6 +30,13 @@ typedef SkinCodecFactory = Future<ui.Codec> Function(
   int? targetHeight,
 });
 
+/// Parses canonical Lottie JSON bytes into a thumb; [KLottieThumb.decode] in
+/// the app, replaced in tests.
+typedef SkinLottieDecoder = Future<KLottieThumb?> Function(
+  Uint8List bytes, {
+  Duration timeout,
+});
+
 /// The outcome of decoding one skin image: an image, or why there is none.
 sealed class SkinImageResult {
   const SkinImageResult();
@@ -74,10 +81,12 @@ final class SkinLottieRefused extends SkinLottieResult {
 class SeekSkinLoader {
   const SeekSkinLoader({
     this.codecFactory = _instantiate,
+    this.lottieDecoder = KLottieThumb.decode,
     this.timeBox = skinDecodeTimeBox,
   });
 
   final SkinCodecFactory codecFactory;
+  final SkinLottieDecoder lottieDecoder;
   final Duration timeBox;
 
   static Future<ui.Codec> _instantiate(
@@ -154,10 +163,16 @@ class SeekSkinLoader {
       _log.warning('A Lottie thumb breaks a rule: $problem');
       return SkinLottieRefused(problem);
     }
-    final parsed = await KLottieThumb.decode(
-      checked.canonical!,
-      timeout: timeBox,
-    );
+    final KLottieThumb? parsed;
+    try {
+      parsed = await lottieDecoder(checked.canonical!, timeout: timeBox);
+    } on TimeoutException {
+      _log.warning('Decoding a Lottie thumb timed out');
+      return const SkinLottieRefused('timeout');
+    } on Object catch (e) {
+      _log.warning('Decoding a Lottie thumb failed: ${e.runtimeType}');
+      return const SkinLottieRefused('decode');
+    }
     if (parsed == null) return const SkinLottieRefused('decode');
     return SkinLottieDecoded(parsed);
   }

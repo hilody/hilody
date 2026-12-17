@@ -21,7 +21,9 @@ class SelectionActionResult {
 }
 
 /// The footer action of [showSelectionPicker] (the mockup's "+ Thêm model…"):
-/// a text button with [icon] and [label] under the options. [onPressed] gets
+/// a text button with [icon] and [label] under the options, or with
+/// [SelectionPickerAction.link] a full-width navigation row under a divider
+/// with a trailing chevron (e.g. "Quản lý tài khoản (N) ›"). [onPressed] gets
 /// the picker's context (to open a dialog over it); the options are blocked
 /// while it runs.
 class SelectionPickerAction {
@@ -29,9 +31,18 @@ class SelectionPickerAction {
     required this.label,
     required this.onPressed,
     this.icon = KIcons.add,
-  });
+  }) : link = false;
+
+  /// Full-width navigation row below a thin divider with leading [icon],
+  /// [label], and trailing chevron.
+  const SelectionPickerAction.link({
+    required this.label,
+    required this.onPressed,
+    this.icon = KIcons.settings,
+  }) : link = true;
 
   final String label;
   final IconData icon;
+  final bool link;
   final Future<SelectionActionResult> Function(BuildContext context) onPressed;
 }

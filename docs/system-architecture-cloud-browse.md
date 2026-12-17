@@ -126,12 +126,14 @@ runs browse calls for that single viewed account:
   checking cancellation, account generation, and page generation across
   decoration and stopping further DB chunks once aborted.
 - `FolderBrowseController`: keeps the walked trail (`FolderTrailEntry` ids and
-  names), owns its per-level traversal seen-sets, supports `open`, `back`,
+  names), records discovered folder trails for `openFromSearch`, owns its
+  per-level traversal seen-sets, supports `open`, `openFromSearch`, `back`,
   `jumpTo`, `loadMore`, and `refresh`, and updates `FolderSessionEntries` per
-  parent folder: prunes removed children and subtrees (`replaceLevel`) only on
-  authoritative fresh listings (explicit `refresh` or a complete last page with
-  `nextPageToken == null`), while keeping accumulated multi-page entries on
-  ordinary cached Back navigation (`appendPage`).
+  parent folder: appends pages (`appendPage`) while more pages remain (including
+  page 1 of a multi-page `refresh`, so visited subtrees from later pages are not
+  pruned prematurely) and replaces the level (`replaceLevel`) only when the
+  final page (`nextPageToken == null`) completes with the full accumulated set
+  of children.
 - `CloudSearchController`: debounces input by 300 ms, cancels pending timers
   and in-flight `CancelToken`s immediately on replacement or disposal, and
   returns `CloudSearchIdle` with zero calls for blank queries. Both surfaces
@@ -140,7 +142,11 @@ runs browse calls for that single viewed account:
   `FolderBrowseService.search`, which runs `searchFolders` when
   `supportsServerSearch` is true (checking offline before network) or filters
   `FolderSessionEntries` locally via `filterListedFolderEntries` with no
-  network request (working offline too).
+  network request (working offline too). When a continuation page (`loadMore`)
+  fails or encounters offline state, previously loaded results and
+  `nextPageToken` are preserved on `CloudSearchLibraryResults` /
+  `CloudSearchFolderResults` with `loadMoreError` / `loadMoreOffline` so the
+  UI keeps earlier hits visible and can retry.
 
 ## Caches and browse covers
 
@@ -232,3 +238,85 @@ play actions (`playFrom`, `playAll`, `shuffleAll` in
 `lib/src/library/ui/browse/play_actions.dart`) or `playIds`
 (`lib/src/library/state/play/play_requests.dart`) with `playRequestsProvider`
 and `playbackCommandsProvider` (`PlaybackCommands.playTracks`).
+
+## Online tab cloud UI
+
+The Online tab (`lib/src/online/ui/online_root/online_source_root.dart`) tracks
+the active cloud kind independently of `plugins.streamingSlot` via
+`cloudKindSettingProvider` (`lib/src/online/state/source/cloud_kind_setting.dart`,
+key `online.cloudKind`). Selecting an implemented cloud kind (`Subsonic /
+Navidrome` or `WebDAV`) in the source sheet sets `online.cloudKind` and opens
+`CloudPage` (`lib/src/online/ui/cloud/page/cloud_page.dart`) even when zero
+streaming plugins are installed; picking a streaming plugin clears
+`online.cloudKind` without overwriting `plugins.streamingSlot` when returning to
+the already-active plugin.
+
+- **Shared page chrome (`lib/src/online/ui/cloud/page/` & `account_sheet.dart`)**:
+  single-line `kind.shortTitle` header with the kind icon button (no shell
+  actions or header search), `CloudSearchField` (`KFilterField` + plain
+  `KIconButton` with `KIcons.personSettings`), single-choice account picker via
+  `showSelectionPicker` (up to 3 most recently used accounts with the viewed
+  account first, icon rows tinted without a check mark, error status line, and
+  `SelectionPickerAction.link` footer `"Quản lý tài khoản (N)"`), and whole-body
+  empty / offline / `needsLogin` / unreachable states plus the plain
+  `CloudServerBusyNotice` above content.
+- **Structured library body (`lib/src/online/ui/cloud/library/`)**:
+  `LibraryCloudBody` switches between `LibraryCloudTabs` (4 `KSecondaryTabBar`
+  tabs — Mới thêm, Album, Nghệ sĩ, Playlist — keyed by `account.uid` so account
+  switches reset to tab 0, using `KMotion.goToPage` for reduced-motion
+  transitions, `NearEndListener` pagination, pull-to-refresh, and F5
+  `RefreshKeys`), whole-body failure states when tab 0 fails on initial load
+  (and `CloudServerBusyNotice` on `rateLimited`), and `LibrarySearchResults`
+  (debounced `cloudLibrarySearchProvider` showing at most 5 Songs rows followed
+  by Albums and Artists shelves, with no frame-1 auto-pagination).
+- **Folder browser body (`lib/src/online/ui/cloud/folder/`)**:
+  `FolderCloudBody` (wired to the `CloudBrowseView.folder` branch of
+  `CloudPage`) opens directly at the viewed account's root, renders the
+  non-interactive `FolderRootRow` at root on both shells and `KFolderHeader`
+  (mobile, tap up / long-press "Đi tới thư mục") or `KBreadcrumb` (desktop,
+  starting with the account name, collapsing deep paths behind "…") at deeper
+  levels, lists folders before audio files with pull-to-refresh / F5 /
+  `NearEndListener` pagination, scrolls and flashes the left folder on step-up,
+  and switches to `FolderSearchResults` ("Thư mục và tệp") while searching
+  (local session filter with zero extra requests when `supportsServerSearch` is
+  false, or paginated server search when true). `FolderCloudRow` renders child
+  counts only when supplied by the server, moves the grey live library status
+  line up under the name when counts are absent, and opens `openCloudFolderMenu`
+  from ⋮ or desktop right-click (Add via `addLibraryFolder` with SnackBar
+  `[Hoàn tác]` calling `undoAdd(receipt)`, Remove via `confirmRemoveCloudFolder`
+  + `removeLibraryFolder`, or a dimmed row when already covered by an ancestor
+  or whole account); files reuse `CloudSongRow`, `playCloudSongs`
+  (`ensureTrack`), and `openCloudSongMenu`.
+- **Detail routes (`lib/src/online/ui/cloud/cloud_routes.dart` & `library/detail/`)**:
+  `/online/cloud/:kind/album/:uid/:id`, `…/artist/:uid/:id`,
+  `…/artist/:uid/:id/top-songs`, and `…/playlist/:uid/:id` are wrapped in
+  `CloudDetailAccountGate` so every detail route loads, labels, covers, and
+  plays strictly from its URL `:uid` (switching the viewed account when active,
+  or rendering a non-actionable gone view if the account was removed), and
+  `CloudDetailShell` verifies `accountUidOf` on loaded payloads so stale
+  previous-account data is never shown while loading a colliding ID on another
+  account. Pages render `DetailFrame` (`shellActions: false`) with cover-derived
+  `DetailTint` (via `watchCoverTint` for local `cover_colors` hits or
+  `CloudCoverColors` over `CoverImporter` + `RemoteCoverColors` / native
+  `CoverMaker.colorsFor`, sharing the hero's exact `cardPx` cover request),
+  `CloudDetailHero` (including clickable artist link on albums when `artistId`
+  is present; artist hero resolves strictly from `artist.coverRef`), artist
+  `"Bài nổi bật"` from Subsonic `getTopSongs` (hidden when empty/unsupported,
+  with `›` opening `CloudArtistTopSongsPage` when more than 5 songs exist),
+  ▶ / ⤮ playing top songs or album tracks with cancellation on re-tap and
+  `"Thêm vào…"` collecting all artist songs across albums (capped at 1,000),
+  song menu "Đi tới album / Đi tới nghệ sĩ" when `albumId` / `artistId` exist,
+  pull-to-refresh and F5 wired to `.notifier.refresh()`, and error/empty states
+  (`DetailSkeleton`, `CloudOfflineView`, `CloudNeedsLoginView`,
+  `CloudServerBusyNotice`, `GoneView`, `CloudUnreachableView`,
+  `DetailEmptyView`).
+- **Covers and playback**: `CloudCover` forwards cover hints (`localCoverKey`,
+  `albumTitle`, `albumArtist`, `trackLocators`) directly to
+  `cloudBrowseCoverProvider` (where `LocalLibraryCoverReader` checks local
+  library artwork before remote fetches); detail tint and menu headers resolve
+  local cover keys on demand through `localLibraryCoverKeyLookupProvider` /
+  `cloudLocalCoverKeyProvider` without watching `tracks`. Playing songs,
+  toggling Favorites (`CloudFavoriteButton`), adding to playlists, queueing,
+  and saving an album/playlist as a local playlist (deduplicated and capped at
+  1,000 tracks) all ensure rows on demand through
+  `browseTrackWriterProvider.ensureTrack`.

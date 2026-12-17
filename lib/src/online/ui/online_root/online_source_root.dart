@@ -11,7 +11,10 @@ import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/source_page_state.dart';
 import '../../state/online_browse_providers.dart';
 import '../../state/online_data_providers.dart';
+import '../../state/source/cloud_kind_setting.dart';
 import '../../state/source/online_sources_provider.dart';
+import '../cloud/cloud_kinds.dart';
+import '../cloud/page/cloud_page.dart';
 import '../genre/online_genres_button.dart';
 import '../sheet/online_sources_sheet.dart';
 import '../source/source_page.dart';
@@ -54,6 +57,18 @@ class _OnlineSourceRootState extends ConsumerState<OnlineSourceRoot> {
 
   @override
   Widget build(BuildContext context) {
+    final cloudKindName = ref.watch(cloudKindSettingProvider);
+    final cloudKind = cloudKindName == null
+        ? null
+        : CloudKind.values.asNameMap()[cloudKindName];
+    if (cloudKind != null) {
+      return CloudPage(
+        key: ValueKey(cloudKind),
+        kind: cloudKind,
+        onSources: _openSheet,
+        sourcesFocus: _sourcesFocus,
+      );
+    }
     ref.listen(onlineSourcesProvider, (_, next) {
       if (next.hasError) {
         _log.warning('Reading the sources failed: ${next.error.runtimeType}');

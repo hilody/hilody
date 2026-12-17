@@ -6,9 +6,15 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/online/state/source/cloud_kind_setting.dart';
+import 'package:hilody/src/online/ui/cloud/accounts/account_form_page.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_states.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/storage/data/net/host_limiter.dart';
@@ -21,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart' show addTrack;
 import '../../../library/cloud/fixture.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
 class _Server extends Fixture {
@@ -76,6 +83,7 @@ class _Server extends Fixture {
 void main() {
   late _Server f;
   late GoRouter router;
+  late ProviderContainer container;
   setUp(() {
     f = _Server();
     addTearDown(f.db.close);
@@ -107,7 +115,7 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    final container = ProviderContainer(
+    container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(f.db),
         if (realServices || metered)
@@ -229,6 +237,9 @@ void main() {
       expect(value(t, 3), 'Nhà');
       await tap(t, 'Kiểm tra và thêm');
       expect(f.selected, isNotNull);
+      expect(router.state.uri.path, '/online');
+      router.push('/online/cloud/subsonic/accounts');
+      await t.pumpAndSettle();
       expect(find.text('http://nas.local'), findsOneWidget);
       expect(find.text('Kết nối được'), findsOneWidget);
     },
@@ -665,4 +676,192 @@ void main() {
       expect(find.text('Quét lại toàn bộ'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'adding a Subsonic account from the list selects it via real prefs and opens the Subsonic cloud page',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(420, 1000);
+      addTearDown(t.view.reset);
+
+      final settings = MemorySettingsStore();
+      router = GoRouter(
+        initialLocation: '/online',
+        routes: [
+          GoRoute(
+            path: '/online',
+            builder: (_, _) => const Scaffold(body: Text('home')),
+            routes: cloudRoutes(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(f.db),
+          settingsStoreProvider.overrideWithValue(settings),
+          cloudAccountRepositoryProvider.overrideWith(
+            (ref) => CloudAccountRepository(
+              f.db,
+              (kind, address, user, {password, storedAuth}) {
+                f.auth = const {'mode': 'token', 't': 'tok', 's': 'salt'};
+                return f;
+              },
+              f,
+              ref.watch(cloudAccountPrefsProvider.notifier),
+            ),
+          ),
+          cloudStatusProvider.overrideWith(
+            (ref, uid) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+          ),
+          cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(0)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final repo = container.read(cloudAccountRepositoryProvider);
+      final firstResult = await repo.add(
+        'subsonic',
+        'https://first.example',
+        'u',
+        'secret',
+        'Navidrome Home',
+      );
+      final firstUid = (firstResult as Added).uid;
+
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('vi'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (_, child) => Scaffold(body: child),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final accountsSub = container.listen(cloudAccountsProvider, (_, _) {});
+      addTearDown(accountsSub.close);
+      await container.read(cloudAccountsProvider.future);
+      expect(
+        container.read(viewedCloudAccountUidProvider('subsonic')),
+        firstUid,
+      );
+      expect(container.read(cloudKindSettingProvider), isNull);
+
+      router.push('/online/cloud/subsonic/accounts');
+      await t.pumpAndSettle();
+      await t.tap(byIconButton('Thêm tài khoản'));
+      await t.pumpAndSettle();
+      await enter(t, 0, 'https://second.example');
+      await enter(t, 1, 'alice');
+      await enter(t, 2, 'secret');
+      await tap(t, 'Kiểm tra và thêm');
+
+      final accounts = await container.read(cloudAccountsProvider.future);
+      final second = accounts.firstWhere(
+        (a) => a.uid != firstUid && a.kind == 'subsonic',
+      );
+      expect(router.state.uri.path, '/online');
+      expect(find.text('home'), findsOneWidget);
+      expect(container.read(cloudKindSettingProvider), 'subsonic');
+      expect(
+        container.read(viewedCloudAccountUidProvider('subsonic')),
+        second.uid,
+      );
+      expect(
+        container.read(cloudAccountPrefsProvider).view['subsonic'],
+        second.uid,
+      );
+    },
+  );
+
+  testWidgets(
+    'adding a Subsonic account from first-run pops back to setupPath',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(420, 1000);
+      addTearDown(t.view.reset);
+
+      final settings = MemorySettingsStore();
+      router = GoRouter(
+        initialLocation: '/first-run',
+        routes: [
+          GoRoute(
+            path: '/first-run',
+            builder: (_, state) => state.extra is Widget
+                ? Scaffold(body: state.extra! as Widget)
+                : const Scaffold(body: Text('first-run-root')),
+          ),
+          GoRoute(
+            path: '/online',
+            builder: (_, _) => const Scaffold(body: Text('home')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(f.db),
+          settingsStoreProvider.overrideWithValue(settings),
+          cloudAccountRepositoryProvider.overrideWith(
+            (ref) => CloudAccountRepository(
+              f.db,
+              (kind, address, user, {password, storedAuth}) {
+                f.auth = const {'mode': 'token', 't': 'tok', 's': 'salt'};
+                return f;
+              },
+              f,
+              ref.watch(cloudAccountPrefsProvider.notifier),
+            ),
+          ),
+          cloudStatusProvider.overrideWith(
+            (ref, uid) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+          ),
+          cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(0)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('vi'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      router.push(
+        '/first-run',
+        extra: const CloudAccountFormPage(
+          kind: CloudKind.subsonic,
+          setupPath: '/first-run',
+        ),
+      );
+      await t.pumpAndSettle();
+
+      await enter(t, 0, 'https://first.example');
+      await enter(t, 1, 'alice');
+      await enter(t, 2, 'secret');
+      await tap(t, 'Kiểm tra và thêm');
+
+      expect(router.state.uri.path, '/first-run');
+      expect(find.text('first-run-root'), findsOneWidget);
+      expect(container.read(cloudKindSettingProvider), isNull);
+    },
+  );
 }

@@ -2,6 +2,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/package/package_limits.dart'
+    show maxSeekbarImageSide;
 import '../../../plugins/domain/package/seekbar_spec.dart';
 import 'plugin_labels.dart';
 import 'seekbar_facts.dart';
@@ -92,7 +94,7 @@ class SeekbarFactsCard extends StatelessWidget {
                     : l10n.pluginsSkFactImage,
                 detail: lottie
                     ? l10n.pluginsSkFactAnimationSub
-                    : l10n.pluginsSkFactImageSub,
+                    : l10n.pluginsSkFactImageSub(maxSeekbarImageSide),
                 value: l10n.pluginsSkValuePass,
                 ok: true,
               ),

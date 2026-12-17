@@ -40,6 +40,7 @@ import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/folder_cloud_browse.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/library_cloud_browse.dart';
 import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
@@ -1528,6 +1529,175 @@ void main() {
         session.filesOf('dav-1').map((f) => f.item.locator),
         contains('p1.flac'),
       );
+    });
+
+    test('refreshing a multi-page level keeps visited page-two folder subtrees until the final page prunes real deletions', () async {
+      var includeGone = true;
+      final fake = FakeCloudBrowse(
+        supportsServerSearch: false,
+        onLevel: (folderId, pageToken, cancel) async {
+          if (folderId == null) {
+            if (pageToken == null) {
+              return Ok(
+                FolderBrowsePage(
+                  folders: [
+                    const CloudFolder(id: 'dir-a', name: 'Pop'),
+                    if (includeGone)
+                      const CloudFolder(id: 'dir-gone', name: 'Old Mixes'),
+                  ],
+                  files: [_song('dav-1', 'p1.flac', 'Shape of You')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return Ok(
+              FolderBrowsePage(
+                folders: const [CloudFolder(id: 'dir-b', name: 'Rock')],
+                files: [_song('dav-1', 'p2.flac', 'Bohemian Rhapsody')],
+              ),
+            );
+          }
+          if (folderId == 'dir-b') {
+            return Ok(
+              FolderBrowsePage(
+                folders: const [],
+                files: [
+                  _song('dav-1', 'dir-b/stairway.flac', 'Stairway to Heaven'),
+                ],
+              ),
+            );
+          }
+          if (folderId == 'dir-gone') {
+            return Ok(
+              FolderBrowsePage(
+                folders: const [],
+                files: [_song('dav-1', 'dir-gone/demo.flac', 'Old Demo')],
+              ),
+            );
+          }
+          return const Ok(FolderBrowsePage(folders: [], files: []));
+        },
+      );
+      final container = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {'dav-1': fake},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final sub = container.listen(
+        folderBrowseControllerProvider(SourceKind.webdav),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+
+      final ctrl = container.read(
+        folderBrowseControllerProvider(SourceKind.webdav).notifier,
+      );
+      await ctrl.loadMore();
+      // Visit both the page-two folder and the soon-to-be-deleted folder.
+      await ctrl.open(const CloudFolder(id: 'dir-b', name: 'Rock'));
+      await ctrl.back();
+      await ctrl.open(const CloudFolder(id: 'dir-gone', name: 'Old Mixes'));
+      await ctrl.back();
+
+      final session = container.read(folderSessionEntriesProvider);
+      expect(
+        session.filesOf('dav-1').map((f) => f.item.locator),
+        containsAll(['dir-b/stairway.flac', 'dir-gone/demo.flac']),
+      );
+
+      // Server removes dir-gone while dir-b still lives on page 2.
+      includeGone = false;
+      await ctrl.refresh();
+
+      // After page 1 of the refresh (another page exists), dir-b's visited
+      // subtree must still be indexed for local session search.
+      expect(
+        session.filesOf('dav-1').map((f) => f.item.locator),
+        contains('dir-b/stairway.flac'),
+      );
+
+      // Once the final page succeeds, dir-b and its subtree survive while
+      // dir-gone and its subtree are pruned.
+      await ctrl.loadMore();
+      final remainingFiles = session
+          .filesOf('dav-1')
+          .map((f) => f.item.locator)
+          .toSet();
+      expect(remainingFiles, contains('dir-b/stairway.flac'));
+      expect(remainingFiles, isNot(contains('dir-gone/demo.flac')));
+      expect(
+        session.foldersOf('dav-1').map((f) => f.folder.id),
+        isNot(contains('dir-gone')),
+      );
+      expect(session.trailFor('dav-1', 'dir-gone'), isNull);
+      expect(session.trailFor('dav-1', 'dir-b')?.map((e) => e.id).toList(), [
+        'dir-b',
+      ]);
+    });
+
+    test('openFromSearch restores the recorded walked trail for a discovered folder', () async {
+      final fake = FakeCloudBrowse(
+        supportsServerSearch: false,
+        onLevel: (folderId, pageToken, cancel) async => switch (folderId) {
+          null => const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'id-music', name: 'Music')],
+              files: [],
+            ),
+          ),
+          'id-music' => const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'id-albums', name: 'Albums')],
+              files: [],
+            ),
+          ),
+          'id-albums' => Ok(
+            FolderBrowsePage(
+              folders: const [],
+              files: [
+                _song('dav-1', 'Blinding Lights.flac', 'Blinding Lights'),
+              ],
+            ),
+          ),
+          _ => const Ok(FolderBrowsePage(folders: [], files: [])),
+        },
+      );
+      final container = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {'dav-1': fake},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final sub = container.listen(
+        folderBrowseControllerProvider(SourceKind.webdav),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+
+      final ctrl = container.read(
+        folderBrowseControllerProvider(SourceKind.webdav).notifier,
+      );
+      await ctrl.open(const CloudFolder(id: 'id-music', name: 'Music'));
+      await ctrl.back();
+
+      expect(ctrl.trailFor('id-albums')?.map((e) => e.name).toList(), [
+        'Music',
+        'Albums',
+      ]);
+
+      await ctrl.openFromSearch(
+        const CloudFolder(id: 'id-albums', name: 'Albums'),
+      );
+      final state = container.read(
+        folderBrowseControllerProvider(SourceKind.webdav),
+      );
+      expect(state.trail.map((e) => e.id).toList(), ['id-music', 'id-albums']);
+      expect(state.files.map((f) => f.title).toList(), ['Blinding Lights']);
     });
 
     test('gated live-key lookup on a warmed folder during container teardown performs zero late touches and throws no error', () async {
@@ -3637,13 +3807,28 @@ void main() {
           isA<CloudSearchLibraryResults>(),
         );
         await searchCtrl.loadMore();
+        final sMore = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        );
         expect(
-          container.read(cloudLibrarySearchProvider(SourceKind.subsonic)),
-          isA<CloudSearchFailure>().having(
-            (f) => f.error.kind,
-            'kind',
-            SourceErrorKind.protocol,
-          ),
+          sMore,
+          isA<CloudSearchLibraryResults>()
+              .having((r) => r.loadingMoreSongs, 'loadingMoreSongs', isFalse)
+              .having(
+                (r) => r.result.songs.items.map((s) => s.locator),
+                'songs',
+                ['s1'],
+              )
+              .having(
+                (r) => r.result.songs.nextPageToken,
+                'nextPageToken',
+                'p2',
+              )
+              .having(
+                (r) => r.loadMoreError?.kind,
+                'loadMoreError',
+                SourceErrorKind.protocol,
+              ),
         );
 
         // Folder loadMore throws -> clears loadingMore, preserves page 1.
@@ -3994,5 +4179,260 @@ void main() {
       expect(oldLib.trackedGenerationCount, 0);
       expect(oldFolder.trackedGenerationCount, 0);
     });
+
+    testWidgets(
+      'search loadMore keeps page 1 results and token on failure and offline, then retries',
+      (tester) async {
+        var libraryPage2Outcome = 'error';
+        var folderPage2Outcome = 'error';
+        final fakeSub = FakeCloudBrowse(
+          onLibrarySearch: (query, pageToken, _) async {
+            if (pageToken == null) {
+              return const Ok(
+                CloudLibrarySearchResult(
+                  songs: BrowsePage(
+                    items: [
+                      CloudSongItem(
+                        accountUid: 'sub-1',
+                        locator: 'song-1',
+                        relPath: '',
+                        serverTags: CloudSongTags(title: 'Shape of You'),
+                      ),
+                    ],
+                    nextPageToken: 'page-2',
+                  ),
+                  albums: BrowsePage(
+                    items: [
+                      CloudAlbumCard(
+                        accountUid: 'sub-1',
+                        id: 'alb-1',
+                        title: 'Divide',
+                        artist: 'Ed Sheeran',
+                      ),
+                    ],
+                  ),
+                  artists: BrowsePage(items: []),
+                ),
+              );
+            }
+            if (libraryPage2Outcome == 'error') {
+              return const Err(SourceError(SourceErrorKind.unreachable));
+            }
+            if (libraryPage2Outcome == 'offline') {
+              return const Err(SourceError(SourceErrorKind.offline));
+            }
+            return const Ok(
+              CloudLibrarySearchResult(
+                songs: BrowsePage(
+                  items: [
+                    CloudSongItem(
+                      accountUid: 'sub-1',
+                      locator: 'song-2',
+                      relPath: '',
+                      serverTags: CloudSongTags(title: 'Perfect'),
+                    ),
+                  ],
+                ),
+                albums: BrowsePage(items: []),
+                artists: BrowsePage(items: []),
+              ),
+            );
+          },
+        );
+        final fakeFolder = FakeCloudBrowse(
+          supportsServerSearch: true,
+          onFolderSearch: (query, pageToken, _) async {
+            if (pageToken == null) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'dir-1', name: 'Pop')],
+                  files: [],
+                  nextPageToken: 'fp-2',
+                ),
+              );
+            }
+            if (folderPage2Outcome == 'error') {
+              return const Err(SourceError(SourceErrorKind.timeout));
+            }
+            if (folderPage2Outcome == 'offline') {
+              return const Err(SourceError(SourceErrorKind.offline));
+            }
+            return const Ok(
+              FolderBrowsePage(
+                folders: [CloudFolder(id: 'dir-2', name: 'Rock')],
+                files: [],
+              ),
+            );
+          },
+        );
+        final container = createContainer(
+          accounts: [
+            _account('sub-1', SourceKind.subsonic),
+            _account('dav-1', SourceKind.webdav),
+          ],
+          adapters: {'sub-1': fakeSub, 'dav-1': fakeFolder},
+        );
+        container.listen(cloudAccountsProvider, (_, _) {});
+        container.listen(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+          (_, _) {},
+        );
+        container.listen(
+          cloudFolderSearchProvider(SourceKind.webdav),
+          (_, _) {},
+        );
+        await tester.pump(Duration.zero);
+
+        final libCtrl = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic).notifier,
+        );
+        libCtrl.setQuery('ed sheeran');
+        await tester.pump(CloudSearchController.debounceDuration);
+        await tester.pump(Duration.zero);
+
+        // Library page 2 error preserves page 1 + token.
+        await libCtrl.loadMore();
+        final libErr = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        ) as CloudSearchLibraryResults;
+        expect(libErr.result.songs.items.map((s) => s.locator), ['song-1']);
+        expect(libErr.result.albums.items.map((a) => a.id), ['alb-1']);
+        expect(libErr.result.songs.nextPageToken, 'page-2');
+        expect(libErr.loadMoreError?.kind, SourceErrorKind.unreachable);
+        expect(libErr.loadMoreOffline, isFalse);
+
+        // Library page 2 offline preserves page 1 + token.
+        libraryPage2Outcome = 'offline';
+        await libCtrl.loadMore();
+        final libOff = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        ) as CloudSearchLibraryResults;
+        expect(libOff.result.songs.items.map((s) => s.locator), ['song-1']);
+        expect(libOff.result.songs.nextPageToken, 'page-2');
+        expect(libOff.loadMoreOffline, isTrue);
+        expect(libOff.loadMoreError, isNull);
+
+        // Retry succeeds and appends page 2.
+        libraryPage2Outcome = 'ok';
+        await libCtrl.loadMore();
+        final libOk = container.read(
+          cloudLibrarySearchProvider(SourceKind.subsonic),
+        ) as CloudSearchLibraryResults;
+        expect(libOk.result.songs.items.map((s) => s.locator), [
+          'song-1',
+          'song-2',
+        ]);
+        expect(libOk.loadMoreOffline, isFalse);
+        expect(libOk.loadMoreError, isNull);
+        expect(libOk.hasMoreSongs, isFalse);
+
+        // Folder search page 2 failure & offline preserve page 1 + token.
+        final folderCtrl = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav).notifier,
+        );
+        folderCtrl.setQuery('pop');
+        await tester.pump(CloudSearchController.debounceDuration);
+        await tester.pump(Duration.zero);
+
+        await folderCtrl.loadMore();
+        final folderErr = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(folderErr.folders.map((f) => f.folder.id), ['dir-1']);
+        expect(folderErr.nextPageToken, 'fp-2');
+        expect(folderErr.loadMoreError?.kind, SourceErrorKind.timeout);
+        expect(folderErr.loadMoreOffline, isFalse);
+
+        folderPage2Outcome = 'offline';
+        await folderCtrl.loadMore();
+        final folderOff = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(folderOff.folders.map((f) => f.folder.id), ['dir-1']);
+        expect(folderOff.nextPageToken, 'fp-2');
+        expect(folderOff.loadMoreOffline, isTrue);
+        expect(folderOff.loadMoreError, isNull);
+
+        folderPage2Outcome = 'ok';
+        await folderCtrl.loadMore();
+        final folderOk = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(folderOk.folders.map((f) => f.folder.id), ['dir-1', 'dir-2']);
+        expect(folderOk.loadMoreOffline, isFalse);
+        expect(folderOk.loadMoreError, isNull);
+        expect(folderOk.hasMore, isFalse);
+      },
+    );
+
+    testWidgets(
+      'local folder search re-filters when session listings land between filterLocal and response',
+      (tester) async {
+        late ProviderContainer container;
+        final fake = _PostFilterListingBrowse(
+          onSupportsCheck: () {
+            scheduleMicrotask(() {
+              container
+                  .read(folderSessionEntriesProvider)
+                  .replaceLevel(
+                    'dav-1',
+                    null,
+                    FolderBrowseLevel(
+                      folders: [
+                        BrowsedFolder(
+                          folder: const CloudFolder(
+                            id: 'dir-music',
+                            name: 'Music',
+                          ),
+                          cover: NoCover(),
+                        ),
+                      ],
+                      files: const [],
+                    ),
+                  );
+            });
+          },
+        );
+        container = createContainer(
+          accounts: [_account('dav-1', SourceKind.webdav)],
+          adapters: {'dav-1': fake},
+        );
+        container.listen(cloudAccountsProvider, (_, _) {});
+        container.listen(
+          cloudFolderSearchProvider(SourceKind.webdav),
+          (_, _) {},
+        );
+        await tester.pump(Duration.zero);
+
+        final ctrl = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav).notifier,
+        );
+        ctrl.setQuery('music');
+        await tester.pump(CloudSearchController.debounceDuration);
+        await tester.pump(Duration.zero);
+
+        final result = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(result.isLocalFilter, isTrue);
+        expect(result.folders.map((f) => f.folder.name).toList(), ['Music']);
+      },
+    );
   });
+}
+
+class _PostFilterListingBrowse extends Fake implements FolderCloudBrowse {
+  _PostFilterListingBrowse({required this.onSupportsCheck});
+
+  final void Function() onSupportsCheck;
+  bool _fired = false;
+
+  @override
+  bool get supportsServerSearch {
+    if (!_fired) {
+      _fired = true;
+      onSupportsCheck();
+    }
+    return false;
+  }
 }

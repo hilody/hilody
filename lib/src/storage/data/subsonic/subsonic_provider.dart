@@ -56,6 +56,7 @@ final class SubsonicProvider implements StorageProvider {
     String locator, {
     required CancelToken cancel,
   }) => _result(() async {
+    await client.ensureExtensions(cancel);
     if (client.songLyrics) {
       try {
         final data = await client.api(

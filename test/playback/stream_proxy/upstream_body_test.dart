@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -33,18 +34,32 @@ class _Cache extends NoStreamCache {
   }
 }
 
+class _Clock implements OpenClock {
+  DateTime _now = DateTime(2026);
+  @override
+  DateTime now() => _now;
+  void advance(Duration by) => _now = _now.add(by);
+  @override
+  Timer timer(Duration delay, void Function() callback) =>
+      Timer(Duration.zero, callback);
+}
+
 class _Hub implements StreamHub, UpstreamOpener {
-  _Hub({int readBytes = 2})
-    : limits = ProxyLimits(
+  _Hub({int readBytes = 2, OpenClock? clock, Duration? demandBudget})
+    : clock = clock ?? const SystemOpenClock(),
+      limits = ProxyLimits(
         chunkBytes: 4,
         readBytes: readBytes,
         markerScan: 2,
         minChunkProgress: 1,
+        demandBudget: demandBudget ?? const Duration(seconds: 40),
+        reconnectDelay: Duration.zero,
+        reconnectDelayCap: Duration.zero,
       );
   @override
   final ProxyLimits limits;
   @override
-  final clock = const SystemOpenClock();
+  final OpenClock clock;
   @override
   final memory = FailureMemory();
   @override
@@ -59,6 +74,7 @@ class _Hub implements StreamHub, UpstreamOpener {
 
   final cache = _Cache();
   bool honoursRange = true;
+  UpstreamBody Function(int start)? makeBody;
   final opens = <int>[];
   final cuts = <RemoteFailure>[];
   late final p = Playthrough(
@@ -83,15 +99,10 @@ class _Hub implements StreamHub, UpstreamOpener {
     bool Function()? takeRequest,
   }) async {
     opens.add(start);
-    return Ok(
-      ChunkOpen(
-        _Bytes(honoursRange ? start : 0, p.total, honoursRange),
-        start,
-        end!,
-        p.total,
-        target,
-      ),
-    );
+    final body =
+        makeBody?.call(start) ??
+        _Bytes(honoursRange ? start : 0, p.total, honoursRange);
+    return Ok(ChunkOpen(body, start, end!, p.total, target));
   }
 
   Future<List<int>> play(int from, int end) => BodyPump(
@@ -100,6 +111,30 @@ class _Hub implements StreamHub, UpstreamOpener {
     from: from,
     end: end,
   ).stream.expand((bytes) => bytes).toList();
+}
+
+class _ScriptedBody implements UpstreamBody {
+  _ScriptedBody(this.totalLength, this.reads);
+  @override
+  final int totalLength;
+  final List<Future<BodyResult<UpstreamRead>> Function()> reads;
+  var _index = 0;
+  @override
+  int get status => 200;
+  @override
+  bool get rangeHonoured => false;
+  @override
+  Future<BodyResult<UpstreamRead>> read({
+    required int maxBytes,
+    required Duration wait,
+  }) {
+    final step = _index < reads.length ? reads[_index++] : null;
+    if (step != null) return step();
+    return Future.value(Ok((bytes: Uint8List(0), isIdle: false, done: true)));
+  }
+
+  @override
+  Future<void> close() async {}
 }
 
 class _Bytes implements UpstreamBody {
@@ -187,4 +222,55 @@ void main() {
       expect(await hub.play(1, 3), [1, 2, 3]);
     },
   );
+
+  test('a sequential seek that goes idle while discarding cuts as seek-unsupported without retry', () async {
+    final hub = _Hub()
+      ..honoursRange = false
+      ..makeBody = (_) => _ScriptedBody(12, [
+        () async =>
+            Ok((bytes: Uint8List.fromList([0, 1]), isIdle: false, done: false)),
+        () async => Ok((bytes: Uint8List(0), isIdle: true, done: false)),
+      ]);
+    await expectLater(hub.play(6, 9), throwsA(isA<BodyCut>()));
+    expect(hub.opens, [6]);
+    expect(hub.cuts, hasLength(1));
+    expect(hub.cuts.single.code, 'seek-unsupported');
+    expect(hub.p.dead, isNull);
+  });
+
+  test('a sequential seek that passes the silence deadline while discarding cuts as seek-unsupported without retry', () async {
+    final clock = _Clock();
+    final hub = _Hub(clock: clock, demandBudget: const Duration(seconds: 5))
+      ..honoursRange = false
+      ..makeBody = (_) => _ScriptedBody(12, [
+        () async {
+          clock.advance(const Duration(seconds: 6));
+          return Ok((
+            bytes: Uint8List.fromList([0, 1]),
+            isIdle: false,
+            done: false,
+          ));
+        },
+      ]);
+    await expectLater(hub.play(6, 9), throwsA(isA<BodyCut>()));
+    expect(hub.opens, [6]);
+    expect(hub.cuts, hasLength(1));
+    expect(hub.cuts.single.code, 'seek-unsupported');
+    expect(hub.p.dead, isNull);
+  });
+
+  test('a sequential seek that hits EOF while discarding cuts as seek-unsupported without retry', () async {
+    final hub = _Hub()
+      ..honoursRange = false
+      ..makeBody = (_) => _ScriptedBody(12, [
+        () async =>
+            Ok((bytes: Uint8List.fromList([0, 1]), isIdle: false, done: false)),
+        () async => Ok((bytes: Uint8List(0), isIdle: false, done: true)),
+      ]);
+    await expectLater(hub.play(6, 9), throwsA(isA<BodyCut>()));
+    expect(hub.opens, [6]);
+    expect(hub.cuts, hasLength(1));
+    expect(hub.cuts.single.code, 'seek-unsupported');
+    expect(hub.p.dead, isNull);
+  });
 }

@@ -240,7 +240,7 @@
     }
   },
   "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
-  "onlineSourcesCloudSubsonicDesc": "Máy chủ nhạc của bạn",
+  "onlineSourcesCloudSubsonicDesc": "Navidrome, Gonic, Airsonic…",
   "onlineSourcesCloudWebdav": "WebDAV",
   "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
   "onlineSourcesCloudDrive": "Google Drive",

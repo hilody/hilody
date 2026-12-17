@@ -87,11 +87,16 @@ class SourceHttpClient {
 
   /// Sends [request] and reads the whole answer (at most [maxBytes], default
   /// 32 MiB), for JSON and XML. Never throws.
+  ///
+  /// When [deadlineIncludesQueue] is true, [deadline] starts before waiting
+  /// for a host slot or backoff even for [SourcePriority.scan] requests;
+  /// ordinary background scans keep waiting for a slot first.
   Future<Result<SourceResponse, SourceNetError>> send(
     SourceRequest request, {
     CancelToken? cancel,
     Duration? deadline,
     int? maxBytes,
+    bool deadlineIncludesQueue = false,
   }) =>
       _run(
         request,
@@ -99,6 +104,7 @@ class SourceHttpClient {
         deadline,
         stream: false,
         maxBytes: maxBytes ?? maxApiBytes,
+        deadlineIncludesQueue: deadlineIncludesQueue,
       ).then(
         (result) => switch (result) {
           Ok(:final value) => Ok(value as SourceResponse),
@@ -159,6 +165,7 @@ class SourceHttpClient {
     required bool stream,
     required int maxBytes,
     bool identity = false,
+    bool deadlineIncludesQueue = false,
   }) {
     final result = Completer<Result<Object, SourceNetError>>();
     final call = SourceCall();
@@ -166,20 +173,29 @@ class SourceHttpClient {
     // slot leaves the queue and takes no slot.
     final slotWait = CancelToken();
 
-    void fail(SourceNetErrorKind kind) {
-      call.stop(kind);
-      slotWait.cancel();
-      if (!result.isCompleted) result.complete(Err(SourceNetError(kind)));
-    }
-
-    final unlisten = cancel?.listen(() => fail(SourceNetErrorKind.cancelled));
     HostPermit? permit;
     var handedOver = false;
     // The request reached the host (a slot was held and it was opened).
     var sent = false;
+    var timeoutReported = false;
+    void reportTimeoutOnce() {
+      if (timeoutReported || !sent) return;
+      if (_isOffline?.call() ?? false) return;
+      timeoutReported = true;
+      permit?.reportTimeout();
+    }
+
+    void fail(SourceNetErrorKind kind) {
+      call.stop(kind);
+      slotWait.cancel();
+      if (call.reason == SourceNetErrorKind.timeout) reportTimeoutOnce();
+      if (!result.isCompleted) result.complete(Err(SourceNetError(kind)));
+    }
+
+    final unlisten = cancel?.listen(() => fail(SourceNetErrorKind.cancelled));
     Timer? timer;
-    // The timeout is reported to the limiter once, where the stopped work
-    // surfaces below.
+    // The timeout is reported to the limiter once: immediately when a sent
+    // request hits its deadline, or below when a connect timeout surfaces.
     void startDeadline() {
       timer = Timer(
         deadline ?? defaultDeadline,
@@ -187,9 +203,11 @@ class SourceHttpClient {
       );
     }
 
-    // Scans wait for a slot (or out a backoff) as long as it takes: their
-    // deadline starts once the slot is theirs. Other requests count the wait.
-    final deadlineAfterSlot = request.priority == SourcePriority.scan;
+    // Ordinary scans wait for a slot (or out a backoff) as long as it takes:
+    // their deadline starts once the slot is theirs. Other requests, and scans
+    // that opt into [deadlineIncludesQueue], count the wait.
+    final deadlineAfterSlot =
+        !deadlineIncludesQueue && request.priority == SourcePriority.scan;
     if (!deadlineAfterSlot) startDeadline();
 
     Future<void> work() async {
@@ -264,8 +282,8 @@ class SourceHttpClient {
             if (_isOffline?.call() ?? false) {
               // The device is the problem, not the host.
               error = const SourceNetError(SourceNetErrorKind.offline);
-            } else if (sent) {
-              permit?.reportTimeout();
+            } else {
+              reportTimeoutOnce();
             }
           }
           if (unexpected) {

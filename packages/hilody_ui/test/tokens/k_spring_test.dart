@@ -150,4 +150,49 @@ void main() {
       expect(c.isAnimating, isFalse);
     }
   });
+
+  testWidgets(
+    'KMotion.goToPage jumps under reduced motion and animates otherwise',
+    (tester) async {
+      Future<void> run({required bool disableAnimations}) async {
+        final controller = PageController();
+        addTearDown(controller.dispose);
+        late BuildContext ctx;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (outer) => MediaQuery(
+                data: MediaQuery.of(outer)
+                    .copyWith(disableAnimations: disableAnimations),
+                child: Builder(
+                  builder: (context) {
+                    ctx = context;
+                    return PageView(
+                      key: ValueKey(disableAnimations),
+                      controller: controller,
+                      children: const [Text('P0'), Text('P1')],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        final done = KMotion.goToPage(ctx, controller, 1);
+        await tester.pump(const Duration(milliseconds: 16));
+        if (disableAnimations) {
+          expect(controller.page, 1.0);
+          await done;
+        } else {
+          expect(controller.page, lessThan(1.0));
+          await tester.pumpAndSettle();
+          await done;
+          expect(controller.page, 1.0);
+        }
+      }
+
+      await run(disableAnimations: true);
+      await run(disableAnimations: false);
+    },
+  );
 }

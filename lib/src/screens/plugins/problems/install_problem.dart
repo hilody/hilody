@@ -30,7 +30,6 @@ class InstallProblem {
     this.reasons = const [],
     this.held,
     this.apiVersion,
-    this.feature,
     this.repoLabel,
   });
 
@@ -42,9 +41,6 @@ class InstallProblem {
 
   /// The `apiVersion` of a package that needs a newer app, when known.
   final int? apiVersion;
-
-  /// The `UnsupportedFeature` name of a package that needs a newer app.
-  final String? feature;
 
   /// The repository a mismatching package came from.
   final String? repoLabel;
@@ -61,10 +57,9 @@ InstallProblem problemOfPackage(
     subject: subject,
     apiVersion: int.tryParse(detail),
   ),
-  UnsupportedFeature(:final detail) => InstallProblem(
+  UnsupportedFeature() => InstallProblem(
     kind: InstallProblemKind.newerApp,
     subject: subject,
-    feature: detail,
   ),
   UnsupportedKind() => InstallProblem(
     kind: InstallProblemKind.newerApp,

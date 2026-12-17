@@ -140,8 +140,9 @@ void main() {
     });
 
     test('a side over 2048 px', () {
-      final problem = _refused(zipWith(pngBytes(2049, 16)));
-      expect((problem as InvalidAsset).reason, ImageProblem.size);
+      final problem = _refused(zipWith(pngBytes(2049, 16))) as InvalidAsset;
+      expect(problem.reason, ImageProblem.size);
+      expect((problem.width, problem.height), (2049, 16));
     });
 
     test('an extension that lies', () {

@@ -39,11 +39,15 @@ final class CloudSearchLibraryResults extends CloudSearchState {
     required this.query,
     required this.result,
     this.loadingMoreSongs = false,
+    this.loadMoreOffline = false,
+    this.loadMoreError,
   });
 
   final String query;
   final CloudLibrarySearchResult result;
   final bool loadingMoreSongs;
+  final bool loadMoreOffline;
+  final SourceError? loadMoreError;
 
   bool get hasMoreSongs => result.songs.nextPageToken != null;
   bool get isEmpty =>
@@ -60,6 +64,8 @@ final class CloudSearchFolderResults extends CloudSearchState {
     required this.isLocalFilter,
     this.nextPageToken,
     this.loadingMore = false,
+    this.loadMoreOffline = false,
+    this.loadMoreError,
   });
 
   final String query;
@@ -71,6 +77,8 @@ final class CloudSearchFolderResults extends CloudSearchState {
   final bool isLocalFilter;
   final String? nextPageToken;
   final bool loadingMore;
+  final bool loadMoreOffline;
+  final SourceError? loadMoreError;
 
   bool get hasMore => !isLocalFilter && nextPageToken != null;
   bool get isEmpty => folders.isEmpty && files.isEmpty;
@@ -114,11 +122,38 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
     _disposed = false;
     _accountUid = ref.watch(viewedCloudAccountUidProvider(kind));
     ref.watch(accountBrowseRunnerProvider(kind));
+    void Function()? removeSessionListener;
+    if (surface == CloudSearchSurface.folder) {
+      removeSessionListener = ref
+          .read(folderSessionEntriesProvider)
+          .addListener(_onSessionEntriesChanged);
+    }
     ref.onDispose(() {
       _disposed = true;
+      removeSessionListener?.call();
       _cancelPendingAndInFlight();
     });
     return const CloudSearchIdle();
+  }
+
+  void _onSessionEntriesChanged(String uid) {
+    if (_disposed || uid != _accountUid) return;
+    final current = state;
+    if (current is! CloudSearchFolderResults || !current.isLocalFilter) {
+      return;
+    }
+    final session = ref.read(folderSessionEntriesProvider);
+    final filtered = filterListedFolderEntries(
+      folders: session.foldersOf(uid),
+      files: session.filesOf(uid),
+      query: current.query,
+    );
+    state = CloudSearchFolderResults(
+      query: current.query,
+      folders: filtered.folders,
+      files: filtered.files,
+      isLocalFilter: true,
+    );
   }
 
   /// Updates the search query. Debounces by 300 ms and cancels any previous
@@ -191,13 +226,25 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 ),
               );
             case BrowseOffline():
-              state = CloudSearchOffline(query);
+              state = CloudSearchLibraryResults(
+                query: query,
+                result: result,
+                loadMoreOffline: true,
+              );
             case BrowseFailure(:final error):
-              state = CloudSearchFailure(query, error);
+              state = CloudSearchLibraryResults(
+                query: query,
+                result: result,
+                loadMoreError: error,
+              );
           }
         } catch (error) {
           if (_disposed || gen != _requestGen) return;
-          state = CloudSearchFailure(query, _safeError(error));
+          state = CloudSearchLibraryResults(
+            query: query,
+            result: result,
+            loadMoreError: _safeError(error),
+          );
         } finally {
           _clearToken(token);
         }
@@ -239,13 +286,34 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 nextPageToken: value.nextPageToken,
               );
             case BrowseOffline():
-              state = CloudSearchOffline(query);
+              state = CloudSearchFolderResults(
+                query: query,
+                folders: folders,
+                files: files,
+                isLocalFilter: false,
+                nextPageToken: nextPageToken,
+                loadMoreOffline: true,
+              );
             case BrowseFailure(:final error):
-              state = CloudSearchFailure(query, error);
+              state = CloudSearchFolderResults(
+                query: query,
+                folders: folders,
+                files: files,
+                isLocalFilter: false,
+                nextPageToken: nextPageToken,
+                loadMoreError: error,
+              );
           }
         } catch (error) {
           if (_disposed || gen != _requestGen) return;
-          state = CloudSearchFailure(query, _safeError(error));
+          state = CloudSearchFolderResults(
+            query: query,
+            folders: folders,
+            files: files,
+            isLocalFilter: false,
+            nextPageToken: nextPageToken,
+            loadMoreError: _safeError(error),
+          );
         } finally {
           _clearToken(token);
         }
@@ -278,26 +346,45 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
         case CloudSearchSurface.folder:
           final service = ref.read(folderBrowseServiceProvider(kind));
           final session = ref.read(folderSessionEntriesProvider);
+          var snapVersion = session.versionOf(uid);
           final response = await service.search(
             uid,
             query,
-            filterLocal: () => filterListedFolderEntries(
-              folders: session.foldersOf(uid),
-              files: session.filesOf(uid),
-              query: query,
-            ),
+            filterLocal: () {
+              snapVersion = session.versionOf(uid);
+              return filterListedFolderEntries(
+                folders: session.foldersOf(uid),
+                files: session.filesOf(uid),
+                query: query,
+              );
+            },
             cancel: token,
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
             case BrowseItems(:final value):
-              state = CloudSearchFolderResults(
-                query: query,
-                folders: value.folders,
-                files: value.files,
-                isLocalFilter: value.isLocalFilter,
-                nextPageToken: value.nextPageToken,
-              );
+              if (value.isLocalFilter &&
+                  session.versionOf(uid) != snapVersion) {
+                final latest = filterListedFolderEntries(
+                  folders: session.foldersOf(uid),
+                  files: session.filesOf(uid),
+                  query: query,
+                );
+                state = CloudSearchFolderResults(
+                  query: query,
+                  folders: latest.folders,
+                  files: latest.files,
+                  isLocalFilter: true,
+                );
+              } else {
+                state = CloudSearchFolderResults(
+                  query: query,
+                  folders: value.folders,
+                  files: value.files,
+                  isLocalFilter: value.isLocalFilter,
+                  nextPageToken: value.nextPageToken,
+                );
+              }
             case BrowseOffline():
               state = CloudSearchOffline(query);
             case BrowseFailure(:final error):

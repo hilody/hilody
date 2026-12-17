@@ -213,6 +213,13 @@ final nowPlayingProvider = StreamProvider<NowPlaying>(
   (ref) => ref.watch(playerControllerProvider).nowPlaying,
 );
 
+/// The current entry once the engine has loaded it and play intent is active;
+/// null while idle, paused or still opening.
+final openedPlayingProvider =
+    StreamProvider<({int entryId, TrackId trackId, int loadId})?>(
+      (ref) => ref.watch(playerControllerProvider).openedPlaying,
+    );
+
 /// The speed, ownership and volume published together by the player.
 final transportViewProvider = StreamProvider<TransportView>(
   (ref) => ref.watch(playerControllerProvider).transport,

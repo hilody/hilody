@@ -13878,8 +13878,25 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonAssetSize.
   ///
   /// In en, this message translates to:
-  /// **'{detail}: the image is too large, at most 2048 px on each side'**
-  String pluginsReasonAssetSize(String detail);
+  /// **'{detail}: the image is too large, at most {max} px on each side'**
+  String pluginsReasonAssetSize(String detail, int max);
+
+  /// No description provided for @pluginsReasonAssetSizeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}: the image is {width} × {height} px, at most {max} px on each side'**
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  );
+
+  /// No description provided for @pluginsReasonAssetSizeZero.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}: the image has a side of 0 px'**
+  String pluginsReasonAssetSizeZero(String detail);
 
   /// No description provided for @pluginsReasonAssetFrames.
   ///
@@ -13902,20 +13919,8 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonAssetNote.
   ///
   /// In en, this message translates to:
-  /// **'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.'**
-  String get pluginsReasonAssetNote;
-
-  /// No description provided for @pluginsReasonLottie.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs a newer Hilody to use the Lottie animation'**
-  String get pluginsReasonLottie;
-
-  /// No description provided for @pluginsProblemNewerBodyLottie.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.'**
-  String pluginsProblemNewerBodyLottie(String name);
+  /// **'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and {max} px on each side; the whole package at most 1 MB.'**
+  String pluginsReasonAssetNote(int max);
 
   /// No description provided for @pluginsPkgNoData.
   ///
@@ -14130,8 +14135,8 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSkFactImageSub.
   ///
   /// In en, this message translates to:
-  /// **'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px'**
-  String get pluginsSkFactImageSub;
+  /// **'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ {max} px'**
+  String pluginsSkFactImageSub(int max);
 
   /// No description provided for @pluginsSkFactAnimationSub.
   ///
@@ -17334,7 +17339,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesCloudSubsonicDesc.
   ///
   /// In en, this message translates to:
-  /// **'Your own music server'**
+  /// **'Navidrome, Gonic, Airsonic…'**
   String get onlineSourcesCloudSubsonicDesc;
 
   /// No description provided for @onlineSourcesCloudWebdav.
@@ -18476,6 +18481,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).'**
   String get cloudSetupHint;
+
+  /// No description provided for @cloudAccountCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 account} other{{n} accounts}}'**
+  String cloudAccountCount(int n);
+
+  /// No description provided for @cloudSourceButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {kind}'**
+  String cloudSourceButton(String kind);
+
+  /// No description provided for @cloudEmptySubsonicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.'**
+  String get cloudEmptySubsonicDesc;
+
+  /// No description provided for @cloudEmptyWebdavDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.'**
+  String get cloudEmptyWebdavDesc;
+
+  /// No description provided for @cloudSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search on {account}'**
+  String cloudSearchHint(String account);
+
+  /// No description provided for @cloudSearchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear text'**
+  String get cloudSearchClear;
+
+  /// No description provided for @cloudAccountButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} accounts: viewing {account}. Switch account'**
+  String cloudAccountButtonLabel(String kind, String account);
+
+  /// No description provided for @cloudAccountSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} accounts'**
+  String cloudAccountSheetTitle(String kind);
+
+  /// No description provided for @cloudManageAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage accounts ({n})'**
+  String cloudManageAccounts(int n);
+
+  /// No description provided for @cloudOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection.'**
+  String get cloudOfflineTitle;
+
+  /// No description provided for @cloudOfflineMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud needs a network connection. Music on this device still plays in Library.'**
+  String get cloudOfflineMessage;
+
+  /// No description provided for @cloudAccountNeedsLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} needs you to sign in again.'**
+  String cloudAccountNeedsLoginTitle(String account);
+
+  /// No description provided for @cloudAccountNeedsLoginMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected the saved password (you may have changed it).'**
+  String get cloudAccountNeedsLoginMessage;
+
+  /// No description provided for @cloudAccountUnreachableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t connect to {account}.'**
+  String cloudAccountUnreachableTitle(String account);
+
+  /// No description provided for @cloudAccountUnreachableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Make sure the server is running and on the same network as this device.'**
+  String get cloudAccountUnreachableMessage;
+
+  /// No description provided for @cloudServerBusyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} is busy'**
+  String cloudServerBusyTitle(String account);
+
+  /// No description provided for @cloudServerBusyLibraryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is scanning its library. Newly added songs may not appear yet.'**
+  String get cloudServerBusyLibraryMessage;
+
+  /// No description provided for @cloudServerBusyFolderMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is scanning its library. Hilody will try again in 5 minutes.'**
+  String get cloudServerBusyFolderMessage;
+
+  /// No description provided for @cloudTabNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added'**
+  String get cloudTabNewest;
+
+  /// No description provided for @cloudEmptyAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'No albums on {account} yet.'**
+  String cloudEmptyAlbums(String account);
+
+  /// No description provided for @cloudEmptyArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'No artists on {account} yet.'**
+  String cloudEmptyArtists(String account);
+
+  /// No description provided for @cloudEmptyPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists on {account} yet.'**
+  String cloudEmptyPlaylists(String account);
+
+  /// No description provided for @cloudSearchEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for “{query}”.'**
+  String cloudSearchEmptyTitle(String query);
+
+  /// No description provided for @cloudSearchEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Searched on {account}.'**
+  String cloudSearchEmptyMessage(String account);
+
+  /// No description provided for @cloudFolderFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String cloudFolderFileCount(int count);
+
+  /// No description provided for @cloudFolderCountEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get cloudFolderCountEmpty;
+
+  /// No description provided for @cloudFolderEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is empty.'**
+  String get cloudFolderEmpty;
+
+  /// No description provided for @cloudFolderLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading folder'**
+  String get cloudFolderLoading;
+
+  /// No description provided for @cloudFolderLoadErrorDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} didn’t respond. Check your connection and try again.'**
+  String cloudFolderLoadErrorDetail(String account);
+
+  /// No description provided for @cloudSearchFoldersAndFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders and files'**
+  String get cloudSearchFoldersAndFiles;
+
+  /// No description provided for @cloudFolderMenuAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get cloudFolderMenuAdd;
+
+  /// No description provided for @cloudFolderMenuAddDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this folder and all its subfolders'**
+  String get cloudFolderMenuAddDesc;
+
+  /// No description provided for @cloudFolderMenuRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get cloudFolderMenuRemove;
+
+  /// No description provided for @cloudFolderMenuRemoveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Files on the server won’t be deleted'**
+  String get cloudFolderMenuRemoveDesc;
+
+  /// No description provided for @cloudFolderAddedScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{name}” to library · scanning'**
+  String cloudFolderAddedScanning(String name);
+
+  /// No description provided for @cloudFolderRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{name}” from the library?'**
+  String cloudFolderRemoveTitle(String name);
+
+  /// No description provided for @cloudFolderRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs in this folder leave the library. Liked songs and songs in playlists stay in the library. History keeps song titles.'**
+  String get cloudFolderRemoveBody;
+
+  /// No description provided for @cloudFolderRemoveDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Files on {account} won’t be deleted; you can still browse this folder in Online.'**
+  String cloudFolderRemoveDetail(String account);
+
+  /// No description provided for @cloudFolderRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove folder'**
+  String get cloudFolderRemoveConfirm;
+
+  /// No description provided for @cloudFolderRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{name}” from the library'**
+  String cloudFolderRemoved(String name);
+
+  /// No description provided for @cloudFolderUndoStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t undo because library folders changed'**
+  String get cloudFolderUndoStale;
 }
 
 class _AppLocalizationsDelegate

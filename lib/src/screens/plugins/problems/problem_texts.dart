@@ -3,8 +3,9 @@ import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/install/update_diff.dart';
 import '../../../plugins/domain/package/host_rules.dart';
 import '../../../plugins/domain/package/image_header.dart' show ImageProblem;
+import '../../../plugins/domain/package/package_limits.dart'
+    show maxSeekbarImageSide;
 import '../../../plugins/domain/package/package_problem.dart';
-import '../../../plugins/domain/package/seekbar_features.dart';
 import 'install_problem.dart';
 
 /// The line of the "Lý do" box for [reason].
@@ -54,10 +55,7 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
           : l10n.pluginsReasonInvalidManifest(detail),
     UnknownConfigFormat() => l10n.pluginsReasonUnknownFormat(detail),
     NeedsNewerApp() => l10n.pluginsReasonNeedsNewerApp,
-    UnsupportedFeature() =>
-      detail == lottieFeature
-          ? l10n.pluginsReasonLottie
-          : l10n.pluginsReasonNeedsNewerApp,
+    UnsupportedFeature() => l10n.pluginsReasonNeedsNewerApp,
     UnsupportedKind() => l10n.pluginsReasonUnsupportedKind,
     InvalidHost() => l10n.pluginsReasonBadHost(detail),
     InvalidWildcardHost() => l10n.pluginsReasonBadWildcard(detail),
@@ -78,15 +76,36 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
     MissingAsset() => l10n.pluginsReasonAssetMissing(detail),
     InvalidAsset(:final reason) when detail.endsWith('.json') =>
       l10n.pluginsReasonAssetLottie(detail, lottieReasonToken(reason)),
-    InvalidAsset(:final reason) => switch (reason) {
-      ImageProblem.format => l10n.pluginsReasonAssetFormat(detail),
-      ImageProblem.animated => l10n.pluginsReasonAssetAnimated(detail),
-      ImageProblem.extension => l10n.pluginsReasonAssetExtension(detail),
-      ImageProblem.size => l10n.pluginsReasonAssetSize(detail),
-      'frames' => l10n.pluginsReasonAssetFrames(detail),
-      _ => l10n.pluginsReasonAssetOther(detail),
-    },
+    InvalidAsset(:final reason, :final width, :final height) =>
+      switch (reason) {
+        ImageProblem.format => l10n.pluginsReasonAssetFormat(detail),
+        ImageProblem.animated => l10n.pluginsReasonAssetAnimated(detail),
+        ImageProblem.extension => l10n.pluginsReasonAssetExtension(detail),
+        ImageProblem.size => _assetSizeText(l10n, detail, width, height),
+        'frames' => l10n.pluginsReasonAssetFrames(detail),
+        _ => l10n.pluginsReasonAssetOther(detail),
+      },
   };
+}
+
+String _assetSizeText(
+  AppLocalizations l10n,
+  String detail,
+  int? width,
+  int? height,
+) {
+  if (width == null || height == null) {
+    return l10n.pluginsReasonAssetSize(detail, maxSeekbarImageSide);
+  }
+  if (width < 1 || height < 1) {
+    return l10n.pluginsReasonAssetSizeZero(detail);
+  }
+  return l10n.pluginsReasonAssetSizeOver(
+    detail,
+    width,
+    height,
+    maxSeekbarImageSide,
+  );
 }
 
 /// Whether an image of a seek bar package is among the reasons (the box then

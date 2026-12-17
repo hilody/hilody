@@ -16,13 +16,14 @@ import 'queue_host.dart';
 import 'queue_row_menu.dart';
 
 /// The queue content for one host: head with counts, the list, and the
-/// actions (footer on the mobile sheet, head row on the desktop panel).
+/// actions (centred floating pill over the mobile sheet list, head row on the
+/// desktop panel).
 ///
 /// The row menu and the ♥ come from here, not from `playback/`, because they
 /// reach into the library. Rows join the app-wide selection through
-/// [QueueRowSelection]. On the sheet host the selection panel floats over the
-/// list's end, above the footer, while anything is selected; on the desktop
-/// panel it does not (the shell hides its own panel under Now Playing).
+/// [QueueRowSelection]. On the sheet host the selection panel replaces the
+/// floating action pill while anything is selected; on the desktop panel it
+/// does not (the shell hides its own panel under Now Playing).
 class QueuePanel extends ConsumerWidget {
   const QueuePanel({
     super.key,
@@ -51,9 +52,14 @@ class QueuePanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sheet = host == QueueHost.sheet;
     final selecting = sheet && ref.watch(hasSelectionProvider);
+    final bottomPadding = sheet
+        ? MediaQuery.viewPaddingOf(context).bottom
+        : 0.0;
     final queueSelection = ref.read(queueSelectionProvider.notifier);
     final list = QueueList(
-      bottomInset: selecting ? _sheetPanelInset(context) : 0,
+      bottomInset: selecting
+          ? _sheetPanelInset(context) + bottomPadding
+          : bottomPadding,
       selection: QueueRowSelection(
         isSelected: (id) => isSelectedProvider(id),
         selecting: hasSelectionProvider,
@@ -74,53 +80,69 @@ class QueuePanel extends ConsumerWidget {
       ),
     );
     void save() => saveQueueToPlaylist(context, ref);
-    // Its own Scaffold: toasts raised here show inside the panel, above the
-    // footer, not behind it.
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          if (sheet)
-            headWrapper?.call(
-                  _SheetHead(
-                    onClose: onClose,
-                    onSelectMany: queueSelection.selectCurrent,
-                    onSave: save,
-                  ),
-                ) ??
+    final body = Column(
+      children: [
+        if (sheet)
+          headWrapper?.call(
                 _SheetHead(
                   onClose: onClose,
                   onSelectMany: queueSelection.selectCurrent,
                   onSave: save,
+                ),
+              ) ??
+              _SheetHead(
+                onClose: onClose,
+                onSelectMany: queueSelection.selectCurrent,
+                onSave: save,
+              )
+        else
+          _PanelHead(onSelectMany: queueSelection.selectCurrent, onSave: save),
+        Expanded(
+          child: sheet
+              ? Stack(
+                  children: [
+                    list,
+                    if (selecting)
+                      _FloatingBar(bottomPadding: bottomPadding)
+                    else
+                      _FloatingActions(bottomPadding: bottomPadding),
+                  ],
                 )
-          else
-            _PanelHead(
-              onSelectMany: queueSelection.selectCurrent,
-              onSave: save,
-            ),
-          Expanded(
-            child: selecting
-                ? Stack(children: [list, const _FloatingBar()])
-                : list,
-          ),
-        ],
+              : list,
+        ),
+      ],
+    );
+    if (!sheet) {
+      // Its own Scaffold: toasts raised here show inside the panel.
+      return Scaffold(backgroundColor: Colors.transparent, body: body);
+    }
+    // Its own Scaffold: toasts raised here show inside the panel, lifted above
+    // the floating pill (or selection panel) so they never cover it. Restoring
+    // the parent SnackBarTheme on `body` keeps modals opened from the sheet on
+    // the app theme.
+    final parentSnackBar = SnackBarTheme.of(context);
+    final toastBottom =
+        (selecting ? _sheetPanelInset(context) : _pillInset) + KSpace.x2;
+    return SnackBarTheme(
+      data: parentSnackBar.copyWith(
+        insetPadding: EdgeInsets.fromLTRB(15, 5, 15, toastBottom),
       ),
-      bottomNavigationBar: sheet
-          ? const SafeArea(
-              child: Align(
-                heightFactor: 1,
-                child: QueueActions(menuUp: true, includeSave: false),
-              ),
-            )
-          : null,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SnackBarTheme(data: parentSnackBar, child: body),
+      ),
     );
   }
 }
 
-/// Distance of the panel from the footer (the panel has no margin of its own:
-/// the sheet gives it the sides and this gap).
+/// Distance of the panel from the sheet bottom (the panel has no margin of its
+/// own: the sheet gives it the sides and this gap).
 const double _barPadding = KSpace.x1;
 const double _barGap = KSpace.x2;
+
+/// Pill bottom margin plus its 48 dp height (24 dp icon + 12 dp padding each
+/// side).
+const double _pillInset = KSpace.x4 + KLayout.minTarget;
 
 /// Room the list leaves at its end for the collapsed selection panel and its
 /// gaps. An expanded panel may cover the last rows: they cannot scroll above
@@ -130,9 +152,40 @@ double _sheetPanelInset(BuildContext context) =>
     _barGap +
     _barPadding;
 
+/// Floating action pill centred over the bottom of the mobile queue list.
+class _FloatingActions extends StatelessWidget {
+  const _FloatingActions({required this.bottomPadding});
+
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: KSpace.x4 + bottomPadding,
+      child: const Center(
+        child: KFloatingBlock(
+          borderRadius: KRadius.full,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: KSpace.x1),
+            child: QueueActions(
+              menuUp: true,
+              includeSave: false,
+              buttonPadding: EdgeInsets.all(12),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The selection panel floating at the bottom of the list area.
 class _FloatingBar extends StatelessWidget {
-  const _FloatingBar();
+  const _FloatingBar({required this.bottomPadding});
+
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +193,7 @@ class _FloatingBar extends StatelessWidget {
     return Positioned(
       left: mobile ? KSpace.x2 : 0,
       right: mobile ? KSpace.x2 : 0,
-      bottom: _barGap + (mobile ? _barPadding : 0),
+      bottom: _barGap + (mobile ? _barPadding : 0) + bottomPadding,
       child: const LibrarySelectionBar(aboveNowPlaying: true),
     );
   }

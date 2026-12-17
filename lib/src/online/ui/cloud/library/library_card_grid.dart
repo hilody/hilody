@@ -1,0 +1,348 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/data/cloud/cloud_accounts_query.dart';
+import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
+import '../../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../../library/ui/collections/album_tile.dart'
+    show albumCardMaxWidth, albumCardSpacing;
+import '../../../../library/ui/selection/selection_inset.dart';
+import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
+import '../../../../storage/domain/cloud/source_error.dart';
+import '../../rows/online_card_tile.dart' show OnlineCardTile;
+import '../../states/near_end_listener.dart';
+import '../../states/paged_list_skeleton.dart';
+import '../cloud_kinds.dart';
+import '../cloud_routes.dart';
+import '../page/cloud_page_states.dart';
+import 'cloud_cover.dart';
+import 'cloud_menus.dart';
+
+/// Filled album card for cloud library grids and search shelves.
+class CloudAlbumTile extends StatelessWidget {
+  const CloudAlbumTile({
+    super.key,
+    required this.kind,
+    required this.account,
+    required this.album,
+  });
+
+  final CloudKind kind;
+  final CloudAccountView account;
+  final CloudAlbumCard album;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    void openMenu({required bool viaKeyboard}) => unawaited(
+      openCloudCardMenu(
+        context,
+        kind: kind,
+        accountUid: account.uid,
+        accountName: account.name,
+        id: album.id,
+        title: album.title,
+        subtitle: album.artist,
+        coverRef: album.coverRef,
+        albumArtist: album.artist,
+        isPlaylist: false,
+        viaKeyboard: viaKeyboard,
+      ),
+    );
+    return KContextRegion(
+      onOpen: (at) => openMenu(viaKeyboard: at == null),
+      child: KGridCard(
+        filled: true,
+        title: album.title,
+        subtitle: album.artist ?? '',
+        onTap: () => context.push<void>(
+          cloudAlbumPath(kind.name, account.uid, album.id),
+          extra: album,
+        ),
+        menuLabel: l10n.libraryMenuMore,
+        onMenu: () => openMenu(viaKeyboard: true),
+        coverBuilder: (_, side) => CloudCover(
+          kind: kind,
+          accountUid: account.uid,
+          coverRef: album.coverRef,
+          placeholderSeed: album.id,
+          dimension: side,
+          radius: KGridCard.filledCoverRadius,
+          albumTitle: album.title,
+          albumArtist: album.artist,
+        ),
+      ),
+    );
+  }
+}
+
+/// Round artist card for cloud library grids and search shelves.
+class CloudArtistTile extends StatelessWidget {
+  const CloudArtistTile({
+    super.key,
+    required this.kind,
+    required this.account,
+    required this.artist,
+    this.forceKindSubtitle = false,
+  });
+
+  final CloudKind kind;
+  final CloudAccountView account;
+  final CloudArtistCard artist;
+  final bool forceKindSubtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final albumCount = artist.albumCount;
+    final subtitle = forceKindSubtitle || albumCount == null
+        ? l10n.onlineKindArtist
+        : l10n.libraryAlbumCount(albumCount);
+    return KGridCard(
+      circle: true,
+      title: artist.name,
+      subtitle: subtitle,
+      onTap: () => context.push<void>(
+        cloudArtistPath(kind.name, account.uid, artist.id),
+        extra: artist,
+      ),
+      coverBuilder: (_, side) => CloudCover(
+        kind: kind,
+        accountUid: account.uid,
+        coverRef: artist.coverRef,
+        placeholderSeed: artist.id,
+        dimension: side,
+        circle: true,
+        placeholderIcon: KIcons.artists,
+      ),
+    );
+  }
+}
+
+/// Square playlist card for cloud library grids.
+class CloudPlaylistTile extends StatelessWidget {
+  const CloudPlaylistTile({
+    super.key,
+    required this.kind,
+    required this.account,
+    required this.playlist,
+  });
+
+  final CloudKind kind;
+  final CloudAccountView account;
+  final CloudPlaylistCard playlist;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final count = playlist.songCount;
+    final subtitle = count == null
+        ? l10n.onlineKindPlaylist
+        : l10n.onlineDetailSongCount(count);
+    void openMenu({required bool viaKeyboard}) => unawaited(
+      openCloudCardMenu(
+        context,
+        kind: kind,
+        accountUid: account.uid,
+        accountName: account.name,
+        id: playlist.id,
+        title: playlist.name,
+        subtitle: subtitle,
+        coverRef: playlist.coverRef,
+        isPlaylist: true,
+        viaKeyboard: viaKeyboard,
+      ),
+    );
+    return KContextRegion(
+      onOpen: (at) => openMenu(viaKeyboard: at == null),
+      child: KGridCard(
+        title: playlist.name,
+        subtitle: subtitle,
+        onTap: () => context.push<void>(
+          cloudPlaylistPath(kind.name, account.uid, playlist.id),
+          extra: playlist,
+        ),
+        menuLabel: l10n.libraryMenuMore,
+        onMenu: () => openMenu(viaKeyboard: true),
+        coverBuilder: (_, side) => CloudCover(
+          kind: kind,
+          accountUid: account.uid,
+          coverRef: playlist.coverRef,
+          placeholderSeed: playlist.id,
+          dimension: side,
+          radius: OnlineCardTile.playlistCoverRadius,
+          placeholderIcon: KIcons.playlists,
+        ),
+      ),
+    );
+  }
+}
+
+/// Footer under a paginated cloud list or search results section.
+///
+/// Shows a compact error notice with retry when loading the next page failed
+/// (preserving already-loaded items), or "Đang tải thêm…" while more pages
+/// remain.
+class CloudPagingFooter extends StatelessWidget {
+  const CloudPagingFooter({
+    super.key,
+    required this.loadingMore,
+    required this.hasMore,
+    required this.offline,
+    required this.error,
+    required this.onRetry,
+  });
+
+  final bool loadingMore;
+  final bool hasMore;
+  final bool offline;
+  final SourceError? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (offline || error != null) {
+      return Padding(
+        padding: const EdgeInsets.all(KSpace.x4),
+        child: KInlineNotice(
+          tone: KInlineNoticeTone.error,
+          icon: offline ? KIcons.offlineNetwork : KIcons.warning,
+          message: offline ? l10n.cloudOfflineTitle : l10n.onlineNextPageFailed,
+          actionLabel: l10n.onlineRetry,
+          onAction: onRetry,
+        ),
+      );
+    }
+    if (!hasMore && !loadingMore) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.all(KSpace.x4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: KSpace.x2,
+          children: [
+            Icon(
+              KIcons.rescan,
+              size: KIconSize.sm,
+              color: scheme.onSurfaceVariant,
+            ),
+            Flexible(
+              child: Text(
+                l10n.onlineLoadingMore,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Paginated card grid for one tab of a cloud library page.
+class CloudPagedCardGrid<T> extends StatelessWidget {
+  const CloudPagedCardGrid({
+    super.key,
+    required this.kind,
+    required this.account,
+    required this.state,
+    required this.filledCards,
+    required this.emptyIcon,
+    required this.emptyMessage,
+    required this.itemBuilder,
+    required this.onRefresh,
+    required this.onLoadMore,
+  });
+
+  final CloudKind kind;
+  final CloudAccountView account;
+  final CloudPagedListState<T> state;
+  final bool filledCards;
+  final IconData emptyIcon;
+  final String emptyMessage;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+  final Future<void> Function() onRefresh;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.loading && state.items.isEmpty) {
+      return const PagedListSkeleton(grid: true);
+    }
+    if (state.items.isEmpty) {
+      if (state.offline) {
+        return CloudOfflineView(onRetry: () => unawaited(onRefresh()));
+      }
+      if (state.error?.kind == SourceErrorKind.authFailed) {
+        return CloudNeedsLoginView(
+          accountName: account.name,
+          onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
+        );
+      }
+      if (state.error?.kind == SourceErrorKind.rateLimited) {
+        return Align(
+          alignment: Alignment.topCenter,
+          child: CloudServerBusyNotice(
+            kind: kind,
+            accountName: account.name,
+            onRetry: () => unawaited(onRefresh()),
+          ),
+        );
+      }
+      if (state.error != null) {
+        return CloudUnreachableView(
+          accountName: account.name,
+          onRetry: () => unawaited(onRefresh()),
+        );
+      }
+      return KEmpty(aboveDock: true, icon: emptyIcon, message: emptyMessage);
+    }
+
+    final scaler = MediaQuery.textScalerOf(context);
+    final footerExtent = KGridCard.footerExtent(scaler, filled: filledCards);
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: NearEndListener(
+        onNearEnd: () {
+          if (!state.offline && state.error == null) onLoadMore();
+        },
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.only(top: KSpace.x2),
+              sliver: KCollectionGrid(
+                itemCount: state.items.length,
+                maxTileWidth: albumCardMaxWidth,
+                spacing: albumCardSpacing,
+                footerExtent: footerExtent,
+                padding: EdgeInsets.symmetric(
+                  horizontal: libraryGutter(context),
+                ),
+                itemBuilder: (ctx, i) => itemBuilder(ctx, state.items[i]),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CloudPagingFooter(
+                loadingMore: state.loadingMore,
+                hasMore: state.hasMore,
+                offline: state.offline,
+                error: state.error,
+                onRetry: onLoadMore,
+              ),
+            ),
+            const SelectionInsetSliver(),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/data/cloud/cloud_accounts_query.dart';
+import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/online/state/source/online_source_prefs_provider.dart';
 import 'package:hilody/src/online/ui/sheet/online_sources_sheet.dart';
 import 'package:hilody/src/online/ui/states/online_clock.dart';
@@ -160,6 +162,7 @@ Future<SheetEnv> pumpSheet(
   Brightness brightness = Brightness.light,
   bool disableAnimations = false,
   bool loading = false,
+  List<CloudAccountView> cloudAccounts = const [],
   List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -195,6 +198,7 @@ Future<SheetEnv> pumpSheet(
         return AsyncData(configStatus(missing: [?field]));
       }),
       onlineClockProvider.overrideWithValue(() => sheetNow),
+      cloudAccountsProvider.overrideWith((ref) => Stream.value(cloudAccounts)),
       ...overrides,
     ],
   );

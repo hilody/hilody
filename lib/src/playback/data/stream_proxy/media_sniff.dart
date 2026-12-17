@@ -15,7 +15,24 @@ final class SniffNeedMore extends SniffResult {
   final int atLeast;
 }
 
-/// A playable container; [format] is `mp3`, `mov` or `matroska`.
+/// Formats allowed on the plugin stream route.
+const pluginSniffFormats = {'mp3', 'mov', 'matroska'};
+
+/// Extended formats allowed on the cloud stream route.
+const cloudSniffFormats = {
+  'mp3',
+  'mov',
+  'flac',
+  'ogg',
+  'wav',
+  'aiff',
+  'ape',
+  'wv',
+  'dsf',
+  'aac',
+};
+
+/// A playable container recognized within the route's allowlist.
 final class SniffFormat extends SniffResult {
   const SniffFormat(this.format);
 
@@ -35,6 +52,14 @@ String contentTypeOf(String format) => switch (format) {
   'mp3' => 'audio/mpeg',
   'mov' => 'audio/mp4',
   'matroska' => 'audio/webm',
+  'flac' => 'audio/flac',
+  'ogg' => 'audio/ogg',
+  'wav' => 'audio/wav',
+  'aiff' => 'audio/aiff',
+  'ape' => 'audio/x-ape',
+  'wv' => 'audio/x-wavpack',
+  'dsf' => 'audio/x-dsf',
+  'aac' => 'audio/aac',
   _ => 'application/octet-stream',
 };
 
@@ -44,16 +69,21 @@ String contentTypeOf(String format) => switch (format) {
 /// an ID3 tag (and the zero padding after it) needs it. A head that already
 /// holds the whole body (`head.length >= total`) is final. The playlist
 /// marker scan covers every byte of [head], tag bytes included, so a
-/// playlist cannot hide behind a valid first frame.
+/// playlist cannot hide behind a valid first frame. Only formats present in
+/// [allowed] are accepted; everything else is refused.
 SniffResult sniffMedia(
   Uint8List head, {
   required int total,
   ProxyLimits limits = const ProxyLimits(),
+  Set<String> allowed = pluginSniffFormats,
 }) {
   final complete = head.length >= total;
   var want = total < limits.markerScan ? total : limits.markerScan;
   if (head.length < want) return SniffNeedMore(want);
   if (hasPlaylistMarker(head)) return _refused;
+
+  SniffResult accept(String format) =>
+      allowed.contains(format) ? SniffFormat(format) : _refused;
 
   var offset = 0;
   if (_startsWith(head, 0x49, 0x44, 0x33)) {
@@ -73,27 +103,63 @@ SniffResult sniffMedia(
     }
     want = offset + 4;
     if (head.length < want) return complete ? _refused : SniffNeedMore(want);
-    return _validFrame(head, offset) ? const SniffFormat('mp3') : _refused;
+    if (_validFrame(head, offset)) return accept('mp3');
+    if (_startsAt(head, offset, 0x66, 0x4C, 0x61, 0x43)) return accept('flac');
+    if (_validAdts(head, offset)) return accept('aac');
+    return _refused;
   }
 
-  if (_validFrame(head, 0)) return const SniffFormat('mp3');
-  if (head.length >= 12 && _isFtyp(head, total)) {
-    return const SniffFormat('mov');
-  }
-  if (_startsWith(head, 0x1A, 0x45, 0xDF, 0xA3)) {
-    return const SniffFormat('matroska');
-  }
-  return _refused;
+  final detected = _detectMagic(head, total);
+  return detected == null ? _refused : accept(detected);
+}
+
+String? _detectMagic(Uint8List head, int total) {
+  if (_validFrame(head, 0)) return 'mp3';
+  if (head.length >= 12 && _isFtyp(head, total)) return 'mov';
+  if (_startsWith(head, 0x1A, 0x45, 0xDF, 0xA3)) return 'matroska';
+  if (_startsWith(head, 0x66, 0x4C, 0x61, 0x43)) return 'flac';
+  if (_startsWith(head, 0x4F, 0x67, 0x67, 0x53)) return 'ogg';
+  if (_isWav(head)) return 'wav';
+  if (_isAiff(head)) return 'aiff';
+  if (_startsWith(head, 0x4D, 0x41, 0x43, 0x20)) return 'ape';
+  if (_startsWith(head, 0x77, 0x76, 0x70, 0x6B)) return 'wv';
+  if (_startsWith(head, 0x44, 0x53, 0x44, 0x20)) return 'dsf';
+  if (_validAdts(head, 0)) return 'aac';
+  return null;
 }
 
 const _maxPadding = 64 * 1024;
 
 bool _startsWith(Uint8List b, int a0, int a1, int a2, [int? a3]) =>
-    b.length >= (a3 == null ? 3 : 4) &&
-    b[0] == a0 &&
-    b[1] == a1 &&
-    b[2] == a2 &&
-    (a3 == null || b[3] == a3);
+    _startsAt(b, 0, a0, a1, a2, a3);
+
+bool _startsAt(Uint8List b, int at, int a0, int a1, int a2, [int? a3]) =>
+    b.length >= at + (a3 == null ? 3 : 4) &&
+    b[at] == a0 &&
+    b[at + 1] == a1 &&
+    b[at + 2] == a2 &&
+    (a3 == null || b[at + 3] == a3);
+
+bool _isWav(Uint8List b) =>
+    b.length >= 12 &&
+    _startsAt(b, 0, 0x52, 0x49, 0x46, 0x46) &&
+    _startsAt(b, 8, 0x57, 0x41, 0x56, 0x45);
+
+bool _isAiff(Uint8List b) =>
+    b.length >= 12 &&
+    _startsAt(b, 0, 0x46, 0x4F, 0x52, 0x4D) &&
+    b[8] == 0x41 &&
+    b[9] == 0x49 &&
+    b[10] == 0x46 &&
+    (b[11] == 0x46 || b[11] == 0x43);
+
+/// An ADTS AAC frame header at [at]: syncword 0xFFF, MPEG-2/4, layer 00,
+/// and a defined sampling-frequency index (0..12).
+bool _validAdts(Uint8List b, int at) {
+  if (b.length < at + 4) return false;
+  if (b[at] != 0xFF || (b[at + 1] & 0xF6) != 0xF0) return false;
+  return ((b[at + 2] >> 2) & 0x0F) <= 12;
+}
 
 int? _syncsafe(Uint8List b, int at) {
   var out = 0;

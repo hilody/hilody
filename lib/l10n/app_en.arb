@@ -6977,8 +6977,36 @@
       }
     }
   },
-  "pluginsReasonAssetSize": "{detail}: the image is too large, at most 2048 px on each side",
+  "pluginsReasonAssetSize": "{detail}: the image is too large, at most {max} px on each side",
   "@pluginsReasonAssetSize": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeOver": "{detail}: the image is {width} × {height} px, at most {max} px on each side",
+  "@pluginsReasonAssetSizeOver": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeZero": "{detail}: the image has a side of 0 px",
+  "@pluginsReasonAssetSizeZero": {
     "placeholders": {
       "detail": {
         "type": "String"
@@ -7012,13 +7040,11 @@
       }
     }
   },
-  "pluginsReasonAssetNote": "Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.",
-  "pluginsReasonLottie": "Needs a newer Hilody to use the Lottie animation",
-  "pluginsProblemNewerBodyLottie": "{name} uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.",
-  "@pluginsProblemNewerBodyLottie": {
+  "pluginsReasonAssetNote": "Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and {max} px on each side; the whole package at most 1 MB.",
+  "@pluginsReasonAssetNote": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "max": {
+        "type": "int"
       }
     }
   },
@@ -7149,7 +7175,14 @@
   "pluginsSkValueNone": "None",
   "pluginsSkFactImage": "Image",
   "pluginsSkFactAnimation": "Animation",
-  "pluginsSkFactImageSub": "PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px",
+  "pluginsSkFactImageSub": "PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ {max} px",
+  "@pluginsSkFactImageSub": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsSkFactAnimationSub": "1 Lottie JSON, nothing else is downloaded",
   "pluginsSkValuePass": "Pass",
   "pluginsSkFactSize": "Size",
@@ -9433,7 +9466,7 @@
     }
   },
   "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
-  "onlineSourcesCloudSubsonicDesc": "Your own music server",
+  "onlineSourcesCloudSubsonicDesc": "Navidrome, Gonic, Airsonic…",
   "onlineSourcesCloudWebdav": "WebDAV",
   "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
   "onlineSourcesCloudDrive": "Google Drive",
@@ -9866,5 +9899,189 @@
   "cloudTags": "Tags not read yet",
   "cloudTrackId": "Song ID",
   "cloudTagsHint": "The title comes from the file name. Artist, album, cover and duration appear after Hilody reads the file tags on {name}.",
-  "cloudSetupHint": "Subsonic / Navidrome or WebDAV (Nextcloud, Synology…)."
+  "cloudSetupHint": "Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).",
+  "cloudAccountCount": "{n, plural, =1{1 account} other{{n} accounts}}",
+  "@cloudAccountCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudSourceButton": "Source: {kind}",
+  "@cloudSourceButton": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptySubsonicDesc": "Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.",
+  "cloudEmptyWebdavDesc": "Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.",
+  "cloudSearchHint": "Search on {account}",
+  "@cloudSearchHint": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchClear": "Clear text",
+  "cloudAccountButtonLabel": "{kind} accounts: viewing {account}. Switch account",
+  "@cloudAccountButtonLabel": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountSheetTitle": "{kind} accounts",
+  "@cloudAccountSheetTitle": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudManageAccounts": "Manage accounts ({n})",
+  "@cloudManageAccounts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudOfflineTitle": "No internet connection.",
+  "cloudOfflineMessage": "Cloud needs a network connection. Music on this device still plays in Library.",
+  "cloudAccountNeedsLoginTitle": "{account} needs you to sign in again.",
+  "@cloudAccountNeedsLoginTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountNeedsLoginMessage": "The server rejected the saved password (you may have changed it).",
+  "cloudAccountUnreachableTitle": "Can’t connect to {account}.",
+  "@cloudAccountUnreachableTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountUnreachableMessage": "Make sure the server is running and on the same network as this device.",
+  "cloudServerBusyTitle": "{account} is busy",
+  "@cloudServerBusyTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServerBusyLibraryMessage": "The server is scanning its library. Newly added songs may not appear yet.",
+  "cloudServerBusyFolderMessage": "The server is scanning its library. Hilody will try again in 5 minutes.",
+  "cloudTabNewest": "Recently added",
+  "cloudEmptyAlbums": "No albums on {account} yet.",
+  "@cloudEmptyAlbums": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyArtists": "No artists on {account} yet.",
+  "@cloudEmptyArtists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptyPlaylists": "No playlists on {account} yet.",
+  "@cloudEmptyPlaylists": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyTitle": "No results for “{query}”.",
+  "@cloudSearchEmptyTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchEmptyMessage": "Searched on {account}.",
+  "@cloudSearchEmptyMessage": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderFileCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@cloudFolderFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudFolderCountEmpty": "Empty",
+  "cloudFolderEmpty": "This folder is empty.",
+  "cloudFolderLoading": "Loading folder",
+  "cloudFolderLoadErrorDetail": "{account} didn’t respond. Check your connection and try again.",
+  "@cloudFolderLoadErrorDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchFoldersAndFiles": "Folders and files",
+  "cloudFolderMenuAdd": "Add to library",
+  "cloudFolderMenuAddDesc": "Scan this folder and all its subfolders",
+  "cloudFolderMenuRemove": "Remove from library",
+  "cloudFolderMenuRemoveDesc": "Files on the server won’t be deleted",
+  "cloudFolderAddedScanning": "Added “{name}” to library · scanning",
+  "@cloudFolderAddedScanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveTitle": "Remove “{name}” from the library?",
+  "@cloudFolderRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveBody": "Songs in this folder leave the library. Liked songs and songs in playlists stay in the library. History keeps song titles.",
+  "cloudFolderRemoveDetail": "Files on {account} won’t be deleted; you can still browse this folder in Online.",
+  "@cloudFolderRemoveDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveConfirm": "Remove folder",
+  "cloudFolderRemoved": "Removed “{name}” from the library",
+  "@cloudFolderRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderUndoStale": "Couldn’t undo because library folders changed"
 }

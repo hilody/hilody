@@ -9165,8 +9165,23 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String pluginsReasonAssetSize(String detail) {
-    return '$detail: ảnh quá lớn, mỗi cạnh tối đa 2048 px';
+  String pluginsReasonAssetSize(String detail, int max) {
+    return '$detail: ảnh quá lớn, mỗi cạnh tối đa $max px';
+  }
+
+  @override
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  ) {
+    return '$detail: ảnh $width × $height px, mỗi cạnh tối đa $max px';
+  }
+
+  @override
+  String pluginsReasonAssetSizeZero(String detail) {
+    return '$detail: ảnh có cạnh 0 px';
   }
 
   @override
@@ -9215,16 +9230,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsReasonAssetNote =>
-      'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.';
-
-  @override
-  String get pluginsReasonLottie =>
-      'Cần bản Hilody mới hơn để dùng hình động Lottie';
-
-  @override
-  String pluginsProblemNewerBodyLottie(String name) {
-    return '$name dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.';
+  String pluginsReasonAssetNote(int max) {
+    return 'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa $max px; cả gói tối đa 1 MB.';
   }
 
   @override
@@ -9356,8 +9363,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsSkFactAnimation => 'Hoạt ảnh';
 
   @override
-  String get pluginsSkFactImageSub =>
-      'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px';
+  String pluginsSkFactImageSub(int max) {
+    return 'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ $max px';
+  }
 
   @override
   String get pluginsSkFactAnimationSub => '1 Lottie JSON, không tải gì thêm';
@@ -11408,7 +11416,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSourcesCloudSubsonic => 'Subsonic / Navidrome';
 
   @override
-  String get onlineSourcesCloudSubsonicDesc => 'Máy chủ nhạc của bạn';
+  String get onlineSourcesCloudSubsonicDesc => 'Navidrome, Gonic, Airsonic…';
 
   @override
   String get onlineSourcesCloudWebdav => 'WebDAV';
@@ -12174,4 +12182,181 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get cloudSetupHint =>
       'Subsonic / Navidrome hoặc WebDAV (Nextcloud, Synology…).';
+
+  @override
+  String cloudAccountCount(int n) {
+    return '$n tài khoản';
+  }
+
+  @override
+  String cloudSourceButton(String kind) {
+    return 'Nguồn: $kind';
+  }
+
+  @override
+  String get cloudEmptySubsonicDesc =>
+      'Kết nối server Navidrome, Gonic, Airsonic… của bạn để duyệt, tìm và nghe nhạc trên đó.';
+
+  @override
+  String get cloudEmptyWebdavDesc =>
+      'Kết nối Nextcloud, Synology, rclone… của bạn để duyệt thư mục và nghe nhạc trên đó.';
+
+  @override
+  String cloudSearchHint(String account) {
+    return 'Tìm trên $account';
+  }
+
+  @override
+  String get cloudSearchClear => 'Xoá chữ';
+
+  @override
+  String cloudAccountButtonLabel(String kind, String account) {
+    return 'Tài khoản $kind: đang xem $account. Đổi tài khoản';
+  }
+
+  @override
+  String cloudAccountSheetTitle(String kind) {
+    return 'Tài khoản $kind';
+  }
+
+  @override
+  String cloudManageAccounts(int n) {
+    return 'Quản lý tài khoản ($n)';
+  }
+
+  @override
+  String get cloudOfflineTitle => 'Không có mạng.';
+
+  @override
+  String get cloudOfflineMessage =>
+      'Đám mây cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.';
+
+  @override
+  String cloudAccountNeedsLoginTitle(String account) {
+    return '$account cần đăng nhập lại.';
+  }
+
+  @override
+  String get cloudAccountNeedsLoginMessage =>
+      'Server từ chối mật khẩu đã lưu (có thể bạn vừa đổi mật khẩu).';
+
+  @override
+  String cloudAccountUnreachableTitle(String account) {
+    return 'Không kết nối được $account.';
+  }
+
+  @override
+  String get cloudAccountUnreachableMessage =>
+      'Kiểm tra server đang chạy và máy này cùng mạng với nó.';
+
+  @override
+  String cloudServerBusyTitle(String account) {
+    return '$account đang bận';
+  }
+
+  @override
+  String get cloudServerBusyLibraryMessage =>
+      'Server đang quét thư viện của nó. Bài mới thêm trên server có thể chưa hiện.';
+
+  @override
+  String get cloudServerBusyFolderMessage =>
+      'Server đang quét thư viện của nó. Hilody thử lại sau 5 phút.';
+
+  @override
+  String get cloudTabNewest => 'Mới thêm';
+
+  @override
+  String cloudEmptyAlbums(String account) {
+    return 'Chưa có album nào trên $account.';
+  }
+
+  @override
+  String cloudEmptyArtists(String account) {
+    return 'Chưa có nghệ sĩ nào trên $account.';
+  }
+
+  @override
+  String cloudEmptyPlaylists(String account) {
+    return 'Chưa có playlist nào trên $account.';
+  }
+
+  @override
+  String cloudSearchEmptyTitle(String query) {
+    return 'Không có kết quả cho “$query”.';
+  }
+
+  @override
+  String cloudSearchEmptyMessage(String account) {
+    return 'Đã tìm trên $account.';
+  }
+
+  @override
+  String cloudFolderFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tệp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudFolderCountEmpty => 'Trống';
+
+  @override
+  String get cloudFolderEmpty => 'Thư mục này trống.';
+
+  @override
+  String get cloudFolderLoading => 'Đang tải thư mục';
+
+  @override
+  String cloudFolderLoadErrorDetail(String account) {
+    return '$account không trả lời. Kiểm tra kết nối rồi thử lại.';
+  }
+
+  @override
+  String get cloudSearchFoldersAndFiles => 'Thư mục và tệp';
+
+  @override
+  String get cloudFolderMenuAdd => 'Thêm vào thư viện';
+
+  @override
+  String get cloudFolderMenuAddDesc => 'Quét thư mục này và mọi thư mục con';
+
+  @override
+  String get cloudFolderMenuRemove => 'Bỏ khỏi thư viện';
+
+  @override
+  String get cloudFolderMenuRemoveDesc => 'Tệp trên server không bị xoá';
+
+  @override
+  String cloudFolderAddedScanning(String name) {
+    return 'Đã thêm “$name” vào Thư viện · đang quét';
+  }
+
+  @override
+  String cloudFolderRemoveTitle(String name) {
+    return 'Bỏ “$name” khỏi Thư viện?';
+  }
+
+  @override
+  String get cloudFolderRemoveBody =>
+      'Bài trong thư mục này rời thư viện. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện. Lịch sử giữ tên bài.';
+
+  @override
+  String cloudFolderRemoveDetail(String account) {
+    return 'Tệp trên $account không bị xoá; thư mục vẫn duyệt được ở Trực tuyến.';
+  }
+
+  @override
+  String get cloudFolderRemoveConfirm => 'Bỏ thư mục';
+
+  @override
+  String cloudFolderRemoved(String name) {
+    return 'Đã bỏ “$name” khỏi Thư viện';
+  }
+
+  @override
+  String get cloudFolderUndoStale =>
+      'Không thể hoàn tác vì danh sách thư mục đã thay đổi';
 }

@@ -1,8 +1,11 @@
 import '../../domain/cloud/source_error.dart';
 import 'subsonic_fingerprint.dart';
 
-String? _text(Object? value) =>
-    value is String && value.trim().isNotEmpty ? value : null;
+String? _text(Object? value) => switch (value) {
+  String() when value.trim().isNotEmpty => value,
+  int() => '$value',
+  _ => null,
+};
 int? _number(Object? value) =>
     value is num && value.isFinite ? value.toInt() : null;
 

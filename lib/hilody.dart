@@ -2,6 +2,7 @@
 /// `hilody_extensions` and extension packages.
 library;
 
+import 'dart:async' show unawaited;
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -29,12 +30,14 @@ import 'src/library/data/cloud/native_cloud_media.dart';
 import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/state/cloud/cloud_account_states_impl.dart';
+import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/ui/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
 import 'src/lyrics/state/lyrics_reader_provider.dart';
+import 'src/lyrics/state/track_lyrics_providers.dart';
 import 'src/lyrics/state/translation/translation_engine_providers.dart';
 import 'src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'src/media/state/remote_covers_provider.dart';
@@ -42,6 +45,7 @@ import 'src/media/state/remote_cover_colors_provider.dart';
 import 'src/online/online_extension.dart';
 import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
+import 'src/online/ui/cloud/cloud_routes.dart';
 import 'src/online/ui/menus/online_song_entry_impl.dart';
 import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/edge_to_edge.dart';
@@ -58,6 +62,7 @@ import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/playback/data/routed_remote_playback.dart';
+import 'src/playback/state/cloud_account_resolver.dart';
 import 'src/playback/state/playback_data_providers.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
@@ -66,7 +71,7 @@ import 'src/screens/screens_extension.dart';
 import 'src/screens/settings/state/appearance_settings.dart';
 import 'src/shell/ui/ask_ai_entry_shell.dart';
 import 'src/shell/ui/chat_host_shell.dart';
-import 'src/storage/data/net/host_limiter.dart';
+import 'src/shell/ui/playback_notice_listener.dart' as notice_listener;
 
 export 'src/database/database.dart';
 export 'src/extension/domain/license.dart';
@@ -109,12 +114,66 @@ final pluginRemotePlaybackOverride = pluginRemotePlaybackProvider.overrideWith(
   (ref) => ref.read(onlineRemotePlaybackProvider),
 );
 
+/// Cloud streams play through the library module's loopback proxy. App-lifetime.
+final cloudRemotePlaybackOverride = cloudRemotePlaybackProvider.overrideWith(
+  (ref) => ref.read(cloudPlaybackProvider),
+);
+
 final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
   (ref) => RoutedRemotePlayback(
     plugin: ref.read(pluginRemotePlaybackProvider),
     cloud: ref.read(cloudRemotePlaybackProvider),
   ),
 );
+
+/// Cloud lyrics port wired to the live cloud account sessions.
+final cloudLyricsOverride = cloudLyricsProvider.overrideWith(
+  (ref) => ref.read(cloudLyricsServiceProvider),
+);
+
+/// Subsonic Song Info refreshes share the session throttle with playback.
+final cloudSubsonicRefreshOverride = cloudSubsonicSongRefreshProvider
+    .overrideWith(
+      (ref) => ref.read(cloudPlayTouchProvider).refreshSubsonicSong,
+    );
+
+/// Resolves cloud account availability for track rows without per-row SQL.
+final cloudAccountStatesAppOverride = cloudAccountStatesOverride(
+  (track) => track.cloudSourceUid == null
+      ? null
+      : (uid: track.cloudSourceUid!, gone: track.cloudGone),
+);
+
+/// Opens the cloud account edit page from blocked song rows.
+final openCloudAccountOverride = openCloudAccountProvider.overrideWithValue(
+  openCloudAccountPage,
+);
+
+/// Opens the cloud account edit page from playback notices.
+final openCloudAccountNoticeOverride = notice_listener.openCloudAccountProvider
+    .overrideWith(
+      (ref, router) =>
+          (kind, uid) =>
+              unawaited(router.push<void>(cloudAccountPath(kind, uid))),
+    );
+
+/// Opens the prefilled add-account page for tracks from a removed cloud source.
+final openCloudAccountReAddOverride = openCloudAccountReAddProvider
+    .overrideWithValue(
+      (context, uid) => unawaited(openCloudAccountReAdd(context, uid)),
+    );
+
+/// Composition-root overrides wiring cloud playback, lyrics, account states,
+/// account navigation and Subsonic Song Info refresh.
+final List<Override> cloudAppOverrides = [
+  cloudRemotePlaybackOverride,
+  cloudLyricsOverride,
+  cloudSubsonicRefreshOverride,
+  cloudAccountStatesAppOverride,
+  openCloudAccountOverride,
+  openCloudAccountNoticeOverride,
+  openCloudAccountReAddOverride,
+];
 
 /// The `lyrics` script of streaming plugins runs in the online module's
 /// per-install queue.
@@ -133,6 +192,65 @@ final remoteCoversOverride = remoteCoversProvider.overrideWith(
 final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
   (ref) => ref.read(onlineRemoteCoverColorsProvider),
 );
+
+/// Builds the root [ProviderScope] widget mounted by [runHilody].
+///
+/// Exposed so bootstrap tests exercise the real composition-root override list
+/// and startup provider watches directly.
+Widget buildHilodyRoot({
+  required BootstrapResult started,
+  required FontRegistrar fontRegistrar,
+  required Future<bool> Function() resolveWindowMode,
+  required bool edgeToEdge,
+  String? documents,
+  List<Override> overrides = const [],
+  Widget child = const HilodyApp(),
+}) {
+  final cloudMedia = NativeCloudMedia(started.paths.cacheDir);
+  return ProviderScope(
+    overrides: [
+      if (documents != null)
+        storageVolumesProvider.overrideWithValue(IosStorageVolumes(documents)),
+      nativeVersionsProvider.overrideWithValue(started.nativeVersions),
+      appPathsProvider.overrideWithValue(started.paths),
+      settingsStoreProvider.overrideWithValue(started.settings),
+      deviceIdProvider.overrideWithValue(started.deviceId),
+      fontLoaderProvider.overrideWithValue(fontRegistrar),
+      edgeToEdgeResolverProvider.overrideWithValue(resolveWindowMode),
+      edgeToEdgeProvider.overrideWith(
+        () => EdgeToEdgeNotifier(initial: edgeToEdge),
+      ),
+      appDatabaseProvider.overrideWithValue(started.database),
+      extensionRegistryProvider.overrideWithValue(started.registry),
+      localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
+      songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+      onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
+      translationAppLanguageOverride,
+      chatHostOverride,
+      askAiEntryOverride,
+      pluginRemotePlaybackOverride,
+      ...cloudAppOverrides,
+      remotePlaybackOverride,
+      sourceLyricsOverride,
+      cloudServicesOverride(
+        decode: cloudMedia.decode,
+        saveCover: cloudMedia.saveCover,
+      ),
+      remoteCoversOverride,
+      remoteCoverColorsOverride,
+      ...overrides,
+    ],
+    child: Consumer(
+      builder: (_, ref, child) {
+        // Start the schedule even when no account page is opened.
+        ref.watch(cloudSyncProvider);
+        ref.watch(cloudPlayTouchBootstrapProvider);
+        return child!;
+      },
+      child: child,
+    ),
+  );
+}
 
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
@@ -208,52 +326,14 @@ Future<void> runHilody({
     registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);
   });
 
-  final cloudMedia = NativeCloudMedia(started.paths.cacheDir);
-  final limiter = HostLimiter();
   runApp(
-    ProviderScope(
-      overrides: [
-        if (documents != null)
-          storageVolumesProvider.overrideWithValue(
-            IosStorageVolumes(documents),
-          ),
-        nativeVersionsProvider.overrideWithValue(started.nativeVersions),
-        appPathsProvider.overrideWithValue(started.paths),
-        settingsStoreProvider.overrideWithValue(started.settings),
-        deviceIdProvider.overrideWithValue(started.deviceId),
-        fontLoaderProvider.overrideWithValue(fontRegistrar),
-        edgeToEdgeResolverProvider.overrideWithValue(resolveWindowMode),
-        edgeToEdgeProvider.overrideWith(
-          () => EdgeToEdgeNotifier(initial: edgeToEdge),
-        ),
-        appDatabaseProvider.overrideWithValue(started.database),
-        extensionRegistryProvider.overrideWithValue(started.registry),
-        localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
-        songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
-        onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
-        translationAppLanguageOverride,
-        chatHostOverride,
-        askAiEntryOverride,
-        pluginRemotePlaybackOverride,
-        remotePlaybackOverride,
-        sourceLyricsOverride,
-        cloudServicesOverride(
-          limiter: limiter,
-          decode: cloudMedia.decode,
-          saveCover: cloudMedia.saveCover,
-        ),
-        remoteCoversOverride,
-        remoteCoverColorsOverride,
-        ...overrides,
-      ],
-      child: Consumer(
-        builder: (_, ref, child) {
-          // Start the schedule even when no account page is opened.
-          ref.watch(cloudSyncProvider);
-          return child!;
-        },
-        child: const HilodyApp(),
-      ),
+    buildHilodyRoot(
+      started: started,
+      fontRegistrar: fontRegistrar,
+      resolveWindowMode: resolveWindowMode,
+      edgeToEdge: edgeToEdge,
+      documents: documents,
+      overrides: overrides,
     ),
   );
 }

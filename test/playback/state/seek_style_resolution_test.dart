@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
 import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
@@ -19,9 +21,20 @@ import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 
 import '../../plugins/data/store_test_support.dart';
 import '../../plugins/state/state_test_support.dart';
+import '../../support/async_settle.dart';
 
 const _zips = 'test/plugins/fixtures/seekbar/zips';
 const _url = 'https://repo.example.com/plugins.json';
+
+class _CountingInstalledSeekStyles extends InstalledSeekStylesNotifier {
+  int builds = 0;
+
+  @override
+  AsyncValue<InstalledSeekStyles> build() {
+    builds++;
+    return super.build();
+  }
+}
 
 void main() {
   late StateHarness h;
@@ -325,6 +338,191 @@ void main() {
       expect(r.unreadableMain, isNull);
       expect(r.main.wire, 'plugin:$id');
       expect(h.container.read(installedSeekStylesProvider).hasError, isTrue);
+    });
+  });
+
+  group('startup activity wait', () {
+    test(
+      'waits for first activity snapshot when a seek bar plugin is installed '
+      'and reports packageMissing without a readable step in between',
+      () async {
+        final activity = StreamController<PluginActivitySnapshot>.broadcast();
+        addTearDown(activity.close);
+        h = StateHarness(
+          more: [pluginActivityProvider.overrideWith((ref) => activity.stream)],
+        );
+        final id = await install('neon');
+        await choose(id);
+
+        final seenStyles = <AsyncValue<InstalledSeekStyles>>[];
+        final seenResolved = <ResolvedSeekStyles>[];
+        final stylesSub = h.container.listen(
+          installedSeekStylesProvider,
+          (_, next) => seenStyles.add(next),
+          fireImmediately: true,
+        );
+        final resolvedSub = h.container.listen(
+          resolvedSeekStyleProvider,
+          (_, next) => seenResolved.add(next),
+          fireImmediately: true,
+        );
+        h.addListener(stylesSub);
+        h.addListener(resolvedSub);
+        await until(
+          () =>
+              h.container.read(installedPluginsProvider).hasValue &&
+              activity.hasListener,
+          timeout: const Duration(seconds: 2),
+          what: 'installed plugins to load and activity stream to have a listener',
+        );
+        expect(
+          h.container.read(installedSeekStylesProvider).isLoading,
+          isTrue,
+          reason: 'pending while activity has not emitted yet',
+        );
+        expect(h.container.read(resolvedSeekStyleProvider).mainPending, isTrue);
+        expect(
+          seenStyles.every((s) => s.isLoading),
+          isTrue,
+          reason: 'no readable emission before activity settles',
+        );
+
+        activity.add(
+          PluginActivitySnapshot(missing: {id: RestoreAction.download}),
+        );
+        await until(
+          () => h.container.read(installedSeekStylesProvider).hasValue,
+          timeout: const Duration(seconds: 2),
+          what: 'installedSeekStylesProvider to settle after initial activity snapshot',
+        );
+
+        final settled = h.container.read(installedSeekStylesProvider);
+        expect(settled.hasValue, isTrue);
+        expect(
+          settled.requireValue.byId[id]!.unreadable,
+          UnreadableReason.packageMissing,
+        );
+        expect(
+          seenStyles
+              .where((s) => s.hasValue)
+              .every((s) => !s.requireValue.byId[id]!.isReadable),
+          isTrue,
+          reason: 'never marked readable before packageMissing',
+        );
+        expect(
+          seenResolved.every((r) => r.shownMain is! DrawnPlugin),
+          isTrue,
+          reason: 'never drawn as a readable plugin before packageMissing',
+        );
+      },
+    );
+
+    test(
+      'does not wait for activity when no seek bar plugin is installed',
+      () async {
+        final activity = StreamController<PluginActivitySnapshot>.broadcast();
+        addTearDown(activity.close);
+        h = StateHarness(
+          more: [pluginActivityProvider.overrideWith((ref) => activity.stream)],
+        );
+        await h.started();
+        // Non-seekbar plugin still should not cause a wait.
+        await h.container
+            .read(pluginRowsProvider)
+            .installOrRevive(
+              testInstallId(9),
+              draftOf(packageOf(), 'v1-1'),
+              PluginSource.repo(_url, 'lyrics'),
+            );
+
+        final settled = await h.settled(installedSeekStylesProvider);
+        expect(settled.hasValue, isTrue);
+        expect(settled.requireValue.list, isEmpty);
+      },
+    );
+
+    test('does not hang in pending when activity stream errors', () async {
+      h = StateHarness(
+        more: [
+          pluginActivityProvider.overrideWith(
+            (ref) => Stream<PluginActivitySnapshot>.error(StateError('scan')),
+          ),
+        ],
+      );
+      final id = await install('neon');
+      await choose(id);
+
+      final settled = await h.settled(installedSeekStylesProvider);
+      expect(settled.hasValue, isTrue);
+      expect(settled.requireValue.byId[id]!.isReadable, isTrue);
+      expect(h.container.read(resolvedSeekStyleProvider).mainPending, isFalse);
+    });
+
+    test('does not rebuild on activity progress ticks after initial snapshot', () async {
+      final activity = StreamController<PluginActivitySnapshot>.broadcast();
+      addTearDown(activity.close);
+      final counter = _CountingInstalledSeekStyles();
+      h = StateHarness(
+        more: [
+          pluginActivityProvider.overrideWith((ref) => activity.stream),
+          installedSeekStylesProvider.overrideWith(() => counter),
+        ],
+      );
+      final id = await install('neon');
+      h.addListener(h.container.listen(installedSeekStylesProvider, (_, _) {}));
+      await until(
+        () =>
+            h.container.read(installedPluginsProvider).hasValue &&
+            activity.hasListener,
+        timeout: const Duration(seconds: 2),
+        what:
+            'installed plugins to load and activity stream to have a listener',
+      );
+      activity.add(const PluginActivitySnapshot());
+      await until(
+        () => h.container.read(installedSeekStylesProvider).hasValue,
+        timeout: const Duration(seconds: 2),
+        what: 'installedSeekStylesProvider to settle after initial activity snapshot',
+      );
+      expect(h.container.read(installedSeekStylesProvider).hasValue, isTrue);
+      final buildsAfterSettle = counter.builds;
+
+      // Emit several progress updates (updating ids and update-all ticks).
+      activity.add(PluginActivitySnapshot(updating: {id}));
+      activity.add(
+        PluginActivitySnapshot(
+          updating: {id},
+          updateAll: const UpdateAllState(running: true, done: 1, total: 3),
+        ),
+      );
+      activity.add(
+        const PluginActivitySnapshot(
+          updateAll: UpdateAllState(running: true, done: 2, total: 3),
+        ),
+      );
+      const lastSnapshot = PluginActivitySnapshot(
+        updateAll: UpdateAllState(running: false, done: 3, total: 3),
+      );
+      activity.add(lastSnapshot);
+      await until(
+        () => identical(
+          h.container.read(pluginActivityProvider).value,
+          lastSnapshot,
+        ),
+        timeout: const Duration(seconds: 2),
+        what: 'last progress snapshot to reach pluginActivityProvider',
+      );
+      await pumpEventQueue();
+      expect(
+        h.container.read(pluginActivityProvider).value,
+        same(lastSnapshot),
+      );
+
+      expect(
+        counter.builds,
+        buildsAfterSettle,
+        reason: 'progress ticks must not rebuild installedSeekStylesProvider',
+      );
     });
   });
 }

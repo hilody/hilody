@@ -16,6 +16,7 @@ const _albumPageSize = 50;
 const _firstSearchSongCount = 5;
 const _moreSearchSongCount = 50;
 const _searchShelfCount = 20;
+const _topSongsCount = 50;
 
 Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {
   try {
@@ -177,13 +178,41 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       cancel: cancel,
     );
     if (response['artist'] case SubsonicJson raw) {
+      final card = _artistCard(raw);
+      final albums = _albums(raw['album']);
+      final topSongs = await _topSongs(card.name, cancel: cancel);
       return CloudArtistDetail(
-        artist: _artistCard(raw),
-        albums: _albums(raw['album']),
+        artist: card,
+        albums: albums,
+        topSongs: topSongs,
       );
     }
     throw const SourceError(SourceErrorKind.protocol);
   });
+
+  Future<List<CloudSongItem>> _topSongs(
+    String artistName, {
+    required CancelToken cancel,
+  }) async {
+    try {
+      final response = await _client.api(
+        'getTopSongs',
+        args: {'artist': artistName, 'count': '$_topSongsCount'},
+        priority: SourcePriority.interactive,
+        cancel: cancel,
+      );
+      if (response['topSongs'] case SubsonicJson body) {
+        return _songs(body['song']);
+      }
+      return const [];
+    } on SourceError catch (e) {
+      if (e.kind == SourceErrorKind.cancelled ||
+          e.kind == SourceErrorKind.authFailed) {
+        rethrow;
+      }
+      return const [];
+    }
+  }
 
   @override
   Future<Result<CloudPlaylistDetail, SourceError>> playlist(
@@ -292,6 +321,18 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       for (final entry in raw.whereType<SubsonicJson>()) _songItem(entry),
   ];
 
+  String? _firstArtistId(SubsonicJson raw) {
+    final direct = _id(raw['artistId']);
+    if (direct != null) return direct;
+    if (raw['artists'] case List entries) {
+      for (final entry in entries.whereType<SubsonicJson>()) {
+        final id = _id(entry['id']);
+        if (id != null) return id;
+      }
+    }
+    return null;
+  }
+
   CloudAlbumCard _albumCard(SubsonicJson raw) {
     final id = _id(raw['id']);
     final title =
@@ -304,6 +345,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       id: id,
       title: title,
       artist: _text(raw['displayArtist']) ?? _text(raw['artist']),
+      artistId: _firstArtistId(raw),
       year: _number(raw['year']),
       coverRef: _text(raw['coverArt']),
       songCount: _number(raw['songCount']),
@@ -352,6 +394,8 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
         title: song.title,
         coverRef: song.coverRef,
         album: song.album,
+        albumId: _id(raw['albumId']),
+        artistId: _firstArtistId(raw),
         artists: song.artists,
         albumArtists: song.albumArtists,
         genres: song.genres,

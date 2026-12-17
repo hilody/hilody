@@ -42,8 +42,8 @@ final class UnsupportedKind extends PackageProblem {
   const UnsupportedKind(super.type);
 }
 
-/// The package uses a feature of the format this app cannot handle yet
-/// (`seekbar.thumb.lottie`); the detail is the feature name.
+/// The package uses a feature of the format this app cannot handle yet; the
+/// detail is the feature name.
 final class UnsupportedFeature extends PackageProblem {
   const UnsupportedFeature(super.feature);
 }
@@ -127,14 +127,19 @@ final class MissingAsset extends PackageProblem {
 }
 
 /// An asset a seekbar plugin names cannot be used; the detail is its path and
-/// [reason] one of the `ImageProblem` values.
+/// [reason] one of the `ImageProblem` values. [width] and [height] carry the
+/// image dimensions when [reason] is `ImageProblem.size`.
 final class InvalidAsset extends PackageProblem {
-  const InvalidAsset(super.path, this.reason);
+  const InvalidAsset(super.path, this.reason, {this.width, this.height});
 
   final String reason;
+  final int? width;
+  final int? height;
 
   @override
-  String toString() => 'InvalidAsset($detail, $reason)';
+  String toString() => width != null && height != null
+      ? 'InvalidAsset($detail, $reason, ${width}x$height)'
+      : 'InvalidAsset($detail, $reason)';
 }
 
 /// Thrown inside the parsers to stop at the first problem; the public entry

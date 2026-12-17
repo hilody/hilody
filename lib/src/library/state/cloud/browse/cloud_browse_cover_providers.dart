@@ -18,6 +18,13 @@ typedef LocalLibraryCoverLookup = Future<Uint8List?> Function(
   CancelToken? cancel,
 });
 
+/// Resolves an account-scoped local library `cover_key` for a browse item
+/// without reading image files or issuing any network call.
+typedef LocalLibraryCoverKeyLookup = Future<String?> Function(
+  CloudBrowseCoverRequest request, {
+  CancelToken? cancel,
+});
+
 final class _LocalCoverLookupKey {
   const _LocalCoverLookupKey({
     required this.coverRef,
@@ -148,6 +155,39 @@ final localLibraryCoverLookupProvider = Provider<LocalLibraryCoverLookup>((
     );
   };
 });
+
+/// Account-scoped lookup of a local library `cover_key` reusing
+/// [LocalLibraryCoverReader.resolveCoverKey].
+final localLibraryCoverKeyLookupProvider = Provider<LocalLibraryCoverKeyLookup>(
+  (ref) {
+    var disposed = false;
+    ref.onDispose(() => disposed = true);
+    return (request, {CancelToken? cancel}) {
+      if (disposed || (cancel?.isCancelled ?? false)) {
+        return Future<String?>.value(null);
+      }
+      final reader = LocalLibraryCoverReader(ref.read(appDatabaseProvider), '');
+      return reader.resolveCoverKey(
+        uid: request.uid,
+        coverRef: request.coverRef,
+        localCoverKey: request.localCoverKey,
+        albumTitle: request.albumTitle,
+        albumArtist: request.albumArtist,
+        trackLocators: request.trackLocators,
+        isCancelled: () => disposed || (cancel?.isCancelled ?? false),
+      );
+    };
+  },
+);
+
+/// Auto-disposed one-shot local `cover_key` lookup for a browsed cloud item.
+/// Never watches the `tracks` table.
+final cloudLocalCoverKeyProvider = FutureProvider.autoDispose
+    .family<String?, CloudBrowseCoverRequest>((ref, arg) {
+      final cancel = CancelToken();
+      ref.onDispose(cancel.cancel);
+      return ref.watch(localLibraryCoverKeyLookupProvider)(arg, cancel: cancel);
+    });
 
 /// Session-scoped LRU cache for interactive browse cover thumbnails.
 final browseCoverCacheProvider = Provider<BrowseCoverCache>((ref) {

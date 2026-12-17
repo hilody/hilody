@@ -10,6 +10,7 @@ export 'k_filter_field.dart';
 export 'k_folder_header.dart';
 export 'k_folder_picker.dart';
 export 'k_folder_picker_show.dart';
+export 'k_folder_picker_states.dart' show KFolderPickerLoading;
 export 'k_folder_picker_source.dart'
     show
         KFolderPickerSource,

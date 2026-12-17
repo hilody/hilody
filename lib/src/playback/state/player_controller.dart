@@ -319,6 +319,8 @@ class PlayerController implements PlaybackCommands {
 
   // Outputs.
   final _now = ReplayStream<NowPlaying>(NowPlaying.none);
+  final _openedPlaying =
+      ReplayStream<({int entryId, TrackId trackId, int loadId})?>(null);
   final _view = ReplayStream<QueueView>(const QueueView());
   final _pos = ReplayStream<PlaybackPosition>(PlaybackPosition.none);
   final _transport = ReplayStream<TransportView>(const TransportView());
@@ -385,6 +387,11 @@ class PlayerController implements PlaybackCommands {
 
   /// What is loaded, with the latest value for a late listener.
   Stream<NowPlaying> get nowPlaying => _now.stream;
+
+  /// The current entry once the engine has loaded it and play intent is active,
+  /// or null while idle, paused, or still opening.
+  Stream<({int entryId, TrackId trackId, int loadId})?> get openedPlaying =>
+      _openedPlaying.stream;
   Stream<QueueView> get queueView => _view.stream;
   Stream<PlaybackPosition> get position => _pos.stream;
 
@@ -628,6 +635,18 @@ class PlayerController implements PlaybackCommands {
         context: cur == null ? null : _context,
       ),
     );
+    final loaded = _loaded;
+    final opened =
+        cur != null &&
+            _intent == PlayIntent.playing &&
+            !_atEnd &&
+            !_forceReload &&
+            _loadedOk &&
+            loaded != null &&
+            loaded.entryId == cur.entryId
+        ? (entryId: cur.entryId, trackId: cur.trackId, loadId: loaded.handoff)
+        : null;
+    _openedPlaying.add(opened);
     _view.add(
       QueueView(
         items: _queue.items,
@@ -1397,6 +1416,7 @@ class PlayerController implements PlaybackCommands {
     await _engine?.dispose();
     await _listens.flush();
     await _now.close();
+    await _openedPlaying.close();
     await _view.close();
     await _pos.close();
     await _transport.close();

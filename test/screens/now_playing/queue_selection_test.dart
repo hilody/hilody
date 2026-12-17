@@ -10,7 +10,6 @@ import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_host.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/controller_harness.dart' show ctx;
 import '../../playback/support/ui_host.dart';
@@ -126,13 +125,14 @@ void main() {
       final host = await _pump(tester, play: false);
       await tester.tap(find.byIcon(KIcons.moreVert).first);
       await tester.pump();
-      final item = tester.widget<MenuItemButton>(
+      final item = tester.widget<SelectionRow>(
         find.ancestor(
           of: find.text('Select several'),
-          matching: find.byType(MenuItemButton),
+          matching: find.byType(SelectionRow),
         ),
       );
-      expect(item.onPressed, isNull);
+      expect(item.enabled, isFalse);
+      expect(item.onTap, isNull);
       expect(_selected(host), isEmpty);
     });
 
@@ -300,23 +300,25 @@ void main() {
   });
 
   group('the sheet panel', () {
-    _test('floats above the footer, only while something is selected', (
+    _test('replaces the action pill while something is selected', (
       tester,
     ) async {
       final host = await _pump(tester);
       expect(find.byType(SelectionPanel), findsNothing);
+      expect(find.byType(QueueActions), findsOneWidget);
       _pick(host, 1);
       await tester.pump();
       expect(find.byType(SelectionPanel), findsOneWidget);
-      expect(find.byType(QueueActions), findsOneWidget);
-      // 8 from each side of the sheet, 12 above the footer (8 + 4).
+      expect(find.byType(QueueActions), findsNothing);
+      // 8 from each side of the sheet, 12 from the sheet bottom (8 + 4).
       final panel = tester.getRect(find.byType(SelectionPanel));
       expect(panel.left, 8);
       expect(400 - panel.right, 8);
-      expect(tester.getRect(find.byType(QueueActions)).top - panel.bottom, 12);
+      expect(800 - panel.bottom, 12);
       host.container.read(librarySelectionProvider.notifier).clear();
       await tester.pump();
       expect(find.byType(SelectionPanel), findsNothing);
+      expect(find.byType(QueueActions), findsOneWidget);
     });
 
     _test('the desktop panel host shows none', (tester) async {

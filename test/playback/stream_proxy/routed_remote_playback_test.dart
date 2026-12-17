@@ -94,10 +94,10 @@ void main() {
         [source],
       );
       cloud.last = null;
-      expect(
-        await resolve(cloud),
-        const Unplayable(UnplayableReason.removedSource),
-      );
+      // A removed cloud account keeps its rows dimmed with the source name,
+      // like a removed plugin's songs; nothing is asked of the port.
+      expect(await resolve(cloud), denied);
+      expect(cloud.last, isNull);
       expect(cloud.last, isNull);
     },
   );

@@ -7,6 +7,8 @@ final class CloudSongTags {
     required this.title,
     this.coverRef,
     this.album,
+    this.albumId,
+    this.artistId,
     this.artists = const [],
     this.albumArtists = const [],
     this.genres = const [],
@@ -22,6 +24,8 @@ final class CloudSongTags {
   final String title;
   final String? coverRef;
   final String? album;
+  final String? albumId;
+  final String? artistId;
   final List<String> artists;
   final List<String> albumArtists;
   final List<String> genres;
@@ -38,6 +42,8 @@ final class CloudSongTags {
     title: title,
     coverRef: coverRef,
     album: album,
+    albumId: albumId,
+    artistId: artistId,
     artists: List<String>.unmodifiable(artists),
     albumArtists: List<String>.unmodifiable(albumArtists),
     genres: List<String>.unmodifiable(genres),
@@ -91,6 +97,7 @@ final class CloudAlbumCard {
     required this.id,
     required this.title,
     this.artist,
+    this.artistId,
     this.year,
     this.coverRef,
     this.songCount,
@@ -100,6 +107,7 @@ final class CloudAlbumCard {
   final String id;
   final String title;
   final String? artist;
+  final String? artistId;
   final int? year;
   final String? coverRef;
   final int? songCount;
@@ -147,12 +155,17 @@ final class CloudAlbumDetail {
   final List<CloudSongItem> songs;
 }
 
-/// Full artist detail: header card and albums by that artist.
+/// Full artist detail: header card, optional top songs, and albums by that artist.
 final class CloudArtistDetail {
-  const CloudArtistDetail({required this.artist, required this.albums});
+  const CloudArtistDetail({
+    required this.artist,
+    required this.albums,
+    this.topSongs = const [],
+  });
 
   final CloudArtistCard artist;
   final List<CloudAlbumCard> albums;
+  final List<CloudSongItem> topSongs;
 }
 
 /// Full playlist detail: header card and complete track list.

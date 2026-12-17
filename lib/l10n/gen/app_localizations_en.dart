@@ -9808,8 +9808,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluginsReasonAssetSize(String detail) {
-    return '$detail: the image is too large, at most 2048 px on each side';
+  String pluginsReasonAssetSize(String detail, int max) {
+    return '$detail: the image is too large, at most $max px on each side';
+  }
+
+  @override
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  ) {
+    return '$detail: the image is $width × $height px, at most $max px on each side';
+  }
+
+  @override
+  String pluginsReasonAssetSizeZero(String detail) {
+    return '$detail: the image has a side of 0 px';
   }
 
   @override
@@ -9859,16 +9874,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsReasonAssetNote =>
-      'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.';
-
-  @override
-  String get pluginsReasonLottie =>
-      'Needs a newer Hilody to use the Lottie animation';
-
-  @override
-  String pluginsProblemNewerBodyLottie(String name) {
-    return '$name uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.';
+  String pluginsReasonAssetNote(int max) {
+    return 'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and $max px on each side; the whole package at most 1 MB.';
   }
 
   @override
@@ -10016,8 +10023,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsSkFactAnimation => 'Animation';
 
   @override
-  String get pluginsSkFactImageSub =>
-      'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px';
+  String pluginsSkFactImageSub(int max) {
+    return 'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ $max px';
+  }
 
   @override
   String get pluginsSkFactAnimationSub =>
@@ -12263,7 +12271,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSourcesCloudSubsonic => 'Subsonic / Navidrome';
 
   @override
-  String get onlineSourcesCloudSubsonicDesc => 'Your own music server';
+  String get onlineSourcesCloudSubsonicDesc => 'Navidrome, Gonic, Airsonic…';
 
   @override
   String get onlineSourcesCloudWebdav => 'WebDAV';
@@ -13050,4 +13058,190 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudSetupHint =>
       'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).';
+
+  @override
+  String cloudAccountCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n accounts',
+      one: '1 account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudSourceButton(String kind) {
+    return 'Source: $kind';
+  }
+
+  @override
+  String get cloudEmptySubsonicDesc =>
+      'Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.';
+
+  @override
+  String get cloudEmptyWebdavDesc =>
+      'Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.';
+
+  @override
+  String cloudSearchHint(String account) {
+    return 'Search on $account';
+  }
+
+  @override
+  String get cloudSearchClear => 'Clear text';
+
+  @override
+  String cloudAccountButtonLabel(String kind, String account) {
+    return '$kind accounts: viewing $account. Switch account';
+  }
+
+  @override
+  String cloudAccountSheetTitle(String kind) {
+    return '$kind accounts';
+  }
+
+  @override
+  String cloudManageAccounts(int n) {
+    return 'Manage accounts ($n)';
+  }
+
+  @override
+  String get cloudOfflineTitle => 'No internet connection.';
+
+  @override
+  String get cloudOfflineMessage =>
+      'Cloud needs a network connection. Music on this device still plays in Library.';
+
+  @override
+  String cloudAccountNeedsLoginTitle(String account) {
+    return '$account needs you to sign in again.';
+  }
+
+  @override
+  String get cloudAccountNeedsLoginMessage =>
+      'The server rejected the saved password (you may have changed it).';
+
+  @override
+  String cloudAccountUnreachableTitle(String account) {
+    return 'Can’t connect to $account.';
+  }
+
+  @override
+  String get cloudAccountUnreachableMessage =>
+      'Make sure the server is running and on the same network as this device.';
+
+  @override
+  String cloudServerBusyTitle(String account) {
+    return '$account is busy';
+  }
+
+  @override
+  String get cloudServerBusyLibraryMessage =>
+      'The server is scanning its library. Newly added songs may not appear yet.';
+
+  @override
+  String get cloudServerBusyFolderMessage =>
+      'The server is scanning its library. Hilody will try again in 5 minutes.';
+
+  @override
+  String get cloudTabNewest => 'Recently added';
+
+  @override
+  String cloudEmptyAlbums(String account) {
+    return 'No albums on $account yet.';
+  }
+
+  @override
+  String cloudEmptyArtists(String account) {
+    return 'No artists on $account yet.';
+  }
+
+  @override
+  String cloudEmptyPlaylists(String account) {
+    return 'No playlists on $account yet.';
+  }
+
+  @override
+  String cloudSearchEmptyTitle(String query) {
+    return 'No results for “$query”.';
+  }
+
+  @override
+  String cloudSearchEmptyMessage(String account) {
+    return 'Searched on $account.';
+  }
+
+  @override
+  String cloudFolderFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudFolderCountEmpty => 'Empty';
+
+  @override
+  String get cloudFolderEmpty => 'This folder is empty.';
+
+  @override
+  String get cloudFolderLoading => 'Loading folder';
+
+  @override
+  String cloudFolderLoadErrorDetail(String account) {
+    return '$account didn’t respond. Check your connection and try again.';
+  }
+
+  @override
+  String get cloudSearchFoldersAndFiles => 'Folders and files';
+
+  @override
+  String get cloudFolderMenuAdd => 'Add to library';
+
+  @override
+  String get cloudFolderMenuAddDesc =>
+      'Scan this folder and all its subfolders';
+
+  @override
+  String get cloudFolderMenuRemove => 'Remove from library';
+
+  @override
+  String get cloudFolderMenuRemoveDesc =>
+      'Files on the server won’t be deleted';
+
+  @override
+  String cloudFolderAddedScanning(String name) {
+    return 'Added “$name” to library · scanning';
+  }
+
+  @override
+  String cloudFolderRemoveTitle(String name) {
+    return 'Remove “$name” from the library?';
+  }
+
+  @override
+  String get cloudFolderRemoveBody =>
+      'Songs in this folder leave the library. Liked songs and songs in playlists stay in the library. History keeps song titles.';
+
+  @override
+  String cloudFolderRemoveDetail(String account) {
+    return 'Files on $account won’t be deleted; you can still browse this folder in Online.';
+  }
+
+  @override
+  String get cloudFolderRemoveConfirm => 'Remove folder';
+
+  @override
+  String cloudFolderRemoved(String name) {
+    return 'Removed “$name” from the library';
+  }
+
+  @override
+  String get cloudFolderUndoStale =>
+      'Couldn’t undo because library folders changed';
 }

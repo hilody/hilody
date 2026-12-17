@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -67,6 +68,17 @@ void main() {
     test('bytes the parser rejects give null, never a throw', () async {
       expect(await KLottieThumb.decode(Uint8List.fromList([1, 2, 3])), isNull);
       expect(await KLottieThumb.decode(Uint8List(0)), isNull);
+    });
+
+    test('rethrows TimeoutException when the parse exceeds timeout', () async {
+      await expectLater(
+        KLottieThumb.decode(
+          _vinyl(),
+          timeout: const Duration(milliseconds: 10),
+          parse: (_) => Completer<Never>().future,
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
     });
   });
 

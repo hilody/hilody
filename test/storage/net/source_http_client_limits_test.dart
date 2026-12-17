@@ -189,6 +189,48 @@ void main() {
       await Future.wait(running);
     });
 
+    test('a scan opting into deadlineIncludesQueue times out while queued without counting as a host timeout', () async {
+      final single = HostLimiter(scanSlots: 1, timeoutsBeforeBackoff: 3);
+      addTearDown(single.dispose);
+      final client = SourceHttpClient(limiter: single);
+      addTearDown(client.close);
+      hangForever();
+      final first = CancelToken();
+      final running = client.send(
+        get('/a', priority: SourcePriority.scan),
+        cancel: first,
+        deadline: const Duration(seconds: 5),
+      );
+      await until(() => server.requests.length == 1, what: 'first scan');
+
+      for (var i = 0; i < 3; i++) {
+        final queued = errOf(
+          await client.send(
+            get('/queued-$i', priority: SourcePriority.scan),
+            deadline: const Duration(milliseconds: 80),
+            deadlineIncludesQueue: true,
+          ),
+        );
+        expect(queued.kind, SourceNetErrorKind.timeout);
+      }
+
+      // Timed-out queued scans left the queue and never incremented backoff.
+      server.handler = (request, _) async => request.response.close();
+      first.cancel();
+      expect(errOf(await running).kind, SourceNetErrorKind.cancelled);
+      expect(
+        okOf(
+          await client.send(
+            get('/after', priority: SourcePriority.scan),
+            deadline: const Duration(milliseconds: 500),
+            deadlineIncludesQueue: true,
+          ),
+        ).status,
+        200,
+      );
+      expect(server.requests.map((r) => r.uri.path), ['/a', '/after']);
+    });
+
     test('an interactive request still times out while queued', () async {
       final single = HostLimiter(interactiveSlots: 1);
       addTearDown(single.dispose);
