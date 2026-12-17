@@ -674,5 +674,255 @@ void main() {
       );
       expect(fetchedLocators, ['x/song.lrc']);
     });
+
+    test('warm stored view does not keep cloud reader alive or fetch on locator or revision change', () async {
+      final davId = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        name: 'Dav',
+        root: 'https://dav.local',
+      );
+      final davTrack = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'x/song.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      await db
+          .into(db.trackDetails)
+          .insert(
+            TrackDetailsCompanion.insert(
+              trackId: Value(davTrack.value),
+              lrcLocator: const Value('x/song.lrc'),
+              lrcRevision: const Value('rev-1'),
+            ),
+          );
+
+      final fetchedLocators = <String>[];
+      final cloudLyrics = CloudLyricsImpl(
+        providerFor: (_) => _FakeLyricsProvider((locator, _) async {
+          fetchedLocators.add(locator);
+          return Ok('Text for $locator');
+        }),
+        kindOf: (_) => SourceKind.webdav,
+        reportAuthFailed: (_) {},
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(_MemSettings()),
+          remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
+          cloudLyricsProvider.overrideWithValue(cloudLyrics),
+          installedPluginsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final storedSub = container.listen(
+        storedTrackLyricsProvider(davTrack),
+        (_, _) {},
+      );
+      addTearDown(storedSub.close);
+      final liveSub = container.listen(
+        trackLyricsProvider(davTrack),
+        (_, _) {},
+      );
+
+      for (var i = 0; i < 30; i++) {
+        await pumpEventQueue();
+        if (container.read(trackLyricsProvider(davTrack)) is LyricsShown &&
+            container.read(storedTrackLyricsProvider(davTrack))
+                is LyricsShown) {
+          break;
+        }
+      }
+      expect(
+        (container.read(
+          storedTrackLyricsProvider(davTrack),
+        ) as LyricsShown).lyrics.lines.single.text,
+        'Text for x/song.lrc',
+      );
+      expect(fetchedLocators, ['x/song.lrc']);
+
+      // Close the live listener: only the stored view remains.
+      liveSub.close();
+      await pumpEventQueue();
+      expect(container.read(trackLyricsProvider(davTrack).exists), isFalse);
+      expect(container.read(cloudLyricsReadProvider(davTrack).exists), isFalse);
+
+      // Same-path revision change and locator change must not trigger network work.
+      await (db.update(db.trackDetails)
+            ..where((d) => d.trackId.equals(davTrack.value)))
+          .write(const TrackDetailsCompanion(lrcRevision: Value('rev-2')));
+      await pumpEventQueue();
+      await (db.update(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(davTrack.value))).write(
+        const TrackDetailsCompanion(lrcLocator: Value('x/changed.lrc')),
+      );
+      await pumpEventQueue();
+
+      expect(fetchedLocators, ['x/song.lrc']);
+      expect(container.read(cloudLyricsReadProvider(davTrack).exists), isFalse);
+      expect(
+        container.read(storedTrackLyricsProvider(davTrack)),
+        isNot(isA<LyricsShown>()),
+      );
+    });
+
+    test('same-path WebDAV sidecar revision change refetches live lyrics without refetching on choice or setting changes', () async {
+      final davId = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        name: 'Dav',
+        root: 'https://dav.local',
+      );
+      final davTrack = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'x/song.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      await db
+          .into(db.trackDetails)
+          .insert(
+            TrackDetailsCompanion.insert(
+              trackId: Value(davTrack.value),
+              lrcLocator: const Value('x/song.lrc'),
+              lrcRevision: const Value('rev-1'),
+            ),
+          );
+
+      final fetchedLocators = <String>[];
+      var version = 1;
+      final cloudLyrics = CloudLyricsImpl(
+        providerFor: (_) => _FakeLyricsProvider((locator, _) async {
+          fetchedLocators.add(locator);
+          return Ok('Version $version text');
+        }),
+        kindOf: (_) => SourceKind.webdav,
+        reportAuthFailed: (_) {},
+      );
+      final settings = _MemSettings();
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(settings),
+          remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
+          cloudLyricsProvider.overrideWithValue(cloudLyrics),
+          installedPluginsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final initial = await settled(container, davTrack);
+      expect(initial, isA<LyricsShown>());
+      expect(
+        (initial as LyricsShown).lyrics.lines.single.text,
+        'Version 1 text',
+      );
+      expect(fetchedLocators, ['x/song.lrc']);
+
+      // Setting flip and choice write must not refetch.
+      await settings.write('lyrics.local_first', 'tag');
+      await pumpEventQueue();
+      await db
+          .into(db.trackLyricsChoices)
+          .insertOnConflictUpdate(
+            TrackLyricsChoicesCompanion.insert(
+              trackId: Value(davTrack.value),
+              mode: 'file',
+              updatedAt: 1000,
+            ),
+          );
+      await pumpEventQueue();
+      expect(fetchedLocators, ['x/song.lrc']);
+
+      // Same-path revision change refetches and updates subscribed text.
+      version = 2;
+      await (db.update(db.trackDetails)
+            ..where((d) => d.trackId.equals(davTrack.value)))
+          .write(const TrackDetailsCompanion(lrcRevision: Value('rev-2')));
+      for (var i = 0; i < 30; i++) {
+        await pumpEventQueue();
+        final state = container.read(trackLyricsProvider(davTrack));
+        if (state is LyricsShown &&
+            state.lyrics.lines.single.text == 'Version 2 text') {
+          break;
+        }
+      }
+      final updated = container.read(trackLyricsProvider(davTrack));
+      expect(updated, isA<LyricsShown>());
+      expect(
+        (updated as LyricsShown).lyrics.lines.single.text,
+        'Version 2 text',
+      );
+      expect(fetchedLocators, ['x/song.lrc', 'x/song.lrc']);
+
+      // An empty sidecar cached as a miss at rev-3 is retried when rev-4 arrives.
+      version = 0;
+      final missTrack = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'z/miss.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      await db
+          .into(db.trackDetails)
+          .insert(
+            TrackDetailsCompanion.insert(
+              trackId: Value(missTrack.value),
+              lrcLocator: const Value('z/miss.lrc'),
+              lrcRevision: const Value('rev-3'),
+            ),
+          );
+      final emptyFetched = <String>[];
+      var missReturnsText = false;
+      final missCloud = CloudLyricsImpl(
+        providerFor: (_) => _FakeLyricsProvider((locator, _) async {
+          emptyFetched.add(locator);
+          return Ok(missReturnsText ? 'Filled at rev 4' : null);
+        }),
+        kindOf: (_) => SourceKind.webdav,
+        reportAuthFailed: (_) {},
+      );
+      final c2 = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(_MemSettings()),
+          remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
+          cloudLyricsProvider.overrideWithValue(missCloud),
+          installedPluginsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(c2.dispose);
+      final missInitial = await settled(c2, missTrack);
+      expect(missInitial, isNot(isA<LyricsShown>()));
+      expect(emptyFetched, ['z/miss.lrc']);
+
+      missReturnsText = true;
+      await (db.update(db.trackDetails)
+            ..where((d) => d.trackId.equals(missTrack.value)))
+          .write(const TrackDetailsCompanion(lrcRevision: Value('rev-4')));
+      for (var i = 0; i < 30; i++) {
+        await pumpEventQueue();
+        if (c2.read(trackLyricsProvider(missTrack)) is LyricsShown) break;
+      }
+      final filled = c2.read(trackLyricsProvider(missTrack));
+      expect(filled, isA<LyricsShown>());
+      expect(
+        (filled as LyricsShown).lyrics.lines.single.text,
+        'Filled at rev 4',
+      );
+      expect(emptyFetched, ['z/miss.lrc', 'z/miss.lrc']);
+    });
   });
 }

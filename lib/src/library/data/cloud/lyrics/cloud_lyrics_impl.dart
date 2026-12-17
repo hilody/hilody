@@ -39,8 +39,7 @@ class CloudLyricsImpl implements CloudLyrics {
   final void Function(String uid) reportAuthFailed;
   final int maxMissed;
 
-  final _missed = <(String, String), bool>{};
-  final _generation = <String, int>{};
+  final _missed = <(String, String, String?), bool>{};
   final _inFlight = <String, Set<CancelToken>>{};
   void Function()? _unlisten;
   bool _disposed = false;
@@ -48,7 +47,6 @@ class CloudLyricsImpl implements CloudLyrics {
   int get missedCount => _missed.length;
 
   void clearAccount(String sourceUid) {
-    _generation[sourceUid] = (_generation[sourceUid] ?? 0) + 1;
     _missed.removeWhere((key, _) => key.$1 == sourceUid);
     final active = _inFlight.remove(sourceUid);
     if (active != null) {
@@ -71,14 +69,14 @@ class CloudLyricsImpl implements CloudLyrics {
     }
   }
 
-  bool _isMissed((String, String) key) {
+  bool _isMissed((String, String, String?) key) {
     final hit = _missed.remove(key);
     if (hit == null) return false;
     _missed[key] = true;
     return true;
   }
 
-  void _rememberMiss((String, String) key) {
+  void _rememberMiss((String, String, String?) key) {
     if (maxMissed <= 0) return;
     _missed.remove(key);
     if (_missed.length >= maxMissed) {
@@ -91,6 +89,7 @@ class CloudLyricsImpl implements CloudLyrics {
   Future<LyricsText?> fetch(
     String sourceUid,
     String locator, {
+    String? revision,
     required CancelToken cancel,
   }) async {
     if (_disposed ||
@@ -99,8 +98,7 @@ class CloudLyricsImpl implements CloudLyrics {
         cancel.isCancelled) {
       return null;
     }
-    final gen = _generation[sourceUid] ?? 0;
-    final key = (sourceUid, locator);
+    final key = (sourceUid, locator, revision);
     if (_isMissed(key)) return null;
     final provider = providerFor(sourceUid);
     if (provider == null) return null;
@@ -120,11 +118,7 @@ class CloudLyricsImpl implements CloudLyrics {
       active?.remove(reqCancel);
       if (active != null && active.isEmpty) _inFlight.remove(sourceUid);
     }
-    final stale =
-        _disposed ||
-        cancel.isCancelled ||
-        reqCancel.isCancelled ||
-        (_generation[sourceUid] ?? 0) != gen;
+    final stale = _disposed || cancel.isCancelled || reqCancel.isCancelled;
     if (stale) return null;
     switch (result) {
       case Ok(:final value):

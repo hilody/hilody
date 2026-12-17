@@ -10,21 +10,24 @@ class CloudLyricsItem {
     required this.sourceUid,
     required this.kind,
     required this.locator,
+    this.revision,
   });
 
   final String sourceUid;
   final String kind;
   final String locator;
+  final String? revision;
 
   @override
   bool operator ==(Object other) =>
       other is CloudLyricsItem &&
       other.sourceUid == sourceUid &&
       other.kind == kind &&
-      other.locator == locator;
+      other.locator == locator &&
+      other.revision == revision;
 
   @override
-  int get hashCode => Object.hash(sourceUid, kind, locator);
+  int get hashCode => Object.hash(sourceUid, kind, locator, revision);
 }
 
 /// What the database knows about the lyrics of one track. The audio path and

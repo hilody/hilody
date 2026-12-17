@@ -45,6 +45,31 @@ Duration? _noRetry(int count, Object error) => null;
 /// Cloud lyrics port. Inert by default; overridden at the composition root.
 final cloudLyricsProvider = Provider<CloudLyrics>((_) => const NoCloudLyrics());
 
+const _maxPublishedCloudLyrics = 128;
+
+class _PublishedCloudLyrics
+    extends Notifier<Map<CloudLyricsItem, LocalLyricsRead>> {
+  @override
+  Map<CloudLyricsItem, LocalLyricsRead> build() => const {};
+
+  void publish(CloudLyricsItem item, LocalLyricsRead read) {
+    if (identical(state[item], read)) return;
+    final next = Map<CloudLyricsItem, LocalLyricsRead>.of(state);
+    next.remove(item);
+    while (next.length >= _maxPublishedCloudLyrics) {
+      next.remove(next.keys.first);
+    }
+    next[item] = read;
+    state = next;
+  }
+}
+
+final _publishedCloudLyricsProvider =
+    NotifierProvider<
+      _PublishedCloudLyrics,
+      Map<CloudLyricsItem, LocalLyricsRead>
+    >(_PublishedCloudLyrics.new);
+
 Future<LocalLyricsRead> _readCloudLyrics(
   TrackId id,
   CloudLyrics cloudLyrics,
@@ -56,6 +81,7 @@ Future<LocalLyricsRead> _readCloudLyrics(
     fetched = await cloudLyrics.fetch(
       item.sourceUid,
       item.locator,
+      revision: item.revision,
       cancel: cancel,
     );
   } on Object catch (e) {
@@ -134,8 +160,9 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
 );
 
 /// Network-backed file-tier lyrics for a live cloud track (Subsonic lyrics or
-/// WebDAV `.lrc` sidecar). Only started by lookup-enabled views; stored views
-/// reuse an already loaded result without starting network work.
+/// WebDAV `.lrc` sidecar). Only watched by lookup-enabled views; completed
+/// results are published separately so stored views can observe them without
+/// keeping a network provider alive.
 final cloudLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
   (ref, id) async {
     final cloudLyrics = ref.read(cloudLyricsProvider);
@@ -153,7 +180,20 @@ final cloudLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
     if (playable is! RemoteStream || playable.origin is! CloudOrigin) {
       return const LocalLyricsRead();
     }
-    return _readCloudLyrics(id, cloudLyrics, cloudItem, cloudCancel);
+    final result = await _readCloudLyrics(
+      id,
+      cloudLyrics,
+      cloudItem,
+      cloudCancel,
+    );
+    if (!cloudCancel.isCancelled &&
+        ref.mounted &&
+        (result.lrc != null || result.tag != null)) {
+      ref
+          .read(_publishedCloudLyricsProvider.notifier)
+          .publish(cloudItem, result);
+    }
+    return result;
   },
   isAutoDispose: true,
   retry: _noRetry,
@@ -202,20 +242,24 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
   final f = facts.value;
   final pin = ref.watch(lyricsPinProvider(id));
   LocalLyricsRead? cloudResult;
+  final cloudItem = f?.cloudItem;
   final cloudEligible =
-      f != null && f.cloudItem != null && result.unavailable == null;
+      f != null && cloudItem != null && result.unavailable == null;
   if (cloudEligible) {
-    final cloudExists = ref.watch(cloudLyricsReadProvider(id).exists);
     if (lookup && !f.off && !f.file && pin.isLoading && !pin.hasValue) {
       return const LyricsLoading();
     }
     final wantsCloudFetch = lookup && !f.off && (pin.value == null || f.file);
-    if (cloudExists || wantsCloudFetch) {
+    if (wantsCloudFetch) {
       final cloudRead = ref.watch(cloudLyricsReadProvider(id));
-      if (wantsCloudFetch && cloudRead.isLoading && !cloudRead.hasValue) {
+      if (cloudRead.isLoading && !cloudRead.hasValue) {
         return const LyricsLoading();
       }
       cloudResult = cloudRead.value;
+    } else {
+      cloudResult = ref.watch(
+        _publishedCloudLyricsProvider.select((m) => m[cloudItem]),
+      );
     }
   }
   final pick = pickLocalLyrics(

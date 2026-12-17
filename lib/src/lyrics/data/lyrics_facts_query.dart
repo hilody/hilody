@@ -98,12 +98,22 @@ CloudLyricsItem? _cloudItemOf(QueryRow row) {
   if (kind == SourceKind.subsonic) {
     final locator = row.readNullable<String>('locator');
     if (locator == null || locator.isEmpty) return null;
-    return CloudLyricsItem(sourceUid: uid, kind: kind!, locator: locator);
+    return CloudLyricsItem(
+      sourceUid: uid,
+      kind: kind!,
+      locator: locator,
+      revision: row.readNullable<String>('revision'),
+    );
   }
   if (kind == SourceKind.webdav) {
     final lrc = row.readNullable<String>('lrc_locator');
     if (lrc == null || lrc.isEmpty) return null;
-    return CloudLyricsItem(sourceUid: uid, kind: kind!, locator: lrc);
+    return CloudLyricsItem(
+      sourceUid: uid,
+      kind: kind!,
+      locator: lrc,
+      revision: row.readNullable<String>('lrc_revision'),
+    );
   }
   return null;
 }

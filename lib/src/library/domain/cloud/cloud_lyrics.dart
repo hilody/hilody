@@ -24,6 +24,7 @@ abstract interface class CloudLyrics {
   Future<LyricsText?> fetch(
     String sourceUid,
     String locator, {
+    String? revision,
     required CancelToken cancel,
   });
 }
@@ -36,6 +37,7 @@ final class NoCloudLyrics implements CloudLyrics {
   Future<LyricsText?> fetch(
     String sourceUid,
     String locator, {
+    String? revision,
     required CancelToken cancel,
   }) async => null;
 }
