@@ -7,8 +7,36 @@ import 'mpv_options.dart';
 
 final _log = Logger('RemoteLoadHook');
 
-/// Demuxer formats the port may ask for (the engine adds `[none]`).
-const remoteFormats = {'mp3', 'mov', 'matroska'};
+/// Demuxer formats allowed for plugin streams.
+const pluginRemoteFormats = {'mp3', 'mov', 'matroska'};
+
+/// Demuxer formats allowed for cloud streams.
+const cloudRemoteFormats = {
+  'mp3',
+  'mov',
+  'matroska',
+  'flac',
+  'ogg',
+  'wav',
+  'aiff',
+  'ape',
+  'wv',
+  'dsf',
+  'aac',
+};
+
+/// Demuxer formats the port may ask for on [path] (the engine adds `[none]`).
+/// Only the `source-cloud` route gets the extended library set; every other
+/// route keeps the minimal plugin allowlist.
+Set<String> remoteFormats(String path) {
+  final segments = Uri.tryParse(path)?.pathSegments;
+  if (segments != null &&
+      segments.length >= 2 &&
+      segments[1] == 'source-cloud') {
+    return cloudRemoteFormats;
+  }
+  return pluginRemoteFormats;
+}
 
 /// mpv opens nothing for this name: the entry fails without a request.
 const refusedStreamUrl = 'hilody-refused://';
@@ -114,7 +142,7 @@ Future<HookOutcome> runRemoteLoadHook({
     return HookOutcome.refused;
   }
   final format = slot.options.format;
-  if (!remoteFormats.contains(format)) {
+  if (!remoteFormats(path).contains(format)) {
     onCode(slot.token, codeOptionsNotApplied);
     await _refuse(mpv, slot, quiet, 'format "$format" is not allowed');
     return HookOutcome.refused;
