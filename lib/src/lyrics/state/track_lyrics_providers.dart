@@ -85,7 +85,7 @@ Future<LocalLyricsRead> _readCloudLyrics(
 /// What the local sources hold for one track. Re-runs only when the file
 /// identity changes (revisions, `.lrc` locator), never on a choice write or a
 /// setting flip. Playability comes only from the playback resolver; a track
-/// without a local file is answered without any I/O except live cloud lyrics.
+/// without a local file is answered without any I/O or network work.
 final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
   (ref, id) async {
     final loader = ref.read(lyricsLoaderProvider);
@@ -93,11 +93,9 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
     final cancel = LoadCancel();
     ref.onDispose(cancel.cancel);
     final resolver = ref.read(playableResolverProvider);
-    final selected = await ref.watch(
-      lyricsFactsProvider(id).selectAsync((f) => (f?.readKey, f?.cloudItem)),
+    final key = await ref.watch(
+      lyricsFactsProvider(id).selectAsync((f) => f?.readKey),
     );
-    final key = selected.$1;
-    final cloudItem = selected.$2;
     final playable = (await resolver.resolve([id]))[id];
     switch (playable) {
       case LocalFile(:final path):
@@ -118,20 +116,10 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
           if (!cancel.isCancelled) rethrow;
           return await Completer<LocalLyricsRead>().future;
         }
-      case RemoteStream(origin: CloudOrigin()) when cloudItem != null:
-        final cloudCancel = CancelToken();
-        ref.onDispose(cloudCancel.cancel);
-        return _readCloudLyrics(
-          id,
-          ref.read(cloudLyricsProvider),
-          cloudItem,
-          cloudCancel,
-        );
       // A remote track has no local file, so it has no local lyrics: the
-      // order goes on to the cache and the lookup. A `remote` failure of the
-      // resolver is transient (timeout, proxy not ready) and reads the same.
-      // Any non-plugin remote kind and a build without the online playback
-      // (no such rows today) have no local file either and take this arm.
+      // order goes on to cloud file lyrics (when lookup is enabled), the cache
+      // and online lookup. A `remote` failure of the resolver is transient
+      // (timeout, proxy not ready) and reads the same.
       case RemoteStream():
       case Unplayable(reason: UnplayableReason.remote):
         return const LocalLyricsRead();
@@ -140,6 +128,32 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
       case null:
         return const LocalLyricsRead.unavailable(UnplayableReason.unknownTrack);
     }
+  },
+  isAutoDispose: true,
+  retry: _noRetry,
+);
+
+/// Network-backed file-tier lyrics for a live cloud track (Subsonic lyrics or
+/// WebDAV `.lrc` sidecar). Only started by lookup-enabled views; stored views
+/// reuse an already loaded result without starting network work.
+final cloudLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
+  (ref, id) async {
+    final cloudLyrics = ref.read(cloudLyricsProvider);
+    final resolver = ref.read(playableResolverProvider);
+    final cloudCancel = CancelToken();
+    ref.onDispose(cloudCancel.cancel);
+    final cloudItem = await ref.watch(
+      lyricsFactsProvider(id).selectAsync((f) => f?.cloudItem),
+    );
+    if (cloudItem == null || cloudCancel.isCancelled) {
+      return const LocalLyricsRead();
+    }
+    final playable = (await resolver.resolve([id]))[id];
+    if (cloudCancel.isCancelled) return const LocalLyricsRead();
+    if (playable is! RemoteStream || playable.origin is! CloudOrigin) {
+      return const LocalLyricsRead();
+    }
+    return _readCloudLyrics(id, cloudLyrics, cloudItem, cloudCancel);
   },
   isAutoDispose: true,
   retry: _noRetry,
@@ -185,14 +199,35 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     _log.warning('track ${id.value}: lyrics read failed');
     return const LyricsNone();
   }
-  final pick = pickLocalLyrics(tag: result.tag, lrc: result.lrc, first: first);
   final f = facts.value;
+  final pin = ref.watch(lyricsPinProvider(id));
+  LocalLyricsRead? cloudResult;
+  final cloudEligible =
+      f != null && f.cloudItem != null && result.unavailable == null;
+  if (cloudEligible) {
+    final cloudExists = ref.watch(cloudLyricsReadProvider(id).exists);
+    if (lookup && !f.off && !f.file && pin.isLoading && !pin.hasValue) {
+      return const LyricsLoading();
+    }
+    final wantsCloudFetch = lookup && !f.off && (pin.value == null || f.file);
+    if (cloudExists || wantsCloudFetch) {
+      final cloudRead = ref.watch(cloudLyricsReadProvider(id));
+      if (wantsCloudFetch && cloudRead.isLoading && !cloudRead.hasValue) {
+        return const LyricsLoading();
+      }
+      cloudResult = cloudRead.value;
+    }
+  }
+  final pick = pickLocalLyrics(
+    tag: result.tag ?? cloudResult?.tag,
+    lrc: result.lrc ?? cloudResult?.lrc,
+    first: first,
+  );
   // The track's own streaming source, when it has one with lyrics.
   final own = ref.watch(playingSourceProvider(id));
   final target = f == null ? null : lookupTargetOf(f, own);
   final key = target?.cacheKey ?? '';
   final item = f?.item;
-  final pin = ref.watch(lyricsPinProvider(id));
   final cache = ref.watch(onlineCacheEntriesProvider(key));
   // Cached lyrics of the own source are read before the first state, or every
   // replay would show another source for a moment and then swap.

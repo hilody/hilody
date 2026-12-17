@@ -40,18 +40,35 @@ class CloudLyricsImpl implements CloudLyrics {
   final int maxMissed;
 
   final _missed = <(String, String), bool>{};
+  final _generation = <String, int>{};
+  final _inFlight = <String, Set<CancelToken>>{};
   void Function()? _unlisten;
+  bool _disposed = false;
 
   int get missedCount => _missed.length;
 
   void clearAccount(String sourceUid) {
+    _generation[sourceUid] = (_generation[sourceUid] ?? 0) + 1;
     _missed.removeWhere((key, _) => key.$1 == sourceUid);
+    final active = _inFlight.remove(sourceUid);
+    if (active != null) {
+      for (final token in active.toList()) {
+        token.cancel();
+      }
+    }
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _unlisten?.call();
     _unlisten = null;
     _missed.clear();
+    final all = _inFlight.values.expand((s) => s).toList();
+    _inFlight.clear();
+    for (final token in all) {
+      token.cancel();
+    }
   }
 
   bool _isMissed((String, String) key) {
@@ -76,20 +93,39 @@ class CloudLyricsImpl implements CloudLyrics {
     String locator, {
     required CancelToken cancel,
   }) async {
-    if (sourceUid.isEmpty || locator.isEmpty || cancel.isCancelled) return null;
+    if (_disposed ||
+        sourceUid.isEmpty ||
+        locator.isEmpty ||
+        cancel.isCancelled) {
+      return null;
+    }
+    final gen = _generation[sourceUid] ?? 0;
     final key = (sourceUid, locator);
     if (_isMissed(key)) return null;
     final provider = providerFor(sourceUid);
     if (provider == null) return null;
     final kind = kindOf(sourceUid);
+    final reqCancel = CancelToken();
+    final unlink = cancel.listen(reqCancel.cancel);
+    _inFlight.putIfAbsent(sourceUid, () => <CancelToken>{}).add(reqCancel);
     final Result<String?, SourceError> result;
     try {
-      result = await provider.fetchLyrics(locator, cancel: cancel);
+      result = await provider.fetchLyrics(locator, cancel: reqCancel);
     } on Object catch (e) {
       _log.fine('cloud lyrics threw (${e.runtimeType})');
       return null;
+    } finally {
+      unlink();
+      final active = _inFlight[sourceUid];
+      active?.remove(reqCancel);
+      if (active != null && active.isEmpty) _inFlight.remove(sourceUid);
     }
-    if (cancel.isCancelled) return null;
+    final stale =
+        _disposed ||
+        cancel.isCancelled ||
+        reqCancel.isCancelled ||
+        (_generation[sourceUid] ?? 0) != gen;
+    if (stale) return null;
     switch (result) {
       case Ok(:final value):
         if (value == null || value.trim().isEmpty) {

@@ -263,20 +263,24 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
   `cloudLyricsProvider` (defaults to `NoCloudLyrics`; overridden in
   `lib/hilody.dart` with `CloudLyricsImpl`, which fetches via
   `StorageProvider.fetchLyrics`, keeps a per-session 512-entry LRU negative
-  cache for confirmed misses without caching transient failures, and reports
-  auth failures to `CloudSyncController`), `localLyricsReadProvider(id)`
-  (resolver + loader; re-runs only when the file identity changes, so a choice
-  write or a setting flip reads nothing; an unplayable track is
-  `LocalLyricsRead.unavailable`, no I/O; a cloud `RemoteStream(origin: CloudOrigin)`
-  with `facts.cloudItem != null` fetches via `cloudLyricsProvider` and parses
-  as file-tier lyrics (`LyricsOrigin.lrc` for WebDAV sidecars, `LyricsOrigin.tag`
-  for Subsonic) so user pins win and online lookup acts as fallback; a plugin
-  remote track, and a transient `remote` resolver failure, read as "no local
-  lyrics" (`LocalLyricsRead()`, no I/O) so the normal order (choice, kept copy,
-  cache, lookup) applies to them; `unavailable` stays for tracks that cannot
-  play (missing, hidden, CUE, no mount, removed source, uninstalled plugin
-  (`sourceRemoved`), Pro-locked, unknown track); a cancelled request never
-  completes, nobody consumes it), `trackLyricsProvider(id)`
+  cache for confirmed misses without caching transient failures, cancels and
+  drops stale in-flight results on account edits/drops via a per-account
+  generation check, and reports auth failures to `CloudSyncController`),
+  `localLyricsReadProvider(id)` (strictly local resolver + loader with zero
+  network work; re-runs only when the file identity changes, so a choice write
+  or a setting flip reads nothing; an unplayable track is
+  `LocalLyricsRead.unavailable`, no I/O; any `RemoteStream` and a transient
+  `remote` resolver failure read as "no local lyrics" (`LocalLyricsRead()`, no
+  I/O); `unavailable` stays for tracks that cannot play — missing, hidden, CUE,
+  no mount, removed source, uninstalled plugin (`sourceRemoved`), Pro-locked,
+  unknown track; a cancelled request never completes, nobody consumes it),
+  `cloudLyricsReadProvider(id)` (separate network-backed file-tier reader for a
+  live cloud `RemoteStream(origin: CloudOrigin)` with `facts.cloudItem != null`;
+  parses as `LyricsOrigin.lrc` for WebDAV sidecars or `LyricsOrigin.tag` for
+  Subsonic so user pins win and online lookup acts as fallback; started only by
+  lookup-enabled views when no existing pin already wins, while
+  `storedTrackLyricsProvider` never starts it cold and reuses an already loaded
+  value if active), `trackLyricsProvider(id)`
   (a refresh of the same track keeps what it shows; `TrackLyrics`: `LyricsLoading`, `LyricsShown`, `LyricsNone`, `LyricsOff`,
   `LyricsUnavailable`; applies the selection order and the choice),
   `playingLyricsProvider` (lyrics of the loaded entry with its entry id; loading

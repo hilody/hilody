@@ -9,13 +9,16 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/lyrics/cloud_lyrics_impl.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_lyrics.dart';
 import 'package:hilody/src/lyrics/data/lyrics_facts_query.dart';
 import 'package:hilody/src/lyrics/data/online/pin_store.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_facts.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/stored_track_lyrics_provider.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/domain/settings_store.dart';
@@ -220,6 +223,104 @@ void main() {
         expect(calls, 3);
       },
     );
+
+    test('account edit while lyrics request is pending cancels it and drops late 401/results/misses', () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final sourceId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        name: 'Nav',
+        root: 'https://nav.local',
+      );
+      await (db.update(db.sources)..where((s) => s.id.equals(sourceId))).write(
+        SourcesCompanion(
+          account: const Value('alice'),
+          configJson: Value(cloudConfig('{}', {'password': 'old-pw'})),
+        ),
+      );
+      await db
+          .into(db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(sourceId), addedAt: 1),
+          );
+      final uid = (await (db.select(
+        db.sources,
+      )..where((s) => s.id.equals(sourceId))).getSingle()).uid;
+
+      final authFailed = <String>[];
+      final pending401 = Completer<Result<String?, SourceError>>();
+      final pendingOldText = Completer<Result<String?, SourceError>>();
+      final pendingOldMiss = Completer<Result<String?, SourceError>>();
+      CancelToken? capturedToken;
+      var providerVersion = 0;
+
+      final sessions = CloudAccountSessions(
+        db,
+        (kind, address, user, {password, storedAuth}) {
+          providerVersion++;
+          final version = providerVersion;
+          return _FakeLyricsProvider((locator, cancel) {
+            if (version == 1) {
+              if (locator == 'late-401') {
+                capturedToken = cancel;
+                return pending401.future;
+              }
+              if (locator == 'late-text') return pendingOldText.future;
+              if (locator == 'late-miss') return pendingOldMiss.future;
+            }
+            return Future.value(const Ok('[00:09.00]Fresh account lyrics'));
+          });
+        },
+        isNeedsLogin: (_) => false,
+        onAuthFailed: authFailed.add,
+      );
+      addTearDown(sessions.close);
+      await sessions.ready;
+
+      final impl = CloudLyricsImpl.fromSessions(sessions);
+      addTearDown(impl.dispose);
+
+      final f401 = impl.fetch(uid, 'late-401', cancel: CancelToken());
+      final fText = impl.fetch(uid, 'late-text', cancel: CancelToken());
+      final fMiss = impl.fetch(uid, 'late-miss', cancel: CancelToken());
+      await pumpEventQueue();
+      expect(capturedToken?.isCancelled, isFalse);
+
+      // Account credentials are edited -> session drops old provider and bumps generation.
+      await (db.update(db.sources)..where((s) => s.id.equals(sourceId))).write(
+        SourcesCompanion(
+          configJson: Value(cloudConfig('{}', {'password': 'new-pw'})),
+        ),
+      );
+      await pumpEventQueue();
+      expect(capturedToken?.isCancelled, isTrue);
+
+      // Late responses from the old provider arrive after the replacement account is live.
+      pending401.complete(
+        const Err(SourceError(SourceErrorKind.authFailed, statusCode: 401)),
+      );
+      pendingOldText.complete(const Ok('[00:01.00]Stale lyrics'));
+      pendingOldMiss.complete(const Ok(null));
+
+      expect(await f401, isNull);
+      expect(await fText, isNull);
+      expect(await fMiss, isNull);
+      expect(
+        authFailed,
+        isEmpty,
+        reason: 'late 401 must not invalidate replacement credentials',
+      );
+      expect(
+        impl.missedCount,
+        0,
+        reason: 'late miss must not pollute replacement session cache',
+      );
+
+      // Fresh fetch on replacement account succeeds cleanly.
+      final fresh = await impl.fetch(uid, 'late-miss', cancel: CancelToken());
+      expect(fresh?.text, '[00:09.00]Fresh account lyrics');
+    });
   });
 
   group('watchLyricsFacts cloudItem', () {
@@ -461,6 +562,117 @@ void main() {
       expect(afterPin, isA<LyricsShown>());
       expect((afterPin as LyricsShown).lyrics.origin, LyricsOrigin.online);
       expect(afterPin.lyrics.lines.single.text, 'Pinned wins');
+    });
+
+    test('stored view starts zero cloud fetches cold, reuses loaded cloud lyrics, and pins do not wait on cloud fetch', () async {
+      final davId = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        name: 'Dav',
+        root: 'https://dav.local',
+      );
+      final subId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        name: 'Nav',
+        root: 'https://nav.local',
+      );
+      final davTrack = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'x/song.flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      await db
+          .into(db.trackDetails)
+          .insert(
+            TrackDetailsCompanion.insert(
+              trackId: Value(davTrack.value),
+              lrcLocator: const Value('x/song.lrc'),
+            ),
+          );
+      final pinnedSubTrack = TrackId(
+        await addTrack(
+          db,
+          subId,
+          locator: 'hang-song',
+          status: TrackStatus.remote,
+        ),
+      );
+      await PinStore(db).put(
+        pinnedSubTrack,
+        providerId: 'plugin-lrclib',
+        providerName: 'LRCLIB',
+        remoteId: 'r-pin',
+        syncedText: '[00:03.00]Pinned immediate',
+        now: 1000,
+      );
+
+      final fetchedLocators = <String>[];
+      final hangGate = Completer<Result<String?, SourceError>>();
+      final cloudLyrics = CloudLyricsImpl(
+        providerFor: (_) => _FakeLyricsProvider((locator, _) {
+          fetchedLocators.add(locator);
+          if (locator == 'hang-song') return hangGate.future;
+          return Future.value(const Ok('Sidecar text'));
+        }),
+        kindOf: (_) => SourceKind.webdav,
+        reportAuthFailed: (_) {},
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(_MemSettings()),
+          remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
+          cloudLyricsProvider.overrideWithValue(cloudLyrics),
+          installedPluginsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // 1. Cold stored view for cloud track makes ZERO network requests.
+      final storedColdSub = container.listen(
+        storedTrackLyricsProvider(davTrack),
+        (_, _) {},
+      );
+      addTearDown(storedColdSub.close);
+      for (var i = 0; i < 30; i++) {
+        await pumpEventQueue();
+        if (container.read(storedTrackLyricsProvider(davTrack))
+            is! LyricsLoading) {
+          break;
+        }
+      }
+      expect(
+        container.read(storedTrackLyricsProvider(davTrack)),
+        isNot(isA<LyricsShown>()),
+      );
+      expect(fetchedLocators, isEmpty);
+
+      // 2. Lookup-enabled view loads cloud lyrics once; stored view reuses them with 0 extra calls.
+      final liveState = await settled(container, davTrack);
+      expect(liveState, isA<LyricsShown>());
+      expect(fetchedLocators, ['x/song.lrc']);
+      await pumpEventQueue();
+      final storedWarm = container.read(storedTrackLyricsProvider(davTrack));
+      expect(storedWarm, isA<LyricsShown>());
+      expect(
+        (storedWarm as LyricsShown).lyrics.lines.single.text,
+        'Sidecar text',
+      );
+      expect(fetchedLocators, ['x/song.lrc']);
+
+      // 3. Track with an existing pin shows the pin immediately without waiting on or starting cloud fetch.
+      final pinnedState = await settled(container, pinnedSubTrack);
+      expect(pinnedState, isA<LyricsShown>());
+      expect(
+        (pinnedState as LyricsShown).lyrics.lines.single.text,
+        'Pinned immediate',
+      );
+      expect(fetchedLocators, ['x/song.lrc']);
     });
   });
 }
