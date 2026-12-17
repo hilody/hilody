@@ -21,6 +21,7 @@ import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 
 import '../../plugins/data/store_test_support.dart';
 import '../../plugins/state/state_test_support.dart';
+import '../../support/async_settle.dart';
 
 const _zips = 'test/plugins/fixtures/seekbar/zips';
 const _url = 'https://repo.example.com/plugins.json';
@@ -367,9 +368,13 @@ void main() {
         );
         h.addListener(stylesSub);
         h.addListener(resolvedSub);
-        for (var i = 0; i < 10; i++) {
-          await Future<void>.delayed(Duration.zero);
-        }
+        await until(
+          () =>
+              h.container.read(installedPluginsProvider).hasValue &&
+              activity.hasListener,
+          timeout: const Duration(seconds: 2),
+          what: 'installed plugins to load and activity stream to have a listener',
+        );
         expect(
           h.container.read(installedSeekStylesProvider).isLoading,
           isTrue,
@@ -385,9 +390,11 @@ void main() {
         activity.add(
           PluginActivitySnapshot(missing: {id: RestoreAction.download}),
         );
-        for (var i = 0; i < 10; i++) {
-          await Future<void>.delayed(Duration.zero);
-        }
+        await until(
+          () => h.container.read(installedSeekStylesProvider).hasValue,
+          timeout: const Duration(seconds: 2),
+          what: 'installedSeekStylesProvider to settle after initial activity snapshot',
+        );
 
         final settled = h.container.read(installedSeekStylesProvider);
         expect(settled.hasValue, isTrue);
@@ -451,60 +458,71 @@ void main() {
       expect(h.container.read(resolvedSeekStyleProvider).mainPending, isFalse);
     });
 
-    test(
-      'does not rebuild on activity progress ticks after initial snapshot',
-      () async {
-        final activity = StreamController<PluginActivitySnapshot>.broadcast();
-        addTearDown(activity.close);
-        final counter = _CountingInstalledSeekStyles();
-        h = StateHarness(
-          more: [
-            pluginActivityProvider.overrideWith((ref) => activity.stream),
-            installedSeekStylesProvider.overrideWith(() => counter),
-          ],
-        );
-        final id = await install('neon');
-        h.addListener(
-          h.container.listen(installedSeekStylesProvider, (_, _) {}),
-        );
-        for (var i = 0; i < 10; i++) {
-          await Future<void>.delayed(Duration.zero);
-        }
-        activity.add(const PluginActivitySnapshot());
-        for (var i = 0; i < 10; i++) {
-          await Future<void>.delayed(Duration.zero);
-        }
-        expect(h.container.read(installedSeekStylesProvider).hasValue, isTrue);
-        final buildsAfterSettle = counter.builds;
+    test('does not rebuild on activity progress ticks after initial snapshot', () async {
+      final activity = StreamController<PluginActivitySnapshot>.broadcast();
+      addTearDown(activity.close);
+      final counter = _CountingInstalledSeekStyles();
+      h = StateHarness(
+        more: [
+          pluginActivityProvider.overrideWith((ref) => activity.stream),
+          installedSeekStylesProvider.overrideWith(() => counter),
+        ],
+      );
+      final id = await install('neon');
+      h.addListener(h.container.listen(installedSeekStylesProvider, (_, _) {}));
+      await until(
+        () =>
+            h.container.read(installedPluginsProvider).hasValue &&
+            activity.hasListener,
+        timeout: const Duration(seconds: 2),
+        what:
+            'installed plugins to load and activity stream to have a listener',
+      );
+      activity.add(const PluginActivitySnapshot());
+      await until(
+        () => h.container.read(installedSeekStylesProvider).hasValue,
+        timeout: const Duration(seconds: 2),
+        what: 'installedSeekStylesProvider to settle after initial activity snapshot',
+      );
+      expect(h.container.read(installedSeekStylesProvider).hasValue, isTrue);
+      final buildsAfterSettle = counter.builds;
 
-        // Emit several progress updates (updating ids and update-all ticks).
-        activity.add(PluginActivitySnapshot(updating: {id}));
-        activity.add(
-          PluginActivitySnapshot(
-            updating: {id},
-            updateAll: const UpdateAllState(running: true, done: 1, total: 3),
-          ),
-        );
-        activity.add(
-          const PluginActivitySnapshot(
-            updateAll: UpdateAllState(running: true, done: 2, total: 3),
-          ),
-        );
-        activity.add(
-          const PluginActivitySnapshot(
-            updateAll: UpdateAllState(running: false, done: 3, total: 3),
-          ),
-        );
-        for (var i = 0; i < 10; i++) {
-          await Future<void>.delayed(Duration.zero);
-        }
+      // Emit several progress updates (updating ids and update-all ticks).
+      activity.add(PluginActivitySnapshot(updating: {id}));
+      activity.add(
+        PluginActivitySnapshot(
+          updating: {id},
+          updateAll: const UpdateAllState(running: true, done: 1, total: 3),
+        ),
+      );
+      activity.add(
+        const PluginActivitySnapshot(
+          updateAll: UpdateAllState(running: true, done: 2, total: 3),
+        ),
+      );
+      const lastSnapshot = PluginActivitySnapshot(
+        updateAll: UpdateAllState(running: false, done: 3, total: 3),
+      );
+      activity.add(lastSnapshot);
+      await until(
+        () => identical(
+          h.container.read(pluginActivityProvider).value,
+          lastSnapshot,
+        ),
+        timeout: const Duration(seconds: 2),
+        what: 'last progress snapshot to reach pluginActivityProvider',
+      );
+      await pumpEventQueue();
+      expect(
+        h.container.read(pluginActivityProvider).value,
+        same(lastSnapshot),
+      );
 
-        expect(
-          counter.builds,
-          buildsAfterSettle,
-          reason: 'progress ticks must not rebuild installedSeekStylesProvider',
-        );
-      },
-    );
+      expect(
+        counter.builds,
+        buildsAfterSettle,
+        reason: 'progress ticks must not rebuild installedSeekStylesProvider',
+      );
+    });
   });
 }
