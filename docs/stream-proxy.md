@@ -1,0 +1,261 @@
+# Stream proxy and flattened HLS
+
+Read this file when working on remote audio streaming, the local HTTP loopback
+proxy, mid-stream recovery, URL refresh, or fMP4 HLS flattening. Scope:
+`lib/src/playback/data/stream_proxy/` (shared proxy core),
+`lib/src/online/data/proxy/` (plugin route, refresh, HLS flattening),
+`lib/src/online/domain/hls/` (pure HLS playlist parser), and
+`lib/src/online/data/playback/`. Related: [playback.md](playback.md) (engine
+`on_load` pinning, controller cut/stall rules) and `docs/online-sources.md`.
+
+## Role and callers
+
+Remote tracks never pass upstream URLs directly to libmpv. Every remote stream
+is served over an ephemeral loopback server (`127.0.0.1`) so the app controls
+pinned DNS/TLS, host allowlists, header stripping, mid-stream reconnects,
+signed-URL refresh, and HLS flattening while libmpv stays pinned to
+`protocol_whitelist=[none]`.
+
+- **Shared core (`lib/src/playback/data/stream_proxy/`):** owns the loopback
+  listener, pre-check, token validation, route registry, byte-range parsing,
+  media sniffing, playthrough lifecycle, body pacing, progressive chunk pump,
+  recovery/backoff loop, network wake, failure memory, and `StreamCache` seam.
+- **Plugin route (`lib/src/online/data/proxy/`, `lib/src/online/data/playback/remote_playback_impl.dart`):**
+  `OnlineRemotePlayback` registers `source-plugin` on the shared listener and
+  supplies `StreamingRunClient` resolution, `PluginHttpClient` pinned dialling,
+  `LockGate` Free/Pro checks, `InstallWatcher`, `StreamRefresh`, and flattened
+  fMP4 HLS serving. `onlineRemotePlaybackProvider` is a plain app-lifetime
+  `Provider` (never `autoDispose`, `ref.read` only; closes listener on dispose)
+  and never writes the database.
+- **Cloud route (`source-cloud`):** `RoutedRemotePlayback` already routes
+  `source-cloud` to `cloudRemotePlaybackProvider`, which currently defaults to
+  `NoRemotePlayback` today.
+
+## Loopback listener and request lifecycle
+
+1. **Bind and rebind (`loopback_listener.dart`, `proxy_token.dart`):**
+   `LoopbackListener` binds `127.0.0.1` on an ephemeral port with a per-run
+   32-byte random `ProxyToken` (constant-time compare) and `serverIdle = 10 s`.
+   Active requests are capped at `maxConnections` (32; overflow returns `503`,
+   idle sockets do not count). If the OS kills the listener, `onDown` ends all
+   playthroughs and the listener rebinds (trying the last port first, then any
+   ephemeral port; new ports invalidate old URLs so the next Play re-resolves).
+2. **Pre-check (`proxy_precheck.dart`):** runs on raw `dart:io` `HttpRequest`
+   before `shelf` sees the request:
+   - `Host` must equal `127.0.0.1:<port>`, no `x-forwarded-*` headers, and
+     origin-form target (no scheme/authority) -> else `404` (DNS rebinding guard).
+   - Method must be `GET` or `HEAD` -> else `405`.
+   - No query string, valid path shape, and matching `ProxyToken` -> else `404`.
+   All refusals close the connection with no body and no CORS headers.
+3. **Route dispatch (`proxy_routes.dart`, `proxy_handler.dart`):** routes by
+   the segment after the token (`source-plugin`). Active streaming bodies are
+   capped at `maxBodiesPerUrl` (2) and `maxBodies` (6). A `GET` is served only
+   while the playthrough is not dead/ended and has at least one counted engine
+   call (`refs > 0`).
+4. **Failure memory (`failure_memory.dart`):** stores the last `RemoteFailure`
+   per canonical URL (`failureCap = 256`, `failureTtl = 2 min`). While the
+   engine counts a URL (`hold`/`release`), its record never expires and is never
+   evicted; TTL begins when the last holder releases. Sequence numbers (`seq`)
+   prevent older episodes from overwriting newer ones and prevent milder errors
+   from replacing `sourceRemoved` or `proLocked` in the same episode.
+
+## Shared pump, pacing, retry, and recovery
+
+- **Playthrough (`playthrough.dart`):** tracks one stream URL's shared open,
+  cancel token, sniffed `format`, `total` bytes, cached sniffed head (released
+  after first full read or `headKeep = 60 s`; refetched and SHA-256 checked if
+  needed again, `head-changed` on mismatch), `answerGen`, `dead` failure,
+  `cuts`/`cutAt`, `fed`/`delivered`, and `StreamCache` (`NoStreamCache` by
+  default; cache keys never contain upstream URLs).
+- **Body lifecycle (`body_stream.dart`, `body_pace.dart`):** `BodyStream` owns
+  stream pause/resume/cancel, a never-listened guard (`chunkHeadDeadline = 15 s`),
+  paced emission, and cut recording. Every cut records into `FailureMemory`
+  **before** closing the socket short so the engine's `failureOf` sees it
+  immediately.
+  - **Cut-clear rule:** a cut record is cleared only when the playthrough is not
+    dead and a body that began at or before `cutAt` sends past `cutAt` (or sends
+    the final byte) after upstream answered a request started after that cut
+    (`_cutsAtStart == p.cuts`). Stale buffered bytes from an older connection
+    never erase a cut record.
+- **Progressive pump (`body_pump.dart`, `pump_source.dart`, `pump_read.dart`, `pump_admit.dart`):**
+  serves the sniffed head first, then asks `StreamCache` and opens closed
+  `chunkBytes` (8 MiB) upstream ranges via `StreamHub.connectionFor`. Before
+  every open, `admit()` checks lock/drop/ended state and triggers early refresh
+  if eligible.
+  - **Sequential fallback (opt-in per route):** if an opener accepts a `200`
+    full GET for a range request (`rangeHonoured == false`), `Playthrough.sequential`
+    turns true and the pump consumes one GET across chunk boundaries. Seeking
+    reopens from byte 0 and discards up to `PumpSource.maxSequentialSkip`
+    (32 MiB); larger skips fail the body with `seek-unsupported` (partial
+    setback). The plugin route refuses `200` to ranged requests (`range-ignored`).
+  - **Request budget (`pump_budget.dart`):** each body gets
+    `max(2 * chunks(range) + 8, requestBudget(total))`, `requestBudget(total) =
+    4 * chunks + 8`; a seek is a new body; refilled whenever upstream delivers at least `minChunkProgress` (256 KiB).
+- **Silence deadline (`silence_deadline.dart`):** every body has one
+  `demandBudget` (40 s, below mpv's 45 s `network-timeout`) measured from
+  `max(lastByteAt ?? bodyStart, resumedAt)`. Every await (read stall 15 s,
+  head 15 s, lock gate 2 s, backoff, refresh) is capped by `deadline.left()`.
+  Client pause freezes the budget and prevents idle upstream connections.
+- **Recovery and network wake (`pump_recover.dart`, `reconnect_wait.dart`, `network_wake.dart`):**
+  - Transient errors (network errors, connect/head timeouts, stalls, 0-byte
+    reads, early EOF, 5xx) reconnect at the exact next unread byte with
+    exponential backoff (`0.5 s`, `1 s`, `2 s`, `4 s`, capped at `reconnectDelayCap`)
+    until `demandBudget` or `RequestBudget` expires, then cut with the last
+    transient failure without marking the stream dead.
+  - `NetworkWake` holds one `NetworkCost.changes` subscription; transitions to
+    `metered` or `unmetered` wake waits longer than `wakeMinWait` (1 s) at most
+    `wakeTries` (3) times per incident (reset on progress). Each extra try is
+    granted `1 + maxRedirects` requests and is excluded from start-lost
+    accounting.
+  - Non-transient refusals (`429`, `404`, `bad-answer`, `range-ignored`,
+    `head-changed`, blocked links) cut immediately; track-class failures mark
+    `p.dead` unless `Setback.partial` is set (e.g., single HLS segment failure).
+  - `size-changed` on generation 1 is track-dead; after a refresh (`answerGen > 1`)
+    it retires the playthrough as `busy` so the engine reloads and re-sniffs the
+    new variant.
+- **Start lost (`playthrough.dart`, `playthroughs.dart`):** in-memory check on
+  the live playthrough (never `FailureMemory`). If no upstream byte has been
+  received (`fed == false`; cached heads/segments do not count) and every
+  scheduled try has been `unreachable` (DNS failure or no-route/network-down)
+  for `startLostAfter` (3 s), `startLost` returns an offline `unreachable`
+  failure so the controller pauses immediately. Client pause resets the window.
+
+## Plugin route (`source-plugin`)
+
+URL format (`proxy_paths.dart`):
+`http://127.0.0.1:<port>/<token>/source-plugin/<installId>/<gen>/<item>`, where
+`gen` is `installed_at` (changes on remove + reinstall, not update) and `<item>`
+uses canonical `encodeItemId` spelling (paths must equal their own re-encoding).
+Test seams: `onlineStreamingLocksProvider` and `onlineProxyLimitsProvider`.
+
+- **Open sequence (`open_flow.dart`, `playthrough_open.dart`, `open_retry.dart`):**
+  one `openDeadline` (41 s, below engine's 46 s `remoteOpenWait`):
+  1. **Check A:** verify install is live, streaming, matching `gen`, and
+     unlocked via `LockGate` (single-flight, 1 s cache `gateReuse`, 2 s
+     `gateTimeout`, fails closed on error/timeout).
+  2. **Resolve:** run `stream.js` via `StreamingRunClient` (`resolveDeadline = 26 s`).
+     If origin returns `403`/`410` on playlist, init, or first chunk, retry
+     `stream.js` once with `fresh: true` inside the same deadline (`open_retry.dart`).
+  3. **Sniff or HLS open:** progressive streams fetch the first chunk and run
+     full-window sniff (`media_sniff.dart`: >= `markerScan` 64 KiB or EOF, ID3
+     skip up to `maxTagBytes` 1 MiB) deciding `mp3`, `mov`, or `matroska`.
+     `StreamContainer.hls` branches to `openHls` (below).
+  4. **Check B:** re-check `LockGate`, install, `gen`, and not-ended
+     synchronously before incrementing `refs`. Any failure is recorded in
+     `FailureMemory` before returning `null`; engine abandonment records nothing.
+- **Upstream host and redirect rules (`upstream_judge.dart`, `upstream_fetch.dart`, `upstream_headers.dart`):**
+  every hop must be HTTPS on a public hostname (no IP literal, explicit port,
+  or userinfo) and dialled through `PluginHttpClient` with pinned public IPs
+  (at most `maxRedirects = 3`). The initial stream URL and every HLS playlist
+  hop (including redirects and derived variant/segment/init/key URIs) must stay
+  on declared, consented plugin hosts; progressive media and HLS segment
+  redirects may land on any public CDN host. Cross-host hops retain only
+  `user-agent`, `accept`, and `accept-language` cumulatively. Responses must
+  use `accept-encoding: identity`. A `403`/`410` on a cached redirect target
+  re-follows the origin URL once before triggering refresh.
+- **Install watcher (`install_watcher.dart`):** watches `PluginRows.watchLive()`.
+  A removed plugin or changed `installed_at` records `sourceRemoved`, cancels
+  tokens, and cuts active bodies; an in-place update updates the host view for
+  subsequent chunks without cutting playback.
+- **Expiry and `StreamRefresh` (`answer_validity.dart`, `stream_refresh.dart`, `refresh_adopt.dart`):**
+  `validUntil = expiresAt - expiryMargin` (2 min; already inside margin counts
+  as unknown). `StreamRefresh` is single-flight per playthrough with per-caller
+  deadlines and linked `RunCancel` tokens:
+  - *Early refresh:* triggered unawaited (`urgent: false`) once per `answerGen`
+    when a chunk open sees `validUntil` passed before actual expiry.
+  - *Forbidden refresh:* triggered urgently on `403`/`410` for the current
+    `answerGen` (older-generation 403s simply reopen with the new answer). If
+    not refused (`refreshCap = 3` reactive refreshes, `refreshReserve = 8 s`
+    minimum time left), it cancels any running early refresh so 403s never wait
+    in the background queue. Refusals spend neither cap nor early slot.
+  - *Atomic adopt:* `RefreshAdopt` prepares the swap (`adoptProgressive` or
+    `adoptHls`), then `StreamRefresh` applies it and increments `answerGen`
+    synchronously only if the playthrough was not dropped.
+- **Logging (`failure_log.dart`):** `Logger('online.proxy')` logs only install
+  id, status, byte counts, code, and error type — never tokens, URLs, hosts,
+  headers, or plugin text. `ProxyFailureLog` writes proxy-originated failures
+  (skipping `isScriptFailure` already logged by the runner, plus removed, locked,
+  config and sign-in failures) to the plugin run log (deduplicated per `(code, host)` per URL, max
+  3 lines per 2 min, 32 URLs), the sole place where upstream hostnames appear.
+
+## Flattened HLS (fMP4 + AES-128)
+
+Audio-only fMP4 HLS streams are flattened into a single virtual progressive MP4
+body (`ftyp moov sidx slot_0 ... slot_n-1`) where each slot holds one stripped
+segment (`moof mdat`) padded with a `free` box, so every byte offset is
+determined from the playlist and init alone (`format = mov`, `total = layout.total`).
+
+- **Playlist parser (`lib/src/online/domain/hls/`):** pure Dart (no Flutter or
+  `dart:io`). `parseHlsPlaylist` parses master/media playlists and
+  `chooseHlsVariant` selects the audio media playlist. Enforces `hls_limits.dart`:
+  4 MiB playlist, 20 000 segments, 200 variants/renditions, 100 000 kept lines,
+  16 KiB line, 8 KiB URI, 24 h total duration, `2^53` byte-range end. Refuses
+  live playlists (`live`), non-AES encryption (`protected`), and blocked hosts
+  (`blockedHost`). Exception text never includes URLs.
+- **HLS open (`hls_open.dart`, `hls_media_load.dart`, `hls_flat_rules.dart`, `fmp4_init_check.dart`, `flat_layout.dart`):**
+  1. `fetchWhole` (`hls_fetch.dart`) reads closed range `0..cap-1` with
+     `identity` encoding and per-read stall caps. Playlists > 64 KiB parse on
+     `Isolate.run` returning a sealed result. Master-behind-master is refused.
+  2. `checkFlatRules` enforces: 1..20 000 segments; one unencrypted whole-file
+     `EXT-X-MAP`; uniform key state (all clear or one `AES-128` `HlsKey`, never
+     keyed init); no `BYTERANGE`, `DISCONTINUITY`, or `EXT-X-GAP`; every
+     `EXTINF` in `(0, 60 s]`.
+  3. Init (`<= 256 KiB`) passes `checkInit` (`ftyp` first, one `moov`, one
+     `soun` `trak` with `mvex`, one `mp4a` with `esds` OTI is AAC (`0x40`, `0x66`-`0x68`)
+     and AOT `1`, `2`, `4`, `5` or `29` (SSR refused), channels `1..7`, rate `8..96 kHz`, self-contained `dref`).
+  4. `FlatLayout.build` computes per-slot sizes from `EXTINF`, sample rate, and
+     channels, builds a global `sidx` v0 pointing at every slot, and indexes
+     slots by `Int64` prefix sums for `O(log n)` `slotAt(offset)`.
+- **Segment fetch, AES-128, and key store (`hls_segment_fetch.dart`, `hls_aes.dart`, `hls_key_store.dart`, `fmp4_segment_check.dart`):**
+  - `HlsKeyStore` is per-playthrough, single-flight per key URI, caches valid
+    16-byte keys only (never caches failures/cancels; never logs keys, URIs, or
+    IVs), fetches with `originHost` headers (cap 64 B, must be 16 B else
+    `bad-answer`), and exposes `forget(uri, stale)` by object identity so a
+    decrypt/check failure evicts only the exact failing key instance.
+  - Keyed segments allow +16 bytes for PKCS7, decrypt via `decryptAes128Cbc` in
+    `Isolate.run` using `key.iv ?? hlsIv(mediaSequence + k)` (16-byte
+    big-endian), then validate plaintext with `checkSegment` (only `styp`,
+    `sidx`, `prft`, `moof`, `mdat`; <= 64 `moof`; no `tfhd` base-data-offset;
+    no playlist markers outside `mdat`; first `tfdt` within
+    `max(1 s, 1 %, EXTINF / 2)` of cumulative `EXTINF`). Stripped lengths are
+    recorded per slot so refetches with a different length fail (`bad-answer`
+    in gen 1, `size-changed` after refresh).
+- **Segment store and body pump (`hls_segment_store.dart`, `hls_body_pump.dart`, `hls_adopt.dart`):**
+  `SegmentStore` deduplicates `demand(k)`, prefetches `k + 1` fire-and-forget,
+  caps memory at `segmentsKept` (3) and `segmentStoreBytes` (24 MiB) LRU, and
+  caps concurrent fetches at `segmentFetches` (3, cancelling the oldest
+  unawaited fetch for new demands). `HlsBodyPump` extends `BodyStream` with
+  per-body budget `hlsBodyBudget(slots) = 4 * slots + 16`, serving the layout
+  header then slot segments + 8-byte `free` padding through the shared
+  `PumpRecover` / `SilenceDeadline` loop. Before the first segment is delivered
+  (`Playthrough.delivered == false`), a gap cuts after 2 tries (non-dead) so
+  mpv retries; after delivery, mid-song gaps ride out up to 40 s. `adoptHls`
+  reloads playlist + init on refresh and requires `sameFlatStream` (identical
+  layout header bytes, media sequence, and IV state; refreshed key URI allowed),
+  retiring as `busy` (`size-changed`) on mismatch.
+
+## ProxyLimits reference
+
+All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
+
+| Group | Defaults |
+|---|---|
+| Chunk & sniff | `chunkBytes` 8 MiB, `readBytes` 64 KiB, `markerScan` 64 KiB, `maxTagBytes` 1 MiB, `minChunkProgress` 256 KiB |
+| Open & gate | `openDeadline` 41 s, `resolveDeadline` 26 s, `readyWait` 1.5 s, `gateReuse` 1 s, `gateTimeout` 2 s |
+| Body & server | `demandBudget` 40 s, `chunkHeadDeadline` 15 s, `stall` 15 s, `headKeep` 60 s, `serverIdle` 10 s, `maxConnections` 32, `maxBodies` 6, `maxBodiesPerUrl` 2, `maxRedirects` 3 |
+| Retry & memory | `reconnectDelay` 0.5 s -> `reconnectDelayCap` 4 s, `wakeTries` 3, `wakeMinWait` 1 s, `startLostAfter` 3 s, `failureTtl` 2 min, `failureCap` 256 |
+| Refresh & prepare | `expiryMargin` 2 min, `refreshCap` 3, `refreshReserve` 8 s, `prepareKeep` 2 min, `preparedPerInstall` 1, `streamRunsPerInstall` 2 |
+| HLS | `maxPlaylistBytes` 4 MiB, `maxInitBytes` 256 KiB, `maxSegmentBytes` 4 MiB, `segmentsKept` 3, `segmentStoreBytes` 24 MiB, `segmentFetches` 3, `maxMoofs` 64, `tfdtMinTolerance` 1 s |
+
+## Implemented, not wired: `PrepareFlow`
+
+`PrepareFlow` (`lib/src/online/data/proxy/prepare_flow.dart`) and
+`OnlineRemotePlayback.prepare` are fully implemented (warms the next track
+non-urgently without serving or recording failures, kept for `prepareKeep = 2 min`,
+capped at 1 prepared playthrough and 2 resolving runs per install, adopted by a
+subsequent `OpenFlow` resolving prepares of the same install end when an urgent open starts). However, **no
+production caller invokes `RemotePlayback.prepare`** today
+(`RoutedRemotePlayback.prepare` only forwards).
+
+**Todo:** wire `RemotePlayback.prepare` into `PlayerController` / `MediaKitEngine`
+next-track hand-off, or remove `PrepareFlow` if prefetching is deferred.

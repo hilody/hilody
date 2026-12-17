@@ -31,10 +31,10 @@ the map below).
 | [docs/integration-tests.md](integration-tests.md) | Real-app tests in `integration_test/`, NixOS APK builds | done |
 | [docs/design-system.md](design-system.md) | `packages/hilody_ui` tokens, widgets, selection rows, hints | done |
 | [docs/platform.md](platform.md) | `lib/src/platform/` interfaces and Android/iOS/Linux bridges | done |
-| `docs/playback.md` | `lib/src/playback/` engine, queue, media controls, fades, speed | pending |
-| `docs/seek-bar.md` | Waveform and plugin seek bar rendering and controls | pending |
-| `docs/stream-proxy.md` | `lib/src/playback/data/stream_proxy/` and `lib/src/online/data/proxy/` | pending |
-| `docs/shell-and-navigation.md` | `shell/`, `router/`, Now Playing, Home, First run, Search, Settings | pending |
+| [docs/playback.md](playback.md) | `playback/` engine, queue, media controls, fades, speed | done |
+| [docs/seek-bar.md](seek-bar.md) | Waveform and plugin seek bar rendering and controls | done |
+| [docs/stream-proxy.md](stream-proxy.md) | `playback/data/stream_proxy/` and `online/data/proxy/` | done |
+| [docs/shell-and-navigation.md](shell-and-navigation.md) | `shell/`, `router/`, Now Playing, Home, First run, Search, Settings | done |
 | `docs/library.md` | Library browse, keys, visibility, menus, history, Home reads | pending |
 | `docs/playlists.md` | Playlists, favorites, saved queues, M3U import/export | pending |
 | `docs/library-scan.md` | Local scan, tag/cover passes, read rules, album grouping | pending |
@@ -58,11 +58,11 @@ the map below).
 | `docs/codebase-summary.md` | Retired ([ARCHITECTURE.md](../ARCHITECTURE.md), [design-system.md](design-system.md)) | done |
 | `docs/project-overview.md` | Retired ([README.md](../README.md)) | done |
 | `docs/project-roadmap.md` | Retired (issues/plans) | done |
-| `docs/system-architecture.md` | Retired ([ARCHITECTURE.md](../ARCHITECTURE.md), [platform.md](platform.md), `docs/shell-and-navigation.md`, `docs/cloud.md`) | done |
-| [system-architecture-playback.md](system-architecture-playback.md) | `docs/playback.md`, `docs/seek-bar.md`, `docs/stream-proxy.md`, `docs/shell-and-navigation.md` | pending |
+| `docs/system-architecture.md` | Retired ([ARCHITECTURE.md](../ARCHITECTURE.md), [platform.md](platform.md), [shell-and-navigation.md](shell-and-navigation.md), `docs/cloud.md`) | done |
+| `docs/system-architecture-playback.md` | [playback.md](playback.md), [seek-bar.md](seek-bar.md), [stream-proxy.md](stream-proxy.md), [shell-and-navigation.md](shell-and-navigation.md) | done |
 | [system-architecture-library.md](system-architecture-library.md) | `docs/library.md`, `docs/playlists.md` | pending |
 | [system-architecture-library-scan.md](system-architecture-library-scan.md) | `docs/library-scan.md` | pending |
-| [system-architecture-online.md](system-architecture-online.md) | `docs/online-sources.md`, `docs/stream-proxy.md` | pending |
+| [system-architecture-online.md](system-architecture-online.md) | `docs/online-sources.md`, [stream-proxy.md](stream-proxy.md) | pending |
 | [system-architecture-cloud-sources.md](system-architecture-cloud-sources.md) | `docs/cloud.md` | pending |
 | [system-architecture-cloud-browse.md](system-architecture-cloud-browse.md) | `docs/cloud.md` | pending |
 | [system-architecture-cloud-subsonic.md](system-architecture-cloud-subsonic.md) | `docs/cloud.md` | pending |
