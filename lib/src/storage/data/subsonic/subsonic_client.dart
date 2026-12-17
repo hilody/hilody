@@ -22,6 +22,12 @@ final _log = Logger('Subsonic');
 T _unwrap<T>(Result<T, SourceNetError> result) =>
     result.fold((v) => v, (e) => throw SourceError.fromNetwork(e));
 
+final class _ExtensionsProbe {
+  final cancel = CancelToken();
+  final done = Completer<void>()..future.ignore();
+  int waiters = 0;
+}
+
 /// Account-scoped transport. The caller retains ownership of the HTTP client.
 final class SubsonicClient {
   SubsonicClient.login(
@@ -59,7 +65,7 @@ final class SubsonicClient {
   SubsonicAuth? _fallback;
   bool openSubsonic = false, formPost = false, songLyrics = false;
   bool _needsNegotiation;
-  Future<void>? _negotiating;
+  _ExtensionsProbe? _probe;
 
   Map<String, Object> get config => {
     'auth': _auth.toJson(),
@@ -120,15 +126,66 @@ final class SubsonicClient {
 
   /// Lazily probes OpenSubsonic extensions once for restored clients whose
   /// negotiated flags were not persisted across restart.
+  ///
+  /// Uses a private [CancelToken] for the shared probe so one caller leaving
+  /// does not abort another waiter; the probe is cancelled only when every
+  /// waiter has left.
   Future<void> ensureExtensions(CancelToken cancel) {
     if (!_needsNegotiation) return Future.value();
-    final running = _negotiating;
-    if (running != null) return running;
-    final probe = _probeExtensions(cancel);
-    _negotiating = probe;
-    return probe.whenComplete(() {
-      if (identical(_negotiating, probe)) _negotiating = null;
+    if (cancel.isCancelled) {
+      return Future.error(const SourceError(SourceErrorKind.cancelled));
+    }
+    var probe = _probe;
+    if (probe == null || probe.cancel.isCancelled) {
+      probe = _ExtensionsProbe();
+      _probe = probe;
+      final active = probe;
+      unawaited(
+        _probeExtensions(active.cancel).then(
+          (_) {
+            if (identical(_probe, active)) _probe = null;
+            if (!active.done.isCompleted) active.done.complete();
+          },
+          onError: (Object e, StackTrace st) {
+            if (identical(_probe, active)) _probe = null;
+            if (!active.done.isCompleted) active.done.completeError(e, st);
+          },
+        ),
+      );
+    }
+    final active = probe;
+    active.waiters++;
+    final waiter = Completer<void>();
+    var left = false;
+    void leave({required bool cancelled}) {
+      if (left) return;
+      left = true;
+      active.waiters--;
+      if (cancelled && active.waiters <= 0) {
+        active.cancel.cancel();
+        if (identical(_probe, active)) _probe = null;
+      }
+    }
+
+    final unlink = cancel.listen(() {
+      leave(cancelled: true);
+      if (!waiter.isCompleted) {
+        waiter.completeError(const SourceError(SourceErrorKind.cancelled));
+      }
     });
+    active.done.future.then(
+      (_) {
+        unlink();
+        leave(cancelled: false);
+        if (!waiter.isCompleted) waiter.complete();
+      },
+      onError: (Object e, StackTrace st) {
+        unlink();
+        leave(cancelled: false);
+        if (!waiter.isCompleted) waiter.completeError(e, st);
+      },
+    );
+    return waiter.future;
   }
 
   Future<void> _probeExtensions(CancelToken cancel) async {
@@ -200,6 +257,11 @@ final class SubsonicClient {
   }) async {
     if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9]*$').hasMatch(endpoint)) {
       throw const SourceError(SourceErrorKind.protocol);
+    }
+    if (_needsNegotiation &&
+        endpoint != 'ping' &&
+        endpoint != 'getOpenSubsonicExtensions') {
+      await ensureExtensions(cancel);
     }
     try {
       final r = _unwrap(

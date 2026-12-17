@@ -110,6 +110,16 @@ class _TestHub implements StreamHub {
       (target: UpstreamTarget(Uri(), const {}), opener: opener);
 }
 
+class _FixedClock implements OpenClock {
+  _FixedClock(this._now);
+  final DateTime _now;
+  @override
+  DateTime now() => _now;
+  @override
+  Timer timer(Duration delay, void Function() callback) =>
+      Timer(delay, callback);
+}
+
 void main() {
   const origin = CloudOrigin('src:nas1', kind: 'webdav');
   const limits = ProxyLimits(
@@ -347,6 +357,162 @@ void main() {
     expect(offFailure.code, codeUnreachable);
   });
 
+  test(
+    'maps 429 and 503 to rateLimited with retry duration and 500 to busy',
+    () async {
+      final fixedNow = DateTime.utc(2026, 12, 17, 12, 0, 0);
+      final clock = _FixedClock(fixedNow);
+      late Future<Result<SourceStreamResponse, SourceError>> Function() reply;
+      final provider = _FakeProvider((_, _, _, _, _) => reply());
+      final opener = CloudUpstreamOpener(
+        provider: provider,
+        locator: 'song.flac',
+        origin: origin,
+        sourceName: 'Home NAS',
+        limits: limits,
+        clock: clock,
+        onAuthFailed: (_) {},
+      );
+
+      // 429 error with explicit Retry-After -> rateLimited with exact pause & until.
+      reply = () async => const Err(
+        SourceError(
+          SourceErrorKind.rateLimited,
+          statusCode: 429,
+          retryAfter: Duration(seconds: 45),
+        ),
+      );
+      final r429 = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        7,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      final f429 = (r429 as Err<ChunkResult, RemoteFailure?>).error!;
+      expect(f429.kind, RemoteFailureKind.rateLimited);
+      expect(f429.failureClass, RemoteFailureClass.source);
+      expect(f429.code, codeHttp(429));
+      expect(f429.pauseLength, const Duration(seconds: 45));
+      expect(f429.until, fixedNow.add(const Duration(seconds: 45)));
+
+      // 503 raw response with Retry-After header -> rateLimited.
+      reply = () async => Ok(
+        SourceStreamResponse(
+          status: 503,
+          headers: const {'retry-after': '20'},
+          body: const Stream.empty(),
+          close: () {},
+        ),
+      );
+      final r503Header = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        7,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      final f503Header =
+          (r503Header as Err<ChunkResult, RemoteFailure?>).error!;
+      expect(f503Header.kind, RemoteFailureKind.rateLimited);
+      expect(f503Header.code, codeHttp(503));
+      expect(f503Header.pauseLength, const Duration(seconds: 20));
+      expect(f503Header.until, fixedNow.add(const Duration(seconds: 20)));
+
+      // 503 without Retry-After -> rateLimited with 1-minute default wait.
+      reply = () async => Err(SourceError.fromStatus(503));
+      final r503Default = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        7,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      final f503Default =
+          (r503Default as Err<ChunkResult, RemoteFailure?>).error!;
+      expect(f503Default.kind, RemoteFailureKind.rateLimited);
+      expect(f503Default.code, codeHttp(503));
+      expect(f503Default.pauseLength, const Duration(minutes: 1));
+      expect(f503Default.until, fixedNow.add(const Duration(minutes: 1)));
+
+      // 500 server error -> busy (not rateLimited).
+      reply = () async => Err(SourceError.fromStatus(500));
+      final r500 = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        7,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      final f500 = (r500 as Err<ChunkResult, RemoteFailure?>).error!;
+      expect(f500.kind, RemoteFailureKind.busy);
+      expect(f500.code, codeTimeout);
+    },
+  );
+
+  test(
+    'body cleanup releases stream once and logs cancel failure by type',
+    () async {
+      final prevLevel = Logger.root.level;
+      Logger.root.level = Level.ALL;
+      final logs = <String>[];
+      final logSub = Logger.root.onRecord.listen(
+        (r) => logs.add('${r.level.name} ${r.message}'),
+      );
+      addTearDown(() async {
+        Logger.root.level = prevLevel;
+        await logSub.cancel();
+      });
+
+      var closeCount = 0;
+      final controller = StreamController<List<int>>(
+        onCancel: () =>
+            Future<void>.error(StateError('cancel boom secret-url')),
+      );
+      final provider = _FakeProvider((_, _, _, _, _) async {
+        return Ok(
+          SourceStreamResponse(
+            status: 206,
+            headers: const {
+              'content-range': 'bytes 0-3/4',
+              'content-length': '4',
+            },
+            body: controller.stream,
+            close: () => closeCount++,
+          ),
+        );
+      });
+      final opener = CloudUpstreamOpener(
+        provider: provider,
+        locator: 'song.flac',
+        origin: origin,
+        sourceName: 'Home NAS',
+        limits: limits,
+        clock: const SystemOpenClock(),
+        onAuthFailed: (_) {},
+      );
+      final opened = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        3,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      final chunk =
+          (opened as Ok<ChunkResult, RemoteFailure?>).value as ChunkOpen;
+      await chunk.handle.close();
+      await chunk.handle.close();
+      await pumpEventQueue();
+
+      expect(closeCount, 1);
+      expect(
+        logs.any((m) => m.contains('cloud body cancel failed (StateError)')),
+        isTrue,
+      );
+      expect(logs.any((m) => m.contains('secret-url')), isFalse);
+    },
+  );
+
   test('mid-body disconnect recovers at exact byte offset', () async {
     final data = Uint8List.fromList(List.generate(16, (i) => i + 1));
     final requestedStarts = <int>[];
@@ -427,6 +593,7 @@ void main() {
 
   test('playback opens first chunk under 1s while 4 scan requests hang on the same host', () async {
     final hung = <Completer<void>>[];
+    final fourHung = Completer<void>();
     final payload = Uint8List.fromList([
       ...'fLaC'.codeUnits,
       ...List.filled(2048, 0x2A),
@@ -437,6 +604,7 @@ void main() {
       if (req.uri.path.endsWith('/scan-hang')) {
         final gate = Completer<void>();
         hung.add(gate);
+        if (hung.length == 4 && !fourHung.isCompleted) fourHung.complete();
         await gate.future;
         req.response.statusCode = 200;
         await req.response.close();
@@ -452,9 +620,16 @@ void main() {
       await req.response.close();
     });
 
+    final prevLevel = Logger.root.level;
+    Logger.root.level = Level.ALL;
     final logs = <String>[];
-    final logSub = Logger.root.onRecord.listen((r) => logs.add(r.message));
-    addTearDown(logSub.cancel);
+    final logSub = Logger.root.onRecord.listen(
+      (r) => logs.add('${r.message} ${r.error ?? ''}'),
+    );
+    addTearDown(() async {
+      Logger.root.level = prevLevel;
+      await logSub.cancel();
+    });
 
     final limiter = HostLimiter(scanSlots: 4, playbackSlots: 2);
     addTearDown(limiter.dispose);
@@ -484,10 +659,8 @@ void main() {
           cancel: scanCancel,
         ),
     ];
-    // Give the 4 scan requests time to reach the server and occupy all slots.
-    while (hung.length < 4) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    // Wait until all 4 scan requests reach the server and occupy all slots.
+    await fourHung.future.timeout(const Duration(seconds: 2));
 
     final provider = WebDavProvider(
       WebDavClient(http, address, 'alice', 'super-secret-pass'),

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
+
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
@@ -17,6 +19,7 @@ import '../../../../storage/domain/net/source_http_types.dart';
 import '../../../../storage/domain/net/source_net_error.dart';
 import '../../../../storage/domain/net/source_priority.dart';
 
+final _log = Logger('cloud.opener');
 final _contentRange = RegExp(r'^bytes\s+(\d{1,15})-(\d{1,15})/(\d{1,15}|\*)$');
 final _unsatisfied = RegExp(r'^bytes\s+\*/(\d{1,15})$');
 const _bufferPauseBytes = 1024 * 1024;
@@ -279,6 +282,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
       return Ok(ChunkOpen(body, start, total - 1, total, target));
     }
     final rangeHeader = response.headers['content-range'];
+    final retryHeader = response.headers['retry-after'];
     response.close();
     if (response.status == 416) {
       final size =
@@ -288,7 +292,17 @@ class CloudUpstreamOpener implements UpstreamOpener {
           ? Err(_refusal(ProxyRefusal.badAnswer))
           : Ok(ChunkPastEnd(size));
     }
-    return Err(_mapError(SourceError.fromStatus(response.status)));
+    final retrySecs = int.tryParse(retryHeader?.trim() ?? '');
+    return Err(
+      _mapError(
+        SourceError.fromStatus(
+          response.status,
+          retryAfter: retrySecs != null && retrySecs > 0
+              ? Duration(seconds: retrySecs)
+              : null,
+        ),
+      ),
+    );
   }
 }
 
@@ -369,6 +383,7 @@ class _CloudBody implements UpstreamBody {
   bool _paused = false;
   bool _ended = false;
   bool _closed = false;
+  bool _released = false;
   bool _failed = false;
   RemoteFailure? _failure;
   Completer<BodyResult<UpstreamRead>>? _pending;
@@ -454,11 +469,23 @@ class _CloudBody implements UpstreamBody {
   }
 
   void _release() {
+    if (_released) return;
+    _released = true;
     _idleTimer?.cancel();
     _idleTimer = null;
     _unlisten();
-    unawaited(_sub.cancel().then((_) {}, onError: (_) {}));
-    _response.close();
+    unawaited(
+      _sub.cancel().then(
+        (_) {},
+        onError: (Object e) =>
+            _log.fine('cloud body cancel failed (${e.runtimeType})'),
+      ),
+    );
+    try {
+      _response.close();
+    } on Object catch (e) {
+      _log.fine('cloud body close failed (${e.runtimeType})');
+    }
   }
 
   void _settle() {

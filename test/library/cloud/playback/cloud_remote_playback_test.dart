@@ -33,6 +33,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
+import '../../../support/async_settle.dart';
 
 class _FakeNetworkCost implements NetworkCost {
   NetworkCostLevel _current = NetworkCostLevel.unmetered;
@@ -308,14 +309,14 @@ void main() {
           .write(const TracksCompanion(scanError: Value(null)));
       expect((await resolver.resolve([track]))[track], isA<RemoteStream>());
 
-      // Tombstone source resolves to removedSource; revive makes it playable again.
+      // Tombstone source resolves to remote; revive makes it playable again.
       await (db.update(db.sources)..where((s) => s.id.equals(sub.id))).write(
         const SourcesCompanion(deletedAt: Value(12345)),
       );
       await pumpEventQueue();
       expect(
         (await resolver.resolve([track]))[track],
-        const Unplayable(UnplayableReason.removedSource),
+        const Unplayable(UnplayableReason.remote),
       );
 
       await (db.update(db.sources)..where((s) => s.id.equals(sub.id))).write(
@@ -326,16 +327,24 @@ void main() {
     },
   );
 
-  test('streams FLAC with 206 Range seek, HEAD, 416 and prepare warming without leaking URLs', () async {
+  test('streams FLAC with 206 Range seek, HEAD, 416 and prepare warming without leaking URLs or tokens', () async {
+    final prevLevel = Logger.root.level;
+    Logger.root.level = Level.ALL;
     final logs = <String>[];
-    final logSub = Logger.root.onRecord.listen((r) => logs.add(r.message));
-    addTearDown(logSub.cancel);
+    final logSub = Logger.root.onRecord.listen(
+      (r) => logs.add('${r.message} ${r.error ?? ''}'),
+    );
+    addTearDown(() async {
+      Logger.root.level = prevLevel;
+      await logSub.cancel();
+    });
 
     final flacBytes = Uint8List.fromList([
       ...'fLaC'.codeUnits,
       for (var i = 4; i < 2500; i++) i % 251,
     ]);
     var openCalls = 0;
+    final firstOpen = Completer<void>();
     providers['webdav:dav-user'] = _FakeCloudProvider((
       locator,
       start,
@@ -343,6 +352,7 @@ void main() {
       cancel,
     ) async {
       openCalls++;
+      if (!firstOpen.isCompleted) firstOpen.complete();
       final to = end != null && end < flacBytes.length
           ? end
           : flacBytes.length - 1;
@@ -368,10 +378,16 @@ void main() {
     final id = TrackId(await addTrack(db, dav.id, locator: 'Jazz/Blue.flac'));
     final stream = (await resolver.resolve([id]))[id]! as RemoteStream;
 
-    // Prepare warms the playthrough ahead of openOptionsFor.
+    // Prepare warms the playthrough ahead of openOptionsFor (not servable until counted).
     cloud.prepare(stream.uri);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await firstOpen.future.timeout(const Duration(seconds: 2));
+    await until(
+      () => cloud.lookup(stream.uri.toString())?.opened.isCompleted == true,
+      timeout: const Duration(seconds: 2),
+      what: 'prepared playthrough finishes sniff',
+    );
     expect(openCalls, 1);
+    expect(await cloud.canServe(stream.uri.toString()), isFalse);
 
     final abandoned = Completer<void>();
     addTearDown(() {
@@ -420,12 +436,19 @@ void main() {
     );
     expect((await _fetch(badUri)).status, 404);
 
+    final token = stream.uri.pathSegments.first;
+    expect(logs, isNotEmpty);
     expect(
       logs.where(
         (m) =>
             m.contains('secret-cloud') ||
             m.contains('secret-pw') ||
-            m.contains('Blue.flac'),
+            m.contains('Blue.flac') ||
+            m.contains(token) ||
+            m.contains(stream.uri.toString()) ||
+            m.contains('127.0.0.1:') ||
+            m.contains('http://') ||
+            m.contains('https://'),
       ),
       isEmpty,
     );
@@ -594,6 +617,7 @@ void main() {
       ...List.filled(200, 0x11),
     ]);
     var calls = 0;
+    final secondCall = Completer<void>();
     providers['webdav:dav-user'] = _FakeCloudProvider((
       locator,
       start,
@@ -619,6 +643,7 @@ void main() {
       // Subsequent body fetch fails offline and clock advances past startLostAfter.
       network.set(NetworkCostLevel.offline);
       stepClock.advance(const Duration(seconds: 4));
+      if (!secondCall.isCompleted) secondCall.complete();
       return const Err(SourceError(SourceErrorKind.offline));
     });
 
@@ -641,16 +666,295 @@ void main() {
       'flac',
     );
     // Request offset past sniffed head so BodyPump hits upstream while unfed.
-    final reqFuture = _fetch(
-      stream.uri,
-      range: 'bytes=64-127',
-    ).then((_) {}, onError: (_) {});
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    Object? fetchError;
+    int? fetchBodyBytes;
+    final reqFuture = _fetch(stream.uri, range: 'bytes=64-127').then<void>(
+      (res) {
+        fetchBodyBytes = res.body.length;
+      },
+      onError: (Object e) {
+        fetchError = e;
+      },
+    );
+    await secondCall.future.timeout(const Duration(seconds: 2));
+    await until(
+      () => customCloud.startLost(stream.uri) != null,
+      timeout: const Duration(seconds: 2),
+      what: 'startLost offline signal',
+    );
     final lost = customCloud.startLost(stream.uri);
     expect(lost, isNotNull);
     expect(lost!.kind, RemoteFailureKind.offline);
     expect(lost.code, codeUnreachable);
     abandoned.complete();
-    await reqFuture;
+    await reqFuture.timeout(const Duration(seconds: 2));
+    expect(fetchError != null || fetchBodyBytes == 0, isTrue);
   });
+
+  test('retired dead stream is refused by canServe and GET without re-opening upstream, keeping gone failure', () async {
+    final flacBytes = Uint8List.fromList([
+      ...'fLaC'.codeUnits,
+      ...List.filled(256, 0x22),
+    ]);
+    var calls = 0;
+    providers['webdav:dav-user'] = _FakeCloudProvider((
+      locator,
+      start,
+      end,
+      cancel,
+    ) async {
+      calls++;
+      if (calls == 1) {
+        final slice = flacBytes.sublist(0, 128);
+        return Ok(
+          SourceStreamResponse(
+            status: 206,
+            headers: {
+              'content-range': 'bytes 0-127/${flacBytes.length}',
+              'content-length': '${slice.length}',
+            },
+            body: Stream.value(slice),
+            close: () {},
+          ),
+        );
+      }
+      return const Err(SourceError(SourceErrorKind.notFound, statusCode: 404));
+    });
+
+    final dav = await addCloudAccount(
+      kind: SourceKind.webdav,
+      name: 'Nextcloud',
+      user: 'dav-user',
+    );
+    final id = TrackId(await addTrack(db, dav.id, locator: 'gone.flac'));
+    final stream = (await resolver.resolve([id]))[id]! as RemoteStream;
+    final abandoned = Completer<void>();
+    addTearDown(() {
+      if (!abandoned.isCompleted) abandoned.complete();
+    });
+    expect(
+      (await cloud.openOptionsFor(
+        stream.uri,
+        abandoned: abandoned.future,
+      ))?.format,
+      'flac',
+    );
+
+    // Range GET past head hits 404 -> marks playthrough dead and records gone.
+    try {
+      await _fetch(stream.uri, range: 'bytes=128-255');
+    } on Object {
+      // Mid-body cut closes socket.
+    }
+    await until(
+      () async =>
+          (await cloud.failureOf(stream.uri))?.cause == RemoteFailureCause.gone,
+      timeout: const Duration(seconds: 2),
+      what: 'gone failure recorded',
+    );
+    final callsAfterGone = calls;
+
+    // Retired stream is no longer servable and a later GET returns 404 with 0 upstream calls.
+    expect(await cloud.canServe(stream.uri.toString()), isFalse);
+    final later = await _fetch(stream.uri, range: 'bytes=128-255');
+    expect(later.status, 404);
+    expect(calls, callsAfterGone);
+
+    // Original gone failure is preserved while held.
+    final failure = await cloud.failureOf(stream.uri);
+    expect(failure?.kind, RemoteFailureKind.track);
+    expect(failure?.cause, RemoteFailureCause.gone);
+  });
+
+  test('account tombstone records sourceRemoved for active stream and preserves hold', () async {
+    final flacBytes = Uint8List.fromList([
+      ...'fLaC'.codeUnits,
+      ...List.filled(128, 0x33),
+    ]);
+    providers['webdav:dav-user'] = _FakeCloudProvider((
+      locator,
+      start,
+      end,
+      cancel,
+    ) async {
+      final slice = flacBytes.sublist(0, flacBytes.length);
+      return Ok(
+        SourceStreamResponse(
+          status: 206,
+          headers: {
+            'content-range':
+                'bytes 0-${flacBytes.length - 1}/${flacBytes.length}',
+            'content-length': '${slice.length}',
+          },
+          body: Stream.value(slice),
+          close: () {},
+        ),
+      );
+    });
+
+    final dav = await addCloudAccount(
+      kind: SourceKind.webdav,
+      name: 'My WebDAV',
+      user: 'dav-user',
+    );
+    final id = TrackId(await addTrack(db, dav.id, locator: 'live.flac'));
+    final stream = (await resolver.resolve([id]))[id]! as RemoteStream;
+    final abandoned = Completer<void>();
+    addTearDown(() {
+      if (!abandoned.isCompleted) abandoned.complete();
+    });
+    expect(
+      (await cloud.openOptionsFor(
+        stream.uri,
+        abandoned: abandoned.future,
+      ))?.format,
+      'flac',
+    );
+    expect(cloud.openPlaythroughs, 1);
+
+    // Tombstone the source while playthrough is active.
+    await (db.update(db.sources)..where((s) => s.id.equals(dav.id))).write(
+      const SourcesCompanion(deletedAt: Value(99999)),
+    );
+    await until(
+      () => cloud.openPlaythroughs == 0,
+      timeout: const Duration(seconds: 2),
+      what: 'active playthrough ended on account drop',
+    );
+
+    final failure = await cloud.failureOf(stream.uri);
+    expect(failure, isNotNull);
+    expect(failure!.kind, RemoteFailureKind.sourceRemoved);
+    expect(failure.sourceName, 'My WebDAV');
+  });
+
+  test('listener death records busy for active stream and fallback rebind rejects stale port', () async {
+    HttpServer? firstServer;
+    var bindCalls = 0;
+    final rebound = Completer<int>();
+    final customCloud = CloudRemotePlayback(
+      db: db,
+      sessions: sessions,
+      networkCost: network,
+      bind: (address, port) async {
+        bindCalls++;
+        if (bindCalls == 2 && port != 0) {
+          // Simulate previous port taken so LoopbackListener falls back to port 0.
+          throw const SocketException('address in use');
+        }
+        final s = await HttpServer.bind(address, port);
+        if (bindCalls == 1) {
+          firstServer = s;
+        } else if (!rebound.isCompleted) {
+          rebound.complete(s.port);
+        }
+        return s;
+      },
+      limits: const ProxyLimits(
+        chunkBytes: 1024,
+        readBytes: 512,
+        markerScan: 64,
+        minChunkProgress: 1,
+      ),
+    );
+    addTearDown(customCloud.close);
+    final customResolver = LocalPlayableResolver(
+      db,
+      remote: RoutedRemotePlayback(
+        plugin: const NoRemotePlayback(),
+        cloud: customCloud,
+      ),
+    );
+
+    final flacBytes = Uint8List.fromList([
+      ...'fLaC'.codeUnits,
+      ...List.filled(128, 0x44),
+    ]);
+    providers['webdav:dav-user'] = _FakeCloudProvider((
+      locator,
+      start,
+      end,
+      cancel,
+    ) async {
+      return Ok(
+        SourceStreamResponse(
+          status: 206,
+          headers: {
+            'content-range':
+                'bytes 0-${flacBytes.length - 1}/${flacBytes.length}',
+            'content-length': '${flacBytes.length}',
+          },
+          body: Stream.value(flacBytes),
+          close: () {},
+        ),
+      );
+    });
+
+    final dav = await addCloudAccount(
+      kind: SourceKind.webdav,
+      name: 'NAS',
+      user: 'dav-user',
+    );
+    final id = TrackId(await addTrack(db, dav.id, locator: 'rebind.flac'));
+    final stream = (await customResolver.resolve([id]))[id]! as RemoteStream;
+    final abandoned = Completer<void>();
+    addTearDown(() {
+      if (!abandoned.isCompleted) abandoned.complete();
+    });
+    expect(
+      (await customCloud.openOptionsFor(
+        stream.uri,
+        abandoned: abandoned.future,
+      ))?.format,
+      'flac',
+    );
+
+    // Kill the underlying HttpServer -> triggers LoopbackListener._died -> _endAll + fallback rebind.
+    await firstServer!.close(force: true);
+    final newPort = await rebound.future.timeout(const Duration(seconds: 2));
+    expect(newPort, isNot(stream.uri.port));
+    expect(customCloud.openPlaythroughs, 0);
+
+    // Active playthrough recorded busy (serverDown).
+    final downFailure = await customCloud.failureOf(stream.uri);
+    expect(downFailure, isNotNull);
+    expect(downFailure!.kind, RemoteFailureKind.busy);
+
+    // Opening the stale-port URL after rebind is refused with busy.
+    abandoned.complete();
+    await pumpEventQueue();
+    final staleResult = await customCloud.openOptionsFor(
+      stream.uri,
+      abandoned: Completer<void>().future,
+    );
+    expect(staleResult, isNull);
+    final staleFailure = await customCloud.failureOf(stream.uri);
+    expect(staleFailure?.kind, RemoteFailureKind.busy);
+  });
+
+  test(
+    'urlFor uses supplied trackId in memory without querying tracks table',
+    () async {
+      final sub = await addCloudAccount(
+        kind: SourceKind.subsonic,
+        name: 'Navidrome',
+        user: 'sub-user',
+      );
+      await sessions.ready;
+      // Pass a trackId that does not exist in DB: if urlFor queried DB it would return Unplayable.
+      final playable = await cloud.urlFor(
+        RemoteTrackRef(
+          sourceId: sub.id,
+          origin: CloudOrigin(sub.uid, kind: SourceKind.subsonic),
+          account: 'sub-user',
+          locator: 'nonexistent-locator',
+          durationMs: 120000,
+          trackId: 98765,
+        ),
+      );
+      expect(playable, isA<RemoteStream>());
+      final stream = playable as RemoteStream;
+      expect(stream.uri.pathSegments[3], '98765');
+    },
+  );
 }

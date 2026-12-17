@@ -102,14 +102,19 @@ per account uid, ignoring viewed-account preferences so every live account can
 play, serve lyrics and refresh metadata. Credential or address edits and account
 removals drop the cached session and terminate active playthroughs for that uid.
 
-`CloudRemotePlayback`, `CloudRouteHandler` and `CloudUpstreamOpener` serve cloud
-audio through the shared loopback stream proxy under
+`CloudRemotePlayback`, `CloudRouteHandler` and `CloudUpstreamOpener` run a
+dedicated loopback HTTP server (own `LoopbackListener`, `ProxyToken` and
+ephemeral port) built on the shared `playback/data/stream_proxy/` core under
 `http://127.0.0.1:<port>/<token>/source-cloud/<uid>/<trackId>`.
-- `urlFor` runs without network calls and returns `RemoteStream` with `CloudOrigin`
-  when the account is live and not `needsLogin`, else `Unplayable(remote)`.
+- `urlFor` runs in memory using `RemoteTrackRef.trackId` (with an indexed
+  fallback lookup when absent), with no network calls, and returns
+  `RemoteStream` with `CloudOrigin` when the account is live and not
+  `needsLogin`, else `Unplayable(remote)`.
 - `openOptionsFor` and `CloudRouteHandler` resolve `(locator, size_bytes, status, scan_error)`
   from the database in a single query; request URLs never carry server URLs or
-  locators.
+  locators. Active playthroughs reject dead or uncounted streams before serving,
+  record `sourceRemoved` on account drops and `busy` on listener death without
+  releasing active holds, and refuse stale-port URLs after a fallback rebind.
 - `CloudUpstreamOpener` opens byte ranges with `SourcePriority.playback`, keeping
   audio isolated from stalled scan slots on the shared `HostLimiter`. Servers
   that ignore `Range` and answer `200` fall back to the proxy's sequential mode
@@ -124,24 +129,29 @@ audio through the shared loopback stream proxy under
   chunk of the next queued cloud track.
 
 `CloudPlayTouch` (`library/state/cloud/cloud_play_touch.dart`) attaches to
-`nowPlayingProvider` only after `playerCreatedProvider` flips true (never
-creating the player during build). On each started cloud track it updates
-`cloud.accounts` recency via `touch(uid)` (throttled to once per minute per
-account) and, for live signed-in Subsonic accounts, schedules an unawaited
-`SubsonicSongRefresh.refresh(trackId)` at scan priority, throttled to once per
-track per session with all errors swallowed (logging error kind/type only, never
-URLs or credentials). Opening `songDetailsProvider` for a Subsonic track invokes
-the same function and shares the session throttle. WebDAV tracks never run
-on-demand refreshes.
+`openedPlayingProvider` only after `playerCreatedProvider` flips true (never
+creating the player during build). It fires only once the engine has loaded the
+current entry with play intent active (never on play intent before open, focus
+denial, or failed opens), deduplicating recency by `(entryId, loadId)` so
+consecutive copies still update `cloud.accounts` recency via `touch(uid)`
+(throttled to once per minute per account). For live signed-in Subsonic
+accounts, it schedules an unawaited `SubsonicSongRefresh.refresh(trackId)` at
+scan priority, throttled to once per track per session with all errors swallowed
+(logging error kind/type only, never URLs or credentials). Opening
+`songDetailsProvider` for a Subsonic track invokes the same function and shares
+the session throttle. WebDAV tracks never run on-demand refreshes.
 
 `CloudLyrics` (`library/domain/cloud/cloud_lyrics.dart`) and `CloudLyricsImpl`
-(`library/data/cloud/lyrics/cloud_lyrics_impl.dart`) fetch Subsonic lyrics
-(lazily re-negotiating OpenSubsonic extension flags on restored clients) and
+(`library/data/cloud/lyrics/cloud_lyrics_impl.dart`) fetch Subsonic lyrics and
 WebDAV `.lrc` sidecars (only when `track_details.lrc_locator` is present), with
-an in-memory 512-entry LRU miss cache per session.
+an in-memory 512-entry LRU miss cache per session and per-account generation
+checks that cancel and drop stale in-flight results or late 401s on account
+edits/removals. Restored Subsonic clients lazily negotiate OpenSubsonic
+extensions (`formPost`, `songLyrics`) on the first eligible API call with
+independent per-waiter cancellation.
 
-At the composition root (`lib/hilody.dart`), `cloudAppOverrides` wires
-`cloudRemotePlaybackProvider`, `cloudLyricsProvider`,
+At the composition root (`lib/hilody.dart`), `buildHilodyRoot` installs
+`cloudAppOverrides` (`cloudRemotePlaybackProvider`, `cloudLyricsProvider`,
 `cloudSubsonicSongRefreshProvider`, `cloudAccountStatesOverride`, both
-`openCloudAccountProvider` hooks (account edit route) and
-`openCloudAccountReAddProvider` (prefilled re-add route).
+`openCloudAccountProvider` hooks sharing `cloudAccountPath` and
+`openCloudAccountReAddProvider`) and watches `cloudPlayTouchBootstrapProvider`.

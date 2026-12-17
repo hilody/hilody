@@ -434,4 +434,164 @@ void main() {
       'getLyricsBySongId.view',
     ]);
   });
+
+  test('restored client negotiates formPost on first non-lyrics API call (getSong) with no query credentials', () async {
+    await s.start((r) {
+      if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+        respond(
+          r,
+          data: {
+            'openSubsonicExtensions': [
+              {
+                'name': 'formPost',
+                'versions': [1],
+              },
+              {
+                'name': 'songLyrics',
+                'versions': [1],
+              },
+            ],
+          },
+        );
+        return;
+      }
+      if (r.uri.path.endsWith('getSong.view')) {
+        respond(
+          r,
+          data: {
+            'song': {'id': 's-42', 'title': 'POST Song'},
+          },
+        );
+        return;
+      }
+      fail('Unexpected endpoint ${r.uri.path}');
+    });
+
+    final restored = createSubsonicProvider(
+      client: s.http,
+      address: s.address,
+      username: 'u',
+      storedAuth: {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+    );
+
+    final song = await restored.client.getSong('s-42', cancel);
+    expect(song['title'], 'POST Song');
+    expect(s.requests.map((r) => r.uri.path.split('/').last).toList(), [
+      'getOpenSubsonicExtensions.view',
+      'getSong.view',
+    ]);
+    final getSongReq = s.requests.last;
+    expect(getSongReq.method, 'POST');
+    expect(getSongReq.uri.hasQuery, isFalse);
+    expect(s.params.last['id'], 's-42');
+    expect(s.params.last['t'], 'abcdef0123456789abcdef0123456789');
+  });
+
+  test(
+    'cancelling first waiter of ensureExtensions does not abort second waiter',
+    () async {
+      final probeArrived = Completer<void>();
+      final releaseProbe = Completer<void>();
+      final seenRequests = <({String method, Uri uri})>[];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() async {
+        if (!releaseProbe.isCompleted) releaseProbe.complete();
+        await server.close(force: true);
+      });
+      server.listen((r) async {
+        seenRequests.add((method: r.method, uri: r.uri));
+        if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+          if (!probeArrived.isCompleted) probeArrived.complete();
+          await releaseProbe.future;
+          respond(
+            r,
+            data: {
+              'openSubsonicExtensions': [
+                {
+                  'name': 'formPost',
+                  'versions': [1],
+                },
+                {
+                  'name': 'songLyrics',
+                  'versions': [1],
+                },
+              ],
+            },
+          );
+          await r.response.close();
+          return;
+        }
+        if (r.uri.path.endsWith('getLyricsBySongId.view')) {
+          respond(
+            r,
+            data: {
+              'lyricsList': {
+                'structuredLyrics': [
+                  {
+                    'kind': 'main',
+                    'synced': true,
+                    'line': [
+                      {'start': 500, 'value': 'Second survives'},
+                    ],
+                  },
+                ],
+              },
+            },
+          );
+          await r.response.close();
+          return;
+        }
+        r.response.statusCode = 404;
+        await r.response.close();
+      });
+
+      final limiter = HostLimiter();
+      addTearDown(limiter.dispose);
+      final http = SourceHttpClient(limiter: limiter);
+      addTearDown(http.close);
+      final address = (SourceAddress.parse(
+        'http://127.0.0.1:${server.port}/music',
+      ) as Ok<SourceAddress, Object>).value;
+      final restored = createSubsonicProvider(
+        client: http,
+        address: address,
+        username: 'u',
+        storedAuth: {
+          'mode': 'token',
+          's': '0123456789abcdef0123456789abcdef',
+          't': 'abcdef0123456789abcdef0123456789',
+        },
+      );
+      final cancel1 = CancelToken();
+      final cancel2 = CancelToken();
+
+      final firstFuture = restored.fetchLyrics('song-1', cancel: cancel1);
+      await probeArrived.future.timeout(const Duration(seconds: 2));
+      final secondFuture = restored.fetchLyrics('song-2', cancel: cancel2);
+
+      // First waiter cancels; probe stays alive for second waiter.
+      cancel1.cancel();
+      final firstResult = await firstFuture;
+      expect(
+        firstResult.fold((_) => null, (e) => e.kind),
+        SourceErrorKind.cancelled,
+      );
+
+      releaseProbe.complete();
+      final secondLyrics = value(await secondFuture);
+      expect(secondLyrics, '[00:00.500]Second survives');
+      expect(seenRequests.last.method, 'POST');
+      expect(seenRequests.last.uri.hasQuery, isFalse);
+      expect(
+        seenRequests
+            .where((r) => r.uri.path.endsWith('getOpenSubsonicExtensions.view'))
+            .length,
+        1,
+      );
+    },
+  );
 }

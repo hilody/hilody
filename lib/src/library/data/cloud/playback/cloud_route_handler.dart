@@ -64,7 +64,11 @@ class CloudRouteHandler {
     if (!await hub.canServe(url)) return emptyAnswer(HttpStatus.notFound);
     final p = hub.lookup(url);
     final format = p?.format;
-    if (p == null || p.ended || format == null) {
+    if (p == null ||
+        p.ended ||
+        p.refs <= 0 ||
+        p.dead != null ||
+        format == null) {
       return emptyAnswer(HttpStatus.notFound);
     }
     final isGet = request.method == 'GET';

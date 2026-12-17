@@ -44,6 +44,7 @@ class _CloudPlaythrough extends Playthrough {
   _CloudPlaythrough({
     required super.url,
     required CloudOrigin super.origin,
+    required this.sourceName,
     required this.trackId,
     required super.limits,
     required super.clock,
@@ -51,6 +52,7 @@ class _CloudPlaythrough extends Playthrough {
     required super.onEnded,
   }) : super(gen: 1, itemId: '$trackId');
 
+  final String sourceName;
   final int trackId;
   String? locator;
   int? knownSize;
@@ -215,7 +217,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     if (account == null || account.needsLogin) return unplayable;
     final port = listener.port;
     if (port == null) return unplayable;
-    final trackId = await _trackIdByLocator(ref.sourceId, ref.locator);
+    final trackId =
+        ref.trackId ?? await _trackIdByLocator(ref.sourceId, ref.locator);
     if (trackId == null) return unplayable;
     return RemoteStream(
       buildCloudProxyUrl(port, token.value, origin.sourceUid, trackId),
@@ -281,6 +284,19 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         url == null ||
         !token.matches(uri.pathSegments.first)) {
       _log.warning('cloud openOptionsFor got a URL the proxy did not make');
+      return null;
+    }
+    final boundPort = listener.port;
+    if (boundPort == null || uri.port != boundPort) {
+      final account = sessions.live(target.uid);
+      _recordRefusal(
+        url,
+        call.seq,
+        target.uid,
+        account?.kind ?? 'webdav',
+        account?.name ?? '',
+        ProxyRefusal.serverDown,
+      );
       return null;
     }
     if (!sessions.isReady) {
@@ -422,6 +438,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     final p = _CloudPlaythrough(
       url: url,
       origin: CloudOrigin(target.uid, kind: account.kind),
+      sourceName: account.name,
       trackId: target.trackId,
       limits: limits,
       clock: clock,
@@ -667,6 +684,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     final url = canonicalCloudProxyUrl(uri);
     if (target == null ||
         url == null ||
+        uri.port != listener.port ||
         !token.matches(uri.pathSegments.first)) {
       return;
     }
@@ -691,7 +709,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   Future<bool> canServe(String url) async {
     if (_closed) return false;
     final p = _live[url];
-    if (p == null || p.ended || p.prepareOnly) return false;
+    // A dead or uncounted stream answers no without overwriting its failure.
+    if (p == null || p.ended || p.refs <= 0 || p.dead != null) return false;
     final account = sessions.live(p.cloudOrigin.sourceUid);
     if (account == null) {
       _recordRefusal(
@@ -699,7 +718,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         p.seq,
         p.cloudOrigin.sourceUid,
         p.cloudOrigin.kind,
-        '',
+        p.sourceName,
         ProxyRefusal.sourceRemoved,
       );
       p.end();
@@ -752,20 +771,28 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     );
   }
 
-  void _dropAccount(String uid) {
-    final affected = _live.values
-        .where((p) => p.cloudOrigin.sourceUid == uid)
-        .toList();
-    for (final p in affected) {
-      p.end();
-      _settle(p);
-    }
-  }
+  void _dropAccount(String uid) => _endWhere(
+    (p) => p.cloudOrigin.sourceUid == uid,
+    ProxyRefusal.sourceRemoved,
+  );
 
-  void _endAll() {
-    for (final p in _live.values.toList()) {
+  void _endAll() => _endWhere((_) => true, ProxyRefusal.serverDown);
+
+  void _endWhere(bool Function(_CloudPlaythrough) test, ProxyRefusal why) {
+    for (final p in _live.values.where(test).toList()) {
+      // A prepared stream nobody counts has nothing to record. Existing holds
+      // stay until abandonment settles them.
+      if (!p.prepareOnly) {
+        _recordRefusal(
+          p.url,
+          p.seq,
+          p.cloudOrigin.sourceUid,
+          p.cloudOrigin.kind,
+          p.sourceName,
+          why,
+        );
+      }
       p.end();
-      _settle(p);
     }
   }
 
