@@ -15,14 +15,17 @@ import 'queue_remove_action.dart';
 ///
 /// [onSave] is what Save does: the host supplies it (`playback/` does not know
 /// the playlists); without it the button is dimmed "Coming soon".
-/// [menuUp]: the clean-up dropdown opens upward (mobile footer); desktop opens
-/// it downward.
+/// [menuUp]: the clean-up dropdown opens upward (mobile floating pill); desktop
+/// opens it downward.
+/// [buttonPadding]: optional padding forwarded to each pill action button; null
+/// keeps [KIconButton]'s default.
 class QueueActions extends StatelessWidget {
   const QueueActions({
     super.key,
     this.menuUp = false,
     this.includeSave = true,
     this.gap = 0,
+    this.buttonPadding,
     this.onSave,
   });
 
@@ -33,29 +36,49 @@ class QueueActions extends StatelessWidget {
   /// Space between two buttons (the panel head keeps 8 dp between targets).
   final double gap;
 
+  /// Padding for the action buttons; null keeps [KIconButton]'s default.
+  final EdgeInsets? buttonPadding;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: gap,
       children: [
-        const QueueShuffleButton(),
-        const QueueSoonButton.add(),
-        QueueCleanupButton(menuUp: menuUp),
+        QueueShuffleButton(padding: buttonPadding),
+        QueueSoonButton.add(padding: buttonPadding),
+        QueueCleanupButton(menuUp: menuUp, padding: buttonPadding),
         if (includeSave) QueueSaveButton(onSave: onSave),
       ],
     );
   }
 }
 
+KIconButton _queueActionButton({
+  required IconData icon,
+  required String tooltip,
+  required VoidCallback? onPressed,
+  EdgeInsets? padding,
+}) => padding == null
+    ? KIconButton(icon: icon, tooltip: tooltip, onPressed: onPressed)
+    : KIconButton(
+        icon: icon,
+        tooltip: tooltip,
+        padding: padding,
+        onPressed: onPressed,
+      );
+
 /// Shuffles the upcoming tracks and turns shuffle on.
 class QueueShuffleButton extends ConsumerWidget {
-  const QueueShuffleButton({super.key});
+  const QueueShuffleButton({super.key, this.padding});
+
+  final EdgeInsets? padding;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => KIconButton(
+  Widget build(BuildContext context, WidgetRef ref) => _queueActionButton(
     icon: KIcons.shuffle,
     tooltip: AppLocalizations.of(context).playbackShuffle,
+    padding: padding,
     onPressed: () => ref.read(playerControllerProvider).reshuffleUpcoming(),
   );
 }
@@ -84,14 +107,17 @@ class QueueSaveButton extends ConsumerWidget {
 
 /// Add tracks to the queue: not built yet, dimmed, "Soon" in the tooltip.
 class QueueSoonButton extends StatelessWidget {
-  const QueueSoonButton.add({super.key});
+  const QueueSoonButton.add({super.key, this.padding});
+
+  final EdgeInsets? padding;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return KIconButton(
+    return _queueActionButton(
       icon: KIcons.libraryAdd,
       tooltip: '${l10n.playbackQueueAddTracks} · ${l10n.appComingSoon}',
+      padding: padding,
       onPressed: null,
     );
   }
@@ -101,9 +127,10 @@ class QueueSoonButton extends StatelessWidget {
 /// removes; a choice that removes nothing is dimmed. The current track is
 /// never removed.
 class QueueCleanupButton extends ConsumerStatefulWidget {
-  const QueueCleanupButton({super.key, this.menuUp = false});
+  const QueueCleanupButton({super.key, this.menuUp = false, this.padding});
 
   final bool menuUp;
+  final EdgeInsets? padding;
 
   @override
   ConsumerState<QueueCleanupButton> createState() => _QueueCleanupButtonState();
@@ -173,9 +200,10 @@ class _QueueCleanupButtonState extends ConsumerState<QueueCleanupButton> {
           counts?.allButCurrent,
         ),
       ],
-      builder: (context, controller, _) => KIconButton(
+      builder: (context, controller, _) => _queueActionButton(
         icon: KIcons.cleaning,
         tooltip: l10n.playbackQueueCleanup,
+        padding: widget.padding,
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
       ),

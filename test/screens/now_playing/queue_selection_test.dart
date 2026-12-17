@@ -300,23 +300,25 @@ void main() {
   });
 
   group('the sheet panel', () {
-    _test('floats above the footer, only while something is selected', (
+    _test('replaces the action pill while something is selected', (
       tester,
     ) async {
       final host = await _pump(tester);
       expect(find.byType(SelectionPanel), findsNothing);
+      expect(find.byType(QueueActions), findsOneWidget);
       _pick(host, 1);
       await tester.pump();
       expect(find.byType(SelectionPanel), findsOneWidget);
-      expect(find.byType(QueueActions), findsOneWidget);
-      // 8 from each side of the sheet, 12 above the footer (8 + 4).
+      expect(find.byType(QueueActions), findsNothing);
+      // 8 from each side of the sheet, 12 from the sheet bottom (8 + 4).
       final panel = tester.getRect(find.byType(SelectionPanel));
       expect(panel.left, 8);
       expect(400 - panel.right, 8);
-      expect(tester.getRect(find.byType(QueueActions)).top - panel.bottom, 12);
+      expect(800 - panel.bottom, 12);
       host.container.read(librarySelectionProvider.notifier).clear();
       await tester.pump();
       expect(find.byType(SelectionPanel), findsNothing);
+      expect(find.byType(QueueActions), findsOneWidget);
     });
 
     _test('the desktop panel host shows none', (tester) async {
