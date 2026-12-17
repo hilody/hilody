@@ -9165,8 +9165,23 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String pluginsReasonAssetSize(String detail) {
-    return '$detail: ảnh quá lớn, mỗi cạnh tối đa 2048 px';
+  String pluginsReasonAssetSize(String detail, int max) {
+    return '$detail: ảnh quá lớn, mỗi cạnh tối đa $max px';
+  }
+
+  @override
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  ) {
+    return '$detail: ảnh $width × $height px, mỗi cạnh tối đa $max px';
+  }
+
+  @override
+  String pluginsReasonAssetSizeZero(String detail) {
+    return '$detail: ảnh có cạnh 0 px';
   }
 
   @override
@@ -9215,16 +9230,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsReasonAssetNote =>
-      'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.';
-
-  @override
-  String get pluginsReasonLottie =>
-      'Cần bản Hilody mới hơn để dùng hình động Lottie';
-
-  @override
-  String pluginsProblemNewerBodyLottie(String name) {
-    return '$name dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.';
+  String pluginsReasonAssetNote(int max) {
+    return 'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa $max px; cả gói tối đa 1 MB.';
   }
 
   @override
@@ -9356,8 +9363,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsSkFactAnimation => 'Hoạt ảnh';
 
   @override
-  String get pluginsSkFactImageSub =>
-      'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px';
+  String pluginsSkFactImageSub(int max) {
+    return 'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ $max px';
+  }
 
   @override
   String get pluginsSkFactAnimationSub => '1 Lottie JSON, không tải gì thêm';

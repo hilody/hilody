@@ -13878,8 +13878,25 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonAssetSize.
   ///
   /// In en, this message translates to:
-  /// **'{detail}: the image is too large, at most 2048 px on each side'**
-  String pluginsReasonAssetSize(String detail);
+  /// **'{detail}: the image is too large, at most {max} px on each side'**
+  String pluginsReasonAssetSize(String detail, int max);
+
+  /// No description provided for @pluginsReasonAssetSizeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}: the image is {width} × {height} px, at most {max} px on each side'**
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  );
+
+  /// No description provided for @pluginsReasonAssetSizeZero.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}: the image has a side of 0 px'**
+  String pluginsReasonAssetSizeZero(String detail);
 
   /// No description provided for @pluginsReasonAssetFrames.
   ///
@@ -13902,20 +13919,8 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonAssetNote.
   ///
   /// In en, this message translates to:
-  /// **'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.'**
-  String get pluginsReasonAssetNote;
-
-  /// No description provided for @pluginsReasonLottie.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs a newer Hilody to use the Lottie animation'**
-  String get pluginsReasonLottie;
-
-  /// No description provided for @pluginsProblemNewerBodyLottie.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.'**
-  String pluginsProblemNewerBodyLottie(String name);
+  /// **'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and {max} px on each side; the whole package at most 1 MB.'**
+  String pluginsReasonAssetNote(int max);
 
   /// No description provided for @pluginsPkgNoData.
   ///
@@ -14130,8 +14135,8 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSkFactImageSub.
   ///
   /// In en, this message translates to:
-  /// **'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px'**
-  String get pluginsSkFactImageSub;
+  /// **'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ {max} px'**
+  String pluginsSkFactImageSub(int max);
 
   /// No description provided for @pluginsSkFactAnimationSub.
   ///

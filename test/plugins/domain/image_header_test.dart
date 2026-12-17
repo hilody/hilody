@@ -23,6 +23,16 @@ void main() {
       expect(_problem('t.png', pngBytes(0, 8)), ImageProblem.size);
     });
 
+    test('oversized PNG keeps its dimensions on the refused header', () {
+      final h = readImageHeader('t.png', pngBytes(3000, 1200));
+      expect((h.problem, h.width, h.height), (ImageProblem.size, 3000, 1200));
+    });
+
+    test('zero-side PNG keeps its dimensions on the refused header', () {
+      final h = readImageHeader('t.png', pngBytes(0, 8));
+      expect((h.problem, h.width, h.height), (ImageProblem.size, 0, 8));
+    });
+
     test('an acTL chunk before IDAT is an animated PNG', () {
       expect(
         _problem('t.png', pngBytes(8, 8, animated: true)),
@@ -78,6 +88,11 @@ void main() {
     test('over 2048 is refused for each chunk type', () {
       expect(_problem('t.webp', webpLossy(2049, 8)), ImageProblem.size);
       expect(_problem('t.webp', webpExtended(8, 2049)), ImageProblem.size);
+    });
+
+    test('oversized WebP keeps its dimensions on the refused header', () {
+      final h = readImageHeader('t.webp', webpLossy(2049, 8));
+      expect((h.problem, h.width, h.height), (ImageProblem.size, 2049, 8));
     });
 
     test('a bad VP8 start code or VP8L signature is refused', () {

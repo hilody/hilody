@@ -9,7 +9,6 @@ import 'package:hilody/src/plugins/domain/install/script_checker.dart';
 import 'package:hilody/src/plugins/domain/install/update_diff.dart';
 import 'package:hilody/src/plugins/domain/package/image_header.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
-import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 
@@ -103,9 +102,38 @@ void main() {
           wide: wide,
         );
         expect(find.text('Needs a newer Hilody'), findsOneWidget);
-        expect(find.textContaining('apiVersion 3'), findsOneWidget);
+        expect(
+          find.text(
+            'lyrics-lan.zip uses a newer plugin API than this Hilody supports '
+            '(apiVersion 3, this version supports up to 1). Update Hilody, '
+            'then install it again.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Reasons'), findsNothing);
       });
+
+      testWidgets(
+        'an unsupported feature opens the newer-Hilody dialog without a reasons box',
+        (tester) async {
+          final ops = FakeInstallOps();
+          await _open(
+            tester,
+            ops,
+            () => const Err(PackageUnreadable(UnsupportedFeature('x'))),
+            wide: wide,
+          );
+          expect(find.text('Needs a newer Hilody'), findsOneWidget);
+          expect(
+            find.text(
+              'lyrics-lan.zip uses a newer plugin API than this Hilody '
+              'supports. Update Hilody, then install it again.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Reasons'), findsNothing);
+        },
+      );
 
       testWidgets('a script error names the file and the line', (tester) async {
         final ops = FakeInstallOps();
@@ -330,7 +358,12 @@ void main() {
             ops,
             () => const Err(
               PackageUnreadable(
-                InvalidAsset('assets/cat.png', ImageProblem.size),
+                InvalidAsset(
+                  'assets/cat.png',
+                  ImageProblem.size,
+                  width: 3000,
+                  height: 1200,
+                ),
               ),
             ),
             wide: wide,
@@ -338,12 +371,58 @@ void main() {
           expect(find.text('Can’t install'), findsOneWidget);
           expect(
             find.text(
-              'assets/cat.png: the image is too large, at most 2048 px on each side',
+              'assets/cat.png: the image is 3000 × 1200 px, at most 2048 px on each side',
             ),
             findsOneWidget,
           );
           expect(
             find.textContaining('PNG or WebP, not animated, at most 512 KB'),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets('a seek bar image with a 0 px side says so', (tester) async {
+        final ops = FakeInstallOps();
+        await _open(
+          tester,
+          ops,
+          () => const Err(
+            PackageUnreadable(
+              InvalidAsset(
+                'assets/cat.png',
+                ImageProblem.size,
+                width: 0,
+                height: 8,
+              ),
+            ),
+          ),
+          wide: wide,
+        );
+        expect(
+          find.text('assets/cat.png: the image has a side of 0 px'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets(
+        'a seek bar image size error without dimensions uses the fallback line',
+        (tester) async {
+          final ops = FakeInstallOps();
+          await _open(
+            tester,
+            ops,
+            () => const Err(
+              PackageUnreadable(
+                InvalidAsset('assets/cat.png', ImageProblem.size),
+              ),
+            ),
+            wide: wide,
+          );
+          expect(
+            find.text(
+              'assets/cat.png: the image is too large, at most 2048 px on each side',
+            ),
             findsOneWidget,
           );
         },
@@ -437,36 +516,6 @@ void main() {
           wide: wide,
         );
         expect(find.textContaining('unsafe entry name'), findsOneWidget);
-      });
-
-      testWidgets('a Lottie thumb opens the newer-Hilody dialog', (
-        tester,
-      ) async {
-        final ops = FakeInstallOps();
-        ops.onPrepare = () async => const Err(
-          PackageUnreadable(UnsupportedFeature('seekbar.thumb.lottie')),
-        );
-        await pumpFlowHost(
-          tester,
-          ops: ops,
-          size: wide ? wideWindow : narrowWindow,
-          onTap: (c) => installFromRepository(
-            c,
-            ops,
-            installId: 'id-demo',
-            name: 'Vinyl',
-            kind: PluginKind.seekbar,
-          ),
-        );
-        expect(find.text('Needs a newer Hilody'), findsOneWidget);
-        expect(
-          find.text(
-            'Vinyl uses an animated Lottie thumb, which this version of Hilody '
-            'does not support yet. Update Hilody, then install it again.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Reasons'), findsNothing);
       });
     });
   }

@@ -21,7 +21,7 @@ abstract final class ImageProblem {
 /// What the header of an image says. [problem] is null when it is usable.
 class ImageHeader {
   const ImageHeader.ok(this.width, this.height) : problem = null;
-  const ImageHeader.refused(this.problem) : width = 0, height = 0;
+  const ImageHeader.refused(this.problem, {this.width = 0, this.height = 0});
 
   final int width;
   final int height;
@@ -67,7 +67,7 @@ ImageHeader readImageHeader(String fileName, Uint8List bytes) {
       height < 1 ||
       width > maxSeekbarImageSide ||
       height > maxSeekbarImageSide) {
-    return const ImageHeader.refused(ImageProblem.size);
+    return ImageHeader.refused(ImageProblem.size, width: width, height: height);
   }
   return ImageHeader.ok(width, height);
 }

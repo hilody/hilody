@@ -9808,8 +9808,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluginsReasonAssetSize(String detail) {
-    return '$detail: the image is too large, at most 2048 px on each side';
+  String pluginsReasonAssetSize(String detail, int max) {
+    return '$detail: the image is too large, at most $max px on each side';
+  }
+
+  @override
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  ) {
+    return '$detail: the image is $width × $height px, at most $max px on each side';
+  }
+
+  @override
+  String pluginsReasonAssetSizeZero(String detail) {
+    return '$detail: the image has a side of 0 px';
   }
 
   @override
@@ -9859,16 +9874,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsReasonAssetNote =>
-      'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.';
-
-  @override
-  String get pluginsReasonLottie =>
-      'Needs a newer Hilody to use the Lottie animation';
-
-  @override
-  String pluginsProblemNewerBodyLottie(String name) {
-    return '$name uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.';
+  String pluginsReasonAssetNote(int max) {
+    return 'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and $max px on each side; the whole package at most 1 MB.';
   }
 
   @override
@@ -10016,8 +10023,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsSkFactAnimation => 'Animation';
 
   @override
-  String get pluginsSkFactImageSub =>
-      'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px';
+  String pluginsSkFactImageSub(int max) {
+    return 'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ $max px';
+  }
 
   @override
   String get pluginsSkFactAnimationSub =>
