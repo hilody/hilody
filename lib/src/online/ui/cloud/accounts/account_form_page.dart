@@ -6,8 +6,9 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../library/state/cloud/cloud_account_prefs_provider.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../../../state/source/cloud_kind_setting.dart';
+import '../../search/online_locations.dart';
 import '../cloud_folder_picker_page.dart';
 import '../cloud_kinds.dart';
 import 'account_form_states.dart';
@@ -205,10 +206,10 @@ class _FormState extends ConsumerState<_AccountForm> {
       setState(() => checking = null);
       switch (result) {
         case Added(:final uid):
-          await ref
-              .read(cloudAccountPrefsProvider.notifier)
-              .select(kind.name, uid);
-          if (!mounted) return;
+          if (!dav && widget.setupPath == null) {
+            await ref.read(cloudKindSettingProvider.notifier).select(kind.name);
+            if (!mounted) return;
+          }
           showAppSnackBar(
             context,
             dav ? l.cloudAddedDav(label) : l.cloudAdded(label),
@@ -219,8 +220,10 @@ class _FormState extends ConsumerState<_AccountForm> {
               CloudFolderPickerPage(uid: uid, afterAdd: true),
               extra: true,
             );
-          } else {
+          } else if (widget.setupPath != null) {
             Navigator.pop(context);
+          } else {
+            context.go(OnlineLocations.root);
           }
         case Edited():
           showAppSnackBar(context, l.cloudSaved(label));
