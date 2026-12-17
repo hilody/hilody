@@ -13261,4 +13261,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudFolderRemoveTooltip(String name) {
     return 'Remove from library: $name';
   }
+
+  @override
+  String get cloudRootFolder => 'Root folder';
 }

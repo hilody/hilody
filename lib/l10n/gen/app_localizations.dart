@@ -18751,6 +18751,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from library: {name}'**
   String cloudFolderRemoveTooltip(String name);
+
+  /// No description provided for @cloudRootFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Root folder'**
+  String get cloudRootFolder;
 }
 
 class _AppLocalizationsDelegate

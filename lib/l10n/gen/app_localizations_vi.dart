@@ -12375,4 +12375,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String cloudFolderRemoveTooltip(String name) {
     return 'Bỏ khỏi Thư viện: $name';
   }
+
+  @override
+  String get cloudRootFolder => 'Thư mục gốc';
 }

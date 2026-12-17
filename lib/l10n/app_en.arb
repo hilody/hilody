@@ -10101,5 +10101,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cloudRootFolder": "Root folder"
 }

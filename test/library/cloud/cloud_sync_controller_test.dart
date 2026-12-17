@@ -312,6 +312,66 @@ void main() {
     },
   );
   test(
+    'cancelling a queued edit restores sync status from busy to idle',
+    () async {
+      final slow = Slow();
+      await setup(slow);
+      await f.repo.addLibraryFolder(uid, '');
+      final scan = sync.trigger(uid);
+      await slow.entered.future;
+      expect(sync.status(uid).phase, SyncPhase.checking);
+
+      final token = CancelToken();
+      final edit = repo.edit(uid, username: 'other', cancel: token);
+      await pumpEventQueue();
+      token.cancel();
+      slow.released.complete();
+
+      await expectLater(
+        edit,
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.cancelled,
+          ),
+        ),
+      );
+      await scan;
+      expect((await f.repo.accounts.live(uid)).source.account, 'u');
+      expect(sync.status(uid).phase, SyncPhase.idle);
+    },
+  );
+  test('cancelling a queued edit preserves an auth block', () async {
+    final slow = Slow();
+    await setup(slow);
+    await f.repo.addLibraryFolder(uid, '');
+    final scan = sync.trigger(uid);
+    await slow.entered.future;
+    sync.reportAuthFailed(uid);
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+
+    final token = CancelToken();
+    final edit = repo.edit(uid, username: 'other', cancel: token);
+    await pumpEventQueue();
+    token.cancel();
+    slow.released.complete();
+
+    await expectLater(
+      edit,
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
+    await scan;
+    expect((await f.repo.accounts.live(uid)).source.account, 'u');
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+  });
+  test(
     'metered override lasts one scan and pause preserves pending work',
     () async {
       await setup(Fixture());

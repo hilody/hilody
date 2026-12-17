@@ -9961,5 +9961,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cloudRootFolder": "Thư mục gốc"
 }

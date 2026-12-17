@@ -51,6 +51,17 @@ class _FailingRemoveRepo extends CloudAccountRepository {
   }
 }
 
+class _SpyRemoveRepo extends CloudAccountRepository {
+  _SpyRemoveRepo(Fixture f) : super(f.db, f.repo.factory, f, f);
+  int removeCalls = 0;
+
+  @override
+  Future<void> removeLibraryFolder(String uid, String key) async {
+    removeCalls++;
+    return super.removeLibraryFolder(uid, key);
+  }
+}
+
 void main() {
   late _PickerServer f;
   late GoRouter router;
@@ -69,6 +80,7 @@ void main() {
     int songCount = 0,
     double scale = 1,
     double width = 420,
+    bool disableAnimations = false,
     bool settle = true,
     CloudAccountRepository? repoOverride,
     List<Override> extraOverrides = const [],
@@ -117,8 +129,10 @@ void main() {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              disableAnimations: disableAnimations,
+            ),
             child: Scaffold(body: child),
           ),
         ),
@@ -153,25 +167,36 @@ void main() {
     expect(find.text('Thêm thư mục'), findsNothing);
   });
 
-  testWidgets(
-    'WebDAV edit page shows empty Library section note and Add folder row',
-    (t) async {
-      final uid = await f.add('webdav');
-      await openEdit(t, kind: 'webdav', uid: uid);
+  for (final phase in [SyncPhase.idle, SyncPhase.noLibraryFolders]) {
+    testWidgets(
+      'WebDAV edit page shows empty Library sentence once for ${phase.name}',
+      (t) async {
+        final uid = await f.add('webdav');
+        await openEdit(
+          t,
+          kind: 'webdav',
+          uid: uid,
+          status: CloudSyncStatus(phase),
+        );
 
-      expect(find.byType(CloudLibrarySection), findsOneWidget);
-      expect(find.text('Thư viện'), findsOneWidget);
-      expect(find.text('Chưa có thư mục nào trong Thư viện'), findsOneWidget);
-      expect(
-        find.text(
-          'Chưa có thư mục nào trong Thư viện. Thêm ở đây, hoặc ⋮ › Thêm vào thư viện trên một thư mục ở trang WebDAV.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Thêm thư mục'), findsOneWidget);
-      expect(find.byType(SetupPathRow), findsNothing);
-    },
-  );
+        expect(find.byType(CloudLibrarySection), findsOneWidget);
+        expect(find.text('Thư viện'), findsOneWidget);
+        expect(find.text('Chưa có thư mục nào trong Thư viện'), findsNothing);
+        expect(
+          find.textContaining('Chưa có thư mục nào trong Thư viện'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Chưa có thư mục nào trong Thư viện. Thêm ở đây, hoặc ⋮ › Thêm vào thư viện trên một thư mục ở trang WebDAV.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Thêm thư mục'), findsOneWidget);
+        expect(find.byType(SetupPathRow), findsNothing);
+      },
+    );
+  }
 
   testWidgets(
     'WebDAV edit page lists single and multiple folders with synced subtitle',
@@ -235,7 +260,7 @@ void main() {
       await t.tap(removeBtn);
       await t.pumpAndSettle();
 
-      expect(find.text('Bỏ “Cả tài khoản” khỏi Thư viện?'), findsOneWidget);
+      expect(find.text('Bỏ “Nextcloud” khỏi Thư viện?'), findsOneWidget);
       expect(
         find.text(
           'Bài trong thư mục này rời thư viện. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện. Lịch sử giữ tên bài.',
@@ -251,7 +276,7 @@ void main() {
 
       await tapText(t, 'Bỏ thư mục');
       expect(find.byType(SetupPathRow), findsNothing);
-      expect(find.text('Đã bỏ “Cả tài khoản” khỏi Thư viện'), findsOneWidget);
+      expect(find.text('Đã bỏ “Nextcloud” khỏi Thư viện'), findsOneWidget);
       final source = (await f.repo.accounts.live(uid)).source;
       expect(await liveRemoteLibraryFolders(f.db, source.id), isEmpty);
     },
@@ -434,6 +459,10 @@ void main() {
 
     expect(find.text('Không tải được mục này.'), findsOneWidget);
     expect(find.text('Thử lại'), findsOneWidget);
+    expect(
+      find.textContaining('Chưa có thư mục nào trong Thư viện'),
+      findsNothing,
+    );
     final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
     expect(warnings, hasLength(1));
     expect(warnings.single.message, contains('StateError'));
@@ -485,6 +514,108 @@ void main() {
     expect(warnings.single.message, isNot(contains('secret.example')));
     expect(warnings.single.error, isNull);
   });
+
+  for (final reduceMotion in [false, true]) {
+    testWidgets(
+      'delayed folder stream uses shared loading widget without false empty state (reduceMotion=$reduceMotion)',
+      (t) async {
+        final uid = await f.add('webdav');
+        final stream = StreamController<List<RemoteLibraryFolder>>();
+        addTearDown(stream.close);
+
+        await openEdit(
+          t,
+          kind: 'webdav',
+          uid: uid,
+          disableAnimations: reduceMotion,
+          settle: false,
+          extraOverrides: [
+            cloudLibraryFoldersProvider.overrideWith(
+              (ref, id) => stream.stream,
+            ),
+          ],
+        );
+        await t.pump();
+
+        expect(find.byType(KFolderPickerLoading), findsOneWidget);
+        expect(
+          find.textContaining('Chưa có thư mục nào trong Thư viện'),
+          findsNothing,
+        );
+        final indicator = t.widget<CircularProgressIndicator>(
+          find.descendant(
+            of: find.byType(KFolderPickerLoading),
+            matching: find.byType(CircularProgressIndicator),
+          ),
+        );
+        expect(indicator.value, reduceMotion ? 0.25 : isNull);
+
+        stream.add(const []);
+        await t.pumpAndSettle();
+
+        expect(find.byType(KFolderPickerLoading), findsNothing);
+        expect(
+          find.textContaining('Chưa có thư mục nào trong Thư viện'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'removing a folder aborts cleanly when the account disappears during confirmation',
+    (t) async {
+      final uid = (await f.repo.add(
+        'webdav',
+        'https://host/dav',
+        'an',
+        'secret',
+        'Nextcloud',
+      ) as Added).uid;
+      await f.repo.addLibraryFolder(uid, 'Music/Albums');
+      final accounts = StreamController<List<CloudAccountView>>();
+      addTearDown(accounts.close);
+      final spy = _SpyRemoveRepo(f);
+      final row = (await f.repo.accounts.live(uid)).source;
+
+      await openEdit(
+        t,
+        kind: 'webdav',
+        uid: uid,
+        repoOverride: spy,
+        settle: false,
+        extraOverrides: [
+          cloudAccountsProvider.overrideWith((_) => accounts.stream),
+        ],
+      );
+      accounts.add([
+        (
+          uid: uid,
+          kind: 'webdav',
+          name: row.name,
+          root: row.root,
+          account: row.account,
+          addedAt: row.addedAt,
+          lastScanAt: null,
+        ),
+      ]);
+      await t.pumpAndSettle();
+
+      final removeBtn = byIconButton('Bỏ khỏi Thư viện: Albums');
+      await t.ensureVisible(removeBtn);
+      await t.pump();
+      await t.tap(removeBtn);
+      await t.pumpAndSettle();
+      expect(find.text('Bỏ “Albums” khỏi Thư viện?'), findsOneWidget);
+
+      accounts.add(const []);
+      await t.pump();
+
+      await tapText(t, 'Bỏ thư mục');
+      expect(spy.removeCalls, 0);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   for (final width in [390.0, 1280.0]) {
     testWidgets(

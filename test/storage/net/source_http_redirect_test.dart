@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/net/source_exchange.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
@@ -157,21 +159,49 @@ void main() {
       expect(error.kind, SourceNetErrorKind.redirectRefused);
       expect(plain.requests, isEmpty);
     });
-  });
+    test('http up to https on the same host is refused without sending credentials', () async {
+      final plain = await start();
+      final secure = await start(secure: true);
+      plain.handler = redirectTo(secure.url('/secure').toString());
+      secure.handler = (request, _) async {
+        request.response.write('encrypted');
+        await request.response.close();
+      };
+      final error = errOf(await client.send(authed(plain.url('/'))));
+      expect(error.kind, SourceNetErrorKind.redirectRefused);
+      expect(error.statusCode, 302);
+      expect(plain.requests, hasLength(1));
+      expect(secure.requests, isEmpty);
+    });
 
-  test('http up to https on the same host is followed', () async {
-    final plain = await start();
-    final secure = await start(secure: true);
-    plain.handler = redirectTo(secure.url('/secure').toString());
-    secure.handler = (request, _) async {
-      request.response.write('encrypted');
-      await request.response.close();
-    };
-    final response = okOf(await client.send(authed(plain.url('/'))));
-    expect(String.fromCharCodes(response.body), 'encrypted');
-    expect(
-      secure.requests.single.headers['authorization'],
-      'Bearer secret-token',
+    test(
+      'http up to https 307 redirect is refused without sending POST body',
+      () async {
+        final plain = await start();
+        final secure = await start(secure: true);
+        plain.handler = redirectTo(
+          secure.url('/secure').toString(),
+          status: 307,
+        );
+        secure.handler = (request, _) async {
+          request.response.write('encrypted');
+          await request.response.close();
+        };
+        final error = errOf(
+          await client.send(
+            SourceRequest(
+              url: plain.url('/rest/ping'),
+              method: 'POST',
+              headers: const {'authorization': 'Bearer secret-token'},
+              body: Uint8List.fromList('u=an&p=secret'.codeUnits),
+            ),
+          ),
+        );
+        expect(error.kind, SourceNetErrorKind.redirectRefused);
+        expect(error.statusCode, 307);
+        expect(plain.requests, hasLength(1));
+        expect(secure.requests, isEmpty);
+      },
     );
   });
 
@@ -183,10 +213,14 @@ void main() {
       expect(safe('http://a.example/x', 'http://A.example/y'), isTrue);
       expect(safe('http://a.example:80/x', 'http://a.example/y'), isTrue);
       expect(safe('https://a.example/x', 'https://a.example:443/y'), isTrue);
-      expect(safe('http://a.example/x', 'https://a.example/y'), isTrue);
+      expect(safe('http://a.example/x', 'https://a.example/y'), isFalse);
       expect(
         safe('http://a.example:8096/x', 'https://a.example:8920/y'),
-        isTrue,
+        isFalse,
+      );
+      expect(
+        safe('http://a.example:443/x', 'https://a.example:443/y'),
+        isFalse,
       );
       expect(safe('https://a.example/x', 'http://a.example/y'), isFalse);
       expect(safe('http://a.example/x', 'http://b.example/y'), isFalse);

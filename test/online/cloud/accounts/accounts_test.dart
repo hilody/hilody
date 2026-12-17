@@ -38,7 +38,20 @@ class _Server extends Fixture {
   Object? unexpected;
   Completer<void>? delay;
   Completer<void>? scan;
+  Completer<void>? touchGate;
+  Completer<void>? touchEntered;
   bool queued = false;
+
+  @override
+  Future<void> touch(String uid) async {
+    await super.touch(uid);
+    if (touchGate != null) {
+      if (touchEntered != null && !touchEntered!.isCompleted) {
+        touchEntered!.complete();
+      }
+      await touchGate!.future;
+    }
+  }
 
   @override
   Future<T> exclusive<T>(String uid, Future<T> Function() change) async {
@@ -100,6 +113,7 @@ void main() {
     SyncPhase phase = SyncPhase.idle,
     double scale = 1,
     double width = 420,
+    bool disableAnimations = false,
     bool realServices = false,
     bool realSync = false,
     bool noServices = false,
@@ -164,8 +178,10 @@ void main() {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              disableAnimations: disableAnimations,
+            ),
             child: scaffold ? Scaffold(body: child) : child!,
           ),
         ),
@@ -329,6 +345,37 @@ void main() {
       ),
     );
     expect(f.probed, isTrue);
+  });
+
+  test('cancelling checkingRepository ends a hanging connect immediately without waiting for timeout', () async {
+    f.delay = Completer();
+    final token = CancelToken();
+    final repository = checkingRepository(f.repo, token);
+    final pending = repository.add(
+      'webdav',
+      'https://host/dav',
+      'an',
+      'secret',
+      'NAS',
+      cancel: token,
+    );
+    await pumpEventQueue();
+    expect(f.token, same(token));
+    token.cancel();
+    await expectLater(
+      pending.timeout(const Duration(milliseconds: 500)),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
+    expect(token.listenerCount, 0);
+    f.delay!.complete();
+    await pumpEventQueue();
+    expect(await f.repo.accounts.watch().first, isEmpty);
   });
 
   testWidgets('repository cancellation silently unlocks the form', (t) async {
@@ -1036,6 +1083,173 @@ void main() {
       expect(warnings.single.error, isNull);
     },
   );
+
+  for (final target in [
+    'https://evil.example/new',
+    'https://host:8443/new',
+    'http://host/new',
+  ]) {
+    testWidgets(
+      'prefilled add invalidates stored password on origin change ($target) and requires re-entry',
+      (t) async {
+        final uid = await f.add();
+        await f.repo.addLibraryFolder(uid, 'Albums');
+        await start(t, target: uid, kind: 'webdav');
+        await enter(t, 0, 'https://host/new');
+        await tap(t, 'Kiểm tra và lưu');
+        await tap(t, 'Thêm thành tài khoản mới');
+        expect(value(t, 2), 'secret');
+
+        final beforeConnects = f.connects;
+        await enter(t, 0, target);
+        expect(value(t, 2), isEmpty);
+        expect(
+          find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+          findsOneWidget,
+        );
+        expect(
+          t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull,
+        );
+        await tap(t, 'Kiểm tra và thêm');
+        expect(f.connects, beforeConnects);
+
+        await enter(t, 2, 'fresh-secret');
+        await t.pumpAndSettle();
+        expect(
+          find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+          findsNothing,
+        );
+        await tap(t, 'Kiểm tra và thêm');
+        expect(f.connects, beforeConnects + 1);
+        expect(f.auth['password'], 'fresh-secret');
+        expect(find.text('Chọn thư mục nhạc'), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets(
+    'prefilled add preserves masked password across a same-origin path change',
+    (t) async {
+      final uid = await f.add();
+      await f.repo.addLibraryFolder(uid, 'Albums');
+      await start(t, target: uid, kind: 'webdav');
+      await enter(t, 0, 'https://host/new');
+      await tap(t, 'Kiểm tra và lưu');
+      await tap(t, 'Thêm thành tài khoản mới');
+      expect(value(t, 2), 'secret');
+
+      final beforeConnects = f.connects;
+      await enter(t, 0, 'https://host/another');
+      expect(value(t, 2), 'secret');
+      expect(t.widget<EditableText>(field(2)).obscureText, isTrue);
+      expect(
+        find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+        findsNothing,
+      );
+      await tap(t, 'Kiểm tra và thêm');
+      expect(f.connects, beforeConnects + 1);
+      expect(f.auth['password'], 'secret');
+      expect(find.text('Chọn thư mục nhạc'), findsOneWidget);
+    },
+  );
+
+  for (final headerBack in [false, true]) {
+    testWidgets(
+      '${headerBack ? 'header' : 'system'} Back during queued edit cancels before commit without double pop',
+      (t) async {
+        final uid = await f.add();
+        await start(t, target: uid, kind: 'webdav');
+        f.scan = Completer();
+        await enter(t, 2, 'updated');
+        await enter(t, 3, 'Renamed');
+        await tap(t, 'Kiểm tra và lưu', settle: false);
+        await t.pump();
+        expect(f.queued, isTrue);
+
+        if (headerBack) {
+          await t.tap(byIconButton('Quay lại'));
+        } else {
+          await t.binding.handlePopRoute();
+        }
+        await t.pump();
+        f.scan!.complete();
+        await t.pumpAndSettle();
+
+        expect(t.takeException(), isNull);
+        expect(find.text('home'), findsOneWidget);
+        expect(find.textContaining('Đã lưu'), findsNothing);
+        expect((await f.repo.accounts.live(uid)).source.name, 'Cloud');
+      },
+    );
+  }
+
+  testWidgets(
+    'system Back and header Back are blocked during irrevocable commit',
+    (t) async {
+      final uid = await f.add();
+      await start(t, target: uid, kind: 'webdav');
+      f.touchEntered = Completer();
+      f.touchGate = Completer();
+      await enter(t, 3, 'Committed');
+      await tap(t, 'Kiểm tra và lưu', settle: false);
+      await f.touchEntered!.future;
+      await t.pump();
+
+      await t.binding.handlePopRoute();
+      await t.pump();
+      expect(find.text('Chỉnh sửa tài khoản'), findsOneWidget);
+      expect(find.text('home'), findsNothing);
+
+      await t.tap(byIconButton('Quay lại'));
+      await t.pump();
+      expect(find.text('Chỉnh sửa tài khoản'), findsOneWidget);
+      expect(find.text('home'), findsNothing);
+
+      f.touchGate!.complete();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text('home'), findsOneWidget);
+      expect(find.text('Đã lưu “Committed”'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'late edit completion on a non-current route does not pop the covering route',
+    (t) async {
+      final uid = await f.add();
+      await start(t, target: uid, kind: 'webdav');
+      f.touchEntered = Completer();
+      f.touchGate = Completer();
+      await enter(t, 3, 'Committed');
+      await tap(t, 'Kiểm tra và lưu', settle: false);
+      await f.touchEntered!.future;
+      await t.pump();
+
+      router.push('/online/cloud/webdav/accounts');
+      await t.pumpAndSettle();
+      expect(router.state.uri.path, '/online/cloud/webdav/accounts');
+
+      f.touchGate!.complete();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(router.state.uri.path, '/online/cloud/webdav/accounts');
+    },
+  );
+
+  testWidgets('checking indicator honours reduced motion', (t) async {
+    f.delay = Completer();
+    await start(t, disableAnimations: true);
+    await fill(t);
+    await tap(t, 'Kiểm tra và thêm', settle: false);
+    final indicator = t.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator),
+    );
+    expect(indicator.value, 0.25);
+    await tap(t, 'Huỷ');
+    f.delay!.complete();
+    await t.pumpAndSettle();
+  });
 }
 
 class _SlowDuplicateRepo extends CloudAccountRepository {

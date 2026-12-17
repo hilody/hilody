@@ -37,9 +37,10 @@ typedef ConnectionFactory = Future<ConnectionTask<Socket>> Function(
 /// other client keep the normal checks. https still encrypts the traffic; it
 /// no longer proves who is at the other end.
 ///
-/// The caller adds authentication headers. Redirects are followed by hand:
-/// only to the same origin, or from `http` to `https` on the same host; any
-/// other target ends in `redirectRefused` and the headers go nowhere else.
+/// The caller adds authentication headers. Redirects are followed by hand
+/// only within the same origin (same scheme, host and effective port); any
+/// other target ends in `redirectRefused` and headers or bodies go nowhere
+/// else.
 /// Nothing here writes a URL, host, path, query or header into an error or
 /// a log.
 class SourceHttpClient {

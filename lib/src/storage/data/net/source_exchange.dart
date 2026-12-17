@@ -15,15 +15,15 @@ bool followsRedirect(HttpClientResponse response) =>
     _redirectStatuses.contains(response.statusCode) &&
     (response.headers[HttpHeaders.locationHeader]?.isNotEmpty ?? false);
 
-/// A redirect may stay on the same origin, or go from `http` to `https` on
-/// the same host. Anything else would carry the caller's credentials to
-/// another server (or down to plain text).
+/// A redirect may stay only on the same origin (same scheme, host and
+/// effective port). Anything else — including `http` to `https` — is another
+/// origin and is refused so credentials and request bodies never cross origins.
 bool isSafeRedirect(Uri from, Uri to) {
   if (to.userInfo.isNotEmpty || to.host.isEmpty) return false;
   if (!to.isScheme('http') && !to.isScheme('https')) return false;
+  if (from.scheme.toLowerCase() != to.scheme.toLowerCase()) return false;
   if (from.host.toLowerCase() != to.host.toLowerCase()) return false;
-  if (from.scheme == to.scheme) return _port(from) == _port(to);
-  return from.isScheme('http') && to.isScheme('https');
+  return _port(from) == _port(to);
 }
 
 int _port(Uri url) =>

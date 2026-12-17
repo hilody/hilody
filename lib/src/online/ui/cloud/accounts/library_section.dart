@@ -60,6 +60,8 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
 
   Future<void> _remove(RemoteLibraryFolder folder, String label) async {
     if (widget.busy || _removing) return;
+    final uid = widget.account.uid;
+    final accountName = widget.account.name;
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     final repo = ref.read(cloudAccountRepositoryProvider);
@@ -68,10 +70,10 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
       final confirmed = await confirmRemoveCloudFolder(
         context,
         folderName: label,
-        accountName: widget.account.name,
+        accountName: accountName,
       );
-      if (!confirmed) return;
-      await repo.removeLibraryFolder(widget.account.uid, folder.folderKey);
+      if (!confirmed || !mounted || widget.account.uid != uid) return;
+      await repo.removeLibraryFolder(uid, folder.folderKey);
       if (messenger != null && messenger.mounted) {
         showAppSnackBarOn(messenger, l.cloudFolderRemoved(label));
       }
@@ -91,14 +93,11 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
     int? count,
   ) {
     final status = widget.status;
+    if (status.phase == SyncPhase.noLibraryFolders) return null;
     if (status.phase == SyncPhase.idle) {
       final list = folders.value;
-      if (list != null && list.isEmpty) return l.cloudNoFolders;
-      if (list != null &&
-          list.isNotEmpty &&
-          (status.lastSyncAt ?? widget.account.lastScanAt) == null) {
-        return null;
-      }
+      final time = status.lastSyncAt ?? widget.account.lastScanAt;
+      if (list == null || list.isEmpty || time == null) return null;
     }
     final progressPhase =
         status.phase == SyncPhase.enriching ||
@@ -123,13 +122,16 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
     final path = whole || segments.isEmpty
         ? '${widget.account.name} › /'
         : [widget.account.name, ...segments].join(' › ');
+    final removeName = whole || segments.isEmpty ? widget.account.name : title;
     return SetupPathRow(
       key: ValueKey(folder.folderKey),
       icon: whole ? KIcons.cloud : KIcons.folders,
       title: Text(title),
       path: Text(path),
       removeTooltip: l.cloudFolderRemoveTooltip(title),
-      onRemove: widget.busy || _removing ? null : () => _remove(folder, title),
+      onRemove: widget.busy || _removing
+          ? null
+          : () => _remove(folder, removeName),
     );
   }
 
@@ -154,13 +156,9 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
         ...folders.when(
           loading: () => [
             SetupNote(
-              child: Semantics(
-                label: l.cloudLoading,
-                child: const Center(
-                  child: SizedBox.square(
-                    dimension: KSpace.x6,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+              child: Center(
+                child: KFolderPickerLoading.spinner(
+                  semanticLabel: l.cloudLoading,
                 ),
               ),
             ),

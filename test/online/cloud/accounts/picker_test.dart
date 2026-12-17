@@ -162,6 +162,20 @@ void main() {
     await t.pump();
   });
 
+  testWidgets(
+    'mobile root picker displays root folder caption without up target',
+    (t) async {
+      server.rootFolders = const [CloudFolder(id: 'albums', name: 'Albums')];
+      await start(t, {}, mobile: true);
+      expect(find.text('Thư mục gốc'), findsOneWidget);
+      expect(find.text('Nextcloud'), findsOneWidget);
+      expect(find.byIcon(KIcons.cloud), findsOneWidget);
+      final header = t.widget<KFolderHeader>(find.byType(KFolderHeader));
+      expect(header.parentPath, 'Thư mục gốc');
+      expect(header.onUp, isNull);
+    },
+  );
+
   testWidgets('dismiss and back are blocked while saving a chosen folder', (
     t,
   ) async {
