@@ -19,6 +19,8 @@ import 'package:hilody/src/playback/data/remote_open_coordinator.dart'
 import 'package:hilody/src/playback/data/routed_remote_playback.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
@@ -33,6 +35,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
+import '../../../playback/support/controller_harness.dart';
 import '../../../support/async_settle.dart';
 
 class _FakeNetworkCost implements NetworkCost {
@@ -767,6 +770,28 @@ void main() {
   });
 
   test('account tombstone records sourceRemoved for active stream and preserves hold', () async {
+    final stepClock = _StepClock();
+    final customCloud = CloudRemotePlayback(
+      db: db,
+      sessions: sessions,
+      networkCost: network,
+      clock: stepClock,
+      limits: const ProxyLimits(
+        chunkBytes: 1024,
+        readBytes: 512,
+        markerScan: 64,
+        minChunkProgress: 1,
+      ),
+    );
+    addTearDown(customCloud.close);
+    final customResolver = LocalPlayableResolver(
+      db,
+      remote: RoutedRemotePlayback(
+        plugin: const NoRemotePlayback(),
+        cloud: customCloud,
+      ),
+    );
+
     final flacBytes = Uint8List.fromList([
       ...'fLaC'.codeUnits,
       ...List.filled(128, 0x33),
@@ -798,37 +823,46 @@ void main() {
       user: 'dav-user',
     );
     final id = TrackId(await addTrack(db, dav.id, locator: 'live.flac'));
-    final stream = (await resolver.resolve([id]))[id]! as RemoteStream;
+    final stream = (await customResolver.resolve([id]))[id]! as RemoteStream;
     final abandoned = Completer<void>();
     addTearDown(() {
       if (!abandoned.isCompleted) abandoned.complete();
     });
     expect(
-      (await cloud.openOptionsFor(
+      (await customCloud.openOptionsFor(
         stream.uri,
         abandoned: abandoned.future,
       ))?.format,
       'flac',
     );
-    expect(cloud.openPlaythroughs, 1);
+    expect(customCloud.openPlaythroughs, 1);
 
     // Tombstone the source while playthrough is active.
     await (db.update(db.sources)..where((s) => s.id.equals(dav.id))).write(
       const SourcesCompanion(deletedAt: Value(99999)),
     );
     await until(
-      () => cloud.openPlaythroughs == 0,
+      () => customCloud.openPlaythroughs == 0,
       timeout: const Duration(seconds: 2),
       what: 'active playthrough ended on account drop',
     );
 
-    final failure = await cloud.failureOf(stream.uri);
+    // Advance past failureTtl while still held: failure must survive.
+    stepClock.advance(const Duration(minutes: 3));
+    final failure = await customCloud.failureOf(stream.uri);
     expect(failure, isNotNull);
     expect(failure!.kind, RemoteFailureKind.sourceRemoved);
     expect(failure.sourceName, 'My WebDAV');
+
+    // Abandoning releases the hold; advancing past failureTtl then expires it.
+    abandoned.complete();
+    await pumpEventQueue();
+    stepClock.advance(const Duration(minutes: 3));
+    expect(await customCloud.failureOf(stream.uri), isNull);
   });
 
   test('listener death records busy for active stream and fallback rebind rejects stale port', () async {
+    final stepClock = _StepClock();
     HttpServer? firstServer;
     var bindCalls = 0;
     final rebound = Completer<int>();
@@ -836,6 +870,7 @@ void main() {
       db: db,
       sessions: sessions,
       networkCost: network,
+      clock: stepClock,
       bind: (address, port) async {
         bindCalls++;
         if (bindCalls == 2 && port != 0) {
@@ -915,14 +950,19 @@ void main() {
     expect(newPort, isNot(stream.uri.port));
     expect(customCloud.openPlaythroughs, 0);
 
-    // Active playthrough recorded busy (serverDown).
+    // Advance past failureTtl while still held: busy record must survive.
+    stepClock.advance(const Duration(minutes: 3));
     final downFailure = await customCloud.failureOf(stream.uri);
     expect(downFailure, isNotNull);
     expect(downFailure!.kind, RemoteFailureKind.busy);
 
-    // Opening the stale-port URL after rebind is refused with busy.
+    // Abandoning releases the hold; advancing past failureTtl then expires it.
     abandoned.complete();
     await pumpEventQueue();
+    stepClock.advance(const Duration(minutes: 3));
+    expect(await customCloud.failureOf(stream.uri), isNull);
+
+    // Opening the stale-port URL after rebind is refused with busy.
     final staleResult = await customCloud.openOptionsFor(
       stream.uri,
       abandoned: Completer<void>().future,
@@ -931,6 +971,179 @@ void main() {
     final staleFailure = await customCloud.failureOf(stream.uri);
     expect(staleFailure?.kind, RemoteFailureKind.busy);
   });
+
+  for (final mode in ['refuses', 'hangs']) {
+    test(
+      'handed-over next cloud track when host $mode retires after demandBudget, refuses retries with 404, and pauses controller with source notice',
+      () async {
+        final customCloud = CloudRemotePlayback(
+          db: db,
+          sessions: sessions,
+          networkCost: network,
+          limits: const ProxyLimits(
+            chunkBytes: 1024,
+            readBytes: 512,
+            markerScan: 64,
+            minChunkProgress: 1,
+            chunkHeadDeadline: Duration(milliseconds: 35),
+            demandBudget: Duration(milliseconds: 100),
+            reconnectDelay: Duration(milliseconds: 10),
+            reconnectDelayCap: Duration(milliseconds: 20),
+          ),
+        );
+        addTearDown(customCloud.close);
+        final customResolver = LocalPlayableResolver(
+          db,
+          remote: RoutedRemotePlayback(
+            plugin: const NoRemotePlayback(),
+            cloud: customCloud,
+          ),
+        );
+
+        final flacBytes = Uint8List.fromList([
+          ...'fLaC'.codeUnits,
+          ...List.filled(256, 0x55),
+        ]);
+        var serverDown = false;
+        var calls = 0;
+        providers['webdav:dav-user'] = _FakeCloudProvider((
+          locator,
+          start,
+          end,
+          cancel,
+        ) async {
+          calls++;
+          if (!serverDown) {
+            final slice = flacBytes.sublist(0, 64);
+            return Ok(
+              SourceStreamResponse(
+                status: 206,
+                headers: {
+                  'content-range': 'bytes 0-63/${flacBytes.length}',
+                  'content-length': '${slice.length}',
+                },
+                body: Stream.value(slice),
+                close: () {},
+              ),
+            );
+          }
+          if (mode == 'hangs') {
+            return Completer<Result<SourceStreamResponse, SourceError>>()
+                .future;
+          }
+          return const Err(SourceError(SourceErrorKind.unreachable));
+        });
+
+        final dav = await addCloudAccount(
+          kind: SourceKind.webdav,
+          name: 'Apache NAS',
+          user: 'dav-user',
+        );
+        final t1 = TrackId(await addTrack(db, dav.id, locator: 'part1.flac'));
+        final t2 = TrackId(await addTrack(db, dav.id, locator: 'part2.flac'));
+        final resolved = await customResolver.resolve([t1, t2]);
+        final stream2 = resolved[t2]! as RemoteStream;
+
+        // Gapless hand-over opened part2 while server was still up, then its
+        // cached head expired (> 60 s) before part1 finished and server stopped.
+        final abandoned = Completer<void>();
+        addTearDown(() {
+          if (!abandoned.isCompleted) abandoned.complete();
+        });
+        expect(
+          (await customCloud.openOptionsFor(
+            stream2.uri,
+            abandoned: abandoned.future,
+          ))?.format,
+          'flac',
+        );
+        customCloud.lookup(stream2.uri.toString())!.releaseHead();
+        serverDown = true;
+
+        // Drive PlayerController through natural advance to part2 (unopened).
+        final h = await Harness.create(
+          tracks: 0,
+          remoteTracks: 0,
+          remote: customCloud,
+          wrapResolver: (_) => customResolver,
+        );
+        addTearDown(h.close);
+        final hDav = await addSource(
+          h.db,
+          kind: SourceKind.webdav,
+          name: 'Apache NAS',
+          root: 'https://secret-cloud.internal:8443/music',
+        );
+        final q1 = TrackId(await addTrack(h.db, hDav, locator: 'part1.flac'));
+        final q2 = TrackId(await addTrack(h.db, hDav, locator: 'part2.flac'));
+        expect(q1, t1);
+        expect(q2, t2);
+        await h.c.playTracks(
+          [q1, q2],
+          startIndex: 0,
+          shuffle: false,
+          context: ctx,
+        );
+        await h.settle();
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 75)));
+        await h.settle();
+        h.engine.emit(
+          EngineAdvanced(h.engine.nexts.where((n) => n != null).last!.token),
+        );
+        await h.settle();
+        expect(h.c.queueState.current, 1);
+
+        // Engine opens stream2 from proxy while server is down.
+        try {
+          await _fetch(stream2.uri);
+        } on Object {
+          // Body cut closes the socket short after demandBudget.
+        }
+        await until(
+          () async =>
+              (await customCloud.failureOf(stream2.uri))?.kind ==
+              RemoteFailureKind.busy,
+          timeout: const Duration(seconds: 2),
+          what: 'busy failure recorded after demandBudget',
+        );
+        final callsAfterCut = calls;
+
+        // Playthrough is retired: retry GET immediately returns 404 with 0 upstream calls.
+        expect(await customCloud.canServe(stream2.uri.toString()), isFalse);
+        final retry = await _fetch(stream2.uri);
+        expect(retry.status, 404);
+        expect(calls, callsAfterCut);
+
+        // startLost surfaces the busy failure so controller pauses with notice even
+        // if the engine does not emit EngineFailed.
+        final lost = customCloud.startLost(stream2.uri);
+        expect(lost?.kind, RemoteFailureKind.busy);
+        expect(lost?.sourceName, 'Apache NAS');
+
+        await h.advanceStall(const Duration(seconds: 1));
+        expect(h.c.intent, PlayIntent.paused);
+        expect(h.c.queueState.current, 1);
+        final paused = h.notices.whereType<PausedSourceBusy>().toList();
+        expect(paused, hasLength(1));
+        expect(paused.single.sourceName, 'Apache NAS');
+
+        // Fresh open while host is still down finishes within chunkHeadDeadline
+        // and records busy (prepare or Next path).
+        final t3 = TrackId(await addTrack(db, dav.id, locator: 'part3.flac'));
+        final stream3 =
+            (await customResolver.resolve([t3]))[t3]! as RemoteStream;
+        customCloud.prepare(stream3.uri);
+        final open3 = await customCloud.openOptionsFor(
+          stream3.uri,
+          abandoned: Completer<void>().future,
+        );
+        expect(open3, isNull);
+        final f3 = await customCloud.failureOf(stream3.uri);
+        expect(f3?.kind, RemoteFailureKind.busy);
+        expect(f3?.sourceName, 'Apache NAS');
+      },
+    );
+  }
 
   test(
     'urlFor uses supplied trackId in memory without querying tracks table',

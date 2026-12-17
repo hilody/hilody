@@ -442,7 +442,15 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       trackId: target.trackId,
       limits: limits,
       clock: clock,
-      onCut: (_, _, _) {},
+      onCut: (playthrough, _, failure) {
+        // Retire a stream that never received upstream bytes so client retries
+        // fail promptly with 404 instead of starting another silence budget,
+        // and startLost can surface a non-track failure if the player stays
+        // waiting on an unopened track.
+        if (!playthrough.fed) {
+          playthrough.dead ??= failure;
+        }
+      },
       onEnded: (ended) {
         if (identical(_live[ended.url], ended)) _live.remove(ended.url);
       },
@@ -664,13 +672,22 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     final key = canonicalCloudProxyUrl(uri);
     if (key == null) return null;
     final p = _live[key];
-    if (p == null || !p.startLost) return null;
-    return RemoteFailure(
-      RemoteFailureKind.offline,
-      origin: p.cloudOrigin,
-      sourceName: sourceName(p.cloudOrigin),
-      code: codeUnreachable,
-    );
+    if (p == null) return null;
+    if (p.startLost) {
+      return RemoteFailure(
+        RemoteFailureKind.offline,
+        origin: p.cloudOrigin,
+        sourceName: sourceName(p.cloudOrigin),
+        code: codeUnreachable,
+      );
+    }
+    if (!p.fed) {
+      final dead = p.dead;
+      if (dead != null && dead.failureClass != RemoteFailureClass.track) {
+        return dead;
+      }
+    }
+    return null;
   }
 
   @override

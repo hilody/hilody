@@ -119,7 +119,7 @@ class CloudPlayTouch {
       source = await _sourceOf(id.value);
     } on Object catch (e, st) {
       _log.fine('cloud play lookup failed (${e.runtimeType})');
-      onError?.call(e, st);
+      if (!_disposed) onError?.call(e, st);
       return;
     }
     if (_disposed || source == null) return;
@@ -162,7 +162,7 @@ class CloudPlayTouch {
       if (!_refreshedTracks.add(trackId)) return;
     } on Object catch (e, st) {
       _log.fine('subsonic refresh lookup failed (${e.runtimeType})');
-      onError?.call(e, st);
+      if (!_disposed) onError?.call(e, st);
       return;
     } finally {
       _checkingTracks.remove(trackId);
@@ -183,7 +183,7 @@ class CloudPlayTouch {
       await touchAccount(uid);
     } on Object catch (e, st) {
       _log.fine('cloud account touch failed (${e.runtimeType})');
-      onError?.call(e, st);
+      if (!_disposed) onError?.call(e, st);
     }
   }
 
@@ -193,10 +193,10 @@ class CloudPlayTouch {
       await refreshSubsonic(trackId);
     } on SourceError catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.kind.name})');
-      onError?.call(e, st);
+      if (!_disposed) onError?.call(e, st);
     } on Object catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.runtimeType})');
-      onError?.call(e, st);
+      if (!_disposed) onError?.call(e, st);
     }
   }
 

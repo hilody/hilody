@@ -25,6 +25,7 @@ import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_auth.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
@@ -491,6 +492,90 @@ void main() {
     touch.refreshSubsonicSong(const TrackId(2));
     await pumpEventQueue();
     expect(errors, hasLength(1));
+  });
+
+  test('pending play-touch and refresh callbacks failing after disposal do not invoke onError', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final subSource = await _insertSource(
+      db,
+      uid: 'src:sub-late',
+      kind: SourceKind.subsonic,
+      name: 'Sub Late',
+      root: 'https://sub-late.local',
+    );
+    final t1 = await _insertTrack(
+      db,
+      sourceId: subSource,
+      uid: 'trk:sub-late-1',
+      locator: 's1',
+      title: 'S1',
+    );
+    final t2 = await _insertTrack(
+      db,
+      sourceId: subSource,
+      uid: 'trk:sub-late-2',
+      locator: 's2',
+      title: 'S2',
+    );
+    final t3 = await _insertTrack(
+      db,
+      sourceId: subSource,
+      uid: 'trk:sub-late-3',
+      locator: 's3',
+      title: 'S3',
+    );
+
+    final touchGate = Completer<void>();
+    final sourceErrGate = Completer<void>();
+    final genericErrGate = Completer<void>();
+    final errors = <Object>[];
+    final touch = CloudPlayTouch(
+      db: db,
+      touchAccount: (_) => touchGate.future,
+      refreshSubsonic: (id) {
+        if (id == t2) return sourceErrGate.future;
+        return genericErrGate.future;
+      },
+      isAccountReady: (_) => true,
+      onError: (e, _) => errors.add(e),
+    );
+
+    touch.onOpenedPlaying((entryId: 1, trackId: TrackId(t1), loadId: 1));
+    touch.refreshSubsonicSong(TrackId(t2), uid: 'src:sub-late');
+    touch.refreshSubsonicSong(TrackId(t3), uid: 'src:sub-late');
+    await pumpEventQueue();
+
+    // Dispose while all three async callbacks are still pending.
+    touch.dispose();
+    touchGate.completeError(StateError('late touch failure'));
+    sourceErrGate.completeError(const SourceError(SourceErrorKind.timeout));
+    genericErrGate.completeError(StateError('late refresh failure'));
+    await pumpEventQueue();
+
+    expect(errors, isEmpty);
+
+    // Lookup errors completing after disposal also suppress onError.
+    final closedDb = openTestDb();
+    await closedDb.doWhenOpened((_) async {});
+    await closedDb.close();
+    final lookupErrors = <Object>[];
+    final lookupTouch = CloudPlayTouch(
+      db: closedDb,
+      touchAccount: (_) async {},
+      refreshSubsonic: (_) async {},
+      isAccountReady: (_) => true,
+      onError: (e, _) => lookupErrors.add(e),
+    );
+    lookupTouch.onOpenedPlaying(const (
+      entryId: 1,
+      trackId: TrackId(1),
+      loadId: 1,
+    ));
+    lookupTouch.refreshSubsonicSong(const TrackId(2));
+    lookupTouch.dispose();
+    await pumpEventQueue();
+    expect(lookupErrors, isEmpty);
   });
 
   test('hanging or real 500 Subsonic getSong during playback does not delay bytes, emit notices or log secrets', () async {

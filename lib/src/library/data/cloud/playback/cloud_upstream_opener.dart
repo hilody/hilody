@@ -13,6 +13,8 @@ import '../../../../playback/data/stream_proxy/upstream_opener.dart';
 import '../../../../playback/domain/playback_notice.dart';
 import '../../../../playback/domain/remote_origin.dart';
 import '../../../../playback/domain/remote_playback.dart';
+import '../../../../storage/data/net/source_net_mapping.dart'
+    show SourceRetryAfter;
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../../storage/domain/cloud/storage_provider.dart';
 import '../../../../storage/domain/net/source_http_types.dart';
@@ -173,16 +175,25 @@ class CloudUpstreamOpener implements UpstreamOpener {
     }
 
     final reqCancel = CancelToken();
-    final unlink = cancel.listen(reqCancel.cancel);
+    final aborted = Completer<Result<SourceStreamResponse, SourceError>>();
     var timedOut = false;
+    final unlink = cancel.listen(() {
+      reqCancel.cancel();
+      if (!aborted.isCompleted) {
+        aborted.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+      }
+    });
     final timer = clock.timer(cap, () {
       timedOut = true;
       reqCancel.cancel();
+      if (!aborted.isCompleted) {
+        aborted.complete(const Err(SourceError(SourceErrorKind.timeout)));
+      }
     });
 
-    final Result<SourceStreamResponse, SourceError> result;
+    final Future<Result<SourceStreamResponse, SourceError>> pending;
     try {
-      result = await provider.openRange(
+      pending = provider.openRange(
         locator,
         start: start,
         endInclusive: end,
@@ -208,8 +219,46 @@ class CloudUpstreamOpener implements UpstreamOpener {
         ),
       );
     }
+
+    var settledByAbort = false;
+    final Result<SourceStreamResponse, SourceError> result;
+    try {
+      result = await Future.any([
+        pending,
+        aborted.future.then((early) {
+          settledByAbort = true;
+          return early;
+        }),
+      ]);
+    } on SourceError catch (e) {
+      timer.cancel();
+      unlink();
+      if (cancel.isCancelled) return const Err(null);
+      return Err(
+        _mapError(timedOut ? const SourceError(SourceErrorKind.timeout) : e),
+      );
+    } on Object {
+      timer.cancel();
+      unlink();
+      if (cancel.isCancelled) return const Err(null);
+      return Err(
+        _mapError(
+          timedOut
+              ? const SourceError(SourceErrorKind.timeout)
+              : const SourceError(SourceErrorKind.unreachable),
+        ),
+      );
+    }
     timer.cancel();
     unlink();
+
+    if (settledByAbort) {
+      unawaited(
+        pending.then((late) {
+          if (late case Ok(:final value)) value.close();
+        }, onError: (Object _) {}),
+      );
+    }
 
     if (cancel.isCancelled) {
       if (result case Ok(:final value)) value.close();
@@ -292,14 +341,11 @@ class CloudUpstreamOpener implements UpstreamOpener {
           ? Err(_refusal(ProxyRefusal.badAnswer))
           : Ok(ChunkPastEnd(size));
     }
-    final retrySecs = int.tryParse(retryHeader?.trim() ?? '');
     return Err(
       _mapError(
         SourceError.fromStatus(
           response.status,
-          retryAfter: retrySecs != null && retrySecs > 0
-              ? Duration(seconds: retrySecs)
-              : null,
+          retryAfter: SourceRetryAfter.parse(retryHeader, clock.now()),
         ),
       ),
     );

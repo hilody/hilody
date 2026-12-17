@@ -447,8 +447,104 @@ void main() {
       final f500 = (r500 as Err<ChunkResult, RemoteFailure?>).error!;
       expect(f500.kind, RemoteFailureKind.busy);
       expect(f500.code, codeTimeout);
+
+      // 429 raw response with HTTP-date Retry-After -> exact delta via SourceRetryAfter.
+      final futureDate = HttpDate.format(
+        fixedNow.add(const Duration(seconds: 90)),
+      );
+      reply = () async => Ok(
+        SourceStreamResponse(
+          status: 429,
+          headers: {'retry-after': futureDate},
+          body: const Stream.empty(),
+          close: () {},
+        ),
+      );
+      final rDate = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        7,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      final fDate = (rDate as Err<ChunkResult, RemoteFailure?>).error!;
+      expect(fDate.kind, RemoteFailureKind.rateLimited);
+      expect(fDate.code, codeHttp(429));
+      expect(fDate.pauseLength, const Duration(seconds: 90));
+      expect(fDate.until, fixedNow.add(const Duration(seconds: 90)));
+
+      // Past HTTP-date Retry-After falls back to the 1-minute default wait.
+      final pastDate = HttpDate.format(
+        fixedNow.subtract(const Duration(seconds: 30)),
+      );
+      reply = () async => Ok(
+        SourceStreamResponse(
+          status: 503,
+          headers: {'retry-after': pastDate},
+          body: const Stream.empty(),
+          close: () {},
+        ),
+      );
+      final rPast = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        7,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      final fPast = (rPast as Err<ChunkResult, RemoteFailure?>).error!;
+      expect(fPast.kind, RemoteFailureKind.rateLimited);
+      expect(fPast.pauseLength, const Duration(minutes: 1));
     },
   );
+
+  test('hanging provider openRange that ignores cancel still fails within chunkHeadDeadline and closes late response', () async {
+    final hang = Completer<Result<SourceStreamResponse, SourceError>>();
+    var lateClosed = false;
+    final provider = _FakeProvider((_, _, _, _, _) => hang.future);
+    final opener = CloudUpstreamOpener(
+      provider: provider,
+      locator: 'hang.flac',
+      origin: origin,
+      sourceName: 'Home NAS',
+      limits: const ProxyLimits(
+        chunkBytes: 1024,
+        readBytes: 256,
+        minChunkProgress: 1,
+        chunkHeadDeadline: Duration(milliseconds: 40),
+      ),
+      clock: const SystemOpenClock(),
+      onAuthFailed: (_) {},
+    );
+
+    final result = await opener.open(
+      UpstreamTarget(Uri(), const {}),
+      0,
+      255,
+      cancel: CancelToken(),
+      deadline: const Duration(seconds: 5),
+    );
+    final failure = (result as Err<ChunkResult, RemoteFailure?>).error!;
+    expect(failure.kind, RemoteFailureKind.busy);
+    expect(failure.code, codeTimeout);
+
+    // A response arriving after timeout must be closed immediately.
+    hang.complete(
+      Ok(
+        SourceStreamResponse(
+          status: 206,
+          headers: const {
+            'content-range': 'bytes 0-3/4',
+            'content-length': '4',
+          },
+          body: const Stream.empty(),
+          close: () => lateClosed = true,
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    expect(lateClosed, isTrue);
+  });
 
   test('body cleanup releases stream once across done+close and logs cancel failure by type', () async {
     final prevLevel = Logger.root.level;
