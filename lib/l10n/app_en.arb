@@ -9874,5 +9874,81 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cloudSourceButton": "Source: {kind}",
+  "@cloudSourceButton": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptySubsonicDesc": "Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.",
+  "cloudEmptyWebdavDesc": "Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.",
+  "cloudSearchHint": "Search on {account}",
+  "@cloudSearchHint": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchClear": "Clear text",
+  "cloudAccountButtonLabel": "{kind} accounts: viewing {account}. Switch account",
+  "@cloudAccountButtonLabel": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountSheetTitle": "{kind} accounts",
+  "@cloudAccountSheetTitle": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudManageAccounts": "Manage accounts ({n})",
+  "@cloudManageAccounts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudOfflineTitle": "No internet connection.",
+  "cloudOfflineMessage": "Cloud needs a network connection. Music on this device still plays in Library.",
+  "cloudAccountNeedsLoginTitle": "{account} needs you to sign in again.",
+  "@cloudAccountNeedsLoginTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountNeedsLoginMessage": "The server rejected the saved password (you may have changed it).",
+  "cloudAccountUnreachableTitle": "Can’t connect to {account}.",
+  "@cloudAccountUnreachableTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountUnreachableMessage": "Make sure the server is running and on the same network as this device.",
+  "cloudServerBusyTitle": "{account} is busy",
+  "@cloudServerBusyTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServerBusyLibraryMessage": "The server is scanning its library. Newly added songs may not appear yet.",
+  "cloudServerBusyFolderMessage": "The server is scanning its library. Hilody will try again in 5 minutes."
 }

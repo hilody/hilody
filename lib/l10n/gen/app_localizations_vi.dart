@@ -12179,4 +12179,78 @@ class AppLocalizationsVi extends AppLocalizations {
   String cloudAccountCount(int n) {
     return '$n tài khoản';
   }
+
+  @override
+  String cloudSourceButton(String kind) {
+    return 'Nguồn: $kind';
+  }
+
+  @override
+  String get cloudEmptySubsonicDesc =>
+      'Kết nối server Navidrome, Gonic, Airsonic… của bạn để duyệt, tìm và nghe nhạc trên đó.';
+
+  @override
+  String get cloudEmptyWebdavDesc =>
+      'Kết nối Nextcloud, Synology, rclone… của bạn để duyệt thư mục và nghe nhạc trên đó.';
+
+  @override
+  String cloudSearchHint(String account) {
+    return 'Tìm trên $account';
+  }
+
+  @override
+  String get cloudSearchClear => 'Xoá chữ';
+
+  @override
+  String cloudAccountButtonLabel(String kind, String account) {
+    return 'Tài khoản $kind: đang xem $account. Đổi tài khoản';
+  }
+
+  @override
+  String cloudAccountSheetTitle(String kind) {
+    return 'Tài khoản $kind';
+  }
+
+  @override
+  String cloudManageAccounts(int n) {
+    return 'Quản lý tài khoản ($n)';
+  }
+
+  @override
+  String get cloudOfflineTitle => 'Không có mạng.';
+
+  @override
+  String get cloudOfflineMessage =>
+      'Đám mây cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.';
+
+  @override
+  String cloudAccountNeedsLoginTitle(String account) {
+    return '$account cần đăng nhập lại.';
+  }
+
+  @override
+  String get cloudAccountNeedsLoginMessage =>
+      'Server từ chối mật khẩu đã lưu (có thể bạn vừa đổi mật khẩu).';
+
+  @override
+  String cloudAccountUnreachableTitle(String account) {
+    return 'Không kết nối được $account.';
+  }
+
+  @override
+  String get cloudAccountUnreachableMessage =>
+      'Kiểm tra server đang chạy và máy này cùng mạng với nó.';
+
+  @override
+  String cloudServerBusyTitle(String account) {
+    return '$account đang bận';
+  }
+
+  @override
+  String get cloudServerBusyLibraryMessage =>
+      'Server đang quét thư viện của nó. Bài mới thêm trên server có thể chưa hiện.';
+
+  @override
+  String get cloudServerBusyFolderMessage =>
+      'Server đang quét thư viện của nó. Hilody thử lại sau 5 phút.';
 }

@@ -13061,4 +13061,78 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String cloudSourceButton(String kind) {
+    return 'Source: $kind';
+  }
+
+  @override
+  String get cloudEmptySubsonicDesc =>
+      'Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.';
+
+  @override
+  String get cloudEmptyWebdavDesc =>
+      'Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.';
+
+  @override
+  String cloudSearchHint(String account) {
+    return 'Search on $account';
+  }
+
+  @override
+  String get cloudSearchClear => 'Clear text';
+
+  @override
+  String cloudAccountButtonLabel(String kind, String account) {
+    return '$kind accounts: viewing $account. Switch account';
+  }
+
+  @override
+  String cloudAccountSheetTitle(String kind) {
+    return '$kind accounts';
+  }
+
+  @override
+  String cloudManageAccounts(int n) {
+    return 'Manage accounts ($n)';
+  }
+
+  @override
+  String get cloudOfflineTitle => 'No internet connection.';
+
+  @override
+  String get cloudOfflineMessage =>
+      'Cloud needs a network connection. Music on this device still plays in Library.';
+
+  @override
+  String cloudAccountNeedsLoginTitle(String account) {
+    return '$account needs you to sign in again.';
+  }
+
+  @override
+  String get cloudAccountNeedsLoginMessage =>
+      'The server rejected the saved password (you may have changed it).';
+
+  @override
+  String cloudAccountUnreachableTitle(String account) {
+    return 'Can’t connect to $account.';
+  }
+
+  @override
+  String get cloudAccountUnreachableMessage =>
+      'Make sure the server is running and on the same network as this device.';
+
+  @override
+  String cloudServerBusyTitle(String account) {
+    return '$account is busy';
+  }
+
+  @override
+  String get cloudServerBusyLibraryMessage =>
+      'The server is scanning its library. Newly added songs may not appear yet.';
+
+  @override
+  String get cloudServerBusyFolderMessage =>
+      'The server is scanning its library. Hilody will try again in 5 minutes.';
 }

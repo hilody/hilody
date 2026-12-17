@@ -18482,6 +18482,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n, plural, =1{1 account} other{{n} accounts}}'**
   String cloudAccountCount(int n);
+
+  /// No description provided for @cloudSourceButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {kind}'**
+  String cloudSourceButton(String kind);
+
+  /// No description provided for @cloudEmptySubsonicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.'**
+  String get cloudEmptySubsonicDesc;
+
+  /// No description provided for @cloudEmptyWebdavDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.'**
+  String get cloudEmptyWebdavDesc;
+
+  /// No description provided for @cloudSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search on {account}'**
+  String cloudSearchHint(String account);
+
+  /// No description provided for @cloudSearchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear text'**
+  String get cloudSearchClear;
+
+  /// No description provided for @cloudAccountButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} accounts: viewing {account}. Switch account'**
+  String cloudAccountButtonLabel(String kind, String account);
+
+  /// No description provided for @cloudAccountSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} accounts'**
+  String cloudAccountSheetTitle(String kind);
+
+  /// No description provided for @cloudManageAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage accounts ({n})'**
+  String cloudManageAccounts(int n);
+
+  /// No description provided for @cloudOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection.'**
+  String get cloudOfflineTitle;
+
+  /// No description provided for @cloudOfflineMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud needs a network connection. Music on this device still plays in Library.'**
+  String get cloudOfflineMessage;
+
+  /// No description provided for @cloudAccountNeedsLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} needs you to sign in again.'**
+  String cloudAccountNeedsLoginTitle(String account);
+
+  /// No description provided for @cloudAccountNeedsLoginMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected the saved password (you may have changed it).'**
+  String get cloudAccountNeedsLoginMessage;
+
+  /// No description provided for @cloudAccountUnreachableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t connect to {account}.'**
+  String cloudAccountUnreachableTitle(String account);
+
+  /// No description provided for @cloudAccountUnreachableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Make sure the server is running and on the same network as this device.'**
+  String get cloudAccountUnreachableMessage;
+
+  /// No description provided for @cloudServerBusyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} is busy'**
+  String cloudServerBusyTitle(String account);
+
+  /// No description provided for @cloudServerBusyLibraryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is scanning its library. Newly added songs may not appear yet.'**
+  String get cloudServerBusyLibraryMessage;
+
+  /// No description provided for @cloudServerBusyFolderMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is scanning its library. Hilody will try again in 5 minutes.'**
+  String get cloudServerBusyFolderMessage;
 }
 
 class _AppLocalizationsDelegate

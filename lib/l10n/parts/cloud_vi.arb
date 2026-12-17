@@ -120,5 +120,81 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cloudSourceButton": "Nguồn: {kind}",
+  "@cloudSourceButton": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmptySubsonicDesc": "Kết nối server Navidrome, Gonic, Airsonic… của bạn để duyệt, tìm và nghe nhạc trên đó.",
+  "cloudEmptyWebdavDesc": "Kết nối Nextcloud, Synology, rclone… của bạn để duyệt thư mục và nghe nhạc trên đó.",
+  "cloudSearchHint": "Tìm trên {account}",
+  "@cloudSearchHint": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchClear": "Xoá chữ",
+  "cloudAccountButtonLabel": "Tài khoản {kind}: đang xem {account}. Đổi tài khoản",
+  "@cloudAccountButtonLabel": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountSheetTitle": "Tài khoản {kind}",
+  "@cloudAccountSheetTitle": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudManageAccounts": "Quản lý tài khoản ({n})",
+  "@cloudManageAccounts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudOfflineTitle": "Không có mạng.",
+  "cloudOfflineMessage": "Đám mây cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
+  "cloudAccountNeedsLoginTitle": "{account} cần đăng nhập lại.",
+  "@cloudAccountNeedsLoginTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountNeedsLoginMessage": "Server từ chối mật khẩu đã lưu (có thể bạn vừa đổi mật khẩu).",
+  "cloudAccountUnreachableTitle": "Không kết nối được {account}.",
+  "@cloudAccountUnreachableTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountUnreachableMessage": "Kiểm tra server đang chạy và máy này cùng mạng với nó.",
+  "cloudServerBusyTitle": "{account} đang bận",
+  "@cloudServerBusyTitle": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServerBusyLibraryMessage": "Server đang quét thư viện của nó. Bài mới thêm trên server có thể chưa hiện.",
+  "cloudServerBusyFolderMessage": "Server đang quét thư viện của nó. Hilody thử lại sau 5 phút."
 }
