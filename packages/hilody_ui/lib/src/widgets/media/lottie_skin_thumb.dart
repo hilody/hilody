@@ -88,15 +88,16 @@ class KLottieThumb implements KSkinThumb {
   /// Frame shown while paused; null keeps the frame the animation stopped on.
   final int? pausedFrame;
 
-  /// Parses [bytes] (Lottie JSON). Null when the parser throws or takes longer
-  /// than [timeout]. Size, anchor, recolor and paused frame are set with
-  /// [configured].
+  /// Parses [bytes] (Lottie JSON). Throws [TimeoutException] when the parser
+  /// takes longer than [timeout]; returns null when the parser fails. Size,
+  /// anchor, recolor and paused frame are set with [configured].
   static Future<KLottieThumb?> decode(
     Uint8List bytes, {
     Duration timeout = lottieDecodeTimeBox,
+    @visibleForTesting Future<LottieComposition> Function(Uint8List)? parse,
   }) async {
     try {
-      final composition = await LottieComposition.fromBytes(bytes)
+      final composition = await (parse ?? LottieComposition.fromBytes)(bytes)
           .timeout(timeout);
       return KLottieThumb._(
         _LottieShared(composition),
@@ -105,8 +106,10 @@ class KLottieThumb implements KSkinThumb {
         recolor: const {},
         pausedFrame: null,
       );
+    } on TimeoutException {
+      rethrow;
     } on Object {
-      // A timeout or a parser error: the host draws the skin without a thumb.
+      // A parser error: the host draws the skin without a thumb.
       return null;
     }
   }

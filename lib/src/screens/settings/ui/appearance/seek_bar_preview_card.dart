@@ -53,6 +53,7 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
   Duration? _scrub;
 
   void _onScrub(Duration? at) {
+    if (!mounted) return;
     widget.clock.hold(at != null);
     setState(() => _scrub = at);
   }

@@ -8,11 +8,14 @@ import 'package:flutter/semantics.dart' show SemanticsFlag;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/media/skin_overlay_painter.dart'
+    show SkinOverlayPainter;
 import 'package:hilody_ui/src/widgets/media/waveform_painter.dart'
     show WaveformBandPainter;
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import 'support_skin_images.dart';
 
 const _total = Duration(seconds: 100);
 final _levels = Uint8List.fromList(List.generate(100, (i) => i * 2));
@@ -1641,5 +1644,152 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(_idle(tester), isTrue);
     });
+
+    testWidgets(
+      'fallbackSkin layer fills the full band with seekInset while track stays inset',
+      (tester) async {
+        const starStyle = KSeekSkinStyle(
+          skin: KSeekSkin(baseline: 0.72, glow: 4),
+          colours: KResolvedSkinColours(
+            track: KSeekColors(a: Color(0xFF9CCF8C), b: Color(0xFF9CCF8C)),
+          ),
+        );
+        const trackKey = ValueKey('star track');
+        await tester.pumpWidget(
+          _hosted(
+            SizedBox(
+              width: 240,
+              child: KWaveformSeekBar(
+                position: const Duration(seconds: 20),
+                duration: _total,
+                status: _none,
+                fallbackSkin: starStyle,
+                animateSkin: false,
+                fallback: (_, state) =>
+                    KFlatSeekTrack(key: trackKey, state: state),
+                onSeek: (_) {},
+              ),
+            ),
+          ),
+        );
+        final bandSize = tester.getSize(find.byType(KWaveformSeekBar));
+        final layerFinder = find.byType(KSeekSkinLayer);
+        expect(layerFinder, findsOneWidget);
+        expect(tester.getSize(layerFinder), bandSize);
+        final layer = tester.widget<KSeekSkinLayer>(layerFinder);
+        expect(layer.inset, seekInset);
+        expect(layer.animate, isFalse);
+        expect(layer.state.width, bandSize.width);
+        expect(
+          tester.getSize(find.byKey(trackKey)).width,
+          bandSize.width - 2 * seekInset,
+        );
+      },
+    );
+
+    testWidgets(
+      'fallbackSkin sits in main underlay below the main overlay RepaintBoundary',
+      (tester) async {
+        final image = (await tester.runAsync(() => skinTestImage(16, 16)))!;
+        addTearDown(image.dispose);
+        final mainStyle = KSeekSkinStyle(
+          skin: KSeekSkin(
+            baseline: 0.6,
+            glow: 4,
+            thumb: KSpriteThumb(
+              image: image,
+              size: const Size(24, 24),
+              frames: 1,
+            ),
+          ),
+          colours: const KResolvedSkinColours(
+            track: KSeekColors(a: Color(0xFFFF4FD8), b: Color(0xFF4FD8FF)),
+          ),
+        );
+        final starStyle = KSeekSkinStyle(
+          skin: KSeekSkin(
+            baseline: 0.72,
+            thumb: KSpriteThumb(
+              image: image,
+              size: const Size(20, 20),
+              frames: 1,
+            ),
+          ),
+          colours: const KResolvedSkinColours(
+            track: KSeekColors(a: Color(0xFF9CCF8C), b: Color(0xFF9CCF8C)),
+          ),
+        );
+        await tester.pumpWidget(
+          _hosted(
+            SizedBox(
+              width: 240,
+              child: KWaveformSeekBar(
+                position: const Duration(seconds: 20),
+                duration: _total,
+                status: _none,
+                skin: mainStyle,
+                fallbackSkin: starStyle,
+                fallback: (_, state) => KFlatSeekTrack(state: state),
+                onSeek: (_) {},
+              ),
+            ),
+          ),
+        );
+        final layers = find.byType(KSeekSkinLayer);
+        expect(layers, findsNWidgets(2));
+        final mainLayer = layers.first;
+        final starLayer = layers.last;
+        expect(
+          tester.getSize(starLayer),
+          tester.getSize(find.byType(KWaveformSeekBar)),
+        );
+
+        final underlay = find.descendant(
+          of: mainLayer,
+          matching: find.byKey(waveformFallbackKey),
+        );
+        expect(underlay, findsOneWidget);
+        expect(
+          find.descendant(of: underlay, matching: starLayer),
+          findsOneWidget,
+        );
+
+        final mainStack = find
+            .descendant(of: mainLayer, matching: find.byType(Stack))
+            .first;
+        final children = tester.widget<Stack>(mainStack).children;
+        expect(children, hasLength(2));
+        expect(
+          find.descendant(
+            of: find.byWidget(children.first),
+            matching: starLayer,
+          ),
+          findsOneWidget,
+        );
+        final overlayBoundary = find.descendant(
+          of: find.byWidget(children.last),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is CustomPaint &&
+                w.painter is SkinOverlayPainter &&
+                identical(
+                  (w.painter! as SkinOverlayPainter).skin,
+                  mainStyle.skin,
+                ),
+          ),
+        );
+        expect(overlayBoundary, findsOneWidget);
+        expect(
+          find.ancestor(
+            of: overlayBoundary,
+            matching: find.descendant(
+              of: find.byWidget(children.last),
+              matching: find.byType(RepaintBoundary),
+            ),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

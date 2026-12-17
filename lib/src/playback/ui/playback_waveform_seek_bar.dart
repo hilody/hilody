@@ -50,9 +50,56 @@ class PlaybackWaveformSeekBar extends ConsumerStatefulWidget {
 /// landed (the controller's own landed window).
 const Duration seekLandedWindow = Duration(seconds: 1);
 
+typedef _RenderKey = (
+  SeekStyleDraw,
+  SeekPaint,
+  ColorScheme,
+  AsyncValue<DecodedSkin>?,
+);
+
+/// Caches one [SeekStyleRender] in widget state across position ticks until any
+/// input changes or its decoded skin is disposed.
+class _RenderCache {
+  _RenderKey? _key;
+  SeekStyleRender? _value;
+
+  SeekStyleRender resolve(
+    SeekStyleDraw draw, {
+    required SeekPaint paint,
+    required ColorScheme scheme,
+    required AsyncValue<DecodedSkin>? decoded,
+  }) {
+    final nextKey = (draw, paint, scheme, decoded);
+    final currentKey = _key;
+    final currentValue = _value;
+    final cachedSkin = currentKey?.$4?.value;
+    if (currentValue != null &&
+        currentKey == nextKey &&
+        !(cachedSkin?.isDisposed ?? false)) {
+      return currentValue;
+    }
+    final rendered = renderSeekStyle(
+      draw,
+      paint: paint,
+      scheme: scheme,
+      decoded: decoded,
+    );
+    _key = nextKey;
+    _value = rendered;
+    return rendered;
+  }
+
+  void clear() {
+    _key = null;
+    _value = null;
+  }
+}
+
 class _PlaybackWaveformSeekBarState
     extends ConsumerState<PlaybackWaveformSeekBar> {
   late final PlaybackScrubNotifier _scrub;
+  final _mainRender = _RenderCache();
+  final _fallbackRender = _RenderCache();
 
   /// The target this bar wrote while its seek settles; null otherwise.
   PlaybackScrub? _settling;
@@ -66,6 +113,8 @@ class _PlaybackWaveformSeekBarState
 
   @override
   void dispose() {
+    _mainRender.clear();
+    _fallbackRender.clear();
     _settleTimer?.cancel();
     final settling = _settling;
     if (settling != null) {
@@ -137,7 +186,11 @@ class _PlaybackWaveformSeekBarState
     // Pending (the stored style is a plugin and the installed plugins still
     // load): the slot keeps its height, nothing is drawn, no waveform decoded.
     final main = ref.watch(seekMainDrawProvider);
-    if (main == null) return const SizedBox.shrink();
+    if (main == null) {
+      _mainRender.clear();
+      _fallbackRender.clear();
+      return const SizedBox.shrink();
+    }
     final fallbackDraw = ref.watch(seekFallbackDrawProvider);
     final paint = ref.watch(seekPaintProvider);
     final scheme = Theme.of(context).colorScheme;
@@ -153,12 +206,24 @@ class _PlaybackWaveformSeekBarState
     final fallbackSkin = isWave && fallbackPlugin != null
         ? ref.watch(seekSkinProvider(seekSkinKey(fallbackPlugin, dpr)))
         : null;
-    final render = renderSeekStyle(
+    final render = _mainRender.resolve(
       main,
       paint: paint,
       scheme: scheme,
       decoded: mainSkin,
     );
+    final SeekStyleRender? fallbackRender;
+    if (isWave && fallbackDraw != null) {
+      fallbackRender = _fallbackRender.resolve(
+        fallbackDraw,
+        paint: paint,
+        scheme: scheme,
+        decoded: fallbackSkin,
+      );
+    } else {
+      _fallbackRender.clear();
+      fallbackRender = null;
+    }
     // Moving styles and skins stand still while the player waits for sound.
     final playing =
         ref.watch(isPlayingProvider) && !ref.watch(isWaitingForSoundProvider);
@@ -245,16 +310,11 @@ class _PlaybackWaveformSeekBarState
         kind: seekKindOf(main.base)!,
         look: render.wave(main),
         skin: render.skin,
+        fallbackSkin: fallbackRender?.skin,
         playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
-        fallback: _fallbackTrack(
-          fallbackDraw,
-          playing,
-          paint,
-          scheme,
-          fallbackSkin,
-        ),
+        fallback: _fallbackTrack(fallbackDraw, fallbackRender, playing),
         semanticLabel: label,
         semanticValue: value,
         bubbleLabel: formatClock,
@@ -267,23 +327,18 @@ class _PlaybackWaveformSeekBarState
 
   /// The ★ style shown while the wave has no levels: a track (no input of its
   /// own) with that style's own options and colours. A squiggle that follows
-  /// the music drifts there. A plugin ★ is wrapped in its skin layer; while
-  /// the plugin is still pending ([fallback] null) nothing is drawn.
+  /// the music drifts there. A plugin ★ skin layer is hosted over the whole
+  /// band via [KWaveformSeekBar.fallbackSkin]; while the plugin is still
+  /// pending ([fallback] null) nothing is drawn.
   Widget Function(BuildContext, KSeekState) _fallbackTrack(
     SeekStyleDraw? fallback,
+    SeekStyleRender? render,
     bool playing,
-    SeekPaint paint,
-    ColorScheme scheme,
-    AsyncValue<DecodedSkin>? decoded,
   ) {
-    if (fallback == null) return (context, state) => const SizedBox.shrink();
-    final render = renderSeekStyle(
-      fallback,
-      paint: paint,
-      scheme: scheme,
-      decoded: decoded,
-    );
-    Widget track(KSeekState state) => switch (fallback.base) {
+    if (fallback == null || render == null) {
+      return (context, state) => const SizedBox.shrink();
+    }
+    return (context, state) => switch (fallback.base) {
       SeekBarStyle.squiggle => KSquiggleTrack(
         state: state,
         look: render.squiggle(fallback, asFallback: true),
@@ -304,16 +359,5 @@ class _PlaybackWaveformSeekBarState
         playing: playing,
       ),
     };
-    final skin = render.skin;
-    return (context, state) => skin == null
-        ? track(state)
-        // The state is already the inner box of the padded fallback slot, so
-        // the layer has no inset of its own.
-        : KSeekSkinLayer(
-            style: skin,
-            state: state,
-            playing: playing,
-            track: track(state),
-          );
   }
 }

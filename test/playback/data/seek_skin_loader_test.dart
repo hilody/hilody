@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -8,6 +9,7 @@ import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/plugins/domain/package/image_header.dart';
 import 'package:hilody/src/plugins/domain/package/lottie_rules.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody_ui/hilody_ui.dart' show lottieDecodeTimeBox;
 
 import '../../plugins/fixtures/image_bytes.dart';
 import '../../support/async_settle.dart';
@@ -217,16 +219,28 @@ void main() {
       });
     });
 
+    test('bytes that pass the rules but fail the parser give decode', () async {
+      final refusing = SeekSkinLoader(
+        codecFactory: FakeCodecFactory().call,
+        lottieDecoder: (_, {Duration timeout = lottieDecodeTimeBox}) async =>
+            null,
+      );
+      final r = await refusing.decodeLottie(thumb, fixture('valid_vinyl'));
+      expect(r, isA<SkinLottieRefused>());
+      expect((r as SkinLottieRefused).reason, 'decode');
+    });
+
     test(
-      'bytes that pass the rules but cannot be parsed give decode',
+      'bytes that pass the rules and time out in the parser give timeout',
       () async {
-        // Valid per the rules is valid JSON, so force a parser failure by a
-        // composition the parser rejects: no `layers` content it understands.
-        final r = await loader.decodeLottie(
-          thumb,
-          Uint8List.fromList('{"fr":30}'.codeUnits),
+        final slow = SeekSkinLoader(
+          codecFactory: FakeCodecFactory().call,
+          lottieDecoder: (_, {Duration timeout = lottieDecodeTimeBox}) async =>
+              throw TimeoutException('slow'),
         );
+        final r = await slow.decodeLottie(thumb, fixture('valid_vinyl'));
         expect(r, isA<SkinLottieRefused>());
+        expect((r as SkinLottieRefused).reason, 'timeout');
       },
     );
 
