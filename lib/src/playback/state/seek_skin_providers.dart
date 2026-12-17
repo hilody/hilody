@@ -68,6 +68,12 @@ Future<DecodedSkin?> decodeSkin(
   KLottieThumb? lottieThumb;
   ui.Image? emitterImage;
 
+  void recordProblem(String key, String reason) {
+    if (problems[key] != 'timeout') {
+      problems[key] = reason;
+    }
+  }
+
   Future<ui.Image?> one(
     String path, {
     required double width,
@@ -77,7 +83,7 @@ Future<DecodedSkin?> decodeSkin(
     final name = assetNameOf(path);
     final bytes = name == null ? null : assets[name];
     if (name == null || bytes == null) {
-      problems[name ?? path] = 'missing';
+      recordProblem(name ?? path, 'missing');
       return null;
     }
     final result = await loader.decode(
@@ -91,7 +97,7 @@ Future<DecodedSkin?> decodeSkin(
     return switch (result) {
       SkinImageDecoded(:final image) => image,
       SkinImageRefused(:final reason) => () {
-        problems[name] = reason;
+        recordProblem(name, reason);
         return null;
       }(),
     };

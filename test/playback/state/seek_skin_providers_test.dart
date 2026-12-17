@@ -49,10 +49,12 @@ class _ScriptedSkinLoader extends SeekSkinLoader {
   _ScriptedSkinLoader({
     required super.codecFactory,
     this.shouldTimeout,
+    this.refusalFor,
     this.beforeDecode,
   });
 
   final bool Function(int call, String name)? shouldTimeout;
+  final String? Function(int call, String name)? refusalFor;
   final Future<void> Function(int call, String name)? beforeDecode;
   int decodeCalls = 0;
 
@@ -67,6 +69,10 @@ class _ScriptedSkinLoader extends SeekSkinLoader {
   }) async {
     final call = ++decodeCalls;
     await beforeDecode?.call(call, name);
+    final refusal = refusalFor?.call(call, name);
+    if (refusal != null) {
+      return SkinImageRefused(refusal);
+    }
     if (shouldTimeout?.call(call, name) ?? false) {
       return const SkinImageRefused('timeout');
     }
@@ -807,5 +813,59 @@ void main() {
         sub.close();
       },
     );
+
+    test('retries when a shared PNG times out on thumb and fails decode on emitter', () async {
+      final c = FakeCodecFactory();
+      final loader = _ScriptedSkinLoader(
+        codecFactory: c.call,
+        refusalFor: (call, _) => switch (call) {
+          1 => 'timeout',
+          2 => 'decode',
+          _ => null,
+        },
+      );
+      final harness = await harnessWith(loader);
+      addTearDown(harness.dispose);
+      final p = await installIn(harness, 'snail');
+      final pngBytes = p.package.assets.values.first;
+      const spec = SeekbarSpec(
+        track: FlatTrack(),
+        thumb: SpriteThumb(
+          image: 'assets/shared.png',
+          width: 16,
+          height: 16,
+          anchorX: 0.5,
+          anchorY: 0.5,
+        ),
+        emitter: SeekbarEmitter(
+          image: 'assets/shared.png',
+          width: 12,
+          height: 12,
+          rate: 4,
+          lifeMin: 0.5,
+          lifeMax: 1.0,
+          velocityXMin: -10,
+          velocityXMax: 10,
+          velocityYMin: -10,
+          velocityYMax: -5,
+        ),
+      );
+      final held = HeldSkinPackage(
+        spec: spec,
+        assets: {'shared.png': pngBytes},
+        dpr: 2,
+      );
+      final provider = packageSkinProvider(held);
+      final sub = harness.container.listen(provider, (_, _) {});
+      final skin = await harness.container.read(provider.future);
+      expect(loader.decodeCalls, 4);
+      expect(skin.thumb, isNotNull);
+      expect(skin.emitter, isNotNull);
+      expect(skin.problems, isEmpty);
+      expect(c.live, 2);
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.live, 0);
+    });
   });
 }
