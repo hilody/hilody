@@ -6,7 +6,7 @@ covers the engine and its providers (no UI watches them yet). Tables:
 [system-architecture-database.md](./system-architecture-database.md)
 (`lyrics_translations`, `track_translation_prefs`). Running a plugin (bridge,
 fetch, consent, deadline, logs, 429 pause, run gate) is the plugin runner's:
-[system-architecture-plugins.md](./system-architecture-plugins.md).
+[plugins.md](./plugins.md).
 
 ## Flow
 
