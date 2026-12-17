@@ -24,6 +24,7 @@ final class FolderBrowseState {
     this.loadingMore = false,
     this.offline = false,
     this.error,
+    this.loadMoreFailed = false,
   });
 
   final String? accountUid;
@@ -35,6 +36,7 @@ final class FolderBrowseState {
   final bool loadingMore;
   final bool offline;
   final SourceError? error;
+  final bool loadMoreFailed;
 
   String? get currentFolderId => trail.isEmpty ? null : trail.last.id;
   List<String> get trailIds => [for (final entry in trail) entry.id];
@@ -249,6 +251,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             files: current.files,
             nextPageToken: nextToken,
             error: error,
+            loadMoreFailed: true,
           );
       }
     } catch (error) {
@@ -260,6 +263,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
         files: current.files,
         nextPageToken: nextToken,
         error: _safeError(error),
+        loadMoreFailed: true,
       );
     } finally {
       _clearToken(token);
@@ -421,6 +425,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
                 files: allFiles,
                 nextPageToken: nextToken,
                 error: error,
+                loadMoreFailed: true,
               );
               return;
           }
@@ -460,6 +465,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           files: allFiles,
           nextPageToken: nextToken,
           error: err,
+          loadMoreFailed: true,
         );
       } else {
         final keepPrevious =

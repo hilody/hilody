@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
@@ -434,14 +435,18 @@ void main() {
       await tester.tap(find.byType(KFolderHeader));
       await tester.pumpAndSettle();
 
-      // Subfolder loading shows header + hilody_ui progress bar.
+      // Subfolder loading shows header + accessible bare loading indicator.
       subGate = Completer();
       await tester.tap(find.text('Flaky'));
       await tester.pump();
       expect(find.byType(KFolderHeader), findsOneWidget);
-      expect(find.byType(KProgressBar), findsOneWidget);
-      expect(find.bySemanticsLabel('Đang tải thư mục'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      final loading = find.bySemanticsLabel('Đang tải thư mục');
+      expect(loading, findsOneWidget);
+      expect(
+        tester.getSemantics(loading),
+        isSemantics(label: 'Đang tải thư mục', isLiveRegion: true),
+      );
+      expect(find.text('Đang tải thư mục'), findsNothing);
 
       // Load error keeps header and shows retry button.
       subGate.complete(const Err(SourceError(SourceErrorKind.unreachable)));
@@ -605,6 +610,69 @@ void main() {
   );
 
   testWidgets(
+    'rate-limited 429 on page 2 keeps footer retry and loads the retained token on retry',
+    (tester) async {
+      var failPage2 = true;
+      final requestedTokens = <String?>[];
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          requestedTokens.add(pageToken);
+          if (pageToken == null) {
+            return Ok(
+              FolderBrowsePage(
+                folders: [
+                  for (var i = 1; i <= 15; i++)
+                    CloudFolder(id: 'dir-$i', name: 'Folder $i'),
+                ],
+                files: const [],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          if (failPage2) {
+            return const Err(
+              SourceError(SourceErrorKind.rateLimited, statusCode: 429),
+            );
+          }
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'dir-16', name: 'Folder 16')],
+              files: [],
+            ),
+          );
+        },
+      );
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {'dav-1': browse},
+      );
+
+      expect(find.text('Folder 1'), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pumpAndSettle();
+
+      expect(
+        env.container
+            .read(folderBrowseControllerProvider('webdav'))
+            .loadMoreFailed,
+        isTrue,
+      );
+      expect(find.text('Folder 15'), findsOneWidget);
+      expect(find.byType(CloudServerBusyNotice), findsNothing);
+      expect(find.text('Không tải được trang tiếp theo.'), findsOneWidget);
+      expect(find.text('Thử lại'), findsOneWidget);
+      expect(find.text('Đang tải thêm…'), findsNothing);
+
+      failPage2 = false;
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      expect(find.text('Folder 16'), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+      expect(requestedTokens, [null, 'p2', 'p2']);
+    },
+  );
+
+  testWidgets(
     'deep path and very long folder names do not overflow at 200% text scale and dark theme',
     (tester) async {
       const longName =
@@ -698,6 +766,68 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Folder 22'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'clearing search after returning from a deep folder does not replay the reveal flash',
+    (tester) async {
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async => switch (folderId) {
+          null => Ok(
+            FolderBrowsePage(
+              folders: [
+                for (var i = 1; i <= 25; i++)
+                  CloudFolder(id: 'dir-$i', name: 'Folder $i'),
+              ],
+              files: const [],
+            ),
+          ),
+          'dir-22' => const Ok(FolderBrowsePage(folders: [], files: [])),
+          _ => const Ok(FolderBrowsePage(folders: [], files: [])),
+        },
+      );
+      await pumpFolderCloudPage(
+        tester,
+        disableAnimations: true,
+        adapters: {'dav-1': browse},
+      );
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1800));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Folder 22'));
+      await tester.pumpAndSettle();
+
+      // Step back up: reveal flashes Folder 22 (index 21) once and settles.
+      await tester.tap(find.byType(KFolderHeader));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .state<KFastScrollerState>(find.byType(KFastScroller))
+            .debugFlashIndex,
+        21,
+      );
+      await tester.pumpAndSettle();
+
+      // Enter search and clear it: fresh scroller must not replay the old reveal.
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+      expect(find.text('Không có kết quả cho “zzz”.'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .state<KFastScrollerState>(find.byType(KFastScroller))
+            .debugFlashIndex,
+        isNull,
+      );
+      await tester.pumpAndSettle();
     },
   );
 
@@ -835,6 +965,70 @@ void main() {
       expect(find.text('Music'), findsOneWidget);
       expect(find.byType(CloudServerBusyNotice), findsOneWidget);
       expect(find.text('Thử lại'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'busy 429 during refresh with a retained page token keeps passive notice and hides footer error',
+    (tester) async {
+      var busy = false;
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          if (busy) {
+            return const Err(
+              SourceError(SourceErrorKind.rateLimited, statusCode: 429),
+            );
+          }
+          if (pageToken == null) {
+            return Ok(
+              FolderBrowsePage(
+                folders: [
+                  for (var i = 1; i <= 25; i++)
+                    CloudFolder(id: 'dir-$i', name: 'Folder $i'),
+                ],
+                files: const [],
+                nextPageToken: 'p2',
+              ),
+            );
+          }
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'dir-26', name: 'Folder 26')],
+              files: [],
+            ),
+          );
+        },
+      );
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {'dav-1': browse},
+      );
+      expect(find.text('Folder 1'), findsOneWidget);
+
+      busy = true;
+      await env.container
+          .read(folderBrowseControllerProvider('webdav').notifier)
+          .refresh();
+      await tester.pumpAndSettle();
+
+      final browseState = env.container.read(
+        folderBrowseControllerProvider('webdav'),
+      );
+      expect(browseState.hasMore, isTrue);
+      expect(browseState.nextPageToken, 'p2');
+      expect(browseState.loadMoreFailed, isFalse);
+      expect(find.text('Folder 1'), findsOneWidget);
+      expect(find.byType(CloudServerBusyNotice), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+
+      // Scrolling to the end while refresh is busy must not show a footer
+      // retry or a stuck loading-more indicator.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pumpAndSettle();
+      expect(find.text('Folder 25'), findsOneWidget);
+      expect(find.byType(CloudServerBusyNotice), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+      expect(find.text('Đang tải thêm…'), findsNothing);
     },
   );
 

@@ -62,15 +62,21 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   int _revealNonce = 0;
   bool _hasLoadedOnce = false;
 
+  void _clearReveal() {
+    _pendingRevealId = null;
+    _pendingRevealDepth = null;
+    _activeReveal = null;
+  }
+
   @override
   void didUpdateWidget(FolderCloudBody old) {
     super.didUpdateWidget(old);
     if (old.account.uid != widget.account.uid) {
       _hasLoadedOnce = false;
-      _pendingRevealId = null;
-      _pendingRevealDepth = null;
-      _activeReveal = null;
+      _clearReveal();
       if (_scroll.hasClients) _scroll.jumpTo(0);
+    } else if (widget.query.trim().isNotEmpty) {
+      _clearReveal();
     }
   }
 
@@ -84,17 +90,13 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       ref.read(folderBrowseControllerProvider(widget.kind.name).notifier);
 
   void _openFolder(CloudFolder folder) {
-    _pendingRevealId = null;
-    _pendingRevealDepth = null;
-    _activeReveal = null;
+    _clearReveal();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_controller.open(folder));
   }
 
   void _openFromSearch(CloudFolder folder) {
-    _pendingRevealId = null;
-    _pendingRevealDepth = null;
-    _activeReveal = null;
+    _clearReveal();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_controller.openFromSearch(folder));
     widget.onClearSearch();
@@ -230,6 +232,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     final account = widget.account;
     final empty = state.folders.isEmpty && state.files.isEmpty;
     final isBusy = state.error?.kind == SourceErrorKind.rateLimited;
+    final isRefreshBusy = isBusy && !state.loadMoreFailed;
 
     if (empty && !state.hasMore && !state.loading) {
       if (state.offline) {
@@ -283,20 +286,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
           header,
           Expanded(
             child: Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: libraryGutter(context),
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: KLayout.readable),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: KProgressBar(
-                      semanticLabel: AppLocalizations.of(context)
-                          .cloudFolderLoading,
-                    ),
-                  ),
-                ),
+              child: KFolderPickerLoading.spinner(
+                semanticLabel: AppLocalizations.of(context).cloudFolderLoading,
               ),
             ),
           ),
@@ -350,7 +341,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isBusy && !widget.busyNoticeShown)
+        if (isRefreshBusy && !widget.busyNoticeShown)
           CloudServerBusyNotice(kind: kind, accountName: account.name),
         header,
         Expanded(child: _entriesList(context, state, liveKeys)),
@@ -451,7 +442,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         'cloud:folder:${account.uid}:${state.currentFolderId ?? ''}';
 
     final l10n = AppLocalizations.of(context);
-    final isBusy = state.error?.kind == SourceErrorKind.rateLimited;
+    final isRefreshBusy =
+        state.error?.kind == SourceErrorKind.rateLimited &&
+        !state.loadMoreFailed;
     if (folders.isEmpty) {
       _folderTarget.itemCount = 0;
     }
@@ -549,9 +542,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
               SliverToBoxAdapter(
                 child: CloudPagingFooter(
                   loadingMore: state.loadingMore,
-                  hasMore: state.hasMore,
+                  hasMore: state.hasMore && !isRefreshBusy,
                   offline: state.offline,
-                  error: isBusy ? null : state.error,
+                  error: isRefreshBusy ? null : state.error,
                   onRetry: _loadMore,
                 ),
               ),

@@ -40,6 +40,7 @@ import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/folder_cloud_browse.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/library_cloud_browse.dart';
 import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
@@ -4363,5 +4364,75 @@ void main() {
         expect(folderOk.hasMore, isFalse);
       },
     );
+
+    testWidgets(
+      'local folder search re-filters when session listings land between filterLocal and response',
+      (tester) async {
+        late ProviderContainer container;
+        final fake = _PostFilterListingBrowse(
+          onSupportsCheck: () {
+            scheduleMicrotask(() {
+              container
+                  .read(folderSessionEntriesProvider)
+                  .replaceLevel(
+                    'dav-1',
+                    null,
+                    FolderBrowseLevel(
+                      folders: [
+                        BrowsedFolder(
+                          folder: const CloudFolder(
+                            id: 'dir-music',
+                            name: 'Music',
+                          ),
+                          cover: NoCover(),
+                        ),
+                      ],
+                      files: const [],
+                    ),
+                  );
+            });
+          },
+        );
+        container = createContainer(
+          accounts: [_account('dav-1', SourceKind.webdav)],
+          adapters: {'dav-1': fake},
+        );
+        container.listen(cloudAccountsProvider, (_, _) {});
+        container.listen(
+          cloudFolderSearchProvider(SourceKind.webdav),
+          (_, _) {},
+        );
+        await tester.pump(Duration.zero);
+
+        final ctrl = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav).notifier,
+        );
+        ctrl.setQuery('music');
+        await tester.pump(CloudSearchController.debounceDuration);
+        await tester.pump(Duration.zero);
+
+        final result = container.read(
+          cloudFolderSearchProvider(SourceKind.webdav),
+        ) as CloudSearchFolderResults;
+        expect(result.isLocalFilter, isTrue);
+        expect(result.folders.map((f) => f.folder.name).toList(), ['Music']);
+      },
+    );
   });
+}
+
+class _PostFilterListingBrowse extends Fake implements FolderCloudBrowse {
+  _PostFilterListingBrowse({required this.onSupportsCheck});
+
+  final void Function() onSupportsCheck;
+  bool _fired = false;
+
+  @override
+  bool get supportsServerSearch {
+    if (!_fired) {
+      _fired = true;
+      onSupportsCheck();
+    }
+    return false;
+  }
 }

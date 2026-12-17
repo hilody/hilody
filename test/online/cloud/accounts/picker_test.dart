@@ -61,6 +61,7 @@ void main() {
     bool settle = true,
     List<CloudAccountView>? accounts,
     Stream<List<CloudAccountView>>? accountsStream,
+    Stream<List<CloudAccountView>> Function()? accountsStreamFactory,
     Stream<Set<String>>? foldersStream,
     List<Override> extraOverrides = const [],
     Widget? child,
@@ -79,6 +80,7 @@ void main() {
       overrides: [
         cloudAccountsProvider.overrideWith(
           (_) =>
+              accountsStreamFactory?.call() ??
               accountsStream ??
               Stream.value(
                 accounts ??
@@ -280,6 +282,10 @@ void main() {
       accountsStream.add(const []);
       await t.pumpAndSettle();
       expect(find.text('Không tải được thư mục này.'), findsOneWidget);
+      expect(
+        t.getSemantics(find.widgetWithText(TextButton, 'Bỏ qua')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+      );
 
       await t.tap(find.text('Bỏ qua'));
       await t.pumpAndSettle();
@@ -345,6 +351,18 @@ void main() {
       foldersStream.addError(StateError('db error'));
       await t.pumpAndSettle();
       expect(find.byType(KErrorAction), findsOneWidget);
+      expect(
+        t.getSemantics(find.byType(KErrorAction)),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+      expect(
+        t.getSemantics(find.widgetWithText(TextButton, 'Bỏ qua')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+
+      await t.tap(find.byType(KErrorAction));
+      await t.pumpAndSettle();
+      expect(find.byType(KErrorAction), findsOneWidget);
 
       await t.tap(find.text('Bỏ qua'));
       await t.pumpAndSettle();
@@ -359,6 +377,91 @@ void main() {
         const FolderAdded((
           folderId: 2,
           updatedAt: 2,
+          absorbedChildKeys: [],
+          revivedTombstone: false,
+        )),
+      );
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'back stays blocked during a pending save when picker transitions to loading',
+    (t) async {
+      server.rootFolders = const [CloudFolder(id: 'albums', name: 'Albums')];
+      const account = (
+        uid: 'uid',
+        kind: 'webdav',
+        name: 'Nextcloud',
+        root: 'https://host',
+        account: 'a',
+        addedAt: 1,
+        lastScanAt: null,
+      );
+      var subCount = 0;
+      final firstAccounts = StreamController<List<CloudAccountView>>();
+      final secondAccounts = StreamController<List<CloudAccountView>>();
+      addTearDown(() {
+        unawaited(firstAccounts.close());
+        unawaited(secondAccounts.close());
+      });
+      final save = Completer<AddFolderResult>();
+      final repo = _FakeRepo((_, _) => save.future);
+      final host = await start(
+        t,
+        {},
+        accountsStreamFactory: () {
+          subCount++;
+          return subCount == 1 ? firstAccounts.stream : secondAccounts.stream;
+        },
+        extraOverrides: [
+          cloudAccountRepositoryProvider.overrideWithValue(repo),
+        ],
+        settle: false,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(
+                    body: CloudFolderPickerPage(uid: 'uid', afterAdd: true),
+                  ),
+                ),
+              ),
+              child: const Text('open-picker'),
+            ),
+          ),
+        ),
+      );
+      firstAccounts.add([account]);
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('open-picker'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dùng thư mục này'));
+      await t.pump();
+
+      // Account disappears and then reloads, putting the picker into its
+      // loading branch while the save is still in flight.
+      firstAccounts.add(const []);
+      await t.pump();
+      host.container.invalidate(cloudAccountsProvider);
+      await t.pump();
+      await t.pump();
+      expect(find.byType(KProgressBar), findsOneWidget);
+
+      await Navigator.of(t.element(find.byType(CloudFolderPickerPage)))
+          .maybePop();
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byType(CloudFolderPickerPage), findsOneWidget);
+      expect(find.byType(KProgressBar), findsOneWidget);
+
+      save.complete(
+        const FolderAdded((
+          folderId: 3,
+          updatedAt: 3,
           absorbedChildKeys: [],
           revivedTombstone: false,
         )),

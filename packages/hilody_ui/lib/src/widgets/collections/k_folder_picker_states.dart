@@ -6,18 +6,27 @@ import '../../tokens/k_space.dart';
 import '../k_row_edges.dart';
 import 'k_folder_picker_source.dart';
 
-/// Spinner with a sentence, announced as a status.
+/// Spinner with an optional sentence, announced as a live-region status.
+///
+/// Use [KFolderPickerLoading.spinner] when the loading view draws only the
+/// 24 dp spinner without visible caption text.
 class KFolderPickerLoading extends StatelessWidget {
-  const KFolderPickerLoading({super.key, required this.message});
+  const KFolderPickerLoading({super.key, required String this.message})
+    : semanticLabel = message;
 
-  final String message;
+  const KFolderPickerLoading.spinner({super.key, required this.semanticLabel})
+    : message = null;
+
+  final String? message;
+  final String semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final caption = message;
     return Semantics(
       liveRegion: true,
-      label: message,
+      label: semanticLabel,
       child: ExcludeSemantics(
         child: Padding(
           padding: const EdgeInsets.all(KSpace.x6),
@@ -30,12 +39,13 @@ class KFolderPickerLoading extends StatelessWidget {
                 height: KSpace.x6,
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               ),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium!
-                    .copyWith(color: scheme.onSurfaceVariant),
-              ),
+              if (caption != null)
+                Text(
+                  caption,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium!
+                      .copyWith(color: scheme.onSurfaceVariant),
+                ),
             ],
           ),
         ),
