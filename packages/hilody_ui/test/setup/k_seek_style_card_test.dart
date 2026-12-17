@@ -758,5 +758,33 @@ void main() {
         expect(dx, closeTo(10, 0.1));
       });
     }
+
+    for (final selected in [false, true]) {
+      testWidgets(
+        'plain look at 0.8 text scale (selected: $selected) lays out cleanly',
+        (tester) async {
+          await tester.pumpWidget(
+            host(
+              Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 300,
+                  child: KSeekStyleCard(
+                    preview: const SizedBox(height: 20),
+                    title: 'Plain title',
+                    customisable: false,
+                    selected: selected,
+                    onTap: () {},
+                  ),
+                ),
+              ),
+              textScale: 0.8,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   });
 }

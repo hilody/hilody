@@ -1,27 +1,31 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart' show IconButton;
 import 'package:flutter/widgets.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart' show Theme;
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_paint.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
+import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
-import 'package:hilody/src/playback/domain/seek_paint.dart';
-import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
-import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_clock.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:material_ui/material_ui.dart'
+    show IconButton, MaterialApp, Scaffold, Theme;
 
 import '../../playback/support/seek_style_fixtures.dart';
 import '../../support/icon_button_finders.dart';
@@ -788,6 +792,50 @@ void main() {
     expect(KLayout.settings, 720);
     expect(KLayout.settingsWide, 760);
   });
+
+  testWidgets(
+    'unmounting SeekDemoBar mid-drag throws no error on post-frame scrub clear',
+    (tester) async {
+      final clock = SeekPreviewClock(vsync: const TestVSync());
+      addTearDown(clock.dispose);
+      final show = ValueNotifier<bool>(true);
+      addTearDown(show.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: show,
+                builder: (context, visible, _) => visible
+                    ? SeekDemoBar(clock: clock, style: SeekBarStyle.flat)
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+      );
+      final barRect = tester.getRect(find.byType(KFlatStyledSeekBar));
+      final gesture = await tester.startGesture(
+        Offset(barRect.left + 20, barRect.center.dy),
+      );
+      await gesture.moveTo(Offset(barRect.left + 100, barRect.center.dy));
+      await tester.pump();
+
+      show.value = false;
+      await tester.pump();
+      // Run post-frame callbacks from SeekScrubReporter.dispose().
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      await gesture.up();
+      await gesture.removePointer();
+    },
+  );
 }
 
 /// The filled play / pause button of the preview block, by its tooltip.
