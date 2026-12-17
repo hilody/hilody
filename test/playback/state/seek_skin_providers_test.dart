@@ -15,6 +15,7 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/playback/state/seek_skin_queue.dart';
 import 'package:hilody_ui/hilody_ui.dart'
     show KLottieThumb, lottieDecodeTimeBox;
 
@@ -555,6 +556,7 @@ void main() {
       );
       final harness = await harnessWith(loader);
       addTearDown(harness.dispose);
+      final queue = harness.container.read(seekSkinQueueProvider);
       final p = await installIn(harness, 'rocket');
       final blockerA = await installIn(harness, 'snail');
       final blockerB = await installIn(harness, 'car');
@@ -587,11 +589,16 @@ void main() {
       // slot while p disposes attempt 1 and enqueues attempt 2.
       releaseEmitter.complete();
       await until(
-        () => c.heldCount >= 2 && c.live == 0,
+        () =>
+            c.heldCount >= 2 &&
+            c.live == 0 &&
+            queue.running == 2 &&
+            queue.waiting == 1,
         timeout: const Duration(seconds: 2),
-        what: 'attempt 1 to be disposed and blockerB to occupy the queue',
+        what: 'attempt 1 disposed, blockers active, and retry queued',
       );
       expect(c.live, 0);
+      expect(queue.waiting, 1, reason: 'retry is queued while subscribed');
       // Calls so far: rocket thumb (1), rocket emitter (2), blockerA (3), blockerB (4).
       final callsBeforeDispose = loader.decodeCalls;
 
@@ -600,7 +607,11 @@ void main() {
       c.release();
       await harness.container.read(seekSkinProvider(blockerA.key()).future);
       await harness.container.read(seekSkinProvider(blockerB.key()).future);
-      await Future<void>.delayed(Duration.zero);
+      await until(
+        () => queue.running == 0 && queue.waiting == 0,
+        timeout: const Duration(seconds: 2),
+        what: 'the decode queue to drain',
+      );
 
       expect(
         loader.decodeCalls,
@@ -729,6 +740,7 @@ void main() {
       );
       final harness = await harnessWith(loader);
       addTearDown(harness.dispose);
+      final queue = harness.container.read(seekSkinQueueProvider);
       final p = await installIn(harness, 'rocket');
       final blockerA = await installIn(harness, 'snail');
       final blockerB = await installIn(harness, 'car');
@@ -760,11 +772,16 @@ void main() {
 
       releaseEmitter.complete();
       await until(
-        () => c.heldCount >= 2 && c.live == 0,
+        () =>
+            c.heldCount >= 2 &&
+            c.live == 0 &&
+            queue.running == 2 &&
+            queue.waiting == 1,
         timeout: const Duration(seconds: 2),
-        what: 'attempt 1 to be disposed and blockerB to occupy the queue',
+        what: 'attempt 1 disposed, blockers active, and retry queued',
       );
       expect(c.live, 0);
+      expect(queue.waiting, 1, reason: 'retry is queued while subscribed');
       final callsBeforeDispose = loader.decodeCalls;
 
       sub.close();
@@ -772,7 +789,11 @@ void main() {
       c.release();
       await harness.container.read(packageSkinProvider(heldA).future);
       await harness.container.read(packageSkinProvider(heldB).future);
-      await Future<void>.delayed(Duration.zero);
+      await until(
+        () => queue.running == 0 && queue.waiting == 0,
+        timeout: const Duration(seconds: 2),
+        what: 'the decode queue to drain',
+      );
 
       expect(
         loader.decodeCalls,
