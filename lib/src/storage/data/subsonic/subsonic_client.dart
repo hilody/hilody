@@ -37,10 +37,14 @@ final class SubsonicClient {
     String password, {
     this.errorBodyTimeout = const Duration(seconds: 10),
     this.probeRetryCooldown = const Duration(minutes: 1),
+    this.probeDeadline = const Duration(seconds: 10),
     DateTime Function()? now,
+    Timer Function(Duration, void Function())? timer,
   }) : _credential = SubsonicAuth.token(password),
        _fallback = SubsonicAuth.ldap(password),
+       _customClock = now != null,
        _now = now ?? DateTime.now,
+       _timer = timer ?? Timer.new,
        _needsNegotiation = false;
 
   SubsonicClient.restore(
@@ -50,9 +54,13 @@ final class SubsonicClient {
     SubsonicJson config, {
     this.errorBodyTimeout = const Duration(seconds: 10),
     this.probeRetryCooldown = const Duration(minutes: 1),
+    this.probeDeadline = const Duration(seconds: 10),
     DateTime Function()? now,
+    Timer Function(Duration, void Function())? timer,
   }) : _credential = SubsonicAuth.tryParse(config['auth']),
+       _customClock = now != null,
        _now = now ?? DateTime.now,
+       _timer = timer ?? Timer.new,
        openSubsonic = config['open_subsonic'] == true,
        formPost = config['form_post'] == true,
        songLyrics = config['song_lyrics'] == true,
@@ -66,7 +74,10 @@ final class SubsonicClient {
   final String _username;
   final Duration errorBodyTimeout;
   final Duration probeRetryCooldown;
+  final Duration probeDeadline;
+  final bool _customClock;
   final DateTime Function() _now;
+  final Timer Function(Duration, void Function()) _timer;
   SubsonicAuth? _credential;
   SubsonicAuth get _auth =>
       _credential ?? (throw const SourceError(SourceErrorKind.authFailed));
@@ -75,6 +86,10 @@ final class SubsonicClient {
   bool _needsNegotiation;
   DateTime? _probeRetryAt;
   _ExtensionsProbe? _probe;
+
+  /// True while OpenSubsonic extensions have not been negotiated yet (for
+  /// example during a fallback cooldown after a transient probe failure).
+  bool get extensionsPending => _needsNegotiation;
 
   Map<String, Object> get config => {
     'auth': _auth.toJson(),
@@ -137,15 +152,14 @@ final class SubsonicClient {
   /// Lazily probes OpenSubsonic extensions once for restored clients whose
   /// negotiated flags were not persisted across restart.
   ///
-  /// Uses a private [CancelToken] for the shared probe so one caller leaving
-  /// does not abort another waiter; the probe is cancelled only when every
-  /// waiter has left. Transient probe failures fall back to safe defaults
-  /// (GET, legacy lyrics) and retry after [probeRetryCooldown].
-  Future<void> ensureExtensions(
-    CancelToken cancel, {
-    SourcePriority priority = SourcePriority.interactive,
-    Duration? deadline,
-  }) {
+  /// The shared probe always runs at [SourcePriority.interactive] with its own
+  /// fixed [probeDeadline] so a scan-priority or short-deadline first caller
+  /// never stalls or caps other waiters. Uses a private [CancelToken] so one
+  /// caller leaving does not abort another waiter; the probe is cancelled only
+  /// when every waiter has left. Transient probe failures (including the last
+  /// waiter timing out) fall back to safe defaults (GET, legacy lyrics) and
+  /// retry after [probeRetryCooldown].
+  Future<void> ensureExtensions(CancelToken cancel, {Duration? deadline}) {
     if (!_needsNegotiation) return Future.value();
     final retryAt = _probeRetryAt;
     if (retryAt != null && _now().isBefore(retryAt)) return Future.value();
@@ -161,11 +175,7 @@ final class SubsonicClient {
       _probe = probe;
       final active = probe;
       unawaited(
-        _probeExtensions(
-          active.cancel,
-          priority: priority,
-          deadline: deadline,
-        ).then(
+        _probeExtensions(active.cancel).then(
           (_) {
             if (identical(_probe, active)) _probe = null;
             if (!active.done.isCompleted) active.done.complete();
@@ -182,28 +192,35 @@ final class SubsonicClient {
     final waiter = Completer<void>();
     Timer? deadlineTimer;
     var left = false;
-    void leave({required bool cancelled}) {
+    void leave({required bool cancelled, required bool timedOut}) {
       if (left) return;
       left = true;
       deadlineTimer?.cancel();
       deadlineTimer = null;
       active.waiters--;
       if (cancelled && active.waiters <= 0) {
+        if (timedOut && _needsNegotiation) {
+          _probeRetryAt = _now().add(probeRetryCooldown);
+          _log.fine(
+            'extensions probe failed (${SourceErrorKind.timeout.name}), '
+            'using defaults',
+          );
+        }
         active.cancel.cancel();
         if (identical(_probe, active)) _probe = null;
       }
     }
 
     final unlink = cancel.listen(() {
-      leave(cancelled: true);
+      leave(cancelled: true, timedOut: false);
       if (!waiter.isCompleted) {
         waiter.completeError(const SourceError(SourceErrorKind.cancelled));
       }
     });
     if (deadline != null) {
-      deadlineTimer = Timer(deadline, () {
+      deadlineTimer = _timer(deadline, () {
         unlink();
-        leave(cancelled: true);
+        leave(cancelled: true, timedOut: true);
         if (!waiter.isCompleted) {
           waiter.completeError(const SourceError(SourceErrorKind.timeout));
         }
@@ -212,30 +229,26 @@ final class SubsonicClient {
     active.done.future.then(
       (_) {
         unlink();
-        leave(cancelled: false);
+        leave(cancelled: false, timedOut: false);
         if (!waiter.isCompleted) waiter.complete();
       },
       onError: (Object e, StackTrace st) {
         unlink();
-        leave(cancelled: false);
+        leave(cancelled: false, timedOut: false);
         if (!waiter.isCompleted) waiter.completeError(e, st);
       },
     );
     return waiter.future;
   }
 
-  Future<void> _probeExtensions(
-    CancelToken cancel, {
-    required SourcePriority priority,
-    Duration? deadline,
-  }) async {
+  Future<void> _probeExtensions(CancelToken cancel) async {
     SubsonicJson extensions = {};
     try {
       extensions = await api(
         'getOpenSubsonicExtensions',
         cancel: cancel,
-        priority: priority,
-        deadline: deadline,
+        priority: SourcePriority.interactive,
+        deadline: probeDeadline,
       );
     } on SourceError catch (e) {
       final unsupported =
@@ -250,6 +263,7 @@ final class SubsonicClient {
       }
       if (!cancel.isCancelled) {
         _probeRetryAt = _now().add(probeRetryCooldown);
+        _log.fine('extensions probe failed (${e.kind.name}), using defaults');
       }
       return;
     }
@@ -309,24 +323,46 @@ final class SubsonicClient {
     if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9]*$').hasMatch(endpoint)) {
       throw const SourceError(SourceErrorKind.protocol);
     }
+    if (cancel.isCancelled) {
+      throw const SourceError(SourceErrorKind.cancelled);
+    }
     var remaining = deadline;
+    if (remaining != null && remaining <= Duration.zero) {
+      throw const SourceError(SourceErrorKind.timeout);
+    }
     if (_needsNegotiation &&
         endpoint != 'ping' &&
         endpoint != 'getOpenSubsonicExtensions') {
-      final sw = remaining == null ? null : (Stopwatch()..start());
-      await ensureExtensions(cancel, priority: priority, deadline: remaining);
+      final sw = remaining != null && !_customClock
+          ? (Stopwatch()..start())
+          : null;
+      final startedAt = remaining != null && _customClock ? _now() : null;
+      await ensureExtensions(cancel, deadline: remaining);
       if (remaining != null) {
-        remaining = remaining - sw!.elapsed;
+        final elapsed = sw != null ? sw.elapsed : _now().difference(startedAt!);
+        if (elapsed > Duration.zero) {
+          remaining = remaining - elapsed;
+        }
         if (remaining <= Duration.zero) {
           throw const SourceError(SourceErrorKind.timeout);
         }
       }
     }
+    final reqCancel = CancelToken();
+    final unlink = cancel.listen(reqCancel.cancel);
+    var timedOut = false;
+    Timer? timer;
+    if (remaining != null) {
+      timer = _timer(remaining, () {
+        timedOut = true;
+        reqCancel.cancel();
+      });
+    }
     try {
       final r = _unwrap(
         await _http.send(
           _request(endpoint, args, priority),
-          cancel: cancel,
+          cancel: reqCancel,
           deadline: remaining,
         ),
       );
@@ -341,8 +377,16 @@ final class SubsonicClient {
       }
       return decodeResponse(r.body);
     } on SourceError catch (e) {
-      _log.fine('$endpoint ${e.kind.name} ${e.statusCode ?? 0}');
-      rethrow;
+      final err =
+          timedOut && !cancel.isCancelled && e.kind == SourceErrorKind.cancelled
+          ? const SourceError(SourceErrorKind.timeout)
+          : e;
+      _log.fine('$endpoint ${err.kind.name} ${err.statusCode ?? 0}');
+      if (identical(err, e)) rethrow;
+      throw err;
+    } finally {
+      timer?.cancel();
+      unlink();
     }
   }
 }

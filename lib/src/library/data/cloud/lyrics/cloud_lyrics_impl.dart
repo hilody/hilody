@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import '../../../../database/tables.dart' show SourceKind;
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
+import '../../../../storage/data/subsonic/subsonic_provider.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../../storage/domain/cloud/storage_provider.dart';
 import '../../../domain/cloud/cloud_lyrics.dart';
@@ -120,16 +121,18 @@ class CloudLyricsImpl implements CloudLyrics {
     }
     final stale = _disposed || cancel.isCancelled || reqCancel.isCancelled;
     if (stale) return null;
+    final canRememberMiss =
+        provider is! SubsonicProvider || !provider.client.extensionsPending;
     switch (result) {
       case Ok(:final value):
         if (value == null || value.trim().isEmpty) {
-          _rememberMiss(key);
+          if (canRememberMiss) _rememberMiss(key);
           return null;
         }
         return LyricsText(value, fromSidecar: kind == SourceKind.webdav);
       case Err(:final error):
         if (error.kind == SourceErrorKind.notFound) {
-          _rememberMiss(key);
+          if (canRememberMiss) _rememberMiss(key);
         } else if (error.kind == SourceErrorKind.authFailed ||
             error.kind == SourceErrorKind.authUnsupported) {
           reportAuthFailed(sourceUid);

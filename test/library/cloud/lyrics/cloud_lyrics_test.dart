@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
@@ -27,10 +29,14 @@ import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
 import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 import 'package:hilody/src/storage/domain/cloud/storage_provider.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 import 'package:hilody/src/storage/domain/net/source_priority.dart';
 
@@ -923,6 +929,134 @@ void main() {
         'Filled at rev 4',
       );
       expect(emptyFetched, ['z/miss.lrc', 'z/miss.lrc']);
+    });
+
+    test('empty Subsonic lyrics during probe retry cooldown are not cached as a session miss', () async {
+      var allowProbe = false;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((r) async {
+        Future<void> ok(Map<String, Object?> data) async {
+          r.response.headers.contentType = ContentType.json;
+          r.response.write(
+            jsonEncode({
+              'subsonic-response': {
+                'status': 'ok',
+                'version': '1.16.1',
+                ...data,
+              },
+            }),
+          );
+          await r.response.close();
+        }
+
+        if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+          if (!allowProbe) {
+            r.response.statusCode = 503;
+            await r.response.close();
+            return;
+          }
+          await ok({
+            'openSubsonicExtensions': [
+              {
+                'name': 'songLyrics',
+                'versions': [1],
+              },
+            ],
+          });
+          return;
+        }
+        if (r.uri.path.endsWith('getSong.view')) {
+          final id = r.uri.queryParameters['id'] ?? 's1';
+          await ok({
+            'song': {'id': id, 'artist': 'Artist', 'title': 'Track $id'},
+          });
+          return;
+        }
+        if (r.uri.path.endsWith('getLyrics.view')) {
+          await ok({'lyrics': const <String, Object?>{}});
+          return;
+        }
+        if (r.uri.path.endsWith('getLyricsBySongId.view')) {
+          final id = r.uri.queryParameters['id'];
+          if (id == 's1') {
+            await ok({
+              'lyricsList': {
+                'structuredLyrics': [
+                  {
+                    'kind': 'main',
+                    'synced': true,
+                    'line': [
+                      {'start': 1000, 'value': 'Structured line'},
+                    ],
+                  },
+                ],
+              },
+            });
+            return;
+          }
+          await ok({'lyricsList': const <String, Object?>{}});
+          return;
+        }
+        r.response.statusCode = 404;
+        await r.response.close();
+      });
+
+      final http = SourceHttpClient();
+      addTearDown(http.close);
+      final address = (SourceAddress.parse(
+        'http://127.0.0.1:${server.port}/music',
+      ) as Ok<SourceAddress, Object>).value;
+      var clock = DateTime.utc(2026, 12, 17, 12, 0, 0);
+      final client = SubsonicClient.restore(
+        http,
+        address,
+        'u',
+        {
+          'auth': {
+            'mode': 'token',
+            's': '0123456789abcdef0123456789abcdef',
+            't': 'abcdef0123456789abcdef0123456789',
+          },
+        },
+        probeRetryCooldown: const Duration(minutes: 1),
+        now: () => clock,
+      );
+      final provider = SubsonicProvider(client);
+      final lyrics = CloudLyricsImpl(
+        providerFor: (_) => provider,
+        kindOf: (_) => SourceKind.subsonic,
+        reportAuthFailed: (_) {},
+      );
+      addTearDown(lyrics.dispose);
+
+      // During probe failure/cooldown, legacy getLyrics returns empty; must not
+      // be remembered as a session miss while extensions are pending.
+      final first = await lyrics.fetch('src:sub1', 's1', cancel: CancelToken());
+      expect(first, isNull);
+      expect(client.extensionsPending, isTrue);
+      expect(lyrics.missedCount, 0);
+
+      // After cooldown, probe succeeds and structured lyrics are fetched.
+      allowProbe = true;
+      clock = clock.add(const Duration(minutes: 2));
+      final second = await lyrics.fetch(
+        'src:sub1',
+        's1',
+        cancel: CancelToken(),
+      );
+      expect(client.extensionsPending, isFalse);
+      expect(second?.text, '[00:01.000]Structured line');
+      expect(second?.fromSidecar, isFalse);
+
+      // Once negotiated, a genuinely empty track is remembered as a miss.
+      final emptyAfterNegotiation = await lyrics.fetch(
+        'src:sub1',
+        's2',
+        cancel: CancelToken(),
+      );
+      expect(emptyAfterNegotiation, isNull);
+      expect(lyrics.missedCount, 1);
     });
   });
 }
