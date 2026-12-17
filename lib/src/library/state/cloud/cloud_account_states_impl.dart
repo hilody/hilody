@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -50,14 +52,28 @@ export '../../data/cloud/cloud_accounts_query.dart' show CloudAccountView;
 export 'cloud_accounts_providers.dart';
 export 'cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;
 
-/// Install once at the composition root. Playback can share the same limiter.
+/// Install once at the composition root. Playback shares the same limiter.
+/// When [limiter] is omitted, a [HostLimiter] wired to [networkCostProvider]
+/// is created and disposed with the provider container.
 Override cloudServicesOverride({
-  required HostLimiter limiter,
+  HostLimiter? limiter,
   bool Function()? metered,
   required CloudTagDecoder decode,
   required SaveCloudCover saveCover,
 }) => cloudServicesProvider.overrideWith((ref) {
-  final http = SourceHttpClient(limiter: limiter);
+  final NetworkCost? cost = limiter == null
+      ? ref.read(networkCostProvider)
+      : null;
+  final activeLimiter = limiter ?? HostLimiter(cost: cost);
+  if (limiter == null) {
+    ref.onDispose(() => unawaited(activeLimiter.dispose()));
+  }
+  final http = SourceHttpClient(
+    limiter: activeLimiter,
+    isOffline: cost == null
+        ? null
+        : () => cost.current == NetworkCostLevel.offline,
+  );
   ref.onDispose(http.close);
   StorageProvider factory(
     String kind,

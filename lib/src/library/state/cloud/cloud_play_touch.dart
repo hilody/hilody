@@ -1,0 +1,231 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Variable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../../database/database.dart';
+import '../../../database/state/database_providers.dart';
+import '../../../media/domain/track_id.dart';
+import '../../../platform/state/network_cost_provider.dart';
+import '../../../platform/state/platform_providers.dart';
+import '../../../playback/domain/now_playing.dart';
+import '../../../playback/state/playback_providers.dart';
+import '../../../playback/state/player_ready.dart';
+import '../../../storage/domain/cloud/source_error.dart';
+import '../../data/cloud/lyrics/cloud_lyrics_impl.dart';
+import '../../data/cloud/playback/cloud_account_sessions.dart';
+import '../../data/cloud/playback/cloud_remote_playback.dart';
+import '../../data/cloud/subsonic/subsonic_cover_import.dart';
+import '../../data/cloud/subsonic/subsonic_song_refresh.dart';
+import '../scan/read_rules_settings.dart';
+import 'cloud_account_prefs_provider.dart';
+import 'cloud_accounts_providers.dart';
+import 'cloud_sync_controller.dart';
+
+final _log = Logger('cloud.play_touch');
+
+/// Shared live cloud account registry and cached providers for playback,
+/// lyrics and on-demand Subsonic metadata refreshes.
+final cloudAccountSessionsProvider = Provider<CloudAccountSessions>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final services = ref.watch(cloudServicesProvider);
+  final sync = ref.watch(cloudSyncProvider);
+  final sessions = CloudAccountSessions(
+    db,
+    services.factory,
+    isNeedsLogin: (uid) => sync.status(uid).phase == SyncPhase.needsLogin,
+    onAuthFailed: sync.reportAuthFailed,
+  );
+  ref.onDispose(() => unawaited(sessions.close()));
+  return sessions;
+});
+
+/// Cloud playback engine plugged into `cloudRemotePlaybackProvider` at the
+/// composition root.
+final cloudPlaybackProvider = Provider<CloudRemotePlayback>((ref) {
+  final playback = CloudRemotePlayback(
+    db: ref.watch(appDatabaseProvider),
+    sessions: ref.watch(cloudAccountSessionsProvider),
+    networkCost: ref.watch(networkCostProvider),
+  );
+  ref.onDispose(() => unawaited(playback.close()));
+  return playback;
+});
+
+/// Cloud lyrics reader plugged into `cloudLyricsProvider` at the composition
+/// root.
+final cloudLyricsServiceProvider = Provider<CloudLyricsImpl>((ref) {
+  final service = CloudLyricsImpl.fromSessions(
+    ref.watch(cloudAccountSessionsProvider),
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Optional hook triggered when opening Song Info for a Subsonic track.
+/// Inert by default so widget tests run without cloud services; overridden at
+/// the composition root to share the session throttle with playback.
+final cloudSubsonicSongRefreshProvider = Provider<void Function(TrackId)?>(
+  (_) => null,
+);
+
+/// Updates account recency when a cloud track starts playing and schedules
+/// non-blocking per-session Subsonic metadata refreshes on playback or Song
+/// Info open.
+class CloudPlayTouch {
+  CloudPlayTouch({
+    required this.db,
+    required this.touchAccount,
+    required this.refreshSubsonic,
+    required this.isAccountReady,
+    DateTime Function()? now,
+    this.touchThrottle = const Duration(minutes: 1),
+  }) : _now = now ?? DateTime.now;
+
+  final AppDatabase db;
+  final Future<void> Function(String uid) touchAccount;
+  final Future<void> Function(int trackId) refreshSubsonic;
+  final bool Function(String uid) isAccountReady;
+  final DateTime Function() _now;
+  final Duration touchThrottle;
+
+  final _lastTouched = <String, DateTime>{};
+  final _refreshedTracks = <int>{};
+  final _checkingTracks = <int>{};
+  TrackId? _lastTrackId;
+
+  /// Reacts to [NowPlaying] changes from the player.
+  void onNowPlaying(NowPlaying np) {
+    final id = np.trackId;
+    if (id == null) {
+      _lastTrackId = null;
+      return;
+    }
+    if (!np.playing || id == _lastTrackId) return;
+    _lastTrackId = id;
+    unawaited(_onTrackStarted(id));
+  }
+
+  Future<void> _onTrackStarted(TrackId id) async {
+    final source = await _sourceOf(id.value);
+    if (source == null) return;
+    if (source.kind != SourceKind.subsonic &&
+        source.kind != SourceKind.webdav) {
+      return;
+    }
+    await _maybeTouch(source.uid);
+    if (source.kind == SourceKind.subsonic) {
+      refreshSubsonicSong(id, uid: source.uid);
+    }
+  }
+
+  /// Schedules a single fire-and-forget Subsonic metadata refresh per track
+  /// per session when the track belongs to a live, signed-in Subsonic account.
+  void refreshSubsonicSong(TrackId id, {String? uid}) {
+    final rawId = id.value;
+    if (_refreshedTracks.contains(rawId)) return;
+    if (uid != null) {
+      if (!isAccountReady(uid)) return;
+      _refreshedTracks.add(rawId);
+      unawaited(_runRefresh(rawId));
+      return;
+    }
+    if (!_checkingTracks.add(rawId)) return;
+    unawaited(_resolveAndRefresh(rawId));
+  }
+
+  Future<void> _resolveAndRefresh(int trackId) async {
+    try {
+      final source = await _sourceOf(trackId);
+      if (source == null ||
+          source.kind != SourceKind.subsonic ||
+          !isAccountReady(source.uid)) {
+        return;
+      }
+      if (!_refreshedTracks.add(trackId)) return;
+    } on Object catch (e) {
+      _log.fine('subsonic refresh lookup failed (${e.runtimeType})');
+      return;
+    } finally {
+      _checkingTracks.remove(trackId);
+    }
+    await _runRefresh(trackId);
+  }
+
+  Future<void> _maybeTouch(String uid) async {
+    final current = _now();
+    final previous = _lastTouched[uid];
+    if (previous != null && current.difference(previous) < touchThrottle) {
+      return;
+    }
+    _lastTouched[uid] = current;
+    try {
+      await touchAccount(uid);
+    } on Object catch (e) {
+      _log.fine('cloud account touch failed (${e.runtimeType})');
+    }
+  }
+
+  Future<void> _runRefresh(int trackId) async {
+    try {
+      await refreshSubsonic(trackId);
+    } on SourceError catch (e) {
+      _log.fine('subsonic song refresh failed (${e.kind.name})');
+    } on Object catch (e) {
+      _log.fine('subsonic song refresh failed (${e.runtimeType})');
+    }
+  }
+
+  Future<({String uid, String kind})?> _sourceOf(int trackId) async {
+    final row = await db
+        .customSelect(
+          'SELECT s.uid, s.kind '
+          'FROM tracks t JOIN sources s ON s.id = t.source_id '
+          'WHERE t.id = ? AND s.deleted_at IS NULL',
+          variables: [Variable.withInt(trackId)],
+        )
+        .getSingleOrNull();
+    if (row == null) return null;
+    return (uid: row.read<String>('uid'), kind: row.read<String>('kind'));
+  }
+}
+
+final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final sessions = ref.watch(cloudAccountSessionsProvider);
+  final sync = ref.watch(cloudSyncProvider);
+  final covers = SubsonicCoverImport(
+    db,
+    ref.watch(appPathsProvider).cacheDir.path,
+  );
+  final refresher = SubsonicSongRefresh(
+    db,
+    clientFor: sessions.subsonicClientFor,
+    reportAuthFailed: (uid) async => sessions.reportAuthFailed(uid),
+    covers: covers,
+    readRules: () => ref.read(currentReadRulesProvider),
+  );
+  return CloudPlayTouch(
+    db: db,
+    touchAccount: (uid) =>
+        ref.read(cloudAccountPrefsProvider.notifier).touch(uid),
+    refreshSubsonic: (trackId) async {
+      await sessions.ready;
+      await refresher.refresh(trackId);
+    },
+    isAccountReady: (uid) => sync.status(uid).phase != SyncPhase.needsLogin,
+  );
+});
+
+/// Attaches [CloudPlayTouch] to [nowPlayingProvider] once the player exists.
+/// Watching [playerCreatedProvider] first ensures the player is never created
+/// while a widget builds.
+final cloudPlayTouchBootstrapProvider = Provider<void>((ref) {
+  if (!ref.watch(playerCreatedProvider)) return;
+  final touch = ref.watch(cloudPlayTouchProvider);
+  ref.listen(nowPlayingProvider, (_, next) {
+    final np = next.value;
+    if (np != null) touch.onNowPlaying(np);
+  }, fireImmediately: true);
+});

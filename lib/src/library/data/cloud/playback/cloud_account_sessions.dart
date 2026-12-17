@@ -176,5 +176,6 @@ class CloudAccountSessions {
     _sub = null;
     _entries.clear();
     _dropListeners.clear();
+    if (!_ready.isCompleted) _ready.complete();
   }
 }
