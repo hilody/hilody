@@ -9819,7 +9819,7 @@ class AppLocalizationsEn extends AppLocalizations {
     int height,
     int max,
   ) {
-    return '$detail: the image is $width×$height px, at most $max px on each side';
+    return '$detail: the image is $width × $height px, at most $max px on each side';
   }
 
   @override
@@ -9874,8 +9874,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsReasonAssetNote =>
-      'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.';
+  String pluginsReasonAssetNote(int max) {
+    return 'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and $max px on each side; the whole package at most 1 MB.';
+  }
 
   @override
   String get pluginsPkgNoData => 'Sends no data anywhere.';
@@ -10022,8 +10023,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsSkFactAnimation => 'Animation';
 
   @override
-  String get pluginsSkFactImageSub =>
-      'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px';
+  String pluginsSkFactImageSub(int max) {
+    return 'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ $max px';
+  }
 
   @override
   String get pluginsSkFactAnimationSub =>

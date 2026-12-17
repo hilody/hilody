@@ -2,6 +2,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/package/package_limits.dart'
+    show maxSeekbarImageSide;
 import '../common/reason_box.dart';
 import 'install_problem.dart';
 import 'mismatch_dialog.dart';
@@ -61,7 +63,7 @@ class InstallProblemDialog extends StatelessWidget {
               ),
             if (imageNote)
               Text(
-                l10n.pluginsReasonAssetNote,
+                l10n.pluginsReasonAssetNote(maxSeekbarImageSide),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
           ],

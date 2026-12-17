@@ -1255,7 +1255,7 @@
       }
     }
   },
-  "pluginsReasonAssetSizeOver": "{detail}: the image is {width}×{height} px, at most {max} px on each side",
+  "pluginsReasonAssetSizeOver": "{detail}: the image is {width} × {height} px, at most {max} px on each side",
   "@pluginsReasonAssetSizeOver": {
     "placeholders": {
       "detail": {
@@ -1307,7 +1307,14 @@
       }
     }
   },
-  "pluginsReasonAssetNote": "Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.",
+  "pluginsReasonAssetNote": "Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and {max} px on each side; the whole package at most 1 MB.",
+  "@pluginsReasonAssetNote": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsPkgNoData": "Sends no data anywhere.",
   "pluginsPkgProgressSeekbar": "{done} / {total} KB · checking plugin.json, file names, images",
   "@pluginsPkgProgressSeekbar": {
@@ -1435,7 +1442,14 @@
   "pluginsSkValueNone": "None",
   "pluginsSkFactImage": "Image",
   "pluginsSkFactAnimation": "Animation",
-  "pluginsSkFactImageSub": "PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px",
+  "pluginsSkFactImageSub": "PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ {max} px",
+  "@pluginsSkFactImageSub": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsSkFactAnimationSub": "1 Lottie JSON, nothing else is downloaded",
   "pluginsSkValuePass": "Pass",
   "pluginsSkFactSize": "Size",

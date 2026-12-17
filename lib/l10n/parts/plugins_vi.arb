@@ -1255,7 +1255,7 @@
       }
     }
   },
-  "pluginsReasonAssetSizeOver": "{detail}: ảnh {width}×{height} px quá lớn, mỗi cạnh tối đa {max} px",
+  "pluginsReasonAssetSizeOver": "{detail}: ảnh {width} × {height} px, mỗi cạnh tối đa {max} px",
   "@pluginsReasonAssetSizeOver": {
     "placeholders": {
       "detail": {
@@ -1307,7 +1307,14 @@
       }
     }
   },
-  "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.",
+  "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa {max} px; cả gói tối đa 1 MB.",
+  "@pluginsReasonAssetNote": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsPkgNoData": "Không gửi dữ liệu đi đâu.",
   "pluginsPkgProgressSeekbar": "{done} / {total} KB · kiểm plugin.json, tên tệp, ảnh",
   "@pluginsPkgProgressSeekbar": {
@@ -1435,7 +1442,14 @@
   "pluginsSkValueNone": "Không có",
   "pluginsSkFactImage": "Ảnh",
   "pluginsSkFactAnimation": "Hoạt ảnh",
-  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px",
+  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ {max} px",
+  "@pluginsSkFactImageSub": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsSkFactAnimationSub": "1 Lottie JSON, không tải gì thêm",
   "pluginsSkValuePass": "Đạt",
   "pluginsSkFactSize": "Kích thước",

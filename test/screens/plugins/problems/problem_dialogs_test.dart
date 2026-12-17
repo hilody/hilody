@@ -342,7 +342,7 @@ void main() {
           expect(find.text('Can’t install'), findsOneWidget);
           expect(
             find.text(
-              'assets/cat.png: the image is 3000×1200 px, at most 2048 px on each side',
+              'assets/cat.png: the image is 3000 × 1200 px, at most 2048 px on each side',
             ),
             findsOneWidget,
           );

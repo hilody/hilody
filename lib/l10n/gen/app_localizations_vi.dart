@@ -9176,7 +9176,7 @@ class AppLocalizationsVi extends AppLocalizations {
     int height,
     int max,
   ) {
-    return '$detail: ảnh $width×$height px quá lớn, mỗi cạnh tối đa $max px';
+    return '$detail: ảnh $width × $height px, mỗi cạnh tối đa $max px';
   }
 
   @override
@@ -9230,8 +9230,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsReasonAssetNote =>
-      'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.';
+  String pluginsReasonAssetNote(int max) {
+    return 'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa $max px; cả gói tối đa 1 MB.';
+  }
 
   @override
   String get pluginsPkgNoData => 'Không gửi dữ liệu đi đâu.';
@@ -9362,8 +9363,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsSkFactAnimation => 'Hoạt ảnh';
 
   @override
-  String get pluginsSkFactImageSub =>
-      'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px';
+  String pluginsSkFactImageSub(int max) {
+    return 'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ $max px';
+  }
 
   @override
   String get pluginsSkFactAnimationSub => '1 Lottie JSON, không tải gì thêm';
