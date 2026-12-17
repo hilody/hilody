@@ -1431,11 +1431,23 @@ void main() {
     await h.settle();
     expect(h.c.queueState.current, 0);
 
-    // 1b. Once EngineLoaded arrives, the unopened check does not fire even
-    // while the cut record is still in FailureMemory.
+    // 1b. Queue EngineLoaded ahead of a queued unopened check while still
+    // unopened: the check runs after EngineLoaded and must see _loadedOk.
+    final chainGate = Completer<void>();
+    addTearDown(() {
+      if (!chainGate.isCompleted) chainGate.complete();
+    });
+    h.engine.volumeGate = chainGate.future;
+    final volCmd = h.c.setVolume(80);
+    await pumpEventQueue();
     h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 120)));
+    await pumpEventQueue();
+    h.stallMs += 1000;
+    h.stallTicker.fire();
+    h.engine.volumeGate = null;
+    chainGate.complete();
+    await volCmd;
     await h.settle();
-    await h.advanceStall(const Duration(seconds: 1));
     expect(h.c.intent, PlayIntent.playing);
     expect(h.notices, isEmpty);
 
@@ -1496,6 +1508,91 @@ void main() {
     failAfterHead = false;
     gate.complete();
     expect((await retryOpen)?.format, 'flac');
+  });
+
+  test('joining an in-flight prepared open clears stale failure memory before the open completes', () async {
+    final flacBytes = Uint8List.fromList([
+      ...'fLaC'.codeUnits,
+      ...List.filled(256, 0x66),
+    ]);
+    var failOpen = true;
+    Completer<void>? openGate;
+    providers['webdav:dav-user'] = _FakeCloudProvider((
+      locator,
+      start,
+      end,
+      cancel,
+    ) async {
+      final gate = openGate;
+      if (gate != null) await gate.future;
+      if (failOpen) {
+        return const Err(SourceError(SourceErrorKind.unreachable));
+      }
+      final to = end != null && end < flacBytes.length
+          ? end
+          : flacBytes.length - 1;
+      final slice = flacBytes.sublist(start, to + 1);
+      return Ok(
+        SourceStreamResponse(
+          status: 206,
+          headers: {
+            'content-range':
+                'bytes $start-${start + slice.length - 1}/${flacBytes.length}',
+            'content-length': '${slice.length}',
+          },
+          body: Stream.value(slice),
+          close: () {},
+        ),
+      );
+    });
+
+    final dav = await addCloudAccount(
+      kind: SourceKind.webdav,
+      name: 'Apache NAS',
+      user: 'dav-user',
+    );
+    final t1 = TrackId(await addTrack(db, dav.id, locator: 'prep.flac'));
+    final resolved = await resolver.resolve([t1]);
+    final stream1 = resolved[t1]! as RemoteStream;
+
+    // Record a failure from an earlier episode (lower seq).
+    final firstAbandoned = Completer<void>();
+    addTearDown(() {
+      if (!firstAbandoned.isCompleted) firstAbandoned.complete();
+    });
+    expect(
+      await cloud.openOptionsFor(stream1.uri, abandoned: firstAbandoned.future),
+      isNull,
+    );
+    expect((await cloud.failureOf(stream1.uri))?.kind, RemoteFailureKind.busy);
+
+    // Start a gated prepared open: prepare alone must not clear the prior failure.
+    failOpen = false;
+    final gate = Completer<void>();
+    openGate = gate;
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    cloud.prepare(stream1.uri);
+    await pumpEventQueue();
+    expect(cloud.openPlaythroughs, 1);
+    expect((await cloud.failureOf(stream1.uri))?.kind, RemoteFailureKind.busy);
+
+    // Joining the in-flight prepared playthrough clears the stale failure
+    // immediately while the prepared open is still waiting on the gate.
+    final joinAbandoned = Completer<void>();
+    addTearDown(() {
+      if (!joinAbandoned.isCompleted) joinAbandoned.complete();
+    });
+    final joined = cloud.openOptionsFor(
+      stream1.uri,
+      abandoned: joinAbandoned.future,
+    );
+    await pumpEventQueue();
+    expect(await cloud.failureOf(stream1.uri), isNull);
+
+    gate.complete();
+    expect((await joined)?.format, 'flac');
   });
 
   test(
