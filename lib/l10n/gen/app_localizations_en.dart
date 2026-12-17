@@ -13248,4 +13248,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudFolderUndoStale =>
       'Couldn’t undo because library folders changed';
+
+  @override
+  String get cloudWholeAccount => 'Whole account';
+
+  @override
+  String cloudLibraryEmpty(String kind) {
+    return 'No folders in the library yet. Add one here, or use ⋮ › Add to library on a folder on the $kind page.';
+  }
+
+  @override
+  String cloudFolderRemoveTooltip(String name) {
+    return 'Remove from library: $name';
+  }
 }

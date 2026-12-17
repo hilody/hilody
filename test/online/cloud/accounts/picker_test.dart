@@ -16,12 +16,17 @@ import '../../../screens/first_run/support/first_run_host.dart';
 import '../../../support/memory_settings_store.dart';
 
 class _FakeRepo extends Fake implements CloudAccountRepository {
-  _FakeRepo(this.onAdd);
+  _FakeRepo(this.onAdd, {this.onUndo});
   final Future<AddFolderResult> Function(String uid, String key) onAdd;
+  final Future<bool> Function(String uid, FolderReceipt receipt)? onUndo;
 
   @override
   Future<AddFolderResult> addLibraryFolder(String uid, String key) =>
       onAdd(uid, key);
+
+  @override
+  Future<bool> undoAdd(String uid, FolderReceipt receipt) =>
+      onUndo?.call(uid, receipt) ?? Future.value(true);
 }
 
 class _Server extends Fixture {
@@ -554,4 +559,60 @@ void main() {
     expect(find.byType(CloudFolderPickerPage), findsNothing);
     expect(find.textContaining('Đã thêm “Music” vào Thư viện'), findsOneWidget);
   });
+
+  testWidgets(
+    'undo after adding folder calls undoAdd and reports stale receipt',
+    (t) async {
+      FolderReceipt? undone;
+      const receipt = (
+        folderId: 7,
+        updatedAt: 99,
+        absorbedChildKeys: ['abc/child'],
+        revivedTombstone: false,
+      );
+      final repo = _FakeRepo(
+        (_, _) async => const FolderAdded(receipt),
+        onUndo: (_, r) async {
+          undone = r;
+          return false;
+        },
+      );
+      await start(
+        t,
+        {},
+        extraOverrides: [
+          cloudAccountRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const Scaffold(body: CloudFolderPickerPage(uid: 'uid')),
+                ),
+              ),
+              child: const Text('open-picker'),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open-picker'));
+      await t.pumpAndSettle();
+      expect(find.text('Huỷ'), findsOneWidget);
+
+      await t.tap(find.text('Dùng thư mục này'));
+      await t.pumpAndSettle();
+      expect(find.byType(CloudFolderPickerPage), findsNothing);
+      expect(find.text('Hoàn tác'), findsOneWidget);
+
+      await t.tap(find.text('Hoàn tác'));
+      await t.pumpAndSettle();
+      expect(undone, receipt);
+      expect(
+        find.text('Không thể hoàn tác vì danh sách thư mục đã thay đổi'),
+        findsOneWidget,
+      );
+    },
+  );
 }

@@ -16,6 +16,7 @@ import 'account_form_states.dart';
 import 'account_list_page.dart';
 import 'account_status_band.dart';
 import 'delete_account_dialog.dart';
+import 'library_section.dart';
 import 'rescan_actions.dart';
 
 final _log = Logger('cloud.account_form');
@@ -101,6 +102,8 @@ class _FormState extends ConsumerState<_AccountForm> {
   AccountPrefill? different;
   bool get busy => checking != null;
   bool get dav => widget.kind == CloudKind.webdav;
+  bool get hasLibraryFolders =>
+      widget.kind.primaryBrowseView == CloudBrowseView.folder;
   bool get editing => widget.account != null;
   bool _originChanged(SourceAddress? url) {
     final root = widget.account?.root;
@@ -521,7 +524,15 @@ class _FormState extends ConsumerState<_AccountForm> {
         else
           button,
         if (a != null) ...[
-          if (dav) ...[
+          if (hasLibraryFolders) ...[
+            const KGap(KSpace.x5),
+            CloudLibrarySection(
+              account: a,
+              kind: widget.kind,
+              status: status,
+              busy: busy,
+              setupPath: widget.setupPath,
+            ),
             const KGap(KSpace.x5),
             RescanActions(account: a, status: status, busy: busy),
           ],

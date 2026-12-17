@@ -1,0 +1,198 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../cloud_folder_picker_page.dart';
+import '../cloud_kinds.dart';
+import '../folder/folder_remove_dialog.dart';
+import 'account_row.dart';
+
+final _log = Logger('cloud.library_section');
+
+/// Library folders scanned for a folder-based cloud account (WebDAV).
+///
+/// Mirrors the Settings › Music folders card: each added folder renders as a
+/// [SetupPathRow] with a remove cross (`×`), the root folder (`''`) renders as
+/// a single whole-account row, and [SetupAddRow] opens the shared folder
+/// picker.
+class CloudLibrarySection extends ConsumerStatefulWidget {
+  const CloudLibrarySection({
+    super.key,
+    required this.account,
+    required this.kind,
+    required this.status,
+    required this.busy,
+    this.setupPath,
+  });
+
+  final CloudAccountView account;
+  final CloudKind kind;
+  final CloudSyncStatus status;
+  final bool busy;
+  final String? setupPath;
+
+  @override
+  ConsumerState<CloudLibrarySection> createState() =>
+      _CloudLibrarySectionState();
+}
+
+class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
+  bool _removing = false;
+
+  void _add() {
+    if (widget.busy || _removing) return;
+    final welcome = widget.setupPath;
+    if (welcome != null) {
+      context.push(
+        welcome,
+        extra: CloudFolderPickerPage(uid: widget.account.uid),
+      );
+    } else {
+      context.push(
+        '${widget.kind.accountsPath}/${Uri.encodeComponent(widget.account.uid)}/folder',
+      );
+    }
+  }
+
+  Future<void> _remove(RemoteLibraryFolder folder, String label) async {
+    if (widget.busy || _removing) return;
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final repo = ref.read(cloudAccountRepositoryProvider);
+    setState(() => _removing = true);
+    try {
+      final confirmed = await confirmRemoveCloudFolder(
+        context,
+        folderName: label,
+        accountName: widget.account.name,
+      );
+      if (!confirmed) return;
+      await repo.removeLibraryFolder(widget.account.uid, folder.folderKey);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l.cloudFolderRemoved(label));
+      }
+    } on Object catch (e) {
+      _log.warning('cloud library folder remove failed: ${e.runtimeType}');
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l.libraryActionFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _removing = false);
+    }
+  }
+
+  String? _subtitle(
+    AppLocalizations l,
+    AsyncValue<List<RemoteLibraryFolder>> folders,
+    int? count,
+  ) {
+    final status = widget.status;
+    if (status.phase == SyncPhase.idle) {
+      final list = folders.value;
+      if (list != null && list.isEmpty) return l.cloudNoFolders;
+      if (list != null &&
+          list.isNotEmpty &&
+          (status.lastSyncAt ?? widget.account.lastScanAt) == null) {
+        return null;
+      }
+    }
+    final progressPhase =
+        status.phase == SyncPhase.enriching ||
+        status.phase == SyncPhase.enrichPaused;
+    return cloudStatusText(
+      l,
+      widget.account,
+      status,
+      count: progressPhase ? null : count,
+    );
+  }
+
+  SetupPathRow _row(AppLocalizations l, RemoteLibraryFolder folder) {
+    final whole = folder.folderKey.isEmpty;
+    final raw = folder.displayPath.isNotEmpty
+        ? folder.displayPath
+        : folder.folderKey;
+    final segments = raw.split('/').where((s) => s.isNotEmpty).toList();
+    final title = whole || segments.isEmpty
+        ? l.cloudWholeAccount
+        : segments.last;
+    final path = whole || segments.isEmpty
+        ? '${widget.account.name} › /'
+        : [widget.account.name, ...segments].join(' › ');
+    return SetupPathRow(
+      key: ValueKey(folder.folderKey),
+      icon: whole ? KIcons.cloud : KIcons.folders,
+      title: Text(title),
+      path: Text(path),
+      removeTooltip: l.cloudFolderRemoveTooltip(title),
+      onRemove: widget.busy || _removing ? null : () => _remove(folder, title),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = widget.account.uid;
+    final l = AppLocalizations.of(context);
+    ref.listen(cloudLibraryFoldersProvider(uid), (prev, next) {
+      if (next.hasError && prev?.hasError != true) {
+        _log.warning(
+          'cloud library folders failed to load: ${next.error.runtimeType}',
+        );
+      }
+    });
+    final folders = ref.watch(cloudLibraryFoldersProvider(uid));
+    final count = ref.watch(cloudSongCountProvider(uid)).value;
+    final subtitle = _subtitle(l, folders, count);
+    return SetupSection(
+      title: Text(l.navLibrary),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      children: [
+        ...folders.when(
+          loading: () => [
+            SetupNote(
+              child: Semantics(
+                label: l.cloudLoading,
+                child: const Center(
+                  child: SizedBox.square(
+                    dimension: KSpace.x6,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          error: (_, _) => [
+            SetupNote(
+              child: Row(
+                children: [
+                  Expanded(child: Text(l.scanSetupLoadFailed)),
+                  KErrorAction(
+                    label: l.scanSetupRetry,
+                    onPressed: () =>
+                        ref.invalidate(cloudLibraryFoldersProvider(uid)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          data: (list) => list.isEmpty
+              ? [
+                  SetupNote(
+                    child: Text(l.cloudLibraryEmpty(widget.kind.shortTitle)),
+                  ),
+                ]
+              : [for (final folder in list) _row(l, folder)],
+        ),
+        SetupAddRow(
+          icon: KIcons.folderAdd,
+          label: Text(l.scanSetupAddFolder),
+          onTap: widget.busy || _removing ? null : _add,
+        ),
+      ],
+    );
+  }
+}

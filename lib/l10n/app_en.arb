@@ -10084,5 +10084,22 @@
       }
     }
   },
-  "cloudFolderUndoStale": "Couldn’t undo because library folders changed"
+  "cloudFolderUndoStale": "Couldn’t undo because library folders changed",
+  "cloudWholeAccount": "Whole account",
+  "cloudLibraryEmpty": "No folders in the library yet. Add one here, or use ⋮ › Add to library on a folder on the {kind} page.",
+  "@cloudLibraryEmpty": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveTooltip": "Remove from library: {name}",
+  "@cloudFolderRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

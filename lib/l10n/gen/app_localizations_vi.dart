@@ -12362,4 +12362,17 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get cloudFolderUndoStale =>
       'Không thể hoàn tác vì danh sách thư mục đã thay đổi';
+
+  @override
+  String get cloudWholeAccount => 'Cả tài khoản';
+
+  @override
+  String cloudLibraryEmpty(String kind) {
+    return 'Chưa có thư mục nào trong Thư viện. Thêm ở đây, hoặc ⋮ › Thêm vào thư viện trên một thư mục ở trang $kind.';
+  }
+
+  @override
+  String cloudFolderRemoveTooltip(String name) {
+    return 'Bỏ khỏi Thư viện: $name';
+  }
 }

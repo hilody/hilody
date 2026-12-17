@@ -15,6 +15,7 @@ import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/state/source/cloud_kind_setting.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_page.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_states.dart';
+import 'package:hilody/src/online/ui/cloud/accounts/account_status_band.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -144,6 +145,9 @@ void main() {
           ),
         if (!realSongCount)
           cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(0)),
+        cloudLibraryFoldersProvider.overrideWith(
+          (ref, uid) => Stream.value(const []),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -190,10 +194,10 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, String label, {bool settle = true}) async {
-    final item = find.text(label).last;
+    final item = find.text(label, skipOffstage: false).last;
     await t.ensureVisible(item);
     await t.pump();
-    await t.tap(item);
+    await t.tap(find.text(label).last);
     if (settle) {
       await t.pumpAndSettle();
     } else {
@@ -688,7 +692,13 @@ void main() {
     testWidgets('WebDAV band ${phase.name}', (t) async {
       final uid = await f.add();
       await start(t, target: uid, kind: 'webdav', phase: phase);
-      expect(find.text(text), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AccountStatusBand),
+          matching: find.text(text),
+        ),
+        findsOneWidget,
+      );
       if (phase == SyncPhase.enriching) {
         expect(find.text('Dừng'), findsOneWidget);
       }
@@ -698,6 +708,8 @@ void main() {
       if (phase == SyncPhase.failed) {
         expect(find.text('Thử lại'), findsOneWidget);
       }
+      await t.ensureVisible(find.text('Quét lại toàn bộ', skipOffstage: false));
+      await t.pump();
       expect(find.text('Quét lại toàn bộ'), findsOneWidget);
     });
   }

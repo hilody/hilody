@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -5,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../database/remote_library_folders.dart'
-    show AlreadyCovered, FolderAdded;
+    show AlreadyCovered, FolderAdded, FolderReceipt;
+import '../../../library/data/cloud/cloud_account_repository.dart';
 import '../../../library/domain/cloud/library_folder_cover.dart';
 import '../../../library/state/cloud/cloud_account_states_impl.dart';
 import 'folder_cloud_picker_source.dart';
@@ -126,18 +129,24 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
                 final route = ModalRoute.of(context);
                 final nav = Navigator.of(context);
                 final messenger = ScaffoldMessenger.maybeOf(context);
+                final repo = ref.read(cloudAccountRepositoryProvider);
                 setState(() => _saving = true);
                 try {
-                  final result = await ref
-                      .read(cloudAccountRepositoryProvider)
-                      .addLibraryFolder(uid, level.id ?? '');
+                  final result = await repo.addLibraryFolder(
+                    uid,
+                    level.id ?? '',
+                  );
                   if (!mounted) return;
                   switch (result) {
-                    case FolderAdded():
+                    case FolderAdded(:final receipt):
                       if (messenger != null && messenger.mounted) {
                         showAppSnackBarOn(
                           messenger,
                           l.cloudFolderAdded(level.title),
+                          actionLabel: l.libraryMenuUndo,
+                          onAction: () => unawaited(
+                            _undoAdd(repo, messenger, l, uid, receipt),
+                          ),
                         );
                       }
                       if (nav.mounted && route?.isCurrent == true) {
@@ -176,5 +185,25 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
       );
     }
     return PopScope(canPop: !_saving, child: body);
+  }
+}
+
+Future<void> _undoAdd(
+  CloudAccountRepository repo,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  String accountUid,
+  FolderReceipt receipt,
+) async {
+  try {
+    final restored = await repo.undoAdd(accountUid, receipt);
+    if (!restored && messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.cloudFolderUndoStale);
+    }
+  } on Object catch (e) {
+    _log.warning('cloud folder undo failed: ${e.runtimeType}');
+    if (messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.libraryActionFailed);
+    }
   }
 }
