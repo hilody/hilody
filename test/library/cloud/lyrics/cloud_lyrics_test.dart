@@ -1058,5 +1058,147 @@ void main() {
       expect(emptyAfterNegotiation, isNull);
       expect(lyrics.missedCount, 1);
     });
+
+    test('cooldown expiry during a legacy Subsonic lookup does not cache a session miss', () async {
+      var allowProbe = false;
+      var advanceClockOnSong = false;
+      var clock = DateTime.utc(2026, 12, 17, 12, 0, 0);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((r) async {
+        Future<void> ok(Map<String, Object?> data) async {
+          r.response.headers.contentType = ContentType.json;
+          r.response.write(
+            jsonEncode({
+              'subsonic-response': {
+                'status': 'ok',
+                'version': '1.16.1',
+                ...data,
+              },
+            }),
+          );
+          await r.response.close();
+        }
+
+        if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+          if (!allowProbe) {
+            r.response.statusCode = 503;
+            await r.response.close();
+            return;
+          }
+          await ok({
+            'openSubsonicExtensions': [
+              {
+                'name': 'songLyrics',
+                'versions': [1],
+              },
+            ],
+          });
+          return;
+        }
+        if (r.uri.path.endsWith('getSong.view')) {
+          if (advanceClockOnSong) {
+            advanceClockOnSong = false;
+            clock = clock.add(const Duration(seconds: 2));
+          }
+          final id = r.uri.queryParameters['id'] ?? 's1';
+          await ok({
+            'song': {'id': id, 'artist': 'Artist', 'title': 'Track $id'},
+          });
+          return;
+        }
+        if (r.uri.path.endsWith('getLyrics.view')) {
+          await ok({'lyrics': const <String, Object?>{}});
+          return;
+        }
+        if (r.uri.path.endsWith('getLyricsBySongId.view')) {
+          final id = r.uri.queryParameters['id'];
+          if (id == 's1') {
+            await ok({
+              'lyricsList': {
+                'structuredLyrics': [
+                  {
+                    'kind': 'main',
+                    'synced': true,
+                    'line': [
+                      {'start': 1000, 'value': 'Structured line'},
+                    ],
+                  },
+                ],
+              },
+            });
+            return;
+          }
+          await ok({'lyricsList': const <String, Object?>{}});
+          return;
+        }
+        r.response.statusCode = 404;
+        await r.response.close();
+      });
+
+      final http = SourceHttpClient();
+      addTearDown(http.close);
+      final address = (SourceAddress.parse(
+        'http://127.0.0.1:${server.port}/music',
+      ) as Ok<SourceAddress, Object>).value;
+      final client = SubsonicClient.restore(
+        http,
+        address,
+        'u',
+        {
+          'auth': {
+            'mode': 'token',
+            's': '0123456789abcdef0123456789abcdef',
+            't': 'abcdef0123456789abcdef0123456789',
+          },
+        },
+        probeRetryCooldown: const Duration(minutes: 1),
+        now: () => clock,
+      );
+      final provider = SubsonicProvider(client);
+      final lyrics = CloudLyricsImpl(
+        providerFor: (_) => provider,
+        kindOf: (_) => SourceKind.subsonic,
+        reportAuthFailed: (_) {},
+      );
+      addTearDown(lyrics.dispose);
+
+      // Establish a 1-minute cooldown after a transient probe failure.
+      expect(
+        await lyrics.fetch('src:sub1', 's0', cancel: CancelToken()),
+        isNull,
+      );
+      expect(client.extensionsPending, isTrue);
+      expect(lyrics.missedCount, 0);
+
+      // Start lookup for s1 at second 59 (still in cooldown so structured
+      // lyrics are skipped), then cross the 60 s cooldown boundary while
+      // answering getSong so getLyrics negotiates songLyrics before returning
+      // empty.
+      allowProbe = true;
+      advanceClockOnSong = true;
+      clock = clock.add(const Duration(seconds: 59));
+      final atBoundary = await lyrics.fetch(
+        'src:sub1',
+        's1',
+        cancel: CancelToken(),
+      );
+      expect(atBoundary, isNull);
+      expect(client.songLyrics, isTrue);
+      expect(client.extensionsPending, isFalse);
+      expect(lyrics.missedCount, 0);
+
+      // Next lookup uses the negotiated structured endpoint and finds text.
+      final next = await lyrics.fetch('src:sub1', 's1', cancel: CancelToken());
+      expect(next?.text, '[00:01.000]Structured line');
+      expect(next?.fromSidecar, isFalse);
+
+      // A subsequent empty track started after negotiation is cached as a miss.
+      expect(
+        await lyrics.fetch('src:sub1', 's2', cancel: CancelToken()),
+        isNull,
+      );
+      expect(lyrics.missedCount, 1);
+    });
   });
 }

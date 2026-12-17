@@ -348,22 +348,13 @@ final class SubsonicClient {
         }
       }
     }
-    final reqCancel = CancelToken();
-    final unlink = cancel.listen(reqCancel.cancel);
-    var timedOut = false;
-    Timer? timer;
-    if (remaining != null) {
-      timer = _timer(remaining, () {
-        timedOut = true;
-        reqCancel.cancel();
-      });
-    }
     try {
       final r = _unwrap(
         await _http.send(
           _request(endpoint, args, priority),
-          cancel: reqCancel,
+          cancel: cancel,
           deadline: remaining,
+          deadlineIncludesQueue: remaining != null,
         ),
       );
       if (r.status != 200) {
@@ -377,16 +368,8 @@ final class SubsonicClient {
       }
       return decodeResponse(r.body);
     } on SourceError catch (e) {
-      final err =
-          timedOut && !cancel.isCancelled && e.kind == SourceErrorKind.cancelled
-          ? const SourceError(SourceErrorKind.timeout)
-          : e;
-      _log.fine('$endpoint ${err.kind.name} ${err.statusCode ?? 0}');
-      if (identical(err, e)) rethrow;
-      throw err;
-    } finally {
-      timer?.cancel();
-      unlink();
+      _log.fine('$endpoint ${e.kind.name} ${e.statusCode ?? 0}');
+      rethrow;
     }
   }
 }

@@ -45,6 +45,7 @@ class _Offline extends SourceHttpClient {
     CancelToken? cancel,
     Duration? deadline,
     int? maxBytes,
+    bool deadlineIncludesQueue = false,
   }) async {
     sent = request;
     timeout = deadline;

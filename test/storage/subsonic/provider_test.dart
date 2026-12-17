@@ -55,6 +55,7 @@ class _StubSendClient extends Fake implements SourceHttpClient {
     SourceRequest request,
     CancelToken? cancel,
     Duration? deadline,
+    bool deadlineIncludesQueue,
   )
   _onSend;
 
@@ -64,7 +65,8 @@ class _StubSendClient extends Fake implements SourceHttpClient {
     CancelToken? cancel,
     Duration? deadline,
     int? maxBytes,
-  }) => _onSend(request, cancel, deadline);
+    bool deadlineIncludesQueue = false,
+  }) => _onSend(request, cancel, deadline, deadlineIncludesQueue);
 }
 
 class _RangeClient extends Fake implements SourceHttpClient {
@@ -1107,7 +1109,13 @@ void main() {
     var clock = DateTime.utc(2026, 12, 17, 12, 0, 0);
     final timers = <_ManualTimer>[];
     Duration? songDeadline;
-    final stubHttp = _StubSendClient((request, reqCancel, deadline) async {
+    bool? songDeadlineIncludesQueue;
+    final stubHttp = _StubSendClient((
+      request,
+      reqCancel,
+      deadline,
+      deadlineIncludesQueue,
+    ) async {
       if (request.url.path.endsWith('getOpenSubsonicExtensions.view')) {
         // Probe consumes 80% (400 ms) of the caller's 500 ms deadline.
         clock = clock.add(const Duration(milliseconds: 400));
@@ -1125,15 +1133,8 @@ void main() {
         return Ok(SourceResponse(status: 200, headers: const {}, body: bytes));
       }
       songDeadline = deadline;
-      final done = Completer<Result<SourceResponse, SourceNetError>>();
-      reqCancel?.listen(() {
-        if (!done.isCompleted) {
-          done.complete(
-            const Err(SourceNetError(SourceNetErrorKind.cancelled)),
-          );
-        }
-      });
-      return done.future;
+      songDeadlineIncludesQueue = deadlineIncludesQueue;
+      return const Err(SourceNetError(SourceNetErrorKind.timeout));
     });
     final address = (SourceAddress.parse(
       'http://127.0.0.1:4533/music',
@@ -1157,22 +1158,12 @@ void main() {
       },
     );
 
-    final pending = restored.getSong(
-      's-1',
-      cancel,
-      deadline: const Duration(milliseconds: 500),
-    );
-    await pumpEventQueue();
-
-    // Only the remaining 100 ms (20%) may be passed to the API request & timer.
-    expect(songDeadline, const Duration(milliseconds: 100));
-    final activeTimers = timers.where((t) => t.isActive).toList();
-    expect(activeTimers, hasLength(1));
-    expect(activeTimers.single.delay, const Duration(milliseconds: 100));
-
-    activeTimers.single.fire();
     await expectLater(
-      pending,
+      restored.getSong(
+        's-1',
+        cancel,
+        deadline: const Duration(milliseconds: 500),
+      ),
       throwsA(
         isA<SourceError>().having(
           (e) => e.kind,
@@ -1181,6 +1172,103 @@ void main() {
         ),
       ),
     );
+
+    // Only the remaining 100 ms (20%) is passed to SourceHttpClient with queue
+    // wait included, and no duplicate client timer is left running.
+    expect(songDeadline, const Duration(milliseconds: 100));
+    expect(songDeadlineIncludesQueue, isTrue);
+    expect(timers.where((t) => t.isActive), isEmpty);
+  });
+
+  test('three sent Subsonic timeouts trigger host backoff for the fourth call', () async {
+    final held = <Completer<void>>[];
+    var songCalls = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() async {
+      for (final gate in held) {
+        if (!gate.isCompleted) gate.complete();
+      }
+      await server.close(force: true);
+    });
+    server.listen((r) async {
+      if (r.uri.path.endsWith('getSong.view')) {
+        songCalls++;
+        if (songCalls <= 3) {
+          final gate = Completer<void>();
+          held.add(gate);
+          await gate.future;
+          await r.response.close();
+          return;
+        }
+        respond(
+          r,
+          data: {
+            'song': {'id': r.uri.queryParameters['id'] ?? 's-4', 'title': 'Ok'},
+          },
+        );
+        await r.response.close();
+        return;
+      }
+      r.response.statusCode = 404;
+      await r.response.close();
+    });
+
+    final limiter = HostLimiter();
+    addTearDown(limiter.dispose);
+    final http = SourceHttpClient(
+      limiter: limiter,
+      defaultDeadline: const Duration(seconds: 30),
+    );
+    addTearDown(http.close);
+    final address = (SourceAddress.parse(
+      'http://127.0.0.1:${server.port}/music',
+    ) as Ok<SourceAddress, Object>).value;
+    final client = SubsonicClient.restore(http, address, 'u', {
+      'auth': {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+      'open_subsonic': false,
+      'form_post': false,
+      'song_lyrics': false,
+    });
+
+    for (var i = 1; i <= 3; i++) {
+      await expectLater(
+        client.getSong(
+          's-$i',
+          cancel,
+          deadline: const Duration(milliseconds: 120),
+        ),
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.timeout,
+          ),
+        ),
+      );
+    }
+    expect(songCalls, 3);
+
+    // The fourth call must be held by HostLimiter backoff (2 s > 150 ms) and
+    // never reach the server, even though the server would answer immediately.
+    await expectLater(
+      client.getSong(
+        's-4',
+        cancel,
+        deadline: const Duration(milliseconds: 150),
+      ),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.timeout,
+        ),
+      ),
+    );
+    expect(songCalls, 3);
   });
 
   test('shared probe runs at interactive priority with its own deadline regardless of first caller', () async {
@@ -1328,5 +1416,95 @@ void main() {
       if (!g.isCompleted) g.complete();
     }
     await Future.wait(scans);
+  });
+
+  test('probe deadline bounds lyrics wait when probe hangs and sets retry cooldown', () async {
+    final heldProbes = <Completer<void>>[];
+    var probeCalls = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() async {
+      for (final gate in heldProbes) {
+        if (!gate.isCompleted) gate.complete();
+      }
+      await server.close(force: true);
+    });
+    server.listen((r) async {
+      if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+        probeCalls++;
+        final gate = Completer<void>();
+        heldProbes.add(gate);
+        await gate.future;
+        await r.response.close();
+        return;
+      }
+      if (r.uri.path.endsWith('getSong.view')) {
+        respond(
+          r,
+          data: {
+            'song': {'id': 's-1', 'artist': 'Artist', 'title': 'Song 1'},
+          },
+        );
+        await r.response.close();
+        return;
+      }
+      if (r.uri.path.endsWith('getLyrics.view')) {
+        respond(
+          r,
+          data: {
+            'lyrics': {'value': 'Legacy line'},
+          },
+        );
+        await r.response.close();
+        return;
+      }
+      r.response.statusCode = 404;
+      await r.response.close();
+    });
+
+    final http = SourceHttpClient(defaultDeadline: const Duration(seconds: 30));
+    addTearDown(http.close);
+    final address = (SourceAddress.parse(
+      'http://127.0.0.1:${server.port}/music',
+    ) as Ok<SourceAddress, Object>).value;
+    final authConfig = {
+      'auth': {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+    };
+    expect(
+      SubsonicClient.restore(http, address, 'u', authConfig).probeDeadline,
+      const Duration(seconds: 10),
+    );
+
+    var clock = DateTime.utc(2026, 12, 18, 0, 0, 0);
+    final restored = SubsonicClient.restore(
+      http,
+      address,
+      'u',
+      authConfig,
+      probeDeadline: const Duration(milliseconds: 100),
+      probeRetryCooldown: const Duration(minutes: 1),
+      now: () => clock,
+    );
+    final provider = SubsonicProvider(restored);
+
+    // fetchLyrics passes no caller deadline; the probe's own deadline must
+    // bound the hang well below http.defaultDeadline (30 s), fall back to
+    // legacy lyrics, and start the retry cooldown.
+    final first = await provider
+        .fetchLyrics('s-1', cancel: cancel)
+        .timeout(const Duration(seconds: 2));
+    expect(value(first), 'Legacy line');
+    expect(probeCalls, 1);
+    expect(restored.extensionsPending, isTrue);
+
+    // Immediate next lyrics fetch skips the probe during cooldown.
+    final second = await provider
+        .fetchLyrics('s-1', cancel: cancel)
+        .timeout(const Duration(seconds: 2));
+    expect(value(second), 'Legacy line');
+    expect(probeCalls, 1);
   });
 }

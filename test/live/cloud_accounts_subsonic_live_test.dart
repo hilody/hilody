@@ -38,6 +38,7 @@ class _Http extends SourceHttpClient {
     CancelToken? cancel,
     Duration? deadline,
     int? maxBytes,
+    bool deadlineIncludesQueue = false,
   }) async {
     paths.add(request.url.path);
     final result = await super.send(
@@ -45,6 +46,7 @@ class _Http extends SourceHttpClient {
       cancel: cancel,
       deadline: deadline,
       maxBytes: maxBytes,
+      deadlineIncludesQueue: deadlineIncludesQueue,
     );
     if (request.url.path.endsWith('/ping.view') && result.isOk) {
       await afterPing?.call();

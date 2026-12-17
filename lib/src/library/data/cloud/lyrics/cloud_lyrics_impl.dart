@@ -103,6 +103,11 @@ class CloudLyricsImpl implements CloudLyrics {
     if (_isMissed(key)) return null;
     final provider = providerFor(sourceUid);
     if (provider == null) return null;
+    // Capture negotiation state at lookup entry: if cooldown expires during a
+    // legacy fallback, this lookup still skipped structured lyrics and must
+    // not cache an empty answer for the session.
+    final canRememberMiss =
+        provider is! SubsonicProvider || !provider.client.extensionsPending;
     final kind = kindOf(sourceUid);
     final reqCancel = CancelToken();
     final unlink = cancel.listen(reqCancel.cancel);
@@ -121,8 +126,6 @@ class CloudLyricsImpl implements CloudLyrics {
     }
     final stale = _disposed || cancel.isCancelled || reqCancel.isCancelled;
     if (stale) return null;
-    final canRememberMiss =
-        provider is! SubsonicProvider || !provider.client.extensionsPending;
     switch (result) {
       case Ok(:final value):
         if (value == null || value.trim().isEmpty) {

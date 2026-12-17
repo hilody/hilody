@@ -46,6 +46,7 @@ final class _RecordingHttp extends Fake implements SourceHttpClient {
     CancelToken? cancel,
     Duration? deadline,
     int? maxBytes,
+    bool deadlineIncludesQueue = false,
   }) async {
     requests.add(request);
     return Ok(handler(request));
