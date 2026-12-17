@@ -741,6 +741,7 @@ const _deskSize = Size(1300, 800);
 Widget _action({
   VoidCallback? onTap,
   String? reason,
+  bool dense = false,
   bool opensMore = false,
   bool running = false,
   bool autofocus = false,
@@ -748,6 +749,7 @@ Widget _action({
   leading: const Icon(KIcons.sleepTimer),
   title: const Text('Hết bài này'),
   subtitle: const Text('còn 2:48'),
+  dense: dense,
   disabledReason: reason,
   opensMore: opensMore,
   running: running,
@@ -898,6 +900,41 @@ void actionRowTests() {
     expect(d.dy, greaterThan(t.dy));
     expect(tester.getSize(find.byType(SelectionRow)).height, 56);
   });
+
+  testWidgets(
+    'touch dense: 40 row, subtitle right of title on same line, button semantics',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      useWindow(tester, _touchSize);
+      var taps = 0;
+      await tester.pumpWidget(host(_action(dense: true, onTap: () => taps++)));
+      final t = tester.getCenter(find.text('Hết bài này'));
+      final d = tester.getCenter(find.text('còn 2:48'));
+      expect((d.dy - t.dy).abs(), lessThan(4));
+      expect(d.dx, greaterThan(t.dx));
+      expect(tester.getSize(find.byType(SelectionRow)).height, 40);
+      expect(find.byType(KCheckMark), findsNothing);
+      final node = tester.getSemantics(find.byType(SelectionRow));
+      expect(
+        node,
+        matchesSemantics(
+          label: 'Hết bài này\ncòn 2:48',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(node.flagsCollection.isSelected, Tristate.none);
+      expect(node.flagsCollection.isChecked, CheckedState.none);
+      expect(node.flagsCollection.isInMutuallyExclusiveGroup, isFalse);
+      await tester.tap(find.byType(SelectionRow));
+      expect(taps, 1);
+      semantics.dispose();
+    },
+  );
 
   testWidgets('desktop: dense 40 row, detail on the title line, right', (
     tester,

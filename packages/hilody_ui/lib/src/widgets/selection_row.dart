@@ -116,15 +116,19 @@ class SelectionRow extends StatelessWidget {
   /// `partial`, `plainMark` or `alikeOptions`). [subtitle] is its detail
   /// ("còn 2:48"): under the title on touch shells, on the same line to the
   /// right on desktop (the dense 40 / 36 geometry, chosen here from the
-  /// shell). [disabledReason] and [opensMore] are described on their fields;
-  /// [running] makes it the card that leads back to what is already running.
-  /// Keyboard focus draws the 2 dp `primary` ring around the visible shape.
+  /// shell). With [dense] true, the 40 / 36 dropdown geometry (detail on the
+  /// same line to the right, `bodyMedium`, `onSurfaceVariant` icon, no outer
+  /// gutter) is used on every form factor. [disabledReason] and [opensMore]
+  /// are described on their fields; [running] makes it the card that leads
+  /// back to what is already running. Keyboard focus draws the 2 dp `primary`
+  /// ring around the visible shape.
   const SelectionRow.action({
     super.key,
     required this.title,
     this.subtitle,
     this.leading,
     this.enabled = true,
+    this.dense = false,
     this.autofocus = false,
     this.hint,
     this.onTap,
@@ -137,7 +141,6 @@ class SelectionRow extends StatelessWidget {
        partial = false,
        plainMark = false,
        alikeOptions = false,
-       dense = false,
        mediaTitle = null,
        mediaLine2 = null,
        mediaTag = null,
@@ -249,8 +252,8 @@ class SelectionRow extends StatelessWidget {
   /// A start button, not a choice: it does its thing when tapped. No check
   /// mark, no selected / checked semantics (pass `selected: false`), the
   /// [subtitle] is its detail ("còn 2:48"): under the title on touch shells,
-  /// on the same line to the right on desktop (the dense 40 / 36 geometry,
-  /// chosen here from the shell).
+  /// on the same line to the right on desktop or when [dense] is true (the
+  /// dense 40 / 36 geometry).
   final bool action;
 
   /// Why an action row cannot be used: the row is dimmed, skipped by arrow
@@ -339,6 +342,7 @@ class SelectionRow extends StatelessWidget {
         leading: leading,
         disabledReason: disabledReason,
         enabled: enabled,
+        dense: dense,
         opensMore: opensMore,
         running: running,
         autofocus: autofocus,
