@@ -425,10 +425,12 @@ void main() {
       }
     }
 
-    /// Raw RGBA pixels of a logical [rect] of the window.
-    Future<Uint8List> pixelsOf(Rect rect) async {
+    /// Raw RGBA pixels and exact pixel dimensions of a logical [rect].
+    Future<({Uint8List bytes, int width, int height})> captureRect(
+      Rect rect,
+    ) async {
       final dpr = tester.view.devicePixelRatio;
-      final data = await tester.runAsync(() async {
+      final out = await tester.runAsync(() async {
         final image = await layer().toImage(
           Rect.fromLTRB(
             rect.left * dpr,
@@ -437,10 +439,25 @@ void main() {
             rect.bottom * dpr,
           ),
         );
-        return image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        try {
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          return (
+            bytes: data!.buffer.asUint8List(),
+            width: image.width,
+            height: image.height,
+          );
+        } finally {
+          image.dispose();
+        }
       });
-      return data!.buffer.asUint8List();
+      return out!;
     }
+
+    /// Raw RGBA pixels of a logical [rect] of the window.
+    Future<Uint8List> pixelsOf(Rect rect) async =>
+        (await captureRect(rect)).bytes;
 
     int differing(List<int> a, List<int> b) {
       if (a.length != b.length) return -1;
@@ -449,6 +466,96 @@ void main() {
         if (a[i] != b[i]) n++;
       }
       return n;
+    }
+
+    ({
+      int bytes,
+      int pixels,
+      int firstX,
+      int firstY,
+      int lastX,
+      int lastY,
+      int width,
+      int height,
+    })
+    stripDiff(
+      ({Uint8List bytes, int width, int height}) a,
+      ({Uint8List bytes, int width, int height}) b,
+    ) {
+      if (a.bytes.length != b.bytes.length ||
+          a.width != b.width ||
+          a.height != b.height) {
+        return (
+          bytes: -1,
+          pixels: -1,
+          firstX: -1,
+          firstY: -1,
+          lastX: -1,
+          lastY: -1,
+          width: b.width,
+          height: b.height,
+        );
+      }
+      var diffBytes = 0;
+      var diffPixels = 0;
+      var firstX = -1;
+      var firstY = -1;
+      var lastX = -1;
+      var lastY = -1;
+      final w = a.width;
+      final totalPixels = a.bytes.length ~/ 4;
+      for (var p = 0; p < totalPixels; p++) {
+        final i = p * 4;
+        var pxDiff = false;
+        for (var c = 0; c < 4; c++) {
+          if (a.bytes[i + c] != b.bytes[i + c]) {
+            diffBytes++;
+            pxDiff = true;
+          }
+        }
+        if (pxDiff) {
+          diffPixels++;
+          final x = p % w;
+          final y = p ~/ w;
+          if (firstX == -1) {
+            firstX = x;
+            firstY = y;
+          }
+          lastX = x;
+          lastY = y;
+        }
+      }
+      return (
+        bytes: diffBytes,
+        pixels: diffPixels,
+        firstX: firstX,
+        firstY: firstY,
+        lastX: lastX,
+        lastY: lastY,
+        width: a.width,
+        height: a.height,
+      );
+    }
+
+    String describeLeak(
+      String side,
+      ({
+        int bytes,
+        int pixels,
+        int firstX,
+        int firstY,
+        int lastX,
+        int lastY,
+        int width,
+        int height,
+      })
+      d,
+    ) {
+      if (d.bytes == 0) return '$side=0';
+      if (d.bytes < 0) return '$side=size-mismatch(${d.width}x${d.height})';
+      return '$side=${d.bytes}B/${d.pixels}px'
+          '@(${d.firstX},${d.firstY})..(${d.lastX},${d.lastY})'
+          '/${d.width}x${d.height}';
     }
 
     String f1(double v) => v.toStringAsFixed(1);
@@ -545,11 +652,24 @@ void main() {
         }
       }
 
+      final missingZips = [
+        for (final slug in _slugs)
+          if (!File('$zipDir/$slug.zip').existsSync()) slug,
+      ];
+      if (missingZips.isNotEmpty) {
+        final where = zipDir.isEmpty ? '<SEEKPLUG_ZIPS unset>' : zipDir;
+        final hint = Platform.isAndroid
+            ? 'push sample zips to $where (seekzips/<slug>.zip)'
+            : 'set SEEKPLUG_ZIPS to a directory containing <slug>.zip '
+                  '(Android: external files dir seekzips/<slug>.zip)';
+        final msg =
+            'missing ${missingZips.length} of ${_slugs.length} sample zips '
+            'in $where ($hint): $missingZips';
+        check(false, msg);
+        fail(msg);
+      }
+
       for (final slug in _slugs) {
-        if (!File('$zipDir/$slug.zip').existsSync()) {
-          check(false, 'install $slug: no zip in $zipDir');
-          continue;
-        }
         final id = await install(slug);
         if (id != null) installIds[slug] = id;
       }
@@ -595,9 +715,12 @@ void main() {
       );
       check(
         missing.isEmpty && installIds.length == _slugs.length,
-        'install: expected all ${_slugs.length} samples installed, missing '
-        '$missing (installed ${installIds.length})',
+        'install: expected all ${_slugs.length} samples installed from $zipDir '
+        '(seekzips/<slug>.zip), missing $missing (installed ${installIds.length})',
       );
+      if (missing.isNotEmpty) {
+        fail(problems.join('\n'));
+      }
 
       InstalledSeekStyle? installed(String slug) {
         final id = installIds[slug];
@@ -719,11 +842,14 @@ void main() {
       }
 
       /// Strips of [pad] dp above and below the band.
-      Future<List<Uint8List>> strips(Rect band, {double pad = 6}) async => [
-        await pixelsOf(
+      Future<List<({Uint8List bytes, int width, int height})>> strips(
+        Rect band, {
+        double pad = 6,
+      }) async => [
+        await captureRect(
           Rect.fromLTRB(band.left, band.top - pad, band.right, band.top),
         ),
-        await pixelsOf(
+        await captureRect(
           Rect.fromLTRB(band.left, band.bottom, band.right, band.bottom + pad),
         ),
       ];
@@ -821,64 +947,97 @@ void main() {
         bool particles = false,
         bool measure = true,
       }) async {
-        await useMain(null);
-        final band0 = slotRect(scope);
-        final plainBand = await pixelsOf(band0);
-        final plainStrips = await strips(band0);
-        geo('$prefix-vach', scope);
-        await shot('$prefix-vach');
-        drainErrors('$prefix vach');
-        for (final slug in only ?? installIds.keys.toList()) {
-          await useMain(slug);
-          final band = slotRect(scope);
-          geo('$prefix-$slug', scope);
-          final now = await pixelsOf(band);
-          final around = await strips(band);
-          final leakAbove = differing(plainStrips[0], around[0]);
-          final leakBelow = differing(plainStrips[1], around[1]);
-          final onBand = differing(plainBand, now);
-          debugPrint(
-            '$_p draw $prefix-$slug: band bytes differing from Vạch=$onBand '
-            'leak above=$leakAbove below=$leakBelow',
-          );
-          check(onBand != 0, '$prefix-$slug: band identical to Vạch');
-          check(
-            leakAbove == 0 && leakBelow == 0,
-            '$prefix-$slug: skin draws outside the band '
-            '(above=$leakAbove below=$leakBelow bytes)',
-          );
-          await shot('$prefix-$slug');
-          if (_baseline9.contains(slug) || _glowFlat.contains(slug)) {
-            await cropShot('$prefix-$slug-band', band, zoom: 3);
-          }
-          if (measure && _baseline9.contains(slug)) {
-            final c = core(await rowProfile(band));
-            final want = (_baselineOf[slug]! - 0.5) * band.height;
-            if (c == null) {
-              check(false, '$prefix-$slug: no track found in the band');
-            } else {
-              final centre = c.$1 - band.height / 2;
-              debugPrint(
-                '$_p baseline $prefix-$slug: track centre ${f1(centre)} dp '
-                'from the band middle, expected ${f1(want)} '
-                '(baseline ${_baselineOf[slug]}, band ${f1(band.height)}), '
-                'core ${c.$2} rows, peak ${f1(c.$3)}',
-              );
-              check(
-                (centre - want).abs() <= 3,
-                '$prefix-$slug: track ${f1(centre)} dp off the middle, '
-                'expected ${f1(want)}',
-              );
+        if (particles) {
+          await player.setRepeat(RepeatMode.one);
+        }
+        try {
+          await useMain(null);
+          final pos0 = container.read(playbackPositionProvider).value?.position;
+          final band0 = slotRect(scope);
+          final plainBand = await pixelsOf(band0);
+          final plainStrips = await strips(band0);
+          geo('$prefix-vach', scope);
+          await shot('$prefix-vach');
+          drainErrors('$prefix vach');
+          for (final slug in only ?? installIds.keys.toList()) {
+            await useMain(slug);
+            final band = slotRect(scope);
+            geo('$prefix-$slug', scope);
+            final now = await pixelsOf(band);
+            final around = await strips(band);
+            final leakAbove = stripDiff(plainStrips[0], around[0]);
+            final leakBelow = stripDiff(plainStrips[1], around[1]);
+            final onBand = differing(plainBand, now);
+            final leakSummary =
+                '${describeLeak('above', leakAbove)} '
+                '${describeLeak('below', leakBelow)}';
+            debugPrint(
+              '$_p draw $prefix-$slug: band bytes differing from Vạch=$onBand '
+              'leak $leakSummary',
+            );
+            check(onBand != 0, '$prefix-$slug: band identical to Vạch');
+            check(
+              leakAbove.bytes == 0 && leakBelow.bytes == 0,
+              '$prefix-$slug: skin draws outside the band ($leakSummary)',
+            );
+            await shot('$prefix-$slug');
+            if (_baseline9.contains(slug) || _glowFlat.contains(slug)) {
+              await cropShot('$prefix-$slug-band', band, zoom: 3);
             }
+            if (measure && _baseline9.contains(slug)) {
+              final c = core(await rowProfile(band));
+              final want = (_baselineOf[slug]! - 0.5) * band.height;
+              if (c == null) {
+                check(false, '$prefix-$slug: no track found in the band');
+              } else {
+                final centre = c.$1 - band.height / 2;
+                debugPrint(
+                  '$_p baseline $prefix-$slug: track centre ${f1(centre)} dp '
+                  'from the band middle, expected ${f1(want)} '
+                  '(baseline ${_baselineOf[slug]}, band ${f1(band.height)}), '
+                  'core ${c.$2} rows, peak ${f1(c.$3)}',
+                );
+                check(
+                  (centre - want).abs() <= 3,
+                  '$prefix-$slug: track ${f1(centre)} dp off the middle, '
+                  'expected ${f1(want)}',
+                );
+              }
+            }
+            if (particles && _emitters.contains(slug)) {
+              await player.play();
+              await live(1400);
+              await shot('$prefix-$slug-playing');
+              await player.pause();
+              // Playback advances the elapsed time label directly under the
+              // band (KTimeRow sits at band.bottom with zero gap), which sits
+              // inside the 6 dp below-band leak strip. Return to pos0 so every
+              // subsequent skin is compared against plainStrips at the same
+              // displayed second.
+              if (pos0 != null) {
+                await player.seek(pos0);
+                await app.pumpUntil(
+                  () =>
+                      !container.read(isPlayingProvider) &&
+                      (container
+                                  .read(playbackPositionProvider)
+                                  .value
+                                  ?.position
+                                  .inSeconds ??
+                              -1) ==
+                          pos0.inSeconds,
+                  what: 'position to return to ${pos0.inSeconds}s after $slug',
+                  timeout: const Duration(seconds: 10),
+                );
+              }
+              await settle();
+            }
+            drainErrors('$prefix $slug');
           }
-          if (particles && _emitters.contains(slug)) {
-            await player.play();
-            await live(1400);
-            await shot('$prefix-$slug-playing');
-            await player.pause();
-            await settle();
+        } finally {
+          if (particles) {
+            await player.setRepeat(repeat0 ?? RepeatMode.off);
           }
-          drainErrors('$prefix $slug');
         }
         await useMain(null);
       }
@@ -1151,8 +1310,23 @@ void main() {
         await useMain(null);
       }
 
-      /// Opens the mobile page, runs the per-page states.
-      Future<void> mobilePhase(String prefix) async {
+      Future<void> closeMobileNowPlaying() async {
+        final page = find.byType(MobileNowPlaying);
+        if (page.evaluate().isEmpty &&
+            !container.read(nowPlayingPanelProvider).open) {
+          return;
+        }
+        container.read(nowPlayingPanelProvider.notifier).close();
+        await app.pumpUntil(
+          () => page.evaluate().isEmpty,
+          what: 'the mobile Now Playing page to close',
+          timeout: const Duration(seconds: 20),
+        );
+        await settle();
+      }
+
+      Future<Finder> openMobileNowPlaying() async {
+        await closeMobileNowPlaying();
         container.read(routerProvider).go('/library/songs');
         await settle();
         final mini = find.byType(MiniPlayer).hitTestable();
@@ -1167,6 +1341,12 @@ void main() {
           what: 'the mobile Now Playing page',
         );
         await settle();
+        return page;
+      }
+
+      /// Opens the mobile page, runs the per-page states.
+      Future<void> mobilePhase(String prefix) async {
+        final page = await openMobileNowPlaying();
         await playTrack(trackA);
         await sweep(prefix, page, particles: Platform.isAndroid);
         await glowEdge(prefix, page);
@@ -1220,6 +1400,7 @@ void main() {
         }
         await useMain(null);
         await setView(null, 1);
+        await closeMobileNowPlaying();
       }
 
       try {
@@ -1251,11 +1432,9 @@ void main() {
           await mobilePhase('mobile412');
         } else {
           await mobilePhase('android');
-          container.read(routerProvider).go('/library/songs');
-          await settle();
-          await tester.tap(find.byType(MiniPlayer).hitTestable().first);
-          await settle();
+          await openMobileNowPlaying();
           await perf('android');
+          await closeMobileNowPlaying();
         }
       } finally {
         // Put every changed setting back, also when an assertion failed.
@@ -1264,6 +1443,7 @@ void main() {
         stopTimings();
         binding.framePolicy =
             LiveTestWidgetsFlutterBindingFramePolicy.fadePointers;
+        container.read(nowPlayingPanelProvider.notifier).close();
         await container.read(appTextScaleProvider.notifier).set(textScale0);
         await container.read(themeChoiceProvider.notifier).set(theme0);
         await container.read(seekStyleTuningProvider.notifier).set(tuning0);
@@ -1396,9 +1576,9 @@ void main() {
         await useMain(null);
       }
 
-      container.read(routerProvider).go('/library/songs');
-      await settle();
       if (!Platform.isAndroid) {
+        container.read(routerProvider).go('/library/songs');
+        await settle();
         await setView(const Size(1400, 900), 1);
         container.read(nowPlayingPanelProvider.notifier).open();
         final panel = find.byType(DesktopNowPlaying);
@@ -1412,16 +1592,11 @@ void main() {
         await removedState('desktop', panel);
         container.read(nowPlayingPanelProvider.notifier).close();
       } else {
-        await tester.tap(find.byType(MiniPlayer).hitTestable().first);
-        final page = find.byType(MobileNowPlaying);
-        await app.pumpUntil(
-          () => page.evaluate().isNotEmpty,
-          what: 'the mobile Now Playing page',
-        );
-        await settle();
         await playTrack(trackA);
+        final page = await openMobileNowPlaying();
         await brokenState('android', page);
         await removedState('android', page);
+        await closeMobileNowPlaying();
       }
     } finally {
       if (Platform.isAndroid) {

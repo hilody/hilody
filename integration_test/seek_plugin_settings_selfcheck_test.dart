@@ -390,8 +390,10 @@ void main() {
     Future<void> installSlug(String slug) async {
       final path = '$zipDir/$slug.zip';
       if (!File(path).existsSync()) {
-        check(false, 'no zip for $slug in $zipDir');
-        return;
+        final msg =
+            'missing zip $slug in $zipDir (expected seekzips/<slug>.zip)';
+        check(false, msg);
+        fail(msg);
       }
       final heldService = container.read(pluginServicesProvider).held;
       final prepared = await heldService
@@ -405,7 +407,7 @@ void main() {
           held = value;
         case Err(:final error):
           check(false, 'install $slug: not prepared: $error');
-          return;
+          fail(problems.join('\n'));
       }
       if (existing.contains(held.installId)) {
         heldService.discard(held.token);
@@ -421,8 +423,10 @@ void main() {
         case InstallRefused(:final failure):
           debugPrint('$_p install $slug: refused ${failure.name}');
           check(false, 'install $slug: refused ${failure.name}');
+          fail(problems.join('\n'));
         default:
           check(false, 'install $slug: $result');
+          fail(problems.join('\n'));
       }
     }
 
@@ -1350,11 +1354,21 @@ void main() {
     }
 
     try {
-      for (final slug in _many) {
-        // Fail early when a zip is missing.
-        if (!File('$zipDir/$slug.zip').existsSync()) {
-          check(false, 'zip missing: $zipDir/$slug.zip');
-        }
+      final missingZips = [
+        for (final slug in _many)
+          if (!File('$zipDir/$slug.zip').existsSync()) slug,
+      ];
+      if (missingZips.isNotEmpty) {
+        final where = zipDir.isEmpty ? '<SEEKPLUG_ZIPS unset>' : zipDir;
+        final hint = Platform.isAndroid
+            ? 'push sample zips to $where (seekzips/<slug>.zip)'
+            : 'set SEEKPLUG_ZIPS to a directory containing <slug>.zip '
+                  '(Android: external files dir seekzips/<slug>.zip)';
+        final msg =
+            'missing ${missingZips.length} of ${_many.length} sample zips '
+            'in $where ($hint): $missingZips';
+        check(false, msg);
+        fail(msg);
       }
       if (problems.isEmpty) {
         shell = Platform.isAndroid ? 'phone' : 'desktop';

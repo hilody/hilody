@@ -617,6 +617,23 @@ void main() {
     }
 
     try {
+      final missingZips = [
+        for (final slug in _slugs)
+          if (!File('$zipDir/$slug.zip').existsSync()) slug,
+      ];
+      if (missingZips.isNotEmpty) {
+        final where = zipDir.isEmpty ? '<SEEKPLUG_ZIPS unset>' : zipDir;
+        final hint = Platform.isAndroid
+            ? 'push sample zips to $where (seekzips/<slug>.zip)'
+            : 'set SEEKPLUG_ZIPS to a directory containing <slug>.zip '
+                  '(Android: external files dir seekzips/<slug>.zip)';
+        final msg =
+            'missing ${missingZips.length} of ${_slugs.length} sample zips '
+            'in $where ($hint): $missingZips';
+        check(false, msg);
+        fail(msg);
+      }
+
       for (final slug in _slugs) {
         await install(slug);
       }
@@ -629,8 +646,18 @@ void main() {
         what: 'the plugin list to show $want',
         timeout: const Duration(seconds: 60),
       );
-      check(ids.containsKey('vinyl'), 'vinyl was not installed');
-      expect(ids.containsKey('vinyl'), isTrue, reason: problems.join('\n'));
+      final missing = [
+        for (final slug in _slugs)
+          if (!ids.containsKey(slug)) slug,
+      ];
+      check(
+        missing.isEmpty,
+        'install: expected all ${_slugs.length} samples installed from $zipDir '
+        '(seekzips/<slug>.zip), missing $missing (installed ${ids.length})',
+      );
+      if (missing.isNotEmpty) {
+        fail(problems.join('\n'));
+      }
       InstalledSeekStyle? installed(String slug) =>
           container.read(installedSeekStylesProvider).value?.byId[ids[slug]];
       String nameOf(String slug) => installed(slug)?.name ?? slug;
