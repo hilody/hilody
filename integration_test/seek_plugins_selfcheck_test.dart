@@ -62,8 +62,8 @@ import 'support/open_lyrics_screen.dart';
 
 const _p = 'SEEKPLUGINS-CHECK';
 
-/// Every sample of `hilody-plugins/src/seekbar` (24). `vinyl` has a Lottie
-/// thumb: install refuses it, which is part of the check.
+/// Every sample of `hilody-plugins/src/seekbar` (24). Every sample, including
+/// `vinyl` (Lottie thumb), must install cleanly.
 const _slugs = [
   'aurora',
   'autumn',
@@ -478,7 +478,7 @@ void main() {
           case Ok(:final value):
             held = value;
           case Err(:final error):
-            debugPrint('$_p install $slug: not prepared: $error');
+            check(false, 'install $slug: not prepared: $error');
             return null;
         }
         final installId = held.installId;
@@ -499,17 +499,21 @@ void main() {
             return installId;
           case InstallRefused(:final failure):
             debugPrint('$_p install $slug: refused ${failure.name}');
-            if (existed) installedHere.add(installId);
-            return existed ? installId : null;
+            if (existed) {
+              installedHere.add(installId);
+              return installId;
+            }
+            check(false, 'install $slug: refused ${failure.name}');
+            return null;
           default:
-            debugPrint('$_p install $slug: $result');
+            check(false, 'install $slug: $result');
             return null;
         }
       }
 
       for (final slug in _slugs) {
         if (!File('$zipDir/$slug.zip').existsSync()) {
-          debugPrint('$_p install $slug: no zip in $zipDir');
+          check(false, 'install $slug: no zip in $zipDir');
           continue;
         }
         final id = await install(slug);
@@ -547,15 +551,18 @@ void main() {
         'the installed seek bar plugin list shows ${listed?.length} of $want '
         'after ${listWatch.elapsedMilliseconds} ms',
       );
+      final missing = [
+        for (final slug in _slugs)
+          if (!installIds.containsKey(slug)) slug,
+      ];
       debugPrint(
         '$_p installed ${installIds.length} of ${_slugs.length}: '
-        '${installIds.keys.toList()}; expected refusal: vinyl='
-        '${installIds.containsKey('vinyl') ? 'INSTALLED' : 'refused'}',
+        '${installIds.keys.toList()}',
       );
       check(
-        !installIds.containsKey('vinyl') && installIds.length == 23,
-        'install: expected 23 installed and vinyl refused, got '
-        '${installIds.length} (${installIds.keys.toList()})',
+        missing.isEmpty && installIds.length == _slugs.length,
+        'install: expected all ${_slugs.length} samples installed, missing '
+        '$missing (installed ${installIds.length})',
       );
 
       InstalledSeekStyle? installed(String slug) {
