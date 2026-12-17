@@ -60,7 +60,7 @@ String? _joined(List<String> values) {
 }
 
 /// Builds the row for [file] from its tag [read], following the stored-column
-/// rule of `docs/system-architecture-library.md` (every derived column comes
+/// rule of `docs/library.md` (every derived column comes
 /// from the `media/domain/library_keys.dart` functions).
 ///
 /// A [TagRead] with an error gives a filename-only row: a permanent error

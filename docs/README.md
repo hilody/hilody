@@ -35,9 +35,9 @@ the map below).
 | [docs/seek-bar.md](seek-bar.md) | Waveform and plugin seek bar rendering and controls | done |
 | [docs/stream-proxy.md](stream-proxy.md) | `playback/data/stream_proxy/` and `online/data/proxy/` | done |
 | [docs/shell-and-navigation.md](shell-and-navigation.md) | `shell/`, `router/`, Now Playing, Home, First run, Search, Settings | done |
-| `docs/library.md` | Library browse, keys, visibility, menus, history, Home reads | pending |
-| `docs/playlists.md` | Playlists, favorites, saved queues, M3U import/export | pending |
-| `docs/library-scan.md` | Local scan, tag/cover passes, read rules, album grouping | pending |
+| [docs/library.md](library.md) | Library browse, keys, visibility, menus, history, Home reads | done |
+| [docs/playlists.md](playlists.md) | Playlists, favorites, saved queues, M3U import/export | done |
+| [docs/library-scan.md](library-scan.md) | Local scan, tag/cover passes, read rules, album grouping | done |
 | `docs/online-sources.md` | `lib/src/online/` streaming sources, run queues, remote covers | pending |
 | `docs/cloud.md` | User-source HTTP, Subsonic, WebDAV, cloud sync, cloud browse | pending |
 | `docs/plugins.md` | `lib/src/plugins/` package security, catalog, install, runner, store | pending |
@@ -60,8 +60,8 @@ the map below).
 | `docs/project-roadmap.md` | Retired (issues/plans) | done |
 | `docs/system-architecture.md` | Retired ([ARCHITECTURE.md](../ARCHITECTURE.md), [platform.md](platform.md), [shell-and-navigation.md](shell-and-navigation.md), `docs/cloud.md`) | done |
 | `docs/system-architecture-playback.md` | [playback.md](playback.md), [seek-bar.md](seek-bar.md), [stream-proxy.md](stream-proxy.md), [shell-and-navigation.md](shell-and-navigation.md) | done |
-| [system-architecture-library.md](system-architecture-library.md) | `docs/library.md`, `docs/playlists.md` | pending |
-| [system-architecture-library-scan.md](system-architecture-library-scan.md) | `docs/library-scan.md` | pending |
+| `docs/system-architecture-library.md` | [library.md](library.md), [playlists.md](playlists.md) | done |
+| `docs/system-architecture-library-scan.md` | [library-scan.md](library-scan.md) | done |
 | [system-architecture-online.md](system-architecture-online.md) | `docs/online-sources.md`, [stream-proxy.md](stream-proxy.md) | pending |
 | [system-architecture-cloud-sources.md](system-architecture-cloud-sources.md) | `docs/cloud.md` | pending |
 | [system-architecture-cloud-browse.md](system-architecture-cloud-browse.md) | `docs/cloud.md` | pending |

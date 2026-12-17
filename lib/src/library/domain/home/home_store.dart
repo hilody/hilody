@@ -7,7 +7,7 @@ import '../browse/browse_items.dart';
 /// `*Infos` / `*Summaries` reads turn a page of them into rows and keep the
 /// caller's order, dropping what no longer exists.
 ///
-/// Two predicates (see `docs/system-architecture-library.md`, Home reads):
+/// Two predicates (see `docs/library.md`, Home reads):
 /// the **library** one (a visible song, local or an online song in the
 /// Library) for Mới thêm and [hasTracks]; the album and artist reads count
 /// local songs only; the **played** one (library or a `remote` row) for
