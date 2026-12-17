@@ -889,11 +889,11 @@ void main() {
         () => container.read(nowPlayingProvider).value?.trackId == id,
         what: 'the fixture track to be playing',
       );
-      await player.pause();
       await app.pumpUntil(
         () => container.read(playbackPositionProvider).value?.duration != null,
         what: 'the duration of the fixture track',
       );
+      await player.pause();
       debugPrint(
         '$_p note: no fixture track lacks a waveform: the no-waveform notice '
         'and the ★ replacing a wave style on a real track are not driven',
