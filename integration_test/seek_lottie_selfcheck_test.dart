@@ -580,7 +580,7 @@ void main() {
       for (final slug in ['vinyl', 'runner', 'neon']) {
         await install(slug);
       }
-      final want = ids.length + others.difference(addedHere).length;
+      final want = ids.length + others.difference(ids.values.toSet()).length;
       await app.pumpUntil(
         () =>
             (container.read(installedSeekStylesProvider).value?.list.length ??
@@ -590,9 +590,7 @@ void main() {
         timeout: const Duration(seconds: 60),
       );
       check(ids.containsKey('vinyl'), 'vinyl was not installed');
-      if (!ids.containsKey('vinyl')) {
-        return;
-      }
+      expect(ids.containsKey('vinyl'), isTrue, reason: problems.join('\n'));
       InstalledSeekStyle? installed(String slug) =>
           container.read(installedSeekStylesProvider).value?.byId[ids[slug]];
       String nameOf(String slug) => installed(slug)?.name ?? slug;
