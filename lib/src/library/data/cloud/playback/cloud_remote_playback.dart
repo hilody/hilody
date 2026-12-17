@@ -1,0 +1,784 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Variable;
+import 'package:logging/logging.dart';
+
+import '../../../../database/database.dart';
+import '../../../../foundation/result.dart';
+import '../../../../platform/domain/network_cost.dart';
+import '../../../../playback/data/remote_open_coordinator.dart'
+    show OpenClock, SystemOpenClock;
+import '../../../../playback/data/stream_proxy/failure_memory.dart';
+import '../../../../playback/data/stream_proxy/loopback_listener.dart';
+import '../../../../playback/data/stream_proxy/media_sniff.dart';
+import '../../../../playback/data/stream_proxy/network_wake.dart';
+import '../../../../playback/data/stream_proxy/playthrough.dart';
+import '../../../../playback/data/stream_proxy/proxy_limits.dart';
+import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
+import '../../../../playback/data/stream_proxy/proxy_routes.dart';
+import '../../../../playback/data/stream_proxy/proxy_token.dart';
+import '../../../../playback/data/stream_proxy/stream_hub.dart';
+import '../../../../playback/data/stream_proxy/upstream_opener.dart';
+import '../../../../playback/domain/playable.dart';
+import '../../../../playback/domain/playback_notice.dart';
+import '../../../../playback/domain/remote_origin.dart';
+import '../../../../playback/domain/remote_playback.dart';
+import 'cloud_account_sessions.dart';
+import 'cloud_proxy_paths.dart';
+import 'cloud_route_handler.dart';
+import 'cloud_upstream_opener.dart';
+
+final _log = Logger('cloud.proxy');
+
+/// Single-query database lookup for cloud playback routing.
+typedef CloudTrackRecord = ({
+  String locator,
+  int? sizeBytes,
+  String status,
+  String? scanError,
+});
+
+class _CloudPlaythrough extends Playthrough {
+  _CloudPlaythrough({
+    required super.url,
+    required CloudOrigin super.origin,
+    required this.trackId,
+    required super.limits,
+    required super.clock,
+    required super.onCut,
+    required super.onEnded,
+  }) : super(gen: 1, itemId: '$trackId');
+
+  final int trackId;
+  String? locator;
+  int? knownSize;
+  CloudOrigin get cloudOrigin => origin as CloudOrigin;
+}
+
+class _OpenCall {
+  _OpenCall(this.seq, Future<void> abandoned, this._clock, ProxyLimits limits)
+    : _endsAt = _clock.now().add(limits.openDeadline) {
+    _timer = _clock.timer(limits.openDeadline, () {
+      expired = true;
+      _expired.complete();
+    });
+    abandoned.then((_) => _abandon(), onError: (Object _) => _abandon());
+  }
+
+  final int seq;
+  final OpenClock _clock;
+  final DateTime _endsAt;
+  late final Timer _timer;
+  final _gone = Completer<void>();
+  final _expired = Completer<void>();
+
+  bool abandoned = false;
+  bool expired = false;
+  bool waiting = false;
+  void Function()? onAbandoned;
+
+  Duration left() => _endsAt.difference(_clock.now());
+  Future<void> get goneOrExpired => Future.any([_gone.future, _expired.future]);
+
+  void _abandon() {
+    if (abandoned) return;
+    abandoned = true;
+    _gone.complete();
+    onAbandoned?.call();
+  }
+
+  void dispose() => _timer.cancel();
+}
+
+/// [RemotePlayback] for Subsonic and WebDAV cloud accounts through the shared
+/// loopback stream proxy core.
+class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
+  CloudRemotePlayback({
+    required this.db,
+    required this.sessions,
+    this.limits = const ProxyLimits(),
+    this.clock = const SystemOpenClock(),
+    NetworkCost? networkCost,
+    BindServer? bind,
+    this.ownSessions = false,
+  }) : _networkCost = networkCost {
+    memory = FailureMemory(clock: clock, limits: limits);
+    wake = networkCost == null ? null : NetworkWake(networkCost);
+    handler = CloudRouteHandler(
+      hub: this,
+      token: token,
+      port: () => listener.port,
+    );
+    routes.register(cloudProxyRoute, handler.call);
+    listener = LoopbackListener(
+      token: token,
+      limits: limits,
+      handler: routes.call,
+      onDown: _endAll,
+      bind: bind ?? (address, port) => HttpServer.bind(address, port),
+    );
+    _unlistenDrops = sessions.addDropListener(_dropAccount);
+    _bind();
+  }
+
+  final AppDatabase db;
+  final CloudAccountSessions sessions;
+  final NetworkCost? _networkCost;
+  final bool ownSessions;
+
+  @override
+  final ProxyLimits limits;
+  @override
+  final OpenClock clock;
+  final token = ProxyToken();
+  final routes = ProxyRoutes();
+  @override
+  late final FailureMemory memory;
+  @override
+  late final NetworkWake? wake;
+  late final CloudRouteHandler handler;
+  late final LoopbackListener listener;
+  late final void Function() _unlistenDrops;
+
+  final _live = <String, _CloudPlaythrough>{};
+  var _seq = 0;
+  var _closed = false;
+
+  int get openPlaythroughs => _live.length;
+
+  void _bind() {
+    if (_closed || listener.isUp) return;
+    listener.start().then(
+      (_) {},
+      onError: (Object e) =>
+          _log.warning('cloud bind failed (${e.runtimeType})'),
+    );
+  }
+
+  bool _isOffline() => _networkCost?.current == NetworkCostLevel.offline;
+
+  Future<bool> _waitReady() async {
+    if (_closed) return false;
+    _bind();
+    if (sessions.isReady && listener.isUp) return true;
+    final deadline = Completer<bool>();
+    final timer = clock.timer(limits.readyWait, () {
+      if (!deadline.isCompleted) deadline.complete(false);
+    });
+    try {
+      return await Future.any([
+        Future.wait([sessions.ready, listener.ready]).then((_) => true),
+        deadline.future,
+      ]);
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  Future<int?> _trackIdByLocator(int sourceId, String locator) async {
+    final row = await db
+        .customSelect(
+          'SELECT id FROM tracks WHERE source_id = ? AND locator = ?',
+          variables: [Variable.withInt(sourceId), Variable.withString(locator)],
+        )
+        .getSingleOrNull();
+    return row?.read<int>('id');
+  }
+
+  Future<CloudTrackRecord?> _trackById(String uid, int trackId) async {
+    final row = await db
+        .customSelect(
+          'SELECT t.locator, t.size_bytes, t.status, t.scan_error '
+          'FROM tracks t JOIN sources s ON s.id = t.source_id '
+          'WHERE t.id = ? AND s.uid = ? AND s.deleted_at IS NULL',
+          variables: [Variable.withInt(trackId), Variable.withString(uid)],
+        )
+        .getSingleOrNull();
+    if (row == null) return null;
+    return (
+      locator: row.read<String>('locator'),
+      sizeBytes: row.readNullable<int>('size_bytes'),
+      status: row.read<String>('status'),
+      scanError: row.readNullable<String>('scan_error'),
+    );
+  }
+
+  @override
+  Future<Playable> urlFor(RemoteTrackRef ref) async {
+    const unplayable = Unplayable(UnplayableReason.remote);
+    final origin = ref.origin;
+    if (origin is! CloudOrigin) return unplayable;
+    if (!await _waitReady() || _closed) return unplayable;
+    final account = sessions.live(origin.sourceUid);
+    if (account == null || account.needsLogin) return unplayable;
+    final port = listener.port;
+    if (port == null) return unplayable;
+    final trackId = await _trackIdByLocator(ref.sourceId, ref.locator);
+    if (trackId == null) return unplayable;
+    return RemoteStream(
+      buildCloudProxyUrl(port, token.value, origin.sourceUid, trackId),
+      ref.durationMs,
+      origin: CloudOrigin(origin.sourceUid, kind: account.kind),
+      sourceName: account.name,
+    );
+  }
+
+  @override
+  Future<RemoteOpenOptions?> openOptionsFor(
+    Uri uri, {
+    required Future<void> abandoned,
+  }) async {
+    if (_closed) return null;
+    if (!listener.isUp) {
+      try {
+        await listener.start();
+      } on Object catch (e) {
+        _log.warning('cloud bind failed (${e.runtimeType})');
+      }
+      if (!listener.isUp) {
+        _recordDown(uri);
+        return null;
+      }
+    }
+    final call = _OpenCall(_seq++, abandoned, clock, limits);
+    try {
+      return await _open(uri, call);
+    } finally {
+      call.dispose();
+    }
+  }
+
+  void _recordDown(Uri uri) {
+    final key = canonicalCloudProxyUrl(uri);
+    final target = matchCloudProxyPath(
+      uri.pathSegments,
+      uri.path,
+      token: token.value,
+    );
+    if (key == null || target == null) return;
+    final account = sessions.live(target.uid);
+    memory.record(
+      key,
+      RemoteFailure(
+        RemoteFailureKind.busy,
+        origin: CloudOrigin(target.uid, kind: account?.kind ?? 'webdav'),
+        sourceName: account?.name ?? '',
+      ),
+      seq: _seq++,
+    );
+  }
+
+  Future<RemoteOpenOptions?> _open(Uri uri, _OpenCall call) async {
+    final target = matchCloudProxyPath(
+      uri.pathSegments,
+      uri.path,
+      token: token.value,
+    );
+    final url = canonicalCloudProxyUrl(uri);
+    if (target == null ||
+        url == null ||
+        !token.matches(uri.pathSegments.first)) {
+      _log.warning('cloud openOptionsFor got a URL the proxy did not make');
+      return null;
+    }
+    if (!sessions.isReady) {
+      await Future.any([sessions.ready, call.goneOrExpired]);
+      if (call.abandoned || _closed) return null;
+      if (!sessions.isReady) {
+        _recordRefusal(
+          url,
+          call.seq,
+          target.uid,
+          'webdav',
+          '',
+          ProxyRefusal.timeout,
+        );
+        return null;
+      }
+    }
+    final account = sessions.live(target.uid);
+    if (account == null) {
+      _recordRefusal(
+        url,
+        call.seq,
+        target.uid,
+        'webdav',
+        '',
+        ProxyRefusal.sourceRemoved,
+      );
+      return null;
+    }
+    if (account.needsLogin) {
+      memory.record(
+        url,
+        RemoteFailure(
+          RemoteFailureKind.authRequired,
+          origin: CloudOrigin(target.uid, kind: account.kind),
+          sourceName: account.name,
+        ),
+        seq: call.seq,
+      );
+      return null;
+    }
+
+    var p = _live[url];
+    if (p != null && p.dead != null) p.end();
+    if (p == null || p.ended) {
+      p = _begin(url, target, account, call);
+    }
+    if (p.prepared) memory.hold(url, p);
+    p.waiters++;
+    call.waiting = true;
+
+    final first = await Future.any<Object?>([
+      p.opened.future,
+      call.goneOrExpired,
+    ]);
+    final outcome = first is OpenOutcome ? first : null;
+    if (outcome == null) {
+      if (!call.abandoned) {
+        _recordRefusal(
+          url,
+          call.seq,
+          target.uid,
+          account.kind,
+          account.name,
+          ProxyRefusal.timeout,
+        );
+      }
+      _leave(p, call);
+      return null;
+    }
+    if (outcome is OpenFailed) {
+      final failure = outcome.failure;
+      if (failure != null) {
+        memory.record(url, failure, seq: call.seq);
+      } else if (!p.cancelledByUs && !call.abandoned && !_closed) {
+        _recordRefusal(
+          url,
+          call.seq,
+          target.uid,
+          account.kind,
+          account.name,
+          ProxyRefusal.badAnswer,
+        );
+      }
+      _leave(p, call);
+      return null;
+    }
+    if (call.abandoned || p.ended) {
+      _leave(p, call);
+      return null;
+    }
+    final stillLive = sessions.live(target.uid);
+    if (stillLive == null) {
+      _leave(p, call);
+      _recordRefusal(
+        url,
+        call.seq,
+        target.uid,
+        account.kind,
+        account.name,
+        ProxyRefusal.sourceRemoved,
+      );
+      return null;
+    }
+    if (stillLive.needsLogin) {
+      _leave(p, call);
+      memory.record(
+        url,
+        RemoteFailure(
+          RemoteFailureKind.authRequired,
+          origin: CloudOrigin(target.uid, kind: stillLive.kind),
+          sourceName: stillLive.name,
+        ),
+        seq: call.seq,
+      );
+      return null;
+    }
+
+    call.waiting = false;
+    p.waiters--;
+    p.refs++;
+    p.prepared = false;
+    p.keepTimer?.cancel();
+    p.keepTimer = null;
+    if (call.seq > p.seq) p.seq = call.seq;
+    memory.clearBefore(url, call.seq);
+    final opened = p;
+    call.onAbandoned = () => _release(opened, call);
+    return RemoteOpenOptions(opened.format!);
+  }
+
+  _CloudPlaythrough _begin(
+    String url,
+    CloudProxyTarget target,
+    CloudLiveAccount account,
+    _OpenCall call, {
+    bool prepared = false,
+  }) {
+    final p = _CloudPlaythrough(
+      url: url,
+      origin: CloudOrigin(target.uid, kind: account.kind),
+      trackId: target.trackId,
+      limits: limits,
+      clock: clock,
+      onCut: (_, _, _) {},
+      onEnded: (ended) {
+        if (identical(_live[ended.url], ended)) _live.remove(ended.url);
+      },
+    );
+    p.seq = call.seq;
+    p.prepared = prepared;
+    _live[url] = p;
+    if (!prepared) memory.hold(url, p);
+    unawaited(_work(p, account, call.left));
+    return p;
+  }
+
+  Future<void> _work(
+    _CloudPlaythrough p,
+    CloudLiveAccount account,
+    Duration Function() left,
+  ) async {
+    OpenOutcome out;
+    try {
+      out = await _openAndSniff(p, account, left);
+    } on Object catch (e) {
+      _log.warning('cloud open threw (${e.runtimeType})');
+      out = OpenFailed(
+        RemoteFailure(
+          RemoteFailureKind.busy,
+          origin: p.cloudOrigin,
+          sourceName: account.name,
+        ),
+      );
+    }
+    if (out is OpenDone && p.prepared && !p.ended) {
+      p.keepTimer = clock.timer(limits.prepareKeep, () {
+        if (p.prepareOnly) p.end();
+      });
+    }
+    if (!p.opened.isCompleted) p.opened.complete(out);
+    if (out is OpenFailed) {
+      p.end();
+      _settle(p);
+    }
+  }
+
+  Future<OpenOutcome> _openAndSniff(
+    _CloudPlaythrough p,
+    CloudLiveAccount account,
+    Duration Function() left,
+  ) async {
+    OpenFailed refused(ProxyRefusal why) => OpenFailed(
+      failureOfRefusal(why, origin: p.cloudOrigin, sourceName: account.name),
+    );
+    if (p.token.isCancelled) return const OpenFailed(null);
+    final record = await _trackById(account.uid, p.trackId);
+    if (p.token.isCancelled) return const OpenFailed(null);
+    if (record == null ||
+        record.scanError == 'cloud_gone' ||
+        (record.status != TrackStatus.present &&
+            record.status != TrackStatus.remote)) {
+      return OpenFailed(
+        RemoteFailure(
+          RemoteFailureKind.track,
+          origin: p.cloudOrigin,
+          sourceName: account.name,
+          cause: RemoteFailureCause.gone,
+          code: 'gone',
+        ),
+      );
+    }
+    p.locator = record.locator;
+    p.knownSize = record.sizeBytes;
+    final provider = sessions.providerFor(account.uid);
+    if (provider == null) {
+      final current = sessions.live(account.uid);
+      if (current == null) return refused(ProxyRefusal.sourceRemoved);
+      return OpenFailed(
+        RemoteFailure(
+          RemoteFailureKind.authRequired,
+          origin: p.cloudOrigin,
+          sourceName: current.name,
+        ),
+      );
+    }
+    final opener = CloudUpstreamOpener(
+      provider: provider,
+      locator: record.locator,
+      origin: p.cloudOrigin,
+      sourceName: account.name,
+      limits: limits,
+      clock: clock,
+      onAuthFailed: sessions.reportAuthFailed,
+      knownSize: record.sizeBytes,
+      isOffline: _isOffline,
+    );
+    final chunk = await opener.open(
+      UpstreamTarget(Uri(), const {}),
+      0,
+      limits.chunkBytes - 1,
+      cancel: p.token,
+      deadline: left(),
+    );
+    final ChunkOpen open;
+    switch (chunk) {
+      case Err(:final error):
+        return OpenFailed(p.token.isCancelled ? null : error);
+      case Ok(value: ChunkPastEnd()):
+        return refused(ProxyRefusal.badAnswer);
+      case Ok(:final value):
+        open = value as ChunkOpen;
+    }
+    try {
+      if (p.token.isCancelled) return const OpenFailed(null);
+      return await _sniffCloud(p, account.name, open, left);
+    } finally {
+      await open.handle.close();
+    }
+  }
+
+  Future<OpenOutcome> _sniffCloud(
+    _CloudPlaythrough p,
+    String name,
+    ChunkOpen open,
+    Duration Function() left,
+  ) async {
+    OpenFailed refused(ProxyRefusal why) => OpenFailed(
+      failureOfRefusal(why, origin: p.cloudOrigin, sourceName: name),
+    );
+    final builder = BytesBuilder();
+    final cap = limits.maxTagBytes + 2 * limits.markerScan;
+    while (true) {
+      final remaining = left();
+      if (remaining <= Duration.zero) return refused(ProxyRefusal.timeout);
+      final read = await open.handle.read(
+        maxBytes: limits.readBytes,
+        wait: remaining < limits.stall ? remaining : limits.stall,
+      );
+      if (p.token.isCancelled || p.closing) return const OpenFailed(null);
+      final UpstreamRead value;
+      switch (read) {
+        case Err(:final error):
+          return OpenFailed(error);
+        case Ok(value: final v):
+          value = v;
+      }
+      if (value.isIdle) return refused(ProxyRefusal.timeout);
+      builder.add(value.bytes);
+      final bytes = builder.toBytes();
+      final decision = sniffMedia(
+        bytes,
+        total: value.done ? bytes.length : open.total,
+        limits: limits,
+        allowed: cloudSniffFormats,
+      );
+      switch (decision) {
+        case SniffFormat(:final format):
+          p.format = format;
+          p.total = open.total;
+          p.sequential = !open.handle.rangeHonoured;
+          p.target = open.target;
+          p.answerGen = 1;
+          p.setHead(bytes);
+          return const OpenDone();
+        case SniffRefused():
+          return refused(ProxyRefusal.formatUnsupported);
+        case SniffNeedMore():
+          if (value.done || bytes.length > cap) {
+            return refused(ProxyRefusal.formatUnsupported);
+          }
+      }
+    }
+  }
+
+  void _recordRefusal(
+    String url,
+    int seq,
+    String uid,
+    String kind,
+    String name,
+    ProxyRefusal why,
+  ) {
+    memory.record(
+      url,
+      failureOfRefusal(
+        why,
+        origin: CloudOrigin(uid, kind: kind),
+        sourceName: name,
+      ),
+      seq: seq,
+    );
+  }
+
+  void _leave(_CloudPlaythrough p, _OpenCall call) {
+    if (call.waiting) {
+      call.waiting = false;
+      p.waiters--;
+    }
+    if (p.waiters == 0 && p.refs == 0) p.end();
+    _settle(p);
+  }
+
+  void _release(_CloudPlaythrough p, _OpenCall call) {
+    if (call.onAbandoned == null) return;
+    call.onAbandoned = null;
+    p.refs--;
+    if (p.refs == 0 && p.waiters == 0) p.end();
+    _settle(p);
+  }
+
+  void _settle(_CloudPlaythrough p, {bool force = false}) {
+    if (force || (p.refs <= 0 && p.waiters <= 0)) memory.release(p.url, p);
+  }
+
+  @override
+  Future<RemoteFailure?> failureOf(Uri uri) async {
+    final key = canonicalCloudProxyUrl(uri);
+    return key == null ? null : memory.of(key);
+  }
+
+  @override
+  RemoteFailure? startLost(Uri uri) {
+    final key = canonicalCloudProxyUrl(uri);
+    if (key == null) return null;
+    final p = _live[key];
+    if (p == null || !p.startLost) return null;
+    return RemoteFailure(
+      RemoteFailureKind.offline,
+      origin: p.cloudOrigin,
+      sourceName: sourceName(p.cloudOrigin),
+      code: codeUnreachable,
+    );
+  }
+
+  @override
+  void prepare(Uri uri) {
+    if (_closed || !listener.isUp) return;
+    final target = matchCloudProxyPath(
+      uri.pathSegments,
+      uri.path,
+      token: token.value,
+    );
+    final url = canonicalCloudProxyUrl(uri);
+    if (target == null ||
+        url == null ||
+        !token.matches(uri.pathSegments.first)) {
+      return;
+    }
+    if (_live[url] != null) return;
+    final account = sessions.live(target.uid);
+    if (account == null || account.needsLogin) return;
+    final prepared = _live.values
+        .where((p) => p.prepareOnly && p.cloudOrigin.sourceUid == target.uid)
+        .toList();
+    while (prepared.length >= limits.preparedPerInstall) {
+      prepared.removeAt(0).end();
+    }
+    final call = _OpenCall(_seq++, Completer<void>().future, clock, limits);
+    final p = _begin(url, target, account, call, prepared: true);
+    unawaited(p.opened.future.whenComplete(call.dispose));
+  }
+
+  @override
+  Playthrough? lookup(String url) => _live[url];
+
+  @override
+  Future<bool> canServe(String url) async {
+    if (_closed) return false;
+    final p = _live[url];
+    if (p == null || p.ended || p.prepareOnly) return false;
+    final account = sessions.live(p.cloudOrigin.sourceUid);
+    if (account == null) {
+      _recordRefusal(
+        url,
+        p.seq,
+        p.cloudOrigin.sourceUid,
+        p.cloudOrigin.kind,
+        '',
+        ProxyRefusal.sourceRemoved,
+      );
+      p.end();
+      return false;
+    }
+    if (account.needsLogin) {
+      memory.record(
+        url,
+        RemoteFailure(
+          RemoteFailureKind.authRequired,
+          origin: p.cloudOrigin,
+          sourceName: account.name,
+        ),
+        seq: p.seq,
+      );
+      p.end();
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  String sourceName(RemoteOrigin origin) => switch (origin) {
+    CloudOrigin(:final sourceUid) => sessions.nameOf(sourceUid),
+    PluginOrigin() => '',
+  };
+
+  @override
+  StreamConnection? connectionFor(Playthrough playthrough) {
+    if (playthrough is! _CloudPlaythrough) return null;
+    final locator = playthrough.locator;
+    if (locator == null) return null;
+    final uid = playthrough.cloudOrigin.sourceUid;
+    final account = sessions.live(uid);
+    final provider = sessions.providerFor(uid);
+    if (account == null || account.needsLogin || provider == null) return null;
+    return (
+      target: UpstreamTarget(Uri(), const {}),
+      opener: CloudUpstreamOpener(
+        provider: provider,
+        locator: locator,
+        origin: playthrough.cloudOrigin,
+        sourceName: account.name,
+        limits: limits,
+        clock: clock,
+        onAuthFailed: sessions.reportAuthFailed,
+        knownSize: playthrough.knownSize,
+        isOffline: _isOffline,
+      ),
+    );
+  }
+
+  void _dropAccount(String uid) {
+    final affected = _live.values
+        .where((p) => p.cloudOrigin.sourceUid == uid)
+        .toList();
+    for (final p in affected) {
+      p.end();
+      _settle(p);
+    }
+  }
+
+  void _endAll() {
+    for (final p in _live.values.toList()) {
+      p.end();
+      _settle(p);
+    }
+  }
+
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    _unlistenDrops();
+    for (final p in _live.values.toList()) {
+      p.end();
+      _settle(p, force: true);
+    }
+    wake?.close();
+    await listener.close();
+    if (ownSessions) await sessions.close();
+  }
+}

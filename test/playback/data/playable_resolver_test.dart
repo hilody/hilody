@@ -209,21 +209,36 @@ void main() {
       },
     );
 
-    test('a webdav remote row is unplayable without a port call', () async {
-      final dav = await addSource(
-        db,
-        kind: SourceKind.webdav,
-        root: 'https://x',
-      );
-      final id = await addTrack(
-        db,
-        dav,
-        locator: 'a',
-        status: TrackStatus.remote,
-      );
-      expect(await askRemote(id), const Unplayable(UnplayableReason.remote));
-      expect(port.urlForCalls, 0);
-    });
+    test(
+      'a cloud remote row asks the port and cloud_gone stays missing',
+      () async {
+        final dav = await addSource(
+          db,
+          kind: SourceKind.webdav,
+          root: 'https://x',
+        );
+        final id = await addTrack(
+          db,
+          dav,
+          locator: 'a.flac',
+          status: TrackStatus.remote,
+        );
+        final cloudPort = _CaptureCloudPort();
+        final cloudResolver = LocalPlayableResolver(db, remote: cloudPort);
+        final got = (await cloudResolver.resolve([TrackId(id)]))[TrackId(id)]!;
+        expect(got, isA<RemoteStream>());
+        expect(cloudPort.calls, 1);
+
+        await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+          const TracksCompanion(scanError: Value('cloud_gone')),
+        );
+        expect(
+          (await cloudResolver.resolve([TrackId(id)]))[TrackId(id)],
+          const Unplayable(UnplayableReason.missing),
+        );
+        expect(cloudPort.calls, 1);
+      },
+    );
 
     test(
       'one throwing and one hanging urlFor leave only those entries',
@@ -364,4 +379,19 @@ class _Fixed implements RemotePlayback {
 
   @override
   void prepare(Uri uri) {}
+}
+
+class _CaptureCloudPort extends NoRemotePlayback {
+  var calls = 0;
+
+  @override
+  Future<Playable> urlFor(RemoteTrackRef ref) async {
+    calls++;
+    return RemoteStream(
+      Uri.parse('http://127.0.0.1:1/tok/source-cloud/uid/1'),
+      ref.durationMs,
+      origin: ref.origin,
+      sourceName: 'Cloud',
+    );
+  }
 }

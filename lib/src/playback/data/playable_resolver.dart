@@ -34,6 +34,7 @@ class PlayableRow {
     this.sourceUid,
     this.sourceRoot,
     this.sourceAccount,
+    this.scanError,
     required this.mountRoot,
     required this.mountEnabled,
   });
@@ -49,6 +50,7 @@ class PlayableRow {
   /// `sources.root`: the install id of a plugin source.
   final String? sourceRoot;
   final String? sourceAccount;
+  final String? scanError;
 
   /// Null when the source has no mount (or a mount without a path).
   final String? mountRoot;
@@ -60,6 +62,11 @@ Playable decidePlayable(PlayableRow? row) {
   if (row == null) return const Unplayable(UnplayableReason.unknownTrack);
   if (row.sourceDeleted) {
     return const Unplayable(UnplayableReason.removedSource);
+  }
+  if ((row.sourceKind == SourceKind.webdav ||
+          row.sourceKind == SourceKind.subsonic) &&
+      row.scanError == 'cloud_gone') {
+    return const Unplayable(UnplayableReason.missing);
   }
   switch (row.status) {
     case TrackStatus.missing:
@@ -87,13 +94,15 @@ Playable decidePlayable(PlayableRow? row) {
   );
 }
 
-/// Live plugin rows and scanned cloud files can ask their own port.
+/// Live plugin rows and live cloud tracks (scanned or remote) ask their own port.
 RemoteTrackRef? remoteRefOf(PlayableRow row) {
   if (row.sourceDeleted) return null;
   final uid = row.sourceUid;
-  if (row.status == TrackStatus.present &&
+  if ((row.status == TrackStatus.present || row.status == TrackStatus.remote) &&
       (row.sourceKind == SourceKind.webdav ||
           row.sourceKind == SourceKind.subsonic) &&
+      row.scanError != 'cloud_gone' &&
+      !_cueSuffix.hasMatch(row.locator) &&
       uid != null &&
       uid.isNotEmpty) {
     return RemoteTrackRef(
@@ -176,7 +185,7 @@ class LocalPlayableResolver implements PlayableResolver {
       );
       final result = await _db
           .customSelect(
-            'SELECT t.id, t.status, t.locator, t.duration_ms, s.kind, '
+            'SELECT t.id, t.status, t.locator, t.duration_ms, t.scan_error, s.kind, '
             's.deleted_at, s.uid AS source_uid, s.id AS source_id, s.root AS source_root, '
             's.account AS source_account, m.root, m.enabled '
             'FROM tracks t JOIN sources s ON s.id = t.source_id '
@@ -196,6 +205,7 @@ class LocalPlayableResolver implements PlayableResolver {
           sourceUid: r.read<String>('source_uid'),
           sourceRoot: r.readNullable<String>('source_root'),
           sourceAccount: r.readNullable<String>('source_account'),
+          scanError: r.readNullable<String>('scan_error'),
           mountRoot: r.readNullable<String>('root'),
           mountEnabled: (r.readNullable<int>('enabled') ?? 0) != 0,
         );
