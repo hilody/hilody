@@ -22,7 +22,6 @@ const pluginSniffFormats = {'mp3', 'mov', 'matroska'};
 const cloudSniffFormats = {
   'mp3',
   'mov',
-  'matroska',
   'flac',
   'ogg',
   'wav',

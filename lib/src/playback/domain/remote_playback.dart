@@ -11,11 +11,16 @@ class RemoteTrackRef {
     required this.account,
     required this.locator,
     required this.durationMs,
+    this.trackId,
   }) : assert((origin == null) != (installId == null)),
        _origin = origin,
        _installId = installId;
 
   final int sourceId;
+
+  /// Optional database track id supplied for cloud origins so `urlFor` can
+  /// build a track-id loopback URL without repeating a SQL lookup.
+  final int? trackId;
 
   // Keep const construction for callers that already have a plugin id.
   final String? _installId;
@@ -37,11 +42,12 @@ class RemoteTrackRef {
       other.origin == origin &&
       other.account == account &&
       other.locator == locator &&
-      other.durationMs == durationMs;
+      other.durationMs == durationMs &&
+      other.trackId == trackId;
 
   @override
   int get hashCode =>
-      Object.hash(sourceId, origin, account, locator, durationMs);
+      Object.hash(sourceId, origin, account, locator, durationMs, trackId);
 
   @override
   String toString() => 'RemoteTrackRef($sourceId, $origin)';

@@ -14,7 +14,6 @@ const pluginRemoteFormats = {'mp3', 'mov', 'matroska'};
 const cloudRemoteFormats = {
   'mp3',
   'mov',
-  'matroska',
   'flac',
   'ogg',
   'wav',

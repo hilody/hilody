@@ -329,7 +329,7 @@ distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy to
 `source_mounts` (500 ids per query) and decides in this order (`decidePlayable`, pure):
 
 1. no track row: `unknownTrack`;
-2. `sources.deleted_at` set: `removedSource`;
+2. `sources.deleted_at` set: `remote` for tombstoned cloud sources (`webdav`, `subsonic`), else `removedSource`;
 3. status `missing`, `hidden`, `remote`: the same reason;
 4. locator ending in `#\d+` (the foundation CUE rule): `cue`;
 5. source kind not `local`: `remote`;
@@ -342,9 +342,11 @@ distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy to
 the row's account. A cloud row (`webdav` or `subsonic`) with status `present` or `remote`
 (excluding locators with a `#\d+` CUE suffix and rows marked `scan_error = 'cloud_gone'`,
 which resolve to `Unplayable(missing)`) uses `CloudOrigin(sources.uid, kind:)` regardless of
-which account is currently viewed in the browser. A deleted source never reaches either port
-and resolves to `Unplayable(removedSource)` (or `Unplayable(remote)` for tombstoned remote
-rows). The start guard looks up locks only for remote plugin rows.
+which account is currently viewed in the browser. A deleted source never reaches either port:
+local and plugin sources resolve to `Unplayable(removedSource)`, while tombstoned cloud
+sources (`webdav` or `subsonic`) resolve to `Unplayable(remote)`. Cloud refs carry the
+selected `trackId` in `RemoteTrackRef` so `urlFor` stays in memory without repeating SQL.
+The start guard looks up locks only for remote plugin rows.
 
 `loadTrackInfos` reads cloud account identity in each chunk of tracks. `TrackInfo.cloudSourceUid`
 and `cloudSourceKind` identify the source independently of the active account in the browser.

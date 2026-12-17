@@ -18,6 +18,109 @@ const _cloudUrl = 'http://127.0.0.1:4000/secrettoken/source-cloud/src:abc/7';
 const _pluginUrl =
     'http://127.0.0.1:4000/secrettoken/source-plugin/inst-1/1/song';
 
+// Independently specified format sets (never derived from production constants).
+const _expectedCloudFormats = <String>{
+  'mp3',
+  'mov',
+  'flac',
+  'ogg',
+  'wav',
+  'aiff',
+  'ape',
+  'wv',
+  'dsf',
+  'aac',
+};
+const _expectedPluginFormats = <String>{'mp3', 'mov', 'matroska'};
+const _expectedCloudOnlyFormats = <String>{
+  'flac',
+  'ogg',
+  'wav',
+  'aiff',
+  'ape',
+  'wv',
+  'dsf',
+  'aac',
+};
+
+// Literal byte header fixtures for each supported and refused format.
+const _flacMagic = <int>[0x66, 0x4C, 0x61, 0x43];
+const _oggMagic = <int>[0x4F, 0x67, 0x67, 0x53];
+const _wavMagic = <int>[
+  0x52,
+  0x49,
+  0x46,
+  0x46,
+  0x24,
+  0x00,
+  0x00,
+  0x00,
+  0x57,
+  0x41,
+  0x56,
+  0x45,
+];
+const _aiffMagic = <int>[
+  0x46,
+  0x4F,
+  0x52,
+  0x4D,
+  0x00,
+  0x00,
+  0x00,
+  0x24,
+  0x41,
+  0x49,
+  0x46,
+  0x46,
+];
+const _aifcMagic = <int>[
+  0x46,
+  0x4F,
+  0x52,
+  0x4D,
+  0x00,
+  0x00,
+  0x00,
+  0x24,
+  0x41,
+  0x49,
+  0x46,
+  0x43,
+];
+const _apeMagic = <int>[0x4D, 0x41, 0x43, 0x20];
+const _wvMagic = <int>[0x77, 0x76, 0x70, 0x6B];
+const _dsfMagic = <int>[0x44, 0x53, 0x44, 0x20];
+const _adtsMpeg4Magic = <int>[0xFF, 0xF1, 0x50, 0x80];
+const _adtsMpeg2Magic = <int>[0xFF, 0xF9, 0x50, 0x80];
+const _ebmlMagic = <int>[0x1A, 0x45, 0xDF, 0xA3];
+const _mp4FtypMagic = <int>[
+  0x00,
+  0x00,
+  0x00,
+  0x18,
+  0x66,
+  0x74,
+  0x79,
+  0x70,
+  0x69,
+  0x73,
+  0x6F,
+  0x6D,
+  0x00,
+  0x00,
+  0x02,
+  0x00,
+  0x69,
+  0x73,
+  0x6F,
+  0x6D,
+  0x6D,
+  0x70,
+  0x34,
+  0x31,
+];
+
 Uint8List _padded(List<int> header) => concat([header, zeros(_window)]);
 
 SniffResult _sniffCloud(List<int> head, {int total = _big}) => sniffMedia(
@@ -35,16 +138,16 @@ Matcher _format(String f) =>
 void main() {
   group('cloud media sniff', () {
     final cloudOnly = <String, List<int>>{
-      'flac': text('fLaC'),
-      'ogg': text('OggS'),
-      'wav': [...text('RIFF'), 0x24, 0, 0, 0, ...text('WAVE')],
-      'aiff': [...text('FORM'), 0, 0, 0, 0x24, ...text('AIFF')],
-      'aifc': [...text('FORM'), 0, 0, 0, 0x24, ...text('AIFC')],
-      'ape': text('MAC '),
-      'wv': text('wvpk'),
-      'dsf': text('DSD '),
-      'aac-mpeg4': [0xFF, 0xF1, 0x50, 0x80],
-      'aac-mpeg2': [0xFF, 0xF9, 0x50, 0x80],
+      'flac': _flacMagic,
+      'ogg': _oggMagic,
+      'wav': _wavMagic,
+      'aiff': _aiffMagic,
+      'aifc': _aifcMagic,
+      'ape': _apeMagic,
+      'wv': _wvMagic,
+      'dsf': _dsfMagic,
+      'aac-mpeg4': _adtsMpeg4Magic,
+      'aac-mpeg2': _adtsMpeg2Magic,
     };
 
     final expectedFormat = <String, String>{
@@ -60,6 +163,11 @@ void main() {
       'aac-mpeg2': 'aac',
     };
 
+    test('cloud and plugin sniff allowlists match documented sets exactly', () {
+      expect(cloudSniffFormats, _expectedCloudFormats);
+      expect(pluginSniffFormats, _expectedPluginFormats);
+    });
+
     cloudOnly.forEach((name, magic) {
       test('accepts $name on cloud and refuses on plugin', () {
         final body = _padded(magic);
@@ -68,19 +176,18 @@ void main() {
       });
     });
 
-    test('accepts mp3, mov and matroska on both routes', () {
+    test('accepts mp3 and mov on both routes; matroska on plugin only', () {
       expect(_sniffCloud(mp3Stream(_window)), _format('mp3'));
-      expect(_sniffCloud(_padded(ftyp(32))), _format('mov'));
-      expect(_sniffCloud(_padded(ebml())), _format('matroska'));
+      expect(_sniffPlugin(mp3Stream(_window)), _format('mp3'));
+      expect(_sniffCloud(_padded(_mp4FtypMagic)), _format('mov'));
+      expect(_sniffPlugin(_padded(_mp4FtypMagic)), _format('mov'));
+      expect(_sniffPlugin(_padded(_ebmlMagic)), _format('matroska'));
+      expect(_sniffCloud(_padded(_ebmlMagic)), isA<SniffRefused>());
     });
 
     test('accepts ID3v2 followed by FLAC or ADTS on cloud only', () {
-      final id3Flac = concat([id3Tag(64), text('fLaC'), zeros(_window)]);
-      final id3Aac = concat([
-        id3Tag(64),
-        [0xFF, 0xF1, 0x50, 0x80],
-        zeros(_window),
-      ]);
+      final id3Flac = concat([id3Tag(64), _flacMagic, zeros(_window)]);
+      final id3Aac = concat([id3Tag(64), _adtsMpeg4Magic, zeros(_window)]);
       expect(_sniffCloud(id3Flac), _format('flac'));
       expect(_sniffCloud(id3Aac), _format('aac'));
       expect(_sniffPlugin(id3Flac), isA<SniffRefused>());
@@ -89,12 +196,38 @@ void main() {
 
     test('refuses non-audio containers, playlists and reserved ADTS rates', () {
       final bad = <String, List<int>>{
-        'RIFF AVI': [...text('RIFF'), 0x24, 0, 0, 0, ...text('AVI ')],
-        'FORM ILBM': [...text('FORM'), 0, 0, 0, 0x24, ...text('ILBM')],
+        'RIFF AVI': [
+          0x52,
+          0x49,
+          0x46,
+          0x46,
+          0x24,
+          0x00,
+          0x00,
+          0x00,
+          0x41,
+          0x56,
+          0x49,
+          0x20,
+        ],
+        'FORM ILBM': [
+          0x46,
+          0x4F,
+          0x52,
+          0x4D,
+          0x00,
+          0x00,
+          0x00,
+          0x24,
+          0x49,
+          0x4C,
+          0x42,
+          0x4D,
+        ],
         'ADTS reserved freq 15': [0xFF, 0xF1, 0x7C, 0x80],
         'HTML': text('<html><body>error</body></html>'),
         'JSON': text('{"error":"not audio"}'),
-        'FLAC with embedded m3u': [...text('fLaC'), ...m3uText()],
+        'FLAC with embedded m3u': [..._flacMagic, ...m3uText()],
         'unknown bytes': [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08],
       };
       bad.forEach((name, bytes) {
@@ -143,7 +276,12 @@ void main() {
       );
     }
 
-    for (final format in cloudRemoteFormats) {
+    test('route format sets match documented cloud and plugin lists', () {
+      expect(remoteFormats(_cloudUrl), _expectedCloudFormats);
+      expect(remoteFormats(_pluginUrl), _expectedPluginFormats);
+    });
+
+    for (final format in _expectedCloudFormats) {
       test(
         'source-cloud pins $format with protocol_whitelist=[none]',
         () async {
@@ -160,7 +298,18 @@ void main() {
       );
     }
 
-    for (final format in cloudRemoteFormats.difference(pluginRemoteFormats)) {
+    for (final format in _expectedPluginFormats) {
+      test(
+        'source-plugin pins $format with protocol_whitelist=[none]',
+        () async {
+          expect(await runHook(_pluginUrl, format), HookOutcome.pinned);
+          expect(mpv.props['file-local-options/demuxer-lavf-format'], format);
+          expect(codes, isEmpty);
+        },
+      );
+    }
+
+    for (final format in _expectedCloudOnlyFormats) {
       test('source-plugin refuses cloud-only format $format', () async {
         expect(await runHook(_pluginUrl, format), HookOutcome.refused);
         expect(codes, [(_token, codeOptionsNotApplied)]);
@@ -168,10 +317,12 @@ void main() {
       });
     }
 
-    test('source-cloud refuses formats outside its allowlist', () async {
-      expect(await runHook(_cloudUrl, 'hls'), HookOutcome.refused);
-      expect(codes, [(_token, codeOptionsNotApplied)]);
-      expect(mpv.props['stream-open-filename'], refusedStreamUrl);
-    });
+    for (final refused in ['matroska', 'hls']) {
+      test('source-cloud refuses $refused outside its allowlist', () async {
+        expect(await runHook(_cloudUrl, refused), HookOutcome.refused);
+        expect(codes, [(_token, codeOptionsNotApplied)]);
+        expect(mpv.props['stream-open-filename'], refusedStreamUrl);
+      });
+    }
   });
 }

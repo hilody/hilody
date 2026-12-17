@@ -209,36 +209,97 @@ void main() {
       },
     );
 
-    test(
-      'a cloud remote row asks the port and cloud_gone stays missing',
-      () async {
-        final dav = await addSource(
-          db,
-          kind: SourceKind.webdav,
-          root: 'https://x',
-        );
-        final id = await addTrack(
-          db,
-          dav,
-          locator: 'a.flac',
-          status: TrackStatus.remote,
-        );
-        final cloudPort = _CaptureCloudPort();
-        final cloudResolver = LocalPlayableResolver(db, remote: cloudPort);
-        final got = (await cloudResolver.resolve([TrackId(id)]))[TrackId(id)]!;
-        expect(got, isA<RemoteStream>());
-        expect(cloudPort.calls, 1);
+    test('cloud rows pass trackId, cloud_gone stays missing, tombstones return remote and revive works', () async {
+      final dav = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        root: 'https://x',
+      );
+      final sub = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        root: 'https://y',
+      );
+      final davPresent = await addTrack(
+        db,
+        dav,
+        locator: 'present.flac',
+        status: TrackStatus.present,
+      );
+      final davRemote = await addTrack(
+        db,
+        dav,
+        locator: 'a.flac',
+        status: TrackStatus.remote,
+      );
+      final subRemote = await addTrack(
+        db,
+        sub,
+        locator: 'song-1',
+        status: TrackStatus.remote,
+      );
+      final cloudPort = _CaptureCloudPort();
+      final cloudResolver = LocalPlayableResolver(db, remote: cloudPort);
+      final got = await cloudResolver.resolve([
+        TrackId(davPresent),
+        TrackId(davRemote),
+        TrackId(subRemote),
+      ]);
+      expect(got[TrackId(davPresent)], isA<RemoteStream>());
+      expect(got[TrackId(davRemote)], isA<RemoteStream>());
+      expect(got[TrackId(subRemote)], isA<RemoteStream>());
+      expect(cloudPort.calls, 3);
+      expect(cloudPort.refs.map((r) => r.trackId).toSet(), {
+        davPresent,
+        davRemote,
+        subRemote,
+      });
 
-        await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
-          const TracksCompanion(scanError: Value('cloud_gone')),
-        );
-        expect(
-          (await cloudResolver.resolve([TrackId(id)]))[TrackId(id)],
-          const Unplayable(UnplayableReason.missing),
-        );
-        expect(cloudPort.calls, 1);
-      },
-    );
+      await (db.update(db.tracks)..where((t) => t.id.equals(davRemote))).write(
+        const TracksCompanion(scanError: Value('cloud_gone')),
+      );
+      expect(
+        (await cloudResolver.resolve([TrackId(davRemote)]))[TrackId(davRemote)],
+        const Unplayable(UnplayableReason.missing),
+      );
+      expect(cloudPort.calls, 3);
+
+      // Tombstoned cloud sources return Unplayable(remote) without calling port.
+      await (db.update(db.sources)..where((s) => s.id.equals(dav))).write(
+        const SourcesCompanion(deletedAt: Value(123)),
+      );
+      await (db.update(db.sources)..where((s) => s.id.equals(sub))).write(
+        const SourcesCompanion(deletedAt: Value(123)),
+      );
+      final dead = await cloudResolver.resolve([
+        TrackId(davPresent),
+        TrackId(davRemote),
+        TrackId(subRemote),
+      ]);
+      expect(
+        dead[TrackId(davPresent)],
+        const Unplayable(UnplayableReason.remote),
+      );
+      expect(
+        dead[TrackId(davRemote)],
+        const Unplayable(UnplayableReason.remote),
+      );
+      expect(
+        dead[TrackId(subRemote)],
+        const Unplayable(UnplayableReason.remote),
+      );
+      expect(cloudPort.calls, 3);
+
+      // Reviving the source restores playback for live rows.
+      await (db.update(db.sources)..where((s) => s.id.equals(sub))).write(
+        const SourcesCompanion(deletedAt: Value(null)),
+      );
+      expect(
+        (await cloudResolver.resolve([TrackId(subRemote)]))[TrackId(subRemote)],
+        isA<RemoteStream>(),
+      );
+      expect(cloudPort.calls, 4);
+    });
 
     test(
       'one throwing and one hanging urlFor leave only those entries',
@@ -383,12 +444,14 @@ class _Fixed implements RemotePlayback {
 
 class _CaptureCloudPort extends NoRemotePlayback {
   var calls = 0;
+  final refs = <RemoteTrackRef>[];
 
   @override
   Future<Playable> urlFor(RemoteTrackRef ref) async {
     calls++;
+    refs.add(ref);
     return RemoteStream(
-      Uri.parse('http://127.0.0.1:1/tok/source-cloud/uid/1'),
+      Uri.parse('http://127.0.0.1:1/tok/source-cloud/uid/${ref.trackId ?? 1}'),
       ref.durationMs,
       origin: ref.origin,
       sourceName: 'Cloud',

@@ -25,6 +25,7 @@ final RegExp _cueSuffix = RegExp(r'#\d+$');
 /// `source_mounts`.
 class PlayableRow {
   const PlayableRow({
+    this.trackId,
     required this.status,
     required this.locator,
     required this.durationMs,
@@ -39,6 +40,7 @@ class PlayableRow {
     required this.mountEnabled,
   });
 
+  final int? trackId;
   final String status;
   final String locator;
   final int? durationMs;
@@ -61,6 +63,10 @@ class PlayableRow {
 Playable decidePlayable(PlayableRow? row) {
   if (row == null) return const Unplayable(UnplayableReason.unknownTrack);
   if (row.sourceDeleted) {
+    if (row.sourceKind == SourceKind.webdav ||
+        row.sourceKind == SourceKind.subsonic) {
+      return const Unplayable(UnplayableReason.remote);
+    }
     return const Unplayable(UnplayableReason.removedSource);
   }
   if ((row.sourceKind == SourceKind.webdav ||
@@ -111,6 +117,7 @@ RemoteTrackRef? remoteRefOf(PlayableRow row) {
       account: row.sourceAccount,
       locator: row.locator,
       durationMs: row.durationMs,
+      trackId: row.trackId,
     );
   }
   final root = row.sourceRoot;
@@ -195,7 +202,9 @@ class LocalPlayableResolver implements PlayableResolver {
           )
           .get();
       for (final r in result) {
-        rows[r.read<int>('id')] = PlayableRow(
+        final trackId = r.read<int>('id');
+        rows[trackId] = PlayableRow(
+          trackId: trackId,
           status: r.read<String>('status'),
           locator: r.read<String>('locator'),
           durationMs: r.readNullable<int>('duration_ms'),
