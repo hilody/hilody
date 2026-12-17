@@ -206,9 +206,8 @@ unused ARB keys.
   `lib/src/database/tables/<module>_<group>_tables.dart` and SQL-only objects
   (FTS5, triggers, seeds) in sibling `.drift` files. `schemaVersion` stays `1`
   until the first release (edit in place; debug builds guard schema drift).
-  Every schema change must update the database doc
-  (`docs/system-architecture-database.md`, `docs/database.md` after the
-  database docs rewrite; `test/database/schema_doc_test.dart` verifies every
+  Every schema change must update [docs/database.md](database.md)
+  (`test/database/schema_doc_test.dart` verifies every
   table, index, and trigger is named there). From the first release on, bump
   `schemaVersion` and add a migration step instead of editing in place.
 - **Track integrity:** every foreign key into `tracks` must explicitly specify

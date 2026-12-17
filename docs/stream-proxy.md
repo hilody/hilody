@@ -1,12 +1,12 @@
 # Stream proxy and flattened HLS
 
-Read this file when working on remote audio streaming, the local HTTP loopback
-proxy, mid-stream recovery, URL refresh, or fMP4 HLS flattening. Scope:
-`lib/src/playback/data/stream_proxy/` (shared proxy core),
-`lib/src/online/data/proxy/` (plugin route, refresh, HLS flattening),
-`lib/src/online/domain/hls/` (pure HLS playlist parser), and
-`lib/src/online/data/playback/`. Related: [playback.md](playback.md) (engine
-`on_load` pinning, controller cut/stall rules) and `docs/online-sources.md`.
+Read when working on remote audio streaming, the loopback HTTP proxy,
+mid-stream recovery, URL refresh, or fMP4 HLS flattening. Scope:
+`lib/src/playback/data/stream_proxy/` (core), `lib/src/online/data/proxy/`
+(plugin route, refresh, HLS), `lib/src/online/domain/hls/` (HLS parser),
+`lib/src/online/data/playback/`, `lib/src/library/data/cloud/playback/` (cloud
+route). Related: [playback.md](playback.md), [online-sources.md](online-sources.md),
+[cloud.md](cloud.md).
 
 ## Role and callers
 
@@ -21,15 +21,17 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
   media sniffing, playthrough lifecycle, body pacing, progressive chunk pump,
   recovery/backoff loop, network wake, failure memory, and `StreamCache` seam.
 - **Plugin route (`lib/src/online/data/proxy/`, `lib/src/online/data/playback/remote_playback_impl.dart`):**
-  `OnlineRemotePlayback` registers `source-plugin` on the shared listener and
+  `OnlineRemotePlayback` registers `source-plugin` on its own `LoopbackListener` and
   supplies `StreamingRunClient` resolution, `PluginHttpClient` pinned dialling,
   `LockGate` Free/Pro checks, `InstallWatcher`, `StreamRefresh`, and flattened
   fMP4 HLS serving. `onlineRemotePlaybackProvider` is a plain app-lifetime
   `Provider` (never `autoDispose`, `ref.read` only; closes listener on dispose)
   and never writes the database.
-- **Cloud route (`source-cloud`):** `RoutedRemotePlayback` already routes
-  `source-cloud` to `cloudRemotePlaybackProvider`, which currently defaults to
-  `NoRemotePlayback` today.
+- **Cloud route (`source-cloud`, `lib/src/library/data/cloud/playback/`):**
+  `CloudRemotePlayback` (`cloudPlaybackProvider`, bound to
+  `cloudRemotePlaybackProvider` in `lib/hilody.dart`) runs its own dedicated
+  `LoopbackListener`, `ProxyToken`, and ephemeral port on the shared core for
+  live Subsonic and WebDAV accounts (`CloudAccountSessions`).
 
 ## Loopback listener and request lifecycle
 
@@ -47,11 +49,12 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
    - Method must be `GET` or `HEAD` -> else `405`.
    - No query string, valid path shape, and matching `ProxyToken` -> else `404`.
    All refusals close the connection with no body and no CORS headers.
-3. **Route dispatch (`proxy_routes.dart`, `proxy_handler.dart`):** routes by
-   the segment after the token (`source-plugin`). Active streaming bodies are
-   capped at `maxBodiesPerUrl` (2) and `maxBodies` (6). A `GET` is served only
-   while the playthrough is not dead/ended and has at least one counted engine
-   call (`refs > 0`).
+3. **Route dispatch (`proxy_routes.dart`; `proxy_handler.dart` plugin,
+   `CloudRouteHandler` cloud):** each listener routes by the segment after its
+   token (`source-plugin` or `source-cloud`). Each handler caps its streaming
+   bodies at `maxBodiesPerUrl` (2) and `maxBodies` (6). A
+   `GET` is served only while the playthrough is not dead/ended and has at least
+   one counted engine call (`refs > 0`).
 4. **Failure memory (`failure_memory.dart`):** stores the last `RemoteFailure`
    per canonical URL (`failureCap = 256`, `failureTtl = 2 min`). While the
    engine counts a URL (`hold`/`release`), its record never expires and is never
@@ -86,8 +89,11 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
     full GET for a range request (`rangeHonoured == false`), `Playthrough.sequential`
     turns true and the pump consumes one GET across chunk boundaries. Seeking
     reopens from byte 0 and discards up to `PumpSource.maxSequentialSkip`
-    (32 MiB); larger skips fail the body with `seek-unsupported` (partial
-    setback). The plugin route refuses `200` to ranged requests (`range-ignored`).
+    (32 MiB); larger skips, or a discard that stalls, hits EOF, or exhausts its
+    deadline while bytes remain to skip (`pump_read.dart`), fail that body with
+    `seek-unsupported` (`SequentialRefusal.seekUnsupported`), not a
+    transient retry. Cloud enables sequential fallback; the plugin route
+    refuses `200` (`range-ignored`).
   - **Request budget (`pump_budget.dart`):** each body gets
     `max(2 * chunks(range) + 8, requestBudget(total))`, `requestBudget(total) =
     4 * chunks + 8`; a seek is a new body; refilled whenever upstream delivers at least `minChunkProgress` (256 KiB).
@@ -234,6 +240,40 @@ determined from the playlist and init alone (`format = mov`, `total = layout.tot
   layout header bytes, media sequence, and IV state; refreshed key URI allowed),
   retiring as `busy` (`size-changed`) on mismatch.
 
+## Cloud route (`source-cloud`)
+
+URL format (`cloud_proxy_paths.dart`):
+`http://127.0.0.1:<port>/<token>/source-cloud/<uid>/<trackId>` (canonical
+spelling checked by `matchCloudProxyPath`; server URLs and locators never
+appear on the loopback wire).
+
+- **`urlFor` (`cloud_remote_playback.dart`):** waits <= `readyWait` (1.5 s)
+  for `CloudAccountSessions.ready` + `listener.ready`, checks live account and
+  `!needsLogin` in memory (zero network calls), and uses `RemoteTrackRef.trackId`
+  (indexed DB fallback if absent) -> `RemoteStream(CloudOrigin)` or
+  `Unplayable(remote)`.
+- **Open, sniff, serving (`cloud_remote_playback.dart`, `cloud_route_handler.dart`):**
+  refuses stale-port URLs after fallback rebind (`serverDown`); queries
+  `(locator, size_bytes, status, scan_error)` once (missing/`cloud_gone`/other
+  status -> `track`/`gone`); sniffs first chunk with `sniffMedia` +
+  `cloudSniffFormats` (`mp3`/`mov`/`flac`/`ogg`/`wav`/`aiff`/`ape`/`wv`/`dsf`/`aac`;
+  ID3 skip also checks `flac`/`aac`); sets `Playthrough.sequential = !rangeHonoured`;
+  serves `GET`/`HEAD` via `CloudRouteHandler` + `BodyPump`
+  (`maxBodiesPerUrl`/`maxBodies`). Rejects dead/uncounted streams without
+  overwriting failures; account drops record `sourceRemoved` and listener death
+  records `busy` without releasing holds; `startLost` also surfaces non-track
+  `dead` failures when `fed == false`.
+- **Upstream opener (`cloud_upstream_opener.dart`):** opens byte ranges via
+  `StorageProvider.openRange` at `SourcePriority.playback` (isolated from scan
+  slots on `HostLimiter`), requires `identity` encoding, accepts `206`
+  (`Content-Range` + `minChunkProgress`) or `200` (`rangeHonoured = false`,
+  `Content-Length`/`knownSize`), and maps `SourceError` via
+  `failureOfCloudError`: 401/403 (`authFailed`/`authUnsupported`) ->
+  `authRequired` + `reportAuthFailed`, 404 (`notFound`) -> `track`/`gone`,
+  429/503 (`rateLimited`) -> `rateLimited` (`Retry-After` or 1 min), offline ->
+  `offline`/`unreachable`, online `unreachable`/`timeout`/5xx -> `busy`/`timeout`,
+  other protocol -> `badAnswer`.
+
 ## ProxyLimits reference
 
 All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
@@ -247,15 +287,14 @@ All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
 | Refresh & prepare | `expiryMargin` 2 min, `refreshCap` 3, `refreshReserve` 8 s, `prepareKeep` 2 min, `preparedPerInstall` 1, `streamRunsPerInstall` 2 |
 | HLS | `maxPlaylistBytes` 4 MiB, `maxInitBytes` 256 KiB, `maxSegmentBytes` 4 MiB, `segmentsKept` 3, `segmentStoreBytes` 24 MiB, `segmentFetches` 3, `maxMoofs` 64, `tfdtMinTolerance` 1 s |
 
-## Implemented, not wired: `PrepareFlow`
+## Implemented, not wired: `PrepareFlow` and `prepare`
 
-`PrepareFlow` (`lib/src/online/data/proxy/prepare_flow.dart`) and
-`OnlineRemotePlayback.prepare` are fully implemented (warms the next track
-non-urgently without serving or recording failures, kept for `prepareKeep = 2 min`,
-capped at 1 prepared playthrough and 2 resolving runs per install, adopted by a
-subsequent `OpenFlow` resolving prepares of the same install end when an urgent open starts). However, **no
-production caller invokes `RemotePlayback.prepare`** today
-(`RoutedRemotePlayback.prepare` only forwards).
-
-**Todo:** wire `RemotePlayback.prepare` into `PlayerController` / `MediaKitEngine`
-next-track hand-off, or remove `PrepareFlow` if prefetching is deferred.
+`PrepareFlow` (`lib/src/online/data/proxy/prepare_flow.dart`),
+`OnlineRemotePlayback.prepare`, and `CloudRemotePlayback.prepare` are
+implemented (warm/sniff next track non-urgently without serving or recording
+failures; kept `prepareKeep = 2 min`, cap `preparedPerInstall = 1` per
+install/account and `streamRunsPerInstall = 2` resolving runs for plugins;
+adopted on open; plugin prepares end on urgent open), but **no production caller
+invokes `RemotePlayback.prepare`** (`RoutedRemotePlayback.prepare` only
+forwards). **Todo:** wire into `PlayerController` / `MediaKitEngine` next-track
+hand-off, or remove.

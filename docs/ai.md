@@ -1,0 +1,188 @@
+# AI chat engine
+
+Read when modifying the AI chat domain model, settings, tools, prompt assembly,
+fencing, turn state machine, conversation store, or crash recovery. Covers
+`lib/src/ai/{domain,data,state}/` and `lib/src/ai/ai_extension.dart`. Chat UI
+and AI Settings live in [ai-ui.md](ai-ui.md); DB tables in
+[database.md](database.md); streaming plugin host contract in
+[plugin-host-api.md](plugin-host-api.md) and [plugins.md](plugins.md).
+
+## Boundaries, extension hooks, and data model
+
+- **Module boundaries:** `lib/src/ai/domain/` is pure Dart; `lib/src/ai/data/`
+  implements DB, plugin-runner, and library/playback adapters; `lib/src/ai/state/`
+  holds Riverpod providers and session control. Chat UI lives in
+  `lib/src/ai/ui/` (only AI Settings lives in `lib/src/screens/settings/`).
+  Nothing in `ai/` imports `screens/`.
+- **`AiExtension` (`lib/src/ai/ai_extension.dart`):** Registers `flushChat` on
+  both `addFlushHook` and `addLiveFlushHook` (so Android `inactive` / background
+  and exit flushes persist streamed `live_text` without building
+  `chatSessionProvider` when the user never opened chat), plus the mobile
+  `/chat` `GoRoute` (`KPullPage` wrapping `ChatPageMobile`).
+- **Play context label:** `aiPlayContextLabelProvider` is populated by
+  `AiPlayContextLabelSync` mounted in `AppShell` (`lib/src/shell/ui/app_shell.dart`),
+  not by the chat screen, so tool calls work before chat UI opens and follow
+  locale changes.
+- **Parts JSON versioning (`lib/src/ai/domain/conversation/parts_codec.dart`):**
+  Stored `parts_json` wraps `{"v": 1, "parts": [...]}` (`partsJsonVersion = 1`).
+  Unknown versions throw `UnsupportedPartsVersion`; bad envelopes throw
+  `MalformedParts`. Individual unknown or damaged parts decode as `UnknownPart`
+  preserving their raw JSON for forward compatibility.
+- **No FK to `tracks`:** `ai_messages` never foreign-keys `tracks`; message
+  parts store `TrackRefSnapshot` (`{trackId, title, artist, album?}`) snapshots.
+  `ai_conversations` binds `(install_id, install_generation = plugins.installed_at, model)`
+  without a plugin FK so a reinstall is detected as a distinct generation.
+
+## Settings (`lib/src/ai/data/ai_settings_store.dart`, `lib/src/ai/state/ai_settings_providers.dart`)
+
+Every `decode` throws `FormatException` on unknown values (falling back to
+default); every `encode` throws `ArgumentError` on limit violations.
+
+| Key | Default | Role / limit |
+|---|---|---|
+| `ai.default_permission` | `ask` | `readOnly`, `ask`, `auto` (`AiPermission`) for new chats |
+| `ai.instructions` | `''` | Standing user instructions, <= `instructionsMaxChars` (`2000` code points) |
+| `ai.tools.<group>` | `true` | 11 per-group privacy switches (`AiToolGroup`) |
+| `ai.var_bypass` | `false` | Allows prompt variables to read from a disabled tool group |
+| `ai.auto_ask` | `true` | Shows confirmation dialog before enabling `auto` permission |
+| `ai.last_plugin` | `null` | Last-used `ai-chat` plugin `installId` |
+| `ai.prompts` | builtin list | Prompt templates in display order; unreadable items kept as `PromptTemplate.unknown` |
+
+## Tools, privacy groups, and adapter workarounds
+
+`aiToolRegistryProvider` (`lib/src/ai/state/chat_providers.dart`) registers
+**15 built-in tools** via `AiToolRegistry([readToolProvider, writeToolProvider])`
+across 11 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`).
+A disabled group hides its tools from the model and causes `mayExecute` to
+refuse them.
+
+| Risk | Tools (15 total) | `AiToolGroup` (`ai.tools.<key>`) |
+|---|---|---|
+| Read (9) | `get_now_playing` | `now_playing` |
+| Read | `get_queue` | `queue` |
+| Read | `search_library`, `get_library_overview` | `library_search` |
+| Read | `get_lyrics` (reads `storedTrackLyricsProvider`, zero network) | `lyrics` |
+| Read | `get_track_info` | `track_info` |
+| Read | `get_listening_stats` | `listening_stats` |
+| Read | `list_playlists`, `get_playlist_tracks` | `playlists` |
+| Write (6) | `play_tracks` | `play_control` |
+| Write | `queue_tracks`, `remove_from_queue` | `queue_edit` |
+| Write | `create_playlist` (`playlistNameMax = 100`) | `playlist_create` |
+| Write | `add_to_playlist`, `remove_from_playlist` | `playlist_edit` |
+
+- **Adapter workarounds (`lib/src/ai/data/tool_env_*.dart`):**
+  - `playableOf` vs `visibleOf`: `get_queue`, `play_tracks`, and `queue_tracks`
+    resolve tracks via `playableOf` (`forPlay: true`) so online/non-Library
+    queued songs stay addressable, whereas library reads and playlist writes use
+    `visibleOf`.
+  - `PlaylistsWritePortImpl.add` (`tool_env_write.dart`): `PlaylistStore.addToPlaylists`
+    returns counts only (`added`, `skipped`), so the adapter reads the playlist
+    before the write to derive `addedTrackIds` for `DonePart` cards.
+  - `PlaylistsWritePortImpl.create`: after `store.createPlaylist` succeeds, any
+    follow-up lookup error is swallowed so the model is never told creation
+    failed and tricked into creating a duplicate playlist.
+- **Formatting, caps, and known-track extraction:**
+  - List tools cap pages at `toolPageMax = 50` and serialize pipe-delimited rows
+    via `joinRow` / `escapeCell` (200-rune cell clip, escaping `\`, `|`, CR, LF)
+    under `toolResultMaxBytes = 16 KiB` (`listResult` binary-searches the
+    fitting row prefix and emits `truncated: true` + `nextOffset`).
+  - `songRowIdColumn` (`tool_rows.dart`) maps the 7 song-returning read tools to
+    their track-ID column (only those tools populate `ChatKnownTracks` for
+    `[[t:ID]]` rendering).
+  - Per-turn write caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
+    `maxRemovedItemsPerTurn = 50`. `TurnItemUsage.fromParts` counts persisted
+    `DonePart` rows across the current turn so retries or restarts never reset
+    the budget.
+
+## Prompt input, variables, and untrusted-data fencing
+
+- **Byte budget (`lib/src/ai/domain/input/byte_budget.dart`):**
+  `chatInputByteLimit` computes
+  `min(chatMaxInputBytes (768 KiB), floor(context * 2 * 0.75) - maxOutputTokens * 2)`
+  (leaving 256 KiB below the 1 MiB runtime body cap for plugin wrapping).
+- **Variables & chips (`lib/src/ai/domain/variables/`):**
+  - `variableValueMaxBytes = 24 KiB` per filled variable (`variable_values.dart`).
+  - `FillBlocked` stops send on missing data (`FillMissing`), disabled tool
+    group without `ai.var_bypass` (`FillGroupOff`), or unresolved `{{input}}`
+    (`FillLeftoverInput`), leaving composer text untouched.
+  - `chipScopeProvider` (`chat_providers.dart`) reads album/artist/genre/language/playlist
+    context chips through public library APIs without capturing `ref`.
+- **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
+  names, and filled variables always travel as `DataPart` (never `TextPart`).
+  `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks
+  every `<data` / `</data` sequence (re-applied by `chat_input_builder.dart` on
+  outbound assembly) so untrusted metadata cannot break out of the plugin's
+  data fence.
+
+## Turn loop, storage, security gates, and crash recovery
+
+- **Pure turn state machine (`lib/src/ai/domain/loop/chat_loop.dart`):**
+  `ChatLoop.next` inspects the persisted rows of the latest turn and emits the
+  next `LoopAction` (`RunModel`, `RunTools`, `AwaitConfirms`, `ExpireCards`,
+  `HealRunning`, `NeedsUserTap`, `Done`). Nothing runs automatically on app
+  launch (`armed: false` produces `NeedsUserTap`).
+  - Rounds run at most `chatMaxToolRounds = 6` tool-enabled rounds followed by
+    one final round with tools disabled.
+  - Each turn caps total tool calls at `chatMaxCallsPerTurn = 24`
+    (`chat_output_parser.dart`).
+  - All confirmation cards of a round must resolve before any call in that round
+    runs; `ToolBatch` executes allowed calls serially in model order. Hitting a
+    turn item cap skips all remaining calls in the batch and ends the turn.
+- **Single flight and concurrency (`loop_driver.dart`, `flight_gate.dart`, `model_round.dart`):**
+  at most one in-flight turn; `send` / `retry` while it runs return `DriverBusy`
+  (dropped, never queued). Allow and Deny are compare-and-set answers on the
+  stored card, so they work during a flight and two Allows run the tool once. A
+  model round starts only via `ConversationStore.appendIfLatest(expectedSeq:)`
+  in one transaction, so a round never starts on a transcript that moved; one
+  lost compare re-reads, and a second lost compare in a row ends the turn in
+  `error` with an error card (never silently). Plugin and model switches run
+  under `runExclusive` (stop and await the flight first). A user Stop always
+  wins (`FlightGate.userStopPending` is checked on every release: open cards
+  denied, turn ends). Switching to `readOnly` denies pending or allowed write
+  calls at once (`applyPermission`). A call in the final round, an unknown tool,
+  or unparsed arguments gets an error result and never runs.
+- **Streaming runner (`lib/src/ai/data/chat_turn_runner.dart`):**
+  Runs one `PluginKind.aiChat` streaming script per round with
+  `chatRunTimeout = 300 s` and manifest `chat.idleTimeoutSec`. A monotonic
+  `_generation` counter drops late stream events after cancel or completion.
+  Unknown `emit` event types are silently ignored.
+- **Execution gate (`lib/src/ai/domain/loop/may_execute.dart`):**
+  Right before every call moves `allowed -> running` (reads and writes alike),
+  `mayExecute` verifies:
+  1. tool exists and `tool.risk != ToolRisk.external`;
+  2. writes are refused in `AiPermission.readOnly`;
+  3. `tool.group` is enabled now;
+  4. `RoundBinding(installId, installGeneration, model)` still matches the
+     conversation's live binding (blocks calls across plugin reinstall/switch or
+     model switch);
+  5. for user-approved calls, `callHash(call)` (SHA-256 over canonical key-sorted
+     arguments) matches `approvedHash`.
+  Pending confirmation cards expire after `pendingCardLifetime = 24 h`.
+- **Conversation store & CAS invariants (`conversation_store.dart`, `conversation_rows.dart`):**
+  - Every state transition is a compare-and-set (`UPDATE ... WHERE state = from`):
+    `streaming -> {complete, stopped, error}`,
+    `pending -> {allowed, skipped}`,
+    `allowed -> {running, skipped}`,
+    `running -> {done, error, unknown}`.
+  - Store-enforced UTF-8 byte caps (`ConversationStoreLimits`, no SQL CHECK):
+    `liveTextBytes = 256 KiB` (truncates with `liveTextTruncationMarker` `\n[…]`),
+    `partsJsonBytes = 1 MiB`, `blobBytes = 256 KiB` (oversized provider blobs
+    replaced by `oversizeBlobMarker` `{"tooLarge":true}` and flattened on
+    `endTurn`), `conversationBlobBytes = 4 MiB`. Violations mark the message
+    `error(too_large)` and throw `AiStoreTooLarge`.
+  - `error_json` stores only `{code, kind, retryAfterSec?}` — never raw provider
+    error text.
+  - `changes` stream coalesces notifications once per microtask (never firing on
+    `live_text` flushes).
+- **Turn flattening & crash recovery (`conversation_maintenance.dart`):**
+  - `flattenTurnIn` strips tool call/result parts and `provider_json` together
+    (never leaving an orphan call without its provider blob) while retaining
+    `DonePart`, `ConfirmPart`, and `ErrorPart` so UI cards and `TurnItemUsage`
+    caps survive. Refuses to flatten a turn with any live state
+    (`streaming`, `pending`, `allowed`, `running`).
+  - `ConversationStore.sweepAfterCrash()` runs once, on the first chat open
+    (`ChatSession._start`): stray `streaming` rows become `stopped` (live text
+    kept, capped at `liveTextBytes`, plus an `ErrorPart` with code
+    `cutOffByClose`), and stray `running` tool calls become `unknown`. Provider
+    blobs stay; nothing calls the model. An `unknown` write is **never**
+    automatically re-executed because side effects may already have committed.

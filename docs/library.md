@@ -17,7 +17,7 @@ menus/song info via seams in `lib/hilody.dart`. Home/First-run UI and `/search`
 (`lib/src/screens/ui/search_page.dart`) live in
 [shell-and-navigation.md](shell-and-navigation.md); playlists/M3U/saved queues
 in [playlists.md](playlists.md); scanning in [library-scan.md](library-scan.md);
-cloud sync/browse in `docs/cloud.md` (cloud browse UI not wired yet).
+cloud sync, browse and the Online cloud page in `docs/cloud.md`.
 
 ## Keys and stored-column rule
 

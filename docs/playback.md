@@ -1,11 +1,11 @@
 # Playback
 
-Read this when working on audio playback, queue logic, `media_kit` (libmpv),
+Read when working on audio playback, queue logic, `media_kit` (libmpv),
 playback settings, fades, ReplayGain, sleep timer, or system media controls.
-Scope: `lib/src/playback/` (except seek bar and proxy) and
+Scope: `lib/src/playback/` (except seek bar/proxy) and
 `lib/src/platform/data/media_controls/`. Related: [seek-bar.md](seek-bar.md),
 [stream-proxy.md](stream-proxy.md), [shell-and-navigation.md](shell-and-navigation.md),
-`docs/database.md`, and [ARCHITECTURE.md](../ARCHITECTURE.md).
+`docs/database.md`, [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Module map and seams
 
@@ -28,39 +28,46 @@ UI imports `state/`, never `data/`.
   reads (never watches) dependencies; engine initializes lazily on first load.
   Lists watch `isCurrentTrackProvider`, `isPlayingProvider`,
   `hasCurrentTrackProvider`, `activeSpeedProvider`, `playbackLoadingProvider` —
-  never `nowPlayingProvider` whole. `hasCurrentTrackProvider` and
+  never `nowPlayingProvider` whole. `openedPlayingProvider` is ungated: only
+  `cloudPlayTouchBootstrapProvider` reads it, after `playerCreatedProvider`. `hasCurrentTrackProvider` and
   `activeSpeedProvider` gate on `playerCreatedProvider` (`player_ready.dart`:
   `notCreated` -> `restoring` -> `ready`) so builds never create the controller.
-- **Playable resolver (`lib/src/playback/data/playable_resolver.dart`):**
-  `LocalPlayableResolver` joins `tracks`/`sources`/`source_mounts` in 500-id
-  chunks. `remoteRefOf` selects live plugin rows (`remote`/`plugin`) as
-  `PluginOrigin` and scanned cloud rows (`present`, `webdav`/`subsonic`) as
-  `CloudOrigin`; deleted sources never reach remote ports. Each `urlFor` call
-  times out at 2 s and accepts only `Unplayable` (`remote`/`sourceRemoved`/`proLocked`)
-  or a matching-origin `RemoteStream` on `http://127.0.0.1:<port>/...` (no
-  `userInfo`). Local fallback (`decidePlayable`): missing row (`unknownTrack`),
-  deleted source (`removedSource`), `missing`/`hidden`/`remote`, CUE `#\d+`
-  (`cue`), non-local (`remote`), bad/disabled mount (`noMount`), else `LocalFile`
-  with raw locator bytes. `RemoteStream.toString` hides the URI.
-- **Remote routing (`lib/src/playback/data/routed_remote_playback.dart`):**
-  `lib/hilody.dart` binds app-lifetime `remotePlaybackProvider` (`ref.read`
-  only) to `RoutedRemotePlayback`: `urlFor` routes by origin (`PluginOrigin` ->
+- **Playable resolver (`playable_resolver.dart`):** `LocalPlayableResolver`
+  joins `tracks`/`sources`/`source_mounts` in 500-id chunks. `remoteRefOf`
+  selects live plugin rows (`remote`/`plugin` -> `PluginOrigin`) and live cloud
+  rows (`present`/`remote`, `webdav`/`subsonic`, excluding `#\d+` CUE and
+  `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
+  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources never reach ports.
+  Each `urlFor` call times out at 2 s and accepts only `Unplayable`
+  (`remote`/`sourceRemoved`/`proLocked`) or a matching-origin `RemoteStream` on
+  `http://127.0.0.1:<port>/...` (no `userInfo`). Local fallback
+  (`decidePlayable`): missing row (`unknownTrack`), deleted source (`remote` for
+  tombstoned `webdav`/`subsonic`, else `removedSource`), cloud
+  `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
+  `#\d+` (`cue`), non-local (`remote`), bad/disabled mount (`noMount`), else
+  `LocalFile` with raw locator bytes. `RemoteStream.toString` hides the URI.
+- **Remote routing (`routed_remote_playback.dart`):** `lib/hilody.dart` binds
+  app-lifetime `remotePlaybackProvider` (`ref.read` only) to
+  `RoutedRemotePlayback`: `urlFor` routes by origin (`PluginOrigin` ->
   `pluginRemotePlaybackProvider` -> `onlineRemotePlaybackProvider`; `CloudOrigin`
-  -> `cloudRemotePlaybackProvider`, currently `NoRemotePlayback`); engine calls
-  route by second path segment (`source-plugin` / `source-cloud`). `RemoteStream`
-  uses seek-bar fallback and returns empty `LocalLyricsRead` so online lyrics
-  lookup runs (`docs/lyrics-online.md`).
-- **Supporting helpers:** `RemoteDurationWriter`
-  (`lib/src/playback/data/remote_duration_writer.dart`) backfills `duration_ms`
-  once on `EngineLoaded` for remote tracks with null duration (`<= maxStoredDurationMs`,
-  24 h); `guardLoad` (`lib/src/playback/data/load_failure_guard.dart`) catches
-  engine `load` throws, calls `onFailed`, and emits `EngineFailed`;
-  `lib/src/playback/state/cloud_account_resolver.dart` defines
+  -> `cloudRemotePlaybackProvider` -> `cloudPlaybackProvider`,
+  `CloudRemotePlayback`, [cloud.md](cloud.md)); bare containers default to
+  `NoRemotePlayback`. Engine calls route by 2nd segment
+  (`source-plugin`/`source-cloud`). `RemoteStream` uses seek-bar fallback and
+  empty `LocalLyricsRead`; plugin streams run online lookup
+  ([lyrics-online.md](lyrics-online.md)) while cloud streams check file-tier
+  `CloudLyrics` first ([lyrics.md](lyrics.md)).
+- **Supporting helpers:** `RemoteDurationWriter` (`remote_duration_writer.dart`)
+  backfills null `duration_ms` once on `EngineLoaded` (`<= maxStoredDurationMs`,
+  24 h); `guardLoad` (`load_failure_guard.dart`) catches `load` throws, calls
+  `onFailed`, emits `EngineFailed`; `cloud_account_resolver.dart` defines
   `openCloudAccountProvider`, `openCloudAccountReAddProvider`, and
-  `cloudAccountResolverProvider` (default `null`); `seekPluginUseProvider`
-  tracks seekbar plugin usage ([seek-bar.md](seek-bar.md)); `PlaybackSettingsPage`
+  `cloudAccountResolverProvider` (default `null`, overridden in `lib/hilody.dart`
+  via `cloudAppOverrides` to `openCloudAccountPage`, `openCloudAccountReAdd`,
+  `cloudAccountStatesOverride`); `seekPluginUseProvider` tracks seekbar plugins
+  ([seek-bar.md](seek-bar.md)); `PlaybackSettingsPage`
   (`lib/src/screens/settings/ui/playback/`) serves `/settings/playback`
-  (`?section=sound`).
+  .
 
 ## Queue model and persistence
 
@@ -113,8 +120,10 @@ via `audioEngineFactoryProvider`.
      `file://`) -> `HookOutcome.local`; empty/unreadable path is never local.
   2. Pops one per-load `LoadSlot` from `HandedOutSlots` (`handed_out_urls.dart`,
      keyed by load, not URL).
-  3. Validates format in `remoteFormats` (`mp3`/`mov`/`matroska`), sets
-     `file-local-options/demuxer-lavf-format`,
+  3. Validates format in `remoteFormats(path)` — `pluginRemoteFormats`
+     (`mp3`/`mov`/`matroska`) by default, or `cloudRemoteFormats` (`mp3`/`mov`/
+     `flac`/`ogg`/`wav`/`aiff`/`ape`/`wv`/`dsf`/`aac`) for `source-cloud` —
+     sets `file-local-options/demuxer-lavf-format`,
      `file-local-options/demuxer-lavf-o=protocol_whitelist=[none]` (plus
      `,usetoc=1` for `mp3`), and optional `start`.
   4. Reads back both pins (bracket-free). Missing `usetoc` warns only; mismatch
@@ -174,7 +183,8 @@ stale events and repeat-one loops.
 - **Cut, stall, jump, start-lost:** early remote end short by > `max(5 s, 1 %)`
   (or unknown duration) with a `failureOf` record is a cut (no `TrackEnd` or
   repeat/sleep decrement; 3 track cuts -> `busy`). A 1 s monotonic ticker
-  probes `failureOf` at 5 s stall and pauses as `busy` at 50 s. Ticks > 5 s
+  probes `failureOf` at 5 s stall (and immediately for unopened `CloudOrigin`
+  non-track cuts) and pauses as `busy` at 50 s. Ticks > 5 s
   past an unheard remote seek trigger jump-ahead checks. `startLost` is polled
   in memory and pauses immediately as `PausedOffline`.
 - **Loading:** `opening` locks seeks (`seekable == false`); `stalled` allows
@@ -305,8 +315,8 @@ preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
 
 - **Add a `playback.*` setting:** declare `Setting<T>` in `playback_settings.dart`,
   expose `settingNotifierProvider` in `playback_settings_providers.dart`, read
-  in `PlayerController`, and add a row in `lib/src/screens/settings/ui/playback/`.
+  in `PlayerController`, add row in `lib/src/screens/settings/ui/playback/`.
 - **Plug a `RemotePlayback` backend:** build on `lib/src/playback/data/stream_proxy/`
-  ([stream-proxy.md](stream-proxy.md)), serve `source-cloud` (or extend
-  `RoutedRemotePlayback`/`remoteRefOf`), keep `urlFor` in memory, allow formats
-  in `remoteFormats`, and override `cloudRemotePlaybackProvider` in `lib/hilody.dart`.
+  ([stream-proxy.md](stream-proxy.md)), extend `RoutedRemotePlayback`/`remoteRefOf`
+  (`source-plugin`/`source-cloud`), keep `urlFor` in memory, allow formats in
+  `remoteFormats`, bind in `lib/hilody.dart`.

@@ -30,12 +30,12 @@ void main() {
         .toSet();
     expect(names, isNotEmpty);
 
-    final doc = File('docs/system-architecture-database.md').readAsStringSync();
+    final doc = File('docs/database.md').readAsStringSync();
     final missing = names.where((n) => !doc.contains(n)).toList()..sort();
     expect(
       missing,
       isEmpty,
-      reason: 'Not named in docs/system-architecture-database.md: $missing',
+      reason: 'Not named in docs/database.md: $missing',
     );
   });
 }
