@@ -89,20 +89,22 @@ void openQueueRowMenu(
           icon: KIcons.playlistPlay,
           title: l10n.playbackRowPlayNext,
           enabled: playable,
-          action: MenuAction.run((_) async {
-            try {
-              await controller.playNext([item.trackId]);
-            } on Object catch (e, st) {
-              _log.warning('could not queue next: $e', e, st);
-              if (root.mounted) {
-                showAppSnackBar(root, l10n.libraryMenuQueueFailed);
+          action: MenuAction.run(
+            guarded(() async {
+              try {
+                await controller.playNext([item.trackId]);
+              } on Object catch (e, st) {
+                _log.warning('could not queue next: $e', e, st);
+                if (root.mounted) {
+                  showAppSnackBar(root, l10n.libraryMenuQueueFailed);
+                }
+                return;
               }
-              return;
-            }
-            if (root.mounted) {
-              showAppSnackBar(root, l10n.libraryMenuPlayingNext);
-            }
-          }),
+              if (root.mounted) {
+                showAppSnackBar(root, l10n.libraryMenuPlayingNext);
+              }
+            }),
+          ),
         ),
       ],
       selectReplacement: MenuItemSpec(
