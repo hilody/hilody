@@ -42,8 +42,8 @@ final class UnsupportedKind extends PackageProblem {
   const UnsupportedKind(super.type);
 }
 
-/// The package uses a feature of the format this app cannot handle yet
-/// (`seekbar.thumb.lottie`); the detail is the feature name.
+/// The package uses a feature of the format this app cannot handle yet; the
+/// detail is the feature name.
 final class UnsupportedFeature extends PackageProblem {
   const UnsupportedFeature(super.feature);
 }
