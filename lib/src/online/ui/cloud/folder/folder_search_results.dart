@@ -1,0 +1,276 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/state/cloud/browse/cloud_search_controller.dart';
+import '../../../../library/state/cloud/browse/folder_browse_controller.dart';
+import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../../library/ui/selection/selection_inset.dart';
+import '../../../../media/domain/play_context.dart';
+import '../../../../storage/domain/cloud/cloud_folder.dart';
+import '../../rows/online_section.dart' show sectionTitleSliver;
+import '../../states/near_end_listener.dart';
+import '../../states/skeleton_title_bar.dart';
+import '../cloud_kinds.dart';
+import '../cloud_routes.dart';
+import '../library/cloud_play.dart';
+import '../library/cloud_song_row.dart';
+import '../library/library_card_grid.dart' show CloudPagingFooter;
+import '../page/cloud_page_states.dart';
+import 'folder_cloud_menu.dart';
+import 'folder_cloud_row.dart';
+
+/// Search results for a folder-capable cloud account (local filter of listed
+/// names on WebDAV, or paginated server search when supported).
+class FolderSearchResults extends ConsumerWidget {
+  const FolderSearchResults({
+    super.key,
+    required this.kind,
+    required this.account,
+    required this.query,
+    required this.onOpenFolder,
+  });
+
+  final CloudKind kind;
+  final CloudAccountView account;
+  final String query;
+  final ValueChanged<CloudFolder> onOpenFolder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final provider = cloudFolderSearchProvider(kind.name);
+    final state = ref.watch(provider);
+    void retry() => ref.read(provider.notifier).setQuery(query);
+    return switch (state) {
+      CloudSearchIdle() => const SizedBox.shrink(),
+      CloudSearchLoading() => const _FolderSearchSkeleton(),
+      CloudSearchOffline() => CloudOfflineView(onRetry: retry),
+      CloudSearchFailure(:final error)
+          when error.kind == SourceErrorKind.authFailed =>
+        CloudNeedsLoginView(
+          accountName: account.name,
+          onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
+        ),
+      CloudSearchFailure(:final error)
+          when error.kind == SourceErrorKind.rateLimited =>
+        Align(
+          alignment: Alignment.topCenter,
+          child: CloudServerBusyNotice(
+            kind: kind,
+            accountName: account.name,
+            onRetry: retry,
+          ),
+        ),
+      CloudSearchFailure() => CloudUnreachableView(
+        accountName: account.name,
+        onRetry: retry,
+      ),
+      CloudSearchLibraryResults() => const SizedBox.shrink(),
+      CloudSearchFolderResults() when state.isEmpty => KEmpty(
+        aboveDock: true,
+        icon: KIcons.search,
+        title: l10n.cloudSearchEmptyTitle(state.query),
+        message: l10n.cloudSearchEmptyMessage(account.name),
+      ),
+      CloudSearchFolderResults() => _FolderResultsList(
+        kind: kind,
+        account: account,
+        state: state,
+        onOpenFolder: onOpenFolder,
+        onLoadMore: () => unawaited(ref.read(provider.notifier).loadMore()),
+      ),
+    };
+  }
+}
+
+class _FolderResultsList extends ConsumerWidget {
+  const _FolderResultsList({
+    required this.kind,
+    required this.account,
+    required this.state,
+    required this.onOpenFolder,
+    required this.onLoadMore,
+  });
+
+  final CloudKind kind;
+  final CloudAccountView account;
+  final CloudSearchFolderResults state;
+  final ValueChanged<CloudFolder> onOpenFolder;
+  final VoidCallback onLoadMore;
+
+  String _parentPathFor(
+    CloudFolder folder,
+    List<FolderTrailEntry> parentTrail,
+  ) {
+    if (parentTrail.isNotEmpty) {
+      return [account.name, for (final t in parentTrail) t.name].join(' › ');
+    }
+    if (folder.id.contains('/')) {
+      final parts = folder.id.split('/').where((s) => s.isNotEmpty).toList();
+      if (parts.length > 1) {
+        return [
+          account.name,
+          ...parts.sublist(0, parts.length - 1),
+        ].join(' › ');
+      }
+    }
+    return '${account.name} › /';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final gutter = libraryGutter(context);
+    final rowGutter = libraryRowGutter(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final itemExtent = KMediaCard.extentOf(scaler);
+    final liveKeys = ref.watch(cloudFoldersProvider(account.uid)).value;
+    final folderCtrl = ref.read(
+      folderBrowseControllerProvider(kind.name).notifier,
+    );
+    final folders = state.folders;
+    final files = state.files;
+    final fileItems = [for (final f in files) f.item];
+    final listKey = 'cloud:folder-search:${account.uid}:${state.query}';
+
+    Widget scrollView = CustomScrollView(
+      slivers: [
+        sectionTitleSliver(l10n.cloudSearchFoldersAndFiles, gutter),
+        if (folders.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: rowGutter),
+            sliver: SliverFixedExtentList(
+              itemExtent: itemExtent,
+              delegate: SliverChildBuilderDelegate((_, i) {
+                final entry = folders[i];
+                final fullTrail = folderCtrl.trailFor(entry.folder.id);
+                final parentTrail = fullTrail != null && fullTrail.length > 1
+                    ? fullTrail.sublist(0, fullTrail.length - 1)
+                    : const <FolderTrailEntry>[];
+                final parentIds = [for (final t in parentTrail) t.id];
+                final cover = resolveFolderCover(entry, liveKeys, parentIds);
+                final parentPath = _parentPathFor(entry.folder, parentTrail);
+                return FolderCloudRow(
+                  key: ValueKey('search-folder:${entry.folder.id}'),
+                  folder: entry.folder,
+                  cover: cover,
+                  trail: parentTrail,
+                  subtitleOverride: parentPath,
+                  onTap: () => onOpenFolder(entry.folder),
+                  onMenu: ({required viaKeyboard}) => unawaited(
+                    openCloudFolderMenu(
+                      context,
+                      accountUid: account.uid,
+                      accountName: account.name,
+                      folder: entry.folder,
+                      cover: cover,
+                      trail: parentTrail,
+                      parentPath: parentPath,
+                      viaKeyboard: viaKeyboard,
+                    ),
+                  ),
+                );
+              }, childCount: folders.length),
+            ),
+          ),
+        if (files.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: rowGutter),
+            sliver: SliverFixedExtentList(
+              itemExtent: itemExtent,
+              delegate: SliverChildBuilderDelegate((_, i) {
+                final file = files[i];
+                return CloudSongRow(
+                  key: ValueKey('search-file:${file.item.locator}'),
+                  kind: kind,
+                  accountUid: account.uid,
+                  accountName: account.name,
+                  listKey: listKey,
+                  song: cloudSongForBrowsedFile(file),
+                  showAlbum: false,
+                  onPlay: () => unawaited(
+                    playCloudSongs(
+                      ProviderScope.containerOf(context, listen: false),
+                      context,
+                      accountUid: account.uid,
+                      listKey: listKey,
+                      items: fileItems,
+                      startIndex: i,
+                      playContext: PlayContext(
+                        PlayContextKind.songs,
+                        label: account.name,
+                      ),
+                    ),
+                  ),
+                );
+              }, childCount: files.length),
+            ),
+          ),
+        if (!state.isLocalFilter)
+          SliverToBoxAdapter(
+            child: CloudPagingFooter(
+              loadingMore: state.loadingMore,
+              hasMore: state.hasMore,
+              offline: state.loadMoreOffline,
+              error: state.loadMoreError,
+              onRetry: onLoadMore,
+            ),
+          ),
+        const SelectionInsetSliver(),
+      ],
+    );
+
+    if (!state.isLocalFilter) {
+      scrollView = NearEndListener(
+        onNearEnd: () {
+          if (!state.loadMoreOffline && state.loadMoreError == null) {
+            onLoadMore();
+          }
+        },
+        child: scrollView,
+      );
+    }
+    return scrollView;
+  }
+}
+
+class _FolderSearchSkeleton extends StatelessWidget {
+  const _FolderSearchSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = libraryGutter(context);
+    return Semantics(
+      container: true,
+      label: AppLocalizations.of(context).onlineLoading,
+      child: ExcludeSemantics(
+        child: SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: KLayout.minTarget,
+                  ),
+                  child: const SkeletonTitleBar(fontSize: 16),
+                ),
+              ),
+              KMediaCardSkeletonList(
+                rowCount: 6,
+                horizontalPadding: libraryRowGutter(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -9991,5 +9991,63 @@
         "type": "String"
       }
     }
+  },
+  "cloudFolderFileCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@cloudFolderFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudFolderCountEmpty": "Empty",
+  "cloudFolderEmpty": "This folder is empty.",
+  "cloudFolderLoading": "Loading folder",
+  "cloudFolderLoadErrorDetail": "{account} didn’t respond. Check your connection and try again.",
+  "@cloudFolderLoadErrorDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSearchFoldersAndFiles": "Folders and files",
+  "cloudFolderMenuAdd": "Add to library",
+  "cloudFolderMenuAddDesc": "Scan this folder and all its subfolders",
+  "cloudFolderMenuRemove": "Remove from library",
+  "cloudFolderMenuRemoveDesc": "Files on the server won’t be deleted",
+  "cloudFolderAddedScanning": "Added “{name}” to library · scanning",
+  "@cloudFolderAddedScanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveTitle": "Remove “{name}” from the library?",
+  "@cloudFolderRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveBody": "Songs in this folder leave the library. Liked songs and songs in playlists stay in the library. History keeps song titles.",
+  "cloudFolderRemoveDetail": "Files on {account} won’t be deleted; you can still browse this folder in Online.",
+  "@cloudFolderRemoveDetail": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveConfirm": "Remove folder",
+  "cloudFolderRemoved": "Removed “{name}” from the library",
+  "@cloudFolderRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

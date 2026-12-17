@@ -15,6 +15,7 @@ import '../../../../platform/state/network_cost_provider.dart';
 import '../account_sheet.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
+import '../folder/folder_cloud_body.dart';
 import '../library/library_cloud_body.dart';
 import 'cloud_page_header.dart';
 import 'cloud_page_states.dart';
@@ -76,6 +77,11 @@ class _CloudPageState extends ConsumerState<CloudPage> {
   void _onQueryChanged(String value) {
     setState(() => _query = value);
     ref.read(_searchProvider.notifier).setQuery(value);
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    _onQueryChanged('');
   }
 
   void _retryOffline() {
@@ -243,7 +249,12 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         account: viewed,
         query: _query,
       ),
-      CloudBrowseView.folder => const SizedBox.shrink(),
+      CloudBrowseView.folder => FolderCloudBody(
+        kind: kind,
+        account: viewed,
+        query: _query,
+        onClearSearch: _clearSearch,
+      ),
     };
     if (status.phase != SyncPhase.rateLimited) return content;
     return Column(

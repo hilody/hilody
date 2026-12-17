@@ -18620,6 +18620,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Searched on {account}.'**
   String cloudSearchEmptyMessage(String account);
+
+  /// No description provided for @cloudFolderFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String cloudFolderFileCount(int count);
+
+  /// No description provided for @cloudFolderCountEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get cloudFolderCountEmpty;
+
+  /// No description provided for @cloudFolderEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is empty.'**
+  String get cloudFolderEmpty;
+
+  /// No description provided for @cloudFolderLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading folder'**
+  String get cloudFolderLoading;
+
+  /// No description provided for @cloudFolderLoadErrorDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} didn’t respond. Check your connection and try again.'**
+  String cloudFolderLoadErrorDetail(String account);
+
+  /// No description provided for @cloudSearchFoldersAndFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders and files'**
+  String get cloudSearchFoldersAndFiles;
+
+  /// No description provided for @cloudFolderMenuAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get cloudFolderMenuAdd;
+
+  /// No description provided for @cloudFolderMenuAddDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this folder and all its subfolders'**
+  String get cloudFolderMenuAddDesc;
+
+  /// No description provided for @cloudFolderMenuRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get cloudFolderMenuRemove;
+
+  /// No description provided for @cloudFolderMenuRemoveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Files on the server won’t be deleted'**
+  String get cloudFolderMenuRemoveDesc;
+
+  /// No description provided for @cloudFolderAddedScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{name}” to library · scanning'**
+  String cloudFolderAddedScanning(String name);
+
+  /// No description provided for @cloudFolderRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{name}” from the library?'**
+  String cloudFolderRemoveTitle(String name);
+
+  /// No description provided for @cloudFolderRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs in this folder leave the library. Liked songs and songs in playlists stay in the library. History keeps song titles.'**
+  String get cloudFolderRemoveBody;
+
+  /// No description provided for @cloudFolderRemoveDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Files on {account} won’t be deleted; you can still browse this folder in Online.'**
+  String cloudFolderRemoveDetail(String account);
+
+  /// No description provided for @cloudFolderRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove folder'**
+  String get cloudFolderRemoveConfirm;
+
+  /// No description provided for @cloudFolderRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{name}” from the library'**
+  String cloudFolderRemoved(String name);
 }
 
 class _AppLocalizationsDelegate
