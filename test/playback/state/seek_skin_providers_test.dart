@@ -116,8 +116,9 @@ void main() {
     return _Installed(id, dir, package);
   }
 
-  /// Waits for the plugin list the provider reads at build.
+  /// Waits for the plugin list and startup activity scan to settle.
   Future<void> ready() async {
+    await h.started();
     await h.settled(installedSeekStylesProvider);
   }
 
