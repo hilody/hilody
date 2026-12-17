@@ -128,7 +128,9 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   failed, catalog-less, future-dated, or >= 6 h old repos (`repoRefreshMaxAge`),
   4 at once (`repoRefreshParallelism`), sharing per-repo and `refreshAll` runs;
   a failure keeps the last good catalog and stores only the error kind; a repo
-  removed mid-fetch is not written back.
+  removed mid-fetch is not written back. Removing a repository deletes only its
+  row; installed plugins keep `repo_url` / `repo_slug` and stop getting updates
+  (`InstallFailure.repoRemoved`).
 
 ## Storage, write queue, and lifecycle
 

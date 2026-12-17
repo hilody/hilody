@@ -85,7 +85,8 @@ deletes the row).
   billing); the UI surfaces a mismatch hint so the user can trigger re-translate.
 - **Forced re-run (`retranslate`):** Keeps the existing cached row untouched on
   screen while collecting new chunks in memory (`ForcedPartial`, capped at 20
-  keys LRU in `TranslationJobs`). Only when every line finishes does `replace`
+  keys, oldest-ended first, in `TranslationJobs`). Only when every line finishes
+  does `replace`
   atomically swap the DB row. In-memory partials drop if the plugin version or
   `settings_json` changes between runs (or on app kill).
 
@@ -139,6 +140,7 @@ and `PluginKind.aiTranslate`).
 | `RunUnavailable(notInstalled)` | `TranslationFailure.pluginGone()` |
 | `quota` / `auth` | `quota` / `badKey` |
 | `network`, `timeout` | `network` |
+| `invalidOutput` | `invalidResponse` |
 | `server`, `blockedHost`, `notConsented`, `invalidRequest`, `gone`, `unsupported`, `internal`, `packageUnreadable`, `noScript` | `server` |
 
 ## UI contracts, entry points, and Free vs Pro

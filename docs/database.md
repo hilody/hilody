@@ -2,11 +2,11 @@
 
 Read when changing Drift tables, SQL triggers, FTS5, track lifecycle/GC, query
 plans, or `hilody-pro` extension tables. Covers `lib/src/database/` and iOS
-pre-release recovery in `lib/hilody_ios_start.dart`. Column definitions live in
-`lib/src/database/tables/*.dart` (authoritative); see also
-[ARCHITECTURE.md](../ARCHITECTURE.md), [code-standards.md](code-standards.md),
-[library.md](library.md), [library-scan.md](library-scan.md),
-[playlists.md](playlists.md), and [playback.md](playback.md).
+recovery in `lib/hilody_ios_start.dart`. Columns live in
+`lib/src/database/tables/*.dart`; see [ARCHITECTURE.md](../ARCHITECTURE.md),
+[code-standards.md](code-standards.md), [library.md](library.md),
+[library-scan.md](library-scan.md), [playlists.md](playlists.md),
+[playback.md](playback.md).
 
 ## Connection, WAL, and schema guard
 
@@ -19,17 +19,15 @@ pre-release recovery in `lib/hilody_ios_start.dart`. Column definitions live in
   `setup:` so it runs on the database isolate) sets pragmas in this exact order:
   1. `PRAGMA busy_timeout = 5000` (first, because switching to WAL needs a lock
      another process may hold);
-  2. `PRAGMA journal_mode = WAL` (persistent in file; in-memory DBs report
-     `memory`);
-  3. `PRAGMA synchronous = NORMAL` (log append per commit; an app crash/kill
-     loses nothing, only power loss or OS crash can drop trailing commits);
-  4. `PRAGMA journal_size_limit = 8388608` (shrinks `-wal` back to 8 MiB after
-     large transactions);
+  2. `PRAGMA journal_mode = WAL` (file-persistent; in-memory reports `memory`);
+  3. `PRAGMA synchronous = NORMAL` (app crash loses nothing; only power/OS crash
+     can drop trailing commits);
+  4. `PRAGMA journal_size_limit = 8388608` (shrinks `-wal` to 8 MiB);
   5. `PRAGMA foreign_keys = ON`;
   6. `PRAGMA recursive_triggers = ON`.
-  Register any future custom SQL functions or collations in
-  `configureConnection`. `beforeOpen` repeats the five per-connection pragmas
-  and resets any crash-stale `bulk` flag in `play_stats_ctl` back to `0`.
+  Register custom SQL functions/collations in `configureConnection`. `beforeOpen`
+  repeats the five per-connection pragmas and resets any crash-stale `bulk` flag
+  in `play_stats_ctl` back to `0`.
 - **Single-connection background isolate:** `AppDatabase.file` opens via
   `NativeDatabase.createInBackground` so queries and scans stay off the UI
   isolate. The connection must stay single (no `readPool`): `TEMP` tables and
@@ -40,19 +38,18 @@ pre-release recovery in `lib/hilody_ios_start.dart`. Column definitions live in
   `sharedConnection`), because Drift's remote executor runs the migration of the
   last database that touched it.
 - **WAL checkpointing and files:** `AppDatabase.checkpointWal()` runs
-  `PRAGMA wal_checkpoint(PASSIVE)` on the database isolate (returning `null`
-  when `journal_mode` is not `wal`). `checkpointWalOnFlush`
-  (`lib/src/database/state/database_providers.dart`) runs it at the end of
-  `flushApp` (logging and swallowing failures). Always delete `hilody.db`,
-  `hilody.db-wal`, and `hilody.db-shm` together; future backups must copy via
-  `VACUUM INTO`, never the bare file.
+  `PRAGMA wal_checkpoint(PASSIVE)` on the DB isolate (`null` if not `wal`);
+  `checkpointWalOnFlush` (`state/database_providers.dart`) runs it at `flushApp`
+  end (logging/swallowing errors). Always delete `hilody.db`, `hilody.db-wal`,
+  and `hilody.db-shm` together; future backups must copy via `VACUUM INTO`,
+  never the bare file.
 - **Isolate error boundary (`DriftRemoteException`):** File-DB errors cross the
   background isolate as `DriftRemoteException` (`remoteCause` is the
   `SqliteException` one level down; `beforeOpen` and schema-guard errors are
   nested, so callers rely on `toString()`). **Current code status:** no shared
   unwrap helper exists in `lib/src/database/` yet; `writeWithTrackUidFallback`
   in `lib/src/database/track_snapshot.dart` still catches `SqliteException`
-  directly (known gap vs [code-standards.md](code-standards.md)).
+  directly (known gap vs [code-standards.md](code-standards.md), audit 13-01).
 - **Pre-release schema guard:** While `schemaVersion == 1`, `beforeOpen` runs
   `verifyDevSchema` (`lib/src/database/schema_guard.dart`), comparing
   `dumpSchema` of a fresh in-memory `_ReferenceAppDatabase` against the opened
@@ -61,15 +58,14 @@ pre-release recovery in `lib/hilody_ios_start.dart`. Column definitions live in
   public tables or a missing `play_stats_ctl` seed row fail with
   `oldSchemaMessage`. Once `schemaVersion > 1`, migrations take over and the
   guard switches off.
-- **iOS recovery:** Because users cannot delete `hilody.db` on iOS without
-  deleting local music, `recoverOldDatabase` (`lib/hilody_ios_start.dart`)
+- **iOS recovery:** On iOS, `recoverOldDatabase` (`lib/hilody_ios_start.dart`)
   checks `isOldSchemaError` and calls `setDatabaseAside`
-  (`lib/src/database/old_database_file.dart`) to move `hilody.db-wal`,
-  `hilody.db-shm`, `databaseCompanions` (`custom_covers`, `plugins`,
-  `plugin-logs`), and finally `hilody.db` (moved last so an interrupted move
-  resumes) into `old-<timestamp>/`, then resets `currentEntrySetting` and
-  `playNextRunSetting`. Any new data folder whose files are referenced only by
-  the DB must be added to `databaseCompanions`.
+  (`old_database_file.dart`) to move `hilody.db-wal`, `hilody.db-shm`,
+  `databaseCompanions` (`custom_covers`, `plugins`, `plugin-logs`), then
+  `hilody.db` last (so interrupted moves resume) into `old-<timestamp>/`, and
+  resets `currentEntrySetting` and `playNextRunSetting`. Any new data folder
+  whose files are referenced only by the DB must be added to
+  `databaseCompanions`.
 - **Device ID:** Not stored in any table. `FileDeviceId` (`deviceIdProvider`)
   reads `dataDir/device_id`; `play_log` (`device_id`) stores it as unchecked text.
 
@@ -133,6 +129,14 @@ pre-release recovery in `lib/hilody_ios_start.dart`. Column definitions live in
   tombstones before orphan track GC so they do not pin tracks.
 - **Never use `INSERT OR REPLACE`** on `tracks`, `play_log`, or any table with
   triggers or incoming foreign keys; always use `ON CONFLICT` upserts.
+- **Bulk `play_log` writes:** Range deletes, clear history, imports, and large
+  tombstone cleanups must run inside `runPlayStatsBulk(db, write)`
+  (`play_stats_bulk.dart`): sets `play_stats_ctl.bulk = 1` (incremental triggers
+  off), records touched tracks in TEMP `play_stats_touched` via TEMP triggers
+  `play_stats_touch_insert`, `play_stats_touch_update`,
+  `play_stats_touch_delete`, and recomputes at the end of the outermost call.
+  Re-entrant (nested calls only run `write`); never call inside another database
+  object's transaction.
 
 ### Foreign keys and track garbage collection
 
@@ -141,7 +145,8 @@ pre-release recovery in `lib/hilody_ios_start.dart`. Column definitions live in
   non-track parent to its pure children (`source_mounts`, `excluded_folders`,
   `remote_library_folders`, `remote_scan_nodes`, `playlist_entries` (`playlist_id`),
   `ai_messages` (`conversation_id`)).
-- Every `*track_id` column and every FK column must be the primary key or the
+- Every `*track_id` column has a foreign key into `tracks`
+  (`schema_shape_test.dart`), and every FK column must be the primary key or the
   first column of an index.
 - `trackOwnedChildTables` (`lib/src/database/track_gc.dart`) lists the 10
   one-to-one/one-to-many owned child tables deleted together with a collected
@@ -217,7 +222,10 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
 - **Snapshot upsert (`track_snapshot.dart`, `track_snapshot_batch.dart`):**
   `upsertTrackSnapshot` and `upsertTrackSnapshots` conflict on
   `(source_id, locator)` and return `tracks.id`, notifying `tracks` and
-  `track_search`. Every `tracks` column belongs to one set:
+  `track_search`. Every `tracks` column belongs to one set (enforced by
+  `track_snapshot_test.dart`), except the membership columns `in_library`,
+  `excluded_at`, and `lib`, which no upsert writes (listed separately in that
+  test):
   `trackIdentityColumns` (`id`, `uid`, `source_id`, `locator` — never rewritten),
   `trackSnapshotColumns` and `trackScanColumns` (rewritten only when present in
   the companion; explicit null writes null), `trackUserColumns` (`rating`,
@@ -287,7 +295,8 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
     never write `+alias.lib` by hand.
   - `presentFileWhere(alias, useIndex: false)` emits `+status = 'present'` for
     scoped file queries; `localFileWhere(alias)` combines `visibleTrackWhere`
-    and `presentFileWhere`.
+    and `presentFileWhere`; folder reads (folder tree, folder songs, scope
+    folders) also require `rel_path <> ''` (id-based remotes store `''`).
   - `onlineLibraryFrom` / `onlineLibraryWhere` force
     `INDEXED BY tracks_online_library`; `notOnlineLibraryWhere` uses `NOT IN`
     over it so `lib = 1` stays a covering read of `tracks_visible`.
@@ -315,8 +324,9 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
   tracks use `<cue path>#NN`. Id-based remotes (`subsonic`) store the opaque
   server ID in `locator` and `''` in `rel_path`.
 - Mount roots are canonicalized (real path, no trailing `/`) before saving;
-  `source_mounts_root` enforces uniqueness. Re-adding a local folder whose mount
-  root exists revives its tombstoned source.
+  `source_mounts_root` enforces uniqueness. Plugin sources never get a mount;
+  removing a local source keeps its mount row (`enabled = 0`) so re-adding the
+  same root revives it.
 - `source_mounts` `bookmark` stores the device-local iOS security-scoped bookmark
   for external folders (`NULL` inside app container and on other platforms;
   retained on removal, never synced).
@@ -356,19 +366,19 @@ below (enforced by `test/database/schema_doc_test.dart`). Sync classes:
 
 ### Sources (`library_source_tables.dart`, `remote_library_folder_tables.dart`, `remote_scan_node_tables.dart`)
 
-Owner: `library` / `cloud`.
+Owner: `library` (cloud tables: [cloud.md](cloud.md)).
 
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
 | `sources` | synced | Local folders, cloud accounts, and plugin sources | Unique `uid`; tombstoned via `deleted_at`; no CHECK on `kind` (`SourceKind`). |
 | `source_mounts` | per device | Per-device mount path, iOS `bookmark`, `enabled`, `scan_cursor` | `source_mounts_root` (unique partial `root IS NOT NULL`); FK `sources.id` CASCADE. |
 | `excluded_folders` | synced | Excluded folder ranges per source | `excluded_folders_source` (`source_id`, `folder_key`); FK `sources.id` CASCADE. |
-| `remote_library_folders` | synced | Selected cloud library folders (`remote_library_folder_tables.dart`) | `remote_folder_key` (`source_id`, `folder_key`); FK `sources.id` CASCADE. |
-| `remote_scan_nodes` | per device | Cloud directory etag/generation checkpoints (`remote_scan_node_tables.dart`) | PK `(source_id, node_key)`; FK `sources.id` CASCADE. |
+| `remote_library_folders` | synced | Selected cloud library folders | `remote_folder_key` (`source_id`, `folder_key`); FK `sources.id` CASCADE. |
+| `remote_scan_nodes` | per device | Cloud directory etag/generation checkpoints | PK `(source_id, node_key)`; FK `sources.id` CASCADE. |
 
 ### Tracks and search (`library_track_tables.dart`, `library_track_search.drift`, `library_membership_triggers.drift`)
 
-Owner: `library` / `library-scan`.
+Owner: `library` (scan passes: [library-scan.md](library-scan.md)).
 
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
@@ -382,12 +392,12 @@ Owner: `library` / `library-scan`.
 
 ### Covers (`library_cover_tables.dart`, `custom_cover_triggers.drift`)
 
-Owner: `library` / `library-scan` (see [library-scan.md](library-scan.md)).
+Owner: `library` and `online` (`OnlineCoverColors` writes `cover_colors`; see [library-scan.md](library-scan.md)).
 
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
 | `cover_colors` | cache | Extracted ARGB seed and palette keyed by `cover_key` | PK `cover_key`; no FK (shared content hash across `tracks.cover_key` and `custom_covers.cover_key`); newer `version` wins. |
-| `custom_covers` | per device | User-chosen cover for playlist, album, or artist | PK `(kind, item_key)`; CHECK `kind` (`CustomCoverKinds`); `custom_covers_cover_key`; triggers `custom_covers_playlist_delete`, `custom_covers_playlist_exists_insert`, `custom_covers_playlist_exists_update`. |
+| `custom_covers` | per device | User-chosen cover for playlist, album, or artist | PK `(kind, item_key)`; no FK; CHECK `kind` (`CustomCoverKinds`); `custom_covers_cover_key`; triggers `custom_covers_playlist_delete`, `custom_covers_playlist_exists_insert`, `custom_covers_playlist_exists_update` (`RAISE(ABORT)` a `playlist` row whose uid has no playlist). |
 
 ### Playback and history (`playback_tables.dart`, `playback_stats.drift`, `song_speed_tables.dart`)
 
@@ -396,14 +406,14 @@ Owner: `playback` / `library` (see [playback.md](playback.md), [library.md](libr
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
 | `play_log` | synced | Per-play/skip history (`device_id`, `context_kind`, `context_ref`, `skipped`) | Unique `uid`; FK `tracks.id` RESTRICT; `play_log_track_played`, `play_log_played_at` (partial `deleted_at IS NULL`); triggers `play_log_stats_insert`, `play_log_stats_update`, `play_log_stats_delete` (never `INSERT OR REPLACE`; `listened_ms` excluded from `UPDATE OF`). |
-| `play_stats` | derived | Per-track play/skip aggregates (`play_count`, `skip_count`, first/last non-skipped) | PK `track_id`; owned child of `tracks` (RESTRICT); `play_stats_last` (`last_played_at IS NOT NULL`). Updated by triggers or `runPlayStatsBulk`. |
-| `play_stats_ctl` | per device | Private single-row (`id = 1`) bulk switch for `runPlayStatsBulk` (`playback_stats.drift`) | Seeded `(1, 0)` on create; `bulk = 1` disables incremental triggers while `TEMP` touch triggers record affected tracks for recompute; not exported. |
+| `play_stats` | derived | Per-track live play/skip aggregates (`play_count` for `skipped = 0`, `skip_count` for `skipped = 1`, first/last non-skipped) | PK `track_id`; owned child of `tracks` (RESTRICT); `play_stats_last` (`last_played_at IS NOT NULL`). Updated by triggers or `runPlayStatsBulk`. |
+| `play_stats_ctl` | per device | Private single-row (`id = 1`) bulk switch for `runPlayStatsBulk` | Seeded `(1, 0)` on create; `bulk = 1` disables incremental triggers during `runPlayStatsBulk`; not exported. |
 | `queue_entries` | per device | Current play queue (`sort_key`, `shuffle_key`) | `id` `AUTOINCREMENT` (never reused); FK `tracks.id` RESTRICT; `queue_entries_track`, `queue_entries_order`, `queue_entries_shuffle` (`shuffle_key IS NOT NULL`). |
 | `song_speeds` | per device | Per-song playback speed percent (`50..200`, CHECK) | PK `track_id`; FK `tracks.id` RESTRICT; **not** in `trackOwnedChildTables` (pins tracks from GC). |
 
 ### Collections (`library_collection_tables.dart`, `library_membership_triggers.drift`)
 
-Owner: `library` / `playlists` (see [playlists.md](playlists.md)).
+Owner: `library` (see [playlists.md](playlists.md)).
 
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
@@ -432,15 +442,14 @@ Owner: `plugins` ([plugins.md](plugins.md)), `ai` ([ai.md](ai.md)), `database`.
 |---|---|---|---|
 | `plugin_repos` | per device | Added plugin repositories and normalized catalog cache | Unique `url`; CHECK `address_class` (`PluginAddressClassValues`). |
 | `plugins` | per device | Installed and tombstoned (`removed_at`) plugins | PK `install_id`; `plugins_repo_entry` (unique `(repo_url, repo_slug)`); CHECK `origin` (`PluginOriginValues`), `plugins_origin_repo`, `plugins_origin_link`; no CHECK on `kind` (`PluginKindValues` checked by test). |
-| `plugin_data` | per device | Plugin config, custom select choices, and script storage (`storage_rev`) | PK `install_id`; FK `plugins` (`install_id`) RESTRICT. |
+| `plugin_data` | per device | Plugin config, custom select choices, and script storage (`storage_rev`) | PK `install_id`; FK `plugins` (`install_id`) RESTRICT; `custom_choices_json` <= 64 KiB, never read by a script. |
 | `ai_conversations` | per device | AI chat threads (`install_id`, `install_generation`, `permission`) | `ai_conversations_last_message`; no FK to `plugins`; hard `DELETE` cascades messages. |
 | `ai_messages` | per device | Ordered chat messages, tool calls, events (`parts_json`, `live_text`, `provider_json`) | `ai_messages_conversation_seq` (unique `(conversation_id, seq)`); FK `conversation_id -> ai_conversations.id` CASCADE; no FK to `tracks` (uses snapshots). |
 | `extension_schema` | per device | Per-extension manual migration version table (`extension_id`, `version`) | PK `extension_id`. |
 
 ## Uncoded tables
 
-Only three planned table groups remain uncoded (all five lyrics/translation
-tables above are coded in `AppDatabase`):
+Three planned groups remain uncoded (all lyrics/translation tables above are coded):
 
 - *track_merges* (synced, `library`): planned merge audit/undo log storing
   source/target track UIDs (no FK).
@@ -452,10 +461,12 @@ tables above are coded in `AppDatabase`):
 
 ## Helper contract and schema-change checklist
 
-- **Helper contract:** Every helper in `lib/src/database/` accepts a
-  `DatabaseConnectionUser` (so it works inside any transaction on the shared
-  connection, including extension DBs) and calls `notifyUpdates` by table name
-  when it mutates rows.
+- **Helper contract:** Helpers in `lib/src/database/` accept a
+  `DatabaseConnectionUser` (usable inside any transaction on the shared
+  connection, including extension DBs) and call `notifyUpdates` by table name
+  on mutations, except `playlist_entry_sql.dart`, `saved_queue_store.dart`,
+  `track_duplicates.dart`, and `watchCustomCoverKey`
+  (`custom_covers_store.dart`), which take `AppDatabase`.
 - **Barrel (`lib/src/database/database.dart`):** Exports `app_database.dart`,
   all 32 coded Drift tables (`tables.dart`), and the core stores/helpers
   (including `saved_queue_store.dart`, `writeTrackNames` /
@@ -468,17 +479,19 @@ tables above are coded in `AppDatabase`):
   `old_database_file.dart`, `state/database_providers.dart`. `play_stats_ctl`
   is private.
 - **When changing the schema:**
-  1. Edit or add tables in `lib/src/database/tables/<module>_<group>_tables.dart`
-     (SQL-only triggers/FTS in sibling `.drift` files) and register them in
-     `lib/src/database/app_database.dart` and `lib/src/database/tables.dart`.
+  1. Edit or add Dart tables in `lib/src/database/tables/<group>_tables.dart`,
+     register them in `@DriftDatabase(tables:)` (`app_database.dart`), and
+     export them from `tables.dart`; add SQL-only triggers/FTS in sibling
+     `.drift` files to `@DriftDatabase(include:)`.
   2. If adding a column to `tracks`, append it at the end to preserve the
      63-column covering-index invariant, and classify it in
-     `lib/src/database/track_snapshot.dart`.
+     `lib/src/database/track_snapshot.dart` (or, for a membership column, in
+     `test/database/track_snapshot_test.dart`).
   3. If adding an owned child of `tracks`, use `onDelete: KeyAction.restrict`
      and add its table name to `trackOwnedChildTables` (`track_gc.dart`).
   4. If adding a data folder whose files are referenced only by the DB, add it
      to `databaseCompanions` in `lib/hilody_ios_start.dart`.
-  5. Run `dart run build_runner build --delete-conflicting-outputs`.
+  5. Run `flutter pub run build_runner build --delete-conflicting-outputs`.
   6. Update `docs/database.md` so every new table, index, and trigger is named.
   7. Run `test/database/schema_doc_test.dart`, `test/database/foreign_keys_test.dart`,
      `test/database/schema_shape_test.dart`, and affected

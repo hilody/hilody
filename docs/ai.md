@@ -128,6 +128,19 @@ refuse them.
   - All confirmation cards of a round must resolve before any call in that round
     runs; `ToolBatch` executes allowed calls serially in model order. Hitting a
     turn item cap skips all remaining calls in the batch and ends the turn.
+- **Single flight and concurrency (`loop_driver.dart`, `flight_gate.dart`, `model_round.dart`):**
+  at most one in-flight turn; `send` / `retry` while it runs return `DriverBusy`
+  (dropped, never queued). Allow and Deny are compare-and-set answers on the
+  stored card, so they work during a flight and two Allows run the tool once. A
+  model round starts only via `ConversationStore.appendIfLatest(expectedSeq:)`
+  in one transaction, so a round never starts on a transcript that moved; one
+  lost compare re-reads, and a second lost compare in a row ends the turn in
+  `error` with an error card (never silently). Plugin and model switches run
+  under `runExclusive` (stop and await the flight first). A user Stop always
+  wins (`FlightGate.userStopPending` is checked on every release: open cards
+  denied, turn ends). Switching to `readOnly` denies pending or allowed write
+  calls at once (`applyPermission`). A call in the final round, an unknown tool,
+  or unparsed arguments gets an error result and never runs.
 - **Streaming runner (`lib/src/ai/data/chat_turn_runner.dart`):**
   Runs one `PluginKind.aiChat` streaming script per round with
   `chatRunTimeout = 300 s` and manifest `chat.idleTimeoutSec`. A monotonic
@@ -167,7 +180,9 @@ refuse them.
     `DonePart`, `ConfirmPart`, and `ErrorPart` so UI cards and `TurnItemUsage`
     caps survive. Refuses to flatten a turn with any live state
     (`streaming`, `pending`, `allowed`, `running`).
-  - `ConversationStore.sweepAfterCrash()` runs on session startup: stray
-    `streaming` rows become `error` (`cutOffByCloseCode`), and stray `running`
-    tool calls become `unknown`. An `unknown` write is **never** automatically
-    re-executed because side effects may already have committed.
+  - `ConversationStore.sweepAfterCrash()` runs once, on the first chat open
+    (`ChatSession._start`): stray `streaming` rows become `stopped` (live text
+    kept, capped at `liveTextBytes`, plus an `ErrorPart` with code
+    `cutOffByClose`), and stray `running` tool calls become `unknown`. Provider
+    blobs stay; nothing calls the model. An `unknown` write is **never**
+    automatically re-executed because side effects may already have committed.

@@ -3,7 +3,8 @@
 Read when changing online lyrics lookup, plugin output parsing, matching/ranking,
 caching, backoff, playing-source lyrics (`SourceLyricsPort`), or the lyrics
 picker and source modal. Covers `lib/src/lyrics/{domain,data,state,ui}/online/`,
-`lib/src/plugins/{domain,state}/run/source_lyrics_port*`, and
+`lib/src/plugins/domain/run/source_lyrics_port.dart`,
+`lib/src/plugins/state/source_lyrics_port_provider.dart`, and
 `lib/src/online/data/lyrics/online_source_lyrics.dart`. See also
 [lyrics.md](lyrics.md), [database.md](database.md), [plugins.md](plugins.md),
 [online-sources.md](online-sources.md), and

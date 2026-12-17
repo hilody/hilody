@@ -13,9 +13,12 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
 
 - **One chat, two surfaces:** `ChatSurface` (`lib/src/ai/ui/chat_surface.dart`)
   renders the active conversation or history view in both places:
-  - **Desktop (>= 1200 px):** inside the shell's right panel (`RightPanelKind.chat`).
-  - **Mobile (< 1200 px):** inside `ChatPageMobile` on the root navigator at
-    `/chat` (`KPullPage`, registered by `AiExtension`).
+  - **Desktop (`FormFactor.desktop`, width >= `KBreakpoints.desktop` = 1200):**
+    inside the shell's right panel (`RightPanelKind.chat`).
+  - **Mobile (`FormFactor.mobile`, width < `KBreakpoints.desktop`):** inside
+    `ChatPageMobile` on the root navigator at `/chat` (`KPullPage`, registered
+    by `AiExtension`). `openChatPage` pushes `/chat` at most once (a second Ask
+    never stacks a second page).
 - **`ChatHost` seam (`lib/src/ai/ui/chat_host.dart`, `lib/src/shell/ui/chat_host_shell.dart`):**
   `ai/ui/` never imports `shell/` or `router/`. `lib/hilody.dart` overrides
   `chatHostProvider` with `ChatHostShell`:
@@ -34,10 +37,11 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
     with `router.go`, and clears `chatReturnProvider` once the user leaves that
     Settings page. Non-Settings shell routes (e.g., opening a created playlist)
     clear `chatReturnProvider` and follow normal tab Back rules.
-- **1200 px hand-over (`AppShell._syncChatPlace` in `lib/src/shell/ui/app_shell.dart`):**
-  When crossing the desktop/mobile breakpoint, the shell moves an open chat
+- **Breakpoint hand-over (`AppShell._syncChatPlace` in `lib/src/shell/ui/app_shell.dart`):**
+  When crossing `KBreakpoints.desktop` (`1200`), the shell moves an open chat
   between the right panel and `/chat` automatically without losing session or
-  draft state.
+  draft state. A window starting narrow with the panel saved open on chat just
+  closes the panel (the phone never opens chat by itself).
 - **Play context label:** `AiPlayContextLabelSync`
   (`lib/src/ai/ui/play_context_label_sync.dart`) wraps the shell body in
   `AppShell` and syncs the localized queue-source label into
@@ -97,6 +101,10 @@ so swaps are seamless:
   - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,
     `UnknownResultCard`. `SkippedCard` derives its reason/refusal via
     `skipFromResultText` (`skipped_card.dart`).
+  - Only cards of the latest turn are live (buttons, countdown, retry,
+    `replayQueue`); older cards render read-only (event rows such as
+    plugin/model switches do not start a newer turn, and an earlier `ErrorCard`
+    becomes read-only once retried). `LimitCard` never retries.
   - `TrackRowsPreview` (`track_rows_preview.dart`) renders compact non-tappable
     song snapshots (all rows up to 6, else 5 + expand button; capped scroll box
     above 8) and fetches `TrackInfo` in batches via `trackRowLoaderProvider`

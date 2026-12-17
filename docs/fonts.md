@@ -9,8 +9,9 @@ Dart.
 
 ## Fonts and setting
 
-- **Setting `app.font`** (`lib/src/fonts/domain/font_setting.dart`): ID matching
-  `^[a-zA-Z0-9_-]{1,128}$`, default `'nunito'`.
+- **Setting `app.font`** (`lib/src/fonts/domain/font_setting.dart`): ID valid
+  per `isValidFontId` (`lib/src/fonts/domain/app_font.dart`:
+  `^[a-zA-Z0-9_-]{1,128}$`), default `'nunito'`.
 - **Built-in (`lib/src/fonts/domain/builtin_fonts.dart`):** `system` (family
   `'sans-serif'`, so Linux follows fontconfig), `inter`, `nunito` (bundled
   assets, never on disk).
@@ -67,7 +68,7 @@ registers, and cleans up on error.
 ## Custom import
 
 `CustomFontStore.import` (`lib/src/fonts/data/custom_font_store.dart`) enforces
-`maxCustomFontBytes` (`20 MB`) and validates via `parseFontHeader`
+`maxCustomFontBytes` (`20 MiB`) and validates via `parseFontHeader`
 (`font_header_parser.dart`: magic `0x00010000` / `OTTO` / `true`, refusing
 `ttcf`; valid table directory; `name`, `cmap`, and `glyf`+`loca` or
 `CFF`/`CFF2`). Label comes from `name` table, else filename. Failures throw
