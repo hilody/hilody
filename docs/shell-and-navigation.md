@@ -107,10 +107,12 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   1. Routes above the shell (lyrics screen, chat, dialogs/sheets/menus).
   2. `MobilePlayerPanel.handleBack` (steps down one stage: queue -> Now Playing
      -> mini player).
-  3. Open mobile sidebar (`mobileSidebarOpenProvider`).
-  4. Expanded selection panel / branch navigator `maybePop` (popovers, filters,
+  3. `returnToChatIfPending` (Settings opened from the phone chat returns to
+     the chat).
+  4. Open mobile sidebar (`mobileSidebarOpenProvider`).
+  5. Expanded selection panel / branch navigator `maybePop` (popovers, filters,
      pushed pages, Folders levels).
-  5. Tab root (`NavItem.atRoot`) -> Home; non-root `go` page -> tab root; at
+  6. Tab root (`NavItem.atRoot`) -> Home; non-root `go` page -> tab root; at
      Home -> `SystemNavigator.pop()`.
   `StableBackListener` registers once so rebuilds/rotations never reorder it
   ahead of an expanded selection panel.
@@ -184,14 +186,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   covers only the left region (sets `covered` after slide-in so left region
   goes `Offstage` + `ExcludeFocus`). `DesktopNowPlaying` cycles three
   `NowPlayingViewMode` views (`split`, `lyricsOnly`, `coverOnly`, session state
-  in `nowPlayingViewModeProvider`; shortcuts `V`, `L`, `T`). `AutoHideController`
+  in `nowPlayingViewModeProvider`) with `V`; `L` opens lyrics, `T` toggles
+  translation (when `translateMenuAvailableProvider`), Up/Down step volume. `AutoHideController`
   and `NowPlayingChrome` (`whilePinned`/`pinFloating`/`holdPointer`) keep chrome
   visible during drags, menus, and modals.
 - **Shared song menu (`now_playing_song_menu.dart`):** `openNowPlayingSongMenu`
   wraps `openSongMenu` with live `MenuItemId.sleepTimer` before lyrics and live
   `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
-  desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; `"Go to"`
-  closes Now Playing via `beforeNavigate`.
+  desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; go-to rows
+  close Now Playing via `beforeNavigate`.
 - **Shared Queue UI (`lib/src/playback/ui/queue/`, `lib/src/screens/now_playing/ui/queue_*.dart`):**
   `QueuePanel(host: QueueHost.sheet | QueueHost.panel)` receives
   `QueueRowMenu`, `QueueRowFavorite`, and `QueueRowSelection` hooks so
@@ -254,7 +257,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 ## Settings keys
 
 Declared in `appearance_settings.dart`, `display_settings.dart`,
-`app_cover_seed.dart`, and `right_panel.dart`:
+`app_cover_seed.dart`, and `right_panel.dart` (`library.number_style` in
+`display_settings.dart`: `docs/library.md`):
 
 | Key | Setting / Provider | Default / rules |
 |---|---|---|

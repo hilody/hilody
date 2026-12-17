@@ -18,7 +18,7 @@ UI imports `state/`, never `data/`.
   `playTracks` (`PlayContextKind.queue`).
 - **Start guard (`lib/src/playback/data/start_guard.dart`):** guards
   `playTracks`/`playTracksForTool` only. Scans `trackInfoChunkSize` chunks from
-  `startIndex`, passing on the first non-online row. All-online lists wait <=
+  `startIndex`, passing on the first row that is not online or may play. All-online lists wait <=
   `startGuardWaitProvider` (2 s) for `streamingPluginRowsProvider` and
   `startLockedIdsProvider` (`StreamingGate.lockedIds`). Locks **never** come
   from `RemoteSources` (removed status only). Refusal leaves state untouched and
@@ -60,10 +60,7 @@ UI imports `state/`, never `data/`.
   `cloudAccountResolverProvider` (default `null`); `seekPluginUseProvider`
   tracks seekbar plugin usage ([seek-bar.md](seek-bar.md)); `PlaybackSettingsPage`
   (`lib/src/screens/settings/ui/playback/`) serves `/settings/playback`
-  (`?section=sound` reveals `PlaybackAudioSection`), hosting fades,
-  `SilenceRows`, previous-button policy, Android `playback.own_volume`
-  (`SystemAudio.available`), ReplayGain, and history + `showListenRuleSheet`
-  (`listen_rule_sheet.dart`).
+  (`?section=sound`).
 
 ## Queue model and persistence
 
@@ -75,7 +72,7 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   shuffled, else `sort_key`). Mutations return `QueueEdit` (negative
   provisional ids swapped via `QueueEdit.withRealIds`). `playNext` appends to
   contiguous `playNextRun` after current. `shuffleUpcoming` shuffles upcoming
-  entries only; `unshuffle` clears `shuffle_key`; `reshufflePass` rekeys all
+  entries only (play-next run kept in place); `unshuffle` clears `shuffle_key`; `reshufflePass` rekeys all
   entries in one transaction without putting the finished entry first
   (length >= 2).
 - **Keys and undo:** `placeKeys` (`queue_keys.dart`) rekeys colliding
@@ -189,6 +186,14 @@ stale events and repeat-one loops.
   handoff. `cycleRepeat` steps `off -> all -> one -> off` (revision-guarded
   undo from `allShuffled`/count). `previousPressed` obeys
   `playback.previous_button`; swipes call `previous()`.
+- **Contracts:** a command completes after persistence, never after the
+  engine load; a refused or invalid command changes no state. `trackEnds`
+  fires only on natural ends (never failures, skips, seeks); a throwing
+  `SleepStopPolicy` counts as stop. Manual Next/Previous ignore `one` and the
+  count. Sleep fades never write `playback.volume`; an interrupted one is not
+  restarted. Local entries never ask the port. Widgets change volume only
+  through `volumeControlsProvider`; `volumeViewProvider` never creates the
+  player. A user pause before or during an interruption is never undone.
 - **Fades, volume, silence pause:** engine volume is always
   `base * sleepGain * playGain` (`base` = 100 when `systemVolume` is true and
   `playback.own_volume` is off, else `playback.volume`). Fade-out caps at
@@ -245,8 +250,7 @@ stale events and repeat-one loops.
 - **Bridge (`media_session_bridge.dart`):** also `playbackFocusProvider` (2 s
   timeout -> `FocusDenied`). Listens to plain controller streams, coalesces
   updates (150 ms), diffs snapshots, and publishes `file://` art only (local
-  full cover or `RemoteArtTracker` cached 1024 px file). `startOnRestore` is
-  Linux-only. `MediaControlsState.loading` tracks `PlaybackLoading.shown`;
+  full cover or `RemoteArtTracker` cached 1024 px file). `MediaControlsState.loading` tracks `PlaybackLoading.shown`;
   `canSeek` is false while `opening`.
 - **Repeat mapping:** `one`/count -> `track`, `all`/`allShuffled` -> `playlist`,
   `off` -> `none`. Incoming values equal to published are no-ops so clients
