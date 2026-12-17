@@ -43,13 +43,13 @@ the map below).
 | [docs/plugins.md](plugins.md) | `lib/src/plugins/` package security, catalog, install, runner, store | done |
 | [docs/plugin-runtime.md](plugin-runtime.md) | `rust/crates/hilody_plugin_runtime/` and plugin FFI | done |
 | [docs/plugin-host-api.md](plugin-host-api.md) | Plugin author JS host API and per-kind script contracts | done |
-| `docs/database.md` | Drift tables, triggers, FTS5, GC, schema rules | pending |
-| `docs/lyrics.md` | Offline lyrics parsing, reading, loading, Now Playing UI | pending |
-| `docs/lyrics-online.md` | Online lyrics lookup and `SourceLyricsPort` | pending |
-| `docs/lyrics-translation.md` | Lyrics translation chunking, caching, translation plugins | pending |
-| `docs/ai.md` | AI chat engine (`lib/src/ai/` domain, data, state) | pending |
-| `docs/ai-ui.md` | AI chat UI surfaces, Ask AI entries, AI settings | pending |
-| `docs/fonts.md` | Font selection, catalog downloads, custom font imports | pending |
+| [docs/database.md](database.md) | Drift tables, triggers, FTS5, GC, schema rules | done |
+| [docs/lyrics.md](lyrics.md) | Offline lyrics parsing, reading, loading, Now Playing UI | done |
+| [docs/lyrics-online.md](lyrics-online.md) | Online lyrics lookup and `SourceLyricsPort` | done |
+| [docs/lyrics-translation.md](lyrics-translation.md) | Lyrics translation chunking, caching, translation plugins | done |
+| [docs/ai.md](ai.md) | AI chat engine (`lib/src/ai/` domain, data, state) | done |
+| [docs/ai-ui.md](ai-ui.md) | AI chat UI surfaces, Ask AI entries, AI settings | done |
+| [docs/fonts.md](fonts.md) | Font selection, catalog downloads, custom font imports | done |
 
 ## Old to new name map
 
@@ -69,10 +69,10 @@ the map below).
 | `docs/system-architecture-cloud-webdav.md` | [cloud.md](cloud.md) | done |
 | `docs/system-architecture-plugins.md` | [plugins.md](plugins.md) | done |
 | `docs/system-architecture-plugin-runtime.md` | [plugin-runtime.md](plugin-runtime.md) | done |
-| [system-architecture-database.md](system-architecture-database.md) | `docs/database.md` | pending |
-| [system-architecture-lyrics.md](system-architecture-lyrics.md) | `docs/lyrics.md`, `docs/lyrics-online.md` | pending |
-| [system-architecture-lyrics-translation.md](system-architecture-lyrics-translation.md) | `docs/lyrics-translation.md` | pending |
-| [system-architecture-ai.md](system-architecture-ai.md) | `docs/ai.md` | pending |
-| [system-architecture-ai-ui.md](system-architecture-ai-ui.md) | `docs/ai-ui.md` | pending |
-| [system-architecture-ai-settings.md](system-architecture-ai-settings.md) | `docs/ai-ui.md` | pending |
-| [system-architecture-fonts.md](system-architecture-fonts.md) | `docs/fonts.md` | pending |
+| `docs/system-architecture-database.md` | [database.md](database.md) | done |
+| `docs/system-architecture-lyrics.md` | [lyrics.md](lyrics.md), [lyrics-online.md](lyrics-online.md) | done |
+| `docs/system-architecture-lyrics-translation.md` | [lyrics-translation.md](lyrics-translation.md) | done |
+| `docs/system-architecture-ai.md` | [ai.md](ai.md) | done |
+| `docs/system-architecture-ai-ui.md` | [ai-ui.md](ai-ui.md) | done |
+| `docs/system-architecture-ai-settings.md` | [ai-ui.md](ai-ui.md) | done |
+| `docs/system-architecture-fonts.md` | [fonts.md](fonts.md) | done |

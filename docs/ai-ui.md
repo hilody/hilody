@@ -1,0 +1,161 @@
+# AI chat UI and settings
+
+Read when modifying the AI chat panel/page, `ChatHost` shell integration,
+view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
+"Ask AI" entry points, Settings › AI chat, or the prompt template editor. Covers
+`lib/src/ai/ui/`, `lib/src/ai/state/chat_view/`,
+`lib/src/shell/ui/{chat_host_shell,ask_ai_entry_shell}.dart`, and
+`lib/src/screens/settings/{state/ai_prompt_*,ui/ai/}`. Engine internals live in
+[ai.md](ai.md); shell/layout rules in
+[shell-and-navigation.md](shell-and-navigation.md).
+
+## Surfaces, `ChatHost`, and breakpoint hand-over
+
+- **One chat, two surfaces:** `ChatSurface` (`lib/src/ai/ui/chat_surface.dart`)
+  renders the active conversation or history view in both places:
+  - **Desktop (>= 1200 px):** inside the shell's right panel (`RightPanelKind.chat`).
+  - **Mobile (< 1200 px):** inside `ChatPageMobile` on the root navigator at
+    `/chat` (`KPullPage`, registered by `AiExtension`).
+- **`ChatHost` seam (`lib/src/ai/ui/chat_host.dart`, `lib/src/shell/ui/chat_host_shell.dart`):**
+  `ai/ui/` never imports `shell/` or `router/`. `lib/hilody.dart` overrides
+  `chatHostProvider` with `ChatHostShell`:
+  - `isPanel`: reads `rightPanelProvider == RightPanelKind.chat` (the shell
+    decides, never the route stack, so a route pushed above `/chat` cannot
+    accidentally close a closed panel).
+  - `close()`: closes the right panel on desktop, or pops `/chat` (fallback
+    `router.go('/')`) on mobile.
+  - `openQueue()`: switches desktop right panel to `RightPanelKind.queue`, or
+    opens `showChatQueueSheet` on mobile.
+  - `openSettings(location)`: on desktop, `router.go(location)` beside the
+    panel. On mobile, routes outside the shell push over `/chat`; shell-branch
+    Settings routes cannot push over `/chat`, so `ChatHostShell` records a
+    `ChatReturn` in `chatReturnProvider` (capturing `openedPath`, the page under
+    `/chat`, and whether Now Playing was open), closes Now Playing, navigates
+    with `router.go`, and clears `chatReturnProvider` once the user leaves that
+    Settings page. Non-Settings shell routes (e.g., opening a created playlist)
+    clear `chatReturnProvider` and follow normal tab Back rules.
+- **1200 px hand-over (`AppShell._syncChatPlace` in `lib/src/shell/ui/app_shell.dart`):**
+  When crossing the desktop/mobile breakpoint, the shell moves an open chat
+  between the right panel and `/chat` automatically without losing session or
+  draft state.
+- **Play context label:** `AiPlayContextLabelSync`
+  (`lib/src/ai/ui/play_context_label_sync.dart`) wraps the shell body in
+  `AppShell` and syncs the localized queue-source label into
+  `aiPlayContextLabelProvider` post-frame.
+
+## View state that outlives widgets (`lib/src/ai/state/chat_view/`)
+
+Breakpoint swaps unmount one surface and mount the other (no `GlobalKey`
+reparenting across the swap). Persistent UI state lives in keep-alive providers
+so swaps are seamless:
+
+- `chatMessagesHoldProvider` (`chat_view_state.dart`): watched by `ChatSurface`
+  so the active conversation's message list stays alive across panel/page swaps.
+- `ComposerDraft` (`composer_draft.dart`): stores `TextEditingValue` with
+  `composing: TextRange.empty` (IME composing range is widget-local; comparing
+  without it in `composer_draft_binding.dart` avoids cancelling active IME
+  composition).
+- `composerSendNoticeProvider` (`composer_view.dart`): holds the active
+  refused-send notice (`NoticeMissingData`, `NoticeOversize`,
+  `NoticeSendFailed`) across swaps.
+- History grouping (`history_view.dart`) groups by local calendar day (not
+  rolling 24-hour windows).
+
+## Answer renderer, composer, and cards
+
+- **Streaming markdown (`assistant_blocks.dart`, `chat_markdown.dart`, `lib/src/ai/ui/markdown/`):**
+  - `AssistantBlocks` feeds deltas incrementally into `ChatMarkdownStream`.
+    Closed blocks are parsed once and batched into immutable `_BlockGroup`
+    widgets of 40 blocks each, keyed by block index via `GlobalKey` so a closing
+    track box retains its scroll position when moving out of the open tail.
+    Streaming deltas only re-parse and rebuild the open tail.
+  - **`[[t:ID]]` known-tracks gate (`track_row.dart`):** `ChatKnownTracks`
+    provides the `Set<int>` of track IDs actually seen in the conversation
+    (tool results from `songRowIdColumn`, `DonePart` changes, context chips).
+    `ChatTrackRow` renders a tappable song row only when `ID` is in
+    `ChatKnownTracks` and exists; unknown or fabricated IDs render as literal
+    `[[t:ID]]` text. Consecutive song rows render inside a capped `KCappedList`
+    (`chatListMaxRows = 8`).
+- **Composer lock table & IME (`composer_view.dart`, `composer_field.dart`, `composer_text_controller.dart`):**
+  - **While streaming or running tools:** button switches to `ComposerAction.stop`;
+    plugin, model, permission pickers and prompt chips lock; text field stays
+    editable so the user can draft the next message.
+  - **While a confirmation card is `pending`:** all controls stay enabled;
+    sending a new message denies the pending card.
+  - **Plugin removed / reinstalled:** field locks (`editable = false`) and shows
+    `NoticeRemoved` / `NoticeReinstalled`.
+  - **Sending prerequisites:** requires a ready plugin (key/model/required
+    config) and no struck chip (`NoticeStruckChip`, attached chip whose tool
+    group is off). `NoticeNoTools` is informational and never blocks send.
+  - **IME & keyboard:** `isComposing(value)` checks valid non-collapsed
+    composing range. While composing, Enter and `{{` belong to the IME (never
+    submitting or opening the variable autocomplete list) and
+    `ComposerTextController` preserves the IME underline inside painted
+    `{{variable}}` spans. Desktop: Enter sends, Shift+Enter inserts newline.
+    Mobile: Enter inserts newline (send button submits).
+- **Cards (`lib/src/ai/ui/cards/`):**
+  - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,
+    `UnknownResultCard`. `SkippedCard` derives its reason/refusal via
+    `skipFromResultText` (`skipped_card.dart`).
+  - `TrackRowsPreview` (`track_rows_preview.dart`) renders compact non-tappable
+    song snapshots (all rows up to 6, else 5 + expand button; capped scroll box
+    above 8) and fetches `TrackInfo` in batches via `trackRowLoaderProvider`
+    with zero per-row live DB watches.
+
+## "Ask AI" entry points and page suggestions
+
+- **Entry seam (`lib/src/library/ui/menus/ask_ai_entry.dart`, `lib/src/shell/ui/ask_ai_entry_shell.dart`):**
+  Wired in `lib/hilody.dart` (`askAiEntryOverride`). Menus and detail screens
+  call `AskAiEntry` to attach a context chip (`ChipPart`) and open the chat
+  surface (desktop right panel or mobile `/chat`) without `library/` importing
+  `ai/`.
+- **Page suggestions (`page_suggestions.dart`, `chat_suggestions_sync.dart`):**
+  Supplies context-aware prompt suggestions matching the current library/detail
+  screen.
+
+## Settings › AI chat and prompt editor
+
+Owned by `lib/src/screens/settings/ui/ai/` and
+`lib/src/screens/settings/state/ai_prompt_*.dart`. Every control applies and
+saves immediately.
+
+- **Routes & link seam:**
+  - `lib/src/ai/ui/ai_settings_link.dart` declares `aiSettingsLocation`
+    (`'/settings/ai'`) and `aiPluginStoreLocation`
+    (`'/settings/plugins?kind=aiChat'`) so `ai/ui/` never imports
+    `SettingsPaths`.
+  - `SettingsPaths` (`lib/src/screens/settings/settings_routes.dart`) adds
+    `aiPromptNew` (`'/settings/ai/prompt/new'`) and
+    `aiPrompt(index)` (`'/settings/ai/prompt/$index'`).
+- **Seven sections in `AiSettingsPage` (`ai_settings_page.dart`):**
+  1. `AiServicesSection`: installed `ai-chat` plugins, add-service link, and
+     `aiRemovedPluginNameProvider` notice when `ai.last_plugin` was removed.
+  2. `AiPermissionSection`: default `AiPermission` picker; switching to `auto`
+     invokes shared `confirmAutoMode` (`lib/src/ai/ui/auto_mode_confirm.dart`,
+     also used by the chat composer picker) while `ai.auto_ask` is true.
+  3. `AiInstructionsSection`: standing instructions editor capped at
+     `instructionsMaxChars` (`2000` code points, enforced in the controller).
+  4. `AiToolsSection`: 11 `ai.tools.<group>` switches plus `ai.var_bypass`.
+  5. `AiPromptsSection`: `ReorderableToggleList` over `ai.prompts` with reset
+     and add/edit links; unknown templates from newer app versions stay in the
+     stored list untouched.
+  6. `AiHistorySection`: conversation/storage stats and clear-all action.
+  7. `AiConfirmSection`: rendered only when `!ref.watch(aiAutoAskProvider)` so
+     the user can re-enable the auto-mode confirmation prompt.
+- **Shared built-in text helpers:** `lib/src/ai/ui/ai_builtin_texts.dart`
+  provides localized titles/descriptions for built-in prompt templates and
+  variables; both `ai/ui/composer/` and 7 files under `screens/settings/ui/ai/`
+  import it directly (there is no duplicate copy in `screens/`).
+- **Prompt editor (`prompt_editor_*.dart`, `screens/settings/state/ai_prompt_*.dart`):**
+  - State & validation live in `lib/src/screens/settings/state/ai_prompt_editor.dart`.
+  - Live preview (`buildPreview` in `lib/src/screens/settings/state/ai_prompt_preview.dart`)
+    renders variables using fixed sample data only (never reading the playing
+    song), distinguishing `text`, `value`, `input`, `off` (disabled tool group),
+    and `unknown`.
+  - Discard guard: `promptEditorGuardProvider`
+    (`lib/src/screens/settings/state/ai_prompt_editor_guard.dart`) attaches the
+    open editor's confirm callback so `onExit` (sidebar/top-bar navigation or
+    Back) prompts before discarding unsaved edits.
+- **Plugin pages integration:** `screens/plugins/` (`plugin_head_card.dart`,
+  remove flow) surfaces AI chat usage and conversation counts for `ai-chat`
+  plugins via `aiChatStatsProvider`.
