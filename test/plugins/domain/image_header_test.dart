@@ -90,6 +90,11 @@ void main() {
       expect(_problem('t.webp', webpExtended(8, 2049)), ImageProblem.size);
     });
 
+    test('oversized WebP keeps its dimensions on the refused header', () {
+      final h = readImageHeader('t.webp', webpLossy(2049, 8));
+      expect((h.problem, h.width, h.height), (ImageProblem.size, 2049, 8));
+    });
+
     test('a bad VP8 start code or VP8L signature is refused', () {
       final lossy = webpLossy(8, 8)..[23] = 0;
       expect(_problem('t.webp', lossy), ImageProblem.format);
