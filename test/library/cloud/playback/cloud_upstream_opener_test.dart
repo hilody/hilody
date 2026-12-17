@@ -450,68 +450,100 @@ void main() {
     },
   );
 
-  test(
-    'body cleanup releases stream once and logs cancel failure by type',
-    () async {
-      final prevLevel = Logger.root.level;
-      Logger.root.level = Level.ALL;
-      final logs = <String>[];
-      final logSub = Logger.root.onRecord.listen(
-        (r) => logs.add('${r.level.name} ${r.message}'),
-      );
-      addTearDown(() async {
-        Logger.root.level = prevLevel;
-        await logSub.cancel();
-      });
+  test('body cleanup releases stream once across done+close and logs cancel failure by type', () async {
+    final prevLevel = Logger.root.level;
+    Logger.root.level = Level.ALL;
+    final logs = <String>[];
+    final logSub = Logger.root.onRecord.listen(
+      (r) => logs.add('${r.level.name} ${r.message}'),
+    );
+    addTearDown(() async {
+      Logger.root.level = prevLevel;
+      await logSub.cancel();
+    });
 
-      var closeCount = 0;
-      final controller = StreamController<List<int>>(
-        onCancel: () =>
-            Future<void>.error(StateError('cancel boom secret-url')),
+    var doneCloseCount = 0;
+    final doneProvider = _FakeProvider((_, _, _, _, _) async {
+      return Ok(
+        SourceStreamResponse(
+          status: 206,
+          headers: const {
+            'content-range': 'bytes 0-3/4',
+            'content-length': '4',
+          },
+          body: Stream.value(const [1, 2, 3, 4]),
+          close: () => doneCloseCount++,
+        ),
       );
-      final provider = _FakeProvider((_, _, _, _, _) async {
-        return Ok(
-          SourceStreamResponse(
-            status: 206,
-            headers: const {
-              'content-range': 'bytes 0-3/4',
-              'content-length': '4',
-            },
-            body: controller.stream,
-            close: () => closeCount++,
-          ),
-        );
-      });
-      final opener = CloudUpstreamOpener(
-        provider: provider,
-        locator: 'song.flac',
-        origin: origin,
-        sourceName: 'Home NAS',
-        limits: limits,
-        clock: const SystemOpenClock(),
-        onAuthFailed: (_) {},
-      );
-      final opened = await opener.open(
-        UpstreamTarget(Uri(), const {}),
-        0,
-        3,
-        cancel: CancelToken(),
-        deadline: const Duration(seconds: 5),
-      );
-      final chunk =
-          (opened as Ok<ChunkResult, RemoteFailure?>).value as ChunkOpen;
-      await chunk.handle.close();
-      await chunk.handle.close();
-      await pumpEventQueue();
+    });
+    final doneOpener = CloudUpstreamOpener(
+      provider: doneProvider,
+      locator: 'done.flac',
+      origin: origin,
+      sourceName: 'Home NAS',
+      limits: limits,
+      clock: const SystemOpenClock(),
+      onAuthFailed: (_) {},
+    );
+    final doneOpened = await doneOpener.open(
+      UpstreamTarget(Uri(), const {}),
+      0,
+      3,
+      cancel: CancelToken(),
+      deadline: const Duration(seconds: 5),
+    );
+    final doneChunk =
+        (doneOpened as Ok<ChunkResult, RemoteFailure?>).value as ChunkOpen;
+    await doneChunk.handle.read(maxBytes: 4, wait: const Duration(seconds: 1));
+    await doneChunk.handle.read(maxBytes: 4, wait: const Duration(seconds: 1));
+    await doneChunk.handle.close();
+    expect(doneCloseCount, 1);
 
-      expect(closeCount, 1);
-      expect(
-        logs.any((m) => m.contains('cloud body cancel failed (StateError)')),
-        isTrue,
+    var closeCount = 0;
+    final controller = StreamController<List<int>>(
+      onCancel: () => Future<void>.error(StateError('cancel boom secret-url')),
+    );
+    final provider = _FakeProvider((_, _, _, _, _) async {
+      return Ok(
+        SourceStreamResponse(
+          status: 206,
+          headers: const {
+            'content-range': 'bytes 0-3/4',
+            'content-length': '4',
+          },
+          body: controller.stream,
+          close: () => closeCount++,
+        ),
       );
-      expect(logs.any((m) => m.contains('secret-url')), isFalse);
-    },
-  );
+    });
+    final opener = CloudUpstreamOpener(
+      provider: provider,
+      locator: 'song.flac',
+      origin: origin,
+      sourceName: 'Home NAS',
+      limits: limits,
+      clock: const SystemOpenClock(),
+      onAuthFailed: (_) {},
+    );
+    final opened = await opener.open(
+      UpstreamTarget(Uri(), const {}),
+      0,
+      3,
+      cancel: CancelToken(),
+      deadline: const Duration(seconds: 5),
+    );
+    final chunk =
+        (opened as Ok<ChunkResult, RemoteFailure?>).value as ChunkOpen;
+    await chunk.handle.close();
+    await pumpEventQueue();
+
+    expect(closeCount, 1);
+    expect(
+      logs.any((m) => m.contains('cloud body cancel failed (StateError)')),
+      isTrue,
+    );
+    expect(logs.any((m) => m.contains('secret-url')), isFalse);
+  });
 
   test('mid-body disconnect recovers at exact byte offset', () async {
     final data = Uint8List.fromList(List.generate(16, (i) => i + 1));

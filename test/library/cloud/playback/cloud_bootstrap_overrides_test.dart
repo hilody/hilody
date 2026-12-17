@@ -106,27 +106,29 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
+      try {
+        await tester.pump();
 
-      expect(
-        bootstrapWatched,
-        isTrue,
-        reason: 'root Consumer must watch cloudPlayTouchBootstrapProvider',
-      );
-      expect(playerCreated, isFalse);
-      expect(
-        capturedRef.read(cloudRemotePlaybackProvider),
-        isA<CloudRemotePlayback>(),
-      );
-      expect(capturedRef.read(cloudLyricsProvider), isA<CloudLyricsImpl>());
-      expect(capturedRef.read(cloudSubsonicSongRefreshProvider), isNotNull);
-      expect(capturedRef.read(cloudAccountResolverProvider), isNotNull);
-      expect(capturedRef.read(openCloudAccountProvider), isNotNull);
-      expect(capturedRef.read(openCloudAccountReAddProvider), isNotNull);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(pumpEventQueue);
-      await tester.pump(const Duration(milliseconds: 1));
+        expect(
+          bootstrapWatched,
+          isTrue,
+          reason: 'root Consumer must watch cloudPlayTouchBootstrapProvider',
+        );
+        expect(playerCreated, isFalse);
+        expect(
+          capturedRef.read(cloudRemotePlaybackProvider),
+          isA<CloudRemotePlayback>(),
+        );
+        expect(capturedRef.read(cloudLyricsProvider), isA<CloudLyricsImpl>());
+        expect(capturedRef.read(cloudSubsonicSongRefreshProvider), isNotNull);
+        expect(capturedRef.read(cloudAccountResolverProvider), isNotNull);
+        expect(capturedRef.read(openCloudAccountProvider), isNotNull);
+        expect(capturedRef.read(openCloudAccountReAddProvider), isNotNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump(const Duration(milliseconds: 1));
+      }
     },
   );
 
@@ -159,12 +161,14 @@ void main() {
           child: const SizedBox.shrink(),
         ),
       );
-      await tester.pump();
-      expect(playerCreated, isFalse);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(pumpEventQueue);
-      await tester.pump(const Duration(milliseconds: 1));
+      try {
+        await tester.pump();
+        expect(playerCreated, isFalse);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump(const Duration(milliseconds: 1));
+      }
     },
   );
 
