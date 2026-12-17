@@ -12263,7 +12263,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSourcesCloudSubsonic => 'Subsonic / Navidrome';
 
   @override
-  String get onlineSourcesCloudSubsonicDesc => 'Your own music server';
+  String get onlineSourcesCloudSubsonicDesc => 'Navidrome, Gonic, Airsonic…';
 
   @override
   String get onlineSourcesCloudWebdav => 'WebDAV';
@@ -13050,4 +13050,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudSetupHint =>
       'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).';
+
+  @override
+  String cloudAccountCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n accounts',
+      one: '1 account',
+    );
+    return '$_temp0';
+  }
 }

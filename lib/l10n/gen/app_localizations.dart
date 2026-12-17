@@ -17334,7 +17334,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesCloudSubsonicDesc.
   ///
   /// In en, this message translates to:
-  /// **'Your own music server'**
+  /// **'Navidrome, Gonic, Airsonic…'**
   String get onlineSourcesCloudSubsonicDesc;
 
   /// No description provided for @onlineSourcesCloudWebdav.
@@ -18476,6 +18476,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).'**
   String get cloudSetupHint;
+
+  /// No description provided for @cloudAccountCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 account} other{{n} accounts}}'**
+  String cloudAccountCount(int n);
 }
 
 class _AppLocalizationsDelegate

@@ -240,7 +240,7 @@
     }
   },
   "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
-  "onlineSourcesCloudSubsonicDesc": "Your own music server",
+  "onlineSourcesCloudSubsonicDesc": "Navidrome, Gonic, Airsonic…",
   "onlineSourcesCloudWebdav": "WebDAV",
   "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
   "onlineSourcesCloudDrive": "Google Drive",

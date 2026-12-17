@@ -7,6 +7,7 @@ import '../../../foundation/text/text_fold.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../domain/source/source_list.dart';
+import '../../state/source/cloud_kind_setting.dart';
 import '../../state/source/online_sources_provider.dart';
 import '../states/online_clock.dart';
 import 'cloud_rows.dart';
@@ -69,7 +70,9 @@ class _SheetBody extends ConsumerStatefulWidget {
 
 class _SheetBodyState extends ConsumerState<_SheetBody> {
   // Both reset on each open: the sheet is built fresh.
-  _Chip _chip = _Chip.music;
+  late _Chip _chip = ref.read(cloudKindSettingProvider) != null
+      ? _Chip.cloud
+      : _Chip.music;
   final _query = TextEditingController();
   late final SheetActions _actions = SheetActions(context, ref);
 
@@ -99,7 +102,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
           onStore: _actions.openStore,
           onClose: _actions.close,
         ),
-        if (rows.length >= _filterFrom)
+        if (rows.length >= _filterFrom || _query.text.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               KSpace.x4,
@@ -160,9 +163,11 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
       return CloudRows(
         folded: folded,
         empty: _none(l10n.onlineSourcesCloudNoMatch(q)),
+        onPickKind: _actions.pickCloud,
       );
     }
     if (view == null) return const SizedBox.shrink();
+    final cloudActive = ref.watch(cloudKindSettingProvider) != null;
     final now = ref.watch(onlineClockProvider)();
     final shown = [
       for (final r in view.rows)
@@ -175,7 +180,18 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
         for (final r in shown)
           SourceRow(
             key: ValueKey(r.installId),
-            row: r,
+            row: cloudActive && r.isCurrent
+                ? SourceRowData(
+                    installId: r.installId,
+                    name: r.name,
+                    capabilities: r.capabilities,
+                    locked: r.locked,
+                    pinned: r.pinned,
+                    usedAt: r.usedAt,
+                    isCurrent: false,
+                    broken: r.broken,
+                  )
+                : r,
             unlocked: view.unlocked,
             now: now,
             onPick: () => _actions.pick(r.installId),

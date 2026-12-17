@@ -9433,7 +9433,7 @@
     }
   },
   "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
-  "onlineSourcesCloudSubsonicDesc": "Your own music server",
+  "onlineSourcesCloudSubsonicDesc": "Navidrome, Gonic, Airsonic…",
   "onlineSourcesCloudWebdav": "WebDAV",
   "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
   "onlineSourcesCloudDrive": "Google Drive",
@@ -9866,5 +9866,13 @@
   "cloudTags": "Tags not read yet",
   "cloudTrackId": "Song ID",
   "cloudTagsHint": "The title comes from the file name. Artist, album, cover and duration appear after Hilody reads the file tags on {name}.",
-  "cloudSetupHint": "Subsonic / Navidrome or WebDAV (Nextcloud, Synology…)."
+  "cloudSetupHint": "Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).",
+  "cloudAccountCount": "{n, plural, =1{1 account} other{{n} accounts}}",
+  "@cloudAccountCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }
