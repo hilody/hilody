@@ -1,0 +1,113 @@
+# Platform layer and native channels
+
+Read this file when changing OS abstractions in `lib/src/platform/` or native
+channel handlers under `android/`, `ios/`, or `linux/`. Every OS difference
+sits behind a `platform/domain/` interface with one provider file in
+`lib/src/platform/state/` and platform implementations in `lib/src/platform/data/`.
+For module DAG rules and Android backup exclusions, see
+[ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## Platform interfaces
+
+| Interface (`lib/src/platform/domain/`) | Provider (`lib/src/platform/state/`) | Android | iOS | Linux |
+|---|---|---|---|---|
+| `AppPaths` | `appPathsProvider` (bootstrap override) | `AndroidAppPaths` (AppSupport `data`/`config`, AppCache) | `IosAppPaths` (AppSupport `data`/`config`, AppCache; never `Documents`) | `LinuxAppPaths` (XDG base dirs + `hilody`) |
+| `SettingsStore`, `SettingsSaveStatus` | `settingsStoreProvider`, `settingsSaveFailingProvider` | `JsonSettingsStore` (`configDir/settings.json`) | `JsonSettingsStore` | `JsonSettingsStore` |
+| `DeviceIdSource` | `deviceIdProvider` (bootstrap override) | `FileDeviceId` (`dataDir/device_id`) | `FileDeviceId` | `FileDeviceId` |
+| `StorageVolumes` | `storageVolumesProvider` | `AndroidStorageVolumes` | `IosStorageVolumes` (startup override using `Documents` root) | `LinuxStorageVolumes` |
+| `LocalAudioCatalog` | `localAudioCatalogProvider` | `MediaStoreAudioCatalog` (`hilody/media_store`) | `DocumentsAudioCatalog` (`hilody/documents` + security-scoped bookmarks) | `LinuxAudioCatalog` (filesystem walk) |
+| `MediaPermissions` | `mediaPermissionsProvider`, `mediaPermissionStateProvider` | `AndroidMediaPermissions` (`permission_handler` + `sdkInt`) | `NoMediaPermissions` | `NoMediaPermissions` |
+| `MediaControls` | `mediaControlsProvider` | `AndroidMediaControls` (`audio_service` + `audio_session`) | `AndroidMediaControls` (`audio_service` + `audio_session`) | `MprisMediaControls` (D-Bus MPRIS 2.2) |
+| `SystemAudio` | `systemAudioProvider` | `AndroidSystemAudio` (`hilody/system_audio` + `/events`) | `NoSystemAudio` (`available: false`) | `NoSystemAudio` (`available: false`) |
+| `NetworkCost` | `networkCostProvider` | `ChannelNetworkCost` (`hilody/network_cost`) | `ChannelNetworkCost` (`hilody/network_cost`) | `LinuxNetworkCost` (D-Bus NetworkManager) |
+| `DocumentPicker` | `documentPickerProvider` (`documentPickerSupported`) | `AndroidDocumentPicker` (`hilody/documents` SAF) | `IosDocumentPicker` (`hilody/documents` UIDocumentPicker) | `LinuxDocumentPicker` (`file_selector` + `dart:io`) |
+| `ImageFilePicker` | `imageFilePickerProvider` | `GalleryImageFilePicker` (`image_picker`) | `GalleryImageFilePicker` (`image_picker`) | `LinuxImageFilePicker` (`file_selector`) |
+| `FileManager` | `fileManagerProvider` | `UnsupportedFileManager` (`canReveal: false`) | `UnsupportedFileManager` (`canReveal: false`) | `LinuxFileManager` (`org.freedesktop.FileManager1` + `xdg-open` fallback) |
+| `LinkOpener` | `linkOpenerProvider` | `ChannelLinkOpener` (`hilody/links`) | `ChannelLinkOpener` (`hilody/links`) | `LinuxLinkOpener` (`gio open` then `xdg-open`) |
+| `WindowCloseGuard` | `windowCloseGuardProvider` | `NoopWindowCloseGuard` | `NoopWindowCloseGuard` | `LinuxWindowCloseGuard` (`window_manager`) |
+
+Additional platform helpers:
+
+- `loadNativeLibrary` (`lib/src/platform/data/native_library.dart`): initializes
+  `RustLib` (opens `rust_lib_hilody.framework/rust_lib_hilody` on iOS) and
+  exposes crate versions via `nativeVersionsProvider`.
+- `ImageDropTarget` (`lib/src/platform/ui/image_drop_target.dart`): accepts
+  dropped local image files via `desktop_drop` on Linux; passthrough elsewhere.
+- `resolveEdgeToEdge` / `resendOverlayStyle` (`lib/src/platform/data/edge_to_edge.dart`,
+  `edgeToEdgeProvider`): enables `SystemUiMode.edgeToEdge` on Android API 29+.
+  Because the window mode and system bar overlay style belong to the Activity
+  (and are lost when a new Activity attaches to a cached engine kept alive by
+  the audio service), `HilodyApp` calls `edgeToEdgeProvider.notifier.reapply()`
+  on every `resumed` lifecycle event, ending with `resendOverlayStyle()`.
+
+## Android native channels
+
+`MainActivity` (`android/app/src/main/kotlin/io/github/hilody/hilody/MainActivity.kt`)
+extends `AudioServiceActivity`, binds hardware volume keys to
+`AudioManager.STREAM_MUSIC`, refreshes `SystemAudioChannel` on `onResume`, and
+registers five channels in `configureFlutterEngine`:
+
+| Channel | Native owner | Dart caller | Methods / events |
+|---|---|---|---|
+| `hilody/media_store` | `MediaStoreChannel.kt` | `MediaStoreChannelClient` (`lib/src/platform/data/media_store/media_store_channel_client.dart`) | `sdkInt`, `primaryRoot`, `scanFolders` (single-flight, API 29+, 3 min watchdog), `listAudio`, `listLyrics`, `audioFolders` (3-thread daemon pool; returns parallel lists) |
+| `hilody/documents` | `DocumentChannel.kt` | `DocumentChannel` (`lib/src/platform/data/document_channel.dart`), `AndroidDocumentPicker` | `open` (`ACTION_OPEN_DOCUMENT`), `create` (`ACTION_CREATE_DOCUMENT`), `read` (bounded `max` bytes -> `too_large`), `write` (`wt` fallback `w`), `discard` (`deleteDocument`). Process-level object holding a weak Activity across recreations. |
+| `hilody/links` | `LinkChannel.kt` | `ChannelLinkOpener` (`lib/src/platform/data/link_opener_channel.dart`) | `open({url})` -> `bool`. Enforces `https`, non-empty host, no userinfo/`@`; never logs the URL; starts `ACTION_VIEW` with `FLAG_ACTIVITY_NEW_TASK`. |
+| `hilody/network_cost` | `NetworkCostChannel.kt` | `ChannelNetworkCost` (`lib/src/platform/data/network_cost/network_cost_channel.dart`) | EventChannel emitting `unmetered`, `metered`, `offline`, or `unknown` via `ConnectivityManager` (`ACCESS_NETWORK_STATE`). Registered only while Dart listens. |
+| `hilody/system_audio`, `hilody/system_audio/events` | `SystemAudioChannel.kt`, `SystemAudioReader.kt`, `OutputSwitcher.kt` | `AndroidSystemAudio` (`lib/src/platform/data/system_audio/android_system_audio.dart`) | Methods: `setVolume`, `step`, `setMuted` (each replies with the read-back state), `showVolumePanel`, `openOutputSwitcher`. Events: deduped state maps while Dart listens (broadcasts, `AudioDeviceCallback`, `MediaRouter`). Registered once per engine. |
+
+`OutputSwitcher.kt` selects the system output picker by Android API level and
+falls through on failure: API 34+ `MediaRouter2.showSystemOutputSwitcher()`,
+API 31-33 SystemUI broadcast, API 30 system Settings media-output panel, and
+Bluetooth settings as final fallback.
+
+`initAndroidMediaSession` (`lib/src/platform/state/media_controls_provider.dart`)
+runs once per process for Android and iOS, keeping
+`androidStopForegroundOnPause: false` so Android 12+ can resume from the
+background without foreground-service restrictions.
+
+## iOS native channels and runtime notes
+
+`AppDelegate.swift` (`ios/Runner/AppDelegate.swift`) registers three channels
+inside `didInitializeImplicitFlutterEngine`:
+
+| Channel | Native owner | Dart caller | Methods / events |
+|---|---|---|---|
+| `hilody/documents` | `DocumentChannel.swift` | `DocumentChannel`, `IosDocumentPicker`, `DocumentsAudioCatalog` | `pickFolder` (optional security-scoped bookmark when external to container), `openAccess` (batch resolve + renew bookmarks, 4 s deadline, skips `.Trash`), `adoptAccess`, `closeAccess`, `open`, `export` (temp copy via `UIDocumentPickerViewController`), `read` (bounded `NSFileCoordinator`, 30 s timeout), `discard` (no-op); `create` returns `unavailable`, `write` returns `unsupported` |
+| `hilody/links` | `LinkChannel.swift` | `ChannelLinkOpener` | `open({url})` -> `bool`. Same `https`/no-userinfo rule and no-logging invariant as Android; calls `UIApplication.shared.open`. |
+| `hilody/network_cost` | `NetworkCostChannel.swift` | `ChannelNetworkCost` | EventChannel backed by `NWPathMonitor` while Dart listens (`unsatisfied` -> `offline`, `isExpensive || isConstrained` -> `metered`, else `unmetered`). |
+
+Key iOS configuration and lifecycle invariants:
+
+- `ios/Runner/Info.plist` enables `UIBackgroundModes: [audio]`,
+  `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` (exposes the
+  Hilody folder in the Files app), `NSPhotoLibraryUsageDescription`, and
+  `NSLocalNetworkUsageDescription` (LAN user sources; refusal surfaces as
+  `unreachable`).
+- `lib/hilody_ios_start.dart` (`recoverOldDatabase`) protects user music in
+  `Documents` during pre-release schema changes by moving an incompatible DB
+  and its companion folders aside instead of requiring reinstall.
+
+## Linux runner and desktop services
+
+Linux uses the standard GTK runner (`linux/runner/my_application.cc`,
+`G_APPLICATION_NON_UNIQUE`, no custom MethodChannels) and communicates with
+desktop services directly from Dart:
+
+- **MPRIS 2.2** (`lib/src/platform/data/media_controls/mpris/`): acquires
+  `org.mpris.MediaPlayer2.hilody` on the session bus, falling back to
+  `.instance<pid>` and `.instance<pid>_1..5` (`mpris_bus_name.dart`) so
+  multiple instances or hot restarts do not collide. Coalesces property updates
+  over 150 ms (`mprisCoalesceWindow`).
+- **Window close guard** (`LinuxWindowCloseGuard`): intercepts close via
+  `window_manager` (which disconnects Flutter's `onExitRequested`), hides the
+  window, runs the capped flush, destroys the window (1 s timeout), and calls
+  `exit(0)`. A second close during flush exits immediately.
+- **File manager** (`LinuxFileManager`): calls `org.freedesktop.FileManager1`
+  (`ShowItems` / `ShowFolders`, 5 s timeout) over the session bus, falling back
+  to `xdg-open`.
+- **Link opener** (`LinuxLinkOpener`): runs `gio open`, then `xdg-open` with
+  stderr/stdout redirected to `/dev/null` so the URL is never printed (2 s
+  timeout).
+- **Network cost** (`LinuxNetworkCost`): reads `org.freedesktop.NetworkManager`
+  `State` and `Metered` properties on the system bus; treats unreadable or
+  unknown desktop state as `unmetered`.
