@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/package/lottie_rules.dart';
@@ -13,6 +15,8 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart'
+    show KLottieThumb, lottieDecodeTimeBox;
 
 import '../../plugins/state/state_test_support.dart';
 import '../../support/async_settle.dart';
@@ -39,6 +43,42 @@ class _Installed {
       );
 
   SeekSkinKey key([double dpr = 2]) => (style: style(), dpr: dpr);
+}
+
+class _ScriptedSkinLoader extends SeekSkinLoader {
+  _ScriptedSkinLoader({
+    required super.codecFactory,
+    this.shouldTimeout,
+    this.beforeDecode,
+  });
+
+  final bool Function(int call, String name)? shouldTimeout;
+  final Future<void> Function(int call, String name)? beforeDecode;
+  int decodeCalls = 0;
+
+  @override
+  Future<SkinImageResult> decode(
+    String name,
+    Uint8List bytes, {
+    required double boxWidth,
+    required double boxHeight,
+    required double dpr,
+    int frames = 1,
+  }) async {
+    final call = ++decodeCalls;
+    await beforeDecode?.call(call, name);
+    if (shouldTimeout?.call(call, name) ?? false) {
+      return const SkinImageRefused('timeout');
+    }
+    return super.decode(
+      name,
+      bytes,
+      boxWidth: boxWidth,
+      boxHeight: boxHeight,
+      dpr: dpr,
+      frames: frames,
+    );
+  }
 }
 
 void main() {
@@ -386,5 +426,385 @@ void main() {
       expect(seekSkinKey(p.style(), 2.6), seekSkinKey(p.style(), 2.55));
       expect(seekSkinKey(p.style(), 2.6), isNot(seekSkinKey(p.style(), 3)));
     });
+  });
+
+  group('timeout retry', () {
+    Future<StateHarness> harnessWith(SeekSkinLoader loader) async {
+      return StateHarness(
+        more: [seekSkinLoaderProvider.overrideWithValue(loader)],
+      );
+    }
+
+    Future<_Installed> installIn(StateHarness harness, String slug) async {
+      final package = switch (readPackage(
+        File('$_zips/$slug.zip').readAsBytesSync(),
+      )) {
+        Ok(:final value) => value,
+        Err(:final error) => fail('refused: $error'),
+      };
+      final id = repoInstallId(_url, slug);
+      final dir = await harness.container
+          .read(pluginFilesProvider)
+          .write(id, package);
+      await harness.container
+          .read(pluginRowsProvider)
+          .installOrRevive(
+            id,
+            PluginDraft.fromPackage(package, packageDir: dir),
+            PluginSource.repo(_url, slug),
+          );
+      return _Installed(id, dir, package);
+    }
+
+    HeldSkinPackage heldOf(_Installed p) => HeldSkinPackage(
+      spec: p.package.manifest.seekbar!,
+      assets: p.package.assets,
+      dpr: 2,
+    );
+
+    test(
+      'seekSkinProvider retries once after timeout and keeps thumb',
+      () async {
+        final c = FakeCodecFactory();
+        final loader = _ScriptedSkinLoader(
+          codecFactory: c.call,
+          shouldTimeout: (call, _) => call == 1,
+        );
+        final harness = await harnessWith(loader);
+        addTearDown(harness.dispose);
+        final p = await installIn(harness, 'snail');
+        final provider = seekSkinProvider(p.key());
+        final sub = harness.container.listen(provider, (_, _) {});
+        final skin = await harness.container.read(provider.future);
+        expect(skin.thumb, isNotNull);
+        expect(skin.problems, isEmpty);
+        expect(loader.decodeCalls, 2);
+        expect(c.live, 1);
+        sub.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.live, 0);
+      },
+    );
+
+    test('seekSkinProvider stops after two timeouts without looping', () async {
+      final c = FakeCodecFactory();
+      final loader = _ScriptedSkinLoader(
+        codecFactory: c.call,
+        shouldTimeout: (_, _) => true,
+      );
+      final harness = await harnessWith(loader);
+      addTearDown(harness.dispose);
+      final p = await installIn(harness, 'snail');
+      final provider = seekSkinProvider(p.key());
+      final sub = harness.container.listen(provider, (_, _) {});
+      final skin = await harness.container.read(provider.future);
+      expect(skin.thumb, isNull);
+      expect(skin.problems.values, contains('timeout'));
+      expect(loader.decodeCalls, 2);
+      expect(c.live, 0);
+      sub.close();
+    });
+
+    test(
+      'seekSkinProvider disposes attempt 1 thumb when emitter times out',
+      () async {
+        final c = FakeCodecFactory();
+        // rocket decodes thumb (call 1) then emitter (call 2); timeout call 2.
+        final loader = _ScriptedSkinLoader(
+          codecFactory: c.call,
+          shouldTimeout: (call, _) => call == 2,
+        );
+        final harness = await harnessWith(loader);
+        addTearDown(harness.dispose);
+        final p = await installIn(harness, 'rocket');
+        final provider = seekSkinProvider(p.key());
+        final sub = harness.container.listen(provider, (_, _) {});
+        final skin = await harness.container.read(provider.future);
+        expect(skin.thumb, isNotNull);
+        expect(skin.emitter, isNotNull);
+        expect(skin.problems, isEmpty);
+        expect(loader.decodeCalls, 4);
+        expect(c.created, hasLength(3));
+        expect(c.live, 2, reason: 'attempt 1 thumb was disposed before retry');
+        sub.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.live, 0);
+      },
+    );
+
+    test('seekSkinProvider disposed between attempts skips retry and disposes attempt 1', () async {
+      final c = FakeCodecFactory();
+      final emitterReached = Completer<void>();
+      final releaseEmitter = Completer<void>();
+      final loader = _ScriptedSkinLoader(
+        codecFactory: c.call,
+        beforeDecode: (call, _) async {
+          if (call == 2) {
+            emitterReached.complete();
+            await releaseEmitter.future;
+          }
+        },
+        shouldTimeout: (call, _) => call == 2,
+      );
+      final harness = await harnessWith(loader);
+      addTearDown(harness.dispose);
+      final p = await installIn(harness, 'rocket');
+      final blockerA = await installIn(harness, 'snail');
+      final blockerB = await installIn(harness, 'car');
+
+      final sub = harness.container.listen(
+        seekSkinProvider(p.key()),
+        (_, _) {},
+      );
+      await emitterReached.future;
+      expect(c.live, 1, reason: 'attempt 1 thumb decoded');
+
+      // Fill the remaining slot and queue a second blocker so p's retry must
+      // wait in the queue behind blockerA and blockerB.
+      c.hold = true;
+      final subA = harness.container.listen(
+        seekSkinProvider(blockerA.key()),
+        (_, _) {},
+      );
+      final subB = harness.container.listen(
+        seekSkinProvider(blockerB.key()),
+        (_, _) {},
+      );
+      await until(
+        () => c.heldCount >= 1,
+        timeout: const Duration(seconds: 2),
+        what: 'blockerA to occupy the second slot',
+      );
+
+      // Let attempt 1 finish with emitter timeout; blockerB takes the freed
+      // slot while p disposes attempt 1 and enqueues attempt 2.
+      releaseEmitter.complete();
+      await until(
+        () => c.heldCount >= 2 && c.live == 0,
+        timeout: const Duration(seconds: 2),
+        what: 'attempt 1 to be disposed and blockerB to occupy the queue',
+      );
+      expect(c.live, 0);
+      // Calls so far: rocket thumb (1), rocket emitter (2), blockerA (3), blockerB (4).
+      final callsBeforeDispose = loader.decodeCalls;
+
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+      c.release();
+      await harness.container.read(seekSkinProvider(blockerA.key()).future);
+      await harness.container.read(seekSkinProvider(blockerB.key()).future);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        loader.decodeCalls,
+        callsBeforeDispose,
+        reason: 'disposed provider never starts its retry',
+      );
+      subA.close();
+      subB.close();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.live, 0);
+    });
+
+    test('seekSkinProvider retries a timed-out Lottie decode once', () async {
+      final c = FakeCodecFactory();
+      var lottieCalls = 0;
+      final loader = SeekSkinLoader(
+        codecFactory: c.call,
+        lottieDecoder: (bytes, {Duration timeout = lottieDecodeTimeBox}) {
+          lottieCalls++;
+          if (lottieCalls == 1) {
+            return Future<KLottieThumb?>.error(TimeoutException('slow'));
+          }
+          return KLottieThumb.decode(bytes, timeout: timeout);
+        },
+      );
+      final harness = await harnessWith(loader);
+      addTearDown(harness.dispose);
+      final p = await installIn(harness, 'vinyl');
+      final provider = seekSkinProvider(p.key());
+      final sub = harness.container.listen(provider, (_, _) {});
+      final skin = await harness.container.read(provider.future);
+      expect(skin.lottie, isNotNull);
+      expect(skin.problems, isEmpty);
+      expect(lottieCalls, 2);
+      sub.close();
+    });
+
+    test(
+      'packageSkinProvider retries once after timeout and keeps thumb',
+      () async {
+        final c = FakeCodecFactory();
+        final loader = _ScriptedSkinLoader(
+          codecFactory: c.call,
+          shouldTimeout: (call, _) => call == 1,
+        );
+        final harness = await harnessWith(loader);
+        addTearDown(harness.dispose);
+        final p = await installIn(harness, 'snail');
+        final held = heldOf(p);
+        final provider = packageSkinProvider(held);
+        final sub = harness.container.listen(provider, (_, _) {});
+        final skin = await harness.container.read(provider.future);
+        expect(skin.thumb, isNotNull);
+        expect(skin.problems, isEmpty);
+        expect(loader.decodeCalls, 2);
+        expect(c.live, 1);
+        sub.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.live, 0);
+      },
+    );
+
+    test(
+      'packageSkinProvider stops after two timeouts without looping',
+      () async {
+        final c = FakeCodecFactory();
+        final loader = _ScriptedSkinLoader(
+          codecFactory: c.call,
+          shouldTimeout: (_, _) => true,
+        );
+        final harness = await harnessWith(loader);
+        addTearDown(harness.dispose);
+        final p = await installIn(harness, 'snail');
+        final held = heldOf(p);
+        final provider = packageSkinProvider(held);
+        final sub = harness.container.listen(provider, (_, _) {});
+        final skin = await harness.container.read(provider.future);
+        expect(skin.thumb, isNull);
+        expect(skin.problems.values, contains('timeout'));
+        expect(loader.decodeCalls, 2);
+        expect(c.live, 0);
+        sub.close();
+      },
+    );
+
+    test(
+      'packageSkinProvider disposes attempt 1 thumb when emitter times out',
+      () async {
+        final c = FakeCodecFactory();
+        final loader = _ScriptedSkinLoader(
+          codecFactory: c.call,
+          shouldTimeout: (call, _) => call == 2,
+        );
+        final harness = await harnessWith(loader);
+        addTearDown(harness.dispose);
+        final p = await installIn(harness, 'rocket');
+        final held = heldOf(p);
+        final provider = packageSkinProvider(held);
+        final sub = harness.container.listen(provider, (_, _) {});
+        final skin = await harness.container.read(provider.future);
+        expect(skin.thumb, isNotNull);
+        expect(skin.emitter, isNotNull);
+        expect(skin.problems, isEmpty);
+        expect(loader.decodeCalls, 4);
+        expect(c.created, hasLength(3));
+        expect(c.live, 2, reason: 'attempt 1 thumb was disposed before retry');
+        sub.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.live, 0);
+      },
+    );
+
+    test('packageSkinProvider disposed between attempts skips retry and disposes attempt 1', () async {
+      final c = FakeCodecFactory();
+      final emitterReached = Completer<void>();
+      final releaseEmitter = Completer<void>();
+      final loader = _ScriptedSkinLoader(
+        codecFactory: c.call,
+        beforeDecode: (call, _) async {
+          if (call == 2) {
+            emitterReached.complete();
+            await releaseEmitter.future;
+          }
+        },
+        shouldTimeout: (call, _) => call == 2,
+      );
+      final harness = await harnessWith(loader);
+      addTearDown(harness.dispose);
+      final p = await installIn(harness, 'rocket');
+      final blockerA = await installIn(harness, 'snail');
+      final blockerB = await installIn(harness, 'car');
+      final heldP = heldOf(p);
+      final heldA = heldOf(blockerA);
+      final heldB = heldOf(blockerB);
+
+      final sub = harness.container.listen(
+        packageSkinProvider(heldP),
+        (_, _) {},
+      );
+      await emitterReached.future;
+      expect(c.live, 1);
+
+      c.hold = true;
+      final subA = harness.container.listen(
+        packageSkinProvider(heldA),
+        (_, _) {},
+      );
+      final subB = harness.container.listen(
+        packageSkinProvider(heldB),
+        (_, _) {},
+      );
+      await until(
+        () => c.heldCount >= 1,
+        timeout: const Duration(seconds: 2),
+        what: 'blockerA to occupy the second slot',
+      );
+
+      releaseEmitter.complete();
+      await until(
+        () => c.heldCount >= 2 && c.live == 0,
+        timeout: const Duration(seconds: 2),
+        what: 'attempt 1 to be disposed and blockerB to occupy the queue',
+      );
+      expect(c.live, 0);
+      final callsBeforeDispose = loader.decodeCalls;
+
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+      c.release();
+      await harness.container.read(packageSkinProvider(heldA).future);
+      await harness.container.read(packageSkinProvider(heldB).future);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        loader.decodeCalls,
+        callsBeforeDispose,
+        reason: 'disposed provider never starts its retry',
+      );
+      subA.close();
+      subB.close();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.live, 0);
+    });
+
+    test(
+      'packageSkinProvider retries a timed-out Lottie decode once',
+      () async {
+        final c = FakeCodecFactory();
+        var lottieCalls = 0;
+        final loader = SeekSkinLoader(
+          codecFactory: c.call,
+          lottieDecoder: (bytes, {Duration timeout = lottieDecodeTimeBox}) {
+            lottieCalls++;
+            if (lottieCalls == 1) {
+              return Future<KLottieThumb?>.error(TimeoutException('slow'));
+            }
+            return KLottieThumb.decode(bytes, timeout: timeout);
+          },
+        );
+        final harness = await harnessWith(loader);
+        addTearDown(harness.dispose);
+        final p = await installIn(harness, 'vinyl');
+        final held = heldOf(p);
+        final provider = packageSkinProvider(held);
+        final sub = harness.container.listen(provider, (_, _) {});
+        final skin = await harness.container.read(provider.future);
+        expect(skin.lottie, isNotNull);
+        expect(skin.problems, isEmpty);
+        expect(lottieCalls, 2);
+        sub.close();
+      },
+    );
   });
 }

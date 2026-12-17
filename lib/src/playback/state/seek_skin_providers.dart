@@ -182,6 +182,40 @@ double normalizeSkinDpr(double dpr) {
 
 Duration? _noRetry(int count, Object error) => null;
 
+/// Runs [work] through the shared decode queue, retrying once immediately if
+/// any asset timed out. Disposes discarded or post-dispose images.
+Future<DecodedSkin> _decodeQueued(
+  Ref ref,
+  Future<DecodedSkin?> Function(bool Function() isCancelled) work,
+) async {
+  var disposed = false;
+  DecodedSkin? held;
+  ref.onDispose(() {
+    disposed = true;
+    held?.dispose();
+  });
+  final queue = ref.read(seekSkinQueueProvider);
+  bool isCancelled() => disposed;
+  for (var attempt = 0; attempt < 2; attempt++) {
+    final skin = await queue.run(
+      () => work(isCancelled),
+      isCancelled: isCancelled,
+    );
+    if (skin == null) return DecodedSkin();
+    if (disposed) {
+      skin.dispose();
+      return DecodedSkin();
+    }
+    if (attempt == 0 && skin.problems.containsValue('timeout')) {
+      skin.dispose();
+      continue;
+    }
+    held = skin;
+    return skin;
+  }
+  return DecodedSkin();
+}
+
 /// The decoded images of an installed plugin's skin.
 ///
 /// Never rebuilds: it reads only its key and the files, so an install or a
@@ -191,16 +225,11 @@ Duration? _noRetry(int count, Object error) => null;
 /// dispose are disposed at once. Consumers use the value only while
 /// `hasValue && !isLoading`. An unreadable plugin, a missing package or a
 /// failed read (any exception) gives a skin without images, never an error. A
-/// timed-out decode is not retried while the provider lives (the thumb stays
-/// missing until it is listened to again).
+/// timed-out decode is retried once immediately through the shared queue (at
+/// most two jobs at a time); the timed-out decode may still finish in the
+/// background past its time box.
 final seekSkinProvider = FutureProvider.autoDispose
     .family<DecodedSkin, SeekSkinKey>((ref, key) async {
-      var disposed = false;
-      DecodedSkin? held;
-      ref.onDispose(() {
-        disposed = true;
-        held?.dispose();
-      });
       final style = key.style;
       final spec = style.spec;
       final packageDir = style.packageDir;
@@ -208,9 +237,9 @@ final seekSkinProvider = FutureProvider.autoDispose
         return DecodedSkin();
       }
       final files = ref.read(pluginFilesProvider);
-      final queue = ref.read(seekSkinQueueProvider);
       final loader = ref.read(seekSkinLoaderProvider);
-      final skin = await queue.run(() async {
+      final dpr = normalizeSkinDpr(key.dpr);
+      return _decodeQueued(ref, (isCancelled) async {
         final assets = <String, Uint8List>{};
         for (final path in referencedAssets(spec)) {
           final name = assetNameOf(path);
@@ -231,18 +260,11 @@ final seekSkinProvider = FutureProvider.autoDispose
         return decodeSkin(
           spec,
           assets,
-          normalizeSkinDpr(key.dpr),
+          dpr,
           loader: loader,
-          isCancelled: () => disposed,
+          isCancelled: isCancelled,
         );
-      }, isCancelled: () => disposed);
-      if (skin == null) return DecodedSkin();
-      if (disposed) {
-        skin.dispose();
-        return DecodedSkin();
-      }
-      held = skin;
-      return skin;
+      });
     }, retry: _noRetry);
 
 /// A package the user is about to install: its spec and checked assets
@@ -265,30 +287,16 @@ class HeldSkinPackage {
 /// [seekSkinProvider].
 final packageSkinProvider = FutureProvider.autoDispose
     .family<DecodedSkin, HeldSkinPackage>((ref, package) async {
-      var disposed = false;
-      DecodedSkin? held;
-      ref.onDispose(() {
-        disposed = true;
-        held?.dispose();
-      });
       final loader = ref.read(seekSkinLoaderProvider);
-      final skin = await ref
-          .read(seekSkinQueueProvider)
-          .run(
-            () => decodeSkin(
-              package.spec,
-              package.assets,
-              normalizeSkinDpr(package.dpr),
-              loader: loader,
-              isCancelled: () => disposed,
-            ),
-            isCancelled: () => disposed,
-          );
-      if (skin == null) return DecodedSkin();
-      if (disposed) {
-        skin.dispose();
-        return DecodedSkin();
-      }
-      held = skin;
-      return skin;
+      final dpr = normalizeSkinDpr(package.dpr);
+      return _decodeQueued(
+        ref,
+        (isCancelled) => decodeSkin(
+          package.spec,
+          package.assets,
+          dpr,
+          loader: loader,
+          isCancelled: isCancelled,
+        ),
+      );
     }, retry: _noRetry);
