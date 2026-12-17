@@ -131,7 +131,7 @@ in `playback.seek_bar_style` or `playback.seek_bar_fallback`.
   `PlaybackWaveformSeekBar` writes active scrubs/seek targets to
   `playbackScrubProvider` (entry-tagged) until position lands within
   `seekLandedWindow` (1 s), entry changes, or `seekSettleTimeoutProvider` (1 s)
-  expires. Moving styles/skins pause while `isWaitingForSoundProvider` is true.
+  expires. It never draws the previous track's levels. Moving styles/skins pause while `isWaitingForSoundProvider` is true.
 - **Settings UI (`seek_bar_style_page.dart`):** `SeekPreviewCard` runs on an
   isolated `SeekPreviewClock` (never reads `PlayerController`), followed by all
   7 built-in cards (writing `seekStyleChoiceProvider`), `SeekBarPluginGroup`

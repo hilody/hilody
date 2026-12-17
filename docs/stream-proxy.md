@@ -29,8 +29,7 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
   and never writes the database.
 - **Cloud route (`source-cloud`):** `RoutedRemotePlayback` already routes
   `source-cloud` to `cloudRemotePlaybackProvider`, which currently defaults to
-  `NoRemotePlayback` on this branch (cloud proxy backends reuse the shared
-  `stream_proxy/` core).
+  `NoRemotePlayback` today.
 
 ## Loopback listener and request lifecycle
 
@@ -89,8 +88,9 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
     reopens from byte 0 and discards up to `PumpSource.maxSequentialSkip`
     (32 MiB); larger skips fail the body with `seek-unsupported` (partial
     setback). The plugin route refuses `200` to ranged requests (`range-ignored`).
-  - **Request budget (`pump_budget.dart`):** `requestBudget(total) = 4 * chunks + 8`,
-    refilled whenever upstream delivers at least `minChunkProgress` (256 KiB).
+  - **Request budget (`pump_budget.dart`):** each body gets
+    `max(2 * chunks(range) + 8, requestBudget(total))`, `requestBudget(total) =
+    4 * chunks + 8`; a seek is a new body; refilled whenever upstream delivers at least `minChunkProgress` (256 KiB).
 - **Silence deadline (`silence_deadline.dart`):** every body has one
   `demandBudget` (40 s, below mpv's 45 s `network-timeout`) measured from
   `max(lastByteAt ?? bodyStart, resumedAt)`. Every await (read stall 15 s,
@@ -174,8 +174,8 @@ Test seams: `onlineStreamingLocksProvider` and `onlineProxyLimitsProvider`.
 - **Logging (`failure_log.dart`):** `Logger('online.proxy')` logs only install
   id, status, byte counts, code, and error type — never tokens, URLs, hosts,
   headers, or plugin text. `ProxyFailureLog` writes proxy-originated failures
-  (skipping `isScriptFailure` already logged by the runner, plus removed/locked
-  sources) to the plugin run log (deduplicated per `(code, host)` per URL, max
+  (skipping `isScriptFailure` already logged by the runner, plus removed, locked,
+  config and sign-in failures) to the plugin run log (deduplicated per `(code, host)` per URL, max
   3 lines per 2 min, 32 URLs), the sole place where upstream hostnames appear.
 
 ## Flattened HLS (fMP4 + AES-128)
@@ -201,8 +201,8 @@ determined from the playlist and init alone (`format = mov`, `total = layout.tot
      keyed init); no `BYTERANGE`, `DISCONTINUITY`, or `EXT-X-GAP`; every
      `EXTINF` in `(0, 60 s]`.
   3. Init (`<= 256 KiB`) passes `checkInit` (`ftyp` first, one `moov`, one
-     `soun` `trak` with `mvex`, one `mp4a` with `esds` OTI `0x40`, AAC AOT
-     `1..5` or `29`, channels `1..7`, rate `8..96 kHz`, self-contained `dref`).
+     `soun` `trak` with `mvex`, one `mp4a` with `esds` OTI is AAC (`0x40`, `0x66`-`0x68`)
+     and AOT `1`, `2`, `4`, `5` or `29` (SSR refused), channels `1..7`, rate `8..96 kHz`, self-contained `dref`).
   4. `FlatLayout.build` computes per-slot sizes from `EXTINF`, sample rate, and
      channels, builds a global `sidx` v0 pointing at every slot, and indexes
      slots by `Int64` prefix sums for `O(log n)` `slotAt(offset)`.
@@ -253,8 +253,8 @@ All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
 `OnlineRemotePlayback.prepare` are fully implemented (warms the next track
 non-urgently without serving or recording failures, kept for `prepareKeep = 2 min`,
 capped at 1 prepared playthrough and 2 resolving runs per install, adopted by a
-subsequent `OpenFlow` or cancelled if another URL opens). However, **no
-production caller invokes `RemotePlayback.prepare`** on this branch
+subsequent `OpenFlow` resolving prepares of the same install end when an urgent open starts). However, **no
+production caller invokes `RemotePlayback.prepare`** today
 (`RoutedRemotePlayback.prepare` only forwards).
 
 **Todo:** wire `RemotePlayback.prepare` into `PlayerController` / `MediaKitEngine`
