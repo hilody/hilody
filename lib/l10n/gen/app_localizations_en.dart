@@ -9878,15 +9878,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.';
 
   @override
-  String get pluginsReasonLottie =>
-      'Needs a newer Hilody to use the Lottie animation';
-
-  @override
-  String pluginsProblemNewerBodyLottie(String name) {
-    return '$name uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.';
-  }
-
-  @override
   String get pluginsPkgNoData => 'Sends no data anywhere.';
 
   @override

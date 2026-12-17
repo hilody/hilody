@@ -6,7 +6,6 @@ import '../../../plugins/domain/package/image_header.dart' show ImageProblem;
 import '../../../plugins/domain/package/package_limits.dart'
     show maxSeekbarImageSide;
 import '../../../plugins/domain/package/package_problem.dart';
-import '../../../plugins/domain/package/seekbar_features.dart';
 import 'install_problem.dart';
 
 /// The line of the "Lý do" box for [reason].
@@ -56,10 +55,7 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
           : l10n.pluginsReasonInvalidManifest(detail),
     UnknownConfigFormat() => l10n.pluginsReasonUnknownFormat(detail),
     NeedsNewerApp() => l10n.pluginsReasonNeedsNewerApp,
-    UnsupportedFeature() =>
-      detail == lottieFeature
-          ? l10n.pluginsReasonLottie
-          : l10n.pluginsReasonNeedsNewerApp,
+    UnsupportedFeature() => l10n.pluginsReasonNeedsNewerApp,
     UnsupportedKind() => l10n.pluginsReasonUnsupportedKind,
     InvalidHost() => l10n.pluginsReasonBadHost(detail),
     InvalidWildcardHost() => l10n.pluginsReasonBadWildcard(detail),

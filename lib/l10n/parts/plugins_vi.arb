@@ -1308,15 +1308,6 @@
     }
   },
   "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.",
-  "pluginsReasonLottie": "Cần bản Hilody mới hơn để dùng hình động Lottie",
-  "pluginsProblemNewerBodyLottie": "{name} dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.",
-  "@pluginsProblemNewerBodyLottie": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPkgNoData": "Không gửi dữ liệu đi đâu.",
   "pluginsPkgProgressSeekbar": "{done} / {total} KB · kiểm plugin.json, tên tệp, ảnh",
   "@pluginsPkgProgressSeekbar": {

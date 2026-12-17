@@ -9,7 +9,6 @@ import 'package:hilody/src/plugins/domain/install/script_checker.dart';
 import 'package:hilody/src/plugins/domain/install/update_diff.dart';
 import 'package:hilody/src/plugins/domain/package/image_header.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
-import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 
@@ -488,36 +487,6 @@ void main() {
           wide: wide,
         );
         expect(find.textContaining('unsafe entry name'), findsOneWidget);
-      });
-
-      testWidgets('a Lottie thumb opens the newer-Hilody dialog', (
-        tester,
-      ) async {
-        final ops = FakeInstallOps();
-        ops.onPrepare = () async => const Err(
-          PackageUnreadable(UnsupportedFeature('seekbar.thumb.lottie')),
-        );
-        await pumpFlowHost(
-          tester,
-          ops: ops,
-          size: wide ? wideWindow : narrowWindow,
-          onTap: (c) => installFromRepository(
-            c,
-            ops,
-            installId: 'id-demo',
-            name: 'Vinyl',
-            kind: PluginKind.seekbar,
-          ),
-        );
-        expect(find.text('Needs a newer Hilody'), findsOneWidget);
-        expect(
-          find.text(
-            'Vinyl uses an animated Lottie thumb, which this version of Hilody '
-            'does not support yet. Update Hilody, then install it again.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Reasons'), findsNothing);
       });
     });
   }

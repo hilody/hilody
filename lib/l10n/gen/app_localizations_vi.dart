@@ -9234,15 +9234,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.';
 
   @override
-  String get pluginsReasonLottie =>
-      'Cần bản Hilody mới hơn để dùng hình động Lottie';
-
-  @override
-  String pluginsProblemNewerBodyLottie(String name) {
-    return '$name dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.';
-  }
-
-  @override
   String get pluginsPkgNoData => 'Không gửi dữ liệu đi đâu.';
 
   @override

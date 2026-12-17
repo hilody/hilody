@@ -13922,18 +13922,6 @@ abstract class AppLocalizations {
   /// **'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.'**
   String get pluginsReasonAssetNote;
 
-  /// No description provided for @pluginsReasonLottie.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs a newer Hilody to use the Lottie animation'**
-  String get pluginsReasonLottie;
-
-  /// No description provided for @pluginsProblemNewerBodyLottie.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.'**
-  String pluginsProblemNewerBodyLottie(String name);
-
   /// No description provided for @pluginsPkgNoData.
   ///
   /// In en, this message translates to:
