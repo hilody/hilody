@@ -11,6 +11,7 @@ import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -75,7 +76,7 @@ void main() {
     final player = container.read(playerControllerProvider);
 
     final paint0 = container.read(seekPaintProvider);
-    final style0 = container.read(seekBarStyleProvider);
+    final style0 = container.read(seekStyleChoiceProvider);
     final tuning0 = container.read(seekStyleTuningProvider);
     final fallback0 = container.read(seekBarFallbackProvider);
     final theme0 = container.read(themeChoiceProvider);
@@ -235,7 +236,9 @@ void main() {
     }
 
     Future<void> setStyle(SeekBarStyle s) async {
-      await container.read(seekBarStyleProvider.notifier).set(s);
+      await container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(BuiltinSeekStyle(s));
       await settle();
     }
 
@@ -428,7 +431,8 @@ void main() {
       await tapC(find.text(name(SeekBarStyle.squiggle)));
       await settle();
       check(
-        container.read(seekBarStyleProvider) == SeekBarStyle.squiggle,
+        container.read(seekStyleChoiceProvider) ==
+            const BuiltinSeekStyle(SeekBarStyle.squiggle),
         '$prefix: tap on a card did not choose it',
       );
       check(
@@ -531,7 +535,7 @@ void main() {
       }
       drainErrors('$prefix picker');
       await shot('$prefix-fallback-picker');
-      final before = container.read(seekBarStyleProvider);
+      final before = container.read(seekStyleChoiceProvider);
       await tapC(
         find.descendant(
           of: rows,
@@ -548,7 +552,7 @@ void main() {
         '$prefix: picker did not move ★',
       );
       check(
-        container.read(seekBarStyleProvider) == before,
+        container.read(seekStyleChoiceProvider) == before,
         '$prefix: picker changed the chosen style',
       );
       await reveal(find.text(l10n().settingsSeekBarFallbackRowTitle));
@@ -660,7 +664,7 @@ void main() {
             '$tag: switch did not move ★',
           );
           check(
-            container.read(seekBarStyleProvider) == style,
+            container.read(seekStyleChoiceProvider) == BuiltinSeekStyle(style),
             '$tag: switch changed the chosen style',
           );
           check(
@@ -1004,7 +1008,7 @@ void main() {
       await container.read(themeChoiceProvider.notifier).set(theme0);
       await container.read(seekStyleTuningProvider.notifier).set(tuning0);
       await container.read(seekBarFallbackProvider.notifier).set(fallback0);
-      await container.read(seekBarStyleProvider.notifier).set(style0);
+      await container.read(seekStyleChoiceProvider.notifier).set(style0);
       await container.read(seekPaintProvider.notifier).set(paint0);
       if (container.read(isPlayingProvider)) await player.pause();
       await settle();

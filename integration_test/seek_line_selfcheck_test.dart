@@ -10,6 +10,7 @@ import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
@@ -54,7 +55,7 @@ void main() {
     final container = app.container;
     final player = container.read(playerControllerProvider);
 
-    final style0 = container.read(seekBarStyleProvider);
+    final style0 = container.read(seekStyleChoiceProvider);
     final tuning0 = container.read(seekStyleTuningProvider);
     final theme0 = container.read(themeChoiceProvider);
     debugPrint('SEEKLINE-CHECK before: $style0 ${tuning0.toJson()} $theme0');
@@ -107,13 +108,16 @@ void main() {
     try {
       // Choose the line style through the setting, then show its page.
       await container
-          .read(seekBarStyleProvider.notifier)
-          .set(SeekBarStyle.line);
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.line));
       await container
           .read(seekStyleTuningProvider.notifier)
           .update((t) => t.withValue('line', 'rest', WaveRest.dim.name));
       await settle();
-      expect(container.read(seekBarStyleProvider), SeekBarStyle.line);
+      expect(
+        container.read(seekStyleChoiceProvider),
+        const BuiltinSeekStyle(SeekBarStyle.line),
+      );
 
       container.read(routerProvider).go(SettingsPaths.seekBar);
       await settle();
@@ -201,9 +205,11 @@ void main() {
       // Put every changed setting back, also when an assertion failed.
       await container.read(themeChoiceProvider.notifier).set(theme0);
       await container.read(seekStyleTuningProvider.notifier).set(tuning0);
-      await container.read(seekBarStyleProvider.notifier).set(style0);
+      await container.read(seekStyleChoiceProvider.notifier).set(style0);
       await settle();
-      debugPrint('SEEKLINE-CHECK restored: $style0 ${tuning0.toJson()} $theme0');
+      debugPrint(
+        'SEEKLINE-CHECK restored: $style0 ${tuning0.toJson()} $theme0',
+      );
     }
   }, timeout: const Timeout(Duration(minutes: 5)));
 }

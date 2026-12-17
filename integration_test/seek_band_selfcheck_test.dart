@@ -12,6 +12,7 @@ import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -86,7 +87,7 @@ void main() {
     final container = app.container;
     final player = container.read(playerControllerProvider);
 
-    final style0 = container.read(seekBarStyleProvider);
+    final style0 = container.read(seekStyleChoiceProvider);
     final tuning0 = container.read(seekStyleTuningProvider);
     debugPrint('$_p before: $style0 ${tuning0.toJson()}');
 
@@ -470,7 +471,9 @@ void main() {
       Finder scope, {
       SquiggleAmplitude? amplitude,
     }) async {
-      await container.read(seekBarStyleProvider.notifier).set(style);
+      await container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(BuiltinSeekStyle(style));
       if (amplitude != null) {
         await container
             .read(seekStyleTuningProvider.notifier)
@@ -535,8 +538,8 @@ void main() {
     try {
       // Mini player / player bar first: the app's own library page.
       await container
-          .read(seekBarStyleProvider.notifier)
-          .set(SeekBarStyle.bars);
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.bars));
 
       // A fixture track only: the phone's own library is never played.
       final ids = await app.trackIdsByTitle();
@@ -730,7 +733,7 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       await container.read(appTextScaleProvider.notifier).set(textScale0);
       await container.read(seekStyleTuningProvider.notifier).set(tuning0);
-      await container.read(seekBarStyleProvider.notifier).set(style0);
+      await container.read(seekStyleChoiceProvider.notifier).set(style0);
       if (playing()) await player.pause();
       await settle();
       debugPrint('$_p restored: $style0 ${tuning0.toJson()}');

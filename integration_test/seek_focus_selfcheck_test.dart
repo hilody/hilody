@@ -9,6 +9,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
@@ -42,7 +43,7 @@ void main() {
     final app = await startHilody(tester);
     final container = app.container;
     final player = container.read(playerControllerProvider);
-    final style0 = container.read(seekBarStyleProvider);
+    final style0 = container.read(seekStyleChoiceProvider);
     final problems = <String>[];
     void check(bool ok, String what) {
       if (!ok) {
@@ -103,7 +104,9 @@ void main() {
         SeekBarStyle.squiggle,
         SeekBarStyle.flat,
       ]) {
-        await container.read(seekBarStyleProvider.notifier).set(style);
+        await container
+            .read(seekStyleChoiceProvider.notifier)
+            .set(BuiltinSeekStyle(style));
         await settle();
         final n = style.name;
         check(ring.evaluate().isNotEmpty, '$n: no focus ring widget in band');
@@ -135,7 +138,7 @@ void main() {
         check(!ringShown(), '$n: ring still shown after a second click');
       }
     } finally {
-      await container.read(seekBarStyleProvider.notifier).set(style0);
+      await container.read(seekStyleChoiceProvider.notifier).set(style0);
       container.read(nowPlayingPanelProvider.notifier).close();
       await settle();
     }

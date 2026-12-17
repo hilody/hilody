@@ -7,14 +7,10 @@ import '../domain/seek_paint.dart';
 import '../domain/seek_style_choice.dart';
 import '../domain/seek_style_tuning.dart';
 
-/// Read and write side of the seek bar style.
-final seekBarStyleProvider = settingNotifierProvider(seekBarStyleSetting);
-
 /// The style shown while the chosen one has no waveform to draw.
 final seekBarFallbackProvider = settingNotifierProvider(seekBarFallbackSetting);
 
 /// The stored style as a choice: a built-in kind or `plugin:<installId>`.
-/// Same key as [seekBarStyleProvider], which only reads built-in names.
 /// Screens that show or draw the style go through `resolvedSeekStyleProvider`.
 final seekStyleChoiceProvider = settingNotifierProvider(seekStyleChoiceSetting);
 
