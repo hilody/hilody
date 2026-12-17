@@ -262,16 +262,17 @@ void main() {
           expect(renamed.configJson == source.configJson, isTrue);
           expect(await f.connect(uid), isNull);
           f.http.paths.clear();
-          // Force the repository's stored-auth connection branch on the same server.
+          // Another origin with an empty password must not reuse the stored
+          // credentials: the edit asks for the password and sends nothing.
           expect(
             await f.repo.edit(
               uid,
               address: s.url.replaceFirst('127.0.0.1', 'localhost'),
               password: '',
             ),
-            isA<Edited>(),
+            isA<NeedsPassword>(),
           );
-          expect(f.http.paths, contains('/rest/ping.view'));
+          expect(f.http.paths, isEmpty);
           expect(
             (await f.repo.accounts.live(uid)).source.configJson ==
                 source.configJson,
