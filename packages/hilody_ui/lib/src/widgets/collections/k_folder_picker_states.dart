@@ -34,10 +34,14 @@ class KFolderPickerLoading extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: KSpace.x3,
             children: [
-              const SizedBox(
+              SizedBox(
                 width: KSpace.x6,
                 height: KSpace.x6,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
+                // Reduced motion: a still arc instead of a spinning one.
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  value: MediaQuery.disableAnimationsOf(context) ? 0.25 : null,
+                ),
               ),
               if (caption != null)
                 Text(
