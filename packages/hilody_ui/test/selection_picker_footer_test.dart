@@ -342,5 +342,45 @@ void main() {
         handle.dispose();
       },
     );
+
+    testWidgets('desktop anchored picker preserves default leading icon size', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1400, 900));
+      final anchor = GlobalKey();
+      double? observedSize;
+      await tester.pumpWidget(
+        host(
+          Align(
+            alignment: Alignment.topRight,
+            child: Builder(
+              builder: (context) => TextButton(
+                key: anchor,
+                onPressed: () => showSelectionPicker<int>(
+                  context,
+                  anchor: anchor,
+                  selected: 1,
+                  options: [
+                    SelectionOption<int>(
+                      value: 1,
+                      leading: Builder(
+                        builder: (ctx) {
+                          observedSize = IconTheme.of(ctx).size;
+                          return const Icon(KIcons.folders);
+                        },
+                      ),
+                      title: const Text('Music'),
+                    ),
+                  ],
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _open(tester);
+      expect(observedSize, KIconSize.md);
+    });
   });
 }

@@ -110,7 +110,8 @@ class _KFilterFieldState extends State<KFilterField> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is! KeyDownEvent ||
+    if (!widget.enabled ||
+        event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape ||
         (widget.persistent && widget.controller.text.isEmpty)) {
       return KeyEventResult.ignored;

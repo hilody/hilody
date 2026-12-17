@@ -467,34 +467,24 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
         )
       : _textRow(o);
 
-  Widget _textRow(SelectionOption<T> o) {
-    final leading = o.leading;
-    return SelectionRow(
-      dense: widget.compact,
-      trailingAction: o.onRemove == null
-          ? null
-          : SelectionRowAction(
-              icon: KIcons.close,
-              tooltip: o.removeTooltip!,
-              onPressed: _busy ? null : () => _remove(o),
-            ),
-      title: o.title,
-      subtitle: o.subtitle,
-      leading: leading == null
-          ? null
-          : IconTheme.merge(
-              data: IconThemeData(
-                size: widget.compact ? KIconSize.sm : KIconSize.md,
-              ),
-              child: leading,
-            ),
-      enabled: o.enabled && !_busy,
-      selected: o.value == (widget.footer ? _pending : _selected),
-      onTap: widget.footer
-          ? () => setState(() => _pending = o.value)
-          : () => _pick(o.value),
-    );
-  }
+  Widget _textRow(SelectionOption<T> o) => SelectionRow(
+    dense: widget.compact,
+    trailingAction: o.onRemove == null
+        ? null
+        : SelectionRowAction(
+            icon: KIcons.close,
+            tooltip: o.removeTooltip!,
+            onPressed: _busy ? null : () => _remove(o),
+          ),
+    title: o.title,
+    subtitle: o.subtitle,
+    leading: o.leading,
+    enabled: o.enabled && !_busy,
+    selected: o.value == (widget.footer ? _pending : _selected),
+    onTap: widget.footer
+        ? () => setState(() => _pending = o.value)
+        : () => _pick(o.value),
+  );
 
   Widget _errorLine(BuildContext context, String message) {
     final theme = Theme.of(context);
@@ -552,7 +542,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: edges.sideGap,
-          vertical: compact ? KSpace.x1 : KSpace.x1,
+          vertical: KSpace.x1,
         ),
         child: Semantics(
           button: true,
