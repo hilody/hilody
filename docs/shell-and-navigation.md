@@ -90,8 +90,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `PlayerController.notices` (all online notices — `TrackFailed`,
   `PausedOffline`, `PausedRateLimited` countdown, `PausedNeedsConfig`,
   `PausedSourceBusy`, `SourceSlow`, `TrackSkipped` — are emitted live;
-  `PausedNeedsConfig` on a `CloudOrigin` opens `openCloudAccountProvider`,
-  overridden in `lib/hilody.dart` to push `cloudAccountPath`).
+  `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
+  `openCloudAccountProvider(router)` (default `router.go('/online')`;
+  `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
   `RepeatNoticeToast` replaces visible repeat toasts without calling
   `clearSnackBars` (which would drop removal-undo toasts).
   `PlaybackLoadingAnnouncer` speaks loading transitions once `shown` flips true.

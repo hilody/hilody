@@ -194,7 +194,7 @@ tiles, top result, menus).
   `SourcePage` keyed by `BrowseKey(installId, installedAt, packageSha256)` when
   `home` is ready, `OnlineSearchRoot` otherwise, `NoSourcePage` when empty;
   `sourcePageBlocksSearchProvider` hides search on offline/server-down root fails.
-- **Sources sheet (`ui/sheet/`):** two chips — plugins and cloud (`CloudRows`:
+- **Sources sheet (`ui/sheet/`):** two chips, `music` and `cloud` (`CloudRows`:
   tappable `Subsonic / Navidrome` and `WebDAV`, dimmed Coming Soon Pro rows for
   Drive/Dropbox/OneDrive); opens on cloud when `online.cloudKind` is set.
   `SheetActions.pickCloud` sets `online.cloudKind` (leaves

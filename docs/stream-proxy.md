@@ -21,7 +21,7 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
   media sniffing, playthrough lifecycle, body pacing, progressive chunk pump,
   recovery/backoff loop, network wake, failure memory, and `StreamCache` seam.
 - **Plugin route (`lib/src/online/data/proxy/`, `lib/src/online/data/playback/remote_playback_impl.dart`):**
-  `OnlineRemotePlayback` registers `source-plugin` on the shared listener and
+  `OnlineRemotePlayback` registers `source-plugin` on its own `LoopbackListener` and
   supplies `StreamingRunClient` resolution, `PluginHttpClient` pinned dialling,
   `LockGate` Free/Pro checks, `InstallWatcher`, `StreamRefresh`, and flattened
   fMP4 HLS serving. `onlineRemotePlaybackProvider` is a plain app-lifetime
@@ -49,9 +49,10 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
    - Method must be `GET` or `HEAD` -> else `405`.
    - No query string, valid path shape, and matching `ProxyToken` -> else `404`.
    All refusals close the connection with no body and no CORS headers.
-3. **Route dispatch (`proxy_routes.dart`, `proxy_handler.dart`):** routes by
-   the segment after the token (`source-plugin` or `source-cloud`). Active
-   streaming bodies are capped at `maxBodiesPerUrl` (2) and `maxBodies` (6). A
+3. **Route dispatch (`proxy_routes.dart`; `proxy_handler.dart` plugin,
+   `CloudRouteHandler` cloud):** each listener routes by the segment after its
+   token (`source-plugin` or `source-cloud`). Each handler caps its streaming
+   bodies at `maxBodiesPerUrl` (2) and `maxBodies` (6). A
    `GET` is served only while the playthrough is not dead/ended and has at least
    one counted engine call (`refs > 0`).
 4. **Failure memory (`failure_memory.dart`):** stores the last `RemoteFailure`
@@ -89,9 +90,9 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
     turns true and the pump consumes one GET across chunk boundaries. Seeking
     reopens from byte 0 and discards up to `PumpSource.maxSequentialSkip`
     (32 MiB); larger skips, or a discard that stalls, hits EOF, or exhausts its
-    deadline (`pump_read.dart`), fail that body with `seek-unsupported`
-    (`SequentialRefusal.seekUnsupported`, partial setback) rather than
-    restarting from byte 0. Cloud enables sequential fallback; the plugin route
+    deadline while bytes remain to skip (`pump_read.dart`), fail that body with
+    `seek-unsupported` (`SequentialRefusal.seekUnsupported`), not a
+    transient retry. Cloud enables sequential fallback; the plugin route
     refuses `200` (`range-ignored`).
   - **Request budget (`pump_budget.dart`):** each body gets
     `max(2 * chunks(range) + 8, requestBudget(total))`, `requestBudget(total) =

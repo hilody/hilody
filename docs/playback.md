@@ -27,9 +27,9 @@ UI imports `state/`, never `data/`.
 - **Narrow providers (`playback_providers.dart`):** `playerControllerProvider`
   reads (never watches) dependencies; engine initializes lazily on first load.
   Lists watch `isCurrentTrackProvider`, `isPlayingProvider`,
-  `hasCurrentTrackProvider`, `activeSpeedProvider`, `playbackLoadingProvider`,
-  or `openedPlayingProvider` (loaded with play intent active) —
-  never `nowPlayingProvider` whole. `hasCurrentTrackProvider` and
+  `hasCurrentTrackProvider`, `activeSpeedProvider`, `playbackLoadingProvider` —
+  never `nowPlayingProvider` whole. `openedPlayingProvider` is ungated: only
+  `cloudPlayTouchBootstrapProvider` reads it, after `playerCreatedProvider`. `hasCurrentTrackProvider` and
   `activeSpeedProvider` gate on `playerCreatedProvider` (`player_ready.dart`:
   `notCreated` -> `restoring` -> `ready`) so builds never create the controller.
 - **Playable resolver (`playable_resolver.dart`):** `LocalPlayableResolver`
@@ -67,7 +67,7 @@ UI imports `state/`, never `data/`.
   `cloudAccountStatesOverride`); `seekPluginUseProvider` tracks seekbar plugins
   ([seek-bar.md](seek-bar.md)); `PlaybackSettingsPage`
   (`lib/src/screens/settings/ui/playback/`) serves `/settings/playback`
-  (`?section=sound`).
+  .
 
 ## Queue model and persistence
 
