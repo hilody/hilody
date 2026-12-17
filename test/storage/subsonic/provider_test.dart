@@ -1,11 +1,16 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/remote_scan_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 import 'package:hilody/src/storage/domain/net/source_net_error.dart';
 import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
@@ -304,5 +309,129 @@ void main() {
     expect(s.params.last['artist'], 'A+B');
     expect(s.params.last['title'], 'T');
     expect(s.requests.last.uri.path, endsWith('getLyrics.view'));
+  });
+
+  test(
+    'stalled 200 structured stream error times out and releases host permit',
+    () async {
+      final stall = Completer<void>();
+      addTearDown(() {
+        if (!stall.isCompleted) stall.complete();
+      });
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var calls = 0;
+      server.listen((r) async {
+        calls++;
+        if (calls == 1) {
+          r.response
+            ..statusCode = 200
+            ..headers.set('content-type', 'application/json')
+            ..write('{"subsonic-response":');
+          await r.response.flush();
+          await stall.future;
+          await r.response.close();
+          return;
+        }
+        r.response
+          ..statusCode = 206
+          ..headers.set('content-type', 'audio/mpeg')
+          ..add([1, 2, 3]);
+        await r.response.close();
+      });
+
+      final limiter = HostLimiter(playbackSlots: 1);
+      addTearDown(limiter.dispose);
+      final http = SourceHttpClient(limiter: limiter);
+      addTearDown(http.close);
+      final parsed = SourceAddress.parse('http://127.0.0.1:${server.port}');
+      final address = (parsed as Ok<SourceAddress, Object>).value;
+      final client = SubsonicClient.login(
+        http,
+        address,
+        'u',
+        'p',
+        errorBodyTimeout: const Duration(milliseconds: 120),
+      );
+      final provider = SubsonicProvider(client);
+
+      final first = await provider.openRange('i', start: 0, cancel: cancel);
+      expect(first.fold((_) => null, (e) => e.kind), SourceErrorKind.timeout);
+
+      // Single playback permit must be released so the next stream succeeds.
+      final second = value(
+        await provider.openRange('i', start: 0, cancel: cancel),
+      );
+      expect(await second.body.expand((b) => b).toList(), [1, 2, 3]);
+    },
+  );
+
+  test('restored provider lazily negotiates extensions and fetches structured lyrics', () async {
+    await s.start((r) {
+      if (r.uri.path.endsWith('getOpenSubsonicExtensions.view')) {
+        respond(
+          r,
+          data: {
+            'openSubsonicExtensions': [
+              {
+                'name': 'songLyrics',
+                'versions': [1],
+              },
+              {
+                'name': 'formPost',
+                'versions': [1],
+              },
+            ],
+          },
+        );
+        return;
+      }
+      if (r.uri.path.endsWith('getLyricsBySongId.view')) {
+        respond(
+          r,
+          data: {
+            'lyricsList': {
+              'structuredLyrics': [
+                {
+                  'kind': 'main',
+                  'synced': true,
+                  'line': [
+                    {'start': 1000, 'value': 'Restored line'},
+                  ],
+                },
+              ],
+            },
+          },
+        );
+        return;
+      }
+      fail('Unexpected endpoint ${r.uri.path}');
+    });
+
+    final restored = createSubsonicProvider(
+      client: s.http,
+      address: s.address,
+      username: 'u',
+      storedAuth: {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+    );
+    final first = value(await restored.fetchLyrics('song-1', cancel: cancel));
+    expect(first, '[00:01.000]Restored line');
+    expect(s.requests.map((r) => r.uri.path.split('/').last).toList(), [
+      'getOpenSubsonicExtensions.view',
+      'getLyricsBySongId.view',
+    ]);
+
+    // Second fetch reuses negotiated flags without re-probing extensions.
+    final second = value(await restored.fetchLyrics('song-2', cancel: cancel));
+    expect(second, '[00:01.000]Restored line');
+    expect(s.requests.map((r) => r.uri.path.split('/').last).toList(), [
+      'getOpenSubsonicExtensions.view',
+      'getLyricsBySongId.view',
+      'getLyricsBySongId.view',
+    ]);
   });
 }

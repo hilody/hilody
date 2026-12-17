@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -27,28 +28,38 @@ final class SubsonicClient {
     this._http,
     this._address,
     this._username,
-    String password,
-  ) : _credential = SubsonicAuth.token(password),
-      _fallback = SubsonicAuth.ldap(password);
+    String password, {
+    this.errorBodyTimeout = const Duration(seconds: 10),
+  }) : _credential = SubsonicAuth.token(password),
+       _fallback = SubsonicAuth.ldap(password),
+       _needsNegotiation = false;
 
   SubsonicClient.restore(
     this._http,
     this._address,
     this._username,
-    SubsonicJson config,
-  ) : _credential = SubsonicAuth.tryParse(config['auth']),
-      openSubsonic = config['open_subsonic'] == true,
-      formPost = config['form_post'] == true,
-      songLyrics = config['song_lyrics'] == true;
+    SubsonicJson config, {
+    this.errorBodyTimeout = const Duration(seconds: 10),
+  }) : _credential = SubsonicAuth.tryParse(config['auth']),
+       openSubsonic = config['open_subsonic'] == true,
+       formPost = config['form_post'] == true,
+       songLyrics = config['song_lyrics'] == true,
+       _needsNegotiation =
+           !config.containsKey('open_subsonic') &&
+           !config.containsKey('form_post') &&
+           !config.containsKey('song_lyrics');
 
   final SourceHttpClient _http;
   final SourceAddress _address;
   final String _username;
+  final Duration errorBodyTimeout;
   SubsonicAuth? _credential;
   SubsonicAuth get _auth =>
       _credential ?? (throw const SourceError(SourceErrorKind.authFailed));
   SubsonicAuth? _fallback;
   bool openSubsonic = false, formPost = false, songLyrics = false;
+  bool _needsNegotiation;
+  Future<void>? _negotiating;
 
   Map<String, Object> get config => {
     'auth': _auth.toJson(),
@@ -95,6 +106,7 @@ final class SubsonicClient {
         names.isNotEmpty;
     formPost = names.contains('formPost');
     songLyrics = names.contains('songLyrics');
+    _needsNegotiation = false;
     return ConnectionResult(
       auth: _auth.toJson(),
       serverName: ping['type'] is String ? ping['type'] as String : null,
@@ -104,6 +116,46 @@ final class SubsonicClient {
         _ => null,
       },
     );
+  }
+
+  /// Lazily probes OpenSubsonic extensions once for restored clients whose
+  /// negotiated flags were not persisted across restart.
+  Future<void> ensureExtensions(CancelToken cancel) {
+    if (!_needsNegotiation) return Future.value();
+    final running = _negotiating;
+    if (running != null) return running;
+    final probe = _probeExtensions(cancel);
+    _negotiating = probe;
+    return probe.whenComplete(() {
+      if (identical(_negotiating, probe)) _negotiating = null;
+    });
+  }
+
+  Future<void> _probeExtensions(CancelToken cancel) async {
+    SubsonicJson extensions = {};
+    try {
+      extensions = await api('getOpenSubsonicExtensions', cancel: cancel);
+    } on SourceError catch (e) {
+      if (!{
+        SourceErrorKind.protocol,
+        SourceErrorKind.notFound,
+        SourceErrorKind.notThisProtocol,
+      }.contains(e.kind)) {
+        rethrow;
+      }
+      _needsNegotiation = false;
+      return;
+    }
+    final names = <String>{};
+    if (extensions['openSubsonicExtensions'] case List entries) {
+      for (final entry in entries) {
+        if (entry case {'name': String name}) names.add(name);
+      }
+    }
+    openSubsonic = extensions['openSubsonic'] == true || names.isNotEmpty;
+    formPost = names.contains('formPost');
+    songLyrics = names.contains('songLyrics');
+    _needsNegotiation = false;
   }
 
   SourceRequest _request(
@@ -283,7 +335,12 @@ extension SubsonicMedia on SubsonicClient {
     final xml = type.contains('xml');
     final structured = xml || type.contains('json');
     if (r.status == 200 && structured) {
-      return _throwStreamError(r, xml: xml);
+      return _throwStreamError(
+        r,
+        xml: xml,
+        cancel: cancel,
+        timeout: errorBodyTimeout,
+      );
     }
     if (structured || type.startsWith('text/')) {
       r.close();
@@ -296,13 +353,27 @@ extension SubsonicMedia on SubsonicClient {
 Future<Never> _throwStreamError(
   SourceStreamResponse response, {
   required bool xml,
+  required CancelToken cancel,
+  required Duration timeout,
 }) async {
   const protocol = SourceError(SourceErrorKind.protocol);
   final bytes = BytesBuilder(copy: false);
+  var timedOut = false;
+  final unlink = cancel.listen(response.close);
+  final timer = Timer(timeout, () {
+    timedOut = true;
+    response.close();
+  });
   try {
     await for (final chunk in response.body) {
       if (bytes.length + chunk.length > 64 * 1024) throw protocol;
       bytes.add(chunk);
+    }
+    if (cancel.isCancelled) {
+      throw const SourceError(SourceErrorKind.cancelled);
+    }
+    if (timedOut) {
+      throw const SourceError(SourceErrorKind.timeout);
     }
     if (xml) {
       final root = XmlDocument.parse(utf8.decode(bytes.takeBytes()))
@@ -316,6 +387,7 @@ Future<Never> _throwStreamError(
       decodeResponse(bytes.takeBytes());
     }
   } on SourceNetError catch (e) {
+    if (timedOut) throw const SourceError(SourceErrorKind.timeout);
     throw SourceError.fromNetwork(e);
   } on SourceError catch (e) {
     if (e.kind != SourceErrorKind.notThisProtocol) rethrow;
@@ -324,6 +396,8 @@ Future<Never> _throwStreamError(
   } on FormatException {
     throw protocol;
   } finally {
+    timer.cancel();
+    unlink();
     response.close();
   }
   throw protocol;

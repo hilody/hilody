@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value, Variable;
+import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
@@ -170,6 +170,11 @@ final class SubsonicSongRefresh {
       }
       return true;
     });
+    if (written) {
+      db.notifyUpdates({
+        for (final t in TrackNameTable.values) TableUpdate(t.table),
+      });
+    }
     final ref = song.coverRef;
     if (written &&
         ref != null &&
