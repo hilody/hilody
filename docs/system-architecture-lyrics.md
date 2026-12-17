@@ -108,7 +108,7 @@ What it does not recover: frames after the first structural error; a FLAC
 whose `fLaC` is not exactly at the end of its prefixes (only the prefixes'
 frames, else an error). The library scan recovers the title and other tags
 from the same broken tags (`tags/tags_fallback.rs`, see
-[system-architecture-library-scan.md](./system-architecture-library-scan.md)
+[library-scan.md](./library-scan.md)
 › Rust: tags).
 
 ### Synced lyrics (`SYLT`)
