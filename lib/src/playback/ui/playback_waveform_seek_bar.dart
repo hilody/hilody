@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/playback_views.dart';
 import '../domain/seek_bar_style.dart';
-import '../domain/seek_paint.dart';
 import '../domain/seek_style_draw.dart';
 import '../domain/waveform.dart';
 import '../state/playback_position_provider.dart';
@@ -159,6 +158,14 @@ class _PlaybackWaveformSeekBarState
       scheme: scheme,
       decoded: mainSkin,
     );
+    final fallbackRender = isWave && fallbackDraw != null
+        ? renderSeekStyle(
+            fallbackDraw,
+            paint: paint,
+            scheme: scheme,
+            decoded: fallbackSkin,
+          )
+        : null;
     // Moving styles and skins stand still while the player waits for sound.
     final playing =
         ref.watch(isPlayingProvider) && !ref.watch(isWaitingForSoundProvider);
@@ -245,16 +252,11 @@ class _PlaybackWaveformSeekBarState
         kind: seekKindOf(main.base)!,
         look: render.wave(main),
         skin: render.skin,
+        fallbackSkin: fallbackRender?.skin,
         playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
-        fallback: _fallbackTrack(
-          fallbackDraw,
-          playing,
-          paint,
-          scheme,
-          fallbackSkin,
-        ),
+        fallback: _fallbackTrack(fallbackDraw, fallbackRender, playing),
         semanticLabel: label,
         semanticValue: value,
         bubbleLabel: formatClock,
@@ -267,23 +269,18 @@ class _PlaybackWaveformSeekBarState
 
   /// The ★ style shown while the wave has no levels: a track (no input of its
   /// own) with that style's own options and colours. A squiggle that follows
-  /// the music drifts there. A plugin ★ is wrapped in its skin layer; while
-  /// the plugin is still pending ([fallback] null) nothing is drawn.
+  /// the music drifts there. A plugin ★ skin layer is hosted over the whole
+  /// band via [KWaveformSeekBar.fallbackSkin]; while the plugin is still
+  /// pending ([fallback] null) nothing is drawn.
   Widget Function(BuildContext, KSeekState) _fallbackTrack(
     SeekStyleDraw? fallback,
+    SeekStyleRender? render,
     bool playing,
-    SeekPaint paint,
-    ColorScheme scheme,
-    AsyncValue<DecodedSkin>? decoded,
   ) {
-    if (fallback == null) return (context, state) => const SizedBox.shrink();
-    final render = renderSeekStyle(
-      fallback,
-      paint: paint,
-      scheme: scheme,
-      decoded: decoded,
-    );
-    Widget track(KSeekState state) => switch (fallback.base) {
+    if (fallback == null || render == null) {
+      return (context, state) => const SizedBox.shrink();
+    }
+    return (context, state) => switch (fallback.base) {
       SeekBarStyle.squiggle => KSquiggleTrack(
         state: state,
         look: render.squiggle(fallback, asFallback: true),
@@ -304,16 +301,5 @@ class _PlaybackWaveformSeekBarState
         playing: playing,
       ),
     };
-    final skin = render.skin;
-    return (context, state) => skin == null
-        ? track(state)
-        // The state is already the inner box of the padded fallback slot, so
-        // the layer has no inset of its own.
-        : KSeekSkinLayer(
-            style: skin,
-            state: state,
-            playing: playing,
-            track: track(state),
-          );
   }
 }

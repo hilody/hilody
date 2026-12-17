@@ -69,6 +69,7 @@ class KWaveformSeekBar extends StatefulWidget {
     this.kind = KSeekKind.bars,
     this.look = const KWaveLook(),
     this.skin,
+    this.fallbackSkin,
     this.playing = false,
     this.animateSkin = true,
   });
@@ -83,6 +84,11 @@ class KWaveformSeekBar extends StatefulWidget {
   /// its thumb and particles draw over the whole band, the [fallback] stays
   /// where it is. The look's colours should be `skin.colours.track`.
   final KSeekSkinStyle? skin;
+
+  /// A plugin skin for [fallback] (null: none): hosted over the whole band with
+  /// [seekInset] so its thumb and particles are not clipped at the inner box
+  /// edges, while [fallback] stays inside the insets.
+  final KSeekSkinStyle? fallbackSkin;
 
   /// The player is playing: a skin's thumb and particles run.
   final bool playing;
@@ -262,14 +268,27 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
 
   /// Every fallback sits inside the insets, so its box is as wide as the
   /// state it gets and `state.progress * state.width` lands on the time axis.
+  /// When [KWaveformSeekBar.fallbackSkin] is given, its skin layer covers the
+  /// whole band with [seekInset] so thumb and particles are not clipped at the
+  /// inner horizontal edges.
   Widget _fallback(BuildContext context, KSeekState state) {
     final inner = insetSeekState(state, seekInset);
     final build = widget.fallback;
-    return Padding(
+    final track = Padding(
       padding: const EdgeInsets.symmetric(horizontal: seekInset),
       child: build != null
           ? build(context, inner)
           : KFlatSeekTrack(state: inner),
+    );
+    final fallbackSkin = widget.fallbackSkin;
+    if (fallbackSkin == null) return track;
+    return KSeekSkinLayer(
+      style: fallbackSkin,
+      state: state,
+      inset: seekInset,
+      playing: widget.playing,
+      animate: widget.animateSkin,
+      track: track,
     );
   }
 

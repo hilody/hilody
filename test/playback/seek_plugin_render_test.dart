@@ -392,6 +392,11 @@ void main() {
         const KSeekColors(a: Color(0xFF9CCF8C), b: Color(0xFF9CCF8C)),
       );
       expect(skinLayers, findsOneWidget);
+      expect(
+        tester.getSize(skinLayers),
+        tester.getSize(find.byType(KWaveformSeekBar)),
+      );
+      expect(tester.widget<KSeekSkinLayer>(skinLayers).inset, seekInset);
       expect(rig.spy.live, [sampleId('snail')]);
     });
 
