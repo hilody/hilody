@@ -23,11 +23,18 @@ extension PumpRead on PumpSource {
     var got = 0;
     Setback transient() =>
         _setback(refusal(ProxyRefusal.stall), _gen, transient: true);
+    Setback seekUnsupported() => Setback(
+      refusal(SequentialRefusal.seekUnsupported),
+      gen: _gen,
+      partial: true,
+    );
     while (got < span) {
       await resumed();
       if (gone()) return (got: got, end: const AttemptOver());
       if (deadline.left() <= Duration.zero) {
-        return (got: got, end: transient());
+        // A full-GET seek that cannot reach its offset in time is a seek
+        // refusal, not a stall: retrying restarts the discard from zero.
+        return (got: got, end: skip > 0 ? seekUnsupported() : transient());
       }
       final read = await handle.read(
         maxBytes: math.min(_hub.limits.readBytes, skip + span - got),
@@ -45,7 +52,9 @@ extension PumpRead on PumpSource {
                 : _setback(failure, _gen),
           );
         case Ok(:final value):
-          if (value.isIdle || value.done) return (got: got, end: transient());
+          if (value.isIdle || value.done) {
+            return (got: got, end: skip > 0 ? seekUnsupported() : transient());
+          }
           final discard = math.min(skip, value.bytes.length);
           skip -= discard;
           if (discard == value.bytes.length) continue;
