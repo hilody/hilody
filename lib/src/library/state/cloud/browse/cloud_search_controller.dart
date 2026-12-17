@@ -39,11 +39,15 @@ final class CloudSearchLibraryResults extends CloudSearchState {
     required this.query,
     required this.result,
     this.loadingMoreSongs = false,
+    this.loadMoreOffline = false,
+    this.loadMoreError,
   });
 
   final String query;
   final CloudLibrarySearchResult result;
   final bool loadingMoreSongs;
+  final bool loadMoreOffline;
+  final SourceError? loadMoreError;
 
   bool get hasMoreSongs => result.songs.nextPageToken != null;
   bool get isEmpty =>
@@ -60,6 +64,8 @@ final class CloudSearchFolderResults extends CloudSearchState {
     required this.isLocalFilter,
     this.nextPageToken,
     this.loadingMore = false,
+    this.loadMoreOffline = false,
+    this.loadMoreError,
   });
 
   final String query;
@@ -71,6 +77,8 @@ final class CloudSearchFolderResults extends CloudSearchState {
   final bool isLocalFilter;
   final String? nextPageToken;
   final bool loadingMore;
+  final bool loadMoreOffline;
+  final SourceError? loadMoreError;
 
   bool get hasMore => !isLocalFilter && nextPageToken != null;
   bool get isEmpty => folders.isEmpty && files.isEmpty;
@@ -191,13 +199,25 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 ),
               );
             case BrowseOffline():
-              state = CloudSearchOffline(query);
+              state = CloudSearchLibraryResults(
+                query: query,
+                result: result,
+                loadMoreOffline: true,
+              );
             case BrowseFailure(:final error):
-              state = CloudSearchFailure(query, error);
+              state = CloudSearchLibraryResults(
+                query: query,
+                result: result,
+                loadMoreError: error,
+              );
           }
         } catch (error) {
           if (_disposed || gen != _requestGen) return;
-          state = CloudSearchFailure(query, _safeError(error));
+          state = CloudSearchLibraryResults(
+            query: query,
+            result: result,
+            loadMoreError: _safeError(error),
+          );
         } finally {
           _clearToken(token);
         }
@@ -239,13 +259,34 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 nextPageToken: value.nextPageToken,
               );
             case BrowseOffline():
-              state = CloudSearchOffline(query);
+              state = CloudSearchFolderResults(
+                query: query,
+                folders: folders,
+                files: files,
+                isLocalFilter: false,
+                nextPageToken: nextPageToken,
+                loadMoreOffline: true,
+              );
             case BrowseFailure(:final error):
-              state = CloudSearchFailure(query, error);
+              state = CloudSearchFolderResults(
+                query: query,
+                folders: folders,
+                files: files,
+                isLocalFilter: false,
+                nextPageToken: nextPageToken,
+                loadMoreError: error,
+              );
           }
         } catch (error) {
           if (_disposed || gen != _requestGen) return;
-          state = CloudSearchFailure(query, _safeError(error));
+          state = CloudSearchFolderResults(
+            query: query,
+            folders: folders,
+            files: files,
+            isLocalFilter: false,
+            nextPageToken: nextPageToken,
+            loadMoreError: _safeError(error),
+          );
         } finally {
           _clearToken(token);
         }

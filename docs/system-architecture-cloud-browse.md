@@ -140,7 +140,11 @@ runs browse calls for that single viewed account:
   `FolderBrowseService.search`, which runs `searchFolders` when
   `supportsServerSearch` is true (checking offline before network) or filters
   `FolderSessionEntries` locally via `filterListedFolderEntries` with no
-  network request (working offline too).
+  network request (working offline too). When a continuation page (`loadMore`)
+  fails or encounters offline state, previously loaded results and
+  `nextPageToken` are preserved on `CloudSearchLibraryResults` /
+  `CloudSearchFolderResults` with `loadMoreError` / `loadMoreOffline` so the
+  UI keeps earlier hits visible and can retry.
 
 ## Caches and browse covers
 
