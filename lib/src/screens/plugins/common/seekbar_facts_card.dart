@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/package/seekbar_spec.dart';
+import 'plugin_labels.dart';
 import 'seekbar_facts.dart';
 
 /// "sha256 abcdef…12345": the first six and last five characters.
@@ -20,12 +21,12 @@ String seekbarFactsSummary(
   final files = seekbarFilesText(l10n, assetNames);
   return l10n.pluginsSkFactsSummary(
     l10n.pluginsSkPackageNoCode(
-      bytes == null ? files : l10n.pluginsSkPackageSize(files, _kb(bytes)),
+      bytes == null
+          ? files
+          : l10n.pluginsSkPackageSize(files, formatPackageSize(bytes)),
     ),
   );
 }
-
-String _kb(int bytes) => '${(bytes / 1024).ceil().clamp(1, 1 << 30)} KB';
 
 /// The static facts of a seek bar package, in the card every kind shares: a
 /// row per fact (icon, name, one line of detail, the value) then the line
@@ -100,7 +101,10 @@ class SeekbarFactsCard extends StatelessWidget {
                 title: l10n.pluginsSkFactSize,
                 detail: sizeBytes == null
                     ? files
-                    : l10n.pluginsSkPackageSize(files, _kb(sizeBytes!)),
+                    : l10n.pluginsSkPackageSize(
+                        files,
+                        formatPackageSize(sizeBytes!),
+                      ),
               ),
               _FactRow(
                 icon: KIcons.seekBar,
