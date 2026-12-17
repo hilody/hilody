@@ -29,6 +29,8 @@ class CloudSongRow extends ConsumerWidget {
     this.number,
     this.positionMax,
     this.showAlbum = true,
+    this.ownAlbumId,
+    this.ownArtistId,
   });
 
   final CloudKind kind;
@@ -40,6 +42,8 @@ class CloudSongRow extends ConsumerWidget {
   final int? number;
   final int? positionMax;
   final bool showAlbum;
+  final String? ownAlbumId;
+  final String? ownArtistId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,9 +61,12 @@ class CloudSongRow extends ConsumerWidget {
     void openMenu({required bool viaKeyboard}) => unawaited(
       openCloudSongMenu(
         context,
+        kind: kind,
         accountUid: accountUid,
         accountName: accountName,
         song: song,
+        ownAlbumId: ownAlbumId,
+        ownArtistId: ownArtistId,
         viaKeyboard: viaKeyboard,
       ),
     );

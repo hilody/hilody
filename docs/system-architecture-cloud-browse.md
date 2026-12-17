@@ -261,18 +261,30 @@ the already-active plugin.
 - **Structured library body (`lib/src/online/ui/cloud/library/`)**:
   `LibraryCloudBody` switches between `LibraryCloudTabs` (4 `KSecondaryTabBar`
   tabs — Mới thêm, Album, Nghệ sĩ, Playlist — keyed by `account.uid` so account
-  switches reset to tab 0, with `NearEndListener` pagination, pull-to-refresh,
-  and F5 `RefreshKeys`) and `LibrarySearchResults` (debounced
-  `cloudLibrarySearchProvider` showing Songs rows with page-2 error retry
-  preserving page-1 hits, Albums shelf, and Artists shelf).
+  switches reset to tab 0, using `KMotion.goToPage` for reduced-motion
+  transitions, `NearEndListener` pagination, pull-to-refresh, and F5
+  `RefreshKeys`), whole-body failure states when tab 0 fails on initial load
+  (and `CloudServerBusyNotice` on `rateLimited`), and `LibrarySearchResults`
+  (debounced `cloudLibrarySearchProvider` showing at most 5 Songs rows followed
+  by Albums and Artists shelves, with no frame-1 auto-pagination).
 - **Detail routes (`lib/src/online/ui/cloud/cloud_routes.dart` & `library/detail/`)**:
   `/online/cloud/:kind/album/:uid/:id`, `…/artist/:uid/:id`, and
-  `…/playlist/:uid/:id` render `DetailFrame` (`shellActions: false`) with
-  `CloudDetailHero`, pull-to-refresh and F5 wired to `.notifier.refresh()`, and
-  error/empty states (`DetailSkeleton`, `CloudOfflineView`, `CloudNeedsLoginView`,
+  `…/playlist/:uid/:id` are wrapped in `CloudDetailAccountGate` so every detail
+  route loads, labels, covers, and plays strictly from its URL `:uid` (switching
+  the viewed account when active, or rendering a non-actionable gone view if the
+  account was removed). Pages render `DetailFrame` (`shellActions: false`) with
+  cover-derived `DetailTint`, `CloudDetailHero` (including clickable artist link
+  on albums when `artistId` is present), artist `"Bài nổi bật"` from Subsonic
+  `getTopSongs` (hidden when empty/unsupported) plus ▶ / ⤮ playing top songs or
+  album tracks capped at 1,000, song menu "Đi tới album / Đi tới nghệ sĩ" when
+  `albumId` / `artistId` exist, pull-to-refresh and F5 wired to
+  `.notifier.refresh()`, and error/empty states (`DetailSkeleton`,
+  `CloudOfflineView`, `CloudNeedsLoginView`, `CloudServerBusyNotice`,
   `GoneView`, `CloudUnreachableView`, `DetailEmptyView`).
-- **Covers and playback**: `CloudCover` forwards `albumTitle`, `albumArtist`,
-  and `trackLocators` into `CloudBrowseCoverRequest` and paints via `KCover`
-  with `MemoryImage`. Playing songs, toggling Favorites (`CloudFavoriteButton`),
-  adding to playlists, queueing, and saving an album/playlist as a local playlist
+- **Covers and playback**: `CloudCover` resolves account-scoped `localCoverKey`
+  via `cloudLocalCoverKeysProvider` and forwards `localCoverKey`, `albumTitle`,
+  `albumArtist`, and `trackLocators` into `CloudBrowseCoverRequest`, painting
+  via `KCover` with `MemoryImage`. Playing songs, toggling Favorites
+  (`CloudFavoriteButton`), adding to playlists, queueing, and saving an
+  album/playlist as a local playlist (deduplicated and capped at 1,000 tracks)
   all ensure rows on demand through `browseTrackWriterProvider.ensureTrack`.

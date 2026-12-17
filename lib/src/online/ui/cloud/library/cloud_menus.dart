@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
@@ -25,26 +26,35 @@ import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
+import '../../../../storage/domain/cloud/source_error.dart';
+import '../../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../../state/actions/online_save_playlist.dart'
     show savedPlaylistName;
 import '../../menus/online_add_to_menu.dart'
     show OnlineAddToActions, buildOnlineAddToMenu;
 import '../../menus/online_menu_footer.dart'
     show menuPageWithFooter, onlineQueueButton;
+import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../cloud_kinds.dart';
+import '../cloud_routes.dart';
+import 'cloud_cover.dart';
 import 'cloud_play.dart';
 
 final _log = Logger('cloud.menus');
 
 /// Opens the action menu for a browsed cloud song.
 ///
-/// Offers Favorites, Add to playlist, Play next, and Add to queue; omits web
-/// link, radio, and download actions.
+/// Offers Favorites, Add to playlist, optional Go to album / Go to artist
+/// (when server ids are present and differ from the current detail page),
+/// Play next, and Add to queue; omits web link, radio, and download actions.
 Future<void> openCloudSongMenu(
   BuildContext context, {
+  required CloudKind kind,
   required String accountUid,
   required String accountName,
   required CloudSongItem song,
+  String? ownAlbumId,
+  String? ownArtistId,
   bool viaKeyboard = false,
 }) => presentMenuPage(context, (container, root) async {
   final runner = MenuActionRunner(container, root);
@@ -56,12 +66,31 @@ Future<void> openCloudSongMenu(
           ?.contains(song.locator) ??
       false;
   final title = cloudSongTitle(song);
+  final tags = song.serverTags;
+  final artistName = cloudSongArtist(song);
+  final albumName = tags?.album?.trim();
+  final albumId = tags?.albumId?.trim();
+  final artistId = tags?.artistId?.trim();
+  final showGoAlbum =
+      albumId != null && albumId.isNotEmpty && albumId != ownAlbumId;
+  final showGoArtist =
+      artistId != null && artistId.isNotEmpty && artistId != ownArtistId;
+  final localCoverKey = container
+      .read(cloudLocalCoverKeysProvider(accountUid))
+      .value
+      ?.resolve(
+        coverRef: tags?.coverRef,
+        trackLocators: [song.locator],
+        albumTitle: albumName,
+        albumArtist:
+            tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
+      );
   final spec = MenuSpec(
     header: songMenuHeader(
       l10n,
       title: title,
-      art: TrackArt.local(coverKey: null, seed: song.locator),
-      artist: cloudSongArtist(song),
+      art: TrackArt.local(coverKey: localCoverKey, seed: song.locator),
+      artist: artistName,
       remote: true,
       sourceName: accountName,
       duration: cloudSongDuration(song),
@@ -99,6 +128,54 @@ Future<void> openCloudSongMenu(
           ),
         ),
       ],
+      if (showGoAlbum || showGoArtist)
+        [
+          if (showGoAlbum)
+            MenuItemSpec(
+              MenuItemId.goAlbum,
+              icon: KIcons.album,
+              title: albumName != null && albumName.isNotEmpty
+                  ? l10n.onlineGoToAlbum(albumName)
+                  : l10n.libraryMenuGoAlbum,
+              action: MenuAction.run((ctx) async {
+                if (!ctx.mounted) return;
+                await ctx.push<void>(
+                  cloudAlbumPath(kind.name, accountUid, albumId),
+                  extra: albumName != null && albumName.isNotEmpty
+                      ? CloudAlbumCard(
+                          accountUid: accountUid,
+                          id: albumId,
+                          title: albumName,
+                          artist: artistName,
+                          artistId: artistId,
+                          coverRef: tags?.coverRef,
+                        )
+                      : null,
+                );
+              }),
+            ),
+          if (showGoArtist)
+            MenuItemSpec(
+              MenuItemId.goArtist,
+              icon: KIcons.artists,
+              title: artistName != null && artistName.isNotEmpty
+                  ? l10n.onlineGoToArtist(artistName)
+                  : l10n.libraryMenuGoArtist,
+              action: MenuAction.run((ctx) async {
+                if (!ctx.mounted) return;
+                await ctx.push<void>(
+                  cloudArtistPath(kind.name, accountUid, artistId),
+                  extra: artistName != null && artistName.isNotEmpty
+                      ? CloudArtistCard(
+                          accountUid: accountUid,
+                          id: artistId,
+                          name: artistName,
+                        )
+                      : null,
+                );
+              }),
+            ),
+        ],
     ],
   );
   return (
@@ -138,7 +215,8 @@ Future<void> openCloudSongMenu(
 
 /// Opens the action menu for a cloud album or playlist card.
 ///
-/// Tracks are fetched on demand only when an action is selected.
+/// Tracks are fetched on demand only when an action is selected; no cancel
+/// listener is attached unless an action actually starts a fetch.
 Future<void> openCloudCardMenu(
   BuildContext context, {
   required CloudKind kind,
@@ -148,22 +226,36 @@ Future<void> openCloudCardMenu(
   required String title,
   required bool isPlaylist,
   String? subtitle,
+  String? coverRef,
+  String? albumArtist,
   bool viaKeyboard = false,
 }) {
-  final cancel = CancelToken();
-  unawaited(ModalRoute.of(context)?.popped.then((_) => cancel.cancel()));
+  final originRoute = pageRouteOf(context);
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
-    Future<List<CloudSongItem>?> fetchTracks() => _loadCardTracks(
-      container,
-      root,
-      kind: kind,
-      accountUid: accountUid,
-      id: id,
-      isPlaylist: isPlaylist,
-      cancel: cancel,
-    );
+    final localCoverKey = container
+        .read(cloudLocalCoverKeysProvider(accountUid))
+        .value
+        ?.resolve(
+          coverRef: coverRef,
+          albumTitle: isPlaylist ? null : title,
+          albumArtist: isPlaylist ? null : albumArtist,
+        );
+
+    Future<List<CloudSongItem>?> fetchTracks() {
+      final cancel = _cancelOnPop(originRoute);
+      return _loadCardTracks(
+        container,
+        root,
+        kind: kind,
+        accountUid: accountUid,
+        accountName: accountName,
+        id: id,
+        isPlaylist: isPlaylist,
+        cancel: cancel,
+      );
+    }
 
     Future<void> play({required bool shuffle}) async {
       final songs = await fetchTracks();
@@ -215,7 +307,7 @@ Future<void> openCloudCardMenu(
         title: title,
         subtitle: subtitle,
         note: accountName,
-        art: TrackArt.local(coverKey: null, seed: id),
+        art: TrackArt.local(coverKey: localCoverKey, seed: id),
       ),
       groups: [
         [
@@ -261,7 +353,7 @@ Future<void> openCloudCardMenu(
   }, viaKeyboard: viaKeyboard);
 }
 
-/// Opens the "Add to…" menu on a cloud album or playlist detail hero.
+/// Opens the "Add to…" menu on a cloud album, artist, or playlist detail hero.
 Future<void> openCloudAddToMenu(
   BuildContext context, {
   required String accountUid,
@@ -314,11 +406,100 @@ Future<void> openCloudAddToMenu(
   return (renderMenu(spec, l10n, runner), runner);
 }, viaKeyboard: viaKeyboard);
 
+/// Collects the playable songs for an artist: [detail.topSongs] when non-empty,
+/// else the songs of [detail.albums] fetched sequentially up to [maxPagedRows]
+/// unique songs. Shows a contextual toast on error or empty results.
+Future<List<CloudSongItem>?> loadCloudArtistSongs(
+  ProviderContainer container,
+  BuildContext context, {
+  required CloudKind kind,
+  required String accountUid,
+  required String accountName,
+  required CloudArtistDetail detail,
+  CancelToken? cancel,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (detail.topSongs.isNotEmpty) {
+    final seen = <String>{};
+    return [
+      for (final s in detail.topSongs)
+        if (seen.add(s.locator)) s,
+    ].take(maxPagedRows).toList();
+  }
+  final effectiveCancel = cancel ?? _cancelOnPop(pageRouteOf(context));
+  final service = container.read(libraryBrowseServiceProvider(kind.name));
+  final seen = <String>{};
+  final collected = <CloudSongItem>[];
+  SourceError? lastError;
+  var sawOffline = false;
+  try {
+    for (final album in detail.albums) {
+      if (effectiveCancel.isCancelled || collected.length >= maxPagedRows) {
+        break;
+      }
+      final result = await service.album(
+        accountUid,
+        album.id,
+        cancel: effectiveCancel,
+      );
+      if (effectiveCancel.isCancelled) return null;
+      switch (result) {
+        case BrowseItems(:final value):
+          for (final song in value.songs) {
+            if (collected.length >= maxPagedRows) break;
+            if (seen.add(song.locator)) collected.add(song);
+          }
+        case BrowseOffline():
+          sawOffline = true;
+        case BrowseFailure(:final error):
+          if (error.kind == SourceErrorKind.authFailed) {
+            if (messenger != null && messenger.mounted) {
+              showAppSnackBarOn(
+                messenger,
+                l10n.cloudAccountNeedsLoginTitle(accountName),
+              );
+            }
+            return null;
+          }
+          lastError = error;
+      }
+      if (sawOffline) break;
+    }
+    if (effectiveCancel.isCancelled) return null;
+    if (collected.isNotEmpty) return collected;
+    if (messenger != null && messenger.mounted) {
+      final msg = sawOffline
+          ? l10n.cloudOfflineTitle
+          : lastError != null
+          ? l10n.libraryPlayFailed
+          : l10n.libraryNothingToPlay;
+      showAppSnackBarOn(messenger, msg);
+    }
+    return null;
+  } on Object catch (e) {
+    _log.warning('cloud artist load failed: ${e.runtimeType}');
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.libraryPlayFailed);
+    }
+    return null;
+  }
+}
+
+CancelToken _cancelOnPop(ModalRoute<Object?>? route) {
+  final cancel = CancelToken();
+  if (route != null && !route.isFirst) {
+    unawaited(route.popped.then((_) => cancel.cancel()));
+  }
+  return cancel;
+}
+
 Future<List<CloudSongItem>?> _loadCardTracks(
   ProviderContainer container,
   BuildContext context, {
   required CloudKind kind,
   required String accountUid,
+  required String accountName,
   required String id,
   required bool isPlaylist,
   required CancelToken cancel,
@@ -327,26 +508,48 @@ Future<List<CloudSongItem>?> _loadCardTracks(
   final messenger = ScaffoldMessenger.maybeOf(context);
   final service = container.read(libraryBrowseServiceProvider(kind.name));
   try {
-    final List<CloudSongItem>? songs;
+    final BrowseResult<List<CloudSongItem>> result;
     if (isPlaylist) {
-      final result = await service.playlist(accountUid, id, cancel: cancel);
-      songs = result is BrowseItems<CloudPlaylistDetail>
-          ? result.value.songs
-          : null;
+      final res = await service.playlist(accountUid, id, cancel: cancel);
+      result = switch (res) {
+        BrowseItems(:final value) => BrowseItems(value.songs),
+        BrowseOffline() => const BrowseOffline(),
+        BrowseFailure(:final error) => BrowseFailure(error),
+      };
     } else {
-      final result = await service.album(accountUid, id, cancel: cancel);
-      songs = result is BrowseItems<CloudAlbumDetail>
-          ? result.value.songs
-          : null;
+      final res = await service.album(accountUid, id, cancel: cancel);
+      result = switch (res) {
+        BrowseItems(:final value) => BrowseItems(value.songs),
+        BrowseOffline() => const BrowseOffline(),
+        BrowseFailure(:final error) => BrowseFailure(error),
+      };
     }
     if (cancel.isCancelled) return null;
-    if (songs == null || songs.isEmpty) {
-      if (messenger != null && messenger.mounted) {
-        showAppSnackBarOn(messenger, l10n.libraryNothingToPlay);
-      }
-      return null;
+    switch (result) {
+      case BrowseOffline():
+        if (messenger != null && messenger.mounted) {
+          showAppSnackBarOn(messenger, l10n.cloudOfflineTitle);
+        }
+        return null;
+      case BrowseFailure(:final error):
+        if (messenger != null && messenger.mounted) {
+          showAppSnackBarOn(
+            messenger,
+            error.kind == SourceErrorKind.authFailed
+                ? l10n.cloudAccountNeedsLoginTitle(accountName)
+                : l10n.libraryPlayFailed,
+          );
+        }
+        return null;
+      case BrowseItems(:final value):
+        if (value.isEmpty) {
+          if (messenger != null && messenger.mounted) {
+            showAppSnackBarOn(messenger, l10n.libraryNothingToPlay);
+          }
+          return null;
+        }
+        return value;
     }
-    return songs;
   } on Object catch (e) {
     _log.warning('cloud card load failed: ${e.runtimeType}');
     if (messenger != null && messenger.mounted) {
@@ -445,6 +648,14 @@ Future<void> _saveAsNewPlaylist(
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null || songs.isEmpty) return;
+  final seen = <String>{};
+  final unique = [
+    for (final s in songs)
+      if (seen.add(s.locator)) s,
+  ];
+  if (unique.isEmpty) return;
+  final capped = unique.length > maxPagedRows;
+  final toSave = capped ? unique.take(maxPagedRows).toList() : unique;
   final fallbackKind = isPlaylist
       ? l10n.onlineKindPlaylist
       : l10n.onlineKindAlbum;
@@ -456,12 +667,14 @@ Future<void> _saveAsNewPlaylist(
   try {
     final ids = await container
         .read(browseTrackWriterProvider)
-        .ensureTrack(accountUid, songs);
+        .ensureTrack(accountUid, toSave);
     final uid = await store.createPlaylist(name: name, tracks: ids);
     if (!messenger.mounted) return;
     showAppSnackBarOn(
       messenger,
-      l10n.onlineSaved(name, ids.length),
+      capped
+          ? l10n.onlineSavedCapped(name, maxPagedRows)
+          : l10n.onlineSaved(name, ids.length),
       actionLabel: l10n.libraryMenuUndo,
       onAction: () =>
           unawaited(_undoSavedPlaylist(store, messenger, l10n, uid)),

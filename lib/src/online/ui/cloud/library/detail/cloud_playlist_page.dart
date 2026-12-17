@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../l10n/gen/app_localizations.dart';
 import '../../../../../library/state/cloud/browse/cloud_browse_providers.dart';
+import '../../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../../../library/ui/selection/selection_inset.dart';
 import '../../../../../media/domain/play_context.dart';
@@ -13,13 +14,14 @@ import '../../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../detail/detail_hero_actions.dart';
 import '../../../source/refresh_keys.dart';
 import '../../cloud_kinds.dart';
+import '../cloud_cover.dart';
 import '../cloud_menus.dart';
 import '../cloud_play.dart';
 import '../cloud_song_row.dart';
 import 'cloud_detail_hero.dart';
 
 /// Detail page for a cloud library playlist.
-class CloudPlaylistPage extends ConsumerWidget {
+class CloudPlaylistPage extends StatelessWidget {
   const CloudPlaylistPage({
     super.key,
     required this.kind,
@@ -34,10 +36,43 @@ class CloudPlaylistPage extends ConsumerWidget {
   final CloudPlaylistCard? cardHint;
 
   @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return CloudDetailAccountGate(
+      kind: kind,
+      accountUid: accountUid,
+      nameHint: cardHint?.name,
+      kindLabel: l10n.onlineKindPlaylist,
+      circle: false,
+      numbered: true,
+      builder: (_, account) => _CloudPlaylistBody(
+        kind: kind,
+        account: account,
+        playlistId: playlistId,
+        cardHint: cardHint,
+      ),
+    );
+  }
+}
+
+class _CloudPlaylistBody extends ConsumerWidget {
+  const _CloudPlaylistBody({
+    required this.kind,
+    required this.account,
+    required this.playlistId,
+    this.cardHint,
+  });
+
+  final CloudKind kind;
+  final CloudAccountView account;
+  final String playlistId;
+  final CloudPlaylistCard? cardHint;
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final account = resolveCloudAccount(ref, accountUid);
-    final accountName = account?.name ?? kind.shortTitle;
+    final accountUid = account.uid;
+    final accountName = account.name;
     final provider = cloudPlaylistDetailProvider((
       kind: kind.name,
       id: playlistId,
@@ -59,6 +94,13 @@ class CloudPlaylistPage extends ConsumerWidget {
         asyncResult: asyncDetail,
         isEmpty: (d) => d.songs.isEmpty,
         titleOf: (d) => d.playlist.name,
+        tintOf: (d) => watchCloudDetailTint(
+          ref,
+          kind: kind,
+          accountUid: accountUid,
+          coverRef: d.playlist.coverRef,
+          trackLocators: [for (final s in d.songs) s.locator],
+        ),
         onRefresh: refresh,
         builder: (context, detail) {
           final playlist = detail.playlist;

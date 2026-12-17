@@ -6,8 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../l10n/gen/app_localizations.dart';
 import '../../../../../library/domain/cloud/browse/browse_result.dart';
+import '../../../../../library/state/cloud/browse/cloud_browse_providers.dart';
+import '../../../../../library/state/cloud/cloud_account_prefs_provider.dart';
 import '../../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../../library/ui/detail/detail_header.dart';
+import '../../../../../library/ui/detail/detail_tint.dart';
 import '../../../detail/detail_states.dart';
 import '../../../search/online_locations.dart';
 import '../../../states/gone_view.dart';
@@ -16,14 +19,151 @@ import '../../cloud_routes.dart';
 import '../../page/cloud_page_states.dart';
 import '../cloud_cover.dart';
 
-/// Resolves the live [CloudAccountView] matching [uid], or null if removed.
-CloudAccountView? resolveCloudAccount(WidgetRef ref, String uid) {
+/// Resolves the live [CloudAccountView] matching [uid] and [kind], or null if
+/// removed.
+CloudAccountView? resolveCloudAccount(
+  WidgetRef ref,
+  String uid, {
+  CloudKind? kind,
+}) {
   final accounts = ref.watch(cloudAccountsProvider).value;
   if (accounts == null) return null;
   for (final account in accounts) {
-    if (account.uid == uid) return account;
+    if (account.uid == uid && (kind == null || account.kind == kind.name)) {
+      return account;
+    }
   }
   return null;
+}
+
+/// Ensures a detail route's URL [accountUid] is active before mounting its
+/// detail controller and covers.
+///
+/// Never reads or renders another account's detail data. When [accountUid]
+/// still exists and differs from the currently viewed account of [kind],
+/// switches the viewed account to [accountUid] once the route is current. When
+/// [accountUid] no longer exists, renders a non-actionable gone view.
+class CloudDetailAccountGate extends ConsumerStatefulWidget {
+  const CloudDetailAccountGate({
+    super.key,
+    required this.kind,
+    required this.accountUid,
+    required this.nameHint,
+    required this.kindLabel,
+    required this.circle,
+    required this.numbered,
+    required this.builder,
+  });
+
+  final CloudKind kind;
+  final String accountUid;
+  final String? nameHint;
+  final String kindLabel;
+  final bool circle;
+  final bool numbered;
+  final Widget Function(BuildContext context, CloudAccountView account) builder;
+
+  @override
+  ConsumerState<CloudDetailAccountGate> createState() =>
+      _CloudDetailAccountGateState();
+}
+
+class _CloudDetailAccountGateState
+    extends ConsumerState<CloudDetailAccountGate> {
+  bool _selectDispatched = false;
+  bool _wasCurrent = false;
+
+  @override
+  void didUpdateWidget(CloudDetailAccountGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.accountUid != widget.accountUid ||
+        oldWidget.kind != widget.kind) {
+      _selectDispatched = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final kind = widget.kind;
+    ref.listen<String?>(viewedCloudAccountUidProvider(kind.name), (_, _) {
+      _selectDispatched = false;
+    });
+
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    if (isCurrent && !_wasCurrent) {
+      _selectDispatched = false;
+    }
+    _wasCurrent = isCurrent;
+
+    final accountsAsync = ref.watch(cloudAccountsProvider);
+    if (accountsAsync.isLoading && !accountsAsync.hasValue) {
+      return DetailFrame(
+        tint: const DetailTint(loading: true),
+        shellActions: false,
+        title: widget.nameHint ?? '',
+        titleInContent: false,
+        fallback: OnlineLocations.root,
+        child: DetailSkeleton(circle: widget.circle, numbered: widget.numbered),
+      );
+    }
+
+    CloudAccountView? account;
+    for (final item in accountsAsync.value ?? const <CloudAccountView>[]) {
+      if (item.uid == widget.accountUid && item.kind == kind.name) {
+        account = item;
+        break;
+      }
+    }
+    if (account == null) {
+      return DetailFrame(
+        tint: DetailTint.none,
+        shellActions: false,
+        title: widget.nameHint ?? '',
+        titleInContent: false,
+        fallback: OnlineLocations.root,
+        child: Semantics(
+          liveRegion: true,
+          child: KEmpty(
+            aboveDock: true,
+            icon: KIcons.serverUnreachable,
+            title: l10n.onlineDetailGone(
+              widget.nameHint ?? widget.kindLabel,
+              kind.shortTitle,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final viewedUid = ref.watch(viewedCloudAccountUidProvider(kind.name));
+    if (viewedUid != widget.accountUid) {
+      if (isCurrent && !_selectDispatched) {
+        _selectDispatched = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (ref.read(viewedCloudAccountUidProvider(kind.name)) !=
+              widget.accountUid) {
+            unawaited(
+              ref
+                  .read(cloudAccountPrefsProvider.notifier)
+                  .select(kind.name, widget.accountUid),
+            );
+          }
+        });
+      }
+      return DetailFrame(
+        tint: const DetailTint(loading: true),
+        shellActions: false,
+        title: widget.nameHint ?? '',
+        titleInContent: false,
+        fallback: OnlineLocations.root,
+        child: DetailSkeleton(circle: widget.circle, numbered: widget.numbered),
+      );
+    }
+
+    return widget.builder(context, account);
+  }
 }
 
 /// Hero block at the top of a cloud album, artist, or playlist detail page.
@@ -39,6 +179,8 @@ class CloudDetailHero extends StatelessWidget {
     this.circle = false,
     this.placeholderIcon,
     this.line2,
+    this.onLine2Tap,
+    this.line2AvatarSeed,
     this.actions,
     this.albumTitle,
     this.albumArtist,
@@ -51,6 +193,8 @@ class CloudDetailHero extends StatelessWidget {
   final String placeholderSeed;
   final String title;
   final String? line2;
+  final VoidCallback? onLine2Tap;
+  final String? line2AvatarSeed;
   final String line3;
   final bool circle;
   final IconData? placeholderIcon;
@@ -63,6 +207,25 @@ class CloudDetailHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final sub = line2?.trim();
+    final KDetailLine? line2Widget;
+    if (sub == null || sub.isEmpty) {
+      line2Widget = null;
+    } else if (onLine2Tap != null) {
+      line2Widget = KDetailLine(
+        text: sub,
+        leading: line2AvatarSeed == null
+            ? null
+            : KCover(
+                image: null,
+                size: 20,
+                placeholderSeed: line2AvatarSeed!,
+                circle: true,
+              ),
+        onTap: onLine2Tap,
+      );
+    } else {
+      line2Widget = KDetailLine(text: sub);
+    }
     return KDetailHero(
       circle: circle,
       coverBuilder: (_, side, radius) => CloudCover(
@@ -79,7 +242,7 @@ class CloudDetailHero extends StatelessWidget {
         trackLocators: trackLocators,
       ),
       title: title,
-      line2: sub == null || sub.isEmpty ? null : KDetailLine(text: sub),
+      line2: line2Widget,
       line3: line3,
       line3Leading: Icon(
         kind.icon,
@@ -108,6 +271,7 @@ class CloudDetailShell<T> extends StatelessWidget {
     required this.titleOf,
     required this.onRefresh,
     required this.builder,
+    this.tintOf,
   });
 
   final CloudKind kind;
@@ -122,6 +286,7 @@ class CloudDetailShell<T> extends StatelessWidget {
   final String Function(T value) titleOf;
   final Future<void> Function() onRefresh;
   final Widget Function(BuildContext context, T value) builder;
+  final DetailTint Function(T value)? tintOf;
 
   @override
   Widget build(BuildContext context) {
@@ -131,6 +296,15 @@ class CloudDetailShell<T> extends StatelessWidget {
     final empty = loaded != null && isEmpty(loaded);
     final displayTitle = loaded != null ? titleOf(loaded) : (nameHint ?? '');
     void retry() => unawaited(onRefresh());
+
+    final DetailTint tint;
+    if (asyncResult.isLoading && loaded == null) {
+      tint = const DetailTint(loading: true);
+    } else if (loaded != null && !empty && tintOf != null) {
+      tint = tintOf!(loaded);
+    } else {
+      tint = DetailTint.none;
+    }
 
     Widget body;
     if (asyncResult.isLoading && loaded == null) {
@@ -151,6 +325,16 @@ class CloudDetailShell<T> extends StatelessWidget {
             accountName: accountName,
             onSignIn: () =>
                 openCloudAccountPage(context, kind.name, accountUid),
+          ),
+        BrowseFailure(:final error)
+            when error.kind == SourceErrorKind.rateLimited =>
+          Align(
+            alignment: Alignment.topCenter,
+            child: CloudServerBusyNotice(
+              kind: kind,
+              accountName: accountName,
+              onRetry: retry,
+            ),
           ),
         BrowseFailure(:final error)
             when error.kind == SourceErrorKind.notFound =>
@@ -176,6 +360,7 @@ class CloudDetailShell<T> extends StatelessWidget {
     }
 
     return DetailFrame(
+      tint: tint,
       shellActions: false,
       title: displayTitle,
       titleInContent: loaded != null && !empty,
