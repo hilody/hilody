@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/queue/queue_actions.dart';
 import 'package:hilody/src/playback/ui/queue/queue_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_host.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,12 +17,19 @@ Widget _actions({bool up = false}) => Align(
   child: QueueActions(menuUp: up),
 );
 
-MenuItemButton _item(WidgetTester tester, String label) => tester.widget(
-  find.ancestor(of: find.text(label), matching: find.byType(MenuItemButton)),
+Finder _rowFinder(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(SelectionRow));
+
+SelectionRow _row(WidgetTester tester, String label) =>
+    tester.widget<SelectionRow>(_rowFinder(label));
+
+Rect _menuSurface(WidgetTester tester, Finder insideMenu) => tester.getRect(
+  find.ancestor(of: insideMenu, matching: find.byType(Material)).first,
 );
 
 Future<void> _openCleanup(WidgetTester tester) async {
   await tester.tap(byIconButton('Clean up'));
+  await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
 
@@ -52,32 +61,43 @@ void main() {
     await _queue(tester, host, [0, 1, 0, 2, 1], start: 0);
     await _openCleanup(tester);
     expect(find.text('Remove from queue'), findsOneWidget);
-    for (final (label, n) in [
-      ('Duplicate tracks', '2'),
-      ('Earlier tracks', '0'),
-      ('Later tracks', '4'),
-      ('All except the current track', '4'),
+    for (final (label, n, icon) in [
+      ('Duplicate tracks', '2', KIcons.removeDuplicates),
+      ('Earlier tracks', '0', KIcons.arrowUp),
+      ('Later tracks', '4', KIcons.arrowDown),
+      ('All except the current track', '4', KIcons.delete),
     ]) {
-      final row = find.ancestor(
-        of: find.text(label),
-        matching: find.byType(MenuItemButton),
-      );
+      final row = _rowFinder(label);
       expect(
         find.descendant(of: row, matching: find.text(n)),
         findsOneWidget,
         reason: label,
       );
+      expect(
+        find.descendant(of: row, matching: find.byIcon(icon)),
+        findsOneWidget,
+        reason: '$label icon',
+      );
+      expect(
+        tester.getSize(row).height,
+        KLayout.dropdownRowHeight,
+        reason: '$label height',
+      );
     }
-    expect(_item(tester, 'Earlier tracks').onPressed, isNull);
-    expect(_item(tester, 'Later tracks').onPressed, isNotNull);
+    expect(_row(tester, 'Earlier tracks').enabled, isFalse);
+    expect(_row(tester, 'Earlier tracks').onTap, isNull);
+    expect(_row(tester, 'Later tracks').enabled, isTrue);
+    expect(_row(tester, 'Later tracks').onTap, isNotNull);
   });
 
   testWidgets('at the last entry "later tracks" is dimmed', (tester) async {
     final host = await pumpWithPlayer(tester, _actions(), play: false);
     await _queue(tester, host, [0, 1, 2], start: 2);
     await _openCleanup(tester);
-    expect(_item(tester, 'Later tracks').onPressed, isNull);
-    expect(_item(tester, 'Earlier tracks').onPressed, isNotNull);
+    expect(_row(tester, 'Later tracks').enabled, isFalse);
+    expect(_row(tester, 'Later tracks').onTap, isNull);
+    expect(_row(tester, 'Earlier tracks').enabled, isTrue);
+    expect(_row(tester, 'Earlier tracks').onTap, isNotNull);
   });
 
   testWidgets('a choice removes entries and offers Undo; current stays', (
@@ -110,13 +130,7 @@ void main() {
     // Opened at entry 0: "later tracks" would remove 3.
     await _openCleanup(tester);
     expect(
-      find.descendant(
-        of: find.ancestor(
-          of: find.text('Later tracks'),
-          matching: find.byType(MenuItemButton),
-        ),
-        matching: find.text('3'),
-      ),
+      find.descendant(of: _rowFinder('Later tracks'), matching: find.text('3')),
       findsOneWidget,
     );
     // The player moves on while the menu is open: now it removes 2.
@@ -152,6 +166,45 @@ void main() {
     final menu = tester.getRect(find.text('Remove from queue'));
     expect(menu.top, greaterThanOrEqualTo(button.bottom - 1));
   });
+
+  testWidgets(
+    'cleanup menu stays at least 16 dp from the right edge on 360 dp pill',
+    (tester) async {
+      await pumpWithPlayer(
+        tester,
+        const QueuePanel(host: QueueHost.sheet),
+        size: const Size(360, 800),
+      );
+      await _openCleanup(tester);
+      final surface = _menuSurface(tester, find.byType(KMenuWidth));
+      expect(360 - surface.right, greaterThanOrEqualTo(KSpace.x4));
+      expect(surface.left, greaterThanOrEqualTo(KSpace.x4));
+      for (final row in find.byType(SelectionRow).evaluate()) {
+        expect(
+          tester.getSize(find.byWidget(row.widget)).height,
+          KLayout.dropdownRowHeight,
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'cleanup menu stays at least 16 dp from the right edge on desktop panel head',
+    (tester) async {
+      await pumpWithPlayer(
+        tester,
+        const Align(
+          alignment: Alignment.topRight,
+          child: SizedBox(width: 420, child: QueuePanel(host: QueueHost.panel)),
+        ),
+        size: const Size(1280, 800),
+      );
+      await _openCleanup(tester);
+      final surface = _menuSurface(tester, find.byType(KMenuWidth));
+      expect(1280 - surface.right, greaterThanOrEqualTo(KSpace.x4));
+      expect(surface.left, greaterThanOrEqualTo(KSpace.x4));
+    },
+  );
 
   testWidgets('Add tracks is dimmed with "Soon"', (tester) async {
     await pumpWithPlayer(tester, _actions());
@@ -234,8 +287,10 @@ void main() {
   ) async {
     await pumpWithPlayer(tester, const Align(child: QueueMoreMenu()));
     await tester.tap(byIconButton('More'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(_item(tester, 'Select several').onPressed, isNull);
+    await tester.pumpAndSettle();
+    final row = _row(tester, 'Select several');
+    expect(row.enabled, isFalse);
+    expect(row.onTap, isNull);
     expect(find.text('Coming soon'), findsOneWidget);
   });
 }

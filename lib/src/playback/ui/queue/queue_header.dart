@@ -72,33 +72,60 @@ class QueueCounts extends ConsumerWidget {
 /// The ⋮ dropdown of the queue head. It only holds "Select several": it runs
 /// [onSelectMany] (the host selects the current song), and is enabled only
 /// while a song is current. Without a callback it stays dimmed ("Coming soon").
-class QueueMoreMenu extends ConsumerWidget {
+class QueueMoreMenu extends ConsumerStatefulWidget {
   const QueueMoreMenu({super.key, this.onSelectMany});
 
   final VoidCallback? onSelectMany;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<QueueMoreMenu> createState() => _QueueMoreMenuState();
+}
+
+class _QueueMoreMenuState extends ConsumerState<QueueMoreMenu> {
+  final _menu = MenuController();
+
+  @override
+  Widget build(BuildContext context) {
     final hasCurrent = ref.watch(
       queueViewProvider.select((v) => v.value?.current != null),
     );
-    final onPressed = hasCurrent ? onSelectMany : null;
+    final onSelectMany = widget.onSelectMany;
+    final enabled = hasCurrent && onSelectMany != null;
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    return MenuAnchor(
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
-      ),
-      menuChildren: [
-        MenuItemButton(
-          style: const ButtonStyle(
-            minimumSize: WidgetStatePropertyAll(Size(0, 48)),
+    return KEdgeInsetMenu(
+      controller: _menu,
+      color: scheme.surfaceContainerHighest,
+      menu: KMenuWidth(
+        child: Padding(
+          padding: const EdgeInsets.all(KSpace.x2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SelectionRow.action(
+                dense: true,
+                leading: const Icon(KIcons.multiSelect, size: KIconSize.sm),
+                title: Text(
+                  l10n.playbackQueueSelectMany,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: onSelectMany == null
+                    ? Text(l10n.appComingSoon)
+                    : null,
+                enabled: enabled,
+                onTap: enabled
+                    ? () {
+                        _menu.close();
+                        onSelectMany();
+                      }
+                    : null,
+              ),
+            ],
           ),
-          onPressed: onPressed,
-          trailingIcon: onSelectMany == null ? Text(l10n.appComingSoon) : null,
-          child: Text(l10n.playbackQueueSelectMany),
         ),
-      ],
+      ),
       builder: (context, controller, _) => KIconButton(
         icon: KIcons.moreVert,
         tooltip: l10n.playbackMore,

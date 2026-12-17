@@ -10,7 +10,6 @@ import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_host.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/controller_harness.dart' show ctx;
 import '../../playback/support/ui_host.dart';
@@ -126,13 +125,14 @@ void main() {
       final host = await _pump(tester, play: false);
       await tester.tap(find.byIcon(KIcons.moreVert).first);
       await tester.pump();
-      final item = tester.widget<MenuItemButton>(
+      final item = tester.widget<SelectionRow>(
         find.ancestor(
           of: find.text('Select several'),
-          matching: find.byType(MenuItemButton),
+          matching: find.byType(SelectionRow),
         ),
       );
-      expect(item.onPressed, isNull);
+      expect(item.enabled, isFalse);
+      expect(item.onTap, isNull);
       expect(_selected(host), isEmpty);
     });
 
