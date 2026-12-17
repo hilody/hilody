@@ -255,17 +255,17 @@ class CloudUpstreamOpener implements UpstreamOpener {
     if (settledByAbort) {
       unawaited(
         pending.then((late) {
-          if (late case Ok(:final value)) value.close();
+          if (late case Ok(:final value)) _closeQuietly(value);
         }, onError: (Object _) {}),
       );
     }
 
     if (cancel.isCancelled) {
-      if (result case Ok(:final value)) value.close();
+      if (result case Ok(:final value)) _closeQuietly(value);
       return const Err(null);
     }
     if (timedOut) {
-      if (result case Ok(:final value)) value.close();
+      if (result case Ok(:final value)) _closeQuietly(value);
       return Err(_mapError(const SourceError(SourceErrorKind.timeout)));
     }
 
@@ -390,6 +390,14 @@ int? _unsatisfiedTotal(String? value) {
     if (parsed.end + 1 - from < least) return null;
   }
   return (start: parsed.start, end: parsed.end, total: total);
+}
+
+void _closeQuietly(SourceStreamResponse response) {
+  try {
+    response.close();
+  } on Object catch (e) {
+    _log.fine('cloud open close failed (${e.runtimeType})');
+  }
 }
 
 class _CloudBody implements UpstreamBody {

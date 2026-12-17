@@ -23,6 +23,7 @@ import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
@@ -1132,10 +1133,14 @@ void main() {
         final t3 = TrackId(await addTrack(db, dav.id, locator: 'part3.flac'));
         final stream3 =
             (await customResolver.resolve([t3]))[t3]! as RemoteStream;
+        final abandoned3 = Completer<void>();
+        addTearDown(() {
+          if (!abandoned3.isCompleted) abandoned3.complete();
+        });
         customCloud.prepare(stream3.uri);
         final open3 = await customCloud.openOptionsFor(
           stream3.uri,
-          abandoned: Completer<void>().future,
+          abandoned: abandoned3.future,
         );
         expect(open3, isNull);
         final f3 = await customCloud.failureOf(stream3.uri);
@@ -1143,7 +1148,355 @@ void main() {
         expect(f3?.sourceName, 'Apache NAS');
       },
     );
+
+    test(
+      'handed-over next cloud track that fetches a 64-byte head then $mode pauses unopened controller with source notice',
+      () async {
+        final customCloud = CloudRemotePlayback(
+          db: db,
+          sessions: sessions,
+          networkCost: network,
+          limits: const ProxyLimits(
+            chunkBytes: 1024,
+            readBytes: 512,
+            markerScan: 64,
+            minChunkProgress: 1,
+            chunkHeadDeadline: Duration(milliseconds: 35),
+            demandBudget: Duration(milliseconds: 100),
+            reconnectDelay: Duration(milliseconds: 10),
+            reconnectDelayCap: Duration(milliseconds: 20),
+          ),
+        );
+        addTearDown(customCloud.close);
+        final customResolver = LocalPlayableResolver(
+          db,
+          remote: RoutedRemotePlayback(
+            plugin: const NoRemotePlayback(),
+            cloud: customCloud,
+          ),
+        );
+
+        final flacBytes = Uint8List.fromList([
+          ...'fLaC'.codeUnits,
+          ...List.filled(256, 0x55),
+        ]);
+        var failAfterHead = false;
+        providers['webdav:dav-user'] = _FakeCloudProvider((
+          locator,
+          start,
+          end,
+          cancel,
+        ) async {
+          if (!failAfterHead || start == 0) {
+            final slice = flacBytes.sublist(0, 64);
+            return Ok(
+              SourceStreamResponse(
+                status: 206,
+                headers: {
+                  'content-range': 'bytes 0-63/${flacBytes.length}',
+                  'content-length': '${slice.length}',
+                },
+                body: Stream.value(slice),
+                close: () {},
+              ),
+            );
+          }
+          if (mode == 'hangs') {
+            return Completer<Result<SourceStreamResponse, SourceError>>()
+                .future;
+          }
+          return const Err(SourceError(SourceErrorKind.unreachable));
+        });
+
+        final dav = await addCloudAccount(
+          kind: SourceKind.webdav,
+          name: 'Apache NAS',
+          user: 'dav-user',
+        );
+        final t1 = TrackId(await addTrack(db, dav.id, locator: 'head1.flac'));
+        final t2 = TrackId(await addTrack(db, dav.id, locator: 'head2.flac'));
+        final resolved = await customResolver.resolve([t1, t2]);
+        final stream2 = resolved[t2]! as RemoteStream;
+
+        final abandoned = Completer<void>();
+        addTearDown(() {
+          if (!abandoned.isCompleted) abandoned.complete();
+        });
+        expect(
+          (await customCloud.openOptionsFor(
+            stream2.uri,
+            abandoned: abandoned.future,
+          ))?.format,
+          'flac',
+        );
+        // Cached head expired before gapless advance; upstream still serves the
+        // 64-byte head on refetch, then fails on subsequent ranges.
+        customCloud.lookup(stream2.uri.toString())!.releaseHead();
+        failAfterHead = true;
+
+        final h = await Harness.create(
+          tracks: 0,
+          remoteTracks: 0,
+          remote: customCloud,
+          wrapResolver: (_) => customResolver,
+        );
+        addTearDown(h.close);
+        final hDav = await addSource(
+          h.db,
+          kind: SourceKind.webdav,
+          name: 'Apache NAS',
+          root: 'https://secret-cloud.internal:8443/music',
+        );
+        final q1 = TrackId(await addTrack(h.db, hDav, locator: 'head1.flac'));
+        final q2 = TrackId(await addTrack(h.db, hDav, locator: 'head2.flac'));
+        expect(q1, t1);
+        expect(q2, t2);
+        await h.c.playTracks(
+          [q1, q2],
+          startIndex: 0,
+          shuffle: false,
+          context: ctx,
+        );
+        await h.settle();
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 75)));
+        await h.settle();
+        h.engine.emit(
+          EngineAdvanced(h.engine.nexts.where((n) => n != null).last!.token),
+        );
+        await h.settle();
+        expect(h.c.queueState.current, 1);
+
+        // First GET refetches the 64-byte head (marking fed=true), then cuts on
+        // byte 64+ after demandBudget without any EngineLoaded or EngineFailed.
+        try {
+          await _fetch(stream2.uri);
+        } on Object {
+          // Body cut closes the socket short after demandBudget.
+        }
+        await until(
+          () async =>
+              (await customCloud.failureOf(stream2.uri))?.kind ==
+              RemoteFailureKind.busy,
+          timeout: const Duration(seconds: 2),
+          what: 'busy failure recorded after partial head cut',
+        );
+        expect(customCloud.lookup(stream2.uri.toString())!.fed, isTrue);
+
+        // Controller pauses promptly with PausedSourceBusy (same bound as 0-byte).
+        await h.advanceStall(const Duration(seconds: 1));
+        expect(h.c.intent, PlayIntent.paused);
+        expect(h.c.queueState.current, 1);
+        final paused = h.notices.whereType<PausedSourceBusy>().toList();
+        expect(paused, hasLength(1));
+        expect(paused.single.sourceName, 'Apache NAS');
+      },
+    );
   }
+
+  test('loaded cloud track preserves buffered playback and recovery after mid-song cut, and EngineLoaded beats pending unopened check', () async {
+    final customCloud = CloudRemotePlayback(
+      db: db,
+      sessions: sessions,
+      networkCost: network,
+      limits: const ProxyLimits(
+        chunkBytes: 1024,
+        readBytes: 512,
+        markerScan: 64,
+        minChunkProgress: 1,
+        chunkHeadDeadline: Duration(milliseconds: 35),
+        demandBudget: Duration(milliseconds: 100),
+        reconnectDelay: Duration(milliseconds: 10),
+        reconnectDelayCap: Duration(milliseconds: 20),
+      ),
+    );
+    addTearDown(customCloud.close);
+    final customResolver = LocalPlayableResolver(
+      db,
+      remote: RoutedRemotePlayback(
+        plugin: const NoRemotePlayback(),
+        cloud: customCloud,
+      ),
+    );
+
+    final flacBytes = Uint8List.fromList([
+      ...'fLaC'.codeUnits,
+      ...List.filled(256, 0x66),
+    ]);
+    var failAfterHead = false;
+    Completer<void>? retryGate;
+    providers['webdav:dav-user'] = _FakeCloudProvider((
+      locator,
+      start,
+      end,
+      cancel,
+    ) async {
+      final gate = retryGate;
+      if (gate != null) {
+        await gate.future;
+      }
+      if (!failAfterHead || start == 0) {
+        final to = end != null && end < flacBytes.length
+            ? end
+            : flacBytes.length - 1;
+        final slice = start == 0
+            ? flacBytes.sublist(0, 64)
+            : flacBytes.sublist(start, to + 1);
+        return Ok(
+          SourceStreamResponse(
+            status: 206,
+            headers: {
+              'content-range':
+                  'bytes $start-${start + slice.length - 1}/${flacBytes.length}',
+              'content-length': '${slice.length}',
+            },
+            body: Stream.value(slice),
+            close: () {},
+          ),
+        );
+      }
+      return const Err(SourceError(SourceErrorKind.unreachable));
+    });
+
+    final dav = await addCloudAccount(
+      kind: SourceKind.webdav,
+      name: 'Apache NAS',
+      user: 'dav-user',
+    );
+    final t1 = TrackId(await addTrack(db, dav.id, locator: 'rec1.flac'));
+    final t2 = TrackId(await addTrack(db, dav.id, locator: 'rec2.flac'));
+    final resolved = await customResolver.resolve([t1, t2]);
+    final stream1 = resolved[t1]! as RemoteStream;
+
+    final abandoned = Completer<void>();
+    addTearDown(() {
+      if (!abandoned.isCompleted) abandoned.complete();
+    });
+    expect(
+      (await customCloud.openOptionsFor(
+        stream1.uri,
+        abandoned: abandoned.future,
+      ))?.format,
+      'flac',
+    );
+    customCloud.lookup(stream1.uri.toString())!.releaseHead();
+    failAfterHead = true;
+
+    final h = await Harness.create(
+      tracks: 0,
+      remoteTracks: 0,
+      remote: customCloud,
+      wrapResolver: (_) => customResolver,
+    );
+    addTearDown(h.close);
+    final hDav = await addSource(
+      h.db,
+      kind: SourceKind.webdav,
+      name: 'Apache NAS',
+      root: 'https://secret-cloud.internal:8443/music',
+    );
+    final q1 = TrackId(await addTrack(h.db, hDav, locator: 'rec1.flac'));
+    final q2 = TrackId(await addTrack(h.db, hDav, locator: 'rec2.flac'));
+    expect(q1, t1);
+    expect(q2, t2);
+
+    await h.c.playTracks([q1, q2], startIndex: 0, shuffle: false, context: ctx);
+    await h.settle();
+
+    // Cause a partial-head cut while unopened.
+    try {
+      await _fetch(stream1.uri);
+    } on Object {
+      // Body cut closes short after demandBudget.
+    }
+    await until(
+      () async =>
+          (await customCloud.failureOf(stream1.uri))?.kind ==
+          RemoteFailureKind.busy,
+      timeout: const Duration(seconds: 2),
+      what: 'busy cut recorded',
+    );
+
+    // 1a. A user next() queued ahead of the unopened check wins and does not pause.
+    final nextCmd = h.c.next();
+    h.stallMs += 1000;
+    h.stallTicker.fire();
+    await nextCmd;
+    await h.settle();
+    expect(h.c.queueState.current, 1);
+    expect(h.c.intent, PlayIntent.playing);
+    expect(h.notices, isEmpty);
+
+    // Go back to q1 (still carrying the recorded cut for stream1) and load it.
+    await h.c.previous();
+    await h.settle();
+    expect(h.c.queueState.current, 0);
+
+    // 1b. Once EngineLoaded arrives, the unopened check does not fire even
+    // while the cut record is still in FailureMemory.
+    h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 120)));
+    await h.settle();
+    await h.advanceStall(const Duration(seconds: 1));
+    expect(h.c.intent, PlayIntent.playing);
+    expect(h.notices, isEmpty);
+
+    // 2. While loaded and buffered audio keeps advancing, the recorded cut does
+    // not pause playback; when upstream recovers, stream1 can still serve.
+    for (var s = 1; s <= 6; s++) {
+      h.engine.tickPosition(Duration(seconds: s));
+      await h.advanceStall(const Duration(seconds: 1));
+    }
+    expect(h.c.intent, PlayIntent.playing);
+    expect(h.notices, isEmpty);
+    expect(await customCloud.canServe(stream1.uri.toString()), isTrue);
+
+    failAfterHead = false;
+    final recovered = await _fetch(stream1.uri, range: 'bytes=64-127');
+    expect(recovered.status, 206);
+    expect(await customCloud.failureOf(stream1.uri), isNull);
+
+    // 3. After a new open starts on retry, a prior episode's failure is cleared
+    // before the new open finishes so the unopened watch does not trip early.
+    failAfterHead = true;
+    try {
+      await _fetch(stream1.uri, range: 'bytes=128-255');
+    } on Object {
+      // Mid-song cut.
+    }
+    await until(
+      () async =>
+          (await customCloud.failureOf(stream1.uri))?.kind ==
+          RemoteFailureKind.busy,
+      timeout: const Duration(seconds: 2),
+      what: 'mid-song busy cut recorded',
+    );
+    // Stall for 5 s at 6 s -> pauses at furthest position (6 s), not 0:00.
+    await h.advanceStall(const Duration(seconds: 5));
+    expect(h.c.intent, PlayIntent.paused);
+    expect(h.notices.whereType<PausedSourceBusy>(), hasLength(1));
+    expect(h.settings.read(positionMsSetting.key), 6000);
+
+    // Abandon previous playthrough, then start a retry open that stays in flight.
+    abandoned.complete();
+    await pumpEventQueue();
+    final gate = Completer<void>();
+    retryGate = gate;
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    final retryAbandoned = Completer<void>();
+    addTearDown(() {
+      if (!retryAbandoned.isCompleted) retryAbandoned.complete();
+    });
+    final retryOpen = customCloud.openOptionsFor(
+      stream1.uri,
+      abandoned: retryAbandoned.future,
+    );
+    await pumpEventQueue();
+    expect(await customCloud.failureOf(stream1.uri), isNull);
+    failAfterHead = false;
+    gate.complete();
+    expect((await retryOpen)?.format, 'flac');
+  });
 
   test(
     'urlFor uses supplied trackId in memory without querying tracks table',

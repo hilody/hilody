@@ -546,6 +546,72 @@ void main() {
     expect(lateClosed, isTrue);
   });
 
+  test('late response close throwing after timeout is caught and logged by type without escaping', () async {
+    final prevLevel = Logger.root.level;
+    Logger.root.level = Level.ALL;
+    final logs = <String>[];
+    final logSub = Logger.root.onRecord.listen(
+      (r) => logs.add('${r.level.name} ${r.message}'),
+    );
+    addTearDown(() async {
+      Logger.root.level = prevLevel;
+      await logSub.cancel();
+    });
+
+    final hang = Completer<Result<SourceStreamResponse, SourceError>>();
+    final provider = _FakeProvider((_, _, _, _, _) => hang.future);
+    final opener = CloudUpstreamOpener(
+      provider: provider,
+      locator: 'hang-close.flac',
+      origin: origin,
+      sourceName: 'Home NAS',
+      limits: const ProxyLimits(
+        chunkBytes: 1024,
+        readBytes: 256,
+        minChunkProgress: 1,
+        chunkHeadDeadline: Duration(milliseconds: 40),
+      ),
+      clock: const SystemOpenClock(),
+      onAuthFailed: (_) {},
+    );
+
+    final uncaught = <Object>[];
+    late BodyResult<ChunkResult> result;
+    await runZonedGuarded(() async {
+      result = await opener.open(
+        UpstreamTarget(Uri(), const {}),
+        0,
+        255,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      hang.complete(
+        Ok(
+          SourceStreamResponse(
+            status: 206,
+            headers: const {
+              'content-range': 'bytes 0-3/4',
+              'content-length': '4',
+            },
+            body: const Stream.empty(),
+            close: () => throw StateError('close boom secret-url'),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+    }, (error, _) => uncaught.add(error));
+
+    final failure = (result as Err<ChunkResult, RemoteFailure?>).error!;
+    expect(failure.kind, RemoteFailureKind.busy);
+    expect(failure.code, codeTimeout);
+    expect(uncaught, isEmpty);
+    expect(
+      logs.any((m) => m.contains('cloud open close failed (StateError)')),
+      isTrue,
+    );
+    expect(logs.any((m) => m.contains('secret-url')), isFalse);
+  });
+
   test('body cleanup releases stream once across done+close and logs cancel failure by type', () async {
     final prevLevel = Logger.root.level;
     Logger.root.level = Level.ALL;

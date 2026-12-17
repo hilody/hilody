@@ -344,7 +344,10 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     if (p == null || p.ended) {
       p = _begin(url, target, account, call);
     }
-    if (p.prepared) memory.hold(url, p);
+    if (p.prepared) {
+      memory.clearBefore(url, call.seq);
+      memory.hold(url, p);
+    }
     p.waiters++;
     call.waiting = true;
 
@@ -458,7 +461,10 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     p.seq = call.seq;
     p.prepared = prepared;
     _live[url] = p;
-    if (!prepared) memory.hold(url, p);
+    if (!prepared) {
+      memory.clearBefore(url, call.seq);
+      memory.hold(url, p);
+    }
     unawaited(_work(p, account, call.left));
     return p;
   }
