@@ -37,10 +37,23 @@ import '../../menus/online_menu_footer.dart'
 import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
-import 'cloud_cover.dart';
 import 'cloud_play.dart';
 
 final _log = Logger('cloud.menus');
+
+Future<String?> _tryResolveLocalCoverKey(
+  ProviderContainer container,
+  CloudBrowseCoverRequest request,
+) async {
+  try {
+    return await container
+        .read(localLibraryCoverKeyLookupProvider)(request)
+        .timeout(menuLoadLimit, onTimeout: () => null);
+  } on Object catch (e) {
+    _log.fine('cloud menu cover key lookup skipped (${e.runtimeType})');
+    return null;
+  }
+}
 
 /// Opens the action menu for a browsed cloud song.
 ///
@@ -75,16 +88,18 @@ Future<void> openCloudSongMenu(
       albumId != null && albumId.isNotEmpty && albumId != ownAlbumId;
   final showGoArtist =
       artistId != null && artistId.isNotEmpty && artistId != ownArtistId;
-  final localCoverKey = container
-      .read(cloudLocalCoverKeysProvider(accountUid))
-      .value
-      ?.resolve(
-        coverRef: tags?.coverRef,
-        trackLocators: [song.locator],
-        albumTitle: albumName,
-        albumArtist:
-            tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
-      );
+  final localCoverKey = await _tryResolveLocalCoverKey(
+    container,
+    CloudBrowseCoverRequest(
+      kind: kind.name,
+      uid: accountUid,
+      cardPx: 0,
+      coverRef: tags?.coverRef,
+      trackLocators: [song.locator],
+      albumTitle: albumName,
+      albumArtist: tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
+    ),
+  );
   final spec = MenuSpec(
     header: songMenuHeader(
       l10n,
@@ -234,14 +249,17 @@ Future<void> openCloudCardMenu(
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
-    final localCoverKey = container
-        .read(cloudLocalCoverKeysProvider(accountUid))
-        .value
-        ?.resolve(
-          coverRef: coverRef,
-          albumTitle: isPlaylist ? null : title,
-          albumArtist: isPlaylist ? null : albumArtist,
-        );
+    final localCoverKey = await _tryResolveLocalCoverKey(
+      container,
+      CloudBrowseCoverRequest(
+        kind: kind.name,
+        uid: accountUid,
+        cardPx: 0,
+        coverRef: coverRef,
+        albumTitle: isPlaylist ? null : title,
+        albumArtist: isPlaylist ? null : albumArtist,
+      ),
+    );
 
     Future<List<CloudSongItem>?> fetchTracks() {
       final cancel = _cancelOnPop(originRoute);
@@ -406,9 +424,12 @@ Future<void> openCloudAddToMenu(
   return (renderMenu(spec, l10n, runner), runner);
 }, viaKeyboard: viaKeyboard);
 
-/// Collects the playable songs for an artist: [detail.topSongs] when non-empty,
-/// else the songs of [detail.albums] fetched sequentially up to [maxPagedRows]
-/// unique songs. Shows a contextual toast on error or empty results.
+/// Collects playable songs for an artist, capped at [maxPagedRows] unique
+/// tracks. When [preferTopSongs] is true (default, for ▶ / ⤮), returns
+/// [detail.topSongs] when non-empty, falling back to [detail.albums]. When
+/// [preferTopSongs] is false (for "Thêm vào…"), fetches songs across all
+/// [detail.albums] and appends any remaining [detail.topSongs]. Shows a
+/// contextual toast on error or empty results.
 Future<List<CloudSongItem>?> loadCloudArtistSongs(
   ProviderContainer container,
   BuildContext context, {
@@ -416,16 +437,24 @@ Future<List<CloudSongItem>?> loadCloudArtistSongs(
   required String accountUid,
   required String accountName,
   required CloudArtistDetail detail,
+  bool preferTopSongs = true,
   CancelToken? cancel,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  if (detail.topSongs.isNotEmpty) {
+  if ((preferTopSongs && detail.topSongs.isNotEmpty) || detail.albums.isEmpty) {
     final seen = <String>{};
-    return [
+    final items = [
       for (final s in detail.topSongs)
         if (seen.add(s.locator)) s,
     ].take(maxPagedRows).toList();
+    if (items.isNotEmpty) return items;
+    if (detail.albums.isEmpty) {
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.libraryNothingToPlay);
+      }
+      return null;
+    }
   }
   final effectiveCancel = cancel ?? _cancelOnPop(pageRouteOf(context));
   final service = container.read(libraryBrowseServiceProvider(kind.name));
@@ -467,6 +496,14 @@ Future<List<CloudSongItem>?> loadCloudArtistSongs(
       if (sawOffline) break;
     }
     if (effectiveCancel.isCancelled) return null;
+    if (!preferTopSongs &&
+        collected.isNotEmpty &&
+        collected.length < maxPagedRows) {
+      for (final song in detail.topSongs) {
+        if (collected.length >= maxPagedRows) break;
+        if (seen.add(song.locator)) collected.add(song);
+      }
+    }
     if (collected.isNotEmpty) return collected;
     if (messenger != null && messenger.mounted) {
       final msg = sawOffline
@@ -478,6 +515,7 @@ Future<List<CloudSongItem>?> loadCloudArtistSongs(
     }
     return null;
   } on Object catch (e) {
+    if (effectiveCancel.isCancelled) return null;
     _log.warning('cloud artist load failed: ${e.runtimeType}');
     if (messenger != null && messenger.mounted) {
       showAppSnackBarOn(messenger, l10n.libraryPlayFailed);

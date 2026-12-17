@@ -32,7 +32,7 @@ final class LocalLibraryCoverReader {
     bool Function()? isCancelled,
   }) async {
     if (isCancelled?.call() == true) return null;
-    final coverKey = await _resolveCoverKey(
+    final coverKey = await resolveCoverKey(
       uid: uid,
       coverRef: coverRef,
       localCoverKey: localCoverKey,
@@ -72,14 +72,16 @@ final class LocalLibraryCoverReader {
     return null;
   }
 
-  Future<String?> _resolveCoverKey({
+  /// Resolves the best matching account-scoped local library `cover_key`
+  /// without reading cover image files or issuing any network call.
+  Future<String?> resolveCoverKey({
     required String uid,
-    required String? coverRef,
-    required String? localCoverKey,
-    required String? albumTitle,
-    required String? albumArtist,
-    required List<String> trackLocators,
-    required bool Function()? isCancelled,
+    String? coverRef,
+    String? localCoverKey,
+    String? albumTitle,
+    String? albumArtist,
+    List<String> trackLocators = const [],
+    bool Function()? isCancelled,
   }) async {
     final direct = localCoverKey;
     final hasDirect = direct != null && isCoverKey(direct);

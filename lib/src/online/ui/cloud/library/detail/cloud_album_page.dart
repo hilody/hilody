@@ -92,9 +92,11 @@ class _CloudAlbumBody extends ConsumerWidget {
         circle: false,
         numbered: true,
         asyncResult: asyncDetail,
+        accountUidOf: (d) => d.album.accountUid,
         isEmpty: (d) => d.songs.isEmpty,
         titleOf: (d) => d.album.title,
         tintOf: (d) => watchCloudDetailTint(
+          context,
           ref,
           kind: kind,
           accountUid: accountUid,

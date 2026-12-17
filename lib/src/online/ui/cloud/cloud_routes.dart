@@ -74,6 +74,24 @@ List<RouteBase> cloudRoutes() {
             : null,
       ),
     ),
+    GoRoute(
+      path: 'cloud/:kind/artist/:uid/:id/top-songs',
+      redirect: (_, s) =>
+          CloudKind.values.any((k) => k.name == s.pathParameters['kind'])
+          ? null
+          : '/online',
+      pageBuilder: (_, s) => KDetailPage(
+        key: s.pageKey,
+        child: CloudArtistTopSongsPage(
+          kind: kind(s),
+          accountUid: s.pathParameters['uid']!,
+          artistId: s.pathParameters['id']!,
+          cardHint: s.extra is CloudArtistCard
+              ? s.extra as CloudArtistCard
+              : null,
+        ),
+      ),
+    ),
     detailRoute(
       'playlist',
       (s) => CloudPlaylistPage(
@@ -96,6 +114,9 @@ String cloudAlbumPath(String kind, String uid, String id) =>
 
 String cloudArtistPath(String kind, String uid, String id) =>
     '/online/cloud/$kind/artist/${Uri.encodeComponent(uid)}/${Uri.encodeComponent(id)}';
+
+String cloudArtistTopSongsPath(String kind, String uid, String id) =>
+    '${cloudArtistPath(kind, uid, id)}/top-songs';
 
 String cloudPlaylistPath(String kind, String uid, String id) =>
     '/online/cloud/$kind/playlist/${Uri.encodeComponent(uid)}/${Uri.encodeComponent(id)}';

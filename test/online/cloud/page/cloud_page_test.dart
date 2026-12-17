@@ -469,6 +469,11 @@ void main() {
       tester,
       accounts: [_account('sub-1', 'subsonic', 'Navidrome Home')],
     );
+    final subsonicButton = tester.widget<KIconButton>(
+      byIconButton('Nguồn: Subsonic / Navidrome'),
+    );
+    expect(subsonicButton.icon, CloudKind.subsonic.icon);
+
     await tester.tap(byIconButton('Nguồn: Subsonic / Navidrome'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('WebDAV'));
@@ -476,6 +481,10 @@ void main() {
 
     expect(find.text('WebDAV'), findsOneWidget);
     expect(find.text('Chưa có tài khoản WebDAV.'), findsOneWidget);
+    final webdavButton = tester.widget<KIconButton>(
+      byIconButton('Nguồn: WebDAV'),
+    );
+    expect(webdavButton.icon, CloudKind.webdav.icon);
   });
 
   testWidgets('200% text scale and dark theme do not overflow', (tester) async {

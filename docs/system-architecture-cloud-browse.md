@@ -268,23 +268,35 @@ the already-active plugin.
   (debounced `cloudLibrarySearchProvider` showing at most 5 Songs rows followed
   by Albums and Artists shelves, with no frame-1 auto-pagination).
 - **Detail routes (`lib/src/online/ui/cloud/cloud_routes.dart` & `library/detail/`)**:
-  `/online/cloud/:kind/album/:uid/:id`, `…/artist/:uid/:id`, and
-  `…/playlist/:uid/:id` are wrapped in `CloudDetailAccountGate` so every detail
-  route loads, labels, covers, and plays strictly from its URL `:uid` (switching
-  the viewed account when active, or rendering a non-actionable gone view if the
-  account was removed). Pages render `DetailFrame` (`shellActions: false`) with
-  cover-derived `DetailTint`, `CloudDetailHero` (including clickable artist link
-  on albums when `artistId` is present), artist `"Bài nổi bật"` from Subsonic
-  `getTopSongs` (hidden when empty/unsupported) plus ▶ / ⤮ playing top songs or
-  album tracks capped at 1,000, song menu "Đi tới album / Đi tới nghệ sĩ" when
-  `albumId` / `artistId` exist, pull-to-refresh and F5 wired to
-  `.notifier.refresh()`, and error/empty states (`DetailSkeleton`,
-  `CloudOfflineView`, `CloudNeedsLoginView`, `CloudServerBusyNotice`,
-  `GoneView`, `CloudUnreachableView`, `DetailEmptyView`).
-- **Covers and playback**: `CloudCover` resolves account-scoped `localCoverKey`
-  via `cloudLocalCoverKeysProvider` and forwards `localCoverKey`, `albumTitle`,
-  `albumArtist`, and `trackLocators` into `CloudBrowseCoverRequest`, painting
-  via `KCover` with `MemoryImage`. Playing songs, toggling Favorites
-  (`CloudFavoriteButton`), adding to playlists, queueing, and saving an
-  album/playlist as a local playlist (deduplicated and capped at 1,000 tracks)
-  all ensure rows on demand through `browseTrackWriterProvider.ensureTrack`.
+  `/online/cloud/:kind/album/:uid/:id`, `…/artist/:uid/:id`,
+  `…/artist/:uid/:id/top-songs`, and `…/playlist/:uid/:id` are wrapped in
+  `CloudDetailAccountGate` so every detail route loads, labels, covers, and
+  plays strictly from its URL `:uid` (switching the viewed account when active,
+  or rendering a non-actionable gone view if the account was removed), and
+  `CloudDetailShell` verifies `accountUidOf` on loaded payloads so stale
+  previous-account data is never shown while loading a colliding ID on another
+  account. Pages render `DetailFrame` (`shellActions: false`) with cover-derived
+  `DetailTint` (via `watchCoverTint` for local `cover_colors` hits or
+  `CloudCoverColors` over `CoverImporter` + `RemoteCoverColors` / native
+  `CoverMaker.colorsFor`, sharing the hero's exact `cardPx` cover request),
+  `CloudDetailHero` (including clickable artist link on albums when `artistId`
+  is present; artist hero resolves strictly from `artist.coverRef`), artist
+  `"Bài nổi bật"` from Subsonic `getTopSongs` (hidden when empty/unsupported,
+  with `›` opening `CloudArtistTopSongsPage` when more than 5 songs exist),
+  ▶ / ⤮ playing top songs or album tracks with cancellation on re-tap and
+  `"Thêm vào…"` collecting all artist songs across albums (capped at 1,000),
+  song menu "Đi tới album / Đi tới nghệ sĩ" when `albumId` / `artistId` exist,
+  pull-to-refresh and F5 wired to `.notifier.refresh()`, and error/empty states
+  (`DetailSkeleton`, `CloudOfflineView`, `CloudNeedsLoginView`,
+  `CloudServerBusyNotice`, `GoneView`, `CloudUnreachableView`,
+  `DetailEmptyView`).
+- **Covers and playback**: `CloudCover` forwards cover hints (`localCoverKey`,
+  `albumTitle`, `albumArtist`, `trackLocators`) directly to
+  `cloudBrowseCoverProvider` (where `LocalLibraryCoverReader` checks local
+  library artwork before remote fetches); detail tint and menu headers resolve
+  local cover keys on demand through `localLibraryCoverKeyLookupProvider` /
+  `cloudLocalCoverKeyProvider` without watching `tracks`. Playing songs,
+  toggling Favorites (`CloudFavoriteButton`), adding to playlists, queueing,
+  and saving an album/playlist as a local playlist (deduplicated and capped at
+  1,000 tracks) all ensure rows on demand through
+  `browseTrackWriterProvider.ensureTrack`.

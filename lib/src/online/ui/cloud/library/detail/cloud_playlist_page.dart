@@ -92,9 +92,11 @@ class _CloudPlaylistBody extends ConsumerWidget {
         circle: false,
         numbered: true,
         asyncResult: asyncDetail,
+        accountUidOf: (d) => d.playlist.accountUid,
         isEmpty: (d) => d.songs.isEmpty,
         titleOf: (d) => d.playlist.name,
         tintOf: (d) => watchCloudDetailTint(
+          context,
           ref,
           kind: kind,
           accountUid: accountUid,

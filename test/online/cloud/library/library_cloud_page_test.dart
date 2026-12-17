@@ -882,4 +882,32 @@ void main() {
       expect(find.text('Không kết nối được Navidrome Home.'), findsNothing);
     },
   );
+
+  testWidgets('non-initial tab rateLimited shows server busy notice in grid', (
+    tester,
+  ) async {
+    final browse = _FakeLibraryBrowse(
+      onNewest: (_) async => const Ok(
+        BrowsePage(
+          items: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'After Hours',
+              artist: 'The Weeknd',
+            ),
+          ],
+        ),
+      ),
+      onAlbums: (_) async =>
+          const Err(SourceError(SourceErrorKind.rateLimited)),
+    );
+
+    await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+    await tester.tap(find.text('Album'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  });
 }

@@ -1,22 +1,34 @@
 import 'dart:async';
 import 'dart:convert' show base64Decode;
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide CoverColors;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
+import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/scan/cover_read.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
+import 'package:hilody/src/online/data/cache/online_cover_colors.dart';
+import 'package:hilody/src/online/state/online_cover_providers.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
-import 'package:hilody/src/online/ui/cloud/library/cloud_cover.dart';
+import 'package:hilody/src/online/ui/detail/detail_states.dart'
+    show DetailSkeleton;
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -25,8 +37,10 @@ import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/library_cloud_browse.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../database/support/test_db.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
@@ -98,6 +112,7 @@ class _FakeSync extends Fake implements CloudSyncController {
 class _FakeDetailBrowse implements LibraryCloudBrowse {
   _FakeDetailBrowse({
     this.onAlbum,
+    this.onAlbumWithCancel,
     this.onArtist,
     this.onPlaylist,
     this.onCover,
@@ -105,6 +120,11 @@ class _FakeDetailBrowse implements LibraryCloudBrowse {
 
   final Future<Result<CloudAlbumDetail, SourceError>> Function(String id)?
   onAlbum;
+  final Future<Result<CloudAlbumDetail, SourceError>> Function(
+    String id,
+    CancelToken cancel,
+  )?
+  onAlbumWithCancel;
   final Future<Result<CloudArtistDetail, SourceError>> Function(String id)?
   onArtist;
   final Future<Result<CloudPlaylistDetail, SourceError>> Function(String id)?
@@ -140,9 +160,12 @@ class _FakeDetailBrowse implements LibraryCloudBrowse {
   Future<Result<CloudAlbumDetail, SourceError>> album(
     String id, {
     required CancelToken cancel,
-  }) async => onAlbum != null
-      ? onAlbum!(id)
-      : const Err(SourceError(SourceErrorKind.notFound));
+  }) async {
+    if (onAlbumWithCancel != null) return onAlbumWithCancel!(id, cancel);
+    return onAlbum != null
+        ? onAlbum!(id)
+        : const Err(SourceError(SourceErrorKind.notFound));
+  }
 
   @override
   Future<Result<CloudArtistDetail, SourceError>> artist(
@@ -197,6 +220,54 @@ class _DetailEnv {
   final List<CloudBrowseCoverRequest> coverRequests;
 }
 
+class _FakeCoverImporter implements CoverImporter {
+  _FakeCoverImporter(this.coverKey);
+
+  final String coverKey;
+  int calls = 0;
+
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    CoverCrop? crop,
+  }) async {
+    calls++;
+    final thumb = File(
+      p.join(outDir, coverRelativePath(coverKey, CoverSize.thumb)),
+    );
+    await thumb.parent.create(recursive: true);
+    await thumb.writeAsBytes(await File(path).readAsBytes());
+    return CoverImportResult.done(key: coverKey);
+  }
+}
+
+class _FakeCoverMaker implements CoverMaker {
+  _FakeCoverMaker(this.colorsByKey);
+
+  final Map<String, CoverColors> colorsByKey;
+  final List<String> colorCalls = [];
+
+  @override
+  Future<List<CoverRead>> extract({
+    required String cacheDir,
+    required List<({int trackId, String path})> items,
+    required bool sidecars,
+  }) async => const [];
+
+  @override
+  Future<List<CoverColorsRead>> colorsFor({
+    required String cacheDir,
+    required List<String> keys,
+  }) async {
+    colorCalls.addAll(keys);
+    return [
+      for (final key in keys)
+        CoverColorsRead(key: key, colors: colorsByKey[key]),
+    ];
+  }
+}
+
 Future<_DetailEnv> _pumpDetailRoute(
   WidgetTester tester, {
   required String initialLocation,
@@ -205,11 +276,12 @@ Future<_DetailEnv> _pumpDetailRoute(
   List<CloudAccountView>? accounts,
   Map<String, Object?> store = const {},
   Future<void> Function(AppDatabase db, Map<String, int> sourceIds)? seedDb,
-  Future<List<Color>?> Function(Uint8List)? paletteExtractor,
+  List<Override> Function(AppDatabase db)? extraOverrides,
+  double dpr = 1,
   Object? extra,
 }) async {
-  tester.view.physicalSize = const Size(412, 840);
-  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(412 * dpr, 840 * dpr);
+  tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
 
   final list = accounts ?? [_account('sub-1', 'Navidrome Home')];
@@ -262,11 +334,10 @@ Future<_DetailEnv> _pumpDetailRoute(
         return null;
       }),
       browseTrackWriterProvider.overrideWithValue(BrowseTrackWriter(db)),
-      if (paletteExtractor != null)
-        cloudCoverPaletteExtractorProvider.overrideWithValue(paletteExtractor),
       playbackCommandsProvider.overrideWithValue(commands),
       isCurrentTrackProvider.overrideWith((ref, id) => false),
       isPlayingProvider.overrideWithValue(false),
+      ...?extraOverrides?.call(db),
     ],
   );
   addTearDown(container.dispose);
@@ -821,16 +892,16 @@ void main() {
   );
 
   testWidgets(
-    'album detail applies CoverTintBackground from hero cover bytes and forwards localCoverKey',
+    'album detail tints from local cover_colors via LocalLibraryCoverReader without remote cover fetch',
     (tester) async {
-      const localKey =
-          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+      const localKey = 'ab/0123456789abcdef0123456789abcdef';
+      final importer = _FakeCoverImporter(localKey);
       final browse = _FakeDetailBrowse(
         onAlbum: (id) async => Ok(
           CloudAlbumDetail(
             album: const CloudAlbumCard(
               accountUid: 'sub-1',
-              id: 'al-tint',
+              id: 'al-local',
               title: 'Red Album',
               artist: 'Taylor Swift',
               coverRef: 'cov-red',
@@ -841,15 +912,10 @@ void main() {
         onCover: (ref) async => Ok(_redPng),
       );
 
-      final extractedBytes = <Uint8List>[];
       final env = await _pumpDetailRoute(
         tester,
-        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-tint'),
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-local'),
         browse: browse,
-        paletteExtractor: (bytes) async {
-          extractedBytes.add(bytes);
-          return const [Color(0xFFCC2222)];
-        },
         seedDb: (db, sourceIds) async {
           await db
               .into(db.tracks)
@@ -865,15 +931,512 @@ void main() {
                   updatedAt: 1000,
                 ),
               );
+          await upsertCoverColors(
+            db,
+            coverKey: localKey,
+            seed: 0xFF11AA22,
+            colors: const [0xFF11AA22],
+            version: coverColorsVersion,
+            now: 1000,
+          );
         },
+        extraOverrides: (_) => [
+          onlineCoverImporterProvider.overrideWithValue(importer),
+        ],
       );
 
       final tintBg = tester.widget<CoverTintBackground>(
         find.byType(CoverTintBackground),
       );
-      expect(extractedBytes, isNotEmpty);
+      expect(tintBg.palette, const [Color(0xFF11AA22)]);
+      expect(importer.calls, 0);
+      expect(
+        env.coverRequests.any((r) => r.trackLocators.contains('t-local')),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'unimported album detail tints via native CoverMaker.colorsFor and shares one cover fetch',
+    (tester) async {
+      const remoteKey = 'cd/abcdef0123456789abcdef0123456789';
+      var coverFetches = 0;
+      final importer = _FakeCoverImporter(remoteKey);
+      final maker = _FakeCoverMaker({
+        remoteKey: const CoverColors(seed: 0xFFCC2222, palette: [0xFFCC2222]),
+      });
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async => Ok(
+          CloudAlbumDetail(
+            album: const CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-remote',
+              title: 'Red Album',
+              artist: 'Taylor Swift',
+              coverRef: 'cov-red',
+            ),
+            songs: [_song('t-remote', 'Red', 'Taylor Swift')],
+          ),
+        ),
+        onCover: (ref) async {
+          if (ref == 'cov-red') coverFetches++;
+          return ref == 'cov-red' ? Ok(_redPng) : const Ok(null);
+        },
+      );
+
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-remote'),
+        browse: browse,
+        dpr: 3,
+        extraOverrides: (db) => [
+          onlineCoverImporterProvider.overrideWithValue(importer),
+          remoteCoverColorsSourceProvider.overrideWithValue(
+            OnlineCoverColors(
+              db: db,
+              maker: maker,
+              newScratchDir: () =>
+                  Directory.systemTemp.createTemp('hilody-test-colors-'),
+              now: () => 2000,
+            ),
+          ),
+        ],
+      );
+
+      await pumpUntil(
+        tester,
+        () =>
+            tester
+                .widget<CoverTintBackground>(find.byType(CoverTintBackground))
+                .palette !=
+            null,
+        what: 'native album cover tint palette',
+      );
+      final tintBg = tester.widget<CoverTintBackground>(
+        find.byType(CoverTintBackground),
+      );
+      expect(maker.colorCalls, [remoteKey]);
       expect(tintBg.palette, const [Color(0xFFCC2222)]);
-      expect(env.coverRequests.any((r) => r.localCoverKey == localKey), isTrue);
+      expect(coverFetches, 1);
+      final stored = await coverColorsFor(env.db, remoteKey);
+      expect(stored?.colors, const [0xFFCC2222]);
+    },
+  );
+
+  testWidgets(
+    'direct same-ID cross-account transition shows skeleton instead of stale previous-account data',
+    (tester) async {
+      final b1 = _FakeDetailBrowse(
+        onAlbum: (id) async => Ok(
+          CloudAlbumDetail(
+            album: const CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'Navidrome Album',
+              artist: 'Ed Sheeran',
+            ),
+            songs: [
+              _song('s-1', 'Shape of You', 'Ed Sheeran', accountUid: 'sub-1'),
+            ],
+          ),
+        ),
+      );
+      final b2Pending = Completer<Result<CloudAlbumDetail, SourceError>>();
+      final b2 = _FakeDetailBrowse(onAlbum: (id) => b2Pending.future);
+
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-1'),
+        accounts: [
+          _account('sub-1', 'Navidrome Home'),
+          _account('sub-2', 'Gonic Office'),
+        ],
+        adapters: {'sub-1': b1, 'sub-2': b2},
+      );
+      expect(find.text('Navidrome Album'), findsWidgets);
+      expect(find.text('Shape of You'), findsOneWidget);
+
+      try {
+        // Push colliding album ID on sub-2 while sub-2 load is still pending.
+        unawaited(env.router.push(cloudAlbumPath('subsonic', 'sub-2', 'al-1')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+
+        expect(find.byType(DetailSkeleton), findsOneWidget);
+        expect(find.text('Navidrome Album'), findsNothing);
+        expect(find.text('Shape of You'), findsNothing);
+
+        b2Pending.complete(
+          Ok(
+            CloudAlbumDetail(
+              album: const CloudAlbumCard(
+                accountUid: 'sub-2',
+                id: 'al-1',
+                title: 'Gonic Album',
+                artist: 'The Weeknd',
+              ),
+              songs: [
+                _song(
+                  'g-1',
+                  'Blinding Lights',
+                  'The Weeknd',
+                  accountUid: 'sub-2',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Gonic Album'), findsWidgets);
+        expect(find.text('Blinding Lights'), findsOneWidget);
+        expect(find.textContaining('Gonic Office'), findsOneWidget);
+      } finally {
+        if (!b2Pending.isCompleted) {
+          b2Pending.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'artist hero cover and tint use artist portrait rather than imported top song album art',
+    (tester) async {
+      const songKey = '11/0123456789abcdef0123456789abcdef';
+      const artistKey = '22/fedcba9876543210fedcba9876543210';
+      final importer = _FakeCoverImporter(artistKey);
+      final maker = _FakeCoverMaker({
+        artistKey: const CoverColors(seed: 0xFFCC2222, palette: [0xFFCC2222]),
+      });
+      final browse = _FakeDetailBrowse(
+        onArtist: (id) async => Ok(
+          CloudArtistDetail(
+            artist: const CloudArtistCard(
+              accountUid: 'sub-1',
+              id: 'ar-ed',
+              name: 'Ed Sheeran',
+              coverRef: 'cov-artist-ed',
+              albumCount: 1,
+            ),
+            albums: const [],
+            topSongs: [_song('top-1', 'Shape of You', 'Ed Sheeran')],
+          ),
+        ),
+        onCover: (ref) async =>
+            ref == 'cov-artist-ed' ? Ok(_redPng) : const Ok(null),
+      );
+
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-ed'),
+        browse: browse,
+        seedDb: (db, sourceIds) async {
+          await db
+              .into(db.tracks)
+              .insert(
+                TracksCompanion.insert(
+                  uid: 'tr-top-1',
+                  sourceId: sourceIds['sub-1']!,
+                  locator: 'top-1',
+                  relPath: 'Ed Sheeran/Shape of You.flac',
+                  title: 'Shape of You',
+                  coverKey: const Value(songKey),
+                  addedAt: 1000,
+                  updatedAt: 1000,
+                ),
+              );
+          await upsertCoverColors(
+            db,
+            coverKey: songKey,
+            seed: 0xFF00AA00,
+            colors: const [0xFF00AA00],
+            version: coverColorsVersion,
+            now: 1000,
+          );
+        },
+        extraOverrides: (db) => [
+          onlineCoverImporterProvider.overrideWithValue(importer),
+          remoteCoverColorsSourceProvider.overrideWithValue(
+            OnlineCoverColors(
+              db: db,
+              maker: maker,
+              newScratchDir: () =>
+                  Directory.systemTemp.createTemp('hilody-test-artist-'),
+              now: () => 2000,
+            ),
+          ),
+        ],
+      );
+
+      await pumpUntil(
+        tester,
+        () =>
+            tester
+                .widget<CoverTintBackground>(find.byType(CoverTintBackground))
+                .palette !=
+            null,
+        what: 'artist portrait tint palette',
+      );
+      final artistHeroRequests = env.coverRequests
+          .where((r) => r.coverRef == 'cov-artist-ed')
+          .toList();
+      expect(artistHeroRequests, isNotEmpty);
+      expect(artistHeroRequests.every((r) => r.trackLocators.isEmpty), isTrue);
+      final tintBg = tester.widget<CoverTintBackground>(
+        find.byType(CoverTintBackground),
+      );
+      expect(tintBg.palette, const [Color(0xFFCC2222)]);
+    },
+  );
+
+  testWidgets(
+    'double-tapping play then shuffle on artist fallback cancels the first album fetch',
+    (tester) async {
+      final tokens = <CancelToken>[];
+      final completers = <Completer<Result<CloudAlbumDetail, SourceError>>>[];
+      addTearDown(() {
+        for (final c in completers) {
+          if (!c.isCompleted) {
+            c.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+          }
+        }
+      });
+      final browse = _FakeDetailBrowse(
+        onArtist: (id) async => const Ok(
+          CloudArtistDetail(
+            artist: CloudArtistCard(
+              accountUid: 'sub-1',
+              id: 'ar-race',
+              name: 'Coldplay',
+              albumCount: 1,
+            ),
+            albums: [
+              CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-1',
+                title: 'Parachutes',
+                artist: 'Coldplay',
+              ),
+            ],
+          ),
+        ),
+        onAlbumWithCancel: (id, cancel) {
+          tokens.add(cancel);
+          final c = Completer<Result<CloudAlbumDetail, SourceError>>();
+          completers.add(c);
+          return c.future;
+        },
+      );
+
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-race'),
+        browse: browse,
+      );
+
+      await tester.tap(find.byTooltip('Phát'));
+      await tester.pump();
+      expect(tokens, hasLength(1));
+      expect(tokens.first.isCancelled, isFalse);
+
+      await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
+      await tester.pump();
+      expect(tokens.first.isCancelled, isTrue);
+      expect(tokens, hasLength(2));
+      expect(tokens[1].isCancelled, isFalse);
+
+      final albumResult = Ok<CloudAlbumDetail, SourceError>(
+        CloudAlbumDetail(
+          album: const CloudAlbumCard(
+            accountUid: 'sub-1',
+            id: 'al-1',
+            title: 'Parachutes',
+            artist: 'Coldplay',
+          ),
+          songs: [_song('cp-1', 'Yellow', 'Coldplay')],
+        ),
+      );
+      completers[0].complete(albumResult);
+      completers[1].complete(albumResult);
+      await tester.pumpAndSettle();
+
+      expect(env.commands.calls, hasLength(1));
+      final call = env.commands.calls.single as PlayTracksCall;
+      expect(call.shuffle, isTrue);
+    },
+  );
+
+  testWidgets(
+    'song menu header shows account display name and duration rather than host',
+    (tester) async {
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async => Ok(
+          CloudAlbumDetail(
+            album: const CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-menu',
+              title: 'Divide',
+              artist: 'Ed Sheeran',
+            ),
+            songs: [
+              _song('s-dur', 'Shape of You', 'Ed Sheeran', durationMs: 233000),
+            ],
+          ),
+        ),
+      );
+
+      await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-menu'),
+        browse: browse,
+      );
+
+      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Navidrome Home · 3:53'), findsOneWidget);
+      expect(find.textContaining('192.168.1.10'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'artist Top songs shows see-all chevron only over 5 songs and opens full list',
+    (tester) async {
+      final browse = _FakeDetailBrowse(
+        onArtist: (id) async => Ok(
+          CloudArtistDetail(
+            artist: CloudArtistCard(
+              accountUid: 'sub-1',
+              id: id,
+              name: 'Ed Sheeran',
+              albumCount: 0,
+            ),
+            albums: const [],
+            topSongs: [
+              for (var i = 1; i <= (id == 'ar-many' ? 6 : 5); i++)
+                _song('top-$i', 'Top Hit $i', 'Ed Sheeran'),
+            ],
+          ),
+        ),
+      );
+
+      // <= 5 top songs: no see-all chevron.
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-five'),
+        browse: browse,
+      );
+      expect(find.bySemanticsLabel('Xem tất cả: Bài nổi bật'), findsNothing);
+
+      // > 5 top songs: see-all chevron opens all top songs including #6.
+      unawaited(
+        env.router.push(cloudArtistPath('subsonic', 'sub-1', 'ar-many')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Top Hit 6'), findsNothing);
+      final seeAll = find.bySemanticsLabel('Xem tất cả: Bài nổi bật');
+      expect(seeAll, findsOneWidget);
+      await tester.tap(seeAll);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bài nổi bật'), findsOneWidget);
+      expect(find.text('Top Hit 6'), findsOneWidget);
+      expect(find.text('Hết danh sách'), findsOneWidget);
+
+      await tester.tap(find.text('Top Hit 6'));
+      await tester.pumpAndSettle();
+      final call = env.commands.calls.single as PlayTracksCall;
+      expect(call.tracks, hasLength(6));
+    },
+  );
+
+  testWidgets(
+    'artist Add to menu collects all artist album songs rather than only top songs',
+    (tester) async {
+      final browse = _FakeDetailBrowse(
+        onArtist: (id) async => Ok(
+          CloudArtistDetail(
+            artist: const CloudArtistCard(
+              accountUid: 'sub-1',
+              id: 'ar-all',
+              name: 'Ed Sheeran',
+              albumCount: 2,
+            ),
+            topSongs: [
+              _song('s-1', 'Shape of You', 'Ed Sheeran'),
+              _song('s-top-only', 'Single Hit', 'Ed Sheeran'),
+            ],
+            albums: const [
+              CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-1',
+                title: 'Divide',
+                artist: 'Ed Sheeran',
+              ),
+              CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-2',
+                title: 'Multiply',
+                artist: 'Ed Sheeran',
+              ),
+            ],
+          ),
+        ),
+        onAlbum: (id) async => Ok(
+          CloudAlbumDetail(
+            album: CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: id,
+              title: id,
+              artist: 'Ed Sheeran',
+            ),
+            songs: id == 'al-1'
+                ? [
+                    _song('s-1', 'Shape of You', 'Ed Sheeran'),
+                    _song('s-2', 'Castle on the Hill', 'Ed Sheeran'),
+                  ]
+                : [
+                    _song('s-3', 'Thinking Out Loud', 'Ed Sheeran'),
+                    _song('s-4', 'Photograph', 'Ed Sheeran'),
+                  ],
+          ),
+        ),
+      );
+
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-all'),
+        browse: browse,
+      );
+
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu thành playlist mới'));
+      await tester.pumpAndSettle();
+
+      final entries = await env.db.select(env.db.playlistEntries).get();
+      // 4 album songs + 1 extra top song not in albums (deduplicated).
+      expect(entries, hasLength(5));
+    },
+  );
+
+  testWidgets(
+    'detail page shows server busy notice with retry on rateLimited',
+    (tester) async {
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async =>
+            const Err(SourceError(SourceErrorKind.rateLimited)),
+      );
+
+      await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-busy'),
+        browse: browse,
+      );
+
+      expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+      expect(find.text('Thử lại'), findsOneWidget);
     },
   );
 
@@ -918,16 +1481,6 @@ void main() {
       expect(entries, hasLength(1000));
     },
   );
-
-  test('extractPaletteFromRgba picks saturated colours and skips gray', () {
-    final red = Uint8List.fromList([220, 40, 40, 255, 220, 40, 40, 255]);
-    final palette = extractPaletteFromRgba(red);
-    expect(palette, isNotNull);
-    expect(palette!.single, const Color(0xFFDC2828));
-
-    final gray = Uint8List.fromList([128, 128, 128, 255, 200, 200, 200, 255]);
-    expect(extractPaletteFromRgba(gray), isNull);
-  });
 
   testWidgets(
     'artist fallback album play caps collected songs at 1000 and skips extra albums',

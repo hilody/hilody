@@ -267,11 +267,13 @@ class CloudDetailShell<T> extends StatelessWidget {
     required this.circle,
     required this.numbered,
     required this.asyncResult,
+    required this.accountUidOf,
     required this.isEmpty,
     required this.titleOf,
     required this.onRefresh,
     required this.builder,
     this.tintOf,
+    this.titleInContent = true,
   });
 
   final CloudKind kind;
@@ -282,23 +284,29 @@ class CloudDetailShell<T> extends StatelessWidget {
   final bool circle;
   final bool numbered;
   final AsyncValue<BrowseResult<T>?> asyncResult;
+  final String Function(T value) accountUidOf;
   final bool Function(T value) isEmpty;
   final String Function(T value) titleOf;
   final Future<void> Function() onRefresh;
   final Widget Function(BuildContext context, T value) builder;
   final DetailTint Function(T value)? tintOf;
+  final bool titleInContent;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final result = asyncResult.value;
-    final loaded = result is BrowseItems<T> ? result.value : null;
+    final rawResult = asyncResult.value;
+    final rawLoaded = rawResult is BrowseItems<T> ? rawResult.value : null;
+    final staleAccount =
+        rawLoaded != null && accountUidOf(rawLoaded) != accountUid;
+    final result = staleAccount ? null : rawResult;
+    final loaded = staleAccount ? null : rawLoaded;
     final empty = loaded != null && isEmpty(loaded);
     final displayTitle = loaded != null ? titleOf(loaded) : (nameHint ?? '');
     void retry() => unawaited(onRefresh());
 
     final DetailTint tint;
-    if (asyncResult.isLoading && loaded == null) {
+    if (staleAccount || (asyncResult.isLoading && loaded == null)) {
       tint = const DetailTint(loading: true);
     } else if (loaded != null && !empty && tintOf != null) {
       tint = tintOf!(loaded);
@@ -307,7 +315,7 @@ class CloudDetailShell<T> extends StatelessWidget {
     }
 
     Widget body;
-    if (asyncResult.isLoading && loaded == null) {
+    if (staleAccount || (asyncResult.isLoading && loaded == null)) {
       body = DetailSkeleton(circle: circle, numbered: numbered);
     } else if (asyncResult.hasError && loaded == null) {
       body = CloudUnreachableView(accountName: accountName, onRetry: retry);
@@ -363,7 +371,7 @@ class CloudDetailShell<T> extends StatelessWidget {
       tint: tint,
       shellActions: false,
       title: displayTitle,
-      titleInContent: loaded != null && !empty,
+      titleInContent: titleInContent && loaded != null && !empty,
       fallback: OnlineLocations.root,
       child: body,
     );
