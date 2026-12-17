@@ -14,8 +14,9 @@ for non-plugin Rust pools see [ARCHITECTURE.md](../ARCHITECTURE.md#rust-crates-a
 `hilody_media`. `PluginRuntime::new(RuntimeConfig)` owns the normal JS pool,
 the streaming JS pool, `JobRegistry`, and `LateDrain`. It keeps no process
 globals except the opt-in panic hook (`install_quiet_panic_hook`), which
-`hilody_bridge` installs on first runtime creation (`runtime_holder.rs`) above
-its own guarded-panic hook. The bridge stores the single app instance in a
+`hilody_bridge` installs at start (`init_app` in `src/api/native_info.rs`,
+above its guarded-panic hook) and again on first runtime creation
+(`runtime_holder.rs`). The bridge stores the single app instance in a
 `OnceLock` sized from `pools::config::PLUGIN_*` and builds it lazily on first
 plugin run or syntax check; `reset_plugin_runtime` and `cancel_plugin_job`
 check `existing()` so startup never spawns plugin threads. Tests construct

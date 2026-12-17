@@ -1,38 +1,34 @@
 # Plugins
 
 Read when changing `lib/src/plugins/` or `lib/src/screens/plugins/` (package
-parsing, zip security, catalog repositories, install/update/repair/remove,
-config store, `PluginRunner`, fetch/SSRF policy, run logs, Free rule, or
-plugin store screens).
-For the public author contract and manifest/config/seekbar schemas see
-[plugin-host-api.md](plugin-host-api.md); for Rust QuickJS runtime and FFI
-internals see [plugin-runtime.md](plugin-runtime.md); for database table
-definitions see `docs/database.md`; for seek bar rendering see
-[seek-bar.md](seek-bar.md#plugin-skins-and-lottie-thumb).
+parsing, zip security, repos, install/update/repair/remove, config store,
+`PluginRunner`, fetch/SSRF policy, run logs, Free rule, or store screens).
+See [plugin-host-api.md](plugin-host-api.md) for the author contract/schemas,
+[plugin-runtime.md](plugin-runtime.md) for Rust/FFI internals, `docs/database.md`
+for tables, and [seek-bar.md](seek-bar.md#plugin-skins-and-lottie-thumb) for
+seek bar rendering.
 
 ## Module map and boundaries
 
 Hilody ships zero built-in plugins; packages come from `hilody/hilody-plugins`
-or user-added repositories, files, or URLs.
+or user repositories, files, or URLs.
 
-- `lib/src/plugins/domain/`: plain Dart (no Flutter, Drift, or `dart:io`) —
-  `package/`, `config/`, `catalog/`, `install/` (ids, `diffUpdate`,
-  `free_rule.dart`, `ScriptChecker`), `net/`, `run/` (`PluginRunRequest`,
-  `RunOutcome`, `RunFault`, `PluginEngine`, `SourceLyricsPort`), `logs/`
-  (`LogRedactor`), `search/` (`store_search.dart`).
+- `lib/src/plugins/domain/`: plain Dart (no Flutter, Drift, `dart:io`) —
+  `package/`, `config/`, `catalog/`, `install/` (`diffUpdate`, `free_rule.dart`,
+  `ScriptChecker`), `net/`, `run/` (`PluginRunRequest`, `RunOutcome`, `RunFault`,
+  `PluginEngine`, `SourceLyricsPort`), `logs/` (`LogRedactor`), `search/`.
 - `lib/src/plugins/data/`: Drift stores (`store/`), `HttpFetcher` /
-  `PluginHttpClient` (`net/`), install/repo/sweep services (`install/`, `repos/`),
+  `PluginHttpClient` (`net/`), install/repo/sweep (`install/`, `repos/`),
   `RustScriptChecker` (`native/`), `PluginRunner` / `RustPluginEngine` /
   `HttpPluginFetchHandler` / `StreamFetchHandler` (`run/`), `PluginRunLog` (`logs/`).
 - `lib/src/plugins/state/`: Riverpod providers (`pluginServicesProvider`,
   `pluginActionsProvider`, `pluginRunnerProvider`, `remoteSourcesProvider`,
   `sourceLyricsPortProvider`, `storeViewProvider`, `configFormProvider`).
 - `lib/src/screens/plugins/`: UI importing only `plugins/{domain,state}`,
-  `packages/hilody_ui`, and settings frame widgets.
+  `packages/hilody_ui`, and settings frames.
 
 `SourceLyricsPort` (`lib/src/plugins/domain/run/source_lyrics_port.dart`,
-`sourceLyricsPortProvider`) decouples `lyrics` from `online`: `online`
-implements it (`OnlineSourceLyrics`) without violating the module DAG.
+`sourceLyricsPortProvider`) decouples `lyrics` from `online` (`OnlineSourceLyrics`).
 
 ## Package and zip security invariants
 
@@ -68,71 +64,71 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   re-encoded JSON bytes (`utf8(jsonEncode(tree))`) that the renderer must parse
   instead of the original file (preventing duplicate-key parser divergence).
   `lottie` (`^3.8.2`) is confined to `packages/hilody_ui` (`KLottieThumb`).
-- **`PackageProblem` variants (`package_problem.dart`).** Sealed hierarchy (20
-  variants, `detail` sanitised and capped at 200 code points): `InvalidManifest`,
-  `UnknownConfigFormat`, `NeedsNewerApp`, `UnsupportedKind`, `UnsupportedFeature`,
-  `InvalidHost`, `InvalidWildcardHost`, `WildcardHostNotAllowed`,
-  `SharedHostingWildcard`, `TooManyWildcardHosts`, `NotAZip`, `PackageTooLarge`,
-  `UnsafeEntry`, `CodeNotAllowed`, `TooManyEntries`, `MissingManifest`,
-  `MissingScript`, `ScriptNotUtf8`, `MissingAsset`, `InvalidAsset`.
+- **`PackageProblem` (`package_problem.dart`).** Sealed hierarchy of 20
+  variants (`detail` sanitised, max 200 code points) covering manifest, host,
+  zip, script, and asset rejections.
 - **Zip bomb and traversal defense (`zip_reader.dart`, `package_reader.dart`).**
   `readPackage` runs in `Isolate.run` (<= 5 MiB; 1 MiB seekbar).
   `zip_directory_scan.dart` pre-scans the central directory before `archive`
-  allocates: rejects zip64, multi-disk, > 50 entries, > 1 KiB name/extra/comment,
-  trailing EOCD bytes, header mismatches, or overlapping ranges. Every entry
-  name (ignored ones too) rejects NUL, `\`, leading `/`, drive letters, `..`,
-  symlinks, and case-insensitive duplicates (`UnsafeEntry`). Total declared size
-  across all entries must be <= 5 MiB (1 MiB seekbar). One wrapper folder is
-  stripped (skipping `__MACOSX/` and `.DS_Store` for that check, though they
-  still count toward name/size caps). Only `plugin.json`, `icon.png`, flat
-  `src/*.js` (all helpers included), or referenced seekbar `assets/` inflate.
-  Stored/deflate only (unencrypted); deflate streams through
-  `ZLibDecoder().decodeStream(..., raw: true)` into fixed-size `CappedOutput`
-  (never eager `Inflate(bytes)`), checking exact size + CRC32. Bad icons drop
-  silently.
+  allocates (rejects zip64, multi-disk, > 50 entries, > 1 KiB name/extra/comment,
+  trailing EOCD bytes, header mismatches, overlapping ranges). Every entry name
+  rejects NUL, `\`, leading `/`, drive letters, `..`, symlinks, and
+  case-insensitive duplicates (`UnsafeEntry`). Total declared size across all
+  entries must be <= 5 MiB; separately, `seekbar` packages enforce <= 1 MiB zip
+  and <= 1 MiB unpacked across `plugin.json`, retained `icon.png`, and
+  referenced `assets/` (`readSeekbarAssets`). One wrapper folder is stripped
+  (skipping `__MACOSX/` and `.DS_Store`, which still count toward name/size
+  caps). Only `plugin.json`, `icon.png`, flat `src/*.js` (helpers included), or
+  referenced seekbar `assets/` inflate. Stored/deflate only (unencrypted);
+  deflate streams via `ZLibDecoder().decodeStream(..., raw: true)` into
+  fixed-size `CappedOutput` (never eager `Inflate(bytes)`), checking exact size
+  + CRC32. Bad icons drop silently.
 
 ## Catalog, network, and SSRF policy
 
 Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,repos}/`.
 
 - **Catalog parsing (`catalog.dart`, `catalog_codec.dart`).** Body <= 1 MiB,
-  <= 500 entries, relative `path`/`icon` resolved against final post-redirect
-  URL and stored normalized in `plugin_repos.catalog_json` (if normalized JSON
-  exceeds 1 MiB, add/refresh fails `tooLarge`). Bad `sha256` or `size` drops the
-  entry (never skips integrity check); duplicate slugs keep the first; bad
-  `icon` drops only the icon. Entries with newer `apiVersion`, unknown `type`,
-  or unsupported `features` (currently `supportedPluginFeatures = {'seekbar.lottie'}`)
-  are retained with `CatalogEntry.needsNewerApp` (shown as non-installable).
-  `canonicalRepoUrl` lower-cases scheme/host, strips default port/fragment/bare
-  `/` and serves as repository identity.
+  <= 500 entries; relative `path`/`icon` resolve against the post-redirect URL
+  and store normalized in `plugin_repos.catalog_json` (> 1 MiB fails `tooLarge`).
+  Bad `sha256`/size drops the entry; duplicate slugs keep first; bad `icon`
+  drops only the icon. Newer `apiVersion`, unknown `type`, or unsupported
+  `features` (`supportedPluginFeatures = {'seekbar.lottie'}`) stay as
+  `CatalogEntry.needsNewerApp` (non-installable). `canonicalRepoUrl` lower-cases
+  scheme/host, strips default port/fragment/bare `/` for repo identity.
 - **Address classes (`address_class.dart`, `address_rules.dart`).** DNS results
   classify as `public`, `local` (loopback, RFC 1918, CGNAT, link-local, ULA,
   site-local), `refused` (`0/8`, `::`, multicast, broadcast, reserved,
-  documentation, transition), or `mixed` (disagreeing answers). IPv4-mapped
-  IPv6 and NAT64 inherit the embedded IPv4 class. `198.18.0.0/15` is treated as
-  `public` so fake-ip TUN proxies (Clash, mihomo, sing-box) work; known limit:
-  fake-ip proxies that also return private ULA IPv6 produce `mixed` and are
-  refused. Local-looking names resolving to public IPs are refused. Public
-  destinations require `https`; user-typed local repositories may use `http`.
-  Public catalogs may reference only public `https`; local catalogs may
-  reference local (`http`/`https`) or public `https`.
+  documentation, transition), or `mixed`. IPv4-mapped IPv6 and NAT64 inherit the
+  IPv4 class. `198.18.0.0/15` counts as `public` for fake-ip TUN proxies (Clash,
+  mihomo, sing-box; known limit: ULA IPv6 alongside produces `mixed` and fails).
+  Local-looking names resolving to public IPs are refused. Public destinations
+  require `https`; user-typed local repos may use `http`. Public catalogs may
+  reference only public `https`; local catalogs may reference local
+  (`http`/`https`) or public `https`.
 - **`HttpFetcher` (`net/fetcher.dart`).** Policies: `repo` (1 MiB),
-  `package` / `link` (5 MiB), `icon` (64 KiB). New `HttpClient` per call,
+  `package`/`link` (5 MiB), `icon` (64 KiB). Fresh `HttpClient` per call,
   `findProxy` `DIRECT`, no `badCertificateCallback`. Resolves DNS once, checks
-  all answers, dials only pinned IPs (`pinnedConnectionFactory`), and performs
-  TLS SNI/cert validation against the original hostname. Follows up to 3 manual
-  redirects (non-persistent connections); once any hop is `public`, subsequent
-  hops stay `public`. Connect 10 s, total 20 s; timeout/cancel completes result
-  first, then `close(force: true)`. Stops immediately at first byte past cap.
-  No `FetchFailure` carries an address or body.
-- **`RepoAddressGuard` (`repos/repo_address_guard.dart`).** Package/icon fetches
-  from a stored repository use `effectiveAddressKind(stored, fresh)`: `public`
-  wins (stored `local` resolving `public` upgrades to public rules), refresh
-  never downgrades `public` to `local`, and refused/unresolvable lookups fail
-  closed (cached 60 s on success).
-- **Icons (`PluginIconCache`).** Catalog icons cached in memory (8 MiB LRU,
-  64 KiB cap, PNG header check, 60 s failure memo, deduped in-flight);
-  installed icons re-pass `iconProblem` on read.
+  all answers, dials pinned IPs (`pinnedConnectionFactory`), validates TLS
+  SNI/cert against the original hostname. Up to 3 manual redirects
+  (non-persistent); once any hop is `public`, subsequent hops stay `public`.
+  Connect 10 s, total 20 s; timeout/cancel completes result first, then
+  `close(force: true)`. Stops at first byte past cap. No `FetchFailure` carries
+  an address or body.
+- **`RepoAddressGuard` (`repos/repo_address_guard.dart`).** Stored-repo
+  package/icon fetches use `effectiveAddressKind(stored, fresh)`: `public` wins
+  (stored `local` resolving `public` upgrades), refresh never downgrades
+  `public` to `local`, refused/unresolvable fails closed (cached 60 s on success).
+- **Icons (`PluginIconCache`).** In-memory 8 MiB LRU, 64 KiB cap, PNG header
+  check, 60 s failure memo, deduped in-flight; installed icons re-pass
+  `iconProblem` on read.
+- **Repositories (`PluginRepositories`, `RepoRefresher`).** `add` writes row,
+  catalog, and `address_class` in one write (failure leaves nothing; concurrent
+  adds of one address share a run). `refreshStale` refreshes never-fetched,
+  failed, catalog-less, future-dated, or >= 6 h old repos (`repoRefreshMaxAge`),
+  4 at once (`repoRefreshParallelism`), sharing per-repo and `refreshAll` runs;
+  a failure keeps the last good catalog and stores only the error kind; a repo
+  removed mid-fetch is not written back.
 
 ## Storage, write queue, and lifecycle
 
@@ -174,21 +170,23 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   `InstallSnapshot`; install re-checks `sameAs`, `sameOrigin`, kind rules
   (`translate` <-> `ai-translate` only), and version order under the plugin's
   exclusive `RunGate` lease.
-- **Updates, repair, and restore.** Updates check `resolveUpdate` and skip
-  Free-locked streaming plugins and plugins flagged for host review without
-  downloading. A package adding unconsented hosts returns `InstallNeedsReview`
-  and is never installed silently. `repair` re-downloads repo/link packages
-  (same version requires matching `package_sha256`; file installs require
+- **Updates, repair, and restore.** `PluginUpdateAll` prefilters Free-locked
+  streaming plugins and skips entries needing review (catalog or `PluginActivity`
+  flagged) without downloading. Individual `PluginUpdater.update` checks
+  `resolveUpdate` (catalog diff and kind) before download: catalog host
+  expansion returns `InstallRefused(needsReview)` without downloading, and a
+  downloaded package adding unconsented hosts on silent install returns
+  `InstallNeedsReview` (or `InstallRefused(needsReview)` inside the queue) and
+  is never installed silently. `repair` re-downloads repo/link packages
+  (same version requires matching `package_sha256`; file installs use
   `repairFromFile`). `pluginRestoreProvider` runs `restorer.restoreAtStartup()`
-  and is triggered via `watchPluginRestore` (`lib/src/screens/plugins/common/restore_trigger.dart`)
-  from `StorePage` and `SettingsRootPage` (opening the store also calls
+  via `watchPluginRestore` (`lib/src/screens/plugins/common/restore_trigger.dart`)
+  from `StorePage` and `SettingsRootPage` (store open also calls
   `StoreOps.onOpen()` -> `refreshStale()` + `restoreMissing()`).
   `PluginActivity` stays unloaded until startup scan lands; `StreamingGate`
-  syncs disk observations via `adoptFolderState` without touching DB.
-- **Android backup exclusions.** `backup_rules.xml` (Android <= 11) and
-  `data_extraction_rules.xml` `<cloud-backup>` (Android 12+) exclude
-  `data/plugins` and `data/plugin-logs` (DB restores rows and restore flow
-  re-downloads packages); `<device-transfer>` includes both.
+  syncs disk state via `adoptFolderState` without touching DB.
+- **Android backup.** See
+  [ARCHITECTURE.md](../ARCHITECTURE.md#device-id-and-android-backup-exclusions).
 
 ## Run pipeline
 
@@ -231,31 +229,36 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   while still holding the gate lease (admission slot already released).
   `PluginActions.clearStorage` clears `storage_json` and increments `storage_rev`.
 - **Fetch and stream handlers (`fetch_handler.dart`, `stream_fetch_handler.dart`, `plugin_http.dart`).**
-  Per-run closure validates `install_id`, checks run-start consent snapshot,
-  enforces `https` public host (or saved user `format: url` endpoint with its
-  port; never manifest defaults or `configAppend`), filters forbidden headers,
-  applies per-plugin 100 ms spacing (`PluginLimiter`, failing `network` if < 1 s
-  remains), dials pinned public IPs only (no redirects, 10 s connect, total =
-  `deadline_ms`, 4 MiB body cap for one-shot; 64 KiB chunks / 16 MiB body for
-  streamed), and passes 429/503 through as `ok` while recording
-  `JobContext.rateLimitSeen`. Streaming runs bind one `StreamTable` per dispatch
-  (max 2 streams), sealed on cancel and disposed at run end.
+  Per-run closure validates `install_id`, requires a non-empty run-start
+  consent snapshot, and allows public `https` hosts covered by manifest +
+  consent (`!uri.hasPort`, so explicit `:443` normalizes away) or any saved
+  user `format: url` (`input` or `list`, never manifest default or
+  `configAppend`) matching host + effective port across all paths/queries even
+  outside `metadata.hosts`. Filters forbidden headers after RFC 9110 token /
+  printable-ASCII+tab validation, applies per-plugin 100 ms spacing
+  (`PluginLimiter`: only a positive wait leaving < 1 s triggers early `network`
+  refusal), dials pinned public IPs only (no redirects, 10 s connect, total =
+  `deadline_ms`, 4 MiB one-shot; 64 KiB refills / 16 MiB streamed), and passes
+  429/503 as `ok` while setting `JobContext.rateLimitSeen`. Streaming runs bind
+  one `StreamTable` per dispatch (max 2 streams), sealed on cancel and disposed
+  at run end.
 - **Pauses (`PluginPauses`).** In-memory per `installId`; started only by
   `PluginRunner` on `RunScriptError(kind: rateLimited)` when
-  `request.pausesOnRateLimit` is true (duration = `retryAfter` clamped 1 s..15 m,
-  else 60 s).
+  `request.pausesOnRateLimit` is true (`retryAfter` clamped 1 s..15 m, else 60 s).
 - **Run log and redaction (`PluginRunLog`, `LogRedactor`).** Writes redacted
-  JSONL to `<dataDir>/plugin-logs/<installId>.jsonl` (rotates to `.jsonl.1` at
-  512 KiB, 7-day retention, max 500 read entries, > 64 KiB parsed on isolate).
-  Records failed runs, `reportRejectedOutput` (`invalidResponse` with fixed
-  reason), and `RunOk` runs with console output; streaming failures keep only
-  status, error kind, and leading `ai:<code>`. `LogRedactor` merges overlapping
-  spans into `***` for user settings (>= 4 chars + URL parts + >= 8 char
-  tokens), pre/post storage values (>= 8 chars), `configAppend`, sensitive
-  request/response headers (`Authorization`, `Cookie`, `Set-Cookie`, `*token*`,
-  `*key*`, capped at 256 mask values — overflow collapses message/stack/console/paths
-  to `…`), path segments >= 16 `[A-Za-z0-9_-]` chars, and input strings when
-  `logInput` is false. Defence in depth only.
+  JSONL to `<dataDir>/plugin-logs/<installId>.jsonl` (rotates `.jsonl.1` at
+  512 KiB, 7 d retention, max 500 entries, > 64 KiB on isolate). Records failed
+  runs, `reportRejectedOutput` (`invalidResponse`, fixed reason), and `RunOk`
+  with console output; `logInput: false` suppresses `query`. Chat/streaming
+  failures drop console, stack, and free-form message text (keeping status,
+  error kind, optional leading `ai:<code>`) while retaining request records
+  (redacted host/path). `LogRedactor` masks on a best-effort basis (`***`):
+  user-typed config (>= 4 chars + URL parts + >= 8 tokens; selects and toggles
+  excluded), pre/post storage (>= 8), `configAppend`, sensitive headers
+  (`Authorization`, `Cookie`, `Set-Cookie`, `*token*`, `*key*`; cap 256 masks,
+  overflow collapses free text/paths to `…`), path segments >= 16 token chars,
+  and non-streaming hidden input (>= 8 UTF-16 units). Short or transformed
+  secrets can survive.
 
 ### Canonical `RunFault` mapping
 
@@ -304,46 +307,38 @@ locked before startup scan lands; initial/error state is `RemoteSources.unknown`
 ## Screens and state boundaries
 
 Routes (`lib/src/screens/plugins/plugin_routes.dart`, `PluginPaths`):
+`/settings/plugins` (`?kind=lyrics|translate|streaming|aiChat|seekbar` pre-fills
+first `#tag` via `storeSearchForKind`), `/settings/plugins/repositories`
+(`RepositoriesPage`), `/settings/plugins/p/:installId` (`PluginPage`,
+`?section=config` via `pluginPageLocation`), `/settings/plugins/p/:installId/logs`
+(`PluginLogsPage`).
 
-- `/settings/plugins` (optional `?kind=lyrics|translate|streaming|aiChat|seekbar`
-  pre-fills the search box with the kind's first `#tag` via `storeSearchForKind`).
-- `/settings/plugins/repositories` (`RepositoriesPage`).
-- `/settings/plugins/p/:installId` (`PluginPage`, supports `?section=config`
-  via `pluginPageLocation`).
-- `/settings/plugins/p/:installId/logs` (`PluginLogsPage`).
+State seams (widgets never import `plugins/data/`; state providers map DB
+errors to `AsyncError` with one type-only log line via `joinAsync` /
+`asyncFailure`):
 
-State seams (widgets never import `plugins/data/`):
-
-- `storeOpsProvider` (`StoreOps`), `storeActionsProvider` (`StoreActions`),
-  `installOpsProvider` (`InstallOps`), `configOpsProvider` (`ConfigOps`),
-  `storeViewProvider`, `pluginPageProvider`, `configFormProvider`,
-  `pluginLogEntriesProvider` / `pluginLogOpsProvider`.
+- `storeOpsProvider`, `storeActionsProvider`, `installOpsProvider`,
+  `configOpsProvider`, `storeViewProvider`, `pluginPageProvider`,
+  `configFormProvider`, `pluginLogEntriesProvider` / `pluginLogOpsProvider`.
 - Store search (`store_search.dart`) parses `#` kind tags (`lyrics`,
-  `translate`, `streaming`, `aiChat`, `seekbar` aliases `#seekbar`/`#seek`) ANDed
-  with `StoreFilter`; cosmetic kinds (`cosmeticPluginKinds` = `{seekbar}`) are
-  hidden only among uninstalled entries unless explicitly searched/filtered
-  (`storeKindVisible`).
-- `RemovePluginDetails` (`remove/remove_plugin_dialog.dart`) shows what is
-  deleted vs retained per kind (`lyrics`, `streaming`, `ai-chat`, `translate` /
-  `ai-translate`; `seekbar` removes package only and resets active seek bar
-  settings via `remove_flow.dart`).
+  `translate`, `streaming`, `aiChat`, `#seekbar`/`#seek`) ANDed with
+  `StoreFilter`; `cosmeticPluginKinds` (`{seekbar}`) hide only among uninstalled
+  entries unless searched/filtered (`storeKindVisible`).
+- `RemovePluginDetails` (`remove/remove_plugin_dialog.dart`) shows deleted vs
+  retained per kind (`seekbar` removes package only and resets seek bar settings
+  via `remove_flow.dart`).
 - `ConfigCommit` (`config/config_commit.dart`) serializes per-field writes,
   drops superseded pending values, clears overrides equal to defaults, and
   survives editor dispose (`KFieldRows` also commits on dispose).
 
 ## Fixture maintenance
 
-`test/plugins/fixtures/manifests/` holds 44 frozen `plugin.json` files
-(`<type>__<slug>.json`) for non-seekbar kinds (seekbar samples live in
-`test/plugins/fixtures/seekbar/`). `test/plugins/domain/manifest_corpus_test.dart`
-verifies every frozen manifest parses cleanly and that all 13 frozen streaming
-manifests retain their 10 contract script keys plus `tab`.
-
-To refresh the corpus from a `hilody-plugins` checkout:
-
-1. Copy desired `src/<type>/<slug>/plugin.json` files into
-   `test/plugins/fixtures/manifests/<type>__<slug>.json`.
-2. Update the source commit hash in `test/plugins/fixtures/manifests/README.md`
-   and the expected counts in `test/plugins/domain/manifest_corpus_test.dart`.
-3. Run `flutter test test/plugins/domain/manifest_corpus_test.dart` and
-   optionally `compat_repo.rs` (see [plugin-runtime.md](plugin-runtime.md#tests-and-compat_repo)).
+`test/plugins/fixtures/manifests/` holds 44 frozen `<type>__<slug>.json`
+manifests (seekbar samples in `test/plugins/fixtures/seekbar/`).
+`test/plugins/domain/manifest_corpus_test.dart` verifies every manifest parses
+and all 13 frozen streaming manifests retain their 10 contract script keys +
+`tab`. To refresh from `hilody-plugins`: copy `src/<type>/<slug>/plugin.json`
+files, update commit hash in `test/plugins/fixtures/manifests/README.md` and
+counts in `manifest_corpus_test.dart`, then run
+`flutter test test/plugins/domain/manifest_corpus_test.dart` (and optionally
+`compat_repo.rs`, see [plugin-runtime.md](plugin-runtime.md#tests-and-compat_repo)).

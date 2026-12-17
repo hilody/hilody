@@ -1,316 +1,299 @@
 # Plugin host API
 
-Public contract for Hilody plugin authors covering manifest structure, the
-QuickJS execution environment, runtime limits, host globals, per-kind script
-contracts (`lyrics`, `translate`, `ai-translate`, `streaming`, `ai-chat`), and
-declarative `seekbar` packages.
-For Rust runtime and FFI internals see [plugin-runtime.md](plugin-runtime.md);
-for Dart package validation, installation, network policy, and runner details
-see [plugins.md](plugins.md).
+Public contract for plugin authors: manifest, QuickJS environment, limits, host
+globals, script kinds (`lyrics`, `translate`, `ai-translate`, `streaming`,
+`ai-chat`), and declarative `seekbar` packages.
+See [plugin-runtime.md](plugin-runtime.md) for Rust/FFI internals and
+[plugins.md](plugins.md) for package validation, install, network, and runner.
 
 Every script call runs in a fresh QuickJS engine; globals do not survive
-between calls. Seekbar plugins carry no JavaScript; only [Manifest](#manifest)
-and [Seekbar plugins](#seekbar-plugins) apply to them.
+between calls. Seekbar plugins carry no JS; only [Manifest](#manifest) and
+[Seekbar plugins](#seekbar-plugins) apply.
 
 ## Script contract
 
-The entry file and every file loaded via `load()` execute as classic global
-scripts in one shared sloppy-mode scope. There is no module system (`import`,
-`export`, dynamic `import()`, and `require` are absent). All host calls are
-synchronous; promises can be constructed but are never settled because nothing
-drives the microtask job queue.
+Entry and `load()` files run as classic global scripts in one sloppy-mode
+scope; there is no module system (`import`, `export`, `import()`, `require`).
+All host calls are synchronous; promises can settle synchronously, but promise
+reactions (`.then`/`.catch`/`.finally`) never run because nothing drives the
+microtask queue.
 
 After evaluating the entry script, the host calls global `execute(input)` once
-with the parsed JSON input (any JSON value). `execute` must return a value
-created by the frozen, non-writable `Response` global:
+with the parsed JSON input. `execute` must return a value created by the frozen,
+non-writable `Response` global:
 
 | Call | Outcome |
 |---|---|
-| `Response.success(data)` | Success; `data` serialised with `JSON.stringify(data)` (`null` for `undefined`) |
-| `Response.error(message, {kind, retryAfterSec})` | Script error; `message` cut at 1000 characters; `retryAfterSec` kept if finite `>= 0` (floored, capped at `2^32 - 1`) |
+| `Response.success(data)` | Success; `JSON.stringify(data)` (`null` for `undefined`) |
+| `Response.error(message, {kind, retryAfterSec})` | Script error; `message` cut at 1000 chars; finite `retryAfterSec >= 0` floored, capped at `2^32 - 1` |
 
-`kind` is one of eight values (any other or omitted value becomes `server`):
+`kind` is one of eight values (other/omitted -> `server`):
 
 | `kind` | Meaning |
 |---|---|
-| `rateLimited` | Service asked to slow down (pauses the plugin unless noted; honour `retryAfterSec`) |
-| `invalidResponse` | Upstream answer did not match what the script expected |
+| `rateLimited` | Slow down (pauses install 1-900 s, default 60 s, when enabled for consumer) |
+| `invalidResponse` | Upstream answer did not match expected shape |
 | `server` | Service failure or unspecified error |
 | `auth` | API key, token, or login refused |
 | `quota` | Account quota or plan limit exhausted |
-| `unavailable` | Item removed or geo-blocked for this user |
-| `network` | Network failure observed by the script |
-| `unsupported` | Content this plugin cannot serve (e.g. livestream) |
+| `unavailable` | Item removed or geo-blocked |
+| `network` | Script-observed network failure (maps to server in lyrics/translation unless backed by a network fetch failure) |
+| `unsupported` | Content plugin cannot serve (e.g. livestream) |
 
-Returning anything else (a Promise, `undefined`, a forged object), omitting
-`execute`, or throwing an uncaught exception fails the run as an
-`invalidResponse` script error (`execute must return Response.success or Response.error`).
+Unbranded returns (Promise, `undefined`, forged object) fail with
+`invalidResponse` (`execute must return Response.success or Response.error`);
+missing `execute` gets its own contract message; uncaught exceptions retain
+their own messages (all end as `invalidResponse`).
 
 ### `load(name)`
 
-`load('util.js')` evaluates another file from the package's `src/` folder in
-the same global scope, at most once per call (the entry file counts as already
-loaded). `name` must match `^[A-Za-z0-9_.-]+\.js$` and exist in `src/`, or
-`load` throws a catchable `Error`.
+`load('util.js')` evaluates another `src/` file in the same global scope once
+per call (entry counts as loaded). `name` must match `^[A-Za-z0-9_.-]+\.js$`
+and exist in `src/`, else throws a catchable `Error`.
 
-`load('crypto.js')` loads the bundled CryptoJS 4.2.0 (`CryptoJS`: AES ECB/CBC
-with PKCS7, MD5, SHA1/256/512, HMAC, `enc.Base64`, `enc.Hex`, `enc.Utf8`); a
-package file named `crypto.js` is ignored. There is no CSPRNG in the runtime,
-so calls requiring a random salt or IV (passphrase-based `AES.encrypt`) throw;
-pass explicit key and IV bytes.
+`load('crypto.js')` loads bundled CryptoJS 4.2.0 (`CryptoJS`: AES ECB/CBC
+PKCS7, MD5, SHA1/256/512, HMAC, `enc.Base64`/`Hex`/`Utf8`); a package file
+named `crypto.js` is ignored. Without a CSPRNG, passphrase-based `AES.encrypt`
+throws; pass explicit key and IV bytes.
 
 ## Limits
 
-Values are pinned in `rust/crates/hilody_plugin_runtime/src/limits.rs`:
+Pinned in `rust/crates/hilody_plugin_runtime/src/limits.rs`:
 
 | Limit | Value | When hit |
 |---|---|---|
-| JS heap | 32 MiB (`MEMORY_LIMIT_BYTES`) | Run ends `Memory` |
-| JS stack | 1 MiB (`SCRIPT_STACK_BYTES`) | Run ends `Stack` |
-| Wall time (normal run) | 15 s default (`DEFAULT_WALL_TIME`), max 90 s (`MAX_WALL_TIME`), counted from worker start | Run ends `Timeout` |
+| JS heap / stack | 32 MiB (`MEMORY_LIMIT_BYTES`) / 1 MiB (`SCRIPT_STACK_BYTES`) | Run ends `Memory` / `Stack` |
+| Wall time (normal) | 15 s default (`DEFAULT_WALL_TIME`), max 90 s (`MAX_WALL_TIME`), from worker start | Run ends `Timeout` |
 | Output JSON | 2 MiB (`MAX_OUTPUT_BYTES`) | Run ends `OutputTooLarge` |
 | Error message / stack | 1000 chars / 16 KiB | Truncated |
-| `fetch` request body | 1 MiB (`MAX_FETCH_REQUEST_BODY_BYTES`) | Throws `InvalidRequestError` |
-| HTTP sends per call (retries included) | 10 (`MAX_FETCH_SENDS`) | Throws `TooManyRequestsError` |
-| Unread `fetch` bodies + parsed `Html` docs | 16 MiB shared (`RUST_BYTE_BUDGET`) | Throws `RangeError`; run ends `Memory` |
+| `fetch` body / sends | 1 MiB (`MAX_FETCH_REQUEST_BODY_BYTES`) / 10 sends incl. retries (`MAX_FETCH_SENDS`) | `InvalidRequestError` / `TooManyRequestsError` |
+| Shared Rust byte budget | 16 MiB (`RUST_BYTE_BUDGET`): unread `fetch` bodies, parsed `Html`, stream buffers, temp HTML serialisation | Throws `RangeError`; run ends `Memory` |
 | `Html.parse` input | 4 MiB UTF-8 (`MAX_HTML_INPUT_BYTES`) | Throws `RangeError` |
 | `localStorage` | 64 KiB keys + values UTF-8 (`STORAGE_QUOTA_BYTES`) | Throws `QuotaExceededError` |
-| Console output | 500 chars/line, 50 lines/call | Cut; line 50 is `... N lines dropped` |
+| Console output | 500 chars/line, 50 lines/call | Cut; > 50 calls -> line 50 is `… N lines dropped` |
 
-Timeouts and cancels raise an uncatchable interrupt (`try { while (true) {} } catch (e) {}` still stops; cancel latency is ~100 ms with 50 ms polling).
+Timeouts and cancels raise an uncatchable interrupt (`try { while (true) {} } catch (e) {}` stops; ~100 ms cancel latency, 50 ms poll).
 
 ## Host API
 
-Globals besides `Response` and `load` are ordinary writable properties. All
-strings passed into host APIs must be well-formed Unicode (no lone UTF-16
-surrogates), or the call throws `TypeError` (console logging repairs lone
-surrogates instead).
+`Response` is the only non-writable global (`load` and others are ordinary
+writable properties). Strings crossing the native boundary must be well-formed
+Unicode (no lone UTF-16 surrogates), else `TypeError` (console repairs lone
+surrogates; pure-JS `res.header(name)` uses JS strings).
 
 ### `fetch(url, options?)`
 
 Synchronous HTTP call. `options`:
 
-- `method`: `'GET'` (default) or `'POST'`, case-insensitive (anything else throws `TypeError`).
-- `headers`: plain object of string pairs. `User-Agent` is allowed; `Accept-Encoding`, `Host`, `Connection`, `Content-Length`, `Transfer-Encoding`, `TE`, `Upgrade`, `Keep-Alive`, `Trailer`, `Expect`, and `Proxy-*` are silently dropped; invalid names/values throw `InvalidRequestError`.
-- `body`: string (sent as UTF-8) or object (JSON-encoded with `content-type: application/json` unless `content-type` is already set). Bodies over 1 MiB throw `InvalidRequestError` before reaching the host.
-- `queries`: object appended to `url` percent-encoded (`undefined` and `null` skipped).
-- `timeout`: milliseconds, clamped to remaining call wall time (invalid values ignored).
+- `method`: `'GET'` (default) or `'POST'`, case-insensitive (else `TypeError`). Non-empty `'GET'` body fails with `InvalidRequestError`; use `'POST'` for bodies.
+- `headers`: plain object, values string-coerced (`null`/`undefined` skipped). RFC 9110 token names and printable ASCII or tab values are checked **before** forbidden headers drop (else `InvalidRequestError`). Case duplicates keep last value. `User-Agent` allowed; `Accept-Encoding`, `Host`, `Connection`, `Content-Length`, `Transfer-Encoding`, `TE`, `Upgrade`, `Keep-Alive`, `Trailer`, `Expect`, and `Proxy-*` silently drop.
+- `body`: string (UTF-8) or object (JSON-encoded with `content-type: application/json` if unset). > 1 MiB throws `InvalidRequestError` before host.
+- `queries`: plain object, values string-coerced (`null`/`undefined` skipped), percent-encoded onto `url`.
+- `timeout`: finite number `>= 1` ms (truncated to int ms), clamped to remaining wall time (other values ignored).
 
 **Observable host rules.**
 
-- URLs must be `https` with no userinfo, no explicit port, and no IP literal,
-  targeting a host declared in `metadata.hosts` and consented by the user.
-  Exception: a URL saved by the user in a `format: url` config field (not a
-  manifest default) is allowed with its port.
-- Names resolving to private, loopback, link-local, or mixed addresses are
-  refused (`BlockedHostError`).
-- Redirects are never followed automatically: 3xx responses are returned to the
-  script, which may `fetch` the `location` header as a new checked request.
-- Responses larger than 4 MiB throw `InvalidResponseError`.
-- HTTP error statuses (404, 429, 503, etc.) are returned as normal response
-  objects; the host neither retries nor auto-pauses on 429/503 unless the
-  script returns `Response.error(..., {kind: 'rateLimited'})` (or the host
-  reports a `RateLimited` outcome).
-- Requests from the same plugin start at least 100 ms apart; spacing wait
-  counts against `deadline_ms`. Each request gets remaining wall time (capped
-  at 90 s in streaming runs), with a 10 s connect timeout and no shorter total
-  cap.
-- Unsent requests that fail (spacing wait, no time left, DNS failure) still
-  consume one send of the 10-send cap (`max_sends`).
+- URLs must be `https`, no userinfo, no non-default port, no IP literal,
+  targeting a host in `metadata.hosts` with a non-empty user consent snapshot.
+  Normal `fetch` checks parsed ports so explicit `:443` normalises away (unlike
+  media URLs `artworkUrl`, `webUrl`, and `stream` `url`, which reject any
+  written port including `:443`). Exception: any URL saved by the user in a
+  `format: url` `input` or `list` config field (never a manifest default)
+  authorises that public `https` host and effective port across **all paths and
+  queries**, even outside `metadata.hosts` (non-empty consent still required).
+- Private, loopback, link-local, or mixed DNS answers fail `BlockedHostError`.
+- Redirects are never followed automatically: 3xx returns to the script, which
+  may `fetch` `location` as a new checked request. Responses > 4 MiB throw
+  `InvalidResponseError`.
+- HTTP error statuses (404, 429, 503) return normally; the host never retries or
+  auto-pauses on 429/503. Only `Response.error(..., {kind: 'rateLimited'})`
+  (when pausing is enabled for that consumer) pauses the install (1-900 s,
+  default 60 s); a caught host `RateLimitedError` alone does not. HTTP 429/503
+  records a separate rate-limit signal prioritized if the script returns
+  `Response.success(...)` with an empty or rejected answer.
+- Same-plugin requests space >= 100 ms apart; spacing wait counts against
+  request timeout and call wall time, and only a positive wait leaving `< 1 s`
+  triggers early `NetworkError`. Per-request timeout gets remaining wall time
+  (<= 90 s in streaming runs), 10 s connect timeout, no shorter total cap.
+  Unsent failures (spacing wait, no time left, DNS failure) still consume 1 of
+  the 10 sends.
 
-On success `fetch` returns a frozen object `{status, ok (200-299), url, headers, header(name), text(charset?), json(), base64()}`:
+On success returns frozen `{status, ok (200-299), url, headers, header(name), text(charset?), json(), base64()}`:
+lower-cased header names (repeated values joined `, `); case-insensitive
+`header(name)` (`null` if absent); no cookie jar (read `set-cookie`, store in
+`localStorage`, send `Cookie` explicitly); `text(charset?)` uses `encoding_rs`
+label (unknown -> `RangeError`), else `content-type` charset, else UTF-8
+(invalid -> U+FFFD); `json()` parses `text()`; body cached once (mixing
+`base64()` and `text()`/`json()` throws `Error`).
 
-- Header names are lower-cased with repeated values joined by `, `; `header(name)` is case-insensitive and returns `null` when absent.
-- There is no cookie jar: `res.header('set-cookie')` returns the raw header; scripts store tokens/cookies in `localStorage` and pass `Cookie` explicitly.
-- `text(charset?)` decodes with the given `encoding_rs` label (`utf-8`, `gbk`, `gb18030`, `big5`, `shift-jis`, `euc-kr`, ...; unknown label throws `RangeError`), else `content-type` `charset`, else UTF-8 (invalid bytes become U+FFFD). `json()` calls `JSON.parse(text())`.
-- A body is read once and cached; reading `base64()` after `text()`/`json()` (or vice versa) throws `Error`.
+Failed calls throw a named `Error` (fixed message, never containing URL,
+headers, body, or `localConfig`): `NetworkError` (connection/TLS/timeout),
+`BlockedHostError` (not allowlisted/non-https/private IP), `NotConsentedError`
+(no consent), `AbortError` (cancelled; ends `Cancelled` even if caught),
+`InvalidRequestError` (rejected request / GET body / bad header / body > 1 MiB),
+`InvalidResponseError` (e.g. body > 4 MiB), `RateLimitedError` (optional
+`retryAfterSec`), `TooManyRequestsError` (10-send cap exhausted; nothing sent).
 
-Failed calls throw an `Error` with a specific `name` (fixed message text, never
-containing URL, headers, body, or `localConfig` values):
-
-| `error.name` | Meaning |
-|---|---|
-| `NetworkError` | Connection, TLS, or timeout failure |
-| `BlockedHostError` | Host not allowlisted, non-`https`, or resolved to private/local IP |
-| `NotConsentedError` | User has not granted network consent for this plugin |
-| `AbortError` | Run cancelled; run ends `Cancelled` even if caught |
-| `InvalidRequestError` | Request rejected or body > 1 MiB |
-| `InvalidResponseError` | Response rejected (e.g. body > 4 MiB) |
-| `RateLimitedError` | Rate-limited outcome; exposes `retryAfterSec` if known |
-| `TooManyRequestsError` | 10-send call budget exhausted; nothing sent |
-
-**Sticky failure.** The runtime records the first failing `fetch` of a run even
-if the script catches the error and returns an empty `Response.success(...)`.
-Consumers treat an empty or rejected result combined with a sticky fetch
-failure as a failure rather than caching "no results".
-
-**Memory.** Unread response bodies count against the shared 16 MiB Rust byte
-budget; exceeding it throws `RangeError` and ends the run `Memory` even if
-caught.
+**Sticky failure and faults.** First failing `fetch` is recorded even if caught
+(invalid options throwing `TypeError` fail before recording). A bare script
+`kind: 'network'` maps to server error unless backed by a network fetch failure;
+a blocked fetch behind `network`/`server`/`invalidResponse` can yield
+blocked-host instead. On `Response.success(...)`, an HTTP 429/503 signal takes
+priority over a sticky fetch failure when a consumer inspects an empty or
+rejected result (see per-kind rules below). Exceeding the shared 16 MiB budget
+throws `RangeError` and ends `Memory` even if caught.
 
 ### `sleep(ms)`
 
-Blocks the script thread for `ms` milliseconds (negative or non-number counts
-as 0). Counts toward wall time and stops on cancel.
+Blocks the script thread for `ms` ms (converted via JS `Number(ms)`, so numeric
+strings work; non-finite or `<= 0` -> `0`). Counts toward wall time and stops on
+cancel.
 
 ### `localConfig.getItem(key)`
 
-Returns the user's configured value for `key` (or `null` when unset) as its
-typed JSON value (string, number, boolean, array, object). Read-only; each call
-returns a fresh copy. Runtime error messages and logs never include config
-values.
+A saved value takes precedence over the manifest default; missing or invalid
+effective values return `null` (an invalid saved value does not fall back to the
+default). Returns the typed JSON value, read-only, as a fresh copy per call.
+Never include secrets or input in logs, errors, or URL paths; the app masks
+selected values on a best-effort basis only (selects/toggles excluded, short
+strings survive, hidden-input masking starts at 8 UTF-16 units).
 
 ### `localStorage`
 
-Per-install string key-value store: `getItem(key)` (string or `null`),
-`setItem(key, value)` (coerced to strings), `removeItem(key)`, `clear()`. Quota
-is 64 KiB UTF-8 across keys and values (`setItem` over quota throws
-`QuotaExceededError` leaving state unchanged). Changes persist only when the
-run finishes `Ok` or `ScriptError` (and only when the caller enables
-persistence; `ai-chat` and `autocomplete` runs never read or persist storage).
-If two runs of one plugin overlap, last writer wins.
+Per-install string KV store (`getItem`, `setItem` string-coerced, `removeItem`,
+`clear`), 64 KiB UTF-8 quota (over quota throws `QuotaExceededError` unchanged).
+Persists only on `Ok`/`ScriptError` when enabled (`ai-chat` and `autocomplete`
+never read or persist storage). Overlapping runs: last writer wins.
 
 ### `console` and `Log`
 
-`console.log/info/warn/error/debug` and `Log.log` format arguments joined by a
-space (`JSON.stringify` for plain objects, `String(error)` for `Error`). Lines
-are cut at 500 characters; up to 50 lines are kept per call (line 50 becomes
-`... N lines dropped`). Never log secrets, credentials, or user song metadata.
+`console.log/info/warn/error/debug` and `Log.log` join arguments with a space
+(`JSON.stringify` plain objects, `String(error)` for `Error`). Cut at 500
+chars/line, 50 lines/call (exactly 50 keep all 50; > 50 sets line 50 to
+`… N lines dropped`). Never include secrets, credentials, or user input in
+logs, errors, or URL paths (redaction is best-effort only).
 
 ### `Html.parse(text)`
 
-Parses `text` using HTML5 browser parsing rules (fragments are wrapped in
-`<html><head></head><body>`) and returns the `<html>` `Element`. `Element` and
-`Elements` cannot be constructed with `new`.
+HTML5 browser parsing (fragments wrap in `<html><head></head><body>`), returns
+`<html>` `Element`. `Element`/`Elements` cannot be constructed with `new`.
 
-`Element` methods:
-
-| Method | Behaviour |
-|---|---|
-| `select(css)` | Returns `Elements` of matching descendants (excluding self) in document order |
-| `selectFirst(css)` | First matching descendant `Element` or `null` |
-| `text()` | Normalised text content (see below) |
-| `html()` / `outerHtml()` | Inner / outer serialized HTML; > 4 MiB throws `RangeError` and ends `Memory` |
-| `attr(name)` | Attribute value or `""`; tries exact name first (SVG `viewBox`), then lower-case; local names only (use `href` for `xlink:href`) |
-| `tagName()` | Parser tag name (lower-case HTML, camelCase SVG such as `foreignObject`) |
-
-`Elements` methods: `size()`, `get(i)` (`null` out of range), `first()`,
-`last()`, `text()` (elements' `text()` joined with `\n`), `attr(name)` (first
-element's attribute or `""`), `map(fn)` (`fn(el, index)`), `forEach(fn)`,
-`toArray()`. `get`, `first`, `last`, and `toArray` create fresh `Element`
-wrappers on each call (compare content, not object identity).
-
-`text()` collapses HTML whitespace runs to one space, converts `<br>` to `\n`,
-breaks lines around `<p>`, `<div>`, `<pre>`, `<li>`, `<h1>`-`<h6>`, `<tr>`,
-`<table>`, `<section>`, `<article>`, `<blockquote>`, `<header>`, and
-`<footer>`, separates `<td>`/`<th>` cells with one space, preserves whitespace
-and line breaks inside `<pre>`, caps consecutive blank lines outside `<pre>` to
-one, trims leading/trailing line breaks, preserves non-breaking spaces, and
-ignores comments, `<script>`, `<style>`, `<template>`, and `<noscript>`.
-
-CSS selectors support type, class, id, attribute, combinators, `:not`, `:is`,
-`:has`, `:nth-child`, etc. Interactive state pseudo-classes (`:hover`, `:focus`,
-`:checked`), nested `:has`, syntax errors, or selectors > 1024 bytes throw
-`SyntaxError` (selector snippet cut to 80 bytes).
-
-| `Html` limit | Value | When hit |
-|---|---|---|
-| Input text | 4 MiB UTF-8 | `RangeError` |
-| Documents per call | 8 (refused parse uses no slot) | `RangeError` |
-| Nodes per document | 200 000 | `RangeError`, run ends `Memory` even if caught |
-| Element nesting depth | 512 (`<html>` is 1) | `RangeError` (call may continue) |
-| Shared Rust byte budget | 160 B/node + input + created attributes (incl. clones) vs 16 MiB | `RangeError`, run ends `Memory` |
-| Selector length | 1024 bytes | `SyntaxError` |
-| Serialised HTML | 4 MiB | `RangeError`, run ends `Memory` |
+- `Element`: `select(css)` (matching descendants in doc order, excl. self),
+  `selectFirst(css)` (`Element | null`), `text()`, `html()`/`outerHtml()` (> 4
+  MiB throws `RangeError` and ends `Memory`), `attr(name)` (exact then lower,
+  local names only e.g. `href` for `xlink:href`, else `""`), `tagName()`
+  (lower-case HTML, camelCase SVG e.g. `foreignObject`).
+- `Elements`: `size()`, `get(i)` (`null` out of range), `first()`, `last()`,
+  `text()` (joined `\n`), `attr(name)` (first element or `""`), `map(fn)`,
+  `forEach(fn)`, `toArray()` (`get`/`first`/`last`/`toArray` return fresh
+  wrappers — compare content, not identity).
+- `text()`: collapses HTML whitespace to one space, `<br>` -> `\n`, breaks
+  around `<p>`, `<div>`, `<pre>`, `<li>`, `<h1>`-`<h6>`, `<tr>`, `<table>`,
+  `<section>`, `<article>`, `<blockquote>`, `<header>`, `<footer>`, separates
+  `<td>`/`<th>` with space, preserves `<pre>` whitespace/newlines, caps blank
+  lines outside `<pre>` to 1, trims outer newlines, preserves NBSP, ignores
+  comments/`<script>`/`<style>`/`<template>`/`<noscript>`.
+- Selectors: type, class, id, attr, combinators, `:not`, `:is`, `:has`,
+  `:nth-child`, etc. State pseudo-classes (`:hover`, `:focus`, `:checked`),
+  nested `:has`, syntax errors, or > 1024 B throw `SyntaxError` (snippet 80 B).
+- Limits: 4 MiB UTF-8 input (`RangeError`); 8 docs/call (refused uses no slot,
+  `RangeError`); 200 000 nodes/doc (`RangeError` + `Memory` even if caught);
+  512 depth (`<html>` = 1, `RangeError`, may continue); 160 B/node + input +
+  created attrs (incl. clones) vs 16 MiB shared budget (`RangeError` + `Memory`);
+  1024 B selector (`SyntaxError`); 4 MiB serialised HTML (`RangeError` + `Memory`).
 
 ## Streaming runs
 
-Opt-in runtime mode used by `ai-chat` (never by `lyrics`, `translate`, or
-`streaming` audio plugins). Additional limits (`limits.rs`):
+Opt-in mode used by `ai-chat` only (never `lyrics`, `translate`, or `streaming`
+audio plugins). Additional limits (`limits.rs`):
 
 | Limit | Value | When hit |
 |---|---|---|
-| Streaming worker | 1 thread, no queue | Concurrent run ends `Busy` |
-| Wall time | Up to 300 s (`MAX_STREAM_WALL_TIME`) | Run ends `Timeout` |
-| Stream read idle timeout | Default 60 s, clamped 1-90 s | Throws `NetworkError` |
-| Single host wait grace | 10% of wait, clamped 1-9 s (`MIN_OP_GRACE`..`MAX_OP_GRACE`) | Throws `NetworkError`, consumes remaining sends |
-| `emit` event / total | 64 KiB / 8 MiB JSON | Throws `RangeError` |
-| `emit` rate | 100 events/s after burst of 50 | `emit` blocks (cancel/deadline aware) |
-| Open/unclosed streams | 2 (`MAX_OPEN_STREAMS`) | Throws `TooManyStreamsError` |
-| Stream body / single read | 16 MiB raw / 64 KiB max chunk | `InvalidResponseError` (stream closed) |
-| `readLine()` / stream `text()` | 1 MiB / 4 MiB UTF-8 | `RangeError` (stream closed) |
+| Streaming worker | 1 Rust thread, no Rust queue (app waits up to 10 s for admission) | Ends `Busy` |
+| Wall time | Up to 300 s (`MAX_STREAM_WALL_TIME`) | Ends `Timeout` |
+| Stream read idle | Default 60 s (90 s chat), clamped 1-90 s | `NetworkError` |
+| Host wait grace | 10% of wait, 1-9 s (`MIN_OP_GRACE`..`MAX_OP_GRACE`) | `NetworkError` (`fetch`/open overruns consume remaining sends; read overruns close stream without charging sends) |
+| `emit` size / rate | 64 KiB/event, 8 MiB total (`RangeError`); 100/s after burst 50 | Blocks (cancel/deadline aware) |
+| Open streams | 2 (`MAX_OPEN_STREAMS`) | `TooManyStreamsError` |
+| Stream body / refill | 16 MiB raw / 64 KiB max raw refill | `InvalidResponseError` (closed) |
+| `readLine()` / `text()` | 1 MiB / 4 MiB UTF-8 | `RangeError` (closed) |
 
-**Streamed `fetch`.** `fetch(url, {..., stream: true})` returns once headers
-arrive with a frozen object exposing `status`, `ok`, `url`, `headers`,
-`header(name)` plus blocking UTF-8 (BOM-stripped) readers: `readLine()` (next
-line without `\n`, `\r\n`, or `\r`; `null` at EOF), `read()` (next non-empty
-text chunk or `null`), `text()` (remaining body), and `close()` (idempotent).
-A read with no bytes before idle timeout throws `NetworkError`. After any
-error, limit, or `close()`, the stream is dead and future reads return `null`;
-a dead stream occupies one of the 2 slots until the host confirms close. Open
-counts as 1 HTTP send; reads and closes count 0. Outside streaming runs,
-`stream: true` is ignored.
+**Streamed `fetch`.** `fetch(url, {..., stream: true})` returns on headers with
+frozen `{status, ok, url, headers, header(name)}` + blocking UTF-8
+(BOM-stripped) readers: `readLine()` (no `\n`/`\r\n`/`\r`; `null` at EOF),
+`read()` (non-empty chunk or `null`), `text()` (remaining body, `""` at EOF),
+`close()` (idempotent). Idle timeout throws `NetworkError` and closes without
+charging sends. After error, limit, `close()`, or EOF, `readLine()`/`read()`
+return `null` and `text()` returns `""`. Buffered text uses the shared 16 MiB
+budget. Dead streams hold a slot until close confirms (a timed-out close can
+hold the slot for the rest of the run). Open = 1 send; reads/closes = 0. Ignored
+outside streaming runs.
 
 **`emit(value)`.** Present only in streaming runs (`typeof emit === 'undefined'`
-otherwise). Serialises `value` with `JSON.stringify` (rejecting non-serialisable
-values and lone surrogates in keys or strings with `TypeError`) and delivers
-the event immediately. Payloads never appear in runtime error messages or logs.
+otherwise). `JSON.stringify` (rejects non-serialisable values and lone
+surrogates in keys/strings with `TypeError`), delivered immediately; payloads
+never appear in runtime error messages or logs.
 
 ## Manifest
 
-Every package contains a UTF-8 `plugin.json` (leading BOM stripped; max 64 KiB)
-validated by `lib/src/plugins/domain/package/manifest_parser.dart` and related
-parsers. Unknown top-level/metadata keys are ignored and preserved in the raw
-stored `plugin.json`.
+Zip caps: `<= 5 MiB` compressed, `<= 5 MiB` total declared unpacked, max 50
+entries (seekbar has tighter caps below); UTF-8 `plugin.json` `<= 64 KiB`; flat
+UTF-8 `src/*.js` `<= 1 MiB` each (helpers included), validated by
+`lib/src/plugins/domain/package/manifest_parser.dart`. The app strips a leading
+UTF-8 BOM from `plugin.json`/scripts, but `hilody-plugins/tools/build.py` reads
+plain UTF-8 JSON — publish without a BOM. Unknown top-level/metadata keys are
+ignored and preserved in raw stored `plugin.json`.
 
 ### Top-level and `metadata`
 
 | Field | Rule |
 |---|---|
-| `metadata.apiVersion` | Required integer `1` (`> 1` rejected as `NeedsNewerApp`) |
-| `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `ai-chat`, or `seekbar` |
-| `metadata.name` | Required cleaned string, 1-80 code points |
-| `metadata.version` | Required integer `1..2147483647` |
-| `metadata.hosts` | Required 1-20 public DNS names for non-seekbar kinds (trimmed, lower-cased, deduplicated; no IP, single-label, or local suffixes). `*.` single-label wildcards allowed **only** on `streaming` (max 10 wildcards, denied on shared-hosting suffixes/public registries). For `seekbar`: must be absent or `[]` |
-| `metadata.author` | Optional cleaned string, max 80 code points |
-| `metadata.description` | Optional cleaned string, max 500 code points (newlines kept) |
-| `metadata` › `languages` | Optional list (max 50 entries, max 20 kept): ISO 639-1/639-3 codes, BCP 47 subtags, or common English names; `*`/`all`/`any` or invalid/empty list means global. Never invalidates a manifest |
-| `metadata.regexp` | Optional Dart `RegExp` string, max 500 code points (used by `streaming` `resolve`) |
-| `metadata.license` | Required for `seekbar` (1-64 code points); ignored on other kinds |
-| `script` | Required object (max 50 entries) mapping key `^[A-Za-z0-9_.-]{1,64}$` to file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/` for all non-seekbar kinds. Must be absent on `seekbar`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `ai-chat` (`chat`) |
-| `translate` | Required on `translate` and `ai-translate`; ignored on other kinds |
-| `chat` | Required on `ai-chat`; refused on every other kind |
-| `seekbar` | Required on `seekbar`; refused on every other kind |
-| `config` | Optional object (max 20 fields) on non-seekbar kinds; must be absent or empty (`{}`/`[]`) on `seekbar` |
+| `metadata.apiVersion` | Required int `1` (`> 1` -> `NeedsNewerApp`) |
+| `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `ai-chat`, `seekbar` |
+| `metadata.name` | Required cleaned string 1-80 code points (seekbar repo build: raw 1-80) |
+| `metadata.version` | Required int `1..2147483647` |
+| `metadata.hosts` | Required 1-20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries). `seekbar`: absent or `[]` |
+| `metadata.author` | Optional cleaned string `<= 80` in app; required (raw 1-80) in `hilody-plugins` seekbar build |
+| `metadata.description` | Optional cleaned string `<= 500` (newlines kept; seekbar repo build: raw `<= 500`) |
+| `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
+| `metadata` › `slug` | Ignored by app; in `hilody-plugins` seekbar builds, any truthy value must match the directory name |
+| `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
+| `metadata.license` | Required for `seekbar` (1-64 code points); ignored on others |
+| `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/` (non-seekbar). Must be absent on `seekbar` (even `script: null` refused). Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `ai-chat` (`chat`) |
+| `translate` | Required on `translate`/`ai-translate`; ignored on others |
+| `chat` | Required on `ai-chat`; non-null refused on all others |
+| `seekbar` | Required on `seekbar`; non-null refused on all others |
+| `config` | Optional object (`null` = absent, <= 20 fields) on non-seekbar; absent/`null`/`{}`/`[]` on `seekbar` |
 
-In `hilody-plugins`, each plugin lives in `src/<type>/<slug>/` where `<type>`
-must equal `metadata.type`; `tools/build.py` zips packages into
-`dist/<slug>/plugin.zip`, copies optional `icon.png` (max 64 KiB, max 256x256),
-writes `plugins.json`, and tags seekbar plugins with a Lottie thumb with
-`features: ["seekbar.lottie"]`.
+In `hilody-plugins`, plugins live in `src/<type>/<slug>/` (`<type> == metadata.type`);
+`tools/build.py` builds `dist/<slug>/plugin.zip`, copies `icon.png` without
+enforcing app caps (app drops > 64 KiB or > 256x256), writes `plugins.json`,
+and adds `features: ["seekbar.lottie"]` for Lottie thumbs.
 
 ### `config` schema
 
-Keys match `^[A-Za-z0-9_]{1,40}$` (max 20 fields, manifest order preserved).
-Common attributes: `mode` (required), `title` (required, 1-80 code points),
-`subtitle` (optional, max 300 code points, newlines kept), `required` (optional
-bool, default `false`; ignored on `toggle`), `default` (optional, must pass the
-field's value rules). There is **no `secret` format**: unknown formats fail
-install. Attributes not applying to a mode/format are ignored, except `custom`
-which is rejected outside `select`.
+Keys `^[A-Za-z0-9_]{1,40}$` (<= 20 fields, manifest order). Common attrs: `mode`
+(required), `title` (required, 1-80), `subtitle` (<= 300, newlines kept),
+`required` (bool, default `false`; on `toggle`, type-checked as bool then
+excluded from missing checks), `default` (must pass field value rules). **No
+`secret` format** (unknown formats fail install). Unapplicable attrs ignored,
+except non-null `custom` rejected outside `select` (`custom: null` ignored).
+Lower bounds must not exceed upper bounds (`minLength <= maxLength`,
+`min <= max`, `minItems <= maxItems`). Omitted `rows` defaults to `3` on
+`multiline` and `step` to `1` in the form (`step` is a UI increment only).
 
 | `mode` | `format` (default first) | Mode-specific attributes and defaults |
 |---|---|---|
-| `input` | `text`, `multiline`, `number`, `integer`, `url` | `text`/`multiline`: `minLength` (`0..2000`), `maxLength` (`1..2000`), `rows` (`1..10`, `multiline` only). `text`/`url`: `placeholder` (max 200). `number`/`integer`: finite `min`, `max`, `step > 0` (`integer` requires safe JS ints `±9007199254740991`; `number` default accepts decimal string). Value cap: 2000 code points |
-| `select` | `single`, `multiple` | `options`: array of 1-50 `{value (1-200, unique), title (1-80), subtitle? (max 300)}` (may be empty/omitted only when `single` + `custom: true`). `custom`: bool (`single` only). `multiple`: `minItems` (`0..options.length`), `maxItems` (`1..options.length`). `default`: `String` (`single`) or `String[]` (`multiple`) |
+| `input` | `text`, `multiline`, `number`, `integer`, `url` | `text`/`multiline`: `minLength` (`0..2000`), `maxLength` (`1..2000`), `rows` (`1..10`, `multiline` only). `text`/`url`: `placeholder` (<= 200). `number`/`integer`: finite `min`, `max`, `step > 0` (`integer` requires JS-safe ints `±9007199254740991`; only `input` `number` accepts decimal-string defaults; whole-number JSON defaults must be JS-safe ints even on `number`). `url` default: clean `https` with host, no whitespace/userinfo, <= 2000 code points. Value cap: 2000 code points |
+| `select` | `single`, `multiple` | `options`: 1-50 `{value (1-200, unique), title (1-80), subtitle? (<= 300)}` (empty/omitted only when `single` + `custom: true`). `custom`: bool (only `custom: true` forbidden on `multiple`). `multiple`: `minItems` (`0..options.length`), `maxItems` (`1..options.length`). `default`: `String` (`single`) or distinct `String[]` (`multiple`), must match declared option values even for `custom` |
 | `toggle` | *(none; `format` rejected)* | `default`: bool |
-| `list` | `text`, `number`, `integer`, `url` | `placeholder` (max 200), `minItems` (`0..50`), `maxItems` (`1..50`). `default`: typed array |
-| `map` | `text` | `maxItems` (`1..50`). Keys max 100 code points, values max 2000 code points. `default`: `Record<string, string>` |
+| `list` | `text`, `number`, `integer`, `url` | `placeholder` (<= 200), `minItems` (`0..50`), `maxItems` (`1..50`). `default`: typed array (`text` non-blank <= 2000; `number` finite; `integer` JS-safe; `url` clean `https`, host, no whitespace/userinfo, <= 2000) |
+| `map` | `text` | `maxItems` (`1..50`). Keys: clean, non-empty, 1-100, never `__proto__`; values <= 2000. `default`: `Record<string, string>` |
 
 ## Lyrics scripts
 
 Type `lyrics` declares `script.search` and `script.lyrics`. Both run with a
-30 s wall time (plus request spacing).
+30 s base timeout (30.9 s runtime wall time including request spacing).
 
 **`search`.** Input for automatic lookup:
 `{title, artist, artists, album, durationMs}` (missing tags are `null`,
@@ -318,22 +301,25 @@ Type `lyrics` declares `script.search` and `script.lyrics`. Both run with a
 sent). Input for user text search: `{text}`. Output: JSON array of up to 20
 objects `{id, title, artist, album?, durationMs?, lyrics?}`:
 
-- `id`: non-empty string, max 256 code points, no control chars (repeated ids drop later items).
-- `title`, `artist`: required non-empty strings (max label length); `album` optional string.
+- `id`: non-blank string, max 256 code points, no control chars (repeated ids drop later items).
+- `title`, `artist`: required non-empty cleaned strings, `<= 512` code points each; `album` optional string (blank or `> 512` code points disappears; a non-string non-null `album` drops the candidate).
 - `durationMs`: integer `> 0` (values `>= 24 h` ignored).
 - `lyrics`: optional inline string, max 1 MiB (avoids a second `lyrics` call).
 - Invalid items are dropped individually; a non-empty array with 0 valid items is rejected.
 
 **`lyrics`.** Input: bare JSON string (the chosen `id`, **not** an object).
 Output: `null` (no lyrics), `{instrumental: true}` (wins over text), or
-`{data, type?}` with `data` string <= 1 MiB and optional `type` `'lrc'` or
-`'txt'` (omitted/other auto-detects timed LRC; blank or header-only LRC reads
+`{data, type?}` with `data` string <= 1 MiB and optional string `type` `'lrc'`
+or `'txt'` (omitted or unknown `type` strings auto-detect timed LRC; any
+non-null non-string `type` rejects the output; blank or header-only LRC reads
 as `null`).
 
 **Error folding.** Lyrics consumers fold `auth`, `unavailable`, and
-`unsupported` into server error, `quota` into rate limit, and `network` into
-network error. An empty result paired with a sticky fetch failure is treated as
-a failure, never cached as "no lyrics".
+`unsupported` into server error, and `quota` into rate limit. A bare script
+`network` error maps to server error unless backed by a network fetch failure
+(a blocked fetch behind `network`/`server`/`invalidResponse` maps to server in
+lyrics). An empty or rejected result paired with a 429/503 signal or sticky
+fetch failure is treated as a failure, never cached as "no lyrics".
 
 ## Translate scripts
 
@@ -350,19 +336,24 @@ Types `translate` and `ai-translate` declare `script.translate` and a required
 ```
 
 - `languages`: required array of 1-200 strings; codes outside the host's 41
-  supported ISO 639-1 codes + `zh-Hans`/`zh-Hant` and duplicates are dropped,
-  and at least 1 valid code must remain.
+  supported codes (39 ISO 639-1 codes plus `zh-Hans` and `zh-Hant`, see
+  `translationLanguageCodes` in `lib/src/plugins/domain/package/translate_spec.dart`)
+  and duplicates are dropped, and at least 1 valid code must remain.
 - `maxLines`: optional int `10..200`, default `50`.
 - `maxChars`: optional int `1000..20000`, default `4000`.
-- `timeoutSec`: optional int `1..600`, default `15`, clamped to host cap `90`.
+- `timeoutSec`: optional int `1..600`, default `15`, clamped to host cap `90`
+  (runtime wall time is `min(90 s, timeoutSec + 0.9 s)`).
 
 **Additional `ai-translate` manifest rules.** `config` must declare:
 - `model`: `select` (`single`) with `options` and/or `custom: true` (if `custom: true`, `required: true` is mandatory);
 - `style`: `select` (`single`) with `options` and/or `custom: true`;
 - `customInstruction`: `input` (`format: "text"`). The plugin reads `model`, `style`, and `customInstruction` via `localConfig`; the host never injects them into `input`.
 
-**`translate` input.** One chunk per call (max 1000 unique lines, 20 000 chars,
-and 20 chunks per song; `logInput: false`):
+**`translate` input.** One chunk per call. Chunks count UTF-16 code units over
+first-seen distinct trimmed non-blank lines; a single line exceeding `maxChars`
+gets its own chunk, subject to the song caps (max 1000 unique lines, 20 000
+UTF-16 units, and 20 chunks per song). Run inputs are never written to the run
+log's query field:
 
 ```json
 {
@@ -378,11 +369,12 @@ the input `lines`, each element `{text, detected?}`:
 - `text`: required string, cleaned (controls/bidi stripped, newlines/tabs collapsed to space), max length `4 * source.length + 200` UTF-16 units.
 - If strictly more than half of the non-blank source lines come back empty, the chunk is rejected.
 - `detected`: optional BCP 47 tag (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$`); dropped if it matches `to` on a changed line.
-- An echo response (every returned line equals its trimmed source) or rejected output combined with a sticky fetch failure reports that fetch failure.
+- An echo response (every returned line equals its trimmed source) or rejected output combined with a 429/503 signal or sticky fetch failure reports that failure.
 
 **Error folding.** `auth` -> bad key, `quota` -> quota, `rateLimited` -> rate
-limit (pauses plugin), `network`/timeout -> network, `unavailable`/`unsupported`
--> server.
+limit (pauses plugin), timeout -> network, `unavailable`/`unsupported` ->
+server. A bare script `network` error maps to server unless backed by a network
+fetch failure.
 
 ## Streaming scripts
 
@@ -398,13 +390,13 @@ control chars, not `.` or `..`, not URL-shaped (`://` or leading `//`), no
 unpaired UTF-16 surrogates.
 
 **`search`.** Input: `{query, next?, filter?}` (`query` 1-2000 code points).
-Output: `{sections?, items?, filters?, next?}`:
+App contract output `{sections?, items?, filters?, next?}`:
 
-- Non-empty `sections` (max 20) wins over `items` (which becomes one untitled `list` section); neither is invalid.
+- Requires non-empty `sections` (max 20) or an `items` array (empty `[]` allowed); `sections` wins when non-empty (otherwise `items` becomes one untitled `list` section). Both `sections` and `items` are type-checked as arrays whenever non-null, even if `sections` wins.
 - Section: `{title? (cut at 100), layout? ('top'|'list'|'shelf', else 'list'), items, more?}`. Lazy sections (no `items` array), empty sections, and `more.script` are dropped on `search`. `more.filter` (1 B..8 KiB) switches to that filter.
 - Max 200 cards across all sections per page; repeated card ids within a section are dropped.
 - `filters`: max 20 `{title (1-50), input (1 B..8 KiB)}`. Do not include an "All" chip (the app adds it automatically for the unfiltered query).
-- `next`: string `1 B..8 KiB` not equal to the input `next`, else treated as absent.
+- `next`: optional string or `null` (a non-null non-string `next` rejects the whole page or detail); empty, `> 8 KiB`, or equal to input `next` string tokens are dropped as absent.
 
 **Card.** `{kind?, id, title, subtitle?, artist?, artists?, album?, albums?, durationMs?, artworkUrl?, webUrl?, plays?, hasLyrics?}`:
 
@@ -414,74 +406,90 @@ Output: `{sections?, items?, filters?, next?}`:
 - Album: `album` string and/or `albums[0]` `{id?, title}` (1-300).
 - `durationMs`: integer `1..86400000` (24 h), else unknown.
 - `plays`: integer `0..10000000000000`, else unknown.
-- `hasLyrics`: only `true` counts (omit rather than sending `false`).
+- `hasLyrics`: only `true` counts (omit rather than sending `false`; use only on track cards).
 - `artworkUrl`, `webUrl`: absolute `https` URL, printable ASCII, <= 2000 chars, no userinfo, no written port (`:443` included), else absent. `artworkUrl` host must be declared in `metadata.hosts` (redirects up to 3 hops to public `https` hosts without ports are allowed).
 - Track cards should provide `artist`; `subtitle` carries extra info only and must not repeat `artist`, `album`, kind, count, or source name.
 
 **`stream`.** Input: `{id, fresh?}` (`fresh: true` sent only on refresh).
 Output: `{url, headers?, mimeType, bitrate?, expiresAtMs?}`:
 
-- `url`: absolute `https`, <= 8 KiB, no written port, no userinfo; host must be in `metadata.hosts`. Redirects (max 3, public `https` without ports) need not be declared and receive only `user-agent`, `accept`, and `accept-language`.
+- `url`: absolute `https`, <= 8 KiB, no written port (`:443` included), no userinfo; host must be in `metadata.hosts`. Redirects (max 3, public `https` without ports) need not be declared and receive only `user-agent`, `accept`, and `accept-language`.
 - `headers`: optional object, max 20 string pairs filtered by plugin request header rules; `range` and `if-range` are stripped.
-- `mimeType`: <= 200 chars, no controls; prefix before `;` must match `^(audio|video|application)/[a-z0-9!#$&^_.+-]+$` (normalised lower-case; parameters stripped). Checked after `url` and `headers`.
-- Playable types: `audio/mpeg`, `audio/mp3` (mp3); `audio/mp4`, `audio/x-m4a`, `video/mp4` (mp4); `audio/webm`, `video/webm`, `audio/x-matroska` (webm); HLS `application/vnd.apple.mpegurl`, `application/x-mpegurl`, `audio/mpegurl`, `audio/x-mpegurl` (VOD CMAF fMP4 AAC only, clear or single-key `AES-128` CBC+PKCS7; DRM/`SAMPLE-AES`, MPEG-TS, live, and byte-range playlists are refused; playlists and every segment/key URL must stay on declared hosts before redirects). Other well-formed types read as unsupported.
-- `bitrate` and `expiresAtMs` (UTC epoch ms): positive integers, else unknown.
+- `mimeType`: <= 200 UTF-16 code units, no controls; prefix before `;` must match `^(audio|video|application)/[a-z0-9!#$&^_.+-]+$` (normalised lower-case; parameters stripped). Checked after `url` and `headers`.
+- Playable types: `audio/mpeg`, `audio/mp3` (mp3); `audio/mp4`, `audio/x-m4a`, `video/mp4` (mp4); `audio/webm`, `video/webm`, `audio/x-matroska` (webm); HLS `application/vnd.apple.mpegurl`, `application/x-mpegurl`, `audio/mpegurl`, `audio/x-mpegurl` (VOD CMAF fMP4 AAC only, clear or single-key `AES-128` CBC+PKCS7; one unchanged unencrypted whole-resource `EXT-X-MAP` init section, no discontinuities or `EXT-X-GAP`, 1-20 000 segments of `(0, 60]` s each, total `<= 24 h`; DRM/`SAMPLE-AES`, MPEG-TS, live, and byte-range playlists are refused; playlists must stay on declared hosts **after redirects as well**, while segment/key URLs must be on declared hosts before redirects). Other well-formed types read as unsupported.
+- `bitrate` (positive integer) and `expiresAtMs` (UTC epoch ms, integer `1..8640000000000000`), else unknown.
 
 **`autocomplete`.** Input: `{query}`. Output: JSON array of strings (not an
 object). Cleaned, 1-200 code points, deduplicated, first 10 kept. Runs outside
-the per-install queue with empty non-persistent `localStorage` and a 5 s wall;
-newer calls cancel older ones.
+the per-install queue (bypassing serialization) with empty non-persistent
+`localStorage` and a 5 s timeout (5.9 s wall); newer calls cancel older ones.
 
 **`lyrics` (optional).** Input: `{id}` (always an object, unlike `lyrics`
-plugins). Output: identical to `lyrics` plugins (`null`, `{instrumental: true}`,
-or `{data, type?}` <= 1 MiB). Clean BOM/CRLF/credits. `null` and script errors
-of kind `unavailable`/`unsupported` cache as "no lyrics" for 14 days; never
-return `null` after a failed fetch. Runs on the install queue (20 s wall, 10 s
-queue cap, preemptable by active `stream`); `rateLimited` does **not** pause
-the streaming plugin (lyrics keeps its own backoff).
+plugins). App output contract is identical to `lyrics` plugins (`null`,
+`{instrumental: true}`, or `{data, type?}` <= 1 MiB). Clean BOM/CRLF/credits.
+`null` and script errors of kind `unavailable`/`unsupported` cache as "no
+lyrics" for 14 days; never return `null` after a failed fetch. Runs on the
+install queue (20 s timeout / 20.9 s wall, 10 s queue cap, preemptable by
+active `stream`); `rateLimited` does **not** pause the streaming plugin (lyrics
+keeps its own backoff).
 
 ### Browse scripts
 
 Optional scripts (`home`, `genre`, `album`, `playlist`, `artist`, `related`,
-`resolve`) reuse the card, id, and link rules above. Browse readers cap raw
-array walks at 4x the item cap (`200*4` page items, `500*4` detail tracks,
-`20*4` tabs, `200*4` genres) and keep the first 20 drop notes.
+`resolve`) reuse the card, id, and link rules above (app contract). Browse
+readers cap raw array walks at 4x the item cap (`200*4` page items, `500*4`
+detail tracks, `20*4` tabs, `200*4` genres) and keep the first 20 drop notes.
 
 **Custom script references.** Tabs, lazy sections, and `more` reference a
-script by manifest key or unique file name matching `^[A-Za-z0-9_.-]{1,64}$`.
-Fixed keys (`search`, `stream`, `autocomplete`, `lyrics`, `home`, `genre`,
-`album`, `playlist`, `artist`, `related`, `resolve`) and their files are
-refused, as are file names shared by two keys. Call shape: `{script, input?}`
+script by manifest key or unique file name matching `^[A-Za-z0-9_.-]{1,64}$`
+(excluding `.` and `..`; exact manifest keys win before unique filename
+lookup). Fixed keys (`search`, `stream`, `autocomplete`, `lyrics`, `home`,
+`genre`, `album`, `playlist`, `artist`, `related`, `resolve`) and their files
+are refused, as are file names shared by two keys. Call shape: `{script, input?}`
 (`input` string <= 8 KiB, default `""`), delivered as `{input}` (plus `next` on
 paged calls).
 
-- **`home`.** Input `{}`. Output: either a page object (`{sections?, items?, next?}`) or an array of 1-20 tabs `{title (1-50), script, input?}`.
-- **Page scripts** (tabs, `more`, `genre` page). Input `{input, next?}`. Output `{sections?, items?, next?}` (filters ignored). Sections may be **lazy** (no `items`, carry `{script, input?}`) and may set `more: {script, input?}`. Flat pages (`items`, no `sections`) may set `rank: true` (ignored with sections). Lazy section answers (`{input}`, no `next`) drop nested lazy sections and `more`.
+- **`home`.** Input `{}`. App accepts either a page object (`{sections?, items?, next?}`) or an array of 1-20 tabs `{title (1-50), script, input?}`.
+- **Page scripts** (tabs, `more`, `genre` page). Input `{input, next?}`. Output `{sections?, items?, next?}` (filters ignored; same `sections`/`items`/`next` type rules as `search`). Sections may be **lazy** (no `items`, carry `{script, input?}`) and may set `more: {script, input?}`. Flat pages (`items`, no `sections`) may set `rank: true` (ignored with sections). Lazy section answers (`{input}`, no `next`) drop nested lazy sections and `more`.
 - **`genre`.** Two shapes on the same script:
-  - List (`{}`): array of 1-200 `{title (1-100), input (1 B..8 KiB), group? (cut at 100)}` in at most 30 groups. `color` and `script` are ignored (tile colour is derived from title; every entry opens `genre`). Entries without `input` are dropped; 0 valid entries is invalid.
+  - List (`{}`): array of 1-200 `{title (1-100), input (1 B..8 KiB), group? (cut at 100)}` in at most 30 groups. `color` and `script` are ignored by the app (tile colour is derived from title; every entry opens `genre`). Entries without `input` are dropped; 0 valid entries is invalid.
   - Page (`{input, next?}`): returns a page for that genre.
-- **`album`, `playlist`, `artist`.** Input `{id, next?}`. Output: wrapper `{info, tracks?, sections?, next?}` or flat header fields alongside `tracks`/`items`, `sections`, `next` (`tracks` wins over `items`). Header: `title` (required on page 1, 1-300), `subtitle` (<= 300), `artists` (max 10) or `artist` (<= 200), `artworkUrl`, `webUrl`, `description` (plain text, max 5000 code points, 3+ newlines collapsed to 2), `year` (`1000..9999`), `trackCount` (`0..1000000`). `tracks` keeps track cards only, max 500 per page. Continuation pages (`next` set) ignore header fields.
+- **`album`, `playlist`, `artist`.** Input `{id, next?}`. Output: wrapper `{info, tracks?, sections?, next?}` or flat header fields alongside `tracks`/`items`, `sections`, `next` (`tracks` wins over `items`; non-null non-string `next` rejects the output). Header: `title` (required on page 1, 1-300), `subtitle` (<= 300), `artists` (max 10) or `artist` (<= 200), `artworkUrl`, `webUrl`, `description` (plain text, max 5000 code points, 3+ newlines collapsed to 2), `year` (`1000..9999`), `trackCount` (`0..1000000`). `tracks` keeps track cards only, max 500 per page. Continuation pages (`next` set) ignore header fields.
 - **`related`.** Input `{id, next?}` (track id). Output: page.
 - **`resolve`.** Input `{url}` (normalised `https`, <= 2000 chars, public host, no port/userinfo). Called only after `metadata.regexp` matches in a bounded isolate (100 ms match cap, 2 s spawn cap). Output: a single valid card object.
 
-**Errors, timing, and queue.** `autocomplete` has a 5 s wall; `search`,
-`stream`, and browse scripts have a 20 s wall. Inputs are never written to the
-run log. One script runs at a time per install; `stream` for the active track
-preempts an in-flight `search`/browse/lyrics call once and re-runs it after
-`stream` finishes (scripts must tolerate re-execution). `auth` signals whole-source
-credential failure (use `unavailable` for a single gated track). On browse
-scripts, unreadable output after a sticky fetch failure reports that failure;
-on `search`, unreadable output stays invalid output.
+**Repository harness checks (`hilody-plugins/tools/harness/validate_source_output.js`).**
+Stricter than app readers: home validation expects a no-fetch `home.js`
+returning a tabs array only; page validation flags missing/unknown `layout`,
+lazy sections, `rank` alongside `sections`, and empty/oversized/repeated `next`
+tokens; detail validation reuses the 200-card page checker and requires at least
+one card (app allows up to 500 detail tracks); `hasLyrics` must be `true` on
+track cards only; `genre` entries need unique `input`, no `color`, and absent or
+`'genre.js'` `script`; source `lyrics` must return `null`, `{instrumental: true}`
+alone, or `{data, type?}` with non-blank `data`, optional lowercase `'lrc'`/`'txt'`,
+no leading BOM or `\r`, and actual `[mm:ss]` timestamps for `'lrc'`.
+
+**Errors, timing, and queue.** `autocomplete` has a 5 s timeout (5.9 s wall)
+and bypasses per-install serialization; `search`, `stream`, browse, and source
+`lyrics` have a 20 s timeout (20.9 s wall). Run inputs are not written to the
+run log's query field (redaction is best-effort only). One script runs at a
+time per install; `stream` for the active track preempts an in-flight
+`search`/browse/lyrics call once and re-runs it after `stream` finishes (a
+second preemption stops the retried call as busy; scripts must tolerate
+re-execution). `auth` signals whole-source credential failure (use
+`unavailable` for a single gated track). On browse scripts, unreadable or empty
+output after a 429/503 signal or sticky fetch failure reports that failure; on
+`search`, unreadable output stays invalid output.
 
 ## Chat scripts
 
 Type `ai-chat` declares `script.chat` and a required `chat` manifest block.
 `execute(input)` runs as a [streaming run](#streaming-runs) (`emit` available)
-with `logInput: false` and no persistent `localStorage` (starts empty, never
-saved; key rotation lives within one run).
+without logging inputs to the query field and with no persistent `localStorage`
+(starts empty, never saved; key rotation lives within one run).
 
 **Manifest.** `metadata.type: "ai-chat"`, no wildcard hosts, `script.chat`
-required, `chat` block required (refused on all other kinds):
+required, `chat` block required (non-null `chat` refused on all other kinds):
 
 ```json
 "chat": {
@@ -497,7 +505,7 @@ required, `chat` block required (refused on all other kinds):
 - `models` (optional, 0-50): capability overlay keyed by unique `id` (`^[A-Za-z0-9._:/@-]{1,120}$`), `title` (1-80, defaults to `id`), `tools`/`vision` bools (default `false`), `context` int `1024..10000000` (default `32768`).
 - `custom` (optional): fallback capabilities for models without an overlay entry; defaults `{tools: false, vision: false, context: 32768}`.
 - `keyField` (optional): key of a `required` `input` or `list` field in `config`.
-- `idleTimeoutSec` (optional): int `1..90`, default `90` (max silence between emits).
+- `idleTimeoutSec` (optional): int `1..90`, default `90` (maximum wait for bytes per streamed body read, bounded by remaining wall time; idle failure throws `NetworkError`. Emitting status does not reset a blocked read, and long JS computation without emits does not trigger it).
 - `config.model` must be a `single` `select` with `options` and/or `custom: true` (need not be `required`).
 
 **Input.**
@@ -531,7 +539,7 @@ required, `chat` block required (refused on all other kinds):
 - **Parts:** `text`, `data`, `tool_call`, `tool_result` (`image` is reserved and dropped by plugins). Reject unknown `v` with `ai:bad_request`.
 - **`data` parts:** untrusted text (`source` in `lyrics`, `queue`, `now_playing`, `track`, `album`, `artist`, `genre`, `language`, `playlist`, `input`). Render as `<data-{boundary} source="...">...</data-{boundary}>` inside the user turn, never as plain instructions.
 - **Tools:** `parameters` uses a JSON Schema subset (`type`, `properties`, `required`, `items`, `enum`, `minimum`, `maximum`, `maxItems`, `description`). Provider-side tools (web search, grounding, URL context, code execution, MCP) are banned: offer only the `tools` array from the input. On the final round, `toolChoice` is `"none"`.
-- **Host input guarantees:** total `input` <= 768 KiB UTF-8 and within model `context`; each tool result <= 16 KiB; `provider` blobs <= 256 KiB/message and 4 MiB/conversation, echoed (along with `providerId` matching `^[A-Za-z0-9_.:-]{1,64}$`) only to the same install, version, and model; mismatched historical turns are flattened to text.
+- **Host input guarantees:** estimated input budget in UTF-8 bytes is `min(768 KiB, max(0, floor(1.5 * context) - 2 * maxOutputTokens))`; each tool result <= 16 KiB; `provider` blobs <= 256 KiB/message and 4 MiB/conversation, echoed (along with `providerId` matching `^[A-Za-z0-9_.:-]{1,64}$`) only to the same install, version, and model; mismatched historical turns are flattened to text.
 
 **Emits.** `{"t":"text","d":"<delta>"}` and
 `{"t":"status","s":"thinking"|"generating"}` (unknown `t` ignored). Coalesce
@@ -551,15 +559,22 @@ arrives (capped at 256 KiB).
 }
 ```
 
-`toolCalls` is capped at 8 per round (24 per turn). Unparseable tool arguments
-must be sent as a raw string (`"args": "<raw>"`, never `{}`) so the host returns
-an error tool result. Empty text with empty `toolCalls` is rejected unless
-`finish` is `"blocked"`.
+Both `finish` and string `text` are required (even when `finish` is `"blocked"`).
+Absent or `null` `toolCalls` defaults to `[]` (capped at 8 per round, 24 per
+turn). Every tool call requires a string `name`; names over 64 UTF-16 units or
+not in the offered `tools` list are refused as unknown tools. Unparseable tool
+arguments must be sent as a raw string (`"args": "<raw>"`, never `{}`) so the
+host returns an error tool result. Empty text with empty `toolCalls` is
+rejected unless `finish` is `"blocked"`. `provider` is an optional JSON object
+(non-objects ignored) and `usage` `input` / `output` are optional non-negative
+integers.
 
 **Errors.** `Response.error("ai:<code>", {kind, retryAfterSec})` with the code
-only (never include provider text in the message; log masked details to
-`console` if needed). Unknown codes become `server`; `no_key` is never a plugin
-code.
+only (never include provider text, secrets, or user input in errors, logs, or
+URL paths). Chat failures retain request metadata (redacted host and path) and
+an optional leading `ai:<code>`, and discard console output, stack, and
+free-form message text. Unknown codes become `server`; `no_key` is never a
+plugin code.
 
 | `code` | `kind` | Meaning |
 |---|---|---|
@@ -587,10 +602,11 @@ for rendering behaviour.
 
 ### Package and asset caps
 
-- Zip <= 1 MiB, unpacked <= 1 MiB, max 50 zip entries.
+- App caps: zip <= 1 MiB, max 50 zip entries, total declared archive entries <= 5 MiB, and unpacked skin bytes <= 1 MiB counting `plugin.json`, retained `icon.png`, and referenced `assets/` (flat `src/*.js` refused; unreferenced `assets/` ignored).
+- Repository checker (`hilody-plugins/tools/check_seekbar.py`) is stricter: requires raw `metadata.name`/`author` length 1-80, raw `description` <= 500, any truthy `metadata` › `slug` matching the directory name, no `.js` file anywhere in the package, no unreferenced `assets/`, and counts all package files toward the 1 MiB unpacked cap.
 - Assets live flat under `assets/<name>.(png|webp|json)` where `<name>` matches `[A-Za-z0-9_.-]{1,64}`.
 - Images (`png` or `webp`, extension must match header, no APNG `acTL` or animated WebP `VP8X` anim flag): <= 512 KiB, each side `1..2048` px. Sprite strip width must be divisible by `frames`.
-- Lottie (`json`): <= 256 KiB; validated against a strict render-time whitelist (`lottie_rules.dart` / `hilody-plugins/tools/check_seekbar.py`): max depth 32, max 20 000 JSON nodes, `fr` `1..60`, `op - ip` `1..300` frames, `w`/`h` `1..1024`, `ddd` 0/absent, empty/absent `assets`/`fonts`/`chars`, 1-20 layers of type `3` (null) or `4` (shape) only, unique int `ind`, acyclic `parent`, no mattes (`tt`/`td`), no effects (`ef`), no expressions (`x` string), no `slots`/`sid`, no dashed strokes (`d` on `st`/`gs`), only shape types `gr`, `sh`, `rc`, `el`, `sr` (max 64 star points), `fl`, `st`, `gf`/`gs` (1-16 stops), `tr`, `tm`, strict key whitelist, finite numbers `|n| <= 1e5`, easing handles `x` in `0..1`, `y` in `-1..2` (max 64 distinct curves), max 8 `recolor` group names (1-64 chars, each must exist as a `gr` `nm`), and `paused` frame `< op - ip`.
+- Lottie (`json`): <= 256 KiB; validated against a strict render-time whitelist (`lottie_rules.dart` / `hilody-plugins/tools/check_seekbar.py`): max depth 32, max 20 000 JSON nodes, `fr` `1..60`, `0 < op - ip <= 300`, `w`/`h` `1..1024`, `ddd` 0/absent, empty/absent `assets`/`fonts`/`chars`, 1-20 layers of type `3` (null) or `4` (shape) only, unique int `ind`, acyclic `parent` referencing an existing int `ind`, no mattes (`tt`/`td`), no effects (`ef`), no expressions (`x` string), no `slots`/`sid`, no dashed strokes (`d` on `st`/`gs`), only shape types `gr`, `sh`, `rc`, `el`, `sr` (max 64 star points), `fl`, `st`, `gf`/`gs` (1-16 stops), `tr`, `tm`, strict key whitelist, finite numbers `|n| <= 1e5`, easing handles `x` in `0..1`, `y` in `-1..2` (max 64 distinct curves), max 8 `recolor` group names (`1..64` UTF-16 units, each must exist as a `gr` `nm`), and `paused` frame `< op - ip`.
 
 ### `seekbar` block schema
 
@@ -609,18 +625,18 @@ Colours (`SkinColor`) accept a theme role (`primary`, `secondary`, `tertiary`,
   - `flat`: `thickness` (`thin`|`mid`|`thick`, default `mid`), `thumb` (`bar`|`dot`|`none`, default `bar`), `color` (`solid`|`grad`, default `solid`), `stroke` (`solid`|`dots`|`dashes`, default `solid`).
 - `thumb` (optional; exactly one of `image` or `lottie` required):
   - Common: `size: [w, h]` required (`w` `4..64`, `h` `4..72` dp), `anchor: [x, y]` (`0..1`, default `[0.5, 0.5]`).
-  - Sprite (`image`: `assets/<name>.png|webp`): `frames` (`1..64`, default `1`), `fps` (`1..30`, default `12`), `tint?` (`SkinColor`), `paused` (`0..frames-1`, default `0`).
+  - Sprite (`image`: `assets/<name>.png|webp`): integer `frames` (`1..64`, default `1`), integer `fps` (`1..30`, default `12`), `tint?` (`SkinColor`), integer `paused` (`0..frames-1`, default `0`).
   - Lottie (`lottie`: `assets/<name>.json`): `recolor?` (`Record<groupName, SkinColor>`, max 8), `paused` (int `>= 0` frame index or `"freeze"`, default `0`).
-- `emitter` (optional; particles spawned while playing): `image` (`assets/<name>.png|webp`, required), `size` (`[w, h]`, required), `rate` (`> 0..20` /s, required), `life` (`[min, max]` with `0 < min <= max <= 3.0` s, required), `velocity` (`{x: [min, max], y: [min, max]}` within `-200..200` px/s, required), `tint?` (`SkinColor`), `spin` (`[min, max]` within `-720..720` deg/s, default `[0, 0]`), `fade` (bool, default `false`).
+- `emitter` (optional; particles spawned while playing): `image` (`assets/<name>.png|webp`, required), `size` (`[w, h]`, `w` `4..64`, `h` `4..72` dp, required), `rate` (`> 0..20` /s, required; lenient load floors at `0.1`), `life` (`[min, max]` with `0 < min <= max <= 3.0` s, required; lenient load floors at `0.05` s), `velocity` (`{x: [min, max], y: [min, max]}` within `-200..200` px/s, required), `tint?` (`SkinColor`), `spin` (`[min, max]` within `-720..720` deg/s, default `[0, 0]`), `fade` (bool, default `false`).
 
 ## Settings inputs
 
 Single-line `input` fields with `format: text` (and `list` of `text`) request
 plain Latin keyboard input without IME autocorrect or suggestions (so Telex
 composition does not interfere with keys, ids, or URLs). Use `format: multiline`
-for prose. The one exception is `customInstruction` on `ai-translate` plugins:
-the manifest requires `format: text` and the settings form enables normal prose
-typing for it.
+for prose. The one exception is any single-line `input` (`format: text`) keyed
+`customInstruction` (regardless of plugin type), for which the settings form
+enables normal prose typing.
 
 ## What is absent
 

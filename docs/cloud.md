@@ -169,7 +169,7 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   `lib/src/library/data/cloud/subsonic/subsonic_song_refresh.dart` implements
   coalesced on-demand track refresh (10 s background deadline, unchanged
   revision skip, error 70 -> `cloud_gone`, preserves membership/ratings/status),
-  but has **0 production callers** on this branch (playback and detail wiring
+  but currently has **0 production callers** (playback and detail wiring
   is pending).
 
 ## WebDAV adapter and range tags
@@ -238,8 +238,8 @@ and advances tag version without ever downloading the full file.
 Code: `lib/src/storage/domain/cloud/browse/`,
 `lib/src/library/{domain,data,state}/cloud/browse/`.
 
-**Current wiring status:** the 29-file cloud browse stack is implemented and
-tested, but has **0 production UI callers** on this branch
+**Current wiring status:** the cloud browse stack (`…/cloud/browse/`) is
+implemented and tested, but currently has **0 production UI callers**
 (`lib/src/online/ui/sheet/cloud_rows.dart` still renders dimmed placeholder
 rows, and `lib/src/library/state/cloud/browse/cloud_browse_providers.dart` is
 an unimported barrel).
