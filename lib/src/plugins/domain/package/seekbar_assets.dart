@@ -94,7 +94,16 @@ void checkSeekbarAssets(SeekbarSpec spec, Map<String, Uint8List> assets) {
     }
     final header = readImageHeader(name, data);
     if (header.problem != null) {
-      throw PackageProblemError(InvalidAsset(path, header.problem!));
+      throw PackageProblemError(
+        header.problem == ImageProblem.size
+            ? InvalidAsset(
+                path,
+                ImageProblem.size,
+                width: header.width,
+                height: header.height,
+              )
+            : InvalidAsset(path, header.problem!),
+      );
     }
     final thumb = spec.thumb;
     if (thumb is SpriteThumb &&

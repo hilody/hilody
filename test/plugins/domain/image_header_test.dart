@@ -23,6 +23,16 @@ void main() {
       expect(_problem('t.png', pngBytes(0, 8)), ImageProblem.size);
     });
 
+    test('oversized PNG keeps its dimensions on the refused header', () {
+      final h = readImageHeader('t.png', pngBytes(3000, 1200));
+      expect((h.problem, h.width, h.height), (ImageProblem.size, 3000, 1200));
+    });
+
+    test('zero-side PNG keeps its dimensions on the refused header', () {
+      final h = readImageHeader('t.png', pngBytes(0, 8));
+      expect((h.problem, h.width, h.height), (ImageProblem.size, 0, 8));
+    });
+
     test('an acTL chunk before IDAT is an animated PNG', () {
       expect(
         _problem('t.png', pngBytes(8, 8, animated: true)),

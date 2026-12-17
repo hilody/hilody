@@ -6942,8 +6942,36 @@
       }
     }
   },
-  "pluginsReasonAssetSize": "{detail}: ảnh quá lớn, mỗi cạnh tối đa 2048 px",
+  "pluginsReasonAssetSize": "{detail}: ảnh quá lớn, mỗi cạnh tối đa {max} px",
   "@pluginsReasonAssetSize": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeOver": "{detail}: ảnh {width}×{height} px quá lớn, mỗi cạnh tối đa {max} px",
+  "@pluginsReasonAssetSizeOver": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeZero": "{detail}: ảnh có cạnh 0 px",
+  "@pluginsReasonAssetSizeZero": {
     "placeholders": {
       "detail": {
         "type": "String"

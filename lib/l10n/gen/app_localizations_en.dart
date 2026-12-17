@@ -9808,8 +9808,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluginsReasonAssetSize(String detail) {
-    return '$detail: the image is too large, at most 2048 px on each side';
+  String pluginsReasonAssetSize(String detail, int max) {
+    return '$detail: the image is too large, at most $max px on each side';
+  }
+
+  @override
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  ) {
+    return '$detail: the image is $width×$height px, at most $max px on each side';
+  }
+
+  @override
+  String pluginsReasonAssetSizeZero(String detail) {
+    return '$detail: the image has a side of 0 px';
   }
 
   @override

@@ -9165,8 +9165,23 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String pluginsReasonAssetSize(String detail) {
-    return '$detail: ảnh quá lớn, mỗi cạnh tối đa 2048 px';
+  String pluginsReasonAssetSize(String detail, int max) {
+    return '$detail: ảnh quá lớn, mỗi cạnh tối đa $max px';
+  }
+
+  @override
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  ) {
+    return '$detail: ảnh $width×$height px quá lớn, mỗi cạnh tối đa $max px';
+  }
+
+  @override
+  String pluginsReasonAssetSizeZero(String detail) {
+    return '$detail: ảnh có cạnh 0 px';
   }
 
   @override

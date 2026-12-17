@@ -13878,8 +13878,25 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonAssetSize.
   ///
   /// In en, this message translates to:
-  /// **'{detail}: the image is too large, at most 2048 px on each side'**
-  String pluginsReasonAssetSize(String detail);
+  /// **'{detail}: the image is too large, at most {max} px on each side'**
+  String pluginsReasonAssetSize(String detail, int max);
+
+  /// No description provided for @pluginsReasonAssetSizeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}: the image is {width}×{height} px, at most {max} px on each side'**
+  String pluginsReasonAssetSizeOver(
+    String detail,
+    int width,
+    int height,
+    int max,
+  );
+
+  /// No description provided for @pluginsReasonAssetSizeZero.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}: the image has a side of 0 px'**
+  String pluginsReasonAssetSizeZero(String detail);
 
   /// No description provided for @pluginsReasonAssetFrames.
   ///

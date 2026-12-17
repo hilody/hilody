@@ -6977,8 +6977,36 @@
       }
     }
   },
-  "pluginsReasonAssetSize": "{detail}: the image is too large, at most 2048 px on each side",
+  "pluginsReasonAssetSize": "{detail}: the image is too large, at most {max} px on each side",
   "@pluginsReasonAssetSize": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeOver": "{detail}: the image is {width}×{height} px, at most {max} px on each side",
+  "@pluginsReasonAssetSizeOver": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsReasonAssetSizeZero": "{detail}: the image has a side of 0 px",
+  "@pluginsReasonAssetSizeZero": {
     "placeholders": {
       "detail": {
         "type": "String"

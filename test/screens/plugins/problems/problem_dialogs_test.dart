@@ -330,7 +330,12 @@ void main() {
             ops,
             () => const Err(
               PackageUnreadable(
-                InvalidAsset('assets/cat.png', ImageProblem.size),
+                InvalidAsset(
+                  'assets/cat.png',
+                  ImageProblem.size,
+                  width: 3000,
+                  height: 1200,
+                ),
               ),
             ),
             wide: wide,
@@ -338,12 +343,58 @@ void main() {
           expect(find.text('Can’t install'), findsOneWidget);
           expect(
             find.text(
-              'assets/cat.png: the image is too large, at most 2048 px on each side',
+              'assets/cat.png: the image is 3000×1200 px, at most 2048 px on each side',
             ),
             findsOneWidget,
           );
           expect(
             find.textContaining('PNG or WebP, not animated, at most 512 KB'),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets('a seek bar image with a 0 px side says so', (tester) async {
+        final ops = FakeInstallOps();
+        await _open(
+          tester,
+          ops,
+          () => const Err(
+            PackageUnreadable(
+              InvalidAsset(
+                'assets/cat.png',
+                ImageProblem.size,
+                width: 0,
+                height: 8,
+              ),
+            ),
+          ),
+          wide: wide,
+        );
+        expect(
+          find.text('assets/cat.png: the image has a side of 0 px'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets(
+        'a seek bar image size error without dimensions uses the fallback line',
+        (tester) async {
+          final ops = FakeInstallOps();
+          await _open(
+            tester,
+            ops,
+            () => const Err(
+              PackageUnreadable(
+                InvalidAsset('assets/cat.png', ImageProblem.size),
+              ),
+            ),
+            wide: wide,
+          );
+          expect(
+            find.text(
+              'assets/cat.png: the image is too large, at most 2048 px on each side',
+            ),
             findsOneWidget,
           );
         },
