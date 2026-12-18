@@ -253,6 +253,22 @@ void main() {
     },
   );
 
+  testWidgets('the Tree/Flat view switch keeps the filter text', (
+    tester,
+  ) async {
+    final (h, _) = await _single(tester);
+    await tester.tap(find.text('V-Pop'));
+    await h.settle(tester, rounds: 4);
+    await _filter(tester, h, 'deep');
+
+    await tester.tap(byIconButton('Flat list'));
+    await h.settle(tester, rounds: 4);
+    expect(h.location, FolderLocation.top.path);
+    expect(_fieldText(tester), 'deep');
+    expect(find.text('Deep'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
   testWidgets('flat list no match', (tester) async {
     final (h, _) = await _single(tester);
     await tester.tap(byIconButton('Flat list'));
