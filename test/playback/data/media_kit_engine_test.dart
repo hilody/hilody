@@ -18,6 +18,7 @@ class _ScriptedMpv implements MpvConsole {
   bool unreadableAppendId = false;
   bool goIdleOnAppend = false;
   bool advanceOnAppend = false;
+  bool eofOnAppend = false;
 
   int _nextId = 10;
 
@@ -41,6 +42,7 @@ class _ScriptedMpv implements MpvConsole {
         }
         if (dropAppends) return;
         ids.add(_nextId++);
+        if (eofOnAppend) eofReached = true;
         if (advanceOnAppend && playingPos >= 0) {
           playingPos++;
           eofReached = false;
@@ -307,4 +309,20 @@ void main() {
     await failing.play();
     expect(console.sets, contains(('pause', 'no')));
   });
+
+  test(
+    'eof observed during setNext marks after-end state alongside EngineEnded',
+    () async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      await pumpEventQueue();
+      expect(engine.afterEndForTest, isFalse);
+
+      mpv.eofOnAppend = true;
+      await engine.setNext(_media(2, 'b.flac', handoff: 2));
+      await pumpEventQueue();
+
+      expect(events.whereType<EngineEnded>().single.token.entryId, 1);
+      expect(engine.afterEndForTest, isTrue);
+    },
+  );
 }

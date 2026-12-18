@@ -146,6 +146,9 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   /// Play unpauses mpv directly (its own `play()` would seek to entry 0).
   bool _afterEnd = false;
 
+  @visibleForTesting
+  bool get afterEndForTest => _afterEnd;
+
   bool _polling = false;
   bool _pollAgain = false;
 
@@ -293,10 +296,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     for (var i = _tracker.entriesToTrim(s); i > 0; i--) {
       await command(['playlist-remove', '0']);
     }
-    for (final e in events) {
-      if (e is EngineEnded) _afterEnd = true;
-      if (!_events.isClosed) _events.add(_mapEvent(e));
-    }
+    _emit(events);
   }
 
   /// Bookkeeping that follows an event: a promoted entry drops the slots of
@@ -499,6 +499,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   void _emit(List<EngineEvent> events) {
     for (final e in events) {
+      if (e is EngineEnded) _afterEnd = true;
       if (!_events.isClosed) _events.add(_mapEvent(e));
     }
   }
