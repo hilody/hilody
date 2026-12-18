@@ -1843,6 +1843,199 @@
     }
   },
   "libraryHideFailed": "Could not remove from the library",
+  "libraryMenuAddToLibrary": "Add to library",
+  "libraryMenuRemoveFromLibrary": "Remove from library",
+  "libraryMenuOnlineSongsNote": "{count, plural, =1{1 online song} other{{count} online songs}}",
+  "@libraryMenuOnlineSongsNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMenuMixedHideNote": "{local, plural, =1{1 local song} other{{local} local songs}}: keep files · {remote, plural, =1{1 online song} other{{remote} online songs}}: remove",
+  "@libraryMenuMixedHideNote": {
+    "placeholders": {
+      "local": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "remote": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveTitleOne": "Remove from library?",
+  "libraryRemoveTitleMany": "{count, plural, =1{Remove 1 song from library?} other{Remove {count} songs from library?}}",
+  "@libraryRemoveTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveBodyOne": "“{title}” will no longer be in your library.",
+  "@libraryRemoveBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveBodyGroup": "{count, plural, =1{1 song from “{name}” will no longer be in your library.} other{{count} songs from “{name}” will no longer be in your library.}}",
+  "@libraryRemoveBodyGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveBodySelection": "{count, plural, =1{1 song will no longer be in your library.} other{{count} songs will no longer be in your library.}}",
+  "@libraryRemoveBodySelection": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossOneBoth": "It will also be removed from Favorites and playlists, but stays in History.",
+  "libraryRemoveLossOnePlaylist": "It will also be removed from playlists, but stays in History.",
+  "libraryRemoveLossOneFavorite": "It will also be removed from Favorites, but stays in History.",
+  "libraryRemoveLossManyBoth": "{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}; they stay in History.",
+  "@libraryRemoveLossManyBoth": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossManyFavorite": "{favorites, plural, =1{1 song will also be removed from Favorites; it stays in History.} other{{favorites} songs will also be removed from Favorites; they stay in History.}}",
+  "@libraryRemoveLossManyFavorite": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossManyPlaylist": "{playlists, plural, =1{1 song will also be removed from playlists; it stays in History.} other{{playlists} songs will also be removed from playlists; they stay in History.}}",
+  "@libraryRemoveLossManyPlaylist": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveConfirmMany": "{count, plural, =1{Remove 1 song} other{Remove {count} songs}}",
+  "@libraryRemoveConfirmMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedToLibrary": "Added to library",
+  "libraryAddToLibraryFailed": "Could not add to library",
+  "libraryRemovedOne": "Removed “{title}” from library",
+  "@libraryRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemovedMany": "{count, plural, =1{Removed 1 song from library} other{Removed {count} songs from library}}",
+  "@libraryRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveFailed": "Could not remove from library",
+  "libraryMixedHideTitle": "{count, plural, =1{Remove 1 song from library?} other{Remove {count} songs from library?}}",
+  "@libraryMixedHideTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideLocal": "{count, plural, =1{1 local song moves to Removed; the file stays on your device and can be restored in Settings › Library › Removed.} other{{count} local songs move to Removed; files stay on your device and can be restored in Settings › Library › Removed.}}",
+  "@libraryMixedHideLocal": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideRemote": "{count, plural, =1{1 online song will be removed from your library.} other{{count} online songs will be removed from your library.}}",
+  "@libraryMixedHideRemote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossBoth": "{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}.",
+  "@libraryMixedLossBoth": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossFavorite": "{favorites, plural, =1{1 song will also be removed from Favorites.} other{{favorites} songs will also be removed from Favorites.}}",
+  "@libraryMixedLossFavorite": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossPlaylist": "{playlists, plural, =1{1 song will also be removed from playlists.} other{{playlists} songs will also be removed from playlists.}}",
+  "@libraryMixedLossPlaylist": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideConfirm": "{count, plural, =1{Remove 1 song} other{Remove {count} songs}}",
+  "@libraryMixedHideConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",

@@ -2519,6 +2519,281 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryHideFailed => 'Không loại được bài';
 
   @override
+  String get libraryMenuAddToLibrary => 'Thêm vào thư viện';
+
+  @override
+  String get libraryMenuRemoveFromLibrary => 'Bỏ khỏi thư viện';
+
+  @override
+  String libraryMenuOnlineSongsNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString bài trực tuyến',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMenuMixedHideNote(int local, int remote) {
+    final intl.NumberFormat localNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String localString = localNumberFormat.format(local);
+    final intl.NumberFormat remoteNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String remoteString = remoteNumberFormat.format(remote);
+
+    return '$localString bài trong máy: giữ tệp · $remoteString bài trực tuyến: bỏ hẳn';
+  }
+
+  @override
+  String get libraryRemoveTitleOne => 'Bỏ khỏi thư viện?';
+
+  @override
+  String libraryRemoveTitleMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bỏ $countString bài khỏi thư viện?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveBodyOne(String title) {
+    return '“$title” sẽ không còn trong Thư viện.';
+  }
+
+  @override
+  String libraryRemoveBodyGroup(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString bài của “$name” sẽ không còn trong Thư viện.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveBodySelection(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString bài sẽ không còn trong Thư viện.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveLossOneBoth =>
+      'Bài cũng bị bỏ khỏi Yêu thích và playlist, nhưng vẫn còn trong Lịch sử.';
+
+  @override
+  String get libraryRemoveLossOnePlaylist =>
+      'Bài cũng bị bỏ khỏi playlist, nhưng vẫn còn trong Lịch sử.';
+
+  @override
+  String get libraryRemoveLossOneFavorite =>
+      'Bài cũng bị bỏ khỏi Yêu thích, nhưng vẫn còn trong Lịch sử.';
+
+  @override
+  String libraryRemoveLossManyBoth(int favorites, int playlists) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    return '$favoritesString bài cũng bị bỏ khỏi Yêu thích, $playlistsString bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử.';
+  }
+
+  @override
+  String libraryRemoveLossManyFavorite(int favorites) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other:
+          '$favoritesString bài cũng bị bỏ khỏi Yêu thích; các bài vẫn còn trong Lịch sử.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveLossManyPlaylist(int playlists) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other:
+          '$playlistsString bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveConfirmMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bỏ $countString bài',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryAddedToLibrary => 'Đã thêm vào thư viện';
+
+  @override
+  String get libraryAddToLibraryFailed => 'Không thêm được bài vào thư viện';
+
+  @override
+  String libraryRemovedOne(String title) {
+    return 'Đã bỏ “$title” khỏi thư viện';
+  }
+
+  @override
+  String libraryRemovedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã bỏ $countString bài khỏi thư viện',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveFailed => 'Không bỏ được bài khỏi thư viện';
+
+  @override
+  String libraryMixedHideTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Loại $countString bài khỏi thư viện?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideLocal(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString bài trong máy vào Đã loại; tệp giữ nguyên, đưa lại được ở Cài đặt › Thư viện › Đã loại.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideRemote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString bài trực tuyến bị bỏ khỏi Thư viện.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossBoth(int favorites, int playlists) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    return '$favoritesString bài cũng bị bỏ khỏi Yêu thích, $playlistsString bài bị bỏ khỏi playlist.';
+  }
+
+  @override
+  String libraryMixedLossFavorite(int favorites) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString bài cũng bị bỏ khỏi Yêu thích.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossPlaylist(int playlists) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString bài cũng bị bỏ khỏi playlist.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideConfirm(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Loại $countString bài',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
