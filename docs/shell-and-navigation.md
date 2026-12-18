@@ -1,0 +1,274 @@
+# Shell, navigation, and app screens
+
+Read this when working on routing, desktop/mobile shells, back/tab navigation,
+Now Playing and Queue UI, Home, First run, Search, cover theming, Android
+edge-to-edge, or the Settings framework and general settings pages. Scope:
+`lib/src/router/`, `lib/src/shell/`, and `lib/src/screens/` (Now Playing, Home,
+First run, Search, Settings framework/root/appearance/about, `screens/plugins/`
+routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
+[playback.md](playback.md), [seek-bar.md](seek-bar.md),
+[design-system.md](design-system.md), [platform.md](platform.md),
+`docs/plugins.md`, and `docs/ai-ui.md`.
+
+## Router and navigation model
+
+`buildRouter` (`lib/src/router/app_router.dart`) builds `GoRouter` from
+`ExtensionRegistry`:
+
+- **`NavItem` (`lib/src/extension/state/registry_entries.dart`):** fields `id`,
+  `path`, `icon`, `selectedIcon`, `label`, `order`, `mobileOrder`, `mobileTab`,
+  `footer`, `pushed`, `parentId`, `sidebar`, `comingSoon`, `onSelect`,
+  `isRootPath`, `childPrefix`. `isBranch` is true when
+  `!pushed && parentId == null && !comingSoon && onSelect == null`.
+- **Branches and validation:** each branch gets a `StatefulShellBranch` in
+  ascending `order` with `Clip.none` (shells clip around branches so detail
+  grounds bleed behind status bars/cutouts). Non-branch routes sit on the root
+  navigator. `buildRouter` throws `StateError` if no branch exists, a live item
+  lacks a route, a child names an unknown parent, or `firstRunRequired` is true
+  without `/welcome`.
+- **Nav order bands:** sidebar groups draw dividers when `order ~/ 100` changes
+  (`lib/src/shell/ui/nav_groups.dart`); canonical table in
+  [ARCHITECTURE.md#nav-order-bands](../ARCHITECTURE.md#nav-order-bands).
+- **First-run redirect:** while `firstRunRequiredProvider`
+  (`lib/src/screens/first_run/state/first_run_gate.dart`, true when
+  `setupDoneProvider` is false) holds, all locations redirect to `/welcome`;
+  when false, `/welcome` redirects to `/`.
+- **Flush and exit:** owned by `HilodyApp`'s `AppLifecycleListener` and
+  `lib/src/router/state/app_flush.dart`; see
+  [ARCHITECTURE.md#flush-and-exit](../ARCHITECTURE.md#flush-and-exit).
+
+## Shells and layout lifecycle
+
+`AppShell` (`lib/src/shell/ui/app_shell.dart`) is the sole place selecting
+`DesktopShell` vs `MobileShell` via `FormFactor.of(context)`
+(`KBreakpoints.desktop`). Pages remain shell-agnostic (`KPage`, `PageHeader`).
+
+- **Post-frame player bootstrap:** nothing in `shell/` reads
+  `playerControllerProvider` during `build`. `AppShell.initState` schedules one
+  post-frame callback to read `playerControllerProvider`, attach
+  `playerPhaseProvider`, listen to `playingCoverColorsProvider` via
+  `ref.listenManual` for `syncAppCoverSeed`, and start `PlaybackNoticeListener`
+  in the same callback so no startup notice is lost.
+- **Mobile shell (`mobile_shell.dart`, `mobile_dock.dart`, `mobile_push_layout.dart`):**
+  - `MobileDock` sits in `Scaffold.bottomNavigationBar` (`extendBody: true`),
+    stacking selection slot, `MiniPlayer`, and `KBottomBar` with keyed children
+    to preserve state across block changes and rotation. `KBottomBar` renders
+    only below `KBreakpoints.compactSheet` (after horizontal insets); wider
+    mobile layouts omit it and navigate via `MobilePushLayout` / `MobileSidebar`
+    (`mobileSidebarOpenProvider`).
+  - Bottom-bar tabs (`mobileOrder`): Home, Library, Playlists, Online, Settings.
+    Settings (`/settings`, `footer: true`) is the last shell branch and renders
+    full screen on mobile with `MobileDock == null` (preserving system bottom
+    inset) and a back arrow to Home. Search (`sidebar: false`, `mobileTab: false`)
+    opens from the mobile header. When the keyboard opens, `MobileDock` goes
+    `Offstage` (state kept, zero padding).
+- **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
+  - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
+    `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
+    and `PlayerBar` (`CoverTintBackground` at `playerBarTintStrength`).
+  - `RightPanelHost` (`lib/src/shell/ui/right_panel/right_panel_host.dart`)
+    renders `RightPanelKind.queue` (`QueuePanel`) or `RightPanelKind.chat`
+    (`ChatSurface`), persisted in `shell.right_panel` (`right_panel.dart`). Both
+    Queue (`Ctrl+Shift+Q`) and AI chat (`Ctrl+J`) top-bar buttons and panels are
+    unconditionally live in the public build; switching slides horizontally
+    (instant under reduced motion). As a sibling of the left `Stack`,
+    `RightPanelHost` stays interactive while desktop Now Playing covers the left
+    region (`PanelSurface` in `lib/src/extension/` is unused legacy code).
+  - Below threshold width in the left region, `DesktopSidebar` forces rail mode
+    and dims its toggle. Across mobile/desktop resizes, `AppShell` hands chat
+    between right panel and `/chat` (`chat_host_shell.dart`) and keeps
+    `chatPageLocationProvider` synced (`nowPlayingPath` when mobile Now Playing
+    is open).
+  - Global desktop keys (`desktop_history_input.dart`,
+    `desktop_playback_keys.dart`, `desktop_song_info_key.dart`): `Alt+Left/Right`
+    and mouse Back/Forward walk `NavHistory`; `Esc` closes Now Playing first
+    (`interceptBack`); `Ctrl+F`/`Ctrl+K` search (disabled while covered); `M`,
+    `[`/`]`, `Ctrl+R`, `Ctrl+S` control mute, speed, repeat, and shuffle when no
+    input/dialog/menu has focus.
+- **Notices (`playback_notice_listener.dart`, `playback_loading_announcer.dart`, `repeat_notice_toast.dart`):**
+  `PlaybackNoticeListener` wraps both shells and subscribes directly to
+  `PlayerController.notices` (all online notices — `TrackFailed`,
+  `PausedOffline`, `PausedRateLimited` countdown, `PausedNeedsConfig`,
+  `PausedSourceBusy`, `SourceSlow`, `TrackSkipped` — are emitted live;
+  `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
+  `openCloudAccountProvider(router)` (default `router.go('/online')`;
+  `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
+  `RepeatNoticeToast` replaces visible repeat toasts without calling
+  `clearSnackBars` (which would drop removal-undo toasts).
+  `PlaybackLoadingAnnouncer` speaks loading transitions once `shown` flips true.
+
+## Leaving tabs, back order, and edge swipe
+
+- **`leaveBranch` (`lib/src/shell/ui/leave_branch.dart`):** nav switches run
+  through `leaveBranch`. Footer (Settings) pages pushed into the current branch
+  (`foreignPushedCount`) and pages above them pop first, then the branch switch
+  runs on the next frame (so `go_router` saves the tab's own location); regular
+  cross-tab pushed pages stay. Pages with `onExit` (e.g. `AiPromptEditorPage`)
+  confirm first and cancel the switch if kept. Newer taps supersede in-flight
+  leaves. Desktop updates `NavHistory` and trims forward history.
+- **Mobile Back order (`MobileShell` + `StableBackListener`):**
+  1. Routes above the shell (lyrics screen, chat, dialogs/sheets/menus).
+  2. `MobilePlayerPanel.handleBack` (steps down one stage: queue -> Now Playing
+     -> mini player).
+  3. `returnToChatIfPending` (Settings opened from the phone chat returns to
+     the chat).
+  4. Open mobile sidebar (`mobileSidebarOpenProvider`).
+  5. Expanded selection panel / branch navigator `maybePop` (popovers, filters,
+     pushed pages, Folders levels).
+  6. Tab root (`NavItem.atRoot`) -> Home; non-root `go` page -> tab root; at
+     Home -> `SystemNavigator.pop()`.
+  `StableBackListener` registers once so rebuilds/rotations never reorder it
+  ahead of an expanded selection panel.
+- **Edge swipe back (`packages/hilody_ui/lib/src/widgets/back_swipe/`, `back_swipe_gate.dart`):**
+  Android/iOS only, on `KDetailPage` (never desktop, tab roots, library list
+  tabs, Now Playing, lyrics, chat, dialogs, or sheets). `KBackSwipeZone` +
+  `KBackSwipeRecognizer` accept single-pointer rightward touch/stylus drags
+  outside Android's `systemGestureInsets.left`. Route-owned `KBackSwipeDrag`
+  commits on velocity or half-width and handles `onExit` refusals post-frame.
+  `KBackSwipeHost` forwards landscape cutout touches and checks `canSwipe`
+  (false while selection panel is expanded and mounted, or while Back returns
+  to chat via `chatReturnAt`).
+
+## Cover theming, tint, and Android edge-to-edge
+
+- **Cover colors to app theme (`cover_providers.dart`, `playing_cover_colors.dart`, `app_cover_seed.dart`, `lib/src/router/ui/app_theme_provider.dart`):**
+  `playingCoverColorsProvider` watches playing track -> `trackInfoProvider` ->
+  `TrackArt.of(info)` (local `coverColorsProvider` first, else
+  `remoteCoverColorsProvider` urgent), emitting `Pending`, `Found(CoverColors)`,
+  or `None`. `AppShell` calls `syncAppCoverSeed` to write `Found.colors.seed`
+  to `appCoverSeedProvider` (`app.coverSeed`, clearing on `None`, ignoring
+  `Pending`). `HilodyApp` reads `appThemeProvider(brightness)` (family per
+  brightness so cover swaps build one `ColorScheme`, synchronous on launch from
+  `appCoverSeedProvider`, fallback `hilodySeed`, zero theme/button animation
+  durations). Dark `app.pure_black` sets only base `surface`/scaffold/canvas to
+  black while keeping tinted containers.
+- **Cover tint (`CoverTintBackground` in `packages/hilody_ui/lib/src/widgets/media/`):**
+  paints a contrast-checked diagonal gradient (<= 4 stops via
+  `readableGradientStops`, 4.5:1 against `onSurface`/`onSurfaceVariant`) and
+  exposes `KPageGround` so `KStickyBarSliver` continues the tint seamlessly.
+  Used by Now Playing, mobile queue strip, detail pages (`KPageBleed`), and
+  desktop `PlayerBar` (`playerBarTintStrength`). Mobile `MiniPlayer` is untinted.
+- **Track art and misses (`lib/src/media/domain/track_art.dart`, `cover_providers.dart`):**
+  song surfaces pass `TrackArt.of(info)` to `TrackCover` (local cover wins;
+  remote covers load via `remoteCoverProvider`). Missing local covers report to
+  `coverMissesProvider` (`CoverMissSink`, 60 s dedup, 256-entry buffer) for
+  scanner re-extraction.
+- **Android edge-to-edge:** `resolveEdgeToEdge` enables
+  `SystemUiMode.edgeToEdge` on Android API 29+ (`edgeToEdgeProvider`,
+  [platform.md](platform.md)); `hilodyOverlayStyle` makes system bars
+  transparent with contrasting icons. Every bottom-reaching surface clears
+  `MediaQuery.paddingOf(context).bottom` itself (list pages via `MobileDock` or
+  `KPage`; sheets and full pages via bottom padding); detail grounds extend
+  under status/cutout strips via `KPageBleed`.
+
+## Now Playing, MiniPlayer, and Queue UI
+
+- **Panel state (`lib/src/playback/state/now_playing_panel.dart`):**
+  `NowPlayingPanelState` holds `{open, covered, queue, instant}` (`!queue || open`).
+  `/now-playing` route does not exist; `nowPlayingPath`
+  (`lib/src/screens/now_playing/now_playing_path.dart`) is only the synthetic
+  chat location while mobile Now Playing is open.
+- **MiniPlayer (`lib/src/playback/ui/mini_player.dart`):** shown on mobile when
+  `hasCurrentTrackProvider` is true. `MiniCardDragRecognizer` arbitrates tap
+  (open panel), hold (open queue), horizontal swipe (`MiniPlayerCarousel` via
+  `neighboursOf`), pull up (panel drag), and pull down (`MiniPlayerVertical` ->
+  `clearQueue`), yielding to `MiniSeekBand` and system gesture insets.
+- **Mobile Now Playing (`mobile_player_panel.dart`, `lib/src/screens/now_playing/ui/mobile/`):**
+  one continuous pull value (`KPullController` / `KPullScrollController`,
+  tokens in `packages/hilody_ui/lib/src/tokens/k_panel_feel.dart`) transitions
+  mini player (0) <-> Now Playing (1) <-> `QueueStage` (2), flying
+  cover/title/Play/Next via `FlightSource`. `PanelCoveredLayer` keeps pages
+  mounted and moves them `Offstage` (with `HeroMode` off) once settled at >= 1.
+  `MobileNowPlaying` chooses inline lyric line or scrolled `LyricsCard`
+  (building only one so hidden lyrics never trigger translation), `CoverSwiper`,
+  `NowPlayingSeekControls`, `NowPlayingSoundBar`, and `NowPlayingButtonRow`
+  with tiles in order **`[SleepTimerTile, AskAi, Playlist, Queue]`** (Ask AI is
+  live via `askAiEntryProvider`). `LyricsScreen` (`lyrics_screen_route.dart`)
+  pushes as `KPullPageRoute` on the root navigator and closes before collapse.
+- **Desktop Now Playing (`desktop_now_playing_overlay.dart`, `lib/src/screens/now_playing/ui/desktop/`):**
+  covers only the left region (sets `covered` after slide-in so left region
+  goes `Offstage` + `ExcludeFocus`). `DesktopNowPlaying` cycles three
+  `NowPlayingViewMode` views (`split`, `lyricsOnly`, `coverOnly`, session state
+  in `nowPlayingViewModeProvider`) with `V`; `L` opens lyrics, `T` toggles
+  translation (when `translateMenuAvailableProvider`), Up/Down step volume. `AutoHideController`
+  and `NowPlayingChrome` (`whilePinned`/`pinFloating`/`holdPointer`) keep chrome
+  visible during drags, menus, and modals.
+- **Shared song menu (`now_playing_song_menu.dart`):** `openNowPlayingSongMenu`
+  wraps `openSongMenu` with live `MenuItemId.sleepTimer` before lyrics and live
+  `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
+  desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; go-to rows
+  close Now Playing via `beforeNavigate`.
+- **Shared Queue UI (`lib/src/playback/ui/queue/`, `lib/src/screens/now_playing/ui/queue_*.dart`):**
+  `QueuePanel(host: QueueHost.sheet | QueueHost.panel)` receives
+  `QueueRowMenu`, `QueueRowFavorite`, and `QueueRowSelection` hooks so
+  `playback/` never imports `library/`. Uses `ReorderableListView.builder`
+  keyed by entry id with optimistic `moveInView`, 1000-entry LRU
+  `queueRowInfosProvider` (viewport ± 50), 70% swipe-to-remove
+  (`KSwipeActions.remove`) with root undo toast, and entry-anchored
+  `QueueSelection` (`queue_selection.dart`). `queue_row_menu.dart` verifies the
+  entry is still queued before running actions. `TrackRowCover`
+  (`track_row_cover.dart`) renders the shared playing overlay across songs,
+  grids, online cards, and queue rows (hidden while selecting/selected). Saved
+  queues are a live library nav item (`savedQueuesNavItem`, `docs/playlists.md`).
+
+## Home, First run, and Search UI
+
+- **Home (`lib/src/screens/ui/home_page.dart`, `lib/src/screens/home`):**
+  hosts `HomeStatusSlot` and `HomeBody` (five shelves; reads in
+  `docs/library.md`). Post-frame triggers `scanStartupWorkProvider` and checks
+  day rollover (`homeRefreshProvider.checkDay()`) on mount and
+  `AppLifecycleListener.onResume`. `homeSeeAllRoutes` nests child routes
+  `home/added` (`?window=`), `home/memories`, `home/albums`, and `home/artists`
+  as `KDetailPage` under `/` (Home `childPrefix` keeps Home selected).
+- **First run (`lib/src/screens/first_run/ui/first_run_page.dart`):** single-page
+  setup at `/welcome` (Android permissions refreshed on `onResume`, appearance,
+  library tabs, music folders via `applyFirstRunDefaults`, cloud, exclusions).
+  Finishing reads providers before the first await because `setupDoneProvider`
+  triggers router redirect and disposes the page.
+- **Search (`lib/src/screens/ui/search_page.dart`):** `KEmptyPage` placeholder
+  at `/search`.
+
+## Settings framework, general pages, and plugin screens
+
+- **Framework (`lib/src/screens/settings/settings_routes.dart`, `settings_scaffold.dart`):**
+  `SettingsPaths` defines `/settings/*` routes (all sub-pages use `KDetailPage`
+  with `parentPath` fallback and return to chat first via `returnToChatIfPending`).
+  `SettingsScaffold` shows `settingsSaveFailingProvider` banner on every page
+  and supports `?section=<id>` reveal (`revealable: true`, requires
+  `buildAll: true`, scrolls/pulses `KRevealTarget` once `revealReady` and settle
+  complete). `AiPromptEditorPage` installs `onExit` via `promptEditorGuardProvider`.
+- **Root (`settings_root_page.dart`):** four `SetupCard` blocks plus
+  `extensionRegistryProvider.settingsSections`, `appEditionProvider`
+  (`AppEdition.free` default, overridden by Pro), audio permission alert,
+  plugin attention dot (`pluginAlertsProvider`/`updatesProvider`), and
+  `watchPluginRestore(ref)` (`lib/src/screens/plugins/common/restore_trigger.dart`).
+- **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`, pure
+  black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
+  `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
+  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), desktop
+  window-frame placeholder, and `LibraryTabsSection`.
+- **About (`about_settings_page.dart`):** edition header, `hilodyLicenseId`,
+  open-source licenses, and `nativeVersionsProvider`.
+- **Plugin screens (`lib/src/screens/plugins/`):** mounted under `/settings/plugins`
+  via `buildPluginsRoute()` (`PluginPaths`: `store` with `?kind=`,
+  `repositories`, `p/:installId`, `p/:installId/logs`), covering store browse,
+  package install/inspect (`plugin_package_screen.dart`), config forms
+  (`config/`), plugin detail/repair/update/remove, repos, and logs. Both
+  `SettingsRootPage` and `StorePage` invoke `watchPluginRestore`. Security,
+  runner, and store state invariants live in `docs/plugins.md`.
+
+## Settings keys
+
+Declared in `appearance_settings.dart`, `display_settings.dart`,
+`app_cover_seed.dart`, and `right_panel.dart` (`library.number_style` in
+`display_settings.dart`: `docs/library.md`):
+
+| Key | Setting / Provider | Default / rules |
+|---|---|---|
+| `app.coverSeed` | `appCoverSeedSetting` / `appCoverSeedProvider` | `null` (internal ARGB `0..0xFFFFFFFF`, synced by `AppShell`) |
+| `app.theme` | `themeChoiceSetting` / `themeChoiceProvider` | `ThemeChoice.system` (`system`, `dark`, `light`) |
+| `app.language` | `appLanguageProvider` | Device locale (`vi`, `en`), fallback `en` |
+| `app.pure_black` | `pureBlackSetting` / `pureBlackProvider` | `false` (AMOLED black base surface in dark mode) |
+| `app.motion` | `motionSetting` / `appMotionProvider` | `true` (`false` disables animations and transitions) |
+| `app.text_scale` | `textScaleSetting` / `appTextScaleProvider` | `100` (snapped to `textScaleSteps`: `80..150`) |
+| `shell.right_panel` | `rightPanelSetting` / `rightPanelProvider` | `RightPanelKind.closed` (`closed`, `queue`, `chat`) |

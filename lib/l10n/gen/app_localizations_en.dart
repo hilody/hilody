@@ -12773,6 +12773,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudKeep => 'Leave blank to keep your saved password.';
 
   @override
+  String get cloudOriginPassword =>
+      'Re-enter your password when changing the server address';
+
+  @override
   String get cloudAppPassword =>
       'Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.';
 
@@ -13244,4 +13248,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudFolderUndoStale =>
       'Couldn’t undo because library folders changed';
+
+  @override
+  String get cloudWholeAccount => 'Whole account';
+
+  @override
+  String cloudLibraryEmpty(String kind) {
+    return 'No folders in the library yet. Add one here, or use ⋮ › Add to library on a folder on the $kind page.';
+  }
+
+  @override
+  String cloudFolderRemoveTooltip(String name) {
+    return 'Remove from library: $name';
+  }
+
+  @override
+  String get cloudRootFolder => 'Root folder';
 }

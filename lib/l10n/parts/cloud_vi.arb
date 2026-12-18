@@ -37,6 +37,7 @@
   "cloudShow": "Hiện mật khẩu",
   "cloudHide": "Ẩn mật khẩu",
   "cloudKeep": "Để trống để giữ mật khẩu đã lưu.",
+  "cloudOriginPassword": "Nhập lại mật khẩu khi đổi địa chỉ server",
   "cloudAppPassword": "Nên dùng mật khẩu ứng dụng (thu hồi được). Nextcloud: Cài đặt › Bảo mật › Tạo mật khẩu ứng dụng.",
   "cloudName": "Tên hiển thị",
   "cloudAuto": "Tự điền theo địa chỉ. Đổi được sau.",
@@ -296,5 +297,23 @@
       }
     }
   },
-  "cloudFolderUndoStale": "Không thể hoàn tác vì danh sách thư mục đã thay đổi"
+  "cloudFolderUndoStale": "Không thể hoàn tác vì danh sách thư mục đã thay đổi",
+  "cloudWholeAccount": "Cả tài khoản",
+  "cloudLibraryEmpty": "Chưa có thư mục nào trong Thư viện. Thêm ở đây, hoặc ⋮ › Thêm vào thư viện trên một thư mục ở trang {kind}.",
+  "@cloudLibraryEmpty": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveTooltip": "Bỏ khỏi Thư viện: {name}",
+  "@cloudFolderRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudRootFolder": "Thư mục gốc"
 }

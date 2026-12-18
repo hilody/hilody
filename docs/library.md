@@ -1,0 +1,292 @@
+# Library
+
+Read this for library keys, browse lists, detail pages, menus, play-request
+ordering, membership/exclusions, history, or Home reads. Scope:
+`lib/src/media/domain/` keys/playability and `lib/src/library/` (browse,
+membership, menus, info, selection, history, Home reads, search). Related:
+[playlists.md](playlists.md), [library-scan.md](library-scan.md),
+[shell-and-navigation.md](shell-and-navigation.md), [playback.md](playback.md),
+[design-system.md](design-system.md), [platform.md](platform.md),
+`docs/database.md`, `docs/cloud.md`.
+
+## Module map and boundaries
+
+`lib/src/library/` depends on `playback`, `storage`, `media`, `database`,
+`extension`, `platform`. Higher modules (`lyrics`, `online`, `ai`) plug into
+menus/song info via seams in `lib/hilody.dart`. Home/First-run UI and `/search`
+(`lib/src/screens/ui/search_page.dart`) live in
+[shell-and-navigation.md](shell-and-navigation.md); playlists/M3U/saved queues
+in [playlists.md](playlists.md); scanning in [library-scan.md](library-scan.md);
+cloud sync, browse and the Online cloud page in `docs/cloud.md`.
+
+## Keys and stored-column rule
+
+Canonical keys live in `lib/src/media/domain/library_keys.dart`
+(`libraryKeysVersion` = `3`; bumping re-keys on next scan):
+
+| Function | Rule |
+|---|---|
+| `groupKey` | Strips invisible chars, controls -> space, NFC, lowercase, trim, collapse spaces; **keeps accents**. |
+| `searchForm` / `sortForm` | `foldDiacritics(groupKey(text))`; keeps leading `the`/`a` and digits. |
+| `songKey` | 16-hex `stableHashHex` of `[groupKey(title), groupKey(firstArtist)]`. |
+| `languageKey` | ISO 639-1 and 639-2/B (`languageCodeTable`) -> lowercase ISO 639-3; `und`/`zxx`/`mul`/empty/invalid -> `null`. |
+| `albumKeyFor` | `AlbumKey(artistKey, titleKey)` or `null` when album empty; segments joined by `albumKeySeparator` (`\u001F`) after `groupKey`. |
+| `encodeKey` / `decodeKey` | Unpadded base64url UTF-8 for routes; `AlbumKey.decode`/`ArtistKey.decode` reject non-canonical forms. |
+
+### Album grouping and Various Artists keys
+
+With `byAlbumArtist` true, `albumKeyFor` picks the artist part in order:
+
+1. Explicit `albumArtists`/`albumArtist` (joined by `albumKeySeparator` in tag
+   order), unless a single VA placeholder. `compilation` never overrides an
+   explicit album-artist tag.
+2. Single VA placeholder (`isVariousArtistsName`) or no album-artist tag with
+   `compilation == true` -> `vaArtistKey(scope)` (`vaAlbumArtistPrefix` =
+   `\u001Fva\u001F` + optional `vaAlbumScope(sourceId, dir)` so a literal "VA"
+   never collides).
+3. First non-empty track artist via `groupKey`, else `''`.
+
+`albumTitleKeyWith` appends `\u001Fy<year>` (`byYear`) and `\u001Fm<mbid>` (MB
+split). Post-scan `albumResolvePass` recomputes `album_artist_key`/
+`album_title_key` from `album_base_artist_key`/`album_base_title_key` without
+disk reads ([library-scan.md](library-scan.md)).
+
+### Stored-column rule
+
+Derived columns (`song_key`, `name_key`, `title_sort`, `*_search`,
+`album_artist_key`, `album_title_key`, `album_base_*_key`, `language`) come
+**only** from `library_keys.dart` in `lib/src/library/data/scan/track_row_builder.dart`.
+`upsertTrackSnapshot` (`lib/src/database/track_snapshot.dart`) rejects unpaired
+derived columns (`title`+`title_search`, `composer`+`composer_search`, album
+trio). Readers always use stored columns and never recompute keys. Changing
+`groupKey` post-release requires migrating `custom_covers` (`item_key`) and
+`saved_items`.
+
+## Track identity, playability, and membership
+
+- **`TrackInfo` (`lib/src/media/domain/track_info.dart`):** shared row model:
+  `TrackId`, metadata, `TrackAvailability` (`present`, `missing`, `hidden`,
+  `remote`), `albumKey`, `remote` (`RemoteTrackInfo`), cloud fields
+  (`cloudSourceUid`, `cloudSourceKind`, `cloudGone`). `coverSeed`
+  (`albumKey?.encode() ?? title`) unifies placeholders. `loadTrackInfos`
+  (`lib/src/playback/data/track_info_rows.dart`) is the sole row mapper; lists
+  use batch queries (never per-row streams); `trackInfoProvider` (`autoDispose`)
+  is for single-item screens only.
+- **`PlayContext` (`lib/src/media/domain/play_context.dart`):** 13
+  `PlayContextKind` values (see `play_context.dart`). `ref` holds encoded keys
+  or `'<sourceUid>:<folderKey>'`; `label` is captured at play time.
+- **One playable rule (`lib/src/media/domain/track_playable.dart`):**
+  `isPlayableTrack` rejects only `missing` and `hidden` (`remote` rows stay
+  queueable; player skips unavailable ones with a notice). `trackBlockOf`
+  (`lib/src/playback/ui/track_block.dart`) is the **sole** mapping from
+  track/source state to UI block state. `PlayableQueue` deduplicates at first
+  appearance, dropping unplayable rows.
+- **Library membership (`lib/src/library/data/membership/`):**
+  - Online: `addRemoteWrite` sets `in_library = 1` and `added_at` for new
+    members only; `removeRemoteWrite` tombstones entries in writable
+    playlists/Favorites, sets `in_library = 0`, bumps `updated_at` (GC grace),
+    returning `RemoteRemoval` (`undoRemoteWrite` restores `added_at` before
+    reviving entries; `commitRemoteWrite` finalises tombstones).
+  - Local exclusions: `excludeWrite` sets `excluded_at` on non-remote rows,
+    returning `Exclusion` (changed ids + timestamp checked by `restoreWrite`).
+    `excludeAndSay` (`exclude_flow.dart`) hides immediately (no confirm), clears
+    ids from `librarySelectionProvider`, shows SnackBar Undo.
+  - **Removed songs:** `excludedSongsProvider`/`excludedCountProvider`
+    (`membership_providers.dart`) list `present` excluded rows via
+    `tracks_excluded`. Settings -> Library mounts `RemovedBlock` ->
+    `RemovedSongsPage` (`lib/src/screens/settings/ui/library/removed_songs_page.dart`)
+    for single or restore-all recovery.
+- **Folder exclusions (`folder_exclusion_repository.dart`):** `exclude` calls
+  `applyFolderExclusion` (hides now); `include` calls `removeFolderExclusion`
+  and triggers a quiet `rescan` without blocking undo. Subtree bounds use
+  `folderLocatorRange` (`[key/, key0)`) so `Live` never matches `Live Albums`.
+
+## Browse queries, caching, sections, and search
+
+- **Tabs, sorts, artist roles:** `LibraryTab` (`songs`, `albums`, `artists`,
+  `genres`, `languages`, `folders`) drives mobile sub-tabs (`library.tabs`,
+  `libraryTabsProvider`); desktop sidebar always lists all six in default order.
+  Per-list sort/view lives in `library.list_views` (`libraryListViewsProvider`);
+  detail pages keep session overrides in `detailSortOverridesProvider` /
+  `detailSortProvider`. **Artists tab role switcher:** `artistTabRoleProvider`
+  (`library.artist_tab_role`, `ArtistRole`: `artist`, `albumArtist`, `composer`)
+  switches `track_artists`, `track_album_artists`, `track_composers`; composers
+  open `LibraryLocations.composer(key)` (`/library/composers/:composer`).
+- **Backpressure (`lib/src/library/data/browse/throttled_query.dart`):**
+  browse watchers use `throttledQuery`, never raw Drift `.watch()` (restarts per
+  scan write). Writes only mark dirty; loads never cancel or overlap. Cooldown
+  is `clamp(loadDuration, interval, maxRefreshWait)` (`browseRefreshInterval` =
+  1 s, `folderRefreshInterval` = 3 s, `maxRefreshWait` = 5 s). Equal results do
+  not re-emit; errors reset equality memory.
+- **Windowed song rows (`lib/src/library/state/browse/track_window.dart`):**
+  `TrackWindow` caches by **`TrackId`** (`pageSize` 100, `maxRows` 1200 LRU,
+  `maxReads` 2 concurrent), so `rowAt(i)` is always `ids[i]`'s row or `null`.
+  Lists pass the full built range (with cache extent) to `viewport`. Metadata
+  updates call `invalidate()` on `songRowsRevisionProvider`. Unplayable rows
+  evict as absent.
+- **Atomic ids + sections (`song_sections_query.dart`):** `songListData`
+  (`songListDataProvider`) reads ordered ids and fast-scroller sections in
+  **one transaction** so scan writes cannot split counts from ids. Headers use
+  the exact sort column; disc headers appear only when sorting by track number
+  across multiple discs. Fast-scroller scope: [design-system.md](design-system.md).
+- **Albums & folders:** `albumSummaries` (`album_artist_queries.dart`) supports
+  `ownedBy` (`track_album_artists`), `notOwnedBy`, `featuring`; VA albums have
+  no owner rows. Folder trees (`folder_tree.dart`, `folder_rows_query.dart`)
+  combine `LocalFolderRoot` and live WebDAV `cloudFolderRoots`
+  (`remote_library_folders`; `docs/cloud.md`). Each WebDAV root shows only its
+  display-path subtree; folder identity is `(sourceId, folderKey)`.
+  `compactFoldersProvider` (`library.compact_folders`, default `true`) merges
+  single-subfolder chains in rows only (Back/header climb real folders).
+- **Track search and lookup (`lib/src/library/data/search/`):**
+  - `TrackSearchQuery` (`trackSearchProvider`): FTS5 `track_search` with
+    `ftsPrefixQuery(searchForm(query))` + `visibleTrackWhere`, ranked by
+    `bm25(track_search, 10.0, 6.0, 4.0, 3.0, 1.0, 0.5)` (title, artist, album,
+    album artist, genre, composer), ties by `title_sort, id`. Caps 16 words /
+    200 chars; count+page in one transaction; `limit` clamps `1..50`.
+  - `TrackLookupQuery` (`trackLookupProvider`): `visibleOf`/`playableOf` in
+    900-id chunks (under SQLite's 999 limit).
+- **Search history (`search_history.dart`):** `searchHistoryProvider`
+  (`library.searchHistory`) keeps `maxSearchHistory` (20) trimmed entries
+  (`<= maxRecordedQueryRunes`, 500 runes), deduped by folded diacritics +
+  collapsed spaces. `SearchHistory.decode` never throws. **Privacy:** queries
+  are never logged (error types/counts only). Shared with online search (pasted
+  links never recorded).
+
+## Navigation, play-request contract, layers, menus, and cover tint
+
+- **Routes (`library_locations.dart`, `library_routes.dart`):** callers
+  navigate via `LibraryLocations` **only** and never build library paths by hand
+  (includes `composer` `/library/composers/:composer`, `_unknown` language,
+  `savedQueues`, `savedQueue`). `/library` redirects to the last visible tab
+  **only when `state.uri.path == '/library'`** so `go_router` parent redirects
+  never rewrite child routes.
+- **Play-request contract (`lib/src/library/state/play/play_requests.dart`,
+  enforced by `tool/check_reuse` rules `play-request` and `play-start`):**
+  Every path replacing the queue from library, online search, or AI chat must:
+  1. Call `PlayRequests.begin()` (`playRequestsProvider.notifier`) in the
+     **synchronous** part of the initiating handler, before its first `await`.
+  2. After any `await`, check `isNewest(request)` immediately before `playIds`
+     / `playTracks` in the **same synchronous step**; drop silently if stale.
+  3. Take **no** number when "nothing to play" is known before any `await`.
+  4. A path whose ids are known before any `await` (menu Play, AI tap, `_run`,
+     `HistoryActions._play`) calls `begin()` only, to supersede older pending
+     reads, then plays in the same step; no `isNewest`.
+  5. Exception: the selection panel takes its number after its local duration
+     read (`selection_panel.dart`). Every `begin()` site carries
+     `// reuse-ok: play-request: <reason>`. A superseded `playAllHistory`
+     returns `true` (nothing to report).
+  `playIds` is the library's one helper calling `PlaybackCommands.playTracks`;
+  online search (`OnlinePlayAction.playFrom`,
+  `lib/src/online/state/search/online_play.dart`) calls `playTracks` itself
+  right after its `isNewest` check (`reuse-ok: play-start`).
+- **Page layers & filter (`page_layer_scope.dart`, `list_filter.dart`):**
+  `PageLayerScope` owns Back (`PopScope`, plus optional `BackButtonListener` for
+  Playlists tab root) and Esc (`Focus` + `KEscClaim`), closing the outermost
+  layer (filter/edit) before leaving. Root modals, `SelectionBackScope`
+  (collapses expanded selection panel without clearing selection), and focused
+  text fields win first; covered/hidden tabs never answer. List filter text
+  (`ListFilter`) is never stored and debounces 250 ms via `FilterDebouncer`.
+- **Multi-select (`selection_providers.dart`):** immutable `SelectionState` in
+  `librarySelectionProvider`; tiles watch only `isSelectedProvider(id)`.
+  `selectionSummaryProvider` runs through `throttledQuery`. The expanded panel
+  uses a `TrackWindow` alive only while expanded.
+- **Menus and cross-module seams (`lib/src/library/ui/menus/`):** menus load a
+  snapshot once on open (`menu_queries.dart`). `openSongMenu` (`song_menu.dart`)
+  is shared by library lists, Now Playing (`openNowPlayingSongMenu`), and queue
+  rows (`queue_row_menu.dart`).
+  - `AskAiEntry` (`askAiEntryProvider`): wired in `lib/hilody.dart`; `askAiRow`
+    is live without a Pro badge.
+  - `SongLyricsEntry` (`songLyricsEntryProvider`): "Lyrics source" subtitle (no
+    file I/O) and opens per-song lyrics.
+  - `OnlineSongEntry` (`onlineSongEntryProvider` / `onlineSongLinksProvider`):
+    watched online links without running plugins or network calls.
+  - `ExtensionRegistry.songDetailSections`: `LyricsExtension` registers
+    `SongDetailSection(id: 'lyrics')` on song info (`songDetailsProvider`).
+  - `removeRows`: live `excludeAndSay` (file delete stays `soonRow`).
+    `library/ui` never touches the platform file manager directly; "Open in file
+    manager" uses `FileManager` ([platform.md](platform.md)).
+- **Cover tint (`shown_cover_provider.dart`, `detail_tint.dart`):**
+  `shownCoverProvider` emits `ShownCoverLoading`, `ShownCustomCover`, or
+  `ShownAutomaticCover` via `customCoverIndexProvider(kind)` (one set stream per
+  kind so lists only watch `customCoverFileProvider` for custom-covered items),
+  deriving the key from the file path (`customCoverKeyOfFile`) so image and tint
+  cannot disagree. Missing/empty custom files fall back to automatic; settled
+  covers hold across re-reads. `watchDetailTint`, `watchCoverTint`, and
+  `watchRemoteCoverTint` drive `CoverTintBackground`
+  ([shell-and-navigation.md](shell-and-navigation.md)).
+
+## History and Most played
+
+Data/domain/state live under `lib/src/library/` (`domain/history/`,
+`data/history/`, `state/history/`; routes `/playlists/history`,
+`/playlists/most-played`).
+
+- **Store (`HistoryRepository`, `history_sql.dart`):** queries `play_log` and
+  `play_stats`, always excluding `deleted_at IS NOT NULL` and `skipped = 1`
+  via indexed plans (`play_log_played_at`, `play_log_track_played`).
+  `watchPlayLog` (`history_watch.dart`) listens only to `play_log` `insert` and
+  `delete` (ignoring 10 s `UPDATE` checkpoints) with 250 ms `debouncedFold`;
+  `watchTracksChanged` debounces `tracks` by 1 s.
+- **Removal & undo (`history_writes.dart`, `history_actions.dart`,
+  `history_removal_holder.dart`):** `removePlays` tombstones rows (`deleted_at
+  = now`) in 500-uid chunks so stats triggers update immediately.
+  `HistoryRemovalHolder` merges `HistoryBatch` removals into one Undo toast and
+  commits on close, before `clear`/`deleteDay`, on
+  `listenRecorderProvider.cleared`, or on dispose. Undo/commit check
+  `deleted_at = batch.stamp`. Uncommitted tombstones purge during track GC
+  after `removedPlayGraceMs` (1 h).
+- **Most played & range picker:** `HistoryStore.top` reads `play_stats` (all
+  time) or `play_log` (window; ties: earlier `last_played_at`, then `track_id`).
+  `table_calendar` is imported only under
+  `lib/src/library/ui/most_played/range_dialog/` (the range picker behind
+  `showHistoryRangeDialog`).
+
+## Home reads
+
+Home UI (`HomePage`, `HomeStatusSlot`, shelves, `homeSeeAllRoutes`):
+[shell-and-navigation.md](shell-and-navigation.md). Reads live in `HomeStore`
+(`home_store.dart`, `home_repository.dart`, `home_sql.dart`, `home_refresh.dart`):
+
+- **Two SQL predicates:**
+  - **Library (`visibleTrackWhere`):** visible local + Library online tracks
+    (`lib = 1`) for Newly Added, bounds, added-day probes, `hasTracks`. Recent
+    Albums (`status = 'present'`) and Recent Artists (`notOnlineLibraryWhere`)
+    count **local library tracks only** within the newest `homeRecencyCap`
+    (5000) played tracks.
+  - **Played (`playedWhere`):** library tracks plus all `remote` rows for
+    Recently Played and Memories (`homeMemoriesSql` keeps excluded local
+    tracks, still skipping `dup_hidden = 1`).
+  - Plugin state is never filtered in SQL; locked/removed tracks stay and show
+    source state.
+- **Limits (`home_limits.dart`):** `homeShelfLimit` = 20, `homeSeeAllCap` = 100,
+  `homeSeeAllPage` = 50, `homeRecencyCap` = 5000. `homeAddedDaysSql` probes
+  `tracks_added_at` (`INDEXED BY`), never scanning all tracks.
+- **Batch-tracked refresh (`home_refresh.dart`):** `homeRefreshProvider` holds
+  one revision int. `HomeRefresh.track` wraps each whole read (keys + rows);
+  batch end settles on a zero timer before bumping so answers are never
+  discarded. Plays/day rollovers (`checkDay()`) bump when idle or once after
+  the batch; `tracks` updates wait `clamp(batchDuration, 1 s, 5 s)`. Reads past
+  `readLimit` (30 s) fail with `TimeoutException` and release the batch.
+
+## Settings keys and Library settings
+
+Settings -> Library (`lib/src/screens/settings/ui/library/library_settings_page.dart`)
+mounts overview, Android permissions, music folders (`KRevealTarget` id
+`folders`, `?section=folders`), exclusions, `CloudSettingsSection` (when a
+WebDAV account exists; `docs/cloud.md`), `ScanRulesBlock`, `OrganiseBlock`
+(artist split, genre split, language source, number style, album grouping,
+compact folders), and `RemovedBlock`.
+
+Browse/UI/search keys (playlist sort key: [playlists.md](playlists.md);
+artist/genre split rules, split-rules import/export, scan and album-grouping
+keys: [library-scan.md](library-scan.md)):
+
+| Key | Provider | Default / rules |
+|---|---|---|
+| `library.tabs` | `libraryTabsProvider` | All 6 `LibraryTab` values enabled; cannot disable last tab |
+| `library.list_views` | `libraryListViewsProvider` | Per-`BrowseList` sort/view and `FolderView` |
+| `library.compact_folders` | `compactFoldersProvider` | `true` (merge single-subfolder chains in Folders rows) |
+| `library.artist_tab_role` | `artistTabRoleProvider` | `ArtistRole.artist` (`artist`, `albumArtist`, `composer`) |
+| `library.number_style` | `numberStyleProvider` | `KRowNumberStyle.onCover` (`onCover`, `column`) |
+| `library.song_info_show_empty` | `songInfoShowEmptyProvider` | `false` (show empty rows in Song info) |
+| `library.searchHistory` | `searchHistoryProvider` | `[]` (max 20 entries, 500 runes; never logged) |

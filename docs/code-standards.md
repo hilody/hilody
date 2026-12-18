@@ -144,7 +144,7 @@ active rule ids.
 | Read or write a setting with fallback | `readSetting` / `writeSetting` | `lib/src/platform/domain/setting.dart` | `settings-decode` |
 | Playable track check | `isPlayableTrack`, `PlayableQueue`; SQL `playableTrackWhere` | `lib/src/media/domain/track_playable.dart`, `lib/src/database/track_visibility.dart` | `playable-rule` |
 | Add all to Favorites | `favoriteAllRow` + `addAllToFavoritesAndSay` | `lib/src/library/ui/menus/` | `favorites-all` |
-| Start playback | `PlayRequests.begin()` then `playIds` (contract in `docs/system-architecture-library.md`, `docs/library.md` after the library docs rewrite) | `lib/src/library/state/play/play_requests.dart` | `play-start`, `play-request` |
+| Start playback | `PlayRequests.begin()` then `playIds` (contract in `docs/library.md`) | `lib/src/library/state/play/play_requests.dart` | `play-start`, `play-request` |
 | List filter and Back/Esc layer | `ListFilter`, `PageLayerScope` | `lib/src/library/ui/browse/` | `page-layer` |
 | Plugin run failure mapping | `classifyFault` -> `RunFault` | `lib/src/plugins/domain/run/run_fault.dart` | `run-fault` |
 | Confirm / destructive confirm | `confirmAction`, `KDestructiveButton` | `packages/hilody_ui/lib/src/widgets/k_dialog.dart`, `packages/hilody_ui/lib/src/widgets/k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
@@ -206,9 +206,8 @@ unused ARB keys.
   `lib/src/database/tables/<module>_<group>_tables.dart` and SQL-only objects
   (FTS5, triggers, seeds) in sibling `.drift` files. `schemaVersion` stays `1`
   until the first release (edit in place; debug builds guard schema drift).
-  Every schema change must update the database doc
-  (`docs/system-architecture-database.md`, `docs/database.md` after the
-  database docs rewrite; `test/database/schema_doc_test.dart` verifies every
+  Every schema change must update [docs/database.md](database.md)
+  (`test/database/schema_doc_test.dart` verifies every
   table, index, and trigger is named there). From the first release on, bump
   `schemaVersion` and add a migration step instead of editing in place.
 - **Track integrity:** every foreign key into `tracks` must explicitly specify

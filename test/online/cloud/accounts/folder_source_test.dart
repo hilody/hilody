@@ -39,16 +39,25 @@ void main() {
       () async {
         final f = _Folders(music);
         addTearDown(f.db.close);
-        final source = FolderCloudPickerSource('Home', () async => f);
+        final source = FolderCloudPickerSource(
+          'Home',
+          () async => f,
+          rootLabel: 'Thư mục gốc',
+        );
         final start = await source.level(null, cancelled: () => false);
         expect(f.calls, ['null:null', 'null:more', 'opaque/17:null']);
         expect(start.title, music);
+        expect(start.parentPath, 'Home');
         expect(start.entries.single.detail, isNull);
         final child = await source.level('42', cancelled: () => false);
         expect(child.parentId, 'opaque/17');
         expect(child.trail.map((c) => c.id), ['', 'opaque/17']);
         expect(child.fullPath, 'Home › $music › Albums');
-        expect((await source.level('', cancelled: () => false)).title, 'Home');
+        final root = await source.level('', cancelled: () => false);
+        expect(root.title, 'Home');
+        expect(root.parentId, isNull);
+        expect(root.trail, isEmpty);
+        expect(root.parentPath, 'Thư mục gốc');
         expect(
           (await source.level('unknown', cancelled: () => false)).title,
           'Home',

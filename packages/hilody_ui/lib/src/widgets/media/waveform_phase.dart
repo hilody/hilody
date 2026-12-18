@@ -41,8 +41,8 @@ enum WaveformPhaseKind {
 ///
 /// Events take the elapsed time of one clock (the widget's ticker; tests pass
 /// their own), so nothing here reads the wall clock. Every event first
-/// advances the clock to its time, then applies itself. See the transition
-/// table in the plan and in `docs/system-architecture-playback.md`.
+/// advances the clock to its time, then applies itself. See the phase summary
+/// in `docs/seek-bar.md` and the tests.
 ///
 /// - The first decision after mount (no track change yet) is applied at once.
 /// - After a track change the old bars collapse over [growDuration], and the

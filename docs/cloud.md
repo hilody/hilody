@@ -1,0 +1,318 @@
+# Cloud sources
+
+Read when changing user-source HTTP (`lib/src/storage/data/net/`), Subsonic/WebDAV
+adapters (`lib/src/storage/data/{subsonic,webdav}/`), cloud accounts, sync, range
+tags, cloud playback/lyrics, cloud browse (`lib/src/library/{domain,data,state}/cloud/`),
+or cloud UI (`lib/src/online/ui/cloud/`, `Settings › Library › Cloud`, first run).
+Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
+[library.md](library.md), [stream-proxy.md](stream-proxy.md), [lyrics.md](lyrics.md),
+[online-sources.md](online-sources.md).
+
+## User-source network
+
+User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
+`PluginHttpClient`).
+
+- **`SourceAddress.parse` (`lib/src/storage/domain/net/source_address.dart`):**
+  `http`/`https`, any host (DNS, `.local`, LAN, CGNAT, loopback, IPv6), optional
+  port/path; rejects credentials, query, fragment, other schemes; lowercases
+  scheme/host, drops default ports and trailing `/` -> canonical text + `hostKey`
+  (`host:port`).
+- **`SourceHttpClient` (`lib/src/storage/data/net/source_http_client.dart`):**
+  one `dart:io` `HttpClient` (`connectTimeout` 10 s, `idleTimeout` 30 s,
+  `defaultDeadline` 30 s, `findProxy: DIRECT`), accepting any TLS cert on that
+  client only (test confines `badCertificateCallback` to `storage/data/net/` and
+  bans `HttpOverrides.global` in `lib/`).
+- **Redirects, limits, retries:** manual redirects (<= 5) only to the same origin
+  (scheme, host, effective port) or an `http`->`https` upgrade on the same host
+  with the same port or 80->443; anything else is `redirectRefused` before
+  credentials or bodies are resent.
+  `send` caps at 32 MiB (`sourceMaxApiBytes`) with `deadlineIncludesQueue`
+  (default `false`: ordinary `scan` starts after slot; `true` or non-scan
+  includes queue/backoff wait); `openStream`/`openRange` unbounded (`openRange`
+  requests identity). Pre-response drops retry once after 1 s (never `POST`);
+  HTTP errors never retry; 429/503 -> `rateLimited` + `Retry-After`.
+- **`SourceNetError`:** `unreachable`, `timeout`, `offline`, `redirectRefused`,
+  `rateLimited`, `protocol`, `cancelled`. Never logs URL/host/path/query/headers.
+- **`HostLimiter` (`lib/src/storage/data/net/host_limiter.dart`):** shared per
+  `host:port` across sync, playback, lyrics, browse, refreshes. Pools: `scan` 4
+  (2 `metered`/`unknown` `NetworkCost`), `playback` 2, `interactive` 2;
+  playback/interactive never wait behind scans. 429/503 or 3 consecutive timeouts
+  (incl. connect) back off host (`Retry-After`, else 2 s doubling to 5 min);
+  scans/interactive wait, playback skips wait (still feeds backoff); normal
+  response clears backoff.
+- **iOS local network:** needs `NSLocalNetworkUsageDescription` in
+  `ios/Runner/Info.plist`; refusal -> `unreachable`.
+
+## Accounts, library folders, and sync
+
+Code: `lib/src/library/{domain,data,state}/cloud/`.
+
+- **Root wiring (`lib/hilody.dart`):** `buildHilodyRoot` installs
+  `cloudServicesOverride` (factory, `CloudTagDecoder`, `SaveCloudCover`, metering;
+  creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
+  is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
+  `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,
+  `cloudAccountStatesAppOverride`, `openCloudAccountOverride`,
+  `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
+  `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
+  watches live accounts newest-first without credentials.
+- **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
+  normalized address/username, `sources`, and enabled `source_mounts` in one
+  transaction. Live duplicate -> `AlreadyAdded`; matching tombstone revives
+  identity and library folders. Removal retires tracks, strips credentials, prunes
+  prefs (saved refs keep identity; `reAddPrefill` omits passwords).
+- **Credentials:** connect via `cloudAddressOf`; persist `ConnectionResult.auth`
+  unchanged (`storedAuth` on restore, `password` on login). Only
+  `lib/src/library/data/cloud/cloud_credentials.dart` touches top-level `auth`
+  (`cloudOptions` for non-secrets). Empty password on edit keeps the saved secret
+  only for the same origin (scheme, host, effective port; path may change); an
+  origin change returns `NeedsPassword` before connecting. The "add as new
+  account" prefill is bound to its original origin: leaving it clears the field
+  and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
+  prefills. `cloud_account_states_impl.dart` constructs
+  `SubsonicProvider`/`WebDavProvider` directly (`createSubsonicProvider`/
+  `createWebDavProvider` in `lib/src/storage/state/` have 0 production callers).
+- **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
+  address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
+  >= 1 hit or no samples -> address-only change; all not-found -> atomic rebase
+  (after confirming drops) or in-memory `DifferentRoot` prefill without cancelling
+  active scan; other errors abort. Connection edits keep uid and invalidate device
+  scan state.
+- **Subsonic scope:** connection + saved refs only; sync skips Subsonic and
+  folder/scan reject it (errors publish via `CloudSyncController`).
+- **Selection prefs (`cloud.accounts`):** selected uid/kind + last-use
+  (`cloudAccountPrefsProvider`). `select` on choice, `touch` on content/playback
+  open; pass newest-first live uids to `viewing`/`sorted` (ties keep creation).
+- **Library folders (WebDAV):** the account edit page lists them
+  (`online/ui/cloud/accounts/library_section.dart`: rows like Settings › Music
+  folders, × with the shared remove dialog, "Thêm thư mục" through the shared
+  picker; the whole-account row is titled with the account name); Subsonic has
+  none. Listing reads live roots/run; empty key covers
+  whole account. Adding parent absorbs children and returns undo receipt;
+  `coverOf` checks opaque ids + trail; DB scope uses `libraryFolderTracks` indexed
+  ranges. Mutations cancel + drain account queue first: removal hides ordinary
+  tracks (saved songs stay `remote`); add/undo triggers full scan for affected
+  keys keeping unrelated checkpoints.
+- **Sync & enrichment (`CloudSyncController`, `ListingRunner`, `EnrichRunner`):**
+  `startSchedule` checks WebDAV at startup and every 5 min (`every`) while
+  `cloudSyncProvider` lives, calling `resumeWaiting()` on `unmetered`. Missing/expired
+  checkpoints (`cloud.fullRescanInterval`, default `'1d'`) force full traversal;
+  reliable unchanged tree etag skips between full scans. Metered sync defaults off
+  (`cloud.useMeteredData`; explicit full scan overrides). Each page commits
+  deltas/nodes/checkpoint atomically; partial marker stops restarted traversals
+  marking earlier pages missing; unknown cursor restarts full scan; out-of-scope
+  rejected; only clean `completeScope` marks missing. Moves reconcile 1-to-1 by
+  file ID or `(size, etag)` (drop both checkpoints if unproven). Tag enrichment
+  runs scan-priority range reads (4 workers, 2 metered); writes verify
+  visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
+  permanent record pass version; `CloudCoverRedo.evicted` on vanished cover keys;
+  post-pass runs `duplicateHidingProvider.apply()` + `collectOrphanTracks`.
+  `reportAuthFailed` cancels token, invalidates queued scans, blocks retries until
+  `clearAuthFailed`. 429/503 honour `Retry-After` (1 min fallback). Pausing
+  enrichment keeps pending work so resume skips listing.
+
+## Playback, play touch, and lyrics
+
+- **`CloudAccountSessions` (`lib/src/library/data/cloud/playback/cloud_account_sessions.dart`):**
+  watches live `sources` + `source_mounts`, caches one `StorageProvider`/uid,
+  ignoring viewed-account prefs so any live account plays, serves lyrics, and
+  refreshes metadata. Credential/address edits or removals drop the session and
+  notify listeners (stopping playthroughs + in-flight lyrics).
+- **Loopback playback (`CloudRemotePlayback`, `CloudRouteHandler`, `CloudUpstreamOpener`):**
+  `cloudPlaybackProvider` -> `cloudRemotePlaybackProvider`; serves
+  `source-cloud/<uid>/<trackId>` on its own loopback listener over `stream_proxy/`
+  (`SourcePriority.playback`, `cloudSniffFormats`, sequential fallback;
+  [stream-proxy.md](stream-proxy.md#cloud-route-source-cloud)).
+- **`CloudPlayTouch` (`lib/src/library/state/cloud/cloud_play_touch.dart`):**
+  `cloudPlayTouchBootstrapProvider` attaches to `openedPlayingProvider` only after
+  `playerCreatedProvider` flips true (never creates player during build). Fires
+  only once loaded with play intent active, deduped by `(entryId, loadId)`,
+  updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
+  for live signed-in Subsonic accounts schedules unawaited
+  `SubsonicSongRefresh.refresh(trackId)` once/track/session (errors swallowed,
+  logged by kind/type only); `songDetailsProvider` shares this via
+  `cloudSubsonicSongRefreshProvider`. WebDAV never refreshes on demand.
+- **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
+  `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
+  `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
+  session LRU miss cache (`maxMissed`, skipped while Subsonic `extensionsPending`;
+  no transient caching), cancels in-flight + clears misses on drop
+  (`clearAccount`), and reports auth errors via `reportAuthFailed` ([lyrics.md](lyrics.md)).
+
+## Subsonic adapter
+
+Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
+
+- **Passive adapter:** `StorageProvider` only (no scheduled job, scanner, folder
+  tree, or cursor; folder calls return protocol error). Browse uses
+  `SubsonicClient.api` and `SubsonicSong.fromJson`.
+- **Auth, protocol, lazy extensions:** ping sends `'1.16.1'` with 16-byte hex
+  salt + `MD5(utf8(password) + salt)`; only code 41 retries LDAP `enc:` hex.
+  Codes 40/50 and HTTP 401/403 -> `authFailed`. `getOpenSubsonicExtensions`
+  enables `formPost` (JSON) and `songLyrics`; binary endpoints use `GET` (32 MiB
+  cap; structured stream error bodies <= 64 KiB, `errorBodyTimeout` 10 s).
+  `SubsonicClient.restore` lazily negotiates extensions (`ensureExtensions`) on
+  first eligible API/lyrics call at `SourcePriority.interactive` (`probeDeadline`
+  10 s, `probeRetryCooldown` 1 min, per-waiter cancel, safe GET/legacy fallback
+  while `extensionsPending`). Stored auth (`{mode:"token",t,s}` /
+  `{mode:"password",p}`) is secret — never log auth or URLs.
+- **Song identity, covers, refresh:** `buildSubsonicTrackRow`
+  (`subsonic_row_builder.dart`, wrapped by `buildSubsonicRow`) sets opaque song ID
+  as `locator` and empty `rel_path` (never match by tags); revision hashes
+  canonical sorted-key JSON (`null` for compact browse). `SubsonicCoverImport`
+  stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
+  rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB.
+  `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`
+  and `songDetailsProvider`) runs coalesced refresh (10 s scan deadline with
+  `deadlineIncludesQueue`, unchanged-revision skip, code 70 -> `cloud_gone`, keeps
+  membership/ratings/status, notifies `TrackNameTable` updates on write).
+
+## WebDAV adapter and range tags
+
+Code: `lib/src/storage/data/webdav/`,
+`lib/src/library/{domain,data}/cloud/{range_tags,webdav}/`.
+
+Root Depth 0 probes resource type, mtime, size, etag, ownCloud file ID, Nextcloud
+child counts (unsupported props omitted later; PROPFIND allows gzip). Depth
+infinity trial + 1-byte identity GET probe listing/byte-range support (persisted
+in cursors). Cold `probe` sends Depth 0 only (404 confirms absence).
+
+| Server | Change signal | Move key | Full listing |
+|---|---|---|---|
+| Nextcloud (root etag + file ID) | Tree etag | File ID | Breadth-first, Depth 1 |
+| rclone | None | Size + file etag | Depth infinity when accepted |
+| Apache | None | Size + file etag | Depth 1 |
+| nginx dav-ext (no etags) | None | None | Depth 1 |
+
+Caveats: directory etags never prove descendants unchanged; Nextcloud may miss
+direct writes until `occ files:scan`/access; rclone caches ~5 min
+(`--dir-cache-time`).
+
+- **Paths, caps, branch skips:** decoded account-relative locators (Unicode kept,
+  encoded once/segment; foreign hrefs ignored). `parsePropfind` rejects `DOCTYPE`,
+  truncated XML, depth >= 64, values > 65 536 chars, and > 32 MiB decompressed
+  when `!infinity` (infinity yields 256-entry partial upserts). Guards repeats,
+  depth > 32, `maxDavChildren` (20 000). Walks run <= 4 concurrent (`HostLimiter`,
+  30 s body-idle cancel). `DavBranchState` (`retainPresentTree`) skips equal-etag
+  branches; `listedChildren` returns saved subdirs for resumed generations.
+- **Range tags, sidecars, folder covers:** enrichment skips servers without range
+  support; requires HTTP 206 with exact `Content-Range`/length (identity), closing
+  ignored 200s. `TagBudget`: **max 3 requests or 256 KiB**/track (`head` 32 KiB);
+  exhaustion keeps filename, records scan error, advances tag version, never
+  downloads full file. Extra reads: MP3 skip APIC -> text + first frame (no ID3v2
+  -> last 128 B + APEv2); FLAC skip picture/padding -> stream info + Vorbis;
+  MP4/M4A/ALAC walk boxes to `moov`; Ogg lacing through packet 2 + <= 64 KiB EOF;
+  WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
+  under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
+  <= 16 via `RustTagReader.read`, always deletes batch. `WebDavSidecars` matches
+  `.lrc` by stem (`fetchLyrics` UTF-8 + optional BOM <= 1 MiB). `FolderCoverPass`
+  (32 MiB, `RustCoverMaker.extract`) tries track/cover/folder/front images before
+  embedded art.
+
+## Cloud browse
+
+Code: `lib/src/storage/domain/cloud/browse/`,
+`lib/src/library/{domain,data,state}/cloud/browse/`. Wired to Online tab via
+`CloudPage`.
+
+- **Capabilities:** `LibraryCloudBrowse` (`SubsonicLibraryBrowse`: 50-item
+  `getAlbumList2` pages with base64url offset tokens, single-page
+  `getArtists`/`getPlaylists`, `getTopSongs` -> `CloudArtistDetail.topSongs`,
+  `albumId`/`artistId` on cards/tags, `search3` 5 first-page songs / 50 next / 20
+  album & artist shelves) and `FolderCloudBrowse` (`WebDavFolderBrowse` via
+  `webDavDepth1`, `supportsServerSearch == false`). `browseFor(provider, uid)`
+  maps adapters; callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
+- **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
+  (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
+  `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).
+  Monotonic account generation blocks `A -> B -> A` resurrection;
+  `checkBeforeDispatch` rechecks cancel, gen, `needsLogin`, offline; 401 ->
+  `reportAuthFailed`. `OneShotStorageLookup` resolves `cloudStorageProvider(uid)`
+  without Riverpod retries (10 s cap for background callers). `touch(uid)` runs on
+  content open (detail or non-root folder page 1).
+- **Controllers, lifetimes, caches:** page, detail (`cloudAlbumDetailProvider`,
+  `cloudArtistDetailProvider`, `cloudPlaylistDetailProvider`), folder, cover
+  (`cloudBrowseCoverProvider`, `cloudLocalCoverKeyProvider` via
+  `localLibraryCoverKeyLookupProvider`, never watching `tracks`), and search
+  (`CloudSearchController`, 300 ms debounce; offline local filter via
+  `filterListedFolderEntries` when `!supportsServerSearch`; `loadMore` errors
+  keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
+  `autoDispose` and cancel `CancelToken` on dispose. Core families in
+  `cloud_browse_lookup.dart` remain plain keep-alive `Provider.family`.
+  `LibraryBrowseService`/`FolderBrowseService` guard per-`(uid, target)` page
+  generations (`BrowseSessionCache`: 64/kind LRU). `FolderBrowseController` tracks
+  `FolderTrailEntry` (`open`/`openFromSearch`/`back`/`jumpTo`/`loadMore`/`refresh`),
+  stores trails in `FolderSessionEntries`, uses `appendPage` while pages remain
+  (incl. refresh page 1), and prunes via `replaceLevel` only when
+  `nextPageToken == null`. `BrowseCoverCache` (200 LRU, `browseCoverSize` rounds
+  `2 * cardPx` to 300/600 px) checks `LocalLibraryCoverReader` first (fetches
+  metered; caches non-image/empty as no-cover, never transient errors).
+- **`BrowseTrackWriter` (`browseTrackWriterProvider`):** `ensureTrack` inserts/promotes
+  `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
+  tags; clears `cloud_gone`; Subsonic: `buildSubsonicTrackRow`; WebDAV: `present`
+  in live folders else `remote`). `addToLibrary` (1..1000 `maxBrowseLibraryAdd`,
+  outside tx) adds membership and imports Subsonic covers async (10 s
+  `OneShotStorageLookup`).
+
+## Online cloud UI, routes, Settings, and First run
+
+- **Online tab (`OnlineSourceRoot`, `CloudPage`):** `online.cloudKind`
+  (`cloudKindSettingProvider`, separate from `plugins.streamingSlot`) opens
+  `CloudPage` (`lib/src/online/ui/cloud/page/cloud_page.dart`) even with 0
+  plugins; `CloudRows` enables `Subsonic / Navidrome` and `WebDAV` (Drive/Dropbox/
+  OneDrive stay dimmed Pro placeholders).
+- **Shared chrome (`page/`, `account_sheet.dart`):** `CloudPageHeader`
+  (`kind.shortTitle` + kind icon button, no shell actions/header search),
+  `CloudSearchField` (`KFilterField` + `KIcons.personSettings`),
+  `showCloudAccountSheet` (`showSelectionPicker`, <= 3 recent via
+  `recentCloudSheetAccounts`, viewed first, error line, `SelectionPickerAction.link`),
+  whole-body states (`CloudEmptyAccountsView`, `CloudOfflineView`,
+  `CloudNeedsLoginView`, `CloudUnreachableView`, `CloudServerBusyNotice`).
+- **Library body (`library/`):** `LibraryCloudBody` switches `LibraryCloudTabs`
+  (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KMotion.goToPage`,
+  `NearEndListener`, pull-to-refresh, F5 `RefreshKeys`), tab-0 failures, and
+  `LibrarySearchResults` (<= 5 songs + albums/artists shelves).
+- **Folder body (`folder/`):** `FolderCloudBody` (`CloudBrowseView.folder`) opens
+  at root (`FolderRootRow`, then `KFolderHeader` mobile / `KBreadcrumb` desktop),
+  lists folders before files, scrolls/flashes left folder on step-up, switches to
+  `FolderSearchResults` on search. `FolderCloudRow` shows server counts only when
+  supplied + live `LibraryFolderCover` (`resolveFolderCover`). `openCloudFolderMenu`
+  offers `addLibraryFolder` (Undo -> `undoAdd`), `removeLibraryFolder`
+  (`confirmRemoveCloudFolder`), or dimmed ancestor-covered row. Files reuse
+  `CloudSongRow`, `playCloudSongs`, `openCloudSongMenu`.
+- **Detail pages (`library/detail/`):** `CloudDetailAccountGate` binds routes to
+  `:uid` (switches viewed account if active; gone view if removed);
+  `CloudDetailShell` checks `accountUidOf` to drop stale data. `DetailFrame`
+  (`shellActions: false`) uses `watchCloudDetailTint` (`watchCoverTint` on
+  `cloudLocalCoverKeyProvider`, else `CloudCoverColors` over `CoverImporter` +
+  `RemoteCoverColors`, sharing `cloudDetailHeroCardPx`), `CloudDetailHero`,
+  `CloudArtistTopSongsPage` (`›` when > 5), `loadCloudArtistSongs` (cap
+  `maxPagedRows`), `CloudCover` (local hints -> `cloudBrowseCoverProvider`).
+  `playCloudSongs`, `CloudFavoriteButton`, queueing, and saving playlists (deduped,
+  cap `maxPagedRows`) call `browseTrackWriterProvider.ensureTrack`.
+- **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**
+  under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
+  (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/
+  `openCloudAccountReAdd`), `.../:uid/folder` (`CloudFolderPickerPage`,
+  `FolderCloudPickerSource`, `afterAdd`), `.../:uid` (`CloudAccountFormPage` edit,
+  `openCloudAccountPage`; probes use `checkingRepository`, 10 s route-cancel;
+  `showCloudKindSheet` picks kind); detail routes `album/:uid/:id`
+  (`CloudAlbumPage`), `artist/:uid/:id` (`CloudArtistPage`),
+  `artist/:uid/:id/top-songs` (`CloudArtistTopSongsPage`), `playlist/:uid/:id`
+  (`CloudPlaylistPage`).
+- **Settings & First run:** `cloud_settings_section.dart` renders only with >= 1
+  live `webdav` account (`cloud.useMeteredData` mobile-only,
+  `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
+  opens `showCloudKindSheet` -> `CloudAccountFormPage`/`CloudFolderPickerPage` on
+  `firstRunPath` (`/welcome`) via `state.extra` (`first_run_registration.dart`);
+  any cloud account satisfies `FirstRunPage`'s gate.
+
+## Settings keys
+
+| Key | Type | Default | Owner / notes |
+|---|---|---|---|
+| `cloud.accounts` | JSON | `{}` | `cloudAccountPrefsProvider`: selected uid/kind + last-use |
+| `cloud.fullRescanInterval` | `String` | `'1d'` | `cloudFullRescanIntervalProvider`: `launch`/`15m`/`1h`/`6h`/`1d`/`7d` |
+| `cloud.useMeteredData` | `bool` | `false` | `cloudUseMeteredDataProvider`: WebDAV sync on metered networks |
+| `online.cloudKind` | `String?` | `null` | `cloudKindSettingProvider`: Online tab cloud kind (`subsonic`/`webdav`) |

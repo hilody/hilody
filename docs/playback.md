@@ -1,0 +1,322 @@
+# Playback
+
+Read when working on audio playback, queue logic, `media_kit` (libmpv),
+playback settings, fades, ReplayGain, sleep timer, or system media controls.
+Scope: `lib/src/playback/` (except seek bar/proxy) and
+`lib/src/platform/data/media_controls/`. Related: [seek-bar.md](seek-bar.md),
+[stream-proxy.md](stream-proxy.md), [shell-and-navigation.md](shell-and-navigation.md),
+`docs/database.md`, [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## Module map and seams
+
+`lib/src/playback/` imports only `media`, `platform`, `database`, and `plugins`.
+UI imports `state/`, never `data/`.
+
+- **Commands (`lib/src/playback/domain/playback_commands.dart`):** `playTracks`
+  replaces the queue (`false` on start-guard refusal; `ArgumentError` on empty
+  list or bad `startIndex`). On an empty queue, `playNext`/`enqueue` act like
+  `playTracks` (`PlayContextKind.queue`).
+- **Start guard (`lib/src/playback/data/start_guard.dart`):** guards
+  `playTracks`/`playTracksForTool` only. Scans `trackInfoChunkSize` chunks from
+  `startIndex`, passing on the first row that is not online or may play. All-online lists wait <=
+  `startGuardWaitProvider` (2 s) for `streamingPluginRowsProvider` and
+  `startLockedIdsProvider` (`StreamingGate.lockedIds`). Locks **never** come
+  from `RemoteSources` (removed status only). Refusal leaves state untouched and
+  emits `TrackSkipped` (`playTracksForTool` throws `AllTracksUnplayable`);
+  errors/timeouts fail open.
+- **Narrow providers (`playback_providers.dart`):** `playerControllerProvider`
+  reads (never watches) dependencies; engine initializes lazily on first load.
+  Lists watch `isCurrentTrackProvider`, `isPlayingProvider`,
+  `hasCurrentTrackProvider`, `activeSpeedProvider`, `playbackLoadingProvider` —
+  never `nowPlayingProvider` whole. `openedPlayingProvider` is ungated: only
+  `cloudPlayTouchBootstrapProvider` reads it, after `playerCreatedProvider`. `hasCurrentTrackProvider` and
+  `activeSpeedProvider` gate on `playerCreatedProvider` (`player_ready.dart`:
+  `notCreated` -> `restoring` -> `ready`) so builds never create the controller.
+- **Playable resolver (`playable_resolver.dart`):** `LocalPlayableResolver`
+  joins `tracks`/`sources`/`source_mounts` in 500-id chunks. `remoteRefOf`
+  selects live plugin rows (`remote`/`plugin` -> `PluginOrigin`) and live cloud
+  rows (`present`/`remote`, `webdav`/`subsonic`, excluding `#\d+` CUE and
+  `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
+  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources never reach ports.
+  Each `urlFor` call times out at 2 s and accepts only `Unplayable`
+  (`remote`/`sourceRemoved`/`proLocked`) or a matching-origin `RemoteStream` on
+  `http://127.0.0.1:<port>/...` (no `userInfo`). Local fallback
+  (`decidePlayable`): missing row (`unknownTrack`), deleted source (`remote` for
+  tombstoned `webdav`/`subsonic`, else `removedSource`), cloud
+  `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
+  `#\d+` (`cue`), non-local (`remote`), bad/disabled mount (`noMount`), else
+  `LocalFile` with raw locator bytes. `RemoteStream.toString` hides the URI.
+- **Remote routing (`routed_remote_playback.dart`):** `lib/hilody.dart` binds
+  app-lifetime `remotePlaybackProvider` (`ref.read` only) to
+  `RoutedRemotePlayback`: `urlFor` routes by origin (`PluginOrigin` ->
+  `pluginRemotePlaybackProvider` -> `onlineRemotePlaybackProvider`; `CloudOrigin`
+  -> `cloudRemotePlaybackProvider` -> `cloudPlaybackProvider`,
+  `CloudRemotePlayback`, [cloud.md](cloud.md)); bare containers default to
+  `NoRemotePlayback`. Engine calls route by 2nd segment
+  (`source-plugin`/`source-cloud`). `RemoteStream` uses seek-bar fallback and
+  empty `LocalLyricsRead`; plugin streams run online lookup
+  ([lyrics-online.md](lyrics-online.md)) while cloud streams check file-tier
+  `CloudLyrics` first ([lyrics.md](lyrics.md)).
+- **Supporting helpers:** `RemoteDurationWriter` (`remote_duration_writer.dart`)
+  backfills null `duration_ms` once on `EngineLoaded` (`<= maxStoredDurationMs`,
+  24 h); `guardLoad` (`load_failure_guard.dart`) catches `load` throws, calls
+  `onFailed`, emits `EngineFailed`; `cloud_account_resolver.dart` defines
+  `openCloudAccountProvider`, `openCloudAccountReAddProvider`, and
+  `cloudAccountResolverProvider` (default `null`, overridden in `lib/hilody.dart`
+  via `cloudAppOverrides` to `openCloudAccountPage`, `openCloudAccountReAdd`,
+  `cloudAccountStatesOverride`); `seekPluginUseProvider` tracks seekbar plugins
+  ([seek-bar.md](seek-bar.md)); `PlaybackSettingsPage`
+  (`lib/src/screens/settings/ui/playback/`) serves `/settings/playback`
+  .
+
+## Queue model and persistence
+
+Pure Dart in `lib/src/playback/domain/queue_*.dart` (no Flutter/`media_kit`).
+Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
+`docs/database.md`.
+
+- **Order and edits:** `QueueState.items` is in play order (`shuffle_key` when
+  shuffled, else `sort_key`). Mutations return `QueueEdit` (negative
+  provisional ids swapped via `QueueEdit.withRealIds`). `playNext` appends to
+  contiguous `playNextRun` after current. `shuffleUpcoming` shuffles upcoming
+  entries only (play-next run kept in place); `unshuffle` clears `shuffle_key`; `reshufflePass` rekeys all
+  entries in one transaction without putting the finished entry first
+  (length >= 2).
+- **Keys and undo:** `placeKeys` (`queue_keys.dart`) rekeys colliding
+  neighbours instead of requesting an empty range. `remove`/`cleanup`
+  (duplicates keep first; current always kept for its track) return an
+  `UndoToken` valid 4 s (latest only; dropped on replace). `undo` reuses a key
+  only if free, handles shuffle flips, and restores current only if that
+  removal took it out.
+- **Persistence (`queue_repository.dart`):** sole player writer of
+  `queue_entries`. `replace`/`apply` run single transactions in 500-row batches
+  (`INSERT ... RETURNING id` + CTE updates; never `INSERT OR REPLACE`) and
+  notify `queue_entries`. Memory updates only after commit.
+- **Saved queues (`saved_queue_recorder.dart`):** `queueReplaced` fires on
+  non-empty `playTracks`/`clearQueue` (never first play, restore, `playNext`,
+  or `enqueue`). `savedQueueRecorderProvider` skips identical user-order
+  replaces and writes async via `SavedQueueWriter`.
+
+## Audio engine (libmpv invariants)
+
+`AudioEngine` (`audio_engine.dart`) uses `MediaKitEngine` (`media_kit_engine.dart`)
+in production and `SilentAudioEngine` (`silent_audio_engine.dart`, no native
+lib, 180 s synthetic duration, 250 ms x speed ticks) under `FLUTTER_TEST=true`
+via `audioEngineFactoryProvider`.
+
+- **2-slot playlist:** mpv holds `[current, next]`; Dart owns the queue.
+  Callbacks trigger fresh property reads into `MpvPlaylistTracker` (never
+  stale `player.state.playlist`), matching by mpv entry id, never path.
+- **Startup options (`mpv_options.dart`):** `sub-auto=no`, `gapless-audio=weak`,
+  `cache-on-disk=no`, `demuxer=lavf`, `demuxer-lavf-o=protocol_whitelist=file`,
+  `ytdl=no`, `vid=no`, `network-timeout=45`, `prefetch-playlist=no` (prefetch
+  bypasses `on_load`), `audio-pitch-correction=yes`. Verifies `mpvExpected`
+  (incl. `keep-open=yes`).
+- **`on_load` security (`remote_load_hook.dart`):** **never wait or send mpv
+  commands in `on_load`** — `media_kit` awaits hooks inside its serial event
+  handler, deadlocking pause/seek/stop. `runRemoteLoadHook` only gets/sets
+  properties:
+  1. Positive local match (non-empty absolute path with empty scheme, or
+     `file://`) -> `HookOutcome.local`; empty/unreadable path is never local.
+  2. Pops one per-load `LoadSlot` from `HandedOutSlots` (`handed_out_urls.dart`,
+     keyed by load, not URL).
+  3. Validates format in `remoteFormats(path)` — `pluginRemoteFormats`
+     (`mp3`/`mov`/`matroska`) by default, or `cloudRemoteFormats` (`mp3`/`mov`/
+     `flac`/`ogg`/`wav`/`aiff`/`ape`/`wv`/`dsf`/`aac`) for `source-cloud` —
+     sets `file-local-options/demuxer-lavf-format`,
+     `file-local-options/demuxer-lavf-o=protocol_whitelist=[none]` (plus
+     `,usetoc=1` for `mp3`), and optional `start`.
+  4. Reads back both pins (bracket-free). Missing `usetoc` warns only; mismatch
+     or missing slot refuses via `stream-open-filename=hilody-refused://`
+     (failure abandons slot so proxy rejects GET). Unpinned playback never occurs.
+  5. Android/iOS (`androidRemoteCache`): caps per-file demuxer cache (16 MiB
+     forward, 4 MiB back); failures warn only.
+- **Open coordinator (`remote_open_coordinator.dart`):** resolves
+  `openOptionsFor` outside the command chain before `loadfile`: 300 ms
+  `remoteOpenGrace` for current (burst skips resolve last only), 46 s
+  `remoteOpenWait` (> proxy's 41 s), no grace for next (adoptable), 10 s
+  `remoteFailureAdoptWindow`. Pending opens absorb `play`/`pause`/`seek`/`setNext`
+  and abandon synchronously on new `load`/`stop`/`dispose`.
+- **Traps:** remote currents use raw `loadfile <canonicalUrl> replace` (never
+  `Player.open`, which leaks tokens to temp playlists; `redactProxyToken` scrubs
+  loopback logs, 5 lines/s cap); `setNext` uses `loadfile <uri> append` with no
+  3rd arg (`mpv_append.dart`, mpv 0.35 + 0.38+ compatible, verified via
+  `playlist-count` + entry id); resume (`mpv_resume.dart`) avoids `Media.start`
+  (re-applied to loops/trims), polling duration <= 5 s then seeking once;
+  early seeks (`SeekHold`, `mpv_seek_hold.dart`) poll 50 ms up to
+  `seekHoldLimit` (2 x `remoteOpenWait`); `keep-open=yes` EOF + `setNext`
+  unpauses directly (never `Player.play()`); per-file speed
+  (`media_kit_engine_speed.dart`) writes `file-local-options/speed` in `on_load`
+  after pinning; 10 s init watchdog, 5 s `dispose` cap (skips `unobserveProperty`
+  if init never finished).
+
+## PlayerController orchestration
+
+`PlayerController` (`lib/src/playback/state/player_controller.dart`) serializes
+commands, media controls, and engine events via one `SerialChain` and coalesces
+reconciles at the tail. `EngineToken(entryId, generation, handoff)` isolates
+stale events and repeat-one loops.
+
+| Part file (`lib/src/playback/state/`) | Responsibility |
+|---|---|
+| `player_controller_cut.dart` | Remote cut detection, jump-ahead seek check, 3-cut busy bound, start-lost |
+| `player_controller_events.dart` | Engine events (`EngineLoaded`/`Advanced`/`Failed`/`Ended`/`Seeked`) |
+| `player_controller_loading.dart` | `PlaybackLoading` (`none`/`opening`/`stalled`), 0.5 s grace, 10 s `SourceSlow`, pause-while-loading |
+| `player_controller_play_fade.dart` | Play/pause fade state machine, `_outVolume`, immediate-pause settle |
+| `player_controller_reconcile.dart` | Coalesced reconcile (50-entry window, skip loop, `load`/`setNext`, `_halt`) |
+| `player_controller_remote.dart` | Remote failure classes, origin/offline blocks, wall-clock rate-limit countdown |
+| `player_controller_session.dart` | Restore, frozen state, position saves, listens, flush hooks |
+| `player_controller_speed.dart` | General + per-song speed (`song_speeds`), background writer, engine resync |
+| `player_controller_stall.dart` | 1 s monotonic stall ticker (5 s `failureOf` probe, 50 s busy give-up) |
+| `player_controller_sleep.dart` | `SleepStopPolicy` query, natural `TrackEnd`, stop consumption |
+| `player_controller_sleep_fade.dart` | Sleep fade ramp (50 ms ticks), command-prologue cancel, volume restore |
+| `player_controller_silence.dart` | Pause-at-volume-0 hold (`silenceHeld`) and bounded resume |
+
+- **Remote failures:** `track` emits `TrackFailed` and skips (3 consecutive per
+  install without `EngineLoaded` -> `busy`); `sourceRemoved`/`proLocked`
+  re-resolve once for grouped `TrackSkipped`; `authRequired`/`needsConfig` ->
+  `PausedNeedsConfig`; `rateLimited` pauses until wall-clock `untilMs` (default
+  60 s, clamped to announced length, clock-lifted only); `busy`/`options-timeout`
+  -> `PausedSourceBusy`; `offline` blocks all remote entries (`PausedOffline`).
+  User transport lifts `offline`/`busy`/`needsConfig`. Remote entries never
+  auto-open while paused or blocked.
+- **Cut, stall, jump, start-lost:** early remote end short by > `max(5 s, 1 %)`
+  (or unknown duration) with a `failureOf` record is a cut (no `TrackEnd` or
+  repeat/sleep decrement; 3 track cuts -> `busy`). A 1 s monotonic ticker
+  probes `failureOf` at 5 s stall (and immediately for unopened `CloudOrigin`
+  non-track cuts) and pauses as `busy` at 50 s. Ticks > 5 s
+  past an unheard remote seek trigger jump-ahead checks. `startLost` is polled
+  in memory and pauses immediately as `PausedOffline`.
+- **Loading:** `opening` locks seeks (`seekable == false`); `stalled` allows
+  seeks. `shown` waits 0.5 s; `SourceSlow` emits once per remote load at 10 s.
+  Pausing a published remote load bumps generation, halts keeping audio focus,
+  forces reload on Play, and keeps any open listen attached.
+- **Repeat:** `RepeatMode` (`off`/`all`/`one`/`allShuffled`) + counted repeat
+  `0..99`. Never uses `loop-file`; loops hand current as `next` with a new
+  handoff. `cycleRepeat` steps `off -> all -> one -> off` (revision-guarded
+  undo from `allShuffled`/count). `previousPressed` obeys
+  `playback.previous_button`; swipes call `previous()`.
+- **Contracts:** a command completes after persistence, never after the
+  engine load; a refused or invalid command changes no state. `trackEnds`
+  fires only on natural ends (never failures, skips, seeks); a throwing
+  `SleepStopPolicy` counts as stop. Manual Next/Previous ignore `one` and the
+  count. Sleep fades never write `playback.volume`; an interrupted one is not
+  restarted. Local entries never ask the port. Widgets change volume only
+  through `volumeControlsProvider`; `volumeViewProvider` never creates the
+  player. A user pause before or during an interruption is never undone.
+- **Fades, volume, silence pause:** engine volume is always
+  `base * sleepGain * playGain` (`base` = 100 when `systemVolume` is true and
+  `playback.own_volume` is off, else `playback.volume`). Fade-out caps at
+  `timeLeft / speed - 1000 ms` (< 50 ms skips); immediate pauses (unplug,
+  focus loss, exit, `sleepPause`, silence) cut fades at once; failed pause
+  stays silent and retries. `volumeViewProvider`/`volumeControlsProvider` unify
+  Android system volume (`SystemVolumeWriter`) and app volume. `SilencePause`
+  settles system audio 600 ms (immediate for own volume); zero/mute pauses
+  without fade (`silenceHeld`) and resumes on the same output within
+  `playback.resume_after_silence_min` (output change or hidden-return audible
+  reading clears hold).
+- **ReplayGain (`replay_gain_sync.dart`, `mpv_replay_gain.dart`):** sends
+  `replaygain-preamp`, `replaygain-clip`, `replaygain` on its **own serial
+  queue** after mpv starts. Mode `off` matches `engineDefault` (no mpv calls).
+  `ReplayGainMode.auto` checks `isAlbumRun` via `AlbumKeyCache`.
+- **Sleep timer (`sleep_timer_provider.dart`):** session-only, gated on
+  `playerCreatedProvider`. Modes: `minutes` (1..720, wall clock + `onResume`,
+  10 s `fadeOutForSleep`), `tracks` (1..20), `endOfTrack`, `endOfAlbum`
+  (`albumRunFrom` + `AlbumKeyCache`), `endOfQueue`. Every expiry calls
+  `mediaSessionBridgeProvider.cancelPendingResume()`. Estimates: `sleep_estimates.dart`.
+- **AI tools:** `removeEntriesForTool` keeps undo; `playTracksForTool` turns
+  shuffle off and returns prior queue snapshot.
+
+## Session lifecycle, listens, and flush hooks
+
+- **Restore (`session_restore.dart`):** first chain task; restores queue,
+  volume, speed, `song_speeds`, shuffle, repeat, and count (ignored in `one`).
+  Missing current -> index 0 at 0 ms; position >= `duration_ms - 1 s` -> 0.
+  Starts **paused and frozen** (never writes settings or skips unplayable rows
+  until load or user action; remote current makes 0 engine loads until Play).
+- **Position saves (`position_saver.dart`):** immediate on pause/seek/track
+  change/stop, and every 15 s of playing progress (tick-driven).
+- **Listens (`listen_accumulator.dart`, `listen_recorder.dart`):** one per full
+  `EngineToken`. Counts forward speed-aware song time when duration > 30 s and
+  heard >= earlier of `afterMs` and `percent` (`playback.listen_rule`). Writes
+  `play_log` via `PlayLogWriter` (own `SerialChain`, updates every 10 s, pause,
+  load change, flush). `playback.history_enabled` off stops new inserts only.
+  `listenRecorderProvider` (keepAlive) outlives controller rebuilds;
+  `clearHistory` parks the open listen and drops it on `clearTouches`.
+- **Hooks (`now_playing_registration.dart`, `playback_flush.dart`):**
+  `addBeforeExitHook(pausePlaybackOnExitHook)` pauses immediately;
+  `addFlushHook(playbackFlushHook)` is a no-op if controller does not exist
+  (never waits on chain), flushing position, `SettingsStore`, listens, and
+  `savedQueueRecorderProvider.idle` (<= 2 s) — see
+  [ARCHITECTURE.md#flush-and-exit](../ARCHITECTURE.md#flush-and-exit);
+  `addStartupHook` runs `initAndroidMediaSession()` (3 s timeout, Android/iOS).
+
+## Media controls and audio session
+
+`mediaControlsProvider` selects `MprisMediaControls` (Linux),
+`AndroidMediaControls` (Android/iOS), or `NoopMediaControls` (other /
+`FLUTTER_TEST=true`).
+
+- **Bridge (`media_session_bridge.dart`):** also `playbackFocusProvider` (2 s
+  timeout -> `FocusDenied`). Listens to plain controller streams, coalesces
+  updates (150 ms), diffs snapshots, and publishes `file://` art only (local
+  full cover or `RemoteArtTracker` cached 1024 px file). `MediaControlsState.loading` tracks `PlaybackLoading.shown`;
+  `canSeek` is false while `opening`.
+- **Repeat mapping:** `one`/count -> `track`, `all`/`allShuffled` -> `playlist`,
+  `off` -> `none`. Incoming values equal to published are no-ops so clients
+  cannot clobber `allShuffled` or clear counts.
+- **Linux MPRIS (`lib/src/platform/data/media_controls/mpris/`):** claims
+  `org.mpris.MediaPlayer2.hilody` (`.instance<pid>`, `_1.._5`) with `doNotQueue`
+  (3 s timeout). `Position` has `EmitsChangedSignal=false` (never in
+  `PropertiesChanged`). `Rate = 0` pauses; non-zero clamps to `MediaRate`
+  (`0.5..2.0`). Loading keeps `Playing` and emits `Seeked` at start/end.
+- **Android/iOS (`lib/src/platform/data/media_controls/android_*.dart`):**
+  `initAndroidMediaSession()` runs `AudioService.init` once per process with
+  monochrome `drawable/ic_stat_hilody` (coloured icons render grey), channel
+  `io.github.hilody.hilody.playback`, and `androidStopForegroundOnPause: false`
+  (Android 12+ refuses background restart on call end or silence-resume). While
+  loading, Android sends `ready`, `playing: true`, **speed 0**
+  (`stillClockWhileLoading: true`) to freeze the clock without hiding Pause
+  (never `buffering`; never speed 0 on iOS). Noisy/interruption events emit
+  `Pause(immediate: true)`; `CommandBuffer` holds pre-attach commands 10 s.
+
+## Settings keys
+
+All keys in `lib/src/playback/domain/playback_settings.dart` (see
+[seek-bar.md#settings-keys](seek-bar.md#settings-keys) for `seek_bar_*`).
+Queue/shuffle/repeat/volume/own-volume/speed are written by `PlayerController`;
+preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
+
+| Key | Setting | Default / rules |
+|---|---|---|
+| `playback.queue.current_entry` | `currentEntrySetting` | `null` (`queue_entries.id`) |
+| `playback.queue.play_next_run` | `playNextRunSetting` | `[]` (contiguous play-next ids) |
+| `playback.position_ms` | `positionMsSetting` | `0` (negative -> `0`) |
+| `playback.shuffle` | `shuffleSetting` | `false` |
+| `playback.repeat` | `repeatSetting` | `off` (`off`/`all`/`one`/`allShuffled`) |
+| `playback.repeat_count` | `repeatCountSetting` | `0` (`0..99`, `maxRepeatTimes`) |
+| `playback.context` | `contextSetting` | `null` (`{kind, ref, label}`, unknown -> `queue`) |
+| `playback.volume` | `volumeSetting` | `100` (`0..100`) |
+| `playback.volume_before_mute` | `volumeBeforeMuteSetting` | `null` (`1..100`) |
+| `playback.own_volume` | `ownVolumeSetting` | `false` (used when `SystemAudio.available`) |
+| `playback.speed` | `speedSetting` | `1.0` (`0.5..2.0`, step `0.05`, `PlaybackSpeed`) |
+| `playback.previous_button` | `previousButtonSetting` | `alwaysPrevious` \| `restartAfter3s` |
+| `playback.listen_rule` | `listenRuleSetting` | `240000` ms / `50` % (`ListenRule.standard`) |
+| `playback.history_enabled` | `historyEnabledSetting` | `true` (off stops new `play_log` inserts) |
+| `playback.replay_gain_mode` | `replayGainModeSetting` | `off` (`off`/`track`/`album`/`auto`) |
+| `playback.replay_gain_preamp_db` | `replayGainPreampSetting` | `0` (`replayGainPreampPresets`, `-6..+6` dB) |
+| `playback.replay_gain_prevent_clipping` | `replayGainPreventClippingSetting` | `true` |
+| `playback.fade_in_ms` | `fadeInMsSetting` | `0` (`fadeLengthPresets`, `0..1000` ms) |
+| `playback.fade_out_ms` | `fadeOutMsSetting` | `0` (`fadeLengthPresets`, `0..1000` ms) |
+| `playback.pause_at_silence` | `pauseAtSilenceSetting` | `true` |
+| `playback.resume_after_silence_min` | `resumeAfterSilenceMinSetting` | `5` (`silenceResumeStops`, `0` never, `-1` always) |
+
+## Common tasks
+
+- **Add a `playback.*` setting:** declare `Setting<T>` in `playback_settings.dart`,
+  expose `settingNotifierProvider` in `playback_settings_providers.dart`, read
+  in `PlayerController`, add row in `lib/src/screens/settings/ui/playback/`.
+- **Plug a `RemotePlayback` backend:** build on `lib/src/playback/data/stream_proxy/`
+  ([stream-proxy.md](stream-proxy.md)), extend `RoutedRemotePlayback`/`remoteRefOf`
+  (`source-plugin`/`source-cloud`), keep `urlFor` in memory, allow formats in
+  `remoteFormats`, bind in `lib/hilody.dart`.

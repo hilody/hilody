@@ -1,0 +1,198 @@
+# Online lyrics and `SourceLyricsPort`
+
+Read when changing online lyrics lookup, plugin output parsing, matching/ranking,
+caching, backoff, playing-source lyrics (`SourceLyricsPort`), or the lyrics
+picker and source modal. Covers `lib/src/lyrics/{domain,data,state,ui}/online/`,
+`lib/src/plugins/domain/run/source_lyrics_port.dart`,
+`lib/src/plugins/state/source_lyrics_port_provider.dart`, and
+`lib/src/online/data/lyrics/online_source_lyrics.dart`. See also
+[lyrics.md](lyrics.md), [database.md](database.md), [plugins.md](plugins.md),
+[online-sources.md](online-sources.md), and
+[plugin-host-api.md](plugin-host-api.md).
+
+## `SourceLyricsPort` (lyrics from the playing streaming source)
+
+Streaming plugins may declare an optional `lyrics` script. Because `lyrics/`
+cannot import `online/` (which owns per-install streaming queues), the contract
+crosses a port in `plugins/`:
+
+- **Port:** `SourceLyricsPort` (`lib/src/plugins/domain/run/source_lyrics_port.dart`)
+  exposes `run(installId, itemId, {account, cancel}) -> Future<RunOutcome>` and
+  never throws (`RunCancelled(caller)` only when `cancel` fired; queue wait
+  timeout or twice-preempted runs return `RunBusy`). Default implementation is
+  `NoSourceLyrics` via `sourceLyricsPortProvider`
+  (`lib/src/plugins/state/source_lyrics_port_provider.dart`).
+- **Implementation:** `OnlineSourceLyrics`
+  (`lib/src/online/data/lyrics/online_source_lyrics.dart`), wired in
+  `lib/hilody.dart` (`sourceLyricsOverride` -> `onlineSourceLyricsProvider`),
+  runs in the streaming install's `StreamingRunClient.lyrics` queue. It checks
+  Free lock (`lockedIds`), live install, and `view.account == account` twice
+  (before queueing and via `guard:` at turn start), failing closed
+  (`noScript`/`notInstalled`) on errors. Item IDs are never logged.
+- **Outcome mapping (`LyricsRunClient.fetchSourceLyrics`):** `RunScriptError`
+  with `unavailable` or `unsupported` maps to `SourceOk(null)` (cached as a
+  miss, not a source failure). All other outcomes share `_decide` with lyrics
+  plugins.
+
+## Plugin contract and output validation
+
+- `LyricsRunClient` (`lib/src/lyrics/data/online/lyrics_run_client.dart`) is the
+  sole `PluginRunner` caller for `PluginKind.lyrics` (`lyricsRunTimeout = 30 s`)
+  and `SourceLyricsPort`. Only track tags (or manual search text) are sent —
+  never file paths, `uid`s, or filenames.
+- `lyricsScriptInput(remoteId)` passes the bare `remoteId` string to a `lyrics`
+  plugin's `lyrics` script (unlike streaming `lyrics`, which takes `{id}`; see
+  [plugin-host-api.md](plugin-host-api.md)).
+- `readLyricsSearchOutput` (`candidate_reader.dart`) and `readLyricsOutput`
+  (`lyrics_output_reader.dart`) parse outputs > `lyricsIsolateThreshold`
+  (`16 KiB`) on a worker isolate using top-level functions (never capturing
+  client/runner closures).
+  - Search output must be an array; malformed/duplicate items and items past
+    `maxProviderResults` are dropped with numbered reasons; a non-empty array
+    with zero valid items throws `PluginOutputException` (broken plugin, not a
+    miss). `durationMs >= 24 h` is ignored.
+  - Lyrics body cap is 1 MiB; `{instrumental: true}` wins over text; control
+    chars other than `\n`/`\t` are stripped; blank/unparseable text becomes
+    `null` (no lyrics).
+  - Rejected outputs call `PluginRunner.reportRejectedOutput` with fixed reason
+    strings (never raw plugin text).
+  - **Sticky failure rule:** Using shared `classifyFault` ([plugins.md](plugins.md)),
+    an empty search/lyrics answer paired with a sticky fetch failure during the
+    run maps to `SourceFailed`, never "no lyrics".
+
+## Match gate, title cleaning, and cache key
+
+- **Auto-search gate (`lyrics_match.dart`):** `isAutoSearchable(query)` requires
+  non-empty title, non-empty primary artist that is not `isUnknownArtist`, and
+  `duration > 0`. Otherwise only manual search (or the track's own streaming
+  source) runs.
+- **Candidate gate (`matchCandidate`):**
+  - Rejects candidates matching `LyricsRejects` by `(providerId, remoteId)` or
+    by `lyricsContentHash` (normalized lyric text, timestamps ignored).
+  - Duration must be within `maxDurationDelta` (`3 s`, inclusive). If the
+    candidate omits duration while the track has one, it passes only on exact
+    normalized title and exact artist match.
+  - Title passes when normalized similarity >= `titleSimilarityMin` or
+    space-stripped `joinedTitle` equals.
+  - Two-step results arriving without a body pass on `metadataGood`; their body
+    is fetched (up to `maxLookupFetches = 3` per search) and re-checked against
+    rejects.
+- **Title cleaning & video fallback (`lyrics_match_keys.dart`, `run_online_lookup.dart`):**
+  - `searchArtist` strips YouTube channel suffixes (` - Topic`, trailing `VEVO`).
+  - `searchTitle` (skipped above 500 chars to avoid regex backtracking) strips
+    bracketed/` - `/` | ` noise (official/lyric video, remaster, radio edit,
+    trailing `ft. X`) and a leading `Artist - ` matching `artistNameKeys`, while
+    preserving version words (`live`, `remix`, `acoustic`, `cover`, `demo`,
+    `karaoke`).
+  - `splitVideoTitle` builds a `fallbackQuery` when a streamed track's raw title
+    does not contain its channel/artist name and its cleaned title has
+    `Head - Rest`. On a `LookupMiss`, `runOnlineLookup` retries once with
+    `fallbackQuery` (at most 2 `search` and `2 * maxLookupFetches` = 6 `lyrics`
+    calls per source).
+- **Cache key (`onlineLyricsCacheKey`):** `sha256` of
+  `v1|folded primary artist|normalized title|folded album|rounded seconds` built
+  from the **raw tags** (never `searchTitle`, never `tracks.song_key`, which
+  omits album and duration). Own-source rows use `SourceItem.cacheKey` instead.
+
+## Resolution priority and `openSources`
+
+`resolveTrackLyrics` (`lib/src/lyrics/domain/online/online_resolution.dart`) is
+the single pure priority ladder:
+
+1. `LyricsChoice.off` -> `LyricsOff(available)`.
+2. `LyricsChoice.file` with local/cloud file lyrics -> `LyricsShown(local)` (beats pin).
+3. Usable `LyricsPins` row -> `LyricsShown` or `LyricsInstrumental`.
+4. Local or cloud file-tier lyrics (`tag` / `lrc`) -> `LyricsShown(local)`.
+5. `!sourcesLoaded` (plugin list or own-source manifest still loading) ->
+   `LyricsLoading` (nothing asked).
+6. Cached online result of a known source (within `maxDurationDelta`, not
+   rejected; synced > plain > instrumental, source order within tier) -> shown
+   immediately (never `LyricsSearching`). `openSources` decides whether higher
+   sources still search in background: over plain lyrics, any open non-resting
+   source; over synced/instrumental, only the track's own source if ordered
+   above it.
+7. No sources -> `LyricsNoSource`; `!autoOn` (neither `lyrics.auto_search` nor
+   one-song `lyricsSearchOnceProvider`) -> `LyricsNone(autoOff)`.
+8. No eligible sources: held own source -> `LyricsNone(notPlaying)`; no lyrics
+   plugins -> `LyricsNoSource`; not auto-searchable ->
+   `LyricsNone(notSearchable)`; all disabled -> `LyricsNotFound(asked: 0)`.
+9. No open sources (all have fresh misses within `notFoundTtl = 14 days`) ->
+   `LyricsNotFound` (or `LyricsNoSource(missedAt:)` when only own source).
+10. Live `LookupOutcome` (before `liveUntil`, ignoring stale `overLyrics` ends
+    when no lyrics are shown yet) -> mapped state with `wakeAt`; else askable
+    open sources -> `LyricsSearching` (exception: when only the own source is
+    open alongside closed lyrics plugins and `ownAskedBefore` is true, stays
+    `LyricsNotFound` without reverting to a spinner); else all open sources are
+    paused/backed-off/needs-config -> `endOutcome`.
+
+- **Single open-source rule:** Both `resolveTrackLyrics` and `OnlineLookups`
+  call `openSources` (`open_sources.dart`) so UI state and background jobs never
+  disagree.
+- **Playing-source placeholder (`playing_source_row.dart`):** `playingSourceId`
+  (`'playing-source'`) stands for the track's own streaming plugin in
+  `lyrics.online_sources` (prepended enabled by default via `withPlayingRow`
+  without mutating saved prefs). `sourcesForTrack` substitutes the track's live
+  `SourceItem` (inheriting the row's enabled switch) or drops it for local
+  tracks. In `storedTrackLyricsProvider` only, a removed own plugin is retained
+  disabled when it still has a cached result.
+
+### Online lyrics settings (`lib/src/lyrics/state/lyrics_settings.dart`)
+
+| Key | Default | Role |
+|---|---|---|
+| `lyrics.auto_search` | `true` | Automatic online lookup for playing tracks without local lyrics |
+| `lyrics.online_sources` | `[]` | Device-local ordered list of `{id, on}` prefs (`playing-source` + lyrics plugins) |
+
+## Lookup engine, backoff, own-source runs, and tapped fetch
+
+- **`OnlineLookups` (`lib/src/lyrics/data/online/online_lookups.dart`):**
+  App-lifetime engine (never touches a Riverpod `Ref` so late answers cannot hit
+  a disposed provider). Jobs key on `LookupTarget.jobKey` (tag cache key +
+  own-source item key). Asks open sources serially in user order; a plain match
+  is cached and shown while remaining sources look for synced lyrics; a synced
+  match ends the walk. Failed lookups are never cached (`outcomes` holds
+  in-memory `LookupOutcome` with `wakeAt`). `resolveLyricsState` owns the wake
+  timer (`_armWake`) and enforces the `startIfIdle` invariant whenever
+  `resolution.needsLookup` is true. Skipped (busy/plugin-changed) sources retry
+  after `skipRetry` (`30 s`).
+- **`OnlineBackoff` (`online_backoff.dart`):** In-memory per-source failure
+  pause: `minBackoff = 60 s` (or clamped `Retry-After` in `1 s..15 min` if
+  longer), plus `0..30%` random jitter (`maxBackoffJitter = 0.3`), never
+  shortened. Failures while lyrics are already on screen count toward
+  `maxTriesOverLyrics = 3`, resting that source for that `jobKey` for
+  `songRest = 15 min` after its next askable time. `lyricsRetryProvider` clears
+  all backoff/rest state and invalidates `trackLyricsProvider`.
+- **`PlayingSourceRuns` (`playing_source_runs.dart`) & started gate:**
+  Tracks at most one in-flight run per own-source item key (automatic jobs wait
+  on `whenEnded` if a tapped fetch is running). Records last failure and
+  `ownPassedOver` (suppressing repeat spinners). Automatic own-source runs wait
+  until `playbackStartedProvider` confirms the track actually started playing.
+- **Tapped fetch (`playing_source_fetch.dart`):** Tapping the track's own
+  source row in the modal ignores `lyrics.auto_search`, row switch, started
+  gate, and backoff, and never feeds backoff. If the row was not in a failure
+  state (or a prior failed tap set `PlayingRun.wanted = true`), the tap carries
+  `use = true` (pin + clear choice on success, unless `PlayingChoiceSnapshot`
+  changed mid-flight); otherwise it retries an automatic failure (`use = false`,
+  cache-only). Closing the modal does not cancel it; changing the loaded track
+  cancels it.
+
+## Commands, modal, and manual picker
+
+- **`OnlineLyricsCommands` (`online_lyrics_commands.dart`):** All mutations run
+  inside DB-only transactions (no network inside a transaction; content hashes
+  computed beforehand, offloaded above 16 KiB): `keep` (manual pick -> pin +
+  drop `file` choice), `keepAuto` (pin shown auto result), `keepPlaying` (pin
+  cached own-source result + clear choice), `storePlaying` (atomic cache +
+  conditional pin after `PlayingChoiceSnapshot` check), `reject` (writes
+  `lyrics_rejects` with `contentHash`, deletes non-own cache row, clears pin if
+  shown, notifies lookup), `useFile`, `useOnline`. `PinStore` / `RejectStore`
+  use `INSERT ... SELECT ... FROM tracks WHERE id = ?` so GC'd tracks return
+  `StoreResult.notStored` instead of throwing.
+- **Manual search (`online_search.dart`, `online_search_provider.dart`):**
+  `OnlineSearch` queries every selected lyrics plugin in parallel with free text
+  (never feeds automatic backoff; `rankCandidates` keeps rejected results marked
+  so the user can still inspect/override them) and fetches candidate bodies on
+  demand (`fetchBody`).
+- **UI entry points:** `showLyricsForTrack` (`lyrics_for_track_modal.dart`)
+  opens the source modal; `showLyricsPicker` / `LyricsPickerHost`
+  (`lib/src/lyrics/ui/picker/lyrics_picker.dart`) runs manual search/preview.

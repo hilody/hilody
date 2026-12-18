@@ -18026,6 +18026,12 @@ abstract class AppLocalizations {
   /// **'Leave blank to keep your saved password.'**
   String get cloudKeep;
 
+  /// No description provided for @cloudOriginPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-enter your password when changing the server address'**
+  String get cloudOriginPassword;
+
   /// No description provided for @cloudAppPassword.
   ///
   /// In en, this message translates to:
@@ -18727,6 +18733,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t undo because library folders changed'**
   String get cloudFolderUndoStale;
+
+  /// No description provided for @cloudWholeAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole account'**
+  String get cloudWholeAccount;
+
+  /// No description provided for @cloudLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders in the library yet. Add one here, or use ⋮ › Add to library on a folder on the {kind} page.'**
+  String cloudLibraryEmpty(String kind);
+
+  /// No description provided for @cloudFolderRemoveTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library: {name}'**
+  String cloudFolderRemoveTooltip(String name);
+
+  /// No description provided for @cloudRootFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Root folder'**
+  String get cloudRootFolder;
 }
 
 class _AppLocalizationsDelegate

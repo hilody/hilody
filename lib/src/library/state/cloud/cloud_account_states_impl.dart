@@ -1,9 +1,10 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, Timer, unawaited;
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import '../../../database/database.dart' show RemoteLibraryFolder;
 import '../../../database/state/database_providers.dart';
 import '../../../database/track_visibility.dart';
 import '../../../foundation/async/cancel_token.dart';
@@ -33,6 +34,7 @@ import '../../data/cloud/enrich_runner.dart';
 import 'cloud_accounts_providers.dart';
 import 'cloud_sync_controller.dart';
 
+export '../../../database/database.dart' show RemoteLibraryFolder;
 export '../../../foundation/async/cancel_token.dart';
 export '../../../foundation/result.dart';
 export '../../../storage/domain/cloud/source_error.dart';
@@ -47,8 +49,10 @@ export '../../data/cloud/cloud_account_repository.dart'
         Edited,
         DuplicateOf,
         DifferentRoot,
-        NeedsFolderDecision;
+        NeedsFolderDecision,
+        NeedsPassword;
 export '../../data/cloud/cloud_accounts_query.dart' show CloudAccountView;
+export '../../data/cloud/cloud_address.dart' show sameCloudOrigin;
 export 'cloud_accounts_providers.dart';
 export 'cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;
 
@@ -130,6 +134,12 @@ final cloudSongCountProvider = StreamProvider.autoDispose.family<int, String>((
       .map((r) => r.read<int>('n'));
 });
 
+final cloudLibraryFoldersProvider = StreamProvider.autoDispose
+    .family<List<RemoteLibraryFolder>, String>(
+      (ref, uid) =>
+          ref.watch(cloudAccountRepositoryProvider).libraryFolders(uid),
+    );
+
 final cloudFoldersProvider = StreamProvider.autoDispose
     .family<Set<String>, String>(
       (ref, uid) => ref
@@ -174,8 +184,8 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   }
 }
 
-/// Route cancellation reaches the network even though the repository creates
-/// a new token for each connection and probe. Never return late successes.
+/// Route cancellation reaches the network and stops pending commits before
+/// mutation. Never return late successes.
 CloudAccountRepository checkingRepository(
   CloudAccountRepository repo,
   CancelToken token,
@@ -193,6 +203,7 @@ CloudAccountRepository checkingRepository(
   ),
   repo.sync,
   repo.events,
+  defaultCancel: token,
 );
 
 class _AccountCheck implements StorageProvider, RemoteScanProvider {
@@ -206,19 +217,47 @@ class _AccountCheck implements StorageProvider, RemoteScanProvider {
   Future<Result<T, SourceError>> _check<T>(
     Future<Result<T, SourceError>> Function() request,
   ) async {
-    if (!token.isCancelled) {
-      final remaining = const Duration(seconds: 10) - _elapsed.elapsed;
-      const timeout = Err<Never, SourceError>(
-        SourceError(SourceErrorKind.timeout),
-      );
-      if (remaining <= Duration.zero) return timeout;
-      final result = await request().timeout(
-        remaining,
-        onTimeout: () => timeout,
-      );
-      if (!token.isCancelled) return result;
+    if (token.isCancelled) {
+      return const Err(SourceError(SourceErrorKind.cancelled));
     }
-    return const Err(SourceError(SourceErrorKind.cancelled));
+    final remaining = const Duration(seconds: 10) - _elapsed.elapsed;
+    const timeout = Err<Never, SourceError>(
+      SourceError(SourceErrorKind.timeout),
+    );
+    if (remaining <= Duration.zero) return timeout;
+    final completer = Completer<Result<T, SourceError>>();
+    final timer = Timer(remaining, () {
+      if (!completer.isCompleted) completer.complete(timeout);
+    });
+    final removeListener = token.listen(() {
+      if (!completer.isCompleted) {
+        completer.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+      }
+    });
+    unawaited(
+      request().then(
+        (value) {
+          if (!completer.isCompleted) {
+            completer.complete(
+              token.isCancelled
+                  ? const Err(SourceError(SourceErrorKind.cancelled))
+                  : value,
+            );
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!completer.isCompleted) {
+            completer.completeError(error, stack);
+          }
+        },
+      ),
+    );
+    try {
+      return await completer.future;
+    } finally {
+      timer.cancel();
+      removeListener();
+    }
   }
 
   @override

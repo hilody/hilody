@@ -9824,6 +9824,7 @@
   "cloudShow": "Show password",
   "cloudHide": "Hide password",
   "cloudKeep": "Leave blank to keep your saved password.",
+  "cloudOriginPassword": "Re-enter your password when changing the server address",
   "cloudAppPassword": "Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.",
   "cloudName": "Display name",
   "cloudAuto": "Filled in from the address. You can change it later.",
@@ -10083,5 +10084,23 @@
       }
     }
   },
-  "cloudFolderUndoStale": "Couldn’t undo because library folders changed"
+  "cloudFolderUndoStale": "Couldn’t undo because library folders changed",
+  "cloudWholeAccount": "Whole account",
+  "cloudLibraryEmpty": "No folders in the library yet. Add one here, or use ⋮ › Add to library on a folder on the {kind} page.",
+  "@cloudLibraryEmpty": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudFolderRemoveTooltip": "Remove from library: {name}",
+  "@cloudFolderRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudRootFolder": "Root folder"
 }

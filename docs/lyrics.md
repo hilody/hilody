@@ -1,0 +1,249 @@
+# Lyrics (offline, loading, and views)
+
+Read when modifying embedded-lyrics extraction, LRC decoding/parsing, local
+lyrics loading/caching, unified `TrackLyrics` state, Now Playing lyrics views,
+Song Info lyrics, or Settings › Lyrics. Covers `rust/crates/hilody_media/src/tags/`,
+`rust/crates/hilody_bridge/src/api/lyrics.rs`, `lib/src/lyrics/` (offline core
+and UI), and `lib/src/screens/settings/ui/lyrics/`. See also
+[lyrics-online.md](lyrics-online.md),
+[lyrics-translation.md](lyrics-translation.md), [database.md](database.md),
+[playback.md](playback.md), and [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## Overview, composition-root seams, and layer boundaries
+
+```text
+Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
+                             │
+                             ▼
+     LyricsLoader (TagReadQueue + PathFlights + LyricsReadCache)
+                             │   CloudLyrics (Subsonic / WebDAV .lrc)
+                             ▼     │ (cloud + lookup:true + no pin)
+  DB (watchLyricsFacts, pins, cache, rejects) ──► resolveLyricsState(lookup:)
+                             │                       ▲
+                             ▼                       │ (playing + lookup:true)
+       TrackLyrics (11 states, + introGap)   OnlineLookups / SourceLyricsPort
+                             │
+              ┌──────────────┴──────────────┐
+              ▼                             ▼
+  Now Playing / Lyrics views        Song Info / Song menu
+  (trackLyricsProvider,             (storedTrackLyricsProvider,
+   SyncedLyricsView, LyricsCard)     LyricsSongEntry)
+```
+
+- **Composition-root wiring (`lib/hilody.dart`):**
+  1. `LyricsExtension` (`lib/src/lyrics/lyrics_extension.dart`) registers
+     `SongDetailSection(id: 'lyrics')` (`SongInfoLyricsSection`).
+  2. `localLyricsReaderProvider` overridden with `NativeLocalLyricsReader()`.
+  3. `songLyricsEntryProvider` overridden with `const LyricsSongEntry()`
+     (provides the song menu's "Lyrics source" subtitle and opens per-song
+     lyrics without `library/` importing `lyrics/`).
+  4. `translationAppLanguageOverride` bridges `appLanguageProvider` to
+     `translationAppLanguageProvider` (see
+     [lyrics-translation.md](lyrics-translation.md)).
+  5. `sourceLyricsOverride` binds `sourceLyricsPortProvider` to
+     `onlineSourceLyricsProvider` (see [lyrics-online.md](lyrics-online.md)).
+  6. `cloudLyricsOverride` (in `cloudAppOverrides`) binds `cloudLyricsProvider`
+     (default `NoCloudLyrics`) to `cloudLyricsServiceProvider` (`CloudLyricsImpl`,
+     see [cloud.md](cloud.md)).
+- **Layer import contract:**
+  - Only `lib/src/lyrics/data/native_local_lyrics_reader.dart` imports
+    `lib/src/rust/`.
+  - `lib/src/lyrics/state/` legitimately imports `lib/src/database/`
+    (`database_providers.dart`, `app_database.dart`, `tables.dart`) to wire
+    DB-backed stores and queries into Riverpod providers (7 files).
+  - Known boundary leak: `lib/src/lyrics/ui/song_lyrics_entry_impl.dart`
+    imports `lib/src/database/app_database.dart` directly because
+    `SongLyricsEntry.label` receives `AppDatabase`.
+
+## Embedded lyrics reader and bridge (Rust)
+
+- **Format routing (`rust/crates/hilody_media/src/tags/lyrics_reader.rs`):**
+  Probes content first (extension hint as fallback) using lofty with
+  `ParsingMode::BestAttempt`, `read_cover_art(false)`, `read_properties(false)`.
+  Formats carrying lyrics data that lofty's generic `TaggedFile` drops are read
+  as concrete types (`lyrics_reader/extract.rs`):
+  - **ID3v2 formats (`Mpeg`, `Wav`, `Aiff`):** extracts binary `SYLT` frames
+    and case-insensitive `TXXX:LYRICS` / `TXXX:UNSYNCEDLYRICS` fallback text.
+  - **Vorbis formats (`Flac`, `Vorbis`, `Opus`):** extracts case-insensitive
+    `UNSYNCED LYRICS` (with space, written by foobar2000) as fallback text.
+  - **All other formats:** generic `Probe::read()`.
+  Assembly prefers generic `ItemKey::Lyrics` then `ItemKey::UnsyncLyrics`
+  (primary tag first, then other tags) over concrete fallback text; `SYLT`
+  lines accompany text when present. Blank text or text exceeding
+  `MAX_LYRICS_TEXT_BYTES` (`1 MiB`) is dropped.
+- **ID3v2 `SYLT` parsing (`rust/crates/hilody_media/src/tags/lyrics_sylt.rs`):**
+  Skips frames > `MAX_SYLT_FRAME_BYTES` (`4 MiB`), normalizes non-ASCII-letter
+  language codes (e.g., `\0\0\0`) to `xxx`, ignores non-millisecond timestamps
+  (MPEG-frame timestamps are unsupported), prefers `SyncTextContentType::Lyrics`
+  over `Other` (ignoring chords/events/trivia), joins karaoke syllable entries
+  into lines, trims line breaks, caps at `MAX_SYNCED_LINES` (`10 000`) and
+  `MAX_SYNCED_TEXT_BYTES` (`1 MiB`), and stably sorts by `time_ms`.
+- **Broken ID3v2 recovery (`rust/crates/hilody_media/src/tags/id3_recovery/`):**
+  Shared with the scanner (see [library-scan.md](library-scan.md)). When a
+  concrete read of MP3, WAV, AIFF, or ID3v2-prefixed FLAC fails with a
+  non-transient error, `recover` loads tags within `MAX_ID3_FALLBACK_BYTES`
+  (`16 MiB`, at most `MAX_ID3_PREFIXES = 4` prefixes or `MAX_ID3_CHUNKS = 4`
+  chunks scanning at most `MAX_IFF_CHUNKS = 1024` IFF chunks), bounds frame
+  walks with `bound_tag` to `MAX_ID3_FALLBACK_FRAMES` (`1024`) before handing
+  bytes to symphonia's `Id3v2Reader`. Non-transient failures on MP3/WAV/AIFF
+  (including empty/truncated files) return recovered lyrics or `Ok(None)`;
+  Vorbis/Opus/unprefixed FLAC parse failures return `Err`. Transient I/O errors
+  always propagate as `Err` for retry.
+- **Bridge contract (`rust/crates/hilody_bridge/src/api/lyrics.rs`):**
+  `read_embedded_lyrics(path)` opens via `open_source` (rejecting FIFOs/devices
+  with `Unsupported`) and spawns one dedicated named thread (`hilody-lyrics`)
+  under `guarded` (never a thread pool, so a dead network mount stuck in the
+  kernel cannot starve other reads). Caller waits `READ_TIMEOUT` (`10 s`). On
+  timeout, the thread is marked `ABANDONED` and counted against
+  `MAX_STUCK_THREADS` (`2`); while `stuck >= 2`, new reads fail immediately
+  with transient `Timeout` without spawning. When an abandoned thread later
+  unblocks, `EndGuard` frees its slot. Because the cap is checked at start and
+  running reads are not counted, Dart callers must serialize tag reads one at a
+  time (`TagReadQueue`).
+
+## Local loading, cache, and unified state
+
+- **Decoding & LRC parsing (`lib/src/lyrics/domain/`):**
+  - `decodeLyricsBytes` (`lyrics_text_decoder.dart`): UTF-8 BOM, UTF-16 LE/BE
+    BOM (unpaired surrogates -> U+FFFD), strict UTF-8, then Latin-1 fallback.
+    Never throws.
+  - `parseLyricsText` (`lrc_parser.dart`): caps at `maxLyricLines = 10 000`,
+    `maxTimeTagsPerRow = 100`, `maxLyricsTextChars = 1 << 20` (synced and plain
+    capped separately). Recognizes standard meta tags (`[offset:ms]` shifts all
+    times, clamping below zero to zero). Stacked time tags duplicate the line;
+    enhanced-LRC word tags (`<mm:ss.xx>`) populate `LyricLine.words` on the
+    first tag copy only and are stripped from display text. Returns synced
+    lyrics (stably sorted) iff at least one timed line has non-empty text;
+    otherwise returns trimmed plain lines or `null`.
+- **Sidecar `.lrc` reading (`lib/src/lyrics/data/lrc_file_read.dart`):**
+  Stats regular files only (never opens FIFOs/dirs), enforces `lrcMaxBytes = 1 MiB`
+  on stat and read (`read(maxBytes + 1)`), bounds both by `lrcReadTimeout = 5 s`.
+  Permission denied and not-found are permanent (`null`); all other I/O errors
+  and timeouts are transient `LyricsReadFailure`. `PathFlights` coalesces
+  in-flight stats/reads per key so a stalled mount holds at most one pending
+  call per path. Logs carry track ID and error kind only, never paths or lyric
+  text.
+- **Loader, queue & cache (`lyrics_loader.dart`, `tag_read_queue.dart`, `lyrics_read_cache.dart`):**
+  - `LyricsLoader` reads embedded tags and `.lrc` (scanned locator or probed
+    `<stem>.lrc` / `<stem>.LRC`) in parallel; one failing source never blocks
+    the other.
+  - `TagReadQueue` keeps at most 1 native tag read in flight, LIFO (newest
+    waiting request next). Cancelling drops only queued requests (failing with
+    `LyricsSuperseded`); running reads stay joinable.
+  - `lyrics_parse_jobs.dart` offloads decode/parse to a worker isolate via
+    `Isolate.run` only when input exceeds `lyricsIsolateThreshold` (`16 KiB`).
+  - `LyricsReadCache` is an in-memory LRU bounded by `maxEntries = 8` and
+    `maxTextChars = 4 << 20` (UTF-16 code units, not bytes), keyed by
+    `(trackId, audioPath, trackRevision, lrcStat)`. Incomplete (transiently
+    failed) reads are returned but never cached. `peek(trackId)` returns the
+    newest cached read synchronously without touching recency (for menus).
+- **Facts & user choices:**
+  - `watchLyricsFacts` (`lyrics_facts_query.dart`) joins `tracks`, `sources`,
+    `track_details`, `track_lyrics_choices`, and a `track_artists` subquery
+    (watching all five tables), selecting `sources.uid AS source_uid` and
+    producing `LyricsFacts` (including `SourceItem` for live `plugin` +
+    `remote` tracks, and `CloudLyricsItem` in `cloudItem` for live `subsonic` /
+    `webdav` tracks with `status` `present` or `remote` — WebDAV only when
+    `track_details.lrc_locator` is non-empty so missing sidecars incur no
+    network request). Audio path and playability come exclusively from
+    `PlayableResolver`.
+  - `lyrics_choice_store.dart` / `lyricsChoiceCommandsProvider` expose
+    `setOff`, `setFile`, `clear`, and `toggle` on `track_lyrics_choices`.
+    Writing a choice or flipping `lyrics.local_first` never re-reads files.
+- **Selection, state machine & providers (`track_lyrics_providers.dart`, `stored_track_lyrics_provider.dart`):**
+  - `pickLocalLyrics` (`local_lyrics_pick.dart`) orders: synced in preferred
+    local source (`lyrics.local_first`: `tag` or `lrc`), synced in other, plain
+    in preferred, plain in other.
+  - `LyricsOrigin` has three values: `tag`, `lrc`, `online`.
+  - `TrackLyrics` (`lyrics_status.dart`) has 11 states: `LyricsLoading`,
+    `LyricsShown`, `LyricsNone` (`autoOff` | `notSearchable` | `notPlaying`),
+    `LyricsOff`, `LyricsUnavailable`, `LyricsSearching`, `LyricsNotFound`,
+    `LyricsNoSource`, `LyricsInstrumental`, `LyricsLookupFailed`,
+    `LyricsLookupPaused`.
+  - `localLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is strictly local
+    (zero network work) and re-runs only when `LyricsFacts.readKey` changes.
+    Any `RemoteStream` or transient `UnplayableReason.remote` returns an empty
+    `LocalLyricsRead()` so cloud file lyrics, online cache, and lookup proceed;
+    truly unplayable tracks return `LocalLyricsRead.unavailable(reason)`.
+  - `cloudLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is a separate
+    network-backed file-tier reader for a live `RemoteStream` with `CloudOrigin`
+    and `facts.cloudItem != null`. It calls `cloudLyricsProvider.fetch`
+    (`CloudLyricsImpl`: `StorageProvider.fetchLyrics`, 512-entry per-session
+    LRU miss cache skipping transient errors and Subsonic `extensionsPending`,
+    per-account drop cancellation, auth failure reporting), parses via
+    `parseLyricsText` (offloaded > `16 KiB`) as `LyricsOrigin.lrc` (WebDAV
+    sidecars) or `LyricsOrigin.tag` (Subsonic), and publishes hits to
+    `_publishedCloudLyricsProvider` (128-entry LRU).
+  - `resolveLyricsState(ref, id, lookup:)` backs both `trackLyricsProvider(id)`
+    (`lookup: true`, starts cloud lyrics fetch when `!f.off` and no pin wins or
+    `f.file` is set, waiting on `lyricsPinProvider` first so pins skip network
+    work; starts online lookup only for the playing track) and
+    `storedTrackLyricsProvider(id)` (`lookup: false`, never starts cloud
+    fetches, online lookups, or wake timers, reusing `_publishedCloudLyricsProvider`
+    if already loaded; used by Song Info and AI tools). Cloud hits merge into
+    `pickLocalLyrics` so user pins win and online lookup acts as fallback.
+  - `withIntroGap` (`lyrics_intro_gap.dart`) prepends a synthetic gap line at
+    `Duration.zero` when synced lyrics start at or after `introGapThreshold`
+    (`5 s`). Applied only on display, never stored or hashed.
+
+### Offline lyrics settings (`lib/src/lyrics/state/lyrics_settings.dart`)
+
+| Key | Default | Values / role |
+|---|---|---|
+| `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
+| `lyrics.align` | `start` | `start`, `center` (`LyricsAlign`) |
+| `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
+| `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
+| `lyrics.local_first` | `tag` | `tag`, `lrc` (`LocalFirst`) |
+
+Online keys (`lyrics.auto_search`, `lyrics.online_sources`) live in
+[lyrics-online.md](lyrics-online.md); translation keys live in
+[lyrics-translation.md](lyrics-translation.md).
+
+## Views, Song Info, and Settings
+
+- **Sizing & layout:** `KLyricsMetrics` / `KLyricsMetricsBuilder`
+  (`packages/hilody_ui/lib/src/widgets/media/k_lyrics_metrics.dart`) compute
+  responsive line size and padding; `lib/src/lyrics/` uses no `LayoutBuilder`
+  (shell widgets outside `lyrics/` do).
+- **Synced scrolling (`synced_lyrics_view.dart`, `synced_lyrics_scroll.dart`):**
+  - `super_sliver_list` (`SuperListView` + `ListController`) is confined to
+    synced lyrics so thousand-line files jump to unbuilt lines without building
+    intermediate widgets.
+  - Current line anchors at `lyricsAnchor = 0.4`. `playingLyricsLineProvider`
+    updates a shared `ValueNotifier<int>` so playback position ticks rebuild at
+    most two lines.
+  - User drag/wheel/trackpad pauses auto-scroll (`takeOver`), updates
+    `locateSide` (`KLocateSide`), and starts the `lyrics.auto_return` timer if
+    configured. Coordinates with `KPullScope` so pull-to-dismiss gestures defer
+    reveals until release.
+  - Plain lyrics render in `PlainLyricsView`. Both views mount
+    `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **Mobile card & hide (`lyrics_card.dart`, `lyrics_hidden_provider.dart`):**
+  Now Playing card/line placement is owned by
+  [shell-and-navigation.md](shell-and-navigation.md). Hiding the mobile lyrics
+  block (`lyricsHiddenProvider` / `lyricsBlockHiddenProvider`) tracks the
+  current `(entryId, trackId)` (adopting the durable DB entry ID once when an
+  ephemeral negative ID settles) and clears automatically when another queue
+  entry plays or synced lyrics arrive.
+- **Song Info & Song Menu:**
+  - `SongInfoLyricsSection` (`lib/src/lyrics/ui/song_info/song_info_lyrics_section.dart`)
+    watches `storedTrackLyricsProvider(id)` (zero network/plugin runs) and opens
+    `showFullLyrics` or the per-track lyrics modal.
+  - `LyricsSongEntry` (`song_lyrics_entry_impl.dart`) reads DB choice/pin plus
+    `lyricsLoaderProvider.peek(id)` (never reads audio or `.lrc` files for a
+    menu) and opens `showLyricsForTrack(context, id, followsPlaying: false)`.
+- **Settings › Lyrics (`lib/src/screens/settings/ui/lyrics/`):**
+  - Deep-link locations declared in `lib/src/lyrics/ui/lyrics_settings_link.dart`
+    so `lyrics/` never imports `screens/`: `/settings/lyrics`,
+    `?section=sources`, `?section=translation`, and `/settings/plugins?kind=lyrics`.
+    `LyricsSettingsPage` waits for `lyricsSourcesLoadedProvider` (`revealReady`)
+    before scrolling to a deep-linked section.
+  - Sections in order: `LyricsDisplaySection` (4 live pickers + `SoonRow`
+    romanization and mobile keep-awake), `LyricsFindSection` (`lyrics.auto_search`
+    switch, `lyrics.local_first` picker, `SoonRow` auto-save),
+    `LyricsSourcesSection` (reorderable toggle list with pinned `playing-source`
+    row + lyrics plugins, and add-source link), `lyricsWhereSection` (`SoonRow`
+    desktop floating / mobile lock screen), `LyricsTranslationSection` (see
+    [lyrics-translation.md](lyrics-translation.md)), `lyricsSpeechSection`
+    (`SoonRow` speech-to-lyrics).
