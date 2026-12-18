@@ -1059,6 +1059,43 @@ void main() {
       'a/t4.flac:bytes=32768-60007',
     ]);
   });
+
+  test('rows with an older cloud cover version and stale key are re-extracted once and replaced', () async {
+    files.addAll({'a/song.flac': '1', 'a/cover.jpg': '2'});
+    await list();
+    final track = (await rows()).single;
+    await fixture.db.customStatement(
+      "UPDATE tracks SET tags_version=?, cover_key='old-broken-key', cover_scan_version=1 WHERE id=?",
+      [cloudTagsVersion, track.id],
+    );
+
+    artKey = 'healed-cover-key';
+    expect(await enrich().run(uid, CancelToken()), 1);
+    final healed = (await rows()).single;
+    expect(healed.coverKey, 'healed-cover-key');
+    expect(healed.coverScanVersion, cloudCoverVersion);
+    expect(cloudCoverVersion, greaterThan(1));
+
+    // Re-extracted once only.
+    expect(await enrich().run(uid, CancelToken()), 0);
+
+    // Re-extraction returning no cover also clears a stale key.
+    await fixture.db.customStatement(
+      "UPDATE tracks SET cover_key='stale-key', cover_scan_version=1 WHERE id=?",
+      [track.id],
+    );
+    final clearRunner = EnrichRunner.webDav(
+      fixture.db,
+      provider,
+      cache,
+      decode: (paths) async => {for (final p in paths) p: TagRead(path: p)},
+      extract: (_, {required sidecars}) async => null,
+    );
+    expect(await clearRunner.run(uid, CancelToken()), 1);
+    final cleared = (await rows()).single;
+    expect(cleared.coverKey, isNull);
+    expect(cleared.coverScanVersion, cloudCoverVersion);
+  });
 }
 
 class _FakeCoverMaker implements CoverMaker {

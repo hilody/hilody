@@ -516,7 +516,7 @@ class EnrichRunner {
       await db.batch((batch) {
         for (final e in artwork.entries) {
           batch.customStatement(
-            'UPDATE tracks SET cover_key=coalesce(cover_key,?),cover_scan_version=?,cover_error=NULL WHERE id=?',
+            'UPDATE tracks SET cover_key=?,cover_scan_version=?,cover_error=NULL WHERE id=?',
             [e.value, cloudCoverVersion, e.key],
           );
         }
