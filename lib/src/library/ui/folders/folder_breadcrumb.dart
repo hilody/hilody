@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/browse/folder_tree.dart';
 import 'folder_locations.dart';
 import 'folder_place.dart';
 import 'folder_tile.dart';
@@ -46,9 +47,17 @@ List<KBreadcrumbSegment> folderSegments(
           : root.relativeKey(node.key).split('/');
       final segments = <KBreadcrumbSegment>[];
       final atRoot = parts.isEmpty;
-      String location() => root.folder == null
-          ? root.source.accountName
-          : folderLocationLabel(l10n, root.folder!, mobile: mobile);
+      String location() => switch (root.source) {
+        LocalFolderRoot(:final local) => folderLocationLabel(
+          l10n,
+          local,
+          mobile: mobile,
+        ),
+        CloudFolderRoot(:final accountName, :final isWholeAccount) =>
+          mobile || isWholeAccount
+              ? accountName
+              : '$accountName · ${root.node.name}',
+      };
       if (multiRoot) {
         segments.add(seg(l10n.libraryFoldersAll, FolderLocation.top));
         final label = root.ambiguous

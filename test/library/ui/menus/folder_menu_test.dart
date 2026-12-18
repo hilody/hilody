@@ -169,4 +169,45 @@ void main() {
       isNull,
     );
   });
+
+  test('cloud folders never offer Exclude or Reveal', () {
+    const cloudRoot = CloudFolderRoot(
+      sourceId: 9,
+      sourceUid: 'dav1',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      folderKey: 'Music/Albums',
+      displayPath: 'Music/Albums',
+    );
+    MenuSpec cloudMenu({
+      MenuOrigin origin = const MenuOrigin.list(),
+      String? excludeKey,
+    }) => buildFolderMenu(
+      FolderMenuData(
+        folder: cloudRoot,
+        key: 'Music/Albums/Adele',
+        name: 'Adele',
+        ids: trackIds(4),
+        directIds: trackIds(2),
+        subfolders: 1,
+        durationMs: 600000,
+        excludeKey: excludeKey,
+      ),
+      origin,
+      env(canReveal: true),
+    );
+
+    final listSpec = cloudMenu();
+    expect(hasRow(listSpec, MenuItemId.exclude), isFalse);
+    expect(rowOf(listSpec, MenuItemId.goFolder).trailing, isNull);
+    expect(
+      hasRow(cloudMenu(excludeKey: 'Music/Albums/Adele'), MenuItemId.exclude),
+      isFalse,
+    );
+
+    final ownSpec = cloudMenu(origin: const MenuOrigin.own());
+    expect(hasRow(ownSpec, MenuItemId.exclude), isFalse);
+    expect(hasRow(ownSpec, MenuItemId.reveal), isFalse);
+    expect(hasRow(ownSpec, MenuItemId.goFolder), isFalse);
+  });
 }

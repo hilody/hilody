@@ -134,7 +134,17 @@ trio). Readers always use stored columns and never recompute keys. Changing
   no owner rows. Folder trees (`folder_tree.dart`, `folder_rows_query.dart`)
   combine `LocalFolderRoot` and live WebDAV `cloudFolderRoots`
   (`remote_library_folders`; `docs/cloud.md`). Each WebDAV root shows only its
-  display-path subtree; folder identity is `(sourceId, folderKey)`.
+  display-path subtree; folder identity is `(sourceId, folderKey)`. In
+  `RootsPlace`, each cloud root uses `RootIcon.cloud()`, shows the account on
+  mobile or `host › displayPath` on desktop (host only for a whole-account
+  root, `cloudRootLocationLabel`), and maps `cloudStatusProvider`
+  (`CloudSyncStatus`) via `cloudRootLine` to a `cloudListing` prefix or dimmed
+  `cloudOffline` / `cloudLogin` line. At a cloud root the mobile header
+  (`folderHeaderModel`) puts the account (or host for a whole account) on the
+  small line and sets `KFolderKind.cloud` (shown when it is the top); deeper
+  mobile headers and `flatFolders` paths start with the account name (once for
+  whole-account roots), desktop `folderSegments` keep `account · folder`, and
+  `buildFolderMenu` omits Exclude and Reveal for cloud folders.
   `compactFoldersProvider` (`library.compact_folders`, default `true`) merges
   single-subfolder chains in rows only (Back/header climb real folders).
   - *Folder sort & play:* songs inside a folder level or a folder opened from

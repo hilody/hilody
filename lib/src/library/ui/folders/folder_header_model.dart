@@ -1,6 +1,7 @@
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../platform/domain/storage_volumes.dart';
+import '../../domain/browse/folder_tree.dart';
 import '../../domain/music_folder.dart';
 import 'folder_locations.dart';
 import 'folder_place.dart';
@@ -61,38 +62,61 @@ FolderHeaderModel? folderHeaderModel(
         up: place.parent,
       );
     case LevelPlace(:final root, :final node, :final multiRoot):
-      final rootName = root.ambiguous
-          ? '${root.folder == null ? root.source.accountName : locationOf(root.folder!)} · ${root.node.name}'
-          : root.node.name;
-      if (node.key == root.node.key) {
-        return FolderHeaderModel(
-          title: rootName,
-          parents: multiRoot
-              ? [allFolders]
-              : [
-                  ?(root.folder == null
-                      ? root.source.accountName
-                      : _locationLine(root.folder!, locationOf)),
-                ],
-          kind: root.folder == null
-              ? KFolderKind.folder
-              : _kindOf(root.folder!.volume),
-          up: place.parent,
-        );
+      switch (root.source) {
+        case CloudFolderRoot cloud:
+          if (node.key == root.node.key) {
+            final parent = cloud.isWholeAccount
+                ? (cloud.host.isEmpty ? cloud.accountName : cloud.host)
+                : cloud.accountName;
+            return FolderHeaderModel(
+              title: root.node.name,
+              parents: [parent],
+              kind: KFolderKind.cloud,
+              up: place.parent,
+            );
+          }
+          final parts = root.relativeKey(node.key).split('/');
+          return FolderHeaderModel(
+            title: node.name,
+            parents: [
+              cloud.accountName,
+              if (!cloud.isWholeAccount) root.node.name,
+              for (var i = 0; i < parts.length - 1; i++)
+                root
+                        .nodeAt(root.fullKey(parts.sublist(0, i + 1).join('/')))
+                        ?.name ??
+                    parts[i],
+            ],
+            up: place.parent,
+          );
+        case LocalFolderRoot(:final local):
+          final rootName = root.ambiguous
+              ? '${locationOf(local)} · ${root.node.name}'
+              : root.node.name;
+          if (node.key == root.node.key) {
+            return FolderHeaderModel(
+              title: rootName,
+              parents: multiRoot
+                  ? [allFolders]
+                  : [?_locationLine(local, locationOf)],
+              kind: _kindOf(local.volume),
+              up: place.parent,
+            );
+          }
+          final parts = root.relativeKey(node.key).split('/');
+          return FolderHeaderModel(
+            title: node.name,
+            parents: [
+              rootName,
+              for (var i = 0; i < parts.length - 1; i++)
+                root
+                        .nodeAt(root.fullKey(parts.sublist(0, i + 1).join('/')))
+                        ?.name ??
+                    parts[i],
+            ],
+            up: place.parent,
+          );
       }
-      final parts = root.relativeKey(node.key).split('/');
-      return FolderHeaderModel(
-        title: node.name,
-        parents: [
-          rootName,
-          for (var i = 0; i < parts.length - 1; i++)
-            root
-                    .nodeAt(root.fullKey(parts.sublist(0, i + 1).join('/')))
-                    ?.name ??
-                parts[i],
-        ],
-        up: place.parent,
-      );
   }
 }
 
