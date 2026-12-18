@@ -1,34 +1,14 @@
 import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/path/posix_path.dart';
+import '../../../platform/domain/local_audio_catalog.dart';
 import '../../domain/cloud/scan_capabilities.dart';
 import '../../domain/net/source_priority.dart';
 import 'propfind_parser.dart';
 import 'webdav_client.dart';
 
 const maxDavChildren = 20000;
-final _audio = RegExp(
-  r'\.(mp3|flac|m4a|mp4|alac|aac|ogg|oga|opus|wav|aif|aiff|ape|wv|dsf)$',
-  caseSensitive: false,
-);
-bool audioKey(String key) => _audio.hasMatch(key);
-bool scanKey(String key) => !key
-    .split('/')
-    .any(
-      (p) =>
-          p.startsWith('.') ||
-          const {
-            r'$recycle.bin',
-            'system volume information',
-            '__macosx',
-            'lost+found',
-            '@eadir',
-            '#recycle',
-          }.contains(p.toLowerCase()),
-    );
-
-String parentKey(String key) {
-  final slash = key.lastIndexOf('/');
-  return slash < 0 ? '' : key.substring(0, slash);
-}
+bool audioKey(String key) => isAudioPath(key);
+bool scanKey(String key) => !key.split('/').any(isSkippedFolderName);
 
 typedef DavPage = ({DavItem self, List<DavItem> children, bool complete});
 
@@ -52,7 +32,7 @@ Future<DavPage> webDavDepth1(
   )) {
     if (item.key == key) {
       self = item;
-    } else if (item.key.isNotEmpty && parentKey(item.key) == key) {
+    } else if (item.key.isNotEmpty && folderKeyOf(item.key) == key) {
       children.add(item);
       if (children.length >= maxDavChildren) break;
     }

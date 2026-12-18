@@ -4,28 +4,20 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../../../../database/database.dart';
+import '../../../../foundation/path/posix_path.dart';
 import '../../../../storage/domain/cloud/remote_entry.dart';
 import '../../../domain/cloud/remote_revision.dart';
-
-String davDirectory(String path) {
-  final i = path.lastIndexOf('/');
-  return i < 0 ? '' : path.substring(0, i);
-}
 
 /// Populate during listing. Resolve after the last batch so the XML order
 /// does not affect matches, including a sidecar listed after its track.
 final class WebDavSidecars {
   final _files = <String, Map<String, RemoteEntry>>{};
   void add(RemoteEntry entry) {
-    final folder = davDirectory(entry.locator);
+    final folder = folderKeyOf(entry.locator);
     (_files[folder] ??= {})[entry.name.toLowerCase()] = entry;
   }
 
-  String _stem(String locator) {
-    final base = locator.split('/').last;
-    final dot = base.lastIndexOf('.');
-    return (dot < 0 ? base : base.substring(0, dot)).toLowerCase();
-  }
+  String _stem(String locator) => fileStemOf(locator).toLowerCase();
 
   Future<void> persist(AppDatabase db, int sourceId, Set<String> listed) async {
     // Four parameters per upsert row, below SQLite's legacy 999 limit.
@@ -45,7 +37,7 @@ final class WebDavSidecars {
       final reset = <int>[];
       for (final row in rows) {
         final path = row.read<String>('locator');
-        final lyric = _files[davDirectory(path)]?['${_stem(path)}.lrc'];
+        final lyric = _files[folderKeyOf(path)]?['${_stem(path)}.lrc'];
         final revision = lyric == null ? null : remoteRevision(lyric);
         final image = cover(path, 32 * 1024 * 1024);
         final art = image == null
@@ -100,9 +92,9 @@ final class WebDavSidecars {
   }
 
   String? lyrics(String locator) =>
-      _files[davDirectory(locator)]?['${_stem(locator)}.lrc']?.locator;
+      _files[folderKeyOf(locator)]?['${_stem(locator)}.lrc']?.locator;
   RemoteEntry? cover(String locator, int limit) {
-    final files = _files[davDirectory(locator)];
+    final files = _files[folderKeyOf(locator)];
     if (files == null) return null;
     for (final stem in [_stem(locator), 'cover', 'folder', 'front']) {
       for (final ext in ['jpg', 'jpeg', 'png']) {

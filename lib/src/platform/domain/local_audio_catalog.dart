@@ -17,28 +17,23 @@ bool isLyricsSidecarPath(String path) => fileExtensionOf(path) == 'lrc';
 
 const Set<String> _junkFolderNames = {
   'lost+found',
-  '@eaDir',
-  '.Trashes',
-  '.snapshot',
-  '.snapshots',
-  '.zfs',
-  '.stversions',
+  '@eadir',
   '#recycle',
-  '@Recycle',
+  '@recycle',
   '#snapshot',
-  '.@__thumb',
-  '.AppleDouble',
+  '__macosx',
+  'system volume information',
+  r'$recycle.bin',
 };
 
 /// Whether a scan never enters a folder with this [name] below a root: trash
 /// bins, snapshot and old-version folders, NAS thumbnail and recycle folders,
-/// and every dot-folder (which also covers the home trash under `.local`).
-/// A root that is itself a dot-folder is still scanned: only names below it
-/// are tested.
+/// and every dot-folder (which also covers the home trash under `.local`,
+/// `.Trashes`, `.snapshot`, `.snapshots`, `.zfs`, `.stversions`, `.@__thumb`,
+/// and `.AppleDouble`). A root that is itself a dot-folder is still scanned:
+/// only names below it are tested.
 bool isSkippedFolderName(String name) =>
-    name.startsWith('.') ||
-    _junkFolderNames.contains(name) ||
-    name.toUpperCase() == r'$RECYCLE.BIN';
+    name.startsWith('.') || _junkFolderNames.contains(name.toLowerCase());
 
 /// An audio file found by a listing.
 class LocalAudioFile {

@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
@@ -418,7 +419,7 @@ class EnrichRunner {
           );
         }
         if (now.coverScanVersion < cloudCoverVersion) {
-          artwork[track.id] = pass.keys[davDirectory(path)];
+          artwork[track.id] = pass.keys[folderKeyOf(path)];
         }
         count++;
       }

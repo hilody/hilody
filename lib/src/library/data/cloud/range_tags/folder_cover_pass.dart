@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../../../foundation/async/cancel_token.dart';
+import '../../../../foundation/path/posix_path.dart';
 import '../../../../foundation/result.dart';
 import '../../../../storage/domain/cloud/remote_entry.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
@@ -37,7 +38,7 @@ final class FolderCoverPass {
     Future<Uint8List> Function(TagRange) read,
     CancelToken cancel,
   ) async {
-    final folder = davDirectory(track.locator);
+    final folder = folderKeyOf(track.locator);
     if (keys.containsKey(folder)) return;
     final sidecar = index.cover(track.locator, limit);
     var external = false;
@@ -49,7 +50,7 @@ final class FolderCoverPass {
       switch (result) {
         case Ok(:final value):
           if (value != null && value.length <= limit) {
-            final ext = sidecar.locator.split('.').last.toLowerCase();
+            final ext = fileExtensionOf(sidecar.locator);
             if (!const {'jpg', 'jpeg', 'png'}.contains(ext)) {
               throw const FormatException();
             }

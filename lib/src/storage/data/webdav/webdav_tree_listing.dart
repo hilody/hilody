@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../domain/cloud/remote_entry.dart';
 import '../../domain/cloud/scan_batch.dart';
 import '../../domain/cloud/scan_capabilities.dart';
@@ -57,7 +58,7 @@ Stream<ScanBatch> davBreadthFirst(
         final children = await state.listedChildren(key, gen);
         if (children != null) {
           for (final child in children) {
-            if (parentKey(child) != key) {
+            if (folderKeyOf(child) != key) {
               complete = false;
               continue;
             }

@@ -102,11 +102,20 @@ void main() {
                   item('.hidden/') +
                   item('__MACOSX/') +
                   item('@eaDir/') +
+                  item('@Recycle/') +
+                  item('#snapshot/') +
+                  item('System Volume Information/') +
                   item('#recycle/') +
                   item('cover.jpg') +
                   item('notes.txt') +
                   item('.DS_Store') +
                   item('track.lrc') +
+                  item('video.mp4') +
+                  item(
+                    'dsd.dff',
+                    etag: 'e3',
+                    extra: '<getcontentlength>1024</getcontentlength>',
+                  ) +
                   item(
                     'Zulu.mp3',
                     etag: 'e2',
@@ -139,6 +148,7 @@ void main() {
     ]);
     expect(page.files.map((f) => (f.locator, f.relPath, f.sizeBytes)), [
       ('beta.FLAC', 'beta.FLAC', 4096),
+      ('dsd.dff', 'dsd.dff', 1024),
       ('Zulu.mp3', 'Zulu.mp3', 2048),
     ]);
     expect(page.files.first.accountUid, 'dav-1');
