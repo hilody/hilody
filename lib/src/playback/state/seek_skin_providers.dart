@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -275,11 +276,9 @@ final seekSkinProvider = FutureProvider.autoDispose
       });
     }, retry: _noRetry);
 
-/// Whether [skin] hit a non-timeout decode, parse, header or missing-asset
-/// failure. Transient timeouts are retried once and never permanently mark a
-/// skin unreadable.
-bool hasPermanentDecodeFailure(DecodedSkin skin) =>
-    skin.problems.values.any((reason) => reason != 'timeout');
+/// Whether [skin] still has a failure after the single timeout retry (decode,
+/// parse, header, missing asset, or a final timeout).
+bool hasSkinDecodeFailure(DecodedSkin skin) => skin.problems.isNotEmpty;
 
 /// What identifies one decoded installed skin: the skin style (equality covers
 /// installId, version, sha256 and revision, so an update or reinstall is a new
@@ -296,8 +295,12 @@ SeekSkinStyleKey seekSkinStyleKey(InstalledSkinSeekStyle style, double dpr) =>
 /// [InstalledSkinSeekStyle.readAsset].
 ///
 /// Uses the same concurrency queue (at most two decodes at once), single
-/// timeout retry, and disposal contract as [seekSkinProvider]. When decoding
-/// still has a non-timeout failure after the retry, the skin is recorded in
+/// timeout retry, and disposal contract as [seekSkinProvider]. Each asset read
+/// is bounded by [SeekSkinLoader.timeBox], routing expiry or a reader
+/// [TimeoutException] through the timeout retry path so hung reads cannot
+/// starve the queue. Stamps already in [skinDecodeFailuresProvider] short-
+/// circuit without re-decoding. Any failure remaining after the retry (decode,
+/// missing asset, or a final timeout) is recorded in
 /// [skinDecodeFailuresProvider] without modifying
 /// [installedSkinSeekStylesProvider], so the resolver falls back without a
 /// rebuild loop.
@@ -306,6 +309,9 @@ final seekSkinStyleProvider = FutureProvider.autoDispose
       final style = key.style;
       final spec = style.spec;
       if (spec == null || !style.isReadable) {
+        return DecodedSkin();
+      }
+      if (ref.read(skinDecodeFailuresProvider).isFailed(style)) {
         return DecodedSkin();
       }
       final loader = ref.read(seekSkinLoaderProvider);
@@ -322,7 +328,12 @@ final seekSkinStyleProvider = FutureProvider.autoDispose
           Uint8List? bytes;
           if (reader != null) {
             try {
-              bytes = await reader(name);
+              bytes = await Future.sync(() => reader(name))
+                  .timeout(loader.timeBox);
+            } on TimeoutException {
+              _log.warning('A skin asset read timed out');
+              if (isCancelled()) return null;
+              return DecodedSkin(problems: {name: 'timeout'});
             } on Object catch (e) {
               // Any read failure is a missing asset, never an error state.
               _log.warning('A skin asset read failed: ${e.runtimeType}');
@@ -343,7 +354,7 @@ final seekSkinStyleProvider = FutureProvider.autoDispose
           isCancelled: isCancelled,
         );
       });
-      if (!disposed && hasPermanentDecodeFailure(skin)) {
+      if (!disposed && hasSkinDecodeFailure(skin)) {
         _log.warning(
           'A skin failed to decode and is marked unreadable: '
           '${skin.problems.values.toSet().join(', ')}',

@@ -31,32 +31,34 @@ final skinDecodeFailuresProvider =
     );
 
 class SkinDecodeFailuresNotifier extends Notifier<SkinDecodeFailures> {
+  InstalledSkinSeekStyles? _lastInstalled;
+
   @override
   SkinDecodeFailures build() {
+    final initial = ref.read(installedSkinSeekStylesProvider);
+    _lastInstalled = initial.hasValue ? initial.requireValue : null;
     ref.listen(installedSkinSeekStylesProvider, (_, next) {
       if (!next.hasValue) return;
-      final pruned = state.reconciled(next.requireValue.byId);
+      final installed = next.requireValue;
+      _lastInstalled = installed;
+      final pruned = state.reconciled(installed.byId);
       if (pruned != state) state = pruned;
     });
     return SkinDecodeFailures.empty;
   }
 
-  /// Records a runtime decode failure for [skin]. Ignores stale failures when
-  /// [installedSkinSeekStylesProvider] already holds a newer version, sha256 or
-  /// revision for the same install id.
+  /// Records a runtime decode failure for [skin]. Requires a matching
+  /// installed row (retaining the last authoritative snapshot across
+  /// loading/error refreshes), so late failures for removed skins or older
+  /// version/sha256/revision stamps never enter or overwrite the set.
   void markFailed(InstalledSkinSeekStyle skin) {
-    final current = ref
-        .read(installedSkinSeekStylesProvider)
-        .value
-        ?.byId[skin.installId];
-    if (current != null && current.decodeStamp != skin.decodeStamp) return;
+    final live = ref.read(installedSkinSeekStylesProvider);
+    if (live.hasValue) {
+      _lastInstalled = live.requireValue;
+    }
+    final current = _lastInstalled?.byId[skin.installId];
+    if (current == null || current.decodeStamp != skin.decodeStamp) return;
     final next = state.withFailure(skin);
-    if (next != state) state = next;
-  }
-
-  /// Clears any recorded runtime decode failure for [installId].
-  void clear(String installId) {
-    final next = state.withoutId(installId);
     if (next != state) state = next;
   }
 }

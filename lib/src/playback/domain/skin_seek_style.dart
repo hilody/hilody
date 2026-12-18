@@ -14,8 +14,8 @@ typedef SkinAssetReader = Future<Uint8List?> Function(String name);
 class SkinDecodeStamp {
   const SkinDecodeStamp({
     required this.version,
-    this.sha256 = '',
-    this.revision = 0,
+    required this.sha256,
+    required this.revision,
   });
 
   final int version;
@@ -44,8 +44,8 @@ class InstalledSkinSeekStyle {
     required this.installId,
     required this.name,
     required this.version,
-    this.sha256 = '',
-    this.revision = 0,
+    required this.sha256,
+    required this.revision,
     this.author,
     this.description = '',
     this.spec,
@@ -57,12 +57,11 @@ class InstalledSkinSeekStyle {
   final String name;
   final int version;
 
-  /// Lower-case hex SHA-256 of the installed package zip, or empty when
-  /// unspecified.
+  /// Lower-case hex SHA-256 of the installed package zip.
   final String sha256;
 
   /// Monotonic row revision (e.g. `updated_at`); distinguishes same-version
-  /// repairs or reinstalls when supplied.
+  /// repairs or reinstalls.
   final int revision;
 
   final String? author;
@@ -215,12 +214,6 @@ class SkinDecodeFailures {
   SkinDecodeFailures withFailure(InstalledSkinSeekStyle skin) {
     if (byId[skin.installId] == skin.decodeStamp) return this;
     return SkinDecodeFailures._({...byId, skin.installId: skin.decodeStamp});
-  }
-
-  /// Returns a set without [installId], or `this` if absent.
-  SkinDecodeFailures withoutId(String installId) {
-    if (!byId.containsKey(installId)) return this;
-    return SkinDecodeFailures._(Map.of(byId)..remove(installId));
   }
 
   /// Drops entries whose skin was removed or updated/reinstalled (new version,

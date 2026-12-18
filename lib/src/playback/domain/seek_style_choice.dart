@@ -13,8 +13,10 @@ const seekSkinPrefix = 'skin:';
 final _skinInstallId = RegExp(r'^skin-[0-9a-f]{32}$');
 
 /// Whether [value] has the shape of a skin install id (`skin-` + 32 hex).
-/// Every skin id is checked with this before it becomes part of a path or
-/// stored reference.
+///
+/// Stored skin references have their id shape checked here; the storage
+/// adapter (phase 6) must also validate ids, enforce package containment and
+/// reject symlinks before reading package files.
 bool isSkinInstallIdShape(String value) => _skinInstallId.hasMatch(value);
 
 /// The install id in [stored] (`plugin:<installId>`), or null when [stored]

@@ -589,6 +589,8 @@ void main() {
               installId: _skinId(n),
               name: name,
               version: 1,
+              sha256: 'sha-$n',
+              revision: 1,
               spec: const spec.SeekbarSpec(track: _flat),
             );
         final list = InstalledSkinSeekStyles([

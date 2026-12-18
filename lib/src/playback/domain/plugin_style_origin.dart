@@ -65,9 +65,6 @@ class PluginStyleOrigin {
   static String tuningId(String installId, {bool skin = false}) =>
       '${skin ? seekSkinPrefix : seekPluginPrefix}$installId';
 
-  /// The tuning key of a skin (`skin:<installId>`).
-  static String skinTuningId(String installId) => '$seekSkinPrefix$installId';
-
   /// Whether the plugin has own colours (`colour` is one of its keys).
   bool get ownColours => values.containsKey('colour');
 

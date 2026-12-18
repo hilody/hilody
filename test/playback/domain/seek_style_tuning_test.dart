@@ -447,7 +447,7 @@ void main() {
             primary: spec.SkinRgbColor(0x112233),
           ),
         );
-        expect(PluginStyleOrigin.skinTuningId(installId), id);
+        expect(PluginStyleOrigin.tuningId(installId, skin: true), id);
         final tuned = origin
             .withValue(_empty, installId, 'stroke', 'dots', skin: true)
             .withValue(
