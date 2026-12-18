@@ -3,6 +3,8 @@ import 'package:hilody/src/playback/data/media_kit_engine.dart';
 import 'package:hilody/src/playback/data/mpv_options.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 
+import '../support/fake_mpv_console.dart';
+
 class _ScriptedMpv implements MpvConsole {
   final commands = <List<String>>[];
   final props = <String, String>{'keep-open': 'yes'};
@@ -292,5 +294,17 @@ void main() {
       2,
       3,
     ]);
+  });
+
+  test('pause and setVolume rethrow transport errors without breaking later commands', () async {
+    final console = FakeMpvConsole(throwOnSet: {'pause', 'volume'});
+    final failing = MediaKitEngine(mpv: console);
+    addTearDown(failing.dispose);
+
+    await expectLater(failing.pause(), throwsA(isA<StateError>()));
+    await expectLater(failing.setVolume(50), throwsA(isA<StateError>()));
+
+    await failing.play();
+    expect(console.sets, contains(('pause', 'no')));
   });
 }

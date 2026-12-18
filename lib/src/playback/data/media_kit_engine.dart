@@ -168,7 +168,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     if (!_sounding.isClosed) _sounding.add(now);
   }
 
-  Future<T?> _run<T>(Future<T> Function() task) {
+  Future<T?> _run<T>(Future<T> Function() task, {bool rethrows = false}) {
     final c = Completer<T?>();
     // reuse-ok: serial-chain: engine command chain, kept apart from SerialChain
     _chain = _chain.then((_) async {
@@ -180,7 +180,11 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
         c.complete(await task());
       } on Object catch (e, st) {
         _log.warning('engine command failed: $e', e, st);
-        c.complete(null);
+        if (rethrows) {
+          c.completeError(e, st);
+        } else {
+          c.complete(null);
+        }
       }
     });
     return c.future;
@@ -529,7 +533,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       } else {
         await set('pause', 'yes');
       }
-    });
+    }, rethrows: true);
   }
 
   @override
@@ -624,7 +628,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     } else {
       await set('volume', '$v');
     }
-  });
+  }, rethrows: true);
 
   @override
   Future<void> setSpeed(double speed, {double? next}) {

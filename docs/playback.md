@@ -149,6 +149,8 @@ via `audioEngineFactoryProvider`.
   (`media_kit_engine_speed.dart`) writes `file-local-options/speed` in `on_load`
   after pinning; 10 s init watchdog, 5 s `dispose` cap (skips `unobserveProperty`
   if init never finished).
+- **Command errors:** `pause` and `setVolume` failures reach the caller; other
+  engine commands log and go on.
 
 ## PlayerController orchestration
 
