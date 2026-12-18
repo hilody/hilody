@@ -32,6 +32,7 @@ class AndroidMediaControls implements MediaControls {
     _subs.add(
       _session.becomingNoisy.listen((_) {
         _resumeAfterInterruption = false;
+        _resumeEligible = false;
         _post(const Pause(immediate: true));
       }),
     );
@@ -49,7 +50,12 @@ class AndroidMediaControls implements MediaControls {
   MediaControlsItem? _item;
   MediaControlsState? _state;
   Duration _position = Duration.zero;
-  bool _wasPlaying = false;
+
+  /// Whether playback is currently eligible to resume after a pause-type
+  /// interruption. Updated synchronously by [updatePlaying] and
+  /// `becomingNoisy` so a user pause or unplug right before an interruption
+  /// never waits on the coalesced [update] window.
+  bool _resumeEligible = false;
 
   /// An interruption paused playback that was running.
   bool _resumeAfterInterruption = false;
@@ -70,7 +76,7 @@ class AndroidMediaControls implements MediaControls {
       // says so: that flag lags the player by up to 150 ms, and a fading
       // pause must still be cut short. It only decides about resuming.
       if (_state?.started ?? false) _post(const Pause(immediate: true));
-      if (_wasPlaying) _resumeAfterInterruption = true;
+      if (_resumeEligible) _resumeAfterInterruption = true;
     } else {
       final resume =
           _resumeAfterInterruption && event.type == AudioInterruptionType.pause;
@@ -81,9 +87,17 @@ class AndroidMediaControls implements MediaControls {
 
   @override
   Future<void> update(MediaControlsItem? item, MediaControlsState state) async {
-    // The user playing again by hand ends the wait for the interruption.
-    if (state.playing && !_wasPlaying) _resumeAfterInterruption = false;
-    _wasPlaying = state.playing;
+    // Only a genuine transition to playing in published state restores resume
+    // eligibility (and ends any wait from an older interruption). A metadata
+    // refresh while already published as playing must not undo a newer
+    // synchronous pause or unplug.
+    final prevPublishedPlaying = _state?.playing ?? false;
+    if (state.playing && !prevPublishedPlaying) {
+      _resumeAfterInterruption = false;
+      _resumeEligible = true;
+    } else if (!state.playing) {
+      _resumeEligible = false;
+    }
     final itemChanged = item != _item;
     final stateChanged = state != _state;
     _item = item;
@@ -139,6 +153,12 @@ class AndroidMediaControls implements MediaControls {
   void updatePosition(Duration position) => _position = position;
 
   @override
+  void updatePlaying(bool playing) {
+    if (playing && !_resumeEligible) _resumeAfterInterruption = false;
+    _resumeEligible = playing;
+  }
+
+  @override
   void seeked(Duration position) {
     _position = position;
     final state = _state;
@@ -161,6 +181,7 @@ class AndroidMediaControls implements MediaControls {
   @override
   Future<void> deactivate() async {
     _resumeAfterInterruption = false;
+    _resumeEligible = false;
     try {
       await _session.setActive(false);
     } on Object catch (e) {

@@ -51,6 +51,9 @@ class CountingControls implements MediaControls {
   void updatePosition(Duration position) {}
 
   @override
+  void updatePlaying(bool playing) {}
+
+  @override
   void seeked(Duration position) {}
 
   @override

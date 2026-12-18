@@ -54,6 +54,11 @@ class FakeControls implements MediaControls {
   @override
   void updatePosition(Duration position) => positions.add(position);
 
+  final playingUpdates = <bool>[];
+
+  @override
+  void updatePlaying(bool playing) => playingUpdates.add(playing);
+
   @override
   void seeked(Duration position) {
     seeks.add(position);
@@ -876,6 +881,111 @@ void main() {
 
       expect(recording.commandsSeen, isNot(contains(isA<Play>())));
       expect(h.c.intent, PlayIntent.paused);
+    });
+
+    test(
+      'user pause immediately before an Android interruption does not resume',
+      () async {
+        await make();
+        final handler = AndroidMediaHandler();
+        final session = _FakeAudioSession();
+        final recording = _RecordingControls(handler, session);
+        final androidBridge = MediaSessionBridge(
+          controls: recording,
+          infoOf: (id) async => (await loadTrackInfos(h.db, [id])).firstOrNull,
+          artPathOf: (_) => null,
+        );
+        addTearDown(() async {
+          androidBridge.dispose();
+          await recording.dispose();
+          await session.close();
+        });
+        androidBridge.attach(h.c);
+
+        await h.play();
+        await h.settle();
+        await androidBridge.flush();
+
+        // User pauses via notification/headset; interruption starts before the
+        // 150 ms coalesced update reaches AndroidMediaControls.
+        await handler.pause();
+        await pumpEventQueue();
+        await h.settle();
+        expect(h.c.intent, PlayIntent.paused);
+
+        session.interruption.add(
+          AudioInterruptionEvent(true, AudioInterruptionType.pause),
+        );
+        await pumpEventQueue();
+        await h.settle();
+        await androidBridge.flush();
+
+        session.interruption.add(
+          AudioInterruptionEvent(false, AudioInterruptionType.pause),
+        );
+        await pumpEventQueue();
+        await h.settle();
+        await androidBridge.flush();
+
+        expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+        expect(h.c.intent, PlayIntent.paused);
+      },
+    );
+
+    test('in-app pause right before interruption stays paused, while a fresh play before interruption resumes', () async {
+      await make();
+      final handler = AndroidMediaHandler();
+      final session = _FakeAudioSession();
+      final recording = _RecordingControls(handler, session);
+      final androidBridge = MediaSessionBridge(
+        controls: recording,
+        infoOf: (id) async => (await loadTrackInfos(h.db, [id])).firstOrNull,
+        artPathOf: (_) => null,
+      );
+      addTearDown(() async {
+        androidBridge.dispose();
+        await recording.dispose();
+        await session.close();
+      });
+      androidBridge.attach(h.c);
+
+      await h.play();
+      await h.settle();
+      await androidBridge.flush();
+
+      await h.c.pause();
+      await h.settle();
+      session.interruption.add(
+        AudioInterruptionEvent(true, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+      session.interruption.add(
+        AudioInterruptionEvent(false, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+      expect(h.c.intent, PlayIntent.paused);
+
+      // Fresh play intent before a new interruption restores resume eligibility
+      // even before the coalesced update runs.
+      await h.c.play();
+      await h.settle();
+      session.interruption.add(
+        AudioInterruptionEvent(true, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      expect(h.c.intent, PlayIntent.paused);
+      session.interruption.add(
+        AudioInterruptionEvent(false, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      expect(recording.commandsSeen.whereType<Play>(), hasLength(1));
+      expect(h.c.intent, PlayIntent.playing);
     });
   });
 

@@ -208,6 +208,10 @@ class MprisMediaControls implements MediaControls {
 
   /// Linux has no interruptions to resume from.
   @override
+  void updatePlaying(bool playing) {}
+
+  /// Linux has no interruptions to resume from.
+  @override
   void cancelPendingResume() {}
 
   @override

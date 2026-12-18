@@ -113,8 +113,10 @@ class MediaSessionBridge implements PlaybackFocus {
     _subs
       ..add(
         controller.nowPlaying.listen((n) {
+          final was = _now.playing;
           _now = n;
           if (n.playing) _everPlayed = true;
+          if (n.playing != was) controls.updatePlaying(n.playing);
           _schedule();
         }),
       )
@@ -401,11 +403,20 @@ class MediaSessionBridge implements PlaybackFocus {
       case Play():
         run = controller.play();
       case Pause(:final immediate):
-        if (!immediate) cancelPendingResume();
+        if (!immediate) {
+          cancelPendingResume();
+          controls.updatePlaying(false);
+        }
         run = controller.pause(immediate: immediate);
       case PlayPause():
+        if (controller.intent == PlayIntent.playing) {
+          cancelPendingResume();
+          controls.updatePlaying(false);
+        }
         run = controller.playPause();
       case Stop():
+        cancelPendingResume();
+        controls.updatePlaying(false);
         run = controller.stop();
       case Next():
         run = controller.next();
