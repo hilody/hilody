@@ -1,14 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KCappedList;
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/driver_results.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/state/chat_view/card_view.dart';
 
 import '../../../support/hilody_ui_finders.dart';
+import '../support/chat_list_harness.dart';
 import 'card_harness.dart';
 
 final _call = writeCall('create_playlist', {
@@ -214,6 +218,181 @@ void main() {
       preview: _preview(6),
     );
     expect(find.text('Bạn đã cho phép · Tạo playlist'), findsOneWidget);
+    expectNoButtons();
+  });
+
+  testWidgets(
+    'allowed card with approvedTrackIds lists only approved songs on reopen '
+    'while a sibling stays pending',
+    (tester) async {
+      const track1 = TrackRefSnapshot(
+        trackId: 1,
+        title: 'Bài Một',
+        artist: 'Ca sĩ A',
+      );
+      const track2 = TrackRefSnapshot(
+        trackId: 2,
+        title: 'Bài Hai',
+        artist: 'Ca sĩ B',
+      );
+      const track3 = TrackRefSnapshot(
+        trackId: 3,
+        title: 'Bài Ba',
+        artist: 'Ca sĩ C',
+      );
+      final call1 = writeCall('queue_tracks', {
+        'trackIds': [1, 2],
+      }, id: 't1-r1-1');
+      final siblingCall = writeCall('queue_tracks', {
+        'trackIds': [3],
+      }, id: 't1-r1-2');
+
+      var track2Visible = false;
+      final previewOverride = chatConfirmPreviewProvider.overrideWith((
+        ref,
+        call,
+      ) async {
+        if (call.argsJson.contains('[1,2]')) {
+          return ToolPreview(
+            summary: '',
+            tracks: track2Visible ? const [track1, track2] : const [track1],
+          );
+        }
+        return const ToolPreview(summary: '', tracks: [track3]);
+      });
+
+      // Allow [1, 2] while only 1 is visible, leaving the sibling pending.
+      final beforeReopen = await pumpChatList(
+        tester,
+        locale: const Locale('vi'),
+        extra: [previewOverride],
+      );
+      final pendingSibling = toolRow(
+        3,
+        state: AiMessageState.pending,
+        parts: [
+          siblingCall,
+          ConfirmPart(callId: siblingCall.id, status: ConfirmStatus.pending),
+        ],
+      );
+      await beforeReopen.setMessages(tester, [
+        userRow(1),
+        toolRow(
+          2,
+          state: AiMessageState.pending,
+          parts: [
+            call1,
+            ConfirmPart(callId: call1.id, status: ConfirmStatus.pending),
+          ],
+        ),
+        pendingSibling,
+      ]);
+      expect(find.text('Bài Một'), findsOneWidget);
+      expect(find.text('Bài Hai'), findsNothing);
+      await tester.tap(find.text('Cho phép').first);
+      await settle(tester);
+      expect(beforeReopen.session.lastShownTrackIds, [1]);
+
+      // Track 2 becomes visible; reopen the chat while sibling stays pending.
+      track2Visible = true;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      final reopened = await pumpChatList(
+        tester,
+        locale: const Locale('vi'),
+        extra: [previewOverride],
+      );
+      await reopened.setMessages(tester, [
+        userRow(1),
+        toolRow(
+          2,
+          state: AiMessageState.allowed,
+          parts: [
+            call1,
+            ConfirmPart(
+              callId: call1.id,
+              status: ConfirmStatus.allowed,
+              approvedTrackIds: beforeReopen.session.lastShownTrackIds,
+            ),
+          ],
+        ),
+        pendingSibling,
+      ]);
+      expect(find.text('Bạn đã cho phép · Sửa hàng đợi'), findsOneWidget);
+      expect(find.text('Thêm 1 bài vào hàng đợi'), findsNWidgets(2));
+      expect(find.text('Thêm 2 bài vào hàng đợi'), findsNothing);
+      expect(find.text('Bài Một'), findsOneWidget);
+      expect(find.text('Bài Hai'), findsNothing);
+      // Sibling remains pending and actionable.
+      expect(find.text('Bài Ba'), findsOneWidget);
+      expect(find.text('Cho phép'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'allowed card with null approvedTrackIds preserves legacy preview display',
+    (tester) async {
+      const track1 = TrackRefSnapshot(
+        trackId: 1,
+        title: 'Bài Một',
+        artist: 'Ca sĩ A',
+      );
+      const track2 = TrackRefSnapshot(
+        trackId: 2,
+        title: 'Bài Hai',
+        artist: 'Ca sĩ B',
+      );
+      final call = writeCall('queue_tracks', {
+        'trackIds': [1, 2],
+      });
+      await pumpCard(
+        tester,
+        toolRow(
+          2,
+          state: AiMessageState.allowed,
+          parts: [
+            call,
+            ConfirmPart(callId: call.id, status: ConfirmStatus.allowed),
+          ],
+        ),
+        preview: const ToolPreview(summary: '', tracks: [track1, track2]),
+      );
+      expect(find.text('Thêm 2 bài vào hàng đợi'), findsOneWidget);
+      expect(find.text('Bài Một'), findsOneWidget);
+      expect(find.text('Bài Hai'), findsOneWidget);
+      expectNoButtons();
+    },
+  );
+
+  testWidgets('allowed card with empty approvedTrackIds shows 0 songs', (
+    tester,
+  ) async {
+    const track1 = TrackRefSnapshot(
+      trackId: 1,
+      title: 'Bài Một',
+      artist: 'Ca sĩ A',
+    );
+    final call = writeCall('queue_tracks', {
+      'trackIds': [1],
+    });
+    await pumpCard(
+      tester,
+      toolRow(
+        2,
+        state: AiMessageState.allowed,
+        parts: [
+          call,
+          ConfirmPart(
+            callId: call.id,
+            status: ConfirmStatus.allowed,
+            approvedTrackIds: const [],
+          ),
+        ],
+      ),
+      preview: const ToolPreview(summary: '', tracks: [track1]),
+    );
+    expect(find.text('Thêm 0 bài vào hàng đợi'), findsOneWidget);
+    expect(find.text('Bài Một'), findsNothing);
     expectNoButtons();
   });
 

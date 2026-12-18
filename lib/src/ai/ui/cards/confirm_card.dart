@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/conversation/ai_message.dart';
-import '../../domain/loop/card_results.dart' show callOf;
+import '../../domain/conversation/parts.dart' show ConfirmStatus;
+import '../../domain/loop/card_results.dart' show callOf, confirmOf;
 import '../../domain/loop/driver_results.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/card_view.dart';
@@ -69,25 +70,42 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
             seq: message.seq,
           )),
         );
+    final confirm = confirmOf(message);
+    final approvedScope =
+        !pending &&
+            confirm?.status == ConfirmStatus.allowed &&
+            confirm?.approvedTrackIds != null
+        ? confirm!.approvedTrackIds!.toSet()
+        : null;
     final previewAsync = call == null
         ? null
         : ref.watch(chatConfirmPreviewProvider(confirmCallOf(call)));
     final preview = previewAsync?.value;
     final previewLoading = previewAsync != null && previewAsync.isLoading;
+    final tracks = preview == null
+        ? null
+        : approvedScope == null
+        ? preview.tracks
+        : [
+            for (final t in preview.tracks)
+              if (approvedScope.contains(t.trackId)) t,
+          ];
 
     var request = CardRequest.of(call);
-    if (preview != null) {
+    if (tracks != null) {
       request = request.copyWith(
-        count: preview.tracks.length,
-        name: request.isPlaylistTool && preview.summary.isNotEmpty
+        count: tracks.length,
+        name: request.isPlaylistTool && preview!.summary.isNotEmpty
             ? preview.summary
             : null,
       );
+    } else if (approvedScope != null) {
+      request = request.copyWith(count: approvedScope.length);
     }
     final id = call?.id;
-    final shownTrackIds = preview == null
+    final shownTrackIds = tracks == null
         ? null
-        : {for (final t in preview.tracks) t.trackId}.toList();
+        : {for (final t in tracks) t.trackId}.toList();
     final controller = ref.read(chatSessionProvider.notifier);
     final tool = toolDisplayName(l10n, request.tool);
     return KActionCard(
@@ -99,9 +117,9 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
               l10n.aiChatCardAllowedByUser,
               toolGroupLabel(l10n, request.tool),
             ]),
-      body: preview == null || preview.tracks.isEmpty
+      body: tracks == null || tracks.isEmpty
           ? null
-          : TrackRowsPreview(tracks: preview.tracks),
+          : TrackRowsPreview(tracks: tracks),
       readOnly: !live,
       actions: !live || id == null
           ? const []
