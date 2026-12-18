@@ -247,6 +247,12 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   /// command chain. Used by property observers and direct engine tests.
   Future<void> poll() => _run(_pollLoop);
 
+  @visibleForTesting
+  void pokeForTest() => _poke();
+
+  @visibleForTesting
+  void Function()? afterPollLoopForTest;
+
   /// A property changed: read a snapshot and act, once at a time. Bursts
   /// collapse into one more read.
   void _poke() {
@@ -256,7 +262,10 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       return;
     }
     _polling = true;
-    _run(_pollLoop).whenComplete(() => _polling = false);
+    _run(_pollLoop).whenComplete(() {
+      _polling = false;
+      if (_pollAgain && !_disposed) _poke();
+    });
   }
 
   Future<void> _pollLoop() async {
@@ -264,6 +273,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       _pollAgain = false;
       await _poll();
     } while (_pollAgain && !_disposed);
+    afterPollLoopForTest?.call();
   }
 
   Future<MpvSnapshot> _snapshot() async {

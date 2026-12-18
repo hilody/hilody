@@ -325,4 +325,28 @@ void main() {
       expect(engine.afterEndForTest, isTrue);
     },
   );
+
+  test(
+    'poke arriving between poll loop exit and completion still polls again',
+    () async {
+      final console = FakeMpvConsole();
+      final poked = MediaKitEngine(mpv: console);
+      addTearDown(poked.dispose);
+
+      var repoked = false;
+      poked.afterPollLoopForTest = () {
+        if (repoked) return;
+        repoked = true;
+        poked.pokeForTest();
+      };
+
+      poked.pokeForTest();
+      await pumpEventQueue();
+
+      expect(
+        console.gets.where((g) => g == 'playlist-playing-pos'),
+        hasLength(2),
+      );
+    },
+  );
 }
