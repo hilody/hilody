@@ -2,6 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/media_kit_engine.dart';
 import 'package:hilody/src/playback/data/mpv_options.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:logging/logging.dart';
+
+import '../support/fake_mpv_console.dart';
+
+class _ThrowingSetMpv extends FakeMpvConsole {
+  _ThrowingSetMpv(this.name, this.error);
+  final String name;
+  final Object error;
+
+  @override
+  Future<void> set(String name, String value) async {
+    sets.add((name, value));
+    if (name == this.name) throw error;
+    return super.set(name, value);
+  }
+}
 
 class _ScriptedMpv implements MpvConsole {
   final commands = <List<String>>[];
@@ -16,6 +32,7 @@ class _ScriptedMpv implements MpvConsole {
   bool unreadableAppendId = false;
   bool goIdleOnAppend = false;
   bool advanceOnAppend = false;
+  bool eofOnAppend = false;
 
   int _nextId = 10;
 
@@ -39,6 +56,7 @@ class _ScriptedMpv implements MpvConsole {
         }
         if (dropAppends) return;
         ids.add(_nextId++);
+        if (eofOnAppend) eofReached = true;
         if (advanceOnAppend && playingPos >= 0) {
           playingPos++;
           eofReached = false;
@@ -292,5 +310,81 @@ void main() {
       2,
       3,
     ]);
+  });
+
+  test('pause and setVolume rethrow transport errors without breaking later commands', () async {
+    final console = FakeMpvConsole(throwOnSet: {'pause', 'volume'});
+    final failing = MediaKitEngine(mpv: console);
+    addTearDown(failing.dispose);
+
+    await expectLater(failing.pause(), throwsA(isA<StateError>()));
+    await expectLater(failing.setVolume(50), throwsA(isA<StateError>()));
+
+    await failing.play();
+    expect(console.sets, contains(('pause', 'no')));
+  });
+
+  test(
+    'eof observed during setNext marks after-end state alongside EngineEnded',
+    () async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      await pumpEventQueue();
+      expect(engine.afterEndForTest, isFalse);
+
+      mpv.eofOnAppend = true;
+      await engine.setNext(_media(2, 'b.flac', handoff: 2));
+      await pumpEventQueue();
+
+      expect(events.whereType<EngineEnded>().single.token.entryId, 1);
+      expect(engine.afterEndForTest, isTrue);
+    },
+  );
+
+  test(
+    'poke arriving between poll loop exit and completion still polls again',
+    () async {
+      final console = FakeMpvConsole();
+      final poked = MediaKitEngine(mpv: console);
+      addTearDown(poked.dispose);
+
+      var repoked = false;
+      poked.afterPollLoopForTest = () {
+        if (repoked) return;
+        repoked = true;
+        poked.pokeForTest();
+      };
+
+      poked.pokeForTest();
+      await pumpEventQueue();
+
+      expect(
+        console.gets.where((g) => g == 'playlist-playing-pos'),
+        hasLength(2),
+      );
+    },
+  );
+
+  test('failing engine command logs only the error type without leaking paths or credentials', () async {
+    final records = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(records.add);
+    addTearDown(sub.cancel);
+
+    final err = Exception(
+      'open /storage/emulated/0/Music/a.mp3 via '
+      'https://music.example/rest/stream?u=x&t=SECRET',
+    );
+    final failing = MediaKitEngine(mpv: _ThrowingSetMpv('volume', err));
+    addTearDown(failing.dispose);
+
+    await expectLater(failing.setVolume(50), throwsA(same(err)));
+
+    final engineLogs = records
+        .where((r) => r.loggerName == 'MediaKitEngine')
+        .toList();
+    expect(engineLogs, hasLength(1));
+    expect(engineLogs.single.message, isNot(contains('/storage/emulated')));
+    expect(engineLogs.single.message, isNot(contains('SECRET')));
+    expect(engineLogs.single.message, contains('${err.runtimeType}'));
+    expect(engineLogs.single.error, same(err));
   });
 }

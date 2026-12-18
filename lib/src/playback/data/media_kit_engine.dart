@@ -146,6 +146,9 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   /// Play unpauses mpv directly (its own `play()` would seek to entry 0).
   bool _afterEnd = false;
 
+  @visibleForTesting
+  bool get afterEndForTest => _afterEnd;
+
   bool _polling = false;
   bool _pollAgain = false;
 
@@ -168,7 +171,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     if (!_sounding.isClosed) _sounding.add(now);
   }
 
-  Future<T?> _run<T>(Future<T> Function() task) {
+  Future<T?> _run<T>(Future<T> Function() task, {bool rethrows = false}) {
     final c = Completer<T?>();
     // reuse-ok: serial-chain: engine command chain, kept apart from SerialChain
     _chain = _chain.then((_) async {
@@ -179,8 +182,12 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       try {
         c.complete(await task());
       } on Object catch (e, st) {
-        _log.warning('engine command failed: $e', e, st);
-        c.complete(null);
+        _log.warning('engine command failed: ${e.runtimeType}', e, st);
+        if (rethrows) {
+          c.completeError(e, st);
+        } else {
+          c.complete(null);
+        }
       }
     });
     return c.future;
@@ -240,6 +247,12 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   /// command chain. Used by property observers and direct engine tests.
   Future<void> poll() => _run(_pollLoop);
 
+  @visibleForTesting
+  void pokeForTest() => _poke();
+
+  @visibleForTesting
+  void Function()? afterPollLoopForTest;
+
   /// A property changed: read a snapshot and act, once at a time. Bursts
   /// collapse into one more read.
   void _poke() {
@@ -249,7 +262,10 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       return;
     }
     _polling = true;
-    _run(_pollLoop).whenComplete(() => _polling = false);
+    _run(_pollLoop).whenComplete(() {
+      _polling = false;
+      if (_pollAgain && !_disposed) _poke();
+    });
   }
 
   Future<void> _pollLoop() async {
@@ -257,6 +273,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       _pollAgain = false;
       await _poll();
     } while (_pollAgain && !_disposed);
+    afterPollLoopForTest?.call();
   }
 
   Future<MpvSnapshot> _snapshot() async {
@@ -289,10 +306,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     for (var i = _tracker.entriesToTrim(s); i > 0; i--) {
       await command(['playlist-remove', '0']);
     }
-    for (final e in events) {
-      if (e is EngineEnded) _afterEnd = true;
-      if (!_events.isClosed) _events.add(_mapEvent(e));
-    }
+    _emit(events);
   }
 
   /// Bookkeeping that follows an event: a promoted entry drops the slots of
@@ -495,6 +509,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   void _emit(List<EngineEvent> events) {
     for (final e in events) {
+      if (e is EngineEnded) _afterEnd = true;
       if (!_events.isClosed) _events.add(_mapEvent(e));
     }
   }
@@ -529,7 +544,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       } else {
         await set('pause', 'yes');
       }
-    });
+    }, rethrows: true);
   }
 
   @override
@@ -624,7 +639,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     } else {
       await set('volume', '$v');
     }
-  });
+  }, rethrows: true);
 
   @override
   Future<void> setSpeed(double speed, {double? next}) {

@@ -23,7 +23,7 @@ Future<void> guardLoad({
   try {
     await body();
   } on Object catch (e, st) {
-    _log.warning('load failed: $e', e, st);
+    _log.warning('load failed: ${e.runtimeType}', e, st);
     onFailed();
     emit(EngineFailed(current.token, 'could not load the file'));
   }
