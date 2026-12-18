@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/ui/browse/play_shuffle_buttons.dart';
 import 'package:hilody/src/library/ui/folders/folder_locations.dart';
 import 'package:hilody/src/library/ui/folders/folder_play.dart';
@@ -562,7 +564,7 @@ void main() {
   testWidgets('songs of a level follow the list\'s sort direction', (
     tester,
   ) async {
-    final (h, _) = await _single(tester);
+    final (h, folder) = await _single(tester);
     await tester.tap(find.text('Album A'));
     await h.settle(tester, rounds: 4);
     expect(h.songTitles(tester), ['01.flac', '02.flac']);
@@ -577,6 +579,16 @@ void main() {
     expect(
       tester.widget<FolderSongsHeader>(find.byType(FolderSongsHeader)).sort,
       folderSongSort(reversedBar),
+    );
+    expect(
+      h.container.read(
+        songIdsProvider((
+          scope: SongScope.folder(folder.sourceId, 'Album A', direct: true),
+          sort: SortOrder.by(SortCriterion.title),
+          filter: '',
+        )).exists,
+      ),
+      isFalse,
     );
 
     await h.container
@@ -597,7 +609,7 @@ void main() {
   testWidgets('a folder opened from the flat list follows the direction too', (
     tester,
   ) async {
-    final (h, _) = await _single(tester);
+    final (h, folder) = await _single(tester);
     await tester.tap(byIconButton('Flat list'));
     await h.settle(tester, rounds: 2);
     await tester.tap(find.text('Album A'));
@@ -610,6 +622,16 @@ void main() {
     expect(
       tester.widget<FolderSongsHeader>(find.byType(FolderSongsHeader)).sort,
       SortOrder.by(SortCriterion.title, descending: true),
+    );
+    expect(
+      h.container.read(
+        songIdsProvider((
+          scope: SongScope.folder(folder.sourceId, 'Album A', direct: true),
+          sort: SortOrder.by(SortCriterion.title),
+          filter: '',
+        )).exists,
+      ),
+      isFalse,
     );
     await unmountApp(tester);
   });

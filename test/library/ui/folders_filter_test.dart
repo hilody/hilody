@@ -9,6 +9,7 @@ import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/ui/folders/folder_locations.dart';
+import 'package:hilody/src/library/ui/folders/folder_slivers.dart';
 import 'package:hilody/src/library/ui/folders/folder_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/domain/storage_volumes.dart';
@@ -168,6 +169,12 @@ void main() {
     final (h, _) = await _single(tester);
     await _filter(tester, h, 'album');
     expect(find.textContaining('Songs in this folder'), findsNothing);
+    expect(
+      tester
+          .getSize(find.byType(FolderSongsHeader, skipOffstage: false))
+          .height,
+      0,
+    );
 
     await _filter(tester, h, 'loose');
     expect(find.text('Songs in this folder · 1'), findsOneWidget);
