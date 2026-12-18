@@ -398,6 +398,8 @@
   "playbackNoticeRepeatOff": "Repeat: off",
   "playbackNoticeRepeatAll": "Repeat: whole queue",
   "playbackNoticeRepeatOne": "Repeat: this song",
+  "playbackNoticeRepeatDropped": "Song changed, repeat not set",
+  "playbackNoticeRepeatThis": "Repeat this song",
   "playbackRepeatAllModes": "All repeat modes…",
   "playbackSidebarOpen": "Menu",
   "playbackSidebarClose": "Close menu",

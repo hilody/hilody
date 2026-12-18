@@ -674,6 +674,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackNoticeRepeatOne => 'Lặp: bài này';
 
   @override
+  String get playbackNoticeRepeatDropped => 'Bài đã chuyển, chưa đặt lặp';
+
+  @override
+  String get playbackNoticeRepeatThis => 'Lặp bài này';
+
+  @override
   String get playbackRepeatAllModes => 'Mọi chế độ lặp…';
 
   @override

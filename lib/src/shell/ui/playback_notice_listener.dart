@@ -314,6 +314,11 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
         // Shown without its action: there is no router to open the page with.
         _log.warning('needs-config notice without a router: no action shown');
       }
+    case NoticeAction.repeatCurrent:
+      if (notice case RepeatCountDropped(:final apply?)) {
+        label = l10n.playbackNoticeRepeatThis;
+        onAction = () => unawaited(_runUndo(apply));
+      }
     case null:
       break;
   }
@@ -338,7 +343,7 @@ Future<void> _runUndo(Future<void> Function() undo) async {
 }
 
 /// What the action button of a snack bar does.
-enum NoticeAction { retry, openSettings }
+enum NoticeAction { retry, openSettings, repeatCurrent }
 
 /// Whether [notice] pauses playback and stays on screen with a close icon
 /// until tapped, dismissed, or playback starts again.
@@ -355,6 +360,8 @@ NoticeAction? noticeAction(PlaybackNotice notice) => switch (notice) {
   PausedSourceBusy() ||
   PausedRateLimited() => NoticeAction.retry,
   PausedNeedsConfig() => NoticeAction.openSettings,
+  RepeatCountDropped(:final apply) when apply != null =>
+    NoticeAction.repeatCurrent,
   _ => null,
 };
 
@@ -410,6 +417,7 @@ String noticeText(
     RepeatMode.one => l10n.playbackNoticeRepeatOne,
     RepeatMode.all || RepeatMode.allShuffled => l10n.playbackNoticeRepeatAll,
   },
+  RepeatCountDropped() => l10n.playbackNoticeRepeatDropped,
   PausedOffline() => l10n.playbackNoticePausedOffline,
   PausedRateLimited() => rateLimitedSentence(l10n, notice, notice.remaining),
   PausedNeedsConfig(:final sourceName) => l10n.playbackNoticePausedNeedsConfig(

@@ -234,6 +234,19 @@ void main() {
       expect(handler.mediaItem.value, isNull);
     });
 
+    test(
+      'clearing the item clears handler metadata and drops later seeks',
+      () async {
+        await controls.update(_item, state());
+        expect(handler.mediaItem.value, isNotNull);
+        await controls.update(null, state(playing: false, started: false));
+        expect(handler.mediaItem.value, isNull);
+        await handler.seek(const Duration(seconds: 10));
+        await pumpEventQueue();
+        expect(seen.whereType<SetPosition>(), isEmpty);
+      },
+    );
+
     test('an identical update publishes nothing', () async {
       await controls.update(_item, state());
       var emitted = 0;
@@ -515,6 +528,62 @@ void main() {
       session.noisy.add(null);
       await pumpEventQueue();
       expect((seen.single as Pause).immediate, isTrue);
+    });
+
+    test(
+      'becoming noisy during an interruption cancels the pending resume',
+      () async {
+        await controls.update(_item, state());
+        session.interruption.add(begin());
+        await pumpEventQueue();
+        expect(seen.single, isA<Pause>());
+        await controls.update(_item, state(playing: false));
+        session.noisy.add(null);
+        await pumpEventQueue();
+        session.interruption.add(end());
+        await pumpEventQueue();
+        expect(seen, isNot(contains(isA<Play>())));
+        expect(seen.whereType<Pause>(), hasLength(2));
+      },
+    );
+
+    test('becoming noisy right before an interruption does not resume at interruption end', () async {
+      await controls.update(_item, state());
+      session.noisy.add(null);
+      await pumpEventQueue();
+      // Interruption begins before the coalesced paused state update lands.
+      session.interruption.add(begin());
+      await pumpEventQueue();
+      await controls.update(_item, state(playing: false));
+      session.interruption.add(end());
+      await pumpEventQueue();
+      expect(seen, isNot(contains(isA<Play>())));
+      expect(seen.whereType<Pause>(), hasLength(2));
+    });
+
+    test('a synchronous pause before an interruption blocks resume until a fresh play intent', () async {
+      await controls.update(_item, state());
+      controls.updatePlaying(false);
+      // A metadata refresh while still published as playing must not re-arm resume.
+      await controls.update(
+        const MediaControlsItem(id: '1', title: 'Updated'),
+        state(),
+      );
+      session.interruption.add(begin());
+      await pumpEventQueue();
+      await controls.update(_item, state(playing: false));
+      session.interruption.add(end());
+      await pumpEventQueue();
+      expect(seen, isNot(contains(isA<Play>())));
+
+      // A fresh play intent restores resume eligibility before the next update.
+      controls.updatePlaying(true);
+      session.interruption.add(begin());
+      await pumpEventQueue();
+      controls.updatePlaying(false);
+      session.interruption.add(end());
+      await pumpEventQueue();
+      expect(seen.whereType<Play>(), hasLength(1));
     });
   });
 

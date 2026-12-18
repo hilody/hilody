@@ -12,7 +12,7 @@ extension _Reconcile on PlayerController {
       // for a later, unrelated pause.
       _fadeOutAsked = false;
     } on Object catch (e, st) {
-      _log.warning('reconcile failed: $e', e, st);
+      _log.warning('reconcile failed: ${e.runtimeType}', null, st);
       // A pause that failed is tried again by the next reconcile, which then
       // restores the volume; until then the engine stays silent.
       if (_restoreVolumePending) _dirty = true;
@@ -36,7 +36,11 @@ extension _Reconcile on PlayerController {
     _remoteUri.clear();
     if (engine != null) await engine.stop();
     _enginePlaying = false;
-    if (!releaseFocus) return;
+    if (!releaseFocus) {
+      _focusKept = true;
+      return;
+    }
+    _focusKept = false;
     try {
       await _focus.deactivate();
     } on Object catch (e) {
@@ -46,7 +50,9 @@ extension _Reconcile on PlayerController {
 
   Future<bool> _activateFocus() async {
     try {
-      return await _focus.activate().timeout(_focusTimeout);
+      final granted = await _focus.activate().timeout(_focusTimeout);
+      if (granted) _focusKept = false;
+      return granted;
     } on Object {
       return false;
     }
@@ -110,7 +116,7 @@ extension _Reconcile on PlayerController {
       );
       _subs.add(engine.sounding.listen(_setSounding));
     });
-    unawaited(engine.setVolume(_outVolume));
+    unawaited(engine.setVolume(_outVolume).catchError(_volumeFailed));
     // Right after the volume: the engine runs its calls in order, so this
     // lands before the first load.
     unawaited(_sendSpeed());
@@ -134,6 +140,7 @@ extension _Reconcile on PlayerController {
   }
 
   Future<void> _reconcile() async {
+    _pairedFailureToken = null;
     if (_queue.current == null || _queue.items.isEmpty) {
       await _settleForStop();
       if (_loaded != null || _engine != null) await _halt();
@@ -141,7 +148,7 @@ extension _Reconcile on PlayerController {
     }
     if (_intent == PlayIntent.stopped) {
       await _settleForStop();
-      if (_loaded != null) await _halt();
+      if (_loaded != null || _focusKept) await _halt();
       return;
     }
 
@@ -178,6 +185,7 @@ extension _Reconcile on PlayerController {
         break;
       }
       _queue = _queue.withCurrent(i, _queue.playNextRunIds);
+      _syncRepeatOwner(notify: false);
       _rewind();
       _forceReload = true;
     }
@@ -191,7 +199,7 @@ extension _Reconcile on PlayerController {
       );
     }
     if (playable is! LocalFile && playable is! RemoteStream) {
-      if (_loaded != null) await _halt();
+      if (_loaded != null || _focusKept) await _halt();
       return;
     }
 

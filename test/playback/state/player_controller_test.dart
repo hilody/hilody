@@ -170,6 +170,42 @@ void main() {
       expect(h.engine.lastStart, Duration.zero, reason: 'from the beginning');
     });
 
+    test(
+      'stop and play in one burst reloads from zero and accepts ticks',
+      () async {
+        await h.play();
+        await h.settle();
+        h.engine.emit(
+          EngineLoaded(h.loadedToken, const Duration(seconds: 100)),
+        );
+        await h.settle();
+        h.engine.tickPosition(const Duration(seconds: 30));
+        await pumpEventQueue();
+        expect(
+          (await h.c.position.first).position,
+          const Duration(seconds: 30),
+        );
+
+        final stopped = h.c.stop();
+        final played = h.c.play();
+        await stopped;
+        await played;
+        await h.settle();
+
+        expect(h.engine.loads, hasLength(2));
+        expect(h.engine.lastStart, Duration.zero);
+        expect(h.engine.lastLoadPlay, isTrue);
+
+        h.engine.emit(
+          EngineLoaded(h.loadedToken, const Duration(seconds: 100)),
+        );
+        await h.settle();
+        h.engine.tickPosition(const Duration(seconds: 5));
+        await pumpEventQueue();
+        expect((await h.c.position.first).position, const Duration(seconds: 5));
+      },
+    );
+
     test('playPause toggles', () async {
       await h.play();
       await h.c.playPause();
@@ -312,6 +348,30 @@ void main() {
         final p = await h.c.position.first;
         expect(p.position, const Duration(seconds: 15));
       });
+    });
+
+    test('a failed initial volume is retried after loading', () async {
+      await h.c.setVolume(40);
+      h.engine.volumeFailures = 1;
+      await h.play();
+      await h.settle();
+      expect(
+        h.engine.commands,
+        containsAllInOrder(['volume:40', 'load', 'volume:40']),
+      );
+    });
+
+    test('a failed volume change retries on the next reconcile', () async {
+      await h.play();
+      await h.settle();
+      h.engine.volumeFailures = 2;
+      await h.c.setVolume(40);
+      await h.settle();
+      expect(h.engine.volumeFailures, 0);
+      h.engine.commands.clear();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+      await h.settle();
+      expect(h.engine.commands, contains('volume:40'));
     });
 
     test('volume is clamped, stored and sent', () async {

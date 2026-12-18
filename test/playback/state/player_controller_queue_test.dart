@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/cleanup_kind.dart';
@@ -205,4 +207,193 @@ void main() {
     expect(t, isA<EngineToken>());
     expect(t.entryId, entryAt(0));
   });
+
+  test('removing a paused current entry persists zero for the replacement without a flush', () async {
+    await h.play();
+    await h.settle();
+    await h.c.seek(const Duration(seconds: 42));
+    await h.c.pause();
+    await h.settle();
+    final entryA = entryAt(0);
+    final entryB = entryAt(1);
+
+    await h.c.remove({entryA});
+    await h.settle();
+
+    expect(h.settings.read('playback.position_ms'), 0);
+    expect(h.settings.read('playback.queue.current_entry'), entryB);
+
+    await h.restart();
+    await h.settle();
+    expect(h.c.queueState.currentItem?.entryId, entryB);
+    expect(h.engine.lastStart, Duration.zero);
+  });
+
+  test('undo after removing a paused current entry persists the saved position without a flush', () async {
+    await h.play();
+    await h.settle();
+    await h.c.seek(const Duration(seconds: 42));
+    await h.c.pause();
+    await h.settle();
+    final entryA = entryAt(0);
+
+    final token = await h.c.remove({entryA});
+    await h.settle();
+    expect(h.settings.read('playback.position_ms'), 0);
+    await h.c.undo(token!);
+    await h.settle();
+
+    expect(h.settings.read('playback.position_ms'), 42000);
+    expect(h.settings.read('playback.queue.current_entry'), entryA);
+
+    await h.restart();
+    await h.settle();
+    expect(h.c.queueState.currentItem?.entryId, entryA);
+    expect(h.engine.lastStart, const Duration(seconds: 42));
+  });
+
+  test(
+    'undo after removing the only paused entry persists the saved position',
+    () async {
+      final one = await Harness.create(tracks: 1);
+      addTearDown(one.close);
+      await one.play();
+      await one.settle();
+      await one.c.seek(const Duration(seconds: 42));
+      await one.c.pause();
+      await one.settle();
+      final entryA = one.c.queueState.items.single.entryId;
+
+      final token = await one.c.remove({entryA});
+      await one.settle();
+      expect(one.settings.read('playback.position_ms'), 0);
+
+      await one.c.undo(token!);
+      await one.settle();
+      expect(one.settings.read('playback.position_ms'), 42000);
+
+      await one.restart();
+      await one.settle();
+      expect(one.c.queueState.currentItem?.entryId, entryA);
+      expect(one.engine.lastStart, const Duration(seconds: 42));
+    },
+  );
+
+  test('undo before the removal drain restores the saved position and reloads there', () async {
+    await h.play();
+    await h.settle();
+    await h.c.seek(const Duration(seconds: 42));
+    await h.c.pause();
+    await h.settle();
+    final entryA = entryAt(0);
+
+    final gate = Completer<void>();
+    h.engine.volumeGate = gate.future;
+    final removed = h.c.remove({entryA});
+    final hold = h.c.setVolume(50);
+    final token = await removed;
+    final undone = h.c.undo(token!);
+    gate.complete();
+    await hold;
+    await undone;
+    await h.settle();
+
+    expect(h.c.queueState.currentItem?.entryId, entryA);
+    expect(h.c.intent, PlayIntent.paused);
+    expect(h.settings.read('playback.position_ms'), 42000);
+    expect(h.engine.lastStart, const Duration(seconds: 42));
+
+    await h.restart();
+    await h.settle();
+    expect(h.c.queueState.currentItem?.entryId, entryA);
+    expect(h.engine.lastStart, const Duration(seconds: 42));
+  });
+
+  test('undo before the removal drain on a one-entry queue restores position and intent', () async {
+    final one = await Harness.create(tracks: 1);
+    addTearDown(one.close);
+    await one.play();
+    await one.settle();
+    await one.c.seek(const Duration(seconds: 42));
+    await one.c.pause();
+    await one.settle();
+    final entryA = one.c.queueState.items.single.entryId;
+
+    final gate = Completer<void>();
+    one.engine.volumeGate = gate.future;
+    final removed = one.c.remove({entryA});
+    final hold = one.c.setVolume(50);
+    final token = await removed;
+    final undone = one.c.undo(token!);
+    gate.complete();
+    await hold;
+    await undone;
+    await one.settle();
+
+    expect(one.c.queueState.currentItem?.entryId, entryA);
+    expect(one.c.intent, PlayIntent.paused);
+    expect(one.settings.read('playback.position_ms'), 42000);
+    expect(one.engine.lastStart, const Duration(seconds: 42));
+  });
+
+  test(
+    'first 15 s checkpoint after removing the current entry and after undo',
+    () async {
+      await h.play();
+      await h.settle();
+      await h.c.seek(const Duration(seconds: 14));
+      await h.c.pause();
+      await h.settle();
+      expect(h.settings.read('playback.position_ms'), 14000);
+
+      await h.c.remove({entryAt(0)});
+      await h.settle();
+      expect(h.settings.read('playback.position_ms'), 0);
+
+      await h.c.play();
+      await h.settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 60)));
+      await h.settle();
+      for (var s = 1; s <= 14; s++) {
+        h.engine.tickPosition(Duration(seconds: s));
+      }
+      await pumpEventQueue();
+      expect(h.settings.read('playback.position_ms'), 0);
+      h.engine.tickPosition(const Duration(seconds: 15));
+      await pumpEventQueue();
+      expect(h.settings.read('playback.position_ms'), 15000);
+
+      // Repeat after undo: B checkpoints at 16 s, undo restores A at 2 s,
+      // and A checkpoints 15 s later at 17 s.
+      await h.c.seek(const Duration(seconds: 2));
+      await h.c.pause();
+      await h.settle();
+      final entryB = h.c.queueState.currentItem!.entryId;
+      final token = await h.c.remove({entryB});
+      await h.settle();
+      await h.c.play();
+      await h.settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 60)));
+      await h.settle();
+      h.engine.tickPosition(const Duration(seconds: 16));
+      await pumpEventQueue();
+      expect(h.settings.read('playback.position_ms'), 16000);
+
+      await h.c.undo(token!);
+      await h.settle();
+      expect(h.c.queueState.currentItem?.entryId, entryB);
+      expect(h.settings.read('playback.position_ms'), 2000);
+
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 60)));
+      await h.settle();
+      for (var s = 3; s <= 16; s++) {
+        h.engine.tickPosition(Duration(seconds: s));
+      }
+      await pumpEventQueue();
+      expect(h.settings.read('playback.position_ms'), 2000);
+      h.engine.tickPosition(const Duration(seconds: 17));
+      await pumpEventQueue();
+      expect(h.settings.read('playback.position_ms'), 17000);
+    },
+  );
 }

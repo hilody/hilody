@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_loading.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -41,6 +42,25 @@ void main() {
       'Không phát được: ứng dụng khác đang dùng âm thanh',
     );
     expect(noticeText(en, const FocusDenied()), contains('another app'));
+    expect(
+      noticeText(vi, const RepeatCountDropped(2)),
+      'Bài đã chuyển, chưa đặt lặp',
+    );
+    expect(vi.playbackNoticeRepeatThis, 'Lặp bài này');
+    expect(
+      noticeText(en, const RepeatCountDropped(2)),
+      'Song changed, repeat not set',
+    );
+    expect(en.playbackNoticeRepeatThis, 'Repeat this song');
+    expect(noticeAction(const RepeatCountDropped(2)), isNull);
+    expect(
+      noticeAction(RepeatCountDropped(2, apply: () async {})),
+      NoticeAction.repeatCurrent,
+    );
+    expect(
+      noticeStaysUntilDismissed(RepeatCountDropped(2, apply: () async {})),
+      isFalse,
+    );
   });
 
   test('the repeat notices name the mode in both languages', () {
@@ -785,5 +805,82 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('dropped repeat count notice', () {
+    testWidgets('shows snackbar and action applies the count', (tester) async {
+      late BuildContext context;
+      await pumpWithPlayer(
+        tester,
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      var applied = 0;
+      showPlaybackNotice(
+        context,
+        RepeatCountDropped(2, apply: () async => applied++),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Song changed, repeat not set'), findsOneWidget);
+      expect(find.text('Repeat this song'), findsOneWidget);
+      await tester.tap(find.text('Repeat this song'));
+      await tester.pump();
+      expect(applied, 1);
+    });
+
+    testWidgets('a failing repeat-current action does not throw into the tap', (
+      tester,
+    ) async {
+      late BuildContext context;
+      await pumpWithPlayer(
+        tester,
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      showPlaybackNotice(
+        context,
+        RepeatCountDropped(2, apply: () async => throw StateError('disposed')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Song changed, repeat not set'), findsOneWidget);
+      await tester.tap(find.text('Repeat this song'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'failure skip with a repeat count keeps the failure text on screen',
+      (tester) async {
+        final host = await pumpWithPlayer(
+          tester,
+          const PlaybackNoticeListener(child: Text('page')),
+        );
+        await tester.pump();
+        await host.run(tester, () => host.h.c.setRepeatTimes(2));
+        await host.run(
+          tester,
+          () async =>
+              host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file')),
+        );
+        await settleIo(tester);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Could not play “T0”'), findsOneWidget);
+        expect(find.text('Song changed, repeat not set'), findsNothing);
+        expect(find.text('Repeat this song'), findsNothing);
+        final repeatTimes = await tester.runAsync(
+          () async => (await host.h.c.queueView.first).repeatTimes,
+        );
+        expect(repeatTimes, 0);
+      },
+    );
   });
 }

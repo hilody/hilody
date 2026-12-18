@@ -226,6 +226,11 @@ abstract interface class MediaControls {
   /// silently; it is never signalled.
   void updatePosition(Duration position);
 
+  /// The live playing intent, independent of the coalesced [update] window,
+  /// so an interruption arriving right after a user pause knows playback was
+  /// already paused without clearing an already armed resume.
+  void updatePlaying(bool playing);
+
   /// The position jumped because of a seek.
   void seeked(Duration position);
 

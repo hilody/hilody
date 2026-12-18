@@ -1,10 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/domain/sleep_stop_policy.dart';
 
 import '../support/controller_harness.dart';
+import '../support/fake_remote_playback.dart';
+
+class _StopAfterCurrent implements SleepStopPolicy {
+  @override
+  bool stopsAfterCurrent(QueueState queue, int repeatTimes) => true;
+
+  @override
+  void trackEnded() {}
+}
 
 void main() {
   late Harness h;
@@ -242,6 +255,397 @@ void main() {
       await h.settle();
       expect(await times(), maxRepeatTimes);
     });
+
+    test(
+      'non-gapless end with no hand-over reloads and uses one count',
+      () async {
+        await h.play();
+        await h.settle();
+        await h.c.setRepeatTimes(2);
+        await h.settle();
+        final loads = h.engine.loads.length;
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+        h.engine.emit(EngineEnded(h.loadedToken));
+        await h.settle();
+
+        expect(h.c.queueState.current, 0);
+        expect(h.engine.loads, hasLength(loads + 1));
+        expect(h.engine.loads.last.token.entryId, entryAt(0));
+        expect(await times(), 1);
+        expect(saved('playback.repeat_count'), 1);
+      },
+    );
+
+    test(
+      'an advance to an entry that does not follow reloads and uses one count',
+      () async {
+        await h.play();
+        await h.settle();
+        await h.c.setRepeatTimes(2);
+        await h.settle();
+        final loads = h.engine.loads.length;
+        final stray = EngineToken(
+          entryId: entryAt(2),
+          generation: h.loadedToken.generation,
+          handoff: 999,
+        );
+        h.engine.emit(EngineAdvanced(stray));
+        await h.settle();
+
+        expect(h.c.queueState.current, 0);
+        expect(h.engine.loads, hasLength(loads + 1));
+        expect(h.engine.loads.last.token.entryId, entryAt(0));
+        expect(await times(), 1);
+        expect(saved('playback.repeat_count'), 1);
+      },
+    );
+
+    test('a sleep stop at a non-gapless end still drops the count', () async {
+      await h.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.c.setSleepStopPolicy(_StopAfterCurrent());
+      await h.settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+      h.engine.emit(EngineEnded(h.loadedToken));
+      await h.settle();
+
+      expect(h.c.intent, PlayIntent.paused);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+    });
+
+    test('advance to handed next in the same burst as setRepeatTimes drops the count and notifies once', () async {
+      await h.play();
+      await h.settle();
+      final handedB = handed();
+      expect(handedB.entryId, entryAt(1));
+
+      final gate = Completer<void>();
+      h.engine.seekGate = gate.future;
+      final hold = h.c.seek(Duration.zero);
+      final setCount = h.c.setRepeatTimes(2);
+      h.engine.emit(EngineAdvanced(handedB));
+      await pumpEventQueue();
+      gate.complete();
+      await hold;
+      await setCount;
+      await h.settle();
+
+      expect(h.c.queueState.current, 1);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      expect(handed().entryId, entryAt(2));
+
+      final dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      expect(dropped.single.count, 2);
+
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 2);
+      expect(saved('playback.repeat_count'), 2);
+      expect(handed().entryId, entryAt(1));
+    });
+
+    test('undo back to the removed entry drops the count set on the replacement and notifies once', () async {
+      await h.play();
+      await h.settle();
+      final entryA = entryAt(0);
+      final token = await h.c.remove({entryA});
+      await h.settle();
+      await h.c.setRepeatTimes(3);
+      await h.settle();
+      expect(await times(), 3);
+
+      await h.c.undo(token!);
+      await h.settle();
+
+      expect(h.c.queueState.currentItem?.entryId, entryA);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      expect(handed().entryId, entryAt(1));
+
+      final dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      expect(dropped.single.count, 3);
+
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 3);
+      expect(saved('playback.repeat_count'), 3);
+      expect(handed().entryId, entryA);
+    });
+
+    test('reconcile skipping an unplayable current entry drops its repeat count before picking next', () async {
+      await h.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      await h.markMissing(h.tracks[0]);
+      await h.restart();
+      await h.settle();
+      expect(await times(), 2, reason: 'restored count stays while frozen');
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      await h.c.play();
+      await h.settle();
+
+      expect(h.c.queueState.current, 1);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      expect(h.engine.nexts.last?.token.entryId, entryAt(2));
+      expect(h.notices.whereType<TrackSkipped>(), hasLength(1));
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+    });
+
+    test('user Next, Previous, pick and queue replace with a count notify once and apply works', () async {
+      await h.play(start: 1);
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      h.notices.clear();
+
+      await h.c.next();
+      await h.settle();
+      expect(h.c.queueState.current, 2);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      var dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1), reason: 'next');
+      expect(dropped.single.count, 2);
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 2);
+      expect(handed().entryId, entryAt(2));
+
+      h.notices.clear();
+      await h.c.previous();
+      await h.settle();
+      expect(h.c.queueState.current, 1);
+      expect(await times(), 0);
+      dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1), reason: 'previous');
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 2);
+
+      h.notices.clear();
+      await h.c.playEntry(entryAt(4));
+      await h.settle();
+      expect(h.c.queueState.current, 4);
+      expect(await times(), 0);
+      dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1), reason: 'pick another row');
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 2);
+
+      h.notices.clear();
+      await h.play(start: 0);
+      await h.settle();
+      expect(await times(), 0);
+      dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1), reason: 'queue replace');
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 2);
+
+      // Next at the end of a reshuffled pass changes the entry via _newPass.
+      await h.c.setRepeat(RepeatMode.allShuffled);
+      await h.play(start: 5);
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      h.notices.clear();
+      await h.c.next();
+      await h.settle();
+      expect(await times(), 0);
+      expect(
+        h.notices.whereType<RepeatCountDropped>(),
+        hasLength(1),
+        reason: 'next across reshuffled pass',
+      );
+
+      // Stop and clearQueue drop silently (no active entry left).
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      h.notices.clear();
+      await h.c.stop();
+      await h.settle();
+      expect(await times(), 0);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      await h.c.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      h.notices.clear();
+      await h.c.clearQueue();
+      await h.settle();
+      expect(await times(), 0);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+    });
+
+    test('removing the current entry and undoing notify only when a count is dropped on an entry change', () async {
+      await h.play();
+      await h.settle();
+      final entryA = entryAt(0);
+      final entryB = entryAt(1);
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      h.notices.clear();
+
+      // Removing the current entry drops its count and notifies once.
+      final removeCurrent = await h.c.remove({entryA});
+      await h.settle();
+      expect(h.c.queueState.currentItem?.entryId, entryB);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      var dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      expect(dropped.single.count, 2);
+
+      // Undo with no count set on the replacement emits no drop notice.
+      h.notices.clear();
+      await h.c.undo(removeCurrent!);
+      await h.settle();
+      expect(h.c.queueState.currentItem?.entryId, entryA);
+      expect(await times(), 0);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      // Removing and undoing a non-current entry keeps the count quietly.
+      await h.c.setRepeatTimes(3);
+      await h.settle();
+      h.notices.clear();
+      final removeOther = await h.c.remove({entryB});
+      await h.settle();
+      expect(await times(), 3);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+      await h.c.undo(removeOther!);
+      await h.settle();
+      expect(await times(), 3);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      // Removing current (notifies), applying count to replacement, then
+      // undoing (notifies again) lets the user re-apply to the restored row.
+      final removeAgain = await h.c.remove({entryA});
+      await h.settle();
+      dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 3);
+
+      h.notices.clear();
+      await h.c.undo(removeAgain!);
+      await h.settle();
+      expect(h.c.queueState.currentItem?.entryId, entryA);
+      expect(await times(), 0);
+      dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 3);
+      expect(handed().entryId, entryA);
+    });
+
+    test('failure skip with a count emits TrackFailed only and drops the count without RepeatCountDropped', () async {
+      await h.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      h.notices.clear();
+
+      h.engine.emit(EngineFailed(h.loadedToken, 'bad file'));
+      await h.settle();
+
+      expect(h.c.queueState.current, 1);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      expect(handed().entryId, entryAt(2));
+      expect(h.notices.whereType<TrackFailed>(), hasLength(1));
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+    });
+
+    test('cut-short remote advance with a count emits TrackFailed only and drops the count without RepeatCountDropped', () async {
+      final port = FakeRemotePlayback();
+      final rh = await Harness.create(tracks: 0, remoteTracks: 3, remote: port);
+      addTearDown(rh.close);
+
+      await rh.play();
+      await rh.settle();
+      rh.engine.emit(
+        EngineLoaded(rh.loadedToken, const Duration(seconds: 200)),
+      );
+      await rh.settle();
+      final handedNext = rh.engine.nexts.last!.token;
+      expect(handedNext.entryId, rh.c.queueState.items[1].entryId);
+
+      port.failures[rh.remoteUri(0)] = const RemoteFailure(
+        RemoteFailureKind.track,
+        installId: 'inst-1',
+        sourceName: 'Zing',
+      );
+
+      final gate = Completer<void>();
+      rh.engine.seekGate = gate.future;
+      final hold = rh.c.seek(Duration.zero);
+      final setCount = rh.c.setRepeatTimes(2);
+      rh.engine.emit(EngineAdvanced(handedNext));
+      await pumpEventQueue();
+      gate.complete();
+      await hold;
+      await setCount;
+      await rh.settle();
+
+      expect(rh.c.queueState.current, 1);
+      expect((await rh.c.queueView.first).repeatTimes, 0);
+      expect(rh.settings.read('playback.repeat_count'), 0);
+      expect(rh.notices.whereType<TrackFailed>(), hasLength(1));
+      expect(rh.notices.whereType<RepeatCountDropped>(), isEmpty);
+    });
+
+    test('no dropped-repeat notice when the count runs out naturally or on a same-entry loop', () async {
+      await h.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+
+      await advance();
+      expect(await times(), 1);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      await advance();
+      expect(await times(), 0);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      await advance();
+      expect(h.c.queueState.current, 1);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+    });
+
+    test(
+      'dropped-repeat action does nothing once the current entry changed again',
+      () async {
+        await h.play();
+        await h.settle();
+        final token = await h.c.remove({entryAt(0)});
+        await h.settle();
+        await h.c.setRepeatTimes(3);
+        await h.settle();
+        await h.c.undo(token!);
+        await h.settle();
+        final dropped = h.notices.whereType<RepeatCountDropped>().single;
+
+        await h.c.next();
+        await h.settle();
+        await dropped.apply!();
+        await h.settle();
+        expect(await times(), 0);
+        expect(saved('playback.repeat_count'), 0);
+      },
+    );
   });
 
   group('repeat all, reshuffled every pass', () {
@@ -339,8 +743,7 @@ void main() {
       expect(h.c.queueState.shuffled, isFalse);
     });
 
-    test('an advance to a replaced next at the end of a pass starts the next '
-        'pass', () async {
+    test('a stale advance after a jump changes nothing', () async {
       await h.c.setRepeat(RepeatMode.allShuffled);
       await h.play(start: 4);
       await h.settle();
@@ -351,6 +754,33 @@ void main() {
       await h.settle();
       expect(h.c.queueState.shuffled, isFalse, reason: 'stale: no change');
     });
+
+    test(
+      'an advance to a replaced next at the end of a pass starts the next pass',
+      () async {
+        await h.c.setRepeat(RepeatMode.allShuffled);
+        await h.play(start: 4);
+        await h.settle();
+        final oldHanded = handed();
+        final lastBefore = entryAt(4);
+        await h.c.remove({entryAt(5)});
+        await h.settle();
+        expect(h.engine.nexts.last, isNull);
+        final loads = h.engine.loads.length;
+
+        h.engine.emit(EngineAdvanced(oldHanded));
+        await h.settle();
+
+        expect(h.c.queueState.shuffled, isTrue);
+        expect(h.c.queueState.current, 0);
+        expect(h.c.queueState.items.first.entryId, isNot(lastBefore));
+        expect(h.engine.loads, hasLength(loads + 1));
+        expect(
+          h.engine.loads.last.token.entryId,
+          h.c.queueState.items.first.entryId,
+        );
+      },
+    );
 
     test('a one-entry queue plays the entry again', () async {
       final one = await Harness.create(tracks: 1);
@@ -535,38 +965,33 @@ void main() {
       },
     );
 
-    test(
-      'removing the only entry drops a counted repeat, keeps the base mode '
-      'and marks the view stopped',
-      () async {
-        final one = await Harness.create(tracks: 1);
-        addTearDown(one.close);
-        await one.c.setRepeat(RepeatMode.all);
-        await one.play();
-        await one.settle();
-        await one.c.setRepeatTimes(3);
-        await one.settle();
-        expect((await one.c.queueView.first).repeatTimes, 3);
+    test('removing the only entry drops a counted repeat, keeps the base mode '
+        'and marks the view stopped', () async {
+      final one = await Harness.create(tracks: 1);
+      addTearDown(one.close);
+      await one.c.setRepeat(RepeatMode.all);
+      await one.play();
+      await one.settle();
+      await one.c.setRepeatTimes(3);
+      await one.settle();
+      expect((await one.c.queueView.first).repeatTimes, 3);
 
-        final token = await one.c.remove({
-          one.c.queueState.items.single.entryId,
-        });
-        await one.settle();
-        final emptied = await one.c.queueView.first;
-        expect(emptied.length, 0);
-        expect(emptied.repeat, RepeatMode.all);
-        expect(emptied.repeatTimes, 0);
-        expect(emptied.stopped, isTrue);
-        expect(one.settings.read('playback.repeat_count'), 0);
+      final token = await one.c.remove({one.c.queueState.items.single.entryId});
+      await one.settle();
+      final emptied = await one.c.queueView.first;
+      expect(emptied.length, 0);
+      expect(emptied.repeat, RepeatMode.all);
+      expect(emptied.repeatTimes, 0);
+      expect(emptied.stopped, isTrue);
+      expect(one.settings.read('playback.repeat_count'), 0);
 
-        await one.c.undo(token!);
-        await one.settle();
-        final restored = await one.c.queueView.first;
-        expect(restored.length, 1);
-        expect(restored.repeat, RepeatMode.all);
-        expect(restored.repeatTimes, 0);
-      },
-    );
+      await one.c.undo(token!);
+      await one.settle();
+      final restored = await one.c.queueView.first;
+      expect(restored.length, 1);
+      expect(restored.repeat, RepeatMode.all);
+      expect(restored.repeatTimes, 0);
+    });
 
     test(
       'restoring an empty queue clears a leftover repeat count in settings',

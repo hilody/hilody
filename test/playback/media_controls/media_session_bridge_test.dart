@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/data/media_controls/android_audio_session_port.dart';
+import 'package:hilody/src/platform/data/media_controls/android_media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/android_media_handler.dart';
 import 'package:hilody/src/platform/data/media_controls/mpris/mpris_object.dart';
 import 'package:hilody/src/playback/data/db_song_speed_store.dart';
 import 'package:hilody/src/media/domain/cover_files.dart';
@@ -49,6 +53,11 @@ class FakeControls implements MediaControls {
 
   @override
   void updatePosition(Duration position) => positions.add(position);
+
+  final playingUpdates = <bool>[];
+
+  @override
+  void updatePlaying(bool playing) => playingUpdates.add(playing);
 
   @override
   void seeked(Duration position) {
@@ -810,6 +819,235 @@ void main() {
       controls.commandCtrl.add(const Pause());
       await pumpEventQueue();
     });
+
+    test(
+      'non-immediate Pause cancels pending resume; immediate Pause does not',
+      () async {
+        await make();
+        await h.play();
+        await settleAll();
+        controls.commandCtrl.add(const Pause(immediate: true));
+        await settleAll();
+        expect(controls.cancelledResumes, 0);
+        await h.c.play();
+        await settleAll();
+        controls.commandCtrl.add(const Pause());
+        await settleAll();
+        expect(controls.cancelledResumes, 1);
+      },
+    );
+
+    test('user pause during an Android interruption cancels the resume at interruption end', () async {
+      await make();
+      final handler = AndroidMediaHandler();
+      final session = _FakeAudioSession();
+      final recording = _RecordingControls(handler, session);
+      final androidBridge = MediaSessionBridge(
+        controls: recording,
+        infoOf: (id) async => (await loadTrackInfos(h.db, [id])).firstOrNull,
+        artPathOf: (_) => null,
+        window: Duration.zero,
+      );
+      addTearDown(() async {
+        androidBridge.dispose();
+        await recording.dispose();
+        await session.close();
+      });
+      androidBridge.attach(h.c);
+
+      await h.play();
+      await h.settle();
+      await androidBridge.flush();
+
+      session.interruption.add(
+        AudioInterruptionEvent(true, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+      expect(h.c.intent, PlayIntent.paused);
+
+      await handler.pause();
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+
+      session.interruption.add(
+        AudioInterruptionEvent(false, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+
+      expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+      expect(h.c.intent, PlayIntent.paused);
+    });
+
+    test(
+      'user pause immediately before an Android interruption does not resume',
+      () async {
+        await make();
+        final handler = AndroidMediaHandler();
+        final session = _FakeAudioSession();
+        final recording = _RecordingControls(handler, session);
+        final androidBridge = MediaSessionBridge(
+          controls: recording,
+          infoOf: (id) async => (await loadTrackInfos(h.db, [id])).firstOrNull,
+          artPathOf: (_) => null,
+        );
+        addTearDown(() async {
+          androidBridge.dispose();
+          await recording.dispose();
+          await session.close();
+        });
+        androidBridge.attach(h.c);
+
+        await h.play();
+        await h.settle();
+        await androidBridge.flush();
+
+        // User pauses via notification/headset; interruption starts before the
+        // 150 ms coalesced update reaches AndroidMediaControls.
+        await handler.pause();
+        await pumpEventQueue();
+        await h.settle();
+        expect(h.c.intent, PlayIntent.paused);
+
+        session.interruption.add(
+          AudioInterruptionEvent(true, AudioInterruptionType.pause),
+        );
+        await pumpEventQueue();
+        await h.settle();
+        await androidBridge.flush();
+
+        session.interruption.add(
+          AudioInterruptionEvent(false, AudioInterruptionType.pause),
+        );
+        await pumpEventQueue();
+        await h.settle();
+        await androidBridge.flush();
+
+        expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+        expect(h.c.intent, PlayIntent.paused);
+      },
+    );
+
+    test('in-app pause right before interruption stays paused, while a fresh play before interruption resumes', () async {
+      await make();
+      final handler = AndroidMediaHandler();
+      final session = _FakeAudioSession();
+      final recording = _RecordingControls(handler, session);
+      final androidBridge = MediaSessionBridge(
+        controls: recording,
+        infoOf: (id) async => (await loadTrackInfos(h.db, [id])).firstOrNull,
+        artPathOf: (_) => null,
+      );
+      addTearDown(() async {
+        androidBridge.dispose();
+        await recording.dispose();
+        await session.close();
+      });
+      androidBridge.attach(h.c);
+
+      await h.play();
+      await h.settle();
+      await androidBridge.flush();
+
+      await h.c.pause();
+      await h.settle();
+      session.interruption.add(
+        AudioInterruptionEvent(true, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+      session.interruption.add(
+        AudioInterruptionEvent(false, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+      expect(h.c.intent, PlayIntent.paused);
+
+      // Fresh play intent before a new interruption restores resume eligibility
+      // even before the coalesced update runs.
+      await h.c.play();
+      await h.settle();
+      session.interruption.add(
+        AudioInterruptionEvent(true, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      expect(h.c.intent, PlayIntent.paused);
+      session.interruption.add(
+        AudioInterruptionEvent(false, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      expect(recording.commandsSeen.whereType<Play>(), hasLength(1));
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
+    for (final (label, send, expectedIntent)
+        in <(String, Future<void> Function(AndroidMediaHandler), PlayIntent)>[
+          ('Pause', (handler) => handler.pause(), PlayIntent.paused),
+          ('PlayPause', (handler) => handler.click(), PlayIntent.paused),
+          ('Stop', (handler) => handler.stop(), PlayIntent.stopped),
+        ]) {
+      test(
+        'synchronous $label updates playing state before the controller settles across an interruption',
+        () async {
+          await make();
+          final handler = AndroidMediaHandler();
+          final session = _FakeAudioSession();
+          final recording = _RecordingControls(handler, session);
+          final androidBridge = MediaSessionBridge(
+            controls: recording,
+            infoOf: (id) async =>
+                (await loadTrackInfos(h.db, [id])).firstOrNull,
+            artPathOf: (_) => null,
+          );
+          addTearDown(() async {
+            androidBridge.dispose();
+            await recording.dispose();
+            await session.close();
+          });
+          androidBridge.attach(h.c);
+
+          await h.play();
+          await h.settle();
+          await androidBridge.flush();
+
+          // Hold the controller chain so the queued command has not run or
+          // published playing=false when the interruption arrives and ends.
+          final gate = Completer<void>();
+          h.engine.seekGate = gate.future;
+          final hold = h.c.seek(Duration.zero);
+          await pumpEventQueue();
+
+          await send(handler);
+          await pumpEventQueue();
+          expect(h.c.intent, PlayIntent.playing);
+
+          session.interruption.add(
+            AudioInterruptionEvent(true, AudioInterruptionType.pause),
+          );
+          await pumpEventQueue();
+          session.interruption.add(
+            AudioInterruptionEvent(false, AudioInterruptionType.pause),
+          );
+          await pumpEventQueue();
+
+          gate.complete();
+          await hold;
+          await h.settle();
+          await androidBridge.flush();
+
+          expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+          expect(h.c.intent, expectedIntent);
+        },
+      );
+    }
   });
 
   group('focus gate', () {
@@ -1133,4 +1371,35 @@ class _Handle implements RemoteCoverLoad {
     _owner.lru.unhold(_owner.item);
     _owner.held = false;
   }
+}
+
+class _FakeAudioSession implements AudioSessionPort {
+  final interruption = StreamController<AudioInterruptionEvent>.broadcast();
+  final noisy = StreamController<void>.broadcast();
+
+  @override
+  Future<bool> setActive(bool active) async => true;
+
+  @override
+  Stream<AudioInterruptionEvent> get interruptions => interruption.stream;
+
+  @override
+  Stream<void> get becomingNoisy => noisy.stream;
+
+  Future<void> close() async {
+    await interruption.close();
+    await noisy.close();
+  }
+}
+
+class _RecordingControls extends AndroidMediaControls {
+  _RecordingControls(super.handler, super.session);
+
+  final commandsSeen = <MediaCommand>[];
+
+  @override
+  Stream<MediaCommand> get commands => super.commands.map((command) {
+    commandsSeen.add(command);
+    return command;
+  });
 }

@@ -91,6 +91,8 @@
   "playbackNoticeRepeatOff": "Lặp: tắt",
   "playbackNoticeRepeatAll": "Lặp: cả hàng đợi",
   "playbackNoticeRepeatOne": "Lặp: bài này",
+  "playbackNoticeRepeatDropped": "Bài đã chuyển, chưa đặt lặp",
+  "playbackNoticeRepeatThis": "Lặp bài này",
   "playbackRepeatAllModes": "Mọi chế độ lặp…",
   "playbackSidebarOpen": "Menu",
   "playbackSidebarClose": "Đóng menu",
