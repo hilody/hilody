@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../database/state/database_providers.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
 import '../data/track_info_rows.dart';
+
+final _log = Logger('QueueRowInfos');
 
 /// Loads infos for some tracks; one query per chunk. Replaceable in tests.
 typedef TrackInfoLoader = Future<List<TrackInfo>> Function(List<TrackId> ids);
@@ -46,6 +50,7 @@ class QueueRowInfos extends Notifier<Map<TrackId, TrackInfo>> {
   List<TrackId> _window = const [];
   Timer? _debounce;
   int _epoch = 0;
+  int _windowRev = 0;
 
   @override
   Map<TrackId, TrackInfo> build() {
@@ -61,7 +66,10 @@ class QueueRowInfos extends Notifier<Map<TrackId, TrackInfo>> {
 
   /// Makes sure the infos of [window] are loaded or loading.
   void ensure(List<TrackId> window) {
-    _window = window;
+    if (!listEquals(window, _window)) {
+      _window = List.of(window);
+      _windowRev++;
+    }
     var touched = false;
     for (final id in window) {
       final info = _cache.remove(id);
@@ -85,8 +93,9 @@ class QueueRowInfos extends Notifier<Map<TrackId, TrackInfo>> {
       final infos = await ref.read(queueRowInfoLoaderProvider)(ids);
       if (epoch != _epoch) return;
       _merge(infos);
-    } on Object {
+    } on Object catch (e) {
       // Rows keep their placeholder; the next scroll or change retries.
+      _log.warning('loading queue row infos failed: ${e.runtimeType}');
     } finally {
       _loading.removeAll(ids);
     }
@@ -118,13 +127,19 @@ class QueueRowInfos extends Notifier<Map<TrackId, TrackInfo>> {
     final window = _window;
     if (window.isEmpty) return;
     final epoch = _epoch;
+    final rev = _windowRev;
     try {
       final infos = await ref.read(queueRowInfoLoaderProvider)(window);
       if (epoch != _epoch) return;
+      if (rev != _windowRev) {
+        _scheduleReload();
+        return;
+      }
       _cache.clear();
       _merge(infos);
-    } on Object {
+    } on Object catch (e) {
       // Keep what is shown.
+      _log.warning('reloading queue row infos failed: ${e.runtimeType}');
     }
   }
 }
