@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -15,7 +16,10 @@ import 'account_form_states.dart';
 import 'account_list_page.dart';
 import 'account_status_band.dart';
 import 'delete_account_dialog.dart';
+import 'library_section.dart';
 import 'rescan_actions.dart';
+
+final _log = Logger('cloud.account_form');
 
 class CloudAccountFormPage extends ConsumerWidget {
   const CloudAccountFormPage({
@@ -88,13 +92,34 @@ class _FormState extends ConsumerState<_AccountForm> {
       password = TextEditingController(),
       name = TextEditingController();
   final notice = GlobalKey();
-  bool customName = false, invalid = false;
+  bool customName = false,
+      invalid = false,
+      needPassword = false,
+      committing = false,
+      cancelling = false,
+      _onPrefillOrigin = false;
+  String? _prefillSecret;
+  SourceAddress? _prefillOrigin;
   CancelToken? checking;
   ({SourceErrorKind? kind})? failure;
   AccountPrefill? different;
   bool get busy => checking != null;
   bool get dav => widget.kind == CloudKind.webdav;
+  bool get hasLibraryFolders =>
+      widget.kind.primaryBrowseView == CloudBrowseView.folder;
   bool get editing => widget.account != null;
+  bool _originChanged(SourceAddress? url) {
+    final root = widget.account?.root;
+    if (root == null || url == null) return false;
+    final saved = parseServer(root);
+    return saved != null && !sameCloudOrigin(saved, url);
+  }
+
+  bool _samePrefillOrigin(SourceAddress? url) =>
+      url != null &&
+      _prefillOrigin != null &&
+      sameCloudOrigin(_prefillOrigin!, url);
+
   bool get enabled {
     final a = widget.account;
     if (busy || address.text.trim().isEmpty || user.text.trim().isEmpty) {
@@ -114,6 +139,11 @@ class _FormState extends ConsumerState<_AccountForm> {
     address.text = a?.root ?? p?.address ?? '';
     user.text = a?.account ?? p?.username ?? '';
     password.text = p?.password ?? '';
+    if (a == null && (p?.password?.isNotEmpty ?? false)) {
+      _prefillSecret = p!.password;
+      _prefillOrigin = parseServer(p.address);
+      _onPrefillOrigin = true;
+    }
     customName = a != null;
     name.text = a?.name ?? parseServer(address.text)?.host ?? '';
     if (a != null) {
@@ -138,6 +168,7 @@ class _FormState extends ConsumerState<_AccountForm> {
 
   void _changed(String _) => setState(() {
     failure = null;
+    if (editing) needPassword = false;
     if (different != null) {
       different = AccountPrefill(
         widget.kind.name,
@@ -147,12 +178,51 @@ class _FormState extends ConsumerState<_AccountForm> {
       );
     }
   });
+  void _passwordChanged(String value) => setState(() {
+    failure = null;
+    needPassword = false;
+    if (different != null) {
+      different = AccountPrefill(
+        widget.kind.name,
+        different!.address,
+        user.text.trim(),
+        password.text.isEmpty ? different!.password : password.text,
+      );
+    }
+  });
+
   void _addressChanged(String value) => setState(() {
     failure = null;
     invalid = false;
     different = null;
-    if (!customName) name.text = parseServer(value)?.host ?? '';
+    final next = parseServer(value);
+    if (_prefillSecret != null) {
+      if (next != null) {
+        if (!_samePrefillOrigin(next) &&
+            (_onPrefillOrigin || password.text == _prefillSecret)) {
+          password.clear();
+          _onPrefillOrigin = false;
+          needPassword = true;
+        } else if (_samePrefillOrigin(next)) {
+          _onPrefillOrigin = true;
+        }
+      }
+    } else if (editing) {
+      needPassword = false;
+    }
+    if (!customName) name.text = next?.host ?? '';
   });
+  void _finishCheck() => setState(() {
+    checking = null;
+    committing = false;
+    cancelling = false;
+  });
+  void _cancel() {
+    if (committing || cancelling) return;
+    checking?.cancel();
+    setState(() => cancelling = true);
+  }
+
   void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = notice.currentContext;
@@ -178,42 +248,89 @@ class _FormState extends ConsumerState<_AccountForm> {
       return;
     }
     final a = widget.account;
+    final submittedPassword = password.text;
+    if (a != null && submittedPassword.isEmpty && _originChanged(url)) {
+      setState(() => needPassword = true);
+      _reveal();
+      return;
+    }
+    if (a == null &&
+        _prefillSecret != null &&
+        !_samePrefillOrigin(url) &&
+        (_onPrefillOrigin || submittedPassword == _prefillSecret)) {
+      password.clear();
+      setState(() {
+        _onPrefillOrigin = false;
+        needPassword = true;
+      });
+      _reveal();
+      return;
+    }
     final l = AppLocalizations.of(context);
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     final token = CancelToken();
     setState(() {
       checking = token;
+      committing = false;
+      cancelling = false;
+      needPassword = false;
       failure = null;
       different = null;
       address.text = url.toString();
     });
     final label = name.text.trim().isEmpty ? url.host : name.text.trim();
     final login = user.text.trim();
+    void markCommit() {
+      if (mounted && checking == token && !committing) {
+        setState(() => committing = true);
+      }
+    }
+
     try {
       final repo = ref.read(cloudAccountRepositoryProvider);
       final check = checkingRepository(repo, token);
       final kind = widget.kind;
       final result = await (a == null
-          ? check.add(kind.name, url.toString(), login, password.text, label)
+          ? check.add(
+              kind.name,
+              url.toString(),
+              login,
+              submittedPassword,
+              label,
+              cancel: token,
+              onCommit: markCommit,
+            )
           : check.edit(
               a.uid,
               address: url.toString(),
               username: login,
-              password: password.text,
+              password: submittedPassword,
               displayName: label,
               dropFolderKeys: drop,
+              cancel: token,
+              onCommit: markCommit,
             ));
-      if (!mounted || token.isCancelled) return;
-      setState(() => checking = null);
+      if (!mounted || checking != token) return;
+      if (token.isCancelled && !committing) {
+        _finishCheck();
+        return;
+      }
       switch (result) {
         case Added(:final uid):
           if (!dav && widget.setupPath == null) {
             await ref.read(cloudKindSettingProvider.notifier).select(kind.name);
-            if (!mounted) return;
+            if (!mounted || checking != token) return;
           }
-          showAppSnackBar(
-            context,
-            dav ? l.cloudAddedDav(label) : l.cloudAdded(label),
-          );
+          _finishCheck();
+          if (messenger != null && messenger.mounted) {
+            showAppSnackBarOn(
+              messenger,
+              dav ? l.cloudAddedDav(label) : l.cloudAdded(label),
+            );
+          }
+          if (route?.isCurrent != true) return;
           if (dav) {
             _replace(
               '${kind.accountsPath}/${Uri.encodeComponent(uid)}/folder',
@@ -221,17 +338,31 @@ class _FormState extends ConsumerState<_AccountForm> {
               extra: true,
             );
           } else if (widget.setupPath != null) {
-            Navigator.pop(context);
+            if (nav.mounted) nav.pop();
           } else {
             context.go(OnlineLocations.root);
           }
         case Edited():
-          showAppSnackBar(context, l.cloudSaved(label));
-          Navigator.pop(context);
+          _finishCheck();
+          if (messenger != null && messenger.mounted) {
+            showAppSnackBarOn(messenger, l.cloudSaved(label));
+          }
+          if (route?.isCurrent == true && nav.mounted) nav.pop();
         case AlreadyAdded(:final uid) || DuplicateOf(:final uid):
           final existing = await repo.accounts.live(uid);
-          if (!mounted) return;
-          showAppSnackBar(context, l.cloudDuplicate(existing.source.name));
+          if (!mounted || checking != token) return;
+          if (token.isCancelled) {
+            _finishCheck();
+            return;
+          }
+          _finishCheck();
+          if (route?.isCurrent != true) return;
+          if (messenger != null && messenger.mounted) {
+            showAppSnackBarOn(
+              messenger,
+              l.cloudDuplicate(existing.source.name),
+            );
+          }
           _replace(
             '${kind.accountsPath}/${Uri.encodeComponent(uid)}',
             CloudAccountFormPage(
@@ -241,9 +372,24 @@ class _FormState extends ConsumerState<_AccountForm> {
             ),
           );
         case DifferentRoot(:final prefill):
-          setState(() => different = prefill);
+          setState(() {
+            checking = null;
+            committing = false;
+            cancelling = false;
+            different = prefill;
+          });
+          _reveal();
+        case NeedsPassword():
+          setState(() {
+            checking = null;
+            committing = false;
+            cancelling = false;
+            needPassword = true;
+          });
           _reveal();
         case NeedsFolderDecision(:final outsideKeys):
+          _finishCheck();
+          if (route?.isCurrent != true) return;
           final parts = url.path.split('/');
           final path = parts.length > 3
               ? '…/${parts.sublist(parts.length - 2).join('/')}'
@@ -264,21 +410,30 @@ class _FormState extends ConsumerState<_AccountForm> {
             await _submit(outsideKeys);
           }
       }
-    } catch (e) {
-      if (!mounted || token.isCancelled) return;
-      token.cancel();
+    } on Object catch (e) {
       final kind = e is SourceError ? e.kind : null;
-      if (kind == SourceErrorKind.cancelled) {
-        setState(() => checking = null);
+      if (e is! SourceError) {
+        final op = a == null ? 'add' : 'edit';
+        _log.warning('cloud account $op failed: ${e.runtimeType}');
+      }
+      if (!mounted || checking != token) return;
+      if (token.isCancelled || kind == SourceErrorKind.cancelled) {
+        _finishCheck();
         return;
       }
+      token.cancel();
+      final saved = a?.root == null ? null : parseServer(a!.root!);
       if (a != null &&
-          password.text.isEmpty &&
+          submittedPassword.isEmpty &&
+          saved == url &&
+          login == a.account &&
           kind == SourceErrorKind.authFailed) {
         ref.read(cloudSyncProvider).reportAuthFailed(a.uid);
       }
       setState(() {
         checking = null;
+        committing = false;
+        cancelling = false;
         failure = (kind: kind);
       });
       _reveal();
@@ -318,145 +473,166 @@ class _FormState extends ConsumerState<_AccountForm> {
         status.phase == SyncPhase.needsLogin && password.text.isEmpty;
     final helper = [
       if (dav) l.cloudAppPassword,
-      if (editing) l.cloudKeep,
+      if (editing && !_originChanged(url)) l.cloudKeep,
     ].join(' ');
     void submit(String _) => _submit();
     final button = FilledButton(
       onPressed: enabled ? () => _submit() : null,
       child: Text(editing ? l.cloudCheckSave : l.cloudCheckAdd),
     );
-    return CloudAccountPage(
-      title: editing ? l.cloudEdit : l.cloudAdd,
-      subtitle: editing ? widget.kind.shortTitle : widget.kind.title,
-      children: [
-        if (a == null)
-          Text(
-            dav ? l.cloudDavIntro : l.cloudSubIntro,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return PopScope(
+      canPop: !committing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && !committing) {
+          checking?.cancel();
+          checking = null;
+        }
+      },
+      child: CloudAccountPage(
+        title: editing ? l.cloudEdit : l.cloudAdd,
+        subtitle: editing ? widget.kind.shortTitle : widget.kind.title,
+        children: [
+          if (a == null)
+            Text(
+              dav ? l.cloudDavIntro : l.cloudSubIntro,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            AccountStatusBand(account: a, status: status),
+          KGap(key: notice, KSpace.x4),
+          if (different != null || failure != null && !bad) ...[
+            FormNotice(
+              error: failure?.kind,
+              dav: dav,
+              host: url?.host ?? '',
+              addNew: different == null ? null : _addNew,
             ),
-          )
-        else
-          AccountStatusBand(account: a, status: status),
-        KGap(key: notice, KSpace.x4),
-        if (different != null || failure != null && !bad) ...[
-          FormNotice(
-            error: failure?.kind,
-            dav: dav,
-            host: url?.host ?? '',
-            addNew: different == null ? null : _addNew,
-          ),
-          const KGap(KSpace.x3),
-        ],
-        SetupCard(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(KSpace.x4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: KSpace.x4,
-                children: [
-                  KTextFieldRow(
-                    label: l.cloudAddress,
-                    controller: address,
-                    latin: KLatinInput.url,
-                    enabled: !busy,
-                    onChanged: _addressChanged,
-                    onSubmitted: submit,
-                    invalid: different != null,
-                    error: invalid ? l.cloudInvalid : null,
-                    warning: warning ? l.cloudHttp : null,
-                    helper: warning
-                        ? null
-                        : dav
-                        ? l.cloudDavHelp
-                        : l.cloudSubHelp,
-                  ),
-                  KTextFieldRow(
-                    label: l.cloudUser,
-                    controller: user,
-                    latin: KLatinInput.code,
-                    enabled: !busy,
-                    onChanged: _changed,
-                    onSubmitted: submit,
-                    invalid: bad,
-                  ),
-                  KTextFieldRow(
-                    label: l.cloudPassword,
-                    controller: password,
-                    enabled: !busy,
-                    obscure: true,
-                    visibilityLabels: (show: l.cloudShow, hide: l.cloudHide),
-                    onSubmitted: submit,
-                    onChanged: _changed,
-                    helper: helper.isEmpty ? null : helper,
-                    error: bad
-                        ? l.cloudBadPassword
-                        : rejected
-                        ? l.cloudRejected
-                        : null,
-                  ),
-                  KTextFieldRow(
-                    label: l.cloudName,
-                    controller: name,
-                    enabled: !busy,
-                    onSubmitted: submit,
-                    onChanged: (v) {
-                      customName = true;
-                      _changed(v);
-                    },
-                    helper: editing ? null : l.cloudAuto,
-                  ),
-                ],
-              ),
-            ),
+            const KGap(KSpace.x3),
           ],
-        ),
-        const KGap(KSpace.x4),
-        if (busy)
-          Row(
-            spacing: KSpace.x3,
-            children: [
-              Expanded(
-                child: KStatusLine(
-                  leading: const CircularProgressIndicator(strokeWidth: 2),
-                  text: l.cloudChecking,
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  checking?.cancel();
-                  setState(() => checking = null);
-                },
-                child: Text(l.scanSetupSheetCancel),
-              ),
-            ],
-          )
-        else if (FormFactor.of(context) == FormFactor.desktop)
-          Align(alignment: Alignment.centerRight, child: button)
-        else
-          button,
-        if (a != null) ...[
-          if (dav) ...[
-            const KGap(KSpace.x5),
-            RescanActions(account: a, status: status, busy: busy),
-          ],
-          const KGap(KSpace.x5),
           SetupCard(
             children: [
-              SetupRowFrame(
-                leading: Icon(KIcons.delete, color: theme.colorScheme.error),
-                title: Text(
-                  l.cloudDelete,
-                  style: TextStyle(color: theme.colorScheme.error),
+              Padding(
+                padding: const EdgeInsets.all(KSpace.x4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: KSpace.x4,
+                  children: [
+                    KTextFieldRow(
+                      label: l.cloudAddress,
+                      controller: address,
+                      latin: KLatinInput.url,
+                      enabled: !busy,
+                      onChanged: _addressChanged,
+                      onSubmitted: submit,
+                      invalid: different != null,
+                      error: invalid ? l.cloudInvalid : null,
+                      warning: warning ? l.cloudHttp : null,
+                      helper: warning
+                          ? null
+                          : dav
+                          ? l.cloudDavHelp
+                          : l.cloudSubHelp,
+                    ),
+                    KTextFieldRow(
+                      label: l.cloudUser,
+                      controller: user,
+                      latin: KLatinInput.code,
+                      enabled: !busy,
+                      onChanged: _changed,
+                      onSubmitted: submit,
+                      invalid: bad,
+                    ),
+                    KTextFieldRow(
+                      label: l.cloudPassword,
+                      controller: password,
+                      enabled: !busy,
+                      obscure: true,
+                      visibilityLabels: (show: l.cloudShow, hide: l.cloudHide),
+                      onSubmitted: submit,
+                      onChanged: _passwordChanged,
+                      helper: helper.isEmpty ? null : helper,
+                      error: needPassword
+                          ? l.cloudOriginPassword
+                          : bad
+                          ? l.cloudBadPassword
+                          : rejected
+                          ? l.cloudRejected
+                          : null,
+                    ),
+                    KTextFieldRow(
+                      label: l.cloudName,
+                      controller: name,
+                      enabled: !busy,
+                      onSubmitted: submit,
+                      onChanged: (v) {
+                        customName = true;
+                        _changed(v);
+                      },
+                      helper: editing ? null : l.cloudAuto,
+                    ),
+                  ],
                 ),
-                enabled: !busy,
-                onTap: busy ? null : () => deleteAccount(context, ref, a),
               ),
             ],
           ),
+          const KGap(KSpace.x4),
+          if (busy)
+            Row(
+              spacing: KSpace.x3,
+              children: [
+                Expanded(
+                  child: KStatusLine(
+                    leading: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.25
+                          : null,
+                    ),
+                    text: l.cloudChecking,
+                  ),
+                ),
+                TextButton(
+                  onPressed: committing || cancelling ? null : _cancel,
+                  child: Text(l.scanSetupSheetCancel),
+                ),
+              ],
+            )
+          else if (FormFactor.of(context) == FormFactor.desktop)
+            Align(alignment: Alignment.centerRight, child: button)
+          else
+            button,
+          if (a != null) ...[
+            if (hasLibraryFolders) ...[
+              const KGap(KSpace.x5),
+              CloudLibrarySection(
+                account: a,
+                kind: widget.kind,
+                status: status,
+                busy: busy,
+                setupPath: widget.setupPath,
+              ),
+              const KGap(KSpace.x5),
+              RescanActions(account: a, status: status, busy: busy),
+            ],
+            const KGap(KSpace.x5),
+            SetupCard(
+              children: [
+                SetupRowFrame(
+                  leading: Icon(KIcons.delete, color: theme.colorScheme.error),
+                  title: Text(
+                    l.cloudDelete,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  enabled: !busy,
+                  onTap: busy ? null : () => deleteAccount(context, ref, a),
+                ),
+              ],
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

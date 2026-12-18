@@ -23,8 +23,10 @@ User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
   `defaultDeadline` 30 s, `findProxy: DIRECT`), accepting any TLS cert on that
   client only (test confines `badCertificateCallback` to `storage/data/net/` and
   bans `HttpOverrides.global` in `lib/`).
-- **Redirects, limits, retries:** manual redirects (<= 5) only to same origin or
-  `http`->`https` same host (`redirectRefused`); headers never cross origins.
+- **Redirects, limits, retries:** manual redirects (<= 5) only to the same origin
+  (scheme, host, effective port) or an `http`->`https` upgrade on the same host
+  with the same port or 80->443; anything else is `redirectRefused` before
+  credentials or bodies are resent.
   `send` caps at 32 MiB (`sourceMaxApiBytes`) with `deadlineIncludesQueue`
   (default `false`: ordinary `scan` starts after slot; `true` or non-scan
   includes queue/backoff wait); `openStream`/`openRange` unbounded (`openRange`
@@ -63,8 +65,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **Credentials:** connect via `cloudAddressOf`; persist `ConnectionResult.auth`
   unchanged (`storedAuth` on restore, `password` on login). Only
   `lib/src/library/data/cloud/cloud_credentials.dart` touches top-level `auth`
-  (`cloudOptions` for non-secrets). Empty password on edit preserves secret even
-  across host changes. Never log source rows, raw config, provider args, or
+  (`cloudOptions` for non-secrets). Empty password on edit keeps the saved secret
+  only for the same origin (scheme, host, effective port; path may change); an
+  origin change returns `NeedsPassword` before connecting. The "add as new
+  account" prefill is bound to its original origin: leaving it clears the field
+  and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
   prefills. `cloud_account_states_impl.dart` constructs
   `SubsonicProvider`/`WebDavProvider` directly (`createSubsonicProvider`/
   `createWebDavProvider` in `lib/src/storage/state/` have 0 production callers).
@@ -79,7 +84,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **Selection prefs (`cloud.accounts`):** selected uid/kind + last-use
   (`cloudAccountPrefsProvider`). `select` on choice, `touch` on content/playback
   open; pass newest-first live uids to `viewing`/`sorted` (ties keep creation).
-- **Library folders (WebDAV):** listing reads live roots/run; empty key covers
+- **Library folders (WebDAV):** the account edit page lists them
+  (`online/ui/cloud/accounts/library_section.dart`: rows like Settings › Music
+  folders, × with the shared remove dialog, "Thêm thư mục" through the shared
+  picker; the whole-account row is titled with the account name); Subsonic has
+  none. Listing reads live roots/run; empty key covers
   whole account. Adding parent absorbs children and returns undo receipt;
   `coverOf` checks opaque ids + trail; DB scope uses `libraryFolderTracks` indexed
   ranges. Mutations cancel + drain account queue first: removal hides ordinary

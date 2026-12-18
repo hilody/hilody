@@ -133,36 +133,58 @@ class CloudSyncController implements AccountSync {
     }
   }
 
+  Future<void> _reconcile(String uid, _Session s) async {
+    if (_disposed) return;
+    final account = await accounts.find(uid);
+    if (_disposed) return;
+    if (account == null || account.source.deletedAt != null) {
+      s.epoch++;
+      _sessions.remove(uid);
+      _changes.add(uid);
+    } else if (account.source.kind == SourceKind.webdav) {
+      final folders = await liveRemoteLibraryFolders(db, account.source.id);
+      if (_disposed) return;
+      if (folders.isEmpty) {
+        _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
+      } else {
+        final counts = await _counts(account.source.id);
+        if (_disposed) return;
+        _set(
+          uid,
+          CloudSyncStatus(
+            SyncPhase.idle,
+            count: counts.count,
+            pending: counts.pending,
+            lastSyncAt: account.mount.lastScanAt,
+          ),
+        );
+      }
+    }
+  }
+
+  bool _isBusy(SyncPhase phase) =>
+      phase == SyncPhase.checking ||
+      phase == SyncPhase.listing ||
+      phase == SyncPhase.enriching;
+
   @override
   Future<T> exclusive<T>(String uid, Future<T> Function() change) {
     final s = _session(uid);
     s.epoch++;
     s.running?.cancel();
     return s.queue.run(() async {
-      final result = await change();
-      final account = await accounts.find(uid);
-      if (account == null || account.source.deletedAt != null) {
-        s.epoch++;
-        _sessions.remove(uid);
-        if (!_disposed) _changes.add(uid);
-      } else if (account.source.kind == SourceKind.webdav) {
-        final folders = await liveRemoteLibraryFolders(db, account.source.id);
-        if (folders.isEmpty) {
-          _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
-        } else {
-          final counts = await _counts(account.source.id);
-          _set(
-            uid,
-            CloudSyncStatus(
-              SyncPhase.idle,
-              count: counts.count,
-              pending: counts.pending,
-              lastSyncAt: account.mount.lastScanAt,
-            ),
-          );
+      try {
+        final result = await change();
+        await _reconcile(uid, s);
+        return result;
+      } catch (_) {
+        if (_isBusy(s.status.phase)) {
+          try {
+            await _reconcile(uid, s);
+          } catch (_) {}
         }
+        rethrow;
       }
-      return result;
     });
   }
 

@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/net/source_exchange.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
@@ -108,6 +111,80 @@ void main() {
       expect(error.kind, SourceNetErrorKind.protocol);
       expect(a.requests, hasLength(6));
     });
+    test('http up to https on default ports (80 to 443) is followed with credentials', () async {
+      final plain = await start();
+      final secure = await start(secure: true);
+      client.connectionFactory = (url, _, _) {
+        if (url.isScheme('https')) {
+          return Future.value(
+            ConnectionTask.fromSocket(
+              SecureSocket.connect(
+                InternetAddress.loopbackIPv4,
+                secure.port,
+                onBadCertificate: (_) => true,
+              ),
+              () {},
+            ),
+          );
+        }
+        return Socket.startConnect(InternetAddress.loopbackIPv4, plain.port);
+      };
+      plain.handler = redirectTo('https://127.0.0.1/secure');
+      secure.handler = (request, _) async {
+        request.response.write('encrypted');
+        await request.response.close();
+      };
+      final response = okOf(
+        await client.send(authed(Uri.parse('http://127.0.0.1/start'))),
+      );
+      expect(response.status, 200);
+      expect(String.fromCharCodes(response.body), 'encrypted');
+      expect(plain.requests.map((r) => r.uri.path), ['/start']);
+      expect(secure.requests.map((r) => r.uri.path), ['/secure']);
+      expect(
+        secure.requests.single.headers['authorization'],
+        'Bearer secret-token',
+      );
+    });
+
+    test(
+      'http up to https on the same explicit port is followed with credentials',
+      () async {
+        final plain = await start();
+        final secure = await start(secure: true);
+        client.connectionFactory = (url, _, _) {
+          if (url.isScheme('https')) {
+            return Future.value(
+              ConnectionTask.fromSocket(
+                SecureSocket.connect(
+                  InternetAddress.loopbackIPv4,
+                  secure.port,
+                  onBadCertificate: (_) => true,
+                ),
+                () {},
+              ),
+            );
+          }
+          return Socket.startConnect(InternetAddress.loopbackIPv4, plain.port);
+        };
+        plain.handler = redirectTo('https://127.0.0.1:8080/secure');
+        secure.handler = (request, _) async {
+          request.response.write('encrypted');
+          await request.response.close();
+        };
+        final response = okOf(
+          await client.send(authed(Uri.parse('http://127.0.0.1:8080/start'))),
+        );
+        expect(response.status, 200);
+        expect(String.fromCharCodes(response.body), 'encrypted');
+        expect(plain.requests.map((r) => r.uri.path), ['/start']);
+        expect(secure.requests.map((r) => r.uri.path), ['/secure']);
+        expect(
+          secure.requests.single.headers['authorization'],
+          'Bearer secret-token',
+        );
+      },
+    );
   });
 
   group('other origins are refused', () {
@@ -157,22 +234,99 @@ void main() {
       expect(error.kind, SourceNetErrorKind.redirectRefused);
       expect(plain.requests, isEmpty);
     });
-  });
+    test('https down to http on default ports is refused', () async {
+      final secure = await start(secure: true);
+      final plain = await start();
+      client.connectionFactory = (url, _, _) {
+        if (url.isScheme('https')) {
+          return Future.value(
+            ConnectionTask.fromSocket(
+              SecureSocket.connect(
+                InternetAddress.loopbackIPv4,
+                secure.port,
+                onBadCertificate: (_) => true,
+              ),
+              () {},
+            ),
+          );
+        }
+        return Socket.startConnect(InternetAddress.loopbackIPv4, plain.port);
+      };
+      secure.handler = redirectTo('http://127.0.0.1/x');
+      final error = errOf(
+        await client.send(authed(Uri.parse('https://127.0.0.1/'))),
+      );
+      expect(error.kind, SourceNetErrorKind.redirectRefused);
+      expect(plain.requests, isEmpty);
+    });
 
-  test('http up to https on the same host is followed', () async {
-    final plain = await start();
-    final secure = await start(secure: true);
-    plain.handler = redirectTo(secure.url('/secure').toString());
-    secure.handler = (request, _) async {
-      request.response.write('encrypted');
-      await request.response.close();
-    };
-    final response = okOf(await client.send(authed(plain.url('/'))));
-    expect(String.fromCharCodes(response.body), 'encrypted');
-    expect(
-      secure.requests.single.headers['authorization'],
-      'Bearer secret-token',
+    test(
+      'http up to https on another host is refused without sending credentials',
+      () async {
+        final plain = await start();
+        final secure = await start(secure: true);
+        client.connectionFactory = (url, _, _) {
+          if (url.isScheme('https')) {
+            return Future.value(
+              ConnectionTask.fromSocket(
+                SecureSocket.connect(
+                  InternetAddress.loopbackIPv4,
+                  secure.port,
+                  onBadCertificate: (_) => true,
+                ),
+                () {},
+              ),
+            );
+          }
+          return Socket.startConnect(InternetAddress.loopbackIPv4, plain.port);
+        };
+        plain.handler = redirectTo('https://localhost/steal');
+        final error = errOf(
+          await client.send(authed(Uri.parse('http://127.0.0.1/'))),
+        );
+        expect(error.kind, SourceNetErrorKind.redirectRefused);
+        expect(secure.requests, isEmpty);
+      },
     );
+
+    test('http up to https on a different port is refused without sending credentials', () async {
+      final plain = await start();
+      final secure = await start(secure: true);
+      plain.handler = redirectTo(secure.url('/secure').toString());
+      secure.handler = (request, _) async {
+        request.response.write('encrypted');
+        await request.response.close();
+      };
+      final error = errOf(await client.send(authed(plain.url('/'))));
+      expect(error.kind, SourceNetErrorKind.redirectRefused);
+      expect(error.statusCode, 302);
+      expect(plain.requests, hasLength(1));
+      expect(secure.requests, isEmpty);
+    });
+
+    test('http up to https on a different port 307 redirect is refused without sending POST body', () async {
+      final plain = await start();
+      final secure = await start(secure: true);
+      plain.handler = redirectTo(secure.url('/secure').toString(), status: 307);
+      secure.handler = (request, _) async {
+        request.response.write('encrypted');
+        await request.response.close();
+      };
+      final error = errOf(
+        await client.send(
+          SourceRequest(
+            url: plain.url('/rest/ping'),
+            method: 'POST',
+            headers: const {'authorization': 'Bearer secret-token'},
+            body: Uint8List.fromList('u=an&p=secret'.codeUnits),
+          ),
+        ),
+      );
+      expect(error.kind, SourceNetErrorKind.redirectRefused);
+      expect(error.statusCode, 307);
+      expect(plain.requests, hasLength(1));
+      expect(secure.requests, isEmpty);
+    });
   });
 
   group('isSafeRedirect', () {
@@ -184,11 +338,24 @@ void main() {
       expect(safe('http://a.example:80/x', 'http://a.example/y'), isTrue);
       expect(safe('https://a.example/x', 'https://a.example:443/y'), isTrue);
       expect(safe('http://a.example/x', 'https://a.example/y'), isTrue);
+      expect(safe('http://a.example:80/x', 'https://a.example:443/y'), isTrue);
       expect(
-        safe('http://a.example:8096/x', 'https://a.example:8920/y'),
+        safe('http://a.example:8080/x', 'https://a.example:8080/y'),
         isTrue,
       );
+      expect(safe('http://a.example:443/x', 'https://a.example:443/y'), isTrue);
+      expect(
+        safe('http://a.example:8096/x', 'https://a.example:8920/y'),
+        isFalse,
+      );
+      expect(safe('http://a.example/x', 'https://a.example:8443/y'), isFalse);
+      expect(safe('http://a.example:8080/x', 'https://a.example/y'), isFalse);
+      expect(safe('http://a.example/x', 'https://b.example/y'), isFalse);
       expect(safe('https://a.example/x', 'http://a.example/y'), isFalse);
+      expect(
+        safe('https://a.example:8080/x', 'http://a.example:8080/y'),
+        isFalse,
+      );
       expect(safe('http://a.example/x', 'http://b.example/y'), isFalse);
       expect(safe('http://a.example/x', 'http://a.example:81/y'), isFalse);
       expect(

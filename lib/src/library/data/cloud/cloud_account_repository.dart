@@ -67,15 +67,29 @@ class NeedsFolderDecision extends AccountResult {
   final Set<String> outsideKeys;
 }
 
+class NeedsPassword extends AccountResult {}
+
 class CloudAccountRepository {
-  CloudAccountRepository(this.db, this.factory, this.sync, this.events)
-    : accounts = CloudAccountsQuery(db);
+  CloudAccountRepository(
+    this.db,
+    this.factory,
+    this.sync,
+    this.events, {
+    this.defaultCancel,
+  }) : accounts = CloudAccountsQuery(db);
   final AppDatabase db;
   final CloudFactory factory;
   final AccountSync sync;
   final AccountEvents events;
+  final CancelToken? defaultCancel;
   final CloudAccountsQuery accounts;
   int get _now => DateTime.now().millisecondsSinceEpoch;
+
+  void _checkCancel(CancelToken? cancel) {
+    if (cancel?.isCancelled == true) {
+      throw const SourceError(SourceErrorKind.cancelled);
+    }
+  }
 
   Future<({StorageProvider provider, Map<String, Object?> auth})> _connect(
     String kind,
@@ -83,10 +97,12 @@ class CloudAccountRepository {
     String user, {
     String? password,
     Map<String, Object?>? storedAuth,
+    CancelToken? cancel,
   }) async {
     if (kind != SourceKind.webdav && kind != SourceKind.subsonic) {
       throw ArgumentError('Unsupported account');
     }
+    _checkCancel(cancel);
     final provider = factory(
       kind,
       address,
@@ -94,7 +110,7 @@ class CloudAccountRepository {
       password: password,
       storedAuth: storedAuth,
     );
-    return switch (await provider.connect(cancel: CancelToken())) {
+    return switch (await provider.connect(cancel: cancel ?? CancelToken())) {
       Err(:final error) => throw error,
       Ok(:final value) => (provider: provider, auth: value.auth),
     };
@@ -105,18 +121,32 @@ class CloudAccountRepository {
     String address,
     String username,
     String password,
-    String displayName,
-  ) async {
+    String displayName, {
+    CancelToken? cancel,
+    void Function()? onCommit,
+  }) async {
+    final token = cancel ?? defaultCancel;
+    _checkCancel(token);
     final url = normalizeCloudAddress(address);
-    final connection = await _connect(kind, url, username, password: password);
+    final connection = await _connect(
+      kind,
+      url,
+      username,
+      password: password,
+      cancel: token,
+    );
+    _checkCancel(token);
     final root = url.toString();
     final result = await db.transaction<AccountResult>(() async {
+      _checkCancel(token);
       final identity = await remoteSourceIdentity(db, kind, username, root);
       final now = _now;
       final id = identity.sourceId;
       if (id != null) {
         final old = (await accounts.find(identity.uid))!.source;
         if (old.deletedAt == null) return AlreadyAdded(old.uid);
+        _checkCancel(token);
+        onCommit?.call();
         await reviveSource(
           db,
           id,
@@ -127,6 +157,8 @@ class CloudAccountRepository {
           credentialRef: null,
         );
       } else {
+        _checkCancel(token);
+        onCommit?.call();
         final inserted = await db
             .into(db.sources)
             .insert(
@@ -196,9 +228,14 @@ class CloudAccountRepository {
     );
   }
 
-  Future<bool> _found(RemoteScanProvider provider, List<String> samples) async {
+  Future<bool> _found(
+    RemoteScanProvider provider,
+    List<String> samples, {
+    CancelToken? cancel,
+  }) async {
     for (final locator in samples) {
-      switch (await provider.probe(locator, cancel: CancelToken())) {
+      _checkCancel(cancel);
+      switch (await provider.probe(locator, cancel: cancel ?? CancelToken())) {
         case Ok():
           return true;
         case Err(:final error):
@@ -215,15 +252,22 @@ class CloudAccountRepository {
     String? password,
     String? displayName,
     Set<String>? dropFolderKeys,
+    CancelToken? cancel,
+    void Function()? onCommit,
   }) async {
+    final token = cancel ?? defaultCancel;
+    _checkCancel(token);
     final row = await accounts.live(uid);
     final src = row.source;
-    final old = cloudAddressOf(src, row.mount).toString();
+    final oldAddress = cloudAddressOf(src, row.mount);
+    final old = oldAddress.toString();
     final url = normalizeCloudAddress(address ?? old);
     final root = url.toString();
     final user = username ?? src.account!;
     final keep = password == null || password.isEmpty;
     if (old == root && user == src.account && keep) {
+      _checkCancel(token);
+      onCommit?.call();
       if (displayName != null) {
         await (db.update(db.sources)..where((s) => s.id.equals(src.id))).write(
           SourcesCompanion(name: Value(displayName), updatedAt: Value(_now)),
@@ -232,13 +276,18 @@ class CloudAccountRepository {
       await events.touch(uid);
       return Edited();
     }
+    if (keep && !sameCloudOrigin(oldAddress, url)) {
+      return NeedsPassword();
+    }
     final (:provider, :auth) = await _connect(
       src.kind,
       url,
       user,
       password: keep ? null : password,
       storedAuth: keep ? cloudAuth(src.configJson) : null,
+      cancel: token,
     );
+    _checkCancel(token);
     Future<DuplicateOf?> duplicate() async {
       final match = await remoteSourceIdentity(db, src.kind, user, root);
       if (match.sourceId != null &&
@@ -250,6 +299,7 @@ class CloudAccountRepository {
     }
 
     if (await duplicate() case final DuplicateOf match) return match;
+    _checkCancel(token);
     var rebase = false;
     if (src.kind == SourceKind.webdav && root != old) {
       final keys = (await liveRemoteLibraryFolders(
@@ -265,7 +315,12 @@ class CloudAccountRepository {
           .get();
       final samples = tracks.isEmpty ? keys.take(5).toList() : tracks;
       if (samples.isNotEmpty &&
-          !await _found(provider as RemoteScanProvider, samples)) {
+          !await _found(
+            provider as RemoteScanProvider,
+            samples,
+            cancel: token,
+          )) {
+        _checkCancel(token);
         final Set<String> outside;
         try {
           outside = outsideKeys(old, root, keys);
@@ -280,13 +335,17 @@ class CloudAccountRepository {
         rebase = true;
       }
     }
-    final result = await sync.exclusive(
-      uid,
-      () => db.transaction<AccountResult>(() async {
+    _checkCancel(token);
+    final result = await sync.exclusive(uid, () {
+      _checkCancel(token);
+      return db.transaction<AccountResult>(() async {
+        _checkCancel(token);
         if (await duplicate() case final DuplicateOf match) return match;
         if ((await accounts.live(uid)).source != src) {
           throw StateError('Account changed during edit');
         }
+        _checkCancel(token);
+        onCommit?.call();
         final now = _now;
         if (rebase) {
           await rebaseSourcePaths(
@@ -319,8 +378,8 @@ class CloudAccountRepository {
           ),
         );
         return Edited();
-      }),
-    );
+      });
+    });
     if (result is Edited) {
       sync.clearAuthFailed(uid);
       await events.touch(uid);

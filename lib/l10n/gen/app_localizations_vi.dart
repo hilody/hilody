@@ -11899,6 +11899,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cloudKeep => 'Để trống để giữ mật khẩu đã lưu.';
 
   @override
+  String get cloudOriginPassword => 'Nhập lại mật khẩu khi đổi địa chỉ server';
+
+  @override
   String get cloudAppPassword =>
       'Nên dùng mật khẩu ứng dụng (thu hồi được). Nextcloud: Cài đặt › Bảo mật › Tạo mật khẩu ứng dụng.';
 
@@ -12359,4 +12362,20 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get cloudFolderUndoStale =>
       'Không thể hoàn tác vì danh sách thư mục đã thay đổi';
+
+  @override
+  String get cloudWholeAccount => 'Cả tài khoản';
+
+  @override
+  String cloudLibraryEmpty(String kind) {
+    return 'Chưa có thư mục nào trong Thư viện. Thêm ở đây, hoặc ⋮ › Thêm vào thư viện trên một thư mục ở trang $kind.';
+  }
+
+  @override
+  String cloudFolderRemoveTooltip(String name) {
+    return 'Bỏ khỏi Thư viện: $name';
+  }
+
+  @override
+  String get cloudRootFolder => 'Thư mục gốc';
 }

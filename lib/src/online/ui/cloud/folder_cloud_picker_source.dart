@@ -5,9 +5,10 @@ import '../../../library/state/cloud/cloud_account_states_impl.dart';
 
 /// IDs belong to the adapter. Only the edges we visited define ancestry.
 class FolderCloudPickerSource implements KFolderPickerSource {
-  FolderCloudPickerSource(this.name, this.open, {this.onError});
+  FolderCloudPickerSource(this.name, this.open, {this.rootLabel, this.onError});
   final String name;
   final Future<StorageProvider> Function() open;
+  final String? rootLabel;
   final void Function(SourceError)? onError;
   final _nodes = <String, ({String label, String parent})>{};
   CancelToken? _active;
@@ -71,7 +72,7 @@ class FolderCloudPickerSource implements KFolderPickerSource {
         kind: key.isEmpty ? KFolderKind.cloud : KFolderKind.folder,
         parentId: _nodes[key]?.parent,
         trail: trail,
-        parentPath: trail.isEmpty ? null : path.join(' › '),
+        parentPath: trail.isEmpty ? rootLabel : path.join(' › '),
         fullPath: [...path, title].join(' › '),
         entries: entries,
       );

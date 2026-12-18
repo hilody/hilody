@@ -71,6 +71,24 @@ class Slow extends Fixture {
   }
 }
 
+class _CancellingSync implements AccountSync {
+  _CancellingSync(this.inner, this.onExclusive);
+  final AccountSync inner;
+  final void Function() onExclusive;
+  @override
+  Future<T> exclusive<T>(String uid, Future<T> Function() change) {
+    final future = inner.exclusive(uid, change);
+    onExclusive();
+    return future;
+  }
+
+  @override
+  void clearAuthFailed(String uid) => inner.clearAuthFailed(uid);
+  @override
+  void requestFull(String uid, {Set<String>? keys}) =>
+      inner.requestFull(uid, keys: keys);
+}
+
 void main() {
   late Fixture f;
   late String uid;
@@ -312,6 +330,154 @@ void main() {
     },
   );
   test(
+    'cancelling a queued edit restores sync status from busy to idle',
+    () async {
+      final slow = Slow();
+      await setup(slow);
+      await f.repo.addLibraryFolder(uid, '');
+      final scan = sync.trigger(uid);
+      await slow.entered.future;
+      expect(sync.status(uid).phase, SyncPhase.checking);
+
+      final token = CancelToken();
+      final edit = repo.edit(uid, username: 'other', cancel: token);
+      await pumpEventQueue();
+      token.cancel();
+      slow.released.complete();
+
+      await expectLater(
+        edit,
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.cancelled,
+          ),
+        ),
+      );
+      await scan;
+      expect((await f.repo.accounts.live(uid)).source.account, 'u');
+      expect(sync.status(uid).phase, SyncPhase.idle);
+    },
+  );
+  test('reconcile failure during interrupted busy change does not mask original error', () async {
+    final slow = Slow();
+    await setup(slow);
+    await f.repo.addLibraryFolder(uid, '');
+    final scan = sync.trigger(uid);
+    await slow.entered.future;
+    expect(sync.status(uid).phase, SyncPhase.checking);
+
+    final change = sync.exclusive<void>(uid, () async {
+      await f.db.close();
+      throw StateError('original exclusive error');
+    });
+    await pumpEventQueue();
+    slow.released.complete();
+
+    await expectLater(
+      change,
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          'original exclusive error',
+        ),
+      ),
+    );
+    await scan;
+  });
+  test('cancelling a queued edit preserves an auth block', () async {
+    final slow = Slow();
+    await setup(slow);
+    await f.repo.addLibraryFolder(uid, '');
+    final scan = sync.trigger(uid);
+    await slow.entered.future;
+    sync.reportAuthFailed(uid);
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+
+    final token = CancelToken();
+    final edit = repo.edit(uid, username: 'other', cancel: token);
+    await pumpEventQueue();
+    token.cancel();
+    slow.released.complete();
+
+    await expectLater(
+      edit,
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
+    await scan;
+    expect((await f.repo.accounts.live(uid)).source.account, 'u');
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+  });
+  test('cancelling a queued edit preserves paused scan status', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    await sync.pauseEnrich(uid);
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 8);
+
+    final token = CancelToken();
+    final cancellingRepo = CloudAccountRepository(
+      f.db,
+      sync.factory,
+      _CancellingSync(sync, token.cancel),
+      f,
+    );
+    await expectLater(
+      cancellingRepo.edit(uid, username: 'other', cancel: token),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
+    expect((await f.repo.accounts.live(uid)).source.account, 'u');
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 8);
+  });
+  test(
+    'cancelling a queued edit preserves rate-limited backoff status',
+    () async {
+      await setup(Fixture());
+      await f.repo.addLibraryFolder(uid, '');
+      f.probeError = SourceError.fromStatus(503);
+      await sync.trigger(uid);
+      f.probeError = null;
+      expect(sync.status(uid).phase, SyncPhase.rateLimited);
+
+      final token = CancelToken();
+      final cancellingRepo = CloudAccountRepository(
+        f.db,
+        sync.factory,
+        _CancellingSync(sync, token.cancel),
+        f,
+      );
+      await expectLater(
+        cancellingRepo.edit(uid, username: 'other', cancel: token),
+        throwsA(
+          isA<SourceError>().having(
+            (e) => e.kind,
+            'kind',
+            SourceErrorKind.cancelled,
+          ),
+        ),
+      );
+      expect((await f.repo.accounts.live(uid)).source.account, 'u');
+      expect(sync.status(uid).phase, SyncPhase.rateLimited);
+      expect(sync.status(uid).error?.kind, SourceErrorKind.rateLimited);
+    },
+  );
+  test(
     'metered override lasts one scan and pause preserves pending work',
     () async {
       await setup(Fixture());
@@ -407,6 +573,44 @@ void main() {
     cost.update(NetworkCostLevel.unmetered);
     await pumpEventQueue();
     expect(created, before);
+  });
+
+  test('cancelling a queued edit preserves waiting-for-Wi-Fi status and Wi-Fi arrival still resumes', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    f.files[''] = [];
+    await f.repo.addLibraryFolder(uid, '');
+    final cost = _Cost();
+    final controller = startProvider(cost);
+    await waitFor(controller, SyncPhase.waitingUnmetered);
+    await controller.fullRescan(uid);
+    expect(controller.status(uid).phase, SyncPhase.waitingUnmetered);
+    expect(fixture.listings, 0);
+
+    final token = CancelToken();
+    final cancellingRepo = CloudAccountRepository(
+      f.db,
+      controller.factory,
+      _CancellingSync(controller, token.cancel),
+      f,
+    );
+    await expectLater(
+      cancellingRepo.edit(uid, username: 'other', cancel: token),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
+    expect((await f.repo.accounts.live(uid)).source.account, 'u');
+    expect(controller.status(uid).phase, SyncPhase.waitingUnmetered);
+
+    cost.update(NetworkCostLevel.unmetered);
+    await waitFor(controller, SyncPhase.checking);
+    await waitFor(controller, SyncPhase.idle);
+    expect(fixture.listings, 1);
   });
 
   test(
