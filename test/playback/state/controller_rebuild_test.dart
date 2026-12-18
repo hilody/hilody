@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart'
+    show RemoteCoverNone;
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/play_log_writer.dart';
@@ -214,5 +217,26 @@ void main() {
     expect(changed, isEmpty);
     expect(spyListens.observeCalls, observeBefore);
     expect(h.engine.commands.length, commandsBefore);
+  });
+
+  test('provider callbacks after container dispose return safe defaults without throwing', () async {
+    final liveFocusProvider = Provider<LiveFocus>(LiveFocus.new);
+    final liveFocus = container.read(liveFocusProvider);
+    final lockedIds = container.read(startLockedIdsProvider);
+    final bridge = container.read(mediaSessionBridgeProvider);
+
+    container.dispose();
+    await pumpEventQueue();
+
+    expect(await liveFocus.activate(), isFalse);
+    await expectLater(liveFocus.deactivate(), completes);
+    expect(await lockedIds(), isEmpty);
+    expect(await bridge.infoOf(tracks.first), isNull);
+    expect(bridge.artPathOf('abc'), isNull);
+    final load = bridge.remoteArtOf!(
+      const RemoteTrackInfo(sourceId: 1, installId: 'inst-1', locator: 'r0'),
+    );
+    expect(await load.result, isA<RemoteCoverNone>());
+    load.release();
   });
 }

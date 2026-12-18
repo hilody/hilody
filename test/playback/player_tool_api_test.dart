@@ -162,7 +162,7 @@ void main() {
     expect(h.c.queueState.items, hasLength(2));
   });
 
-  test('playTracksForTool reports shuffle was on', () async {
+  test('playTracksForTool keeps shuffle on and reports it was on', () async {
     await h.c.setShuffle(true);
     await h.settle();
     final r = await h.c.playTracksForTool(
@@ -170,6 +170,7 @@ void main() {
       contextLabel: 'Trợ lý AI',
     );
     expect(r.shuffled, isTrue);
+    expect(h.c.queueState.shuffled, isTrue);
     expect(r.previous!.tracks, hasLength(6));
   });
 

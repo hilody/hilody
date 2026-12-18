@@ -17,7 +17,7 @@ UI imports `state/`, never `data/`.
   list or bad `startIndex`). On an empty queue, `playNext`/`enqueue` act like
   `playTracks` (`PlayContextKind.queue`).
 - **Start guard (`lib/src/playback/data/start_guard.dart`):** guards
-  `playTracks`/`playTracksForTool` only. Scans `trackInfoChunkSize` chunks from
+  `playTracks`, `playTracksForTool`, and empty-queue `playNext`/`enqueue`. Scans `trackInfoChunkSize` chunks from
   `startIndex`, passing on the first row that is not online or may play. All-online lists wait <=
   `startGuardWaitProvider` (2 s) for `streamingPluginRowsProvider` and
   `startLockedIdsProvider` (`StreamingGate.lockedIds`). Locks **never** come
@@ -239,8 +239,8 @@ stale events and repeat-one loops.
   10 s `fadeOutForSleep`), `tracks` (1..20), `endOfTrack`, `endOfAlbum`
   (`albumRunFrom` + `AlbumKeyCache`), `endOfQueue`. Every expiry calls
   `mediaSessionBridgeProvider.cancelPendingResume()`. Estimates: `sleep_estimates.dart`.
-- **AI tools:** `removeEntriesForTool` keeps undo; `playTracksForTool` turns
-  shuffle off and returns prior queue snapshot.
+- **AI tools:** `removeEntriesForTool` keeps undo; `playTracksForTool` keeps
+  the current shuffle mode and returns prior queue snapshot.
 
 ## Session lifecycle, listens, and flush hooks
 

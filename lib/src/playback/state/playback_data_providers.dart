@@ -5,7 +5,8 @@ import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
 import '../../media/domain/cover_files.dart';
-import '../../media/domain/remote_covers.dart' show remoteCoverOfTrack;
+import '../../media/domain/remote_covers.dart'
+    show DoneRemoteCoverLoad, remoteCoverOfTrack;
 import '../../media/state/remote_covers_provider.dart';
 import '../../platform/state/media_controls_provider.dart';
 import '../../platform/state/platform_providers.dart';
@@ -61,18 +62,24 @@ final trackTitleLookupProvider = Provider<TrackTitleLookup>(
 final mediaSessionBridgeProvider = Provider<MediaSessionBridge>((ref) {
   final bridge = MediaSessionBridge(
     controls: ref.read(mediaControlsProvider),
-    infoOf: (id) async =>
-        (await loadTrackInfos(ref.read(appDatabaseProvider), [id])).firstOrNull,
+    infoOf: (id) async => ref.mounted
+        ? (await loadTrackInfos(ref.read(appDatabaseProvider), [
+            id,
+          ])).firstOrNull
+        : null,
     artPathOf: (key) {
+      if (!ref.mounted) return null;
       final path = p.join(
         ref.read(appPathsProvider).cacheDir.path,
         coverRelativePath(key, CoverSize.full),
       );
       return File(path).existsSync() ? path : null;
     },
-    remoteArtOf: (remote) => ref
-        .read(remoteCoversProvider)
-        .load(remoteCoverOfTrack(remote), urgent: true),
+    remoteArtOf: (remote) => ref.mounted
+        ? ref
+              .read(remoteCoversProvider)
+              .load(remoteCoverOfTrack(remote), urgent: true)
+        : DoneRemoteCoverLoad(),
     startOnRestore: Platform.isLinux,
   );
   ref.onDispose(bridge.dispose);

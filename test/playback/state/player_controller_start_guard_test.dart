@@ -176,6 +176,69 @@ void main() {
       expect(h.engine.loads, isEmpty);
     });
 
+    test('empty-queue enqueue and playNext refuse locked online lists without publishing', () async {
+      sources = () => StartSources(
+        sources: RemoteSources({'inst-1': _live}),
+        locked: const {'inst-1'},
+      );
+      await start();
+      await h.settle();
+      final views = <Object>[];
+      final sub = h.c.queueView.listen(views.add);
+      addTearDown(sub.cancel);
+      await h.settle();
+      final beforeViews = views.length;
+
+      await h.c.enqueue(online(2));
+      await h.settle();
+      expect(h.c.queueState.items, isEmpty);
+      expect(h.engine.loads, isEmpty);
+      expect(h.notices, hasLength(1));
+      expect(
+        (h.notices.single as TrackSkipped).reason,
+        UnplayableReason.proLocked,
+      );
+      expect((h.notices.single as TrackSkipped).count, 2);
+      expect(
+        views.length,
+        beforeViews,
+        reason: 'refused enqueue publishes no queueView',
+      );
+
+      h.notices.clear();
+      await h.c.playNext(online(3));
+      await h.settle();
+      expect(h.c.queueState.items, isEmpty);
+      expect(h.engine.loads, isEmpty);
+      expect(h.notices, hasLength(1));
+      expect(
+        (h.notices.single as TrackSkipped).reason,
+        UnplayableReason.proLocked,
+      );
+      expect((h.notices.single as TrackSkipped).count, 3);
+      expect(
+        views.length,
+        beforeViews,
+        reason: 'refused playNext publishes no queueView',
+      );
+    });
+
+    test(
+      'non-empty queue enqueue and playNext bypass the start guard',
+      () async {
+        await start();
+        await running();
+        h.notices.clear();
+        final before = h.c.queueState.items.length;
+
+        await h.c.enqueue(online(1));
+        await h.c.playNext(online(1));
+        await h.settle();
+        expect(h.c.queueState.items, hasLength(before + 2));
+        expect(h.notices.whereType<TrackSkipped>(), isEmpty);
+      },
+    );
+
     test('a running sleep fade goes on, an accepted play ends it', () async {
       await start();
       await running();

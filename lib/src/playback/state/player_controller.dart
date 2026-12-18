@@ -556,10 +556,18 @@ class PlayerController implements PlaybackCommands {
     required T Function() onRefused,
   }) => _chain.run(() async {
     if (_abandoned) throw StateError('the serial chain is closed');
+    if (await _refused(tracks, startIndex)) return onRefused();
+    return _task(body);
+  });
+
+  /// Runs the start guard on [tracks] at [startIndex]. Returns true when
+  /// refused (after emitting one [TrackSkipped] notice) or when the controller
+  /// was disposed while the guard waited.
+  Future<bool> _refused(List<TrackId> tracks, int startIndex) async {
     final refusal = await _refusalOf(tracks, startIndex);
     // Closed while the guard waited: replace nothing, say nothing.
-    if (_disposed) return onRefused();
-    if (refusal == null) return _task(body);
+    if (_disposed) return true;
+    if (refusal == null) return false;
     String title;
     try {
       title = await _titles.titleOf(refusal.first);
@@ -567,10 +575,10 @@ class PlayerController implements PlaybackCommands {
       _log.warning('title of a refused play failed: ${e.runtimeType}');
       title = '';
     }
-    if (_disposed) return onRefused();
+    if (_disposed) return true;
     _notice(TrackSkipped(title, refusal.reason, refusal.count));
-    return onRefused();
-  });
+    return true;
+  }
 
   /// The guard's answer; a failing guard lets the play through (the player
   /// still skips what cannot play), logged by type only.
@@ -830,32 +838,40 @@ class PlayerController implements PlaybackCommands {
   @override
   Future<void> playNext(List<TrackId> tracks) {
     if (tracks.isEmpty) return Future.value();
-    return _cmd(() async {
-      if (_queue.items.isEmpty) {
-        return _replaceQueue(
-          tracks,
-          0,
-          false,
-          const PlayContext(PlayContextKind.queue),
-        );
-      }
-      await _applyEdit(insertPlayNext(_queue, tracks, _keys));
+    return _chain.run(() async {
+      if (_abandoned) throw StateError('the serial chain is closed');
+      if (_queue.items.isEmpty && await _refused(tracks, 0)) return;
+      return _task(() async {
+        if (_queue.items.isEmpty) {
+          return _replaceQueue(
+            tracks,
+            0,
+            false,
+            const PlayContext(PlayContextKind.queue),
+          );
+        }
+        await _applyEdit(insertPlayNext(_queue, tracks, _keys));
+      });
     });
   }
 
   @override
   Future<void> enqueue(List<TrackId> tracks) {
     if (tracks.isEmpty) return Future.value();
-    return _cmd(() async {
-      if (_queue.items.isEmpty) {
-        return _replaceQueue(
-          tracks,
-          0,
-          false,
-          const PlayContext(PlayContextKind.queue),
-        );
-      }
-      await _applyEdit(q.enqueue(_queue, tracks, _keys));
+    return _chain.run(() async {
+      if (_abandoned) throw StateError('the serial chain is closed');
+      if (_queue.items.isEmpty && await _refused(tracks, 0)) return;
+      return _task(() async {
+        if (_queue.items.isEmpty) {
+          return _replaceQueue(
+            tracks,
+            0,
+            false,
+            const PlayContext(PlayContextKind.queue),
+          );
+        }
+        await _applyEdit(q.enqueue(_queue, tracks, _keys));
+      });
     });
   }
 
@@ -1037,6 +1053,7 @@ class PlayerController implements PlaybackCommands {
   );
 
   Future<void> _seekTo(Duration target) async {
+    if (_queue.currentItem == null) return;
     await _settlePlayFade();
     var p = target < Duration.zero ? Duration.zero : target;
     final d = _duration;
@@ -1388,8 +1405,8 @@ class PlayerController implements PlaybackCommands {
 
   /// Replaces the queue with [visible] for an AI tool and starts playing at
   /// [startIndex], with the queue context labelled
-  /// [contextLabel] (the caller passes its localized text). Shuffle is turned
-  /// off, as for any new queue.
+  /// [contextLabel] (the caller passes its localized text). Keeps the current
+  /// shuffle mode, as for any new queue.
   ///
   /// Returns what the tool needs to offer a restore:
   /// - `previous`: the queue it replaced, null when the queue was empty.

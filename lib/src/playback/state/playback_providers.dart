@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart'
     show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'package:logging/logging.dart';
 import '../../database/state/database_providers.dart';
 import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_id.dart';
+import '../../media/domain/track_info.dart';
 import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 import '../../platform/state/settings_providers.dart';
@@ -47,7 +49,9 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
   final replayGain = ReplayGainSync(
     settings: store,
     loaded: () => ref.mounted ? ref.read(queueRowInfosProvider) : const {},
-    load: (ids) => ref.read(queueRowInfoLoaderProvider)(ids),
+    load: (ids) => ref.mounted
+        ? ref.read(queueRowInfoLoaderProvider)(ids)
+        : Future.value(const <TrackInfo>[]),
   );
   final makeEngine = ref.read(audioEngineFactoryProvider);
   final controller = PlayerController(
@@ -60,7 +64,7 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
       replayGain.attach(engine);
       return engine;
     },
-    focus: _LiveFocus(ref),
+    focus: LiveFocus(ref),
     periodic: ref.read(sleepTickerProvider),
     titles: ref.read(trackTitleLookupProvider),
     listens: ref.read(listenRecorderProvider),
@@ -104,9 +108,12 @@ void _watchSilence(Ref ref, PlayerController controller) {
   final pause = SilencePause(
     controller: controller,
     systemAudio: audio,
-    enabled: () => ref.read(pauseAtSilenceProvider),
-    limit: () => silenceResumeLimit(ref.read(resumeAfterSilenceMinProvider)),
-    ownCounts: () => !audio.available || ref.read(ownVolumeSettingProvider),
+    enabled: () => ref.mounted && ref.read(pauseAtSilenceProvider),
+    limit: () => ref.mounted
+        ? silenceResumeLimit(ref.read(resumeAfterSilenceMinProvider))
+        : Duration.zero,
+    ownCounts: () =>
+        !audio.available || (ref.mounted && ref.read(ownVolumeSettingProvider)),
   );
   ref.listen(pauseAtSilenceProvider, (_, _) => pause.settingsChanged());
   ref.listen(resumeAfterSilenceMinProvider, (_, _) => pause.settingsChanged());
@@ -139,7 +146,9 @@ final startGuardWaitProvider = Provider<Duration>(
 /// test can answer it without the plugin services behind it.
 final startLockedIdsProvider = Provider<Future<Set<String>> Function()>(
   (ref) =>
-      () => ref.read(pluginActionsProvider).gate.lockedIds(),
+      () => ref.mounted
+      ? ref.read(pluginActionsProvider).gate.lockedIds()
+      : Future.value(const <String>{}),
 );
 
 /// Starts the plugin source state loading. A failing read is the guard's
@@ -183,23 +192,30 @@ StartGuard _startGuardOf(Ref ref) {
     return checkStart(
       tracks: tracks,
       startIndex: startIndex,
-      loadRows: (ids) => loadStartRows(ref.read(appDatabaseProvider), ids),
+      loadRows: (ids) => ref.mounted
+          ? loadStartRows(ref.read(appDatabaseProvider), ids)
+          : Future.value(const <StartRow>[]),
       sources: loaded,
     );
   };
 }
 
 /// Audio focus through whatever [playbackFocusProvider] holds now.
-class _LiveFocus implements PlaybackFocus {
-  _LiveFocus(this._ref);
+@visibleForTesting
+class LiveFocus implements PlaybackFocus {
+  LiveFocus(this._ref);
 
   final Ref _ref;
 
   @override
-  Future<bool> activate() => _ref.read(playbackFocusProvider).activate();
+  Future<bool> activate() => _ref.mounted
+      ? _ref.read(playbackFocusProvider).activate()
+      : Future.value(false);
 
   @override
-  Future<void> deactivate() => _ref.read(playbackFocusProvider).deactivate();
+  Future<void> deactivate() => _ref.mounted
+      ? _ref.read(playbackFocusProvider).deactivate()
+      : Future.value();
 }
 
 /// The player's command surface for the library and screens.
