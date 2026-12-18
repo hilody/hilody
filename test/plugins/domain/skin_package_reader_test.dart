@@ -11,7 +11,7 @@ import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
-import 'package:hilody/src/plugins/domain/skins/skin_warning.dart';
+import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 
 import '../fixtures/image_bytes.dart';
 import '../fixtures/zip_builders.dart';

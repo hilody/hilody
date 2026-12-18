@@ -1,5 +1,5 @@
 import '../package/seekbar_spec.dart';
-import 'skin_warning.dart';
+import '../package/skin_warning.dart';
 
 /// Manifest-declared preview image paths for one skin part, before zip lookup.
 class SkinPreviewPaths {

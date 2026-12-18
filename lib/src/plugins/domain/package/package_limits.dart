@@ -20,9 +20,22 @@ const maxSeekbarJsonBytes = 256 * 1024;
 /// Longest side of a seekbar image, in pixels.
 const maxSeekbarImageSide = 2048;
 
+/// Byte cap of one skin preview image (100 KiB).
+const maxSkinPreviewBytes = 100 * 1024;
+
+/// Maximum individual warnings kept per skin read; further warnings are
+/// collapsed into an overflow count (`and N more`).
+const maxSkinWarnings = 20;
+
 /// The file name of an `assets/` entry: flat, restricted characters, and an
 /// extension of a kind a seekbar plugin may carry.
 final assetFileName = RegExp(r'^[A-Za-z0-9_.-]{1,64}\.(png|webp|json)$');
+
+/// Relative preview image path inside a skin zip: `<name>.(png|webp)` at root
+/// or under `preview/`.
+final skinPreviewPathPattern = RegExp(
+  r'^(?:preview/)?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.(png|webp)$',
+);
 
 /// The byte cap of the asset [name] (a name that passed [assetFileName]).
 int assetByteCap(String name) =>

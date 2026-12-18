@@ -1,4 +1,4 @@
-import '../skins/skin_warning.dart';
+import 'skin_warning.dart';
 import 'json_read.dart';
 import 'package_problem.dart';
 import 'seekbar_field_read.dart';

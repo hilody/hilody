@@ -1,4 +1,4 @@
-import 'skin_limits.dart';
+import 'package_limits.dart';
 
 /// Category of a non-fatal problem found while reading `skin.json` or its
 /// preview images.
