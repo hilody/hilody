@@ -97,11 +97,15 @@ class WaveformRepository {
       final limit = timeoutFor(stat.$1);
       final busy = _nativeBusy;
       if (busy != null) {
-        await Future.any([
-          busy,
-          cancelSignal.future,
-          Future<void>.delayed(limit),
-        ]);
+        final timedOut = Completer<void>();
+        final timer = Timer(limit, () {
+          if (!timedOut.isCompleted) timedOut.complete();
+        });
+        try {
+          await Future.any([busy, cancelSignal.future, timedOut.future]);
+        } finally {
+          timer.cancel();
+        }
         if (cancelled || _nativeBusy != null) return const RetryLater();
       }
       final (result, timedOut) = await _decode(

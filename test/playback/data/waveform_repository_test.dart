@@ -31,6 +31,25 @@ class _Native {
 Ready _ready([int n = 3]) =>
     Ready(Uint8List.fromList(List.generate(n, (i) => i * 10)), 4000);
 
+class _TrackedTimer implements Timer {
+  _TrackedTimer(this._inner, this._onCancel);
+
+  final Timer _inner;
+  final void Function() _onCancel;
+
+  @override
+  void cancel() {
+    _onCancel();
+    _inner.cancel();
+  }
+
+  @override
+  bool get isActive => _inner.isActive;
+
+  @override
+  int get tick => _inner.tick;
+}
+
 void main() {
   late Directory tmp;
   late File song;
@@ -294,6 +313,64 @@ void main() {
       expect(await waiting.result, isA<RetryLater>());
       expect(native.starts, 1);
     });
+
+    test(
+      'waiting on a busy decode leaves no pending timer once it finishes',
+      () async {
+        final activeTimers = <_TrackedTimer>[];
+        final firstStarted = Completer<void>();
+        final waitArmed = Completer<void>();
+        addTearDown(() {
+          for (final t in List.of(activeTimers)) {
+            t.cancel();
+          }
+        });
+        await runZoned(
+          () async {
+            final first = Completer<Ready>();
+            var calls = 0;
+            final native = _Native(() {
+              if (calls++ == 0) {
+                firstStarted.complete();
+                return first.future;
+              }
+              return Future.value(_ready());
+            });
+            final r = repo(native);
+            final other = File(p.join(tmp.path, 'other.flac'))
+              ..writeAsBytesSync([9]);
+            final a = r.load(song.path);
+            await firstStarted.future;
+            final b = r.load(other.path).result;
+            await waitArmed.future;
+            expect(native.starts, 1);
+            first.complete(_ready(4));
+            expect(await a.result, isA<Ready>());
+            expect(await b, isA<Ready>());
+            expect(native.starts, 2);
+            expect(activeTimers, isEmpty);
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, f) {
+              late final _TrackedTimer tracked;
+              final inner = parent.createTimer(zone, duration, () {
+                activeTimers.remove(tracked);
+                f();
+              });
+              tracked = _TrackedTimer(
+                inner,
+                () => activeTimers.remove(tracked),
+              );
+              activeTimers.add(tracked);
+              if (activeTimers.length == 2 && !waitArmed.isCompleted) {
+                waitArmed.complete();
+              }
+              return tracked;
+            },
+          ),
+        );
+      },
+    );
   });
 
   group('timeouts', () {
@@ -381,11 +458,26 @@ void main() {
       });
       final r = repo(native, timeout: const Duration(milliseconds: 30));
       expect(await load(r), isA<RetryLater>());
-      pending.single.completeError(
+      pending.last.completeError(
         _error(NativeErrorKind.cancelled, transient: true),
       );
       await Future<void>.delayed(Duration.zero);
       expect(await load(r), isA<Ready>());
+      // Drop the cached file so the same key decodes again: the prior strike
+      // was cleared on success, so the next timeout is a first strike again.
+      for (final f in cache.dir.listSync().whereType<File>()) {
+        f.deleteSync();
+      }
+      expect(await load(r), isA<RetryLater>());
+      pending.last.completeError(
+        _error(NativeErrorKind.cancelled, transient: true),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(await load(r), isA<NoWaveform>());
+      pending.last.completeError(
+        _error(NativeErrorKind.cancelled, transient: true),
+      );
+      expect(native.starts, 4);
     });
   });
 

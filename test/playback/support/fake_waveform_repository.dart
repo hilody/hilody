@@ -39,9 +39,14 @@ class FakeWaveformRepository extends WaveformRepository {
   /// Paths whose file "changed": the key gets this suffix.
   final changed = <String>{};
 
+  /// Optional hook awaited inside [cacheKey] (opt-in, to gate a specific call).
+  Future<void> Function(String path)? onCacheKey;
+
   @override
-  Future<String?> cacheKey(String path) async =>
-      changed.contains(path) ? '$path#changed' : path;
+  Future<String?> cacheKey(String path) async {
+    await onCacheKey?.call(path);
+    return changed.contains(path) ? '$path#changed' : path;
+  }
 
   /// When set, [peek] waits for it first (opt-in, to hold a lookup open).
   Completer<void>? peekGate;
