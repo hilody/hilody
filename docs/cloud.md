@@ -248,7 +248,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   `missing` and are collected after the normal grace period; legacy `missing`
   saved excluded rows under live non-absent roots are repaired before GC and
   when unchanged roots skip listing. An excluded file deleted on the server
-  stays a `remote` row that fails to play until the next full rescan.
+  stays a `remote` row that fails to play until the user removes it.
   `WebDavSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
   optional BOM <= 1 MiB). `FolderCoverPass` (32 MiB, `RustCoverMaker.extract`,
   persisting `cover_colors`) matches local cover order: embedded art is fetched
