@@ -120,7 +120,7 @@ class KPreviewImage extends StatelessWidget {
   const KPreviewImage({
     super.key,
     required this.bytes,
-    required this.height,
+    this.height,
     required this.borderRadius,
     required this.errorBuilder,
     this.intrinsicSize,
@@ -129,7 +129,7 @@ class KPreviewImage extends StatelessWidget {
   });
 
   final Uint8List bytes;
-  final double height;
+  final double? height;
   final BorderRadius borderRadius;
   final ImageErrorWidgetBuilder errorBuilder;
   final Size? intrinsicSize;
@@ -166,11 +166,13 @@ class KPreviewImage extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final dpr = MediaQuery.devicePixelRatioOf(context);
-        final cacheWidth = box.hasBoundedWidth
+        final effectiveHeight =
+            height ?? (box.hasBoundedHeight ? box.maxHeight : null);
+        final cacheWidth = box.hasBoundedWidth && effectiveHeight != null
             ? _decodeWidth(
                 intrinsicSize: intrinsicSize,
                 boxWidth: box.maxWidth,
-                boxHeight: height,
+                boxHeight: effectiveHeight,
                 dpr: dpr,
               )
             : null;
@@ -183,7 +185,7 @@ class KPreviewImage extends StatelessWidget {
               MemoryImage(bytes),
             ),
             width: double.infinity,
-            height: height,
+            height: effectiveHeight,
             fit: fit,
             gaplessPlayback: true,
             filterQuality: filterQuality,

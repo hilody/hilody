@@ -5,6 +5,7 @@
 library;
 
 export 'chip_editor.dart';
+export 'dashed_outline.dart';
 export 'k_switch_row.dart';
 export 'multi_selection_sheet.dart';
 export 'permission_card.dart';

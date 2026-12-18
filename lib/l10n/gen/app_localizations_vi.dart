@@ -12827,4 +12827,482 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get skinsSeekBarUnreadableNotUsable =>
       'Skin này chưa dùng được cho tới khi đọc lại được.';
+
+  @override
+  String get skinsStoreTitle => 'Cửa hàng skin';
+
+  @override
+  String get skinsSearchHint => 'Tìm tên, tác giả, repository';
+
+  @override
+  String get skinsSearchClear => 'Xoá';
+
+  @override
+  String get skinsFilterTooltip => 'Lọc';
+
+  @override
+  String get skinsFilterDiffersLabel => 'Lọc, đang lọc khác mặc định';
+
+  @override
+  String get skinsMenuTooltip => 'Tùy chọn khác';
+
+  @override
+  String get skinsMenuInstallFile => 'Cài từ tệp .zip…';
+
+  @override
+  String skinsSectionUpdates(int count) {
+    return 'Cập nhật ($count)';
+  }
+
+  @override
+  String skinsSectionInstalled(int count) {
+    return 'Đã cài ($count)';
+  }
+
+  @override
+  String skinsSectionNotInstalled(int count) {
+    return 'Chưa cài ($count)';
+  }
+
+  @override
+  String skinsUpdateAll(int count) {
+    return 'Cập nhật tất cả ($count)';
+  }
+
+  @override
+  String get skinsFooterNote =>
+      'Skin chỉ là dữ liệu (skin.json và ảnh), không chạy mã. Ảnh ở danh sách lấy từ gói, app không vẽ.';
+
+  @override
+  String skinsFooterNewer(int count) {
+    return '$count skin cần Hilody mới hơn';
+  }
+
+  @override
+  String get skinsNoMatch => 'Không có skin khớp.';
+
+  @override
+  String get skinsLoadFailed => 'Không tải được danh sách skin.';
+
+  @override
+  String get skinsOfflineBanner => 'Không có mạng. Chỉ hiện skin đã cài.';
+
+  @override
+  String get skinsInUse => 'Đang dùng';
+
+  @override
+  String skinsFromRepo(String repo) {
+    return 'Từ $repo';
+  }
+
+  @override
+  String skinsCardUpdateTooltip(String name) {
+    return 'Cập nhật $name';
+  }
+
+  @override
+  String skinsCardRemoveTooltip(String name) {
+    return 'Gỡ $name';
+  }
+
+  @override
+  String skinsCardInstallTooltip(String name) {
+    return 'Cài $name';
+  }
+
+  @override
+  String skinsCardSemantics(String name, String state) {
+    return '$name, $state. Xem thử';
+  }
+
+  @override
+  String get skinsStateInstalled => 'Đã cài';
+
+  @override
+  String get skinsStateNotInstalled => 'Chưa cài';
+
+  @override
+  String get skinsStateUpdatable => 'Có bản cập nhật';
+
+  @override
+  String get skinsFilterGroupKind => 'Loại skin';
+
+  @override
+  String get skinsFilterKindSeekbar => 'Thanh tua';
+
+  @override
+  String skinsFilterShowing(int count) {
+    return 'Hiện $count skin';
+  }
+
+  @override
+  String get skinsFilterReset => 'Đặt lại';
+
+  @override
+  String get skinsNoRepoBody =>
+      'Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.';
+
+  @override
+  String get skinsSuggestHilodyTitle => 'Hilody skin';
+
+  @override
+  String get skinsSuggestHilodySubtitle => 'Gợi ý · skin do Hilody làm';
+
+  @override
+  String get skinsSuggestHilodySemantics => 'Thêm repository Hilody skin';
+
+  @override
+  String get skinsAddedHilodyRepo => 'Đã thêm repository Hilody.';
+
+  @override
+  String get skinsPreviewTitle => 'Xem thử';
+
+  @override
+  String skinsPreviewLoading(String size) {
+    return 'Đang tải skin · $size';
+  }
+
+  @override
+  String get skinsPreviewLoadingFile => 'Đang đọc tệp skin…';
+
+  @override
+  String get skinsPreviewLoadFailed => 'Không tải được skin để xem thử.';
+
+  @override
+  String skinsPreviewFromFile(String file) {
+    return 'Từ tệp $file';
+  }
+
+  @override
+  String skinsPreviewMetaVersion(int version) {
+    return 'bản $version';
+  }
+
+  @override
+  String get skinsPreviewInstallAndUse => 'Cài và dùng';
+
+  @override
+  String get skinsPreviewInstalling => 'Đang cài…';
+
+  @override
+  String get skinsPreviewUse => 'Dùng';
+
+  @override
+  String skinsPreviewUpdateTo(int version) {
+    return 'Cập nhật lên bản $version';
+  }
+
+  @override
+  String get skinsPreviewUpdating => 'Đang cập nhật…';
+
+  @override
+  String get skinsPreviewInUse => 'Đang dùng';
+
+  @override
+  String get skinsPreviewThemeLabel => 'Theme xem thử';
+
+  @override
+  String get skinsPreviewThemeLight => 'Sáng';
+
+  @override
+  String get skinsPreviewThemeDark => 'Tối';
+
+  @override
+  String get skinsPreviewWaveLabel => 'Dạng sóng';
+
+  @override
+  String get skinsPreviewWaveYes => 'Có sóng';
+
+  @override
+  String get skinsPreviewWaveNo => 'Chưa có';
+
+  @override
+  String get skinsPreviewFullscreen => 'Xem toàn màn hình';
+
+  @override
+  String get skinsPreviewExitFullscreen => 'Thu nhỏ';
+
+  @override
+  String get skinsPreviewPrevTrack => 'Bài trước';
+
+  @override
+  String get skinsPreviewNextTrack => 'Bài mẫu khác';
+
+  @override
+  String skinsWarningsLine(int count) {
+    return '$count giá trị sai trong skin.json';
+  }
+
+  @override
+  String get skinsWarningsView => 'Xem';
+
+  @override
+  String get skinsWarningsIntro =>
+      'App dùng giá trị thay thế ở từng dòng, skin vẫn xem thử và cài được.';
+
+  @override
+  String skinsWarningsMore(int count) {
+    return 'và $count mục khác';
+  }
+
+  @override
+  String skinsWarnMissing(String path, String fallback) {
+    return '$path: thiếu giá trị, $fallback';
+  }
+
+  @override
+  String skinsWarnEmpty(String path, String fallback) {
+    return '$path: giá trị rỗng, $fallback';
+  }
+
+  @override
+  String skinsWarnTruncated(String path, int length, int limit) {
+    return '$path: dài $length ký tự, cắt còn $limit';
+  }
+
+  @override
+  String skinsWarnWrongType(String path, String expected, String fallback) {
+    return '$path: sai kiểu (cần $expected), $fallback';
+  }
+
+  @override
+  String skinsWarnOutOfRange(
+    String path,
+    String min,
+    String max,
+    String fallback,
+  ) {
+    return '$path: vượt mức ($min–$max), $fallback';
+  }
+
+  @override
+  String skinsWarnReversedRange(String path, String fallback) {
+    return '$path: khoảng bị đảo ngược, $fallback';
+  }
+
+  @override
+  String skinsWarnUnknownValue(String path, String fallback) {
+    return '$path: không có giá trị này, $fallback';
+  }
+
+  @override
+  String skinsWarnInvalidColor(String path, String fallback) {
+    return '$path: không phải mã màu, $fallback';
+  }
+
+  @override
+  String skinsWarnInvalidPath(String path, String fallback) {
+    return '$path: đường dẫn không hợp lệ, $fallback';
+  }
+
+  @override
+  String skinsWarnDroppedPart(String path, String part) {
+    return '$path: không hợp lệ, bỏ phần $part';
+  }
+
+  @override
+  String skinsWarnPreviewNotFound(String path, String fallback) {
+    return '$path: không có ảnh này trong gói, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewTooLarge(String path, int limit, String fallback) {
+    return '$path: ảnh quá $limit KB, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewUnreadable(String path, String fallback) {
+    return '$path: không đọc được ảnh preview, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewInvalidFormat(String path, String fallback) {
+    return '$path: không phải ảnh PNG/WebP hợp lệ, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewAnimated(String path, String fallback) {
+    return '$path: không hỗ trợ ảnh động làm preview, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewWrongExtension(String path, String fallback) {
+    return '$path: đuôi tệp không khớp định dạng ảnh, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewDimTooLarge(
+    String path,
+    int width,
+    int height,
+    int limit,
+    String fallback,
+  ) {
+    return '$path: cỡ ảnh $width×$height quá $limit px, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewDimUnexpected(
+    String path,
+    int width,
+    int height,
+    int expectedWidth,
+    int expectedHeight,
+    String fallback,
+  ) {
+    return '$path: cỡ ảnh $width×$height (nên là $expectedWidth×$expectedHeight), $fallback';
+  }
+
+  @override
+  String get skinsWarnTypeString => 'chữ';
+
+  @override
+  String get skinsWarnTypeNumber => 'số';
+
+  @override
+  String get skinsWarnTypeInteger => 'số nguyên';
+
+  @override
+  String get skinsWarnTypeBoolean => 'đúng/sai';
+
+  @override
+  String get skinsWarnTypeObject => 'đối tượng';
+
+  @override
+  String get skinsWarnTypeNumberPair => 'cặp số';
+
+  @override
+  String get skinsWarnTypePreviewSpec => 'ảnh preview';
+
+  @override
+  String get skinsWarnTypePausedFrame => 'khung tạm dừng';
+
+  @override
+  String skinsWarnFallbackValue(String value) {
+    return 'dùng $value';
+  }
+
+  @override
+  String get skinsWarnFallbackEmpty => 'để trống';
+
+  @override
+  String get skinsWarnFallbackEmptyPreview => 'hiện ô trống';
+
+  @override
+  String get skinsWarnFallbackCenterCrop => 'cắt giữa cho vừa thẻ';
+
+  @override
+  String get skinsWarnFallbackDefault => 'dùng mặc định';
+
+  @override
+  String get skinsWarnFallbackDropped => 'bỏ phần này';
+
+  @override
+  String get skinsProblemTitle => 'Không cài được skin';
+
+  @override
+  String skinsProblemFileBody(String file) {
+    return 'Tệp $file không phải skin hợp lệ.';
+  }
+
+  @override
+  String skinsProblemSkinBody(String skin) {
+    return '$skin không thể cài được.';
+  }
+
+  @override
+  String skinsProblemNewerBody(String skin) {
+    return '$skin cần Hilody bản mới hơn.';
+  }
+
+  @override
+  String get skinsReasonMissingManifest => 'Trong tệp không có skin.json.';
+
+  @override
+  String skinsReasonDecodeFailed(String asset, String reason) {
+    return 'Không giải mã được $asset ($reason).';
+  }
+
+  @override
+  String get skinsReasonOtherOrigin =>
+      'Skin này đã được cài từ nguồn khác. Gỡ bản hiện có trước khi cài.';
+
+  @override
+  String get skinsReasonSameVersion => 'Skin này đã được cài ở cùng phiên bản.';
+
+  @override
+  String get skinsReasonOlderVersion => 'Gói này cũ hơn bản đã cài.';
+
+  @override
+  String get skinsReasonFileReadFailed => 'Không đọc được tệp gói skin.';
+
+  @override
+  String get skinsReasonFileTooLarge => 'Tệp gói skin quá lớn (tối đa 1 MB).';
+
+  @override
+  String get skinsReasonFileTimedOut => 'Đọc tệp gói skin quá lâu.';
+
+  @override
+  String skinsMismatchBody(String skin, String repo) {
+    return 'Gói $skin tải từ $repo không khớp với danh sách của repository.';
+  }
+
+  @override
+  String get skinsMismatchFieldId => 'Mã skin (id)';
+
+  @override
+  String get skinsMismatchFieldSchema => 'Phiên bản định dạng (schema)';
+
+  @override
+  String get skinsMismatchFieldParts => 'Loại skin (parts)';
+
+  @override
+  String skinsUpdated(String name) {
+    return 'Đã cập nhật $name.';
+  }
+
+  @override
+  String skinsUpdateFailed(String name, String reason) {
+    return 'Không cập nhật được $name: $reason';
+  }
+
+  @override
+  String skinsUpdateAllDone(int count) {
+    return 'Đã cập nhật $count skin.';
+  }
+
+  @override
+  String skinsUpdateAllFailed(int count) {
+    return '$count skin lỗi';
+  }
+
+  @override
+  String skinsRemoveTitle(String name) {
+    return 'Gỡ $name?';
+  }
+
+  @override
+  String get skinsRemoveBody => 'Skin bị xoá khỏi máy.';
+
+  @override
+  String get skinsRemoveConfirm => 'Gỡ';
+
+  @override
+  String skinsRemoved(String name) {
+    return 'Đã gỡ $name.';
+  }
+
+  @override
+  String skinsRemovedNote(String name, String note) {
+    return 'Đã gỡ $name. $note';
+  }
+
+  @override
+  String skinsRemoveFailed(String name) {
+    return 'Không gỡ được $name.';
+  }
+
+  @override
+  String get skinsReposFooter =>
+      'Trang dùng chung với Kho plugin. Gỡ một repository thì plugin và skin đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.';
 }
