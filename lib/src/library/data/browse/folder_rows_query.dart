@@ -48,9 +48,8 @@ String _hostOf(String? root) {
   if (root == null || root.isEmpty) return '';
   final uri = Uri.tryParse(root);
   if (uri == null || uri.host.isEmpty) return '';
-  if (!uri.hasPort) return uri.host;
   final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;
-  return '$host:${uri.port}';
+  return uri.hasPort ? '$host:${uri.port}' : host;
 }
 
 /// The visible files of [sourceIds] as tree input. Excluded folders are

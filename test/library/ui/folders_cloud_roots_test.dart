@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show debugOnRebuildDirtyWidget;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/ui/folders/cloud_root_status.dart';
 import 'package:hilody/src/library/ui/folders/folder_locations.dart';
@@ -24,6 +28,7 @@ Future<LibraryHarness> _pumpRoots(
   String folderKey = 'Music/Albums',
   String displayPath = 'Music/Albums',
   CloudSyncStatus status = const CloudSyncStatus(SyncPhase.idle),
+  Override? statusOverride,
   List<Override> extraOverrides = const [],
 }) async {
   final h = await pumpLibrary(
@@ -32,7 +37,8 @@ Future<LibraryHarness> _pumpRoots(
     width: width,
     height: width > 1000 ? 800 : 844,
     overrides: [
-      cloudStatusProvider.overrideWith((ref, uid) => Stream.value(status)),
+      statusOverride ??
+          cloudStatusProvider.overrideWith((ref, uid) => Stream.value(status)),
       ...extraOverrides,
     ],
   );
@@ -115,6 +121,39 @@ void main() {
           dimmed: false,
         ), reason: '${status?.phase}');
       }
+    });
+  });
+
+  group('cloudRootLocationLabel', () {
+    test('desktop falls back to account name when host is empty', () {
+      const noHost = CloudFolderRoot(
+        sourceId: 1,
+        sourceUid: 'dav-1',
+        kind: 'webdav',
+        accountName: 'Nextcloud',
+        host: '',
+        folderKey: 'Music/Albums',
+        displayPath: 'Music/Albums',
+      );
+      expect(
+        cloudRootLocationLabel(noHost, mobile: false),
+        'Nextcloud › Music › Albums',
+      );
+      expect(cloudRootLocationLabel(noHost, mobile: true), 'Nextcloud');
+
+      const withHost = CloudFolderRoot(
+        sourceId: 1,
+        sourceUid: 'dav-1',
+        kind: 'webdav',
+        accountName: 'Nextcloud',
+        host: '[fd00::1]',
+        folderKey: 'Music/Albums',
+        displayPath: 'Music/Albums',
+      );
+      expect(
+        cloudRootLocationLabel(withHost, mobile: false),
+        '[fd00::1] › Music › Albums',
+      );
     });
   });
 
@@ -238,14 +277,16 @@ void main() {
     });
 
     testWidgets('local roots never watch cloudStatusProvider', (tester) async {
+      final asked = <String>[];
       final h = await pumpLibrary(
         tester,
         initial: '/library/folders',
         width: 390,
         overrides: [
-          cloudStatusProvider.overrideWith(
-            (ref, uid) => throw StateError('local rows must not watch cloud'),
-          ),
+          cloudStatusProvider.overrideWith((ref, uid) {
+            asked.add(uid);
+            return Stream.value(const CloudSyncStatus(SyncPhase.idle));
+          }),
         ],
       );
       final a = await h.addFolder(
@@ -261,9 +302,95 @@ void main() {
       await addLibraryTrack(h.db, source: a.sourceId, locator: 'a.flac');
       await addLibraryTrack(h.db, source: b.sourceId, locator: 'b.flac');
       await h.settle(tester);
+      expect(asked, isEmpty);
       expect(_cardTitled(tester, 'Music').dimmed, isFalse);
       expect(_cardTitled(tester, 'Other').dimmed, isFalse);
       await unmountApp(tester);
+
+      final askedMixed = <String>[];
+      await _pumpRoots(
+        tester,
+        width: 390,
+        statusOverride: cloudStatusProvider.overrideWith((ref, uid) {
+          askedMixed.add(uid);
+          return Stream.value(const CloudSyncStatus(SyncPhase.idle));
+        }),
+      );
+      expect(askedMixed, ['dav-1']);
+      await unmountApp(tester);
     });
+
+    testWidgets(
+      'progress-only status ticks do not rebuild cloud root row, phase changes do',
+      (tester) async {
+        final controller = StreamController<CloudSyncStatus>.broadcast();
+        addTearDown(controller.close);
+        var tileBuilds = 0;
+        final prev = debugOnRebuildDirtyWidget;
+        debugOnRebuildDirtyWidget = (element, builtOnce) {
+          prev?.call(element, builtOnce);
+          final widget = element.widget;
+          if (widget is FolderTile && widget.title == 'Albums') {
+            tileBuilds++;
+          }
+        };
+        addTearDown(() => debugOnRebuildDirtyWidget = prev);
+
+        await _pumpRoots(
+          tester,
+          width: 390,
+          statusOverride: cloudStatusProvider.overrideWith(
+            (ref, uid) => controller.stream,
+          ),
+        );
+        final l10n = AppLocalizationsEn();
+        Future<void> emit(CloudSyncStatus status) async {
+          controller.add(status);
+          await tester.pump();
+          await tester.pump();
+        }
+
+        await emit(const CloudSyncStatus(SyncPhase.listing, listed: 1));
+        expect(
+          _cardTitled(tester, 'Albums').line3,
+          '${l10n.cloudListing} · 2 songs · 1 folder',
+        );
+
+        tileBuilds = 0;
+        await emit(
+          const CloudSyncStatus(SyncPhase.listing, listed: 10, written: 5),
+        );
+        await emit(
+          const CloudSyncStatus(SyncPhase.listing, listed: 25, written: 20),
+        );
+        expect(tileBuilds, 0);
+
+        await emit(
+          const CloudSyncStatus(SyncPhase.enriching, done: 1, pending: 10),
+        );
+        expect(tileBuilds, 1);
+        expect(_cardTitled(tester, 'Albums').line3, '2 songs · 1 folder');
+
+        await emit(
+          const CloudSyncStatus(SyncPhase.enriching, done: 2, pending: 9),
+        );
+        await emit(
+          const CloudSyncStatus(SyncPhase.enriching, done: 3, pending: 8),
+        );
+        await emit(const CloudSyncStatus(SyncPhase.idle));
+        expect(tileBuilds, 1);
+
+        await emit(const CloudSyncStatus(SyncPhase.failed));
+        expect(tileBuilds, 2);
+        expect(_cardTitled(tester, 'Albums').line3, l10n.cloudOffline);
+        expect(_cardTitled(tester, 'Albums').dimmed, isTrue);
+
+        await emit(const CloudSyncStatus(SyncPhase.needsLogin));
+        expect(tileBuilds, 3);
+        expect(_cardTitled(tester, 'Albums').line3, l10n.cloudLogin);
+        expect(_cardTitled(tester, 'Albums').dimmed, isTrue);
+        await unmountApp(tester);
+      },
+    );
   });
 }

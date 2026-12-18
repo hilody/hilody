@@ -177,8 +177,15 @@ class _CloudRootTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final status = ref.watch(cloudStatusProvider(cloud.sourceUid)).value;
-    final state = cloudRootLine(l10n, status, folderCounts(l10n, root.node));
+    final displayState = ref.watch(
+      cloudStatusProvider(cloud.sourceUid)
+          .select((async) => cloudRootState(async.value)),
+    );
+    final state = cloudRootLineFor(
+      l10n,
+      displayState,
+      folderCounts(l10n, root.node),
+    );
     return FolderTile(
       title: root.node.name,
       dimLine: cloudRootLocationLabel(cloud, mobile: mobile),

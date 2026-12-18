@@ -172,6 +172,41 @@ void main() {
       name: 'E-Creds',
       root: 'https://alice:secret@cloud.example.com:8080/dav/files/alice',
     );
+    final withCredsNoPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-creds-noport',
+      name: 'E2-CredsNoPort',
+      root: 'https://a:b@Host/x?token=1#f',
+    );
+    final ipv6NoPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6',
+      name: 'E3-Ipv6',
+      root: 'https://[fd00::1]/dav',
+    );
+    final ipv6DefaultPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6-443',
+      name: 'E4-Ipv6DefaultPort',
+      root: 'https://[::1]:443/dav',
+    );
+    final ipv6ExplicitPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6-port',
+      name: 'E5-Ipv6Port',
+      root: 'https://[fd00::1]:8443/dav',
+    );
+    final ipv6CredsPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6-creds',
+      name: 'E6-Ipv6Creds',
+      root: 'https://alice:secret@[2001:db8::1]:8443/dav',
+    );
     final noRoot = await addSource(
       db,
       kind: 'webdav',
@@ -198,6 +233,11 @@ void main() {
       defaultHttp,
       explicitPort,
       withCreds,
+      withCredsNoPort,
+      ipv6NoPort,
+      ipv6DefaultPort,
+      ipv6ExplicitPort,
+      ipv6CredsPort,
       noRoot,
       badRoot,
       pathOnly,
@@ -215,6 +255,11 @@ void main() {
     expect(byUid['dav-creds'], isNot(contains('alice')));
     expect(byUid['dav-creds'], isNot(contains('secret')));
     expect(byUid['dav-creds'], isNot(contains('/dav')));
+    expect(byUid['dav-creds-noport'], 'host');
+    expect(byUid['dav-ipv6'], '[fd00::1]');
+    expect(byUid['dav-ipv6-443'], '[::1]');
+    expect(byUid['dav-ipv6-port'], '[fd00::1]:8443');
+    expect(byUid['dav-ipv6-creds'], '[2001:db8::1]:8443');
     expect(byUid['dav-null'], '');
     expect(byUid['dav-bad'], '');
     expect(byUid['dav-path'], '');
