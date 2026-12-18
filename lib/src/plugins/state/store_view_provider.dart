@@ -45,18 +45,15 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
       item.installId,
   };
 
-  StoreRowView fromItem(StoreItem item) {
-    final row = item.installed;
-    return StoreRowView(
-      installId: item.installId,
-      name: row?.name ?? item.entry.name,
-      author: (row?.author ?? item.entry.author).trim(),
-      kind: row?.pluginKind ?? item.entry.kind,
-      state: item.state,
-      alerted: alerts.of(item.installId).isNotEmpty,
-      needsReview: reviewIds.contains(item.installId),
-    );
-  }
+  StoreRowView fromItem(StoreItem item) => StoreRowView(
+    installId: item.installId,
+    name: item.displayName,
+    author: item.displayAuthor,
+    kind: item.displayKind,
+    state: item.state,
+    alerted: alerts.of(item.installId).isNotEmpty,
+    needsReview: reviewIds.contains(item.installId),
+  );
 
   final extras = <StoreRowView>[];
   for (final row in rows) {
@@ -149,21 +146,28 @@ bool _extraMatches({
   return words.every(haystack.contains);
 }
 
-/// Languages and authors the filter sheet lists: those of the catalogs and of
-/// the installed plugins, each once.
+/// Languages and authors the filter sheet lists: those of the resolved store
+/// entries (installed metadata wins over a newer catalog) plus any installed
+/// plugins without a catalog entry, each once.
 final storeFacetsProvider = Provider<StoreFacets>((ref) {
   final languages = <String>{};
   final authors = <String>{};
+  final rows = ref.watch(pluginRowsProvider);
+  final known = <String>{};
   for (final item
       in ref.watch(storeItemsProvider).value ?? const <StoreItem>[]) {
-    languages.addAll(item.entry.languages);
-    if (item.entry.author.trim().isNotEmpty) {
-      authors.add(item.entry.author.trim());
+    known.add(item.installId);
+    final manifest = item.installed == null
+        ? null
+        : rows.manifestOf(item.installed!);
+    languages.addAll(manifest?.languages ?? item.entry.languages);
+    if (item.displayAuthor.isNotEmpty) {
+      authors.add(item.displayAuthor);
     }
   }
-  final rows = ref.watch(pluginRowsProvider);
   for (final row
       in ref.watch(installedPluginsProvider).value ?? const <PluginRow>[]) {
+    if (known.contains(row.installId)) continue;
     final author = (row.author ?? '').trim();
     if (author.isNotEmpty) authors.add(author);
     languages.addAll(rows.manifestOf(row)?.languages ?? const []);

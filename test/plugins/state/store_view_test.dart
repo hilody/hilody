@@ -1,10 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
-import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_items_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_provider.dart';
 
+import '../domain/plugin_test_support.dart';
 import '../../screens/plugins/support/plugin_fixtures.dart';
 
 ProviderContainer _container(StoreFixture fixture) {
@@ -324,6 +328,155 @@ void main() {
         ),
       );
       expect(_names((await _view(c)).installed), ['File style']);
+    });
+  });
+
+  group('installed metadata wins over newer catalog (10-R06)', () {
+    StoreFixture renamedFixture() {
+      final manifestJson = jsonEncode(
+        withMeta((m) {
+          m['name'] = 'Old Installed Name';
+          m['author'] = 'old-author';
+          m['version'] = 1;
+          m['languages'] = ['vi'];
+          m['hosts'] = ['old.example.com'];
+        }),
+      );
+      final installedRow = PluginRow(
+        installId: 'id-renamed',
+        kind: 'lyrics',
+        name: 'Old Installed Name',
+        author: 'old-author',
+        version: 1,
+        apiVersion: 1,
+        manifestJson: manifestJson,
+        packageSha256: 'a' * 64,
+        origin: 'repo',
+        consentedHostsJson: '["old.example.com"]',
+        installedAt: 1,
+        updatedAt: 1,
+      );
+      return StoreFixture(
+        items: [
+          StoreItem(
+            repo: repoRow(1),
+            entry: entryOf(
+              'renamed',
+              name: 'New Catalog Name',
+              author: 'new-author',
+              languages: const ['eng'],
+            ),
+            installId: 'id-renamed',
+            state: StoreItemState.updateAvailable,
+            installed: installedRow,
+          ),
+        ],
+        live: [installedRow],
+        repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
+      );
+    }
+
+    test('searching the visible installed name finds the plugin', () async {
+      final c = _container(renamedFixture());
+      c
+          .read(storeFilterProvider.notifier)
+          .set(const StoreFilter(query: 'Old Installed'));
+      final view = await _view(c);
+      expect(_names(view.updates), ['Old Installed Name']);
+    });
+
+    test(
+      'picking the visible installed author and language finds it',
+      () async {
+        final c = _container(renamedFixture());
+        final facets = c.read(storeFacetsProvider);
+        expect(facets.authors, ['old-author']);
+        expect(facets.languages, hasLength(1));
+        expect(facets.languages, isNot(contains('eng')));
+        final installedLang = facets.languages.single;
+
+        c
+            .read(storeFilterProvider.notifier)
+            .set(const StoreFilter(authors: {'old-author'}));
+        final byAuthor = await _view(c);
+        expect(_names(byAuthor.updates), ['Old Installed Name']);
+
+        c
+            .read(storeFilterProvider.notifier)
+            .set(StoreFilter(languages: {installedLang}));
+        final byLang = await _view(c);
+        expect(_names(byLang.updates), ['Old Installed Name']);
+      },
+    );
+
+    test('searching the installed host finds the plugin', () async {
+      final c = _container(renamedFixture());
+      c
+          .read(storeFilterProvider.notifier)
+          .set(const StoreFilter(query: 'old.example'));
+      final view = await _view(c);
+      expect(_names(view.updates), ['Old Installed Name']);
+    });
+
+    test('installed rows sort by installed name, not catalog name', () async {
+      final first = liveRow('id-first', name: 'Alpha Installed');
+      final second = liveRow('id-second', name: 'Omega Installed');
+      final c = _container(
+        StoreFixture(
+          items: [
+            StoreItem(
+              repo: repoRow(1),
+              entry: entryOf('second', name: 'Aardvark Catalog'),
+              installId: 'id-second',
+              state: StoreItemState.updateAvailable,
+              installed: second,
+            ),
+            StoreItem(
+              repo: repoRow(1),
+              entry: entryOf('first', name: 'Zebra Catalog'),
+              installId: 'id-first',
+              state: StoreItemState.updateAvailable,
+              installed: first,
+            ),
+          ],
+          live: [first, second],
+          repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 2)],
+        ),
+      );
+      final view = await _view(c);
+      expect(_names(view.updates), ['Alpha Installed', 'Omega Installed']);
+    });
+
+    test('installed kind (not catalog kind) drives storeKindVisible', () async {
+      final seekbarRow = liveRow(
+        'id-retyped',
+        name: 'Installed Style',
+        kind: 'seekbar',
+      );
+      final c = _container(
+        StoreFixture(
+          items: [
+            StoreItem(
+              repo: repoRow(1),
+              entry: entryOf(
+                'retyped',
+                name: 'Catalog Lyrics',
+                kind: PluginKind.lyrics,
+              ),
+              installId: 'id-retyped',
+              state: StoreItemState.installed,
+              installed: seekbarRow,
+            ),
+          ],
+          live: [seekbarRow],
+          repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
+        ),
+      );
+      // Deselecting all functional kinds keeps an installed cosmetic plugin
+      // visible because its installed kind is seekbar, not catalog lyrics.
+      c.read(storeFilterProvider.notifier).set(const StoreFilter(kinds: {}));
+      final view = await _view(c);
+      expect(_names(view.installed), ['Installed Style']);
     });
   });
 }

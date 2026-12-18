@@ -1,12 +1,13 @@
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../tokens/k_shape.dart';
 
 /// One row of a long list drawn as a slice of the section card: the card's
 /// tonal fill with the large radius on the top of the first and the bottom of
 /// the last slice. Each slice is its own list item, so a long list builds only
 /// the rows that are on screen.
-class CardSlice extends StatelessWidget {
-  const CardSlice({
+class KCardSlice extends StatelessWidget {
+  const KCardSlice({
     super.key,
     required this.child,
     this.first = false,

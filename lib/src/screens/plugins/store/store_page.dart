@@ -10,20 +10,20 @@ import '../../../plugins/state/store_filter.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_provider.dart';
 import '../../settings/settings_routes.dart';
-import '../../settings/ui/settings_scaffold.dart';
+import '../../store_frame/store_frame.dart';
+import '../../store_frame/store_repo_banner.dart';
 import '../common/restore_trigger.dart';
 import 'store_actions.dart';
-import 'store_banners.dart';
 import 'store_empty.dart';
-import 'store_filter_sheet.dart';
+import 'store_filter_body.dart';
 import 'store_filter_toggles.dart';
 import 'store_menu.dart';
 import 'store_sections.dart';
 
 /// Kho plugin: one list under a pinned header and search, in the blocks
 /// Cập nhật → Đã cài → Chưa cài. Opening it starts from a fresh filter
-/// ([kind] fills the search with its `#tag`), refreshes the stale repositories and retries
-/// the plugins that were missing their package.
+/// ([kind] fills the search with its `#tag`), refreshes the stale repositories
+/// and retries the plugins that were missing their package.
 class StorePage extends ConsumerStatefulWidget {
   const StorePage({super.key, this.kind});
 
@@ -36,7 +36,6 @@ class StorePage extends ConsumerStatefulWidget {
 
 class _StorePageState extends ConsumerState<StorePage> {
   final _search = TextEditingController();
-  final _filterKey = GlobalKey();
 
   /// The route's kind is in the filter. Until then the list is not shown, so
   /// the first frame never flashes the unfiltered list.
@@ -88,106 +87,73 @@ class _StorePageState extends ConsumerState<StorePage> {
     ref.listen(storeFilterProvider, (_, next) {
       if (next.query != _search.text) _search.text = next.query;
     });
-    final bare = view.value?.isBare ?? false;
-    return SettingsScaffold(
+    final data = view.value;
+    final bare = data?.isBare ?? false;
+    final hasError = _kindApplied && view.hasError;
+    final loading = !_kindApplied || (!view.hasError && data == null);
+    final noMatch = _kindApplied && data != null && !bare && data.noMatch;
+    final showList = _kindApplied && data != null && !bare && !data.noMatch;
+    return StoreFrame(
       title: l10n.pluginsStoreTitle,
       parentPath: SettingsPaths.root,
-      actions: [_filterButton(l10n, filter), _moreButton(l10n, actions, repos)],
-      pinnedBelowHeader: bare ? null : _searchField(l10n),
-      // The list rows are list items of their own, so the page spaces them.
-      spaced: false,
-      children: [
-        if (repos.any((r) => r.errorKind != null)) ...[
-          StoreBanner(repos: repos),
-          const KGap(KSpace.x5),
-        ],
-        if (_kindApplied)
-          ..._body(context, view, actions, filter)
-        else
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: KSpace.x7),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-      ],
-    );
-  }
-
-  Widget _filterButton(AppLocalizations l10n, StoreFilter filter) {
-    final differs = filter.differsFromDefault;
-    return KeyedSubtree(
-      key: _filterKey,
-      child: KIconButton(
-        icon: KIcons.filter,
-        tooltip: l10n.pluginsFilterTooltip,
-        selected: differs,
-        badgeDot: differs,
-        badgeSemanticLabel: differs ? l10n.pluginsFilterDiffersLabel : null,
-        onPressed: () => showStoreFilter(context, _filterKey),
-      ),
-    );
-  }
-
-  Widget _moreButton(
-    AppLocalizations l10n,
-    StoreActions actions,
-    List<RepoView> repos,
-  ) => KMoreButton(
-    tooltip: l10n.pluginsMenuTooltip,
-    onPressed: ({required viaKeyboard}) => showStoreMenu(
-      context,
-      actions: actions,
+      searchController: _search,
+      searchHint: l10n.pluginsSearchHint,
+      searchClearTooltip: l10n.pluginsSearchClear,
+      showSearch: !bare,
+      onSearchChanged: (text) => ref
+          .read(storeFilterProvider.notifier)
+          .set(ref.read(storeFilterProvider).copyWith(query: text)),
+      filterTooltip: l10n.pluginsFilterTooltip,
+      filterDiffers: filter.differsFromDefault,
+      filterDiffersLabel: l10n.pluginsFilterDiffersLabel,
+      filterBuilder: (_, raised) => StoreFilterBody(raised: raised),
+      menuTooltip: l10n.pluginsMenuTooltip,
+      onOpenMenu:
+          (context, {required viaKeyboard, required triggerRefreshAll}) {
+            unawaited(
+              showStoreMenu(
+                context,
+                actions: actions,
+                repoCount: repos.length,
+                viaKeyboard: viaKeyboard,
+                onRefreshAll: triggerRefreshAll,
+              ),
+            );
+          },
+      bannerBuilder: repos.any((r) => r.errorKind != null)
+          ? (_, {required triggerRefreshAll, required triggerRefreshRepo}) =>
+                StoreRepoBanner(
+                  repos: repos,
+                  onRetryAll: triggerRefreshAll,
+                  onRetryRepo: triggerRefreshRepo,
+                )
+          : null,
       repoCount: repos.length,
-      viaKeyboard: viaKeyboard,
-      onRefreshAll: () => unawaited(ref.read(storeOpsProvider).refreshAll()),
-    ),
-  );
-
-  Widget _searchField(AppLocalizations l10n) => KFilterField(
-    controller: _search,
-    hint: l10n.pluginsSearchHint,
-    closeTooltip: l10n.pluginsSearchClear,
-    persistent: true,
-    onClose: () {},
-    onChanged: (text) => ref
-        .read(storeFilterProvider.notifier)
-        .set(ref.read(storeFilterProvider).copyWith(query: text)),
-  );
-
-  List<Widget> _body(
-    BuildContext context,
-    AsyncValue<StoreView> view,
-    StoreActions actions,
-    StoreFilter filter,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    if (view.hasError) {
-      return [
-        KInlineNotice(
-          icon: KIcons.warning,
-          tone: KInlineNoticeTone.errorFilled,
-          message: l10n.pluginsLoadFailed,
-        ),
-      ];
-    }
-    final data = view.value;
-    if (data == null) {
-      return const [
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: KSpace.x7),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
-    }
-    if (data.isBare) return [NoRepositoryCard(actions: actions)];
-    if (data.noMatch) {
-      return [
-        NoMatchNotice(
-          onClear: filter.isEmpty
-              ? null
-              : () => ref.read(storeFilterProvider.notifier).clear(),
-        ),
-      ];
-    }
-    return storeSectionWidgets(context, data, actions);
+      onRefreshAll: repos.isEmpty
+          ? null
+          : () => ref.read(storeOpsProvider).refreshAll(),
+      onRefreshRepo: (id) => ref.read(storeOpsProvider).refresh(id),
+      refreshingMessage: l10n.pluginsRefreshingRepos,
+      refreshedMessage: l10n.pluginsRefreshedRepos,
+      refreshOfflineMessage: l10n.pluginsRefreshOffline,
+      refreshFailedMessage: l10n.pluginsRefreshFailed,
+      loading: loading,
+      errorMessage: hasError ? l10n.pluginsLoadFailed : null,
+      emptyCard: _kindApplied && bare
+          ? NoRepositoryCard(actions: actions)
+          : null,
+      noMatch: noMatch,
+      noMatchMessage: l10n.pluginsNoMatch,
+      clearFiltersLabel: l10n.pluginsClearFilters,
+      onClearFilters: filter.isEmpty
+          ? null
+          : () => ref.read(storeFilterProvider.notifier).clear(),
+      sections: showList
+          ? storeSections(l10n, data, actions)
+          : const <KStoreSection>[],
+      footer: showList
+          ? StoreFooter(newerAppCount: data.needsNewerAppCount)
+          : null,
+    );
   }
 }

@@ -2,10 +2,9 @@ import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
-import 'package:hilody/src/screens/plugins/store/store_card_slice.dart';
 import 'package:hilody/src/screens/plugins/store/store_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show ListView, ThemeData;
+import 'package:material_ui/material_ui.dart' show CustomScrollView, ThemeData;
 
 import '../../../support/icon_button_finders.dart';
 import '../support/plugin_fixtures.dart';
@@ -31,7 +30,7 @@ void main() {
     expect(built, greaterThan(0));
     expect(built, lessThan(40), reason: 'only the visible rows are built');
 
-    await tester.drag(find.byType(ListView), const Offset(0, -20000));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -20000));
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('Plugin 0000'), findsNothing);
@@ -67,7 +66,7 @@ void main() {
       ),
     );
     final slices = tester
-        .widgetList<CardSlice>(find.byType(CardSlice))
+        .widgetList<KCardSlice>(find.byType(KCardSlice))
         .toList();
     expect([for (final s in slices) s.first], [true, false, false]);
     expect([for (final s in slices) s.last], [false, false, true]);

@@ -8296,6 +8296,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsMenuRefreshAll => 'Refresh all';
 
   @override
+  String pluginsRefreshingRepos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Refreshing $count repositories…',
+      one: 'Refreshing 1 repository…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pluginsRefreshedRepos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Refreshed $count repositories.',
+      one: 'Refreshed 1 repository.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pluginsRefreshOffline =>
+      'Couldn\'t refresh: no network connection';
+
+  @override
+  String get pluginsRefreshFailed => 'Couldn\'t refresh any repository.';
+
+  @override
   String get pluginsMenuLogsDesktop => 'Open log folder';
 
   @override

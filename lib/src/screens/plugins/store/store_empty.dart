@@ -86,34 +86,6 @@ class NoRepositoryCard extends StatelessWidget {
   }
 }
 
-/// "Không có plugin khớp." with [Xoá bộ lọc] while a search or a filter is on.
-class NoMatchNotice extends StatelessWidget {
-  const NoMatchNotice({super.key, required this.onClear});
-
-  /// Null when nothing is filtered: there is nothing to clear.
-  final VoidCallback? onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.x7),
-      child: Column(
-        children: [
-          Text(
-            l10n.pluginsNoMatch,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-          if (onClear != null)
-            KErrorAction(label: l10n.pluginsClearFilters, onPressed: onClear),
-        ],
-      ),
-    );
-  }
-}
-
 /// "n plugin cần Hilody mới hơn" and the sandbox sentence.
 class StoreFooter extends StatelessWidget {
   const StoreFooter({super.key, required this.newerAppCount});

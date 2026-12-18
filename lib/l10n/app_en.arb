@@ -5749,6 +5749,24 @@
     }
   },
   "pluginsMenuRefreshAll": "Refresh all",
+  "pluginsRefreshingRepos": "{count, plural, one{Refreshing 1 repository…} other{Refreshing {count} repositories…}}",
+  "@pluginsRefreshingRepos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsRefreshedRepos": "{count, plural, one{Refreshed 1 repository.} other{Refreshed {count} repositories.}}",
+  "@pluginsRefreshedRepos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsRefreshOffline": "Couldn't refresh: no network connection",
+  "pluginsRefreshFailed": "Couldn't refresh any repository.",
   "pluginsMenuLogsDesktop": "Open log folder",
   "pluginsMenuLogsMobile": "Share plugin logs…",
   "pluginsSearchHint": "Search name, author, repository, host, #type",

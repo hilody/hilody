@@ -9,8 +9,8 @@ import '../../../plugins/state/store_view_provider.dart';
 import '../common/plugin_labels.dart';
 import 'store_filter_toggles.dart';
 
-/// Content of the Lọc sheet / panel. Every tap filters the list at once; the
-/// footer says how many plugins show.
+/// Content of the plugin store Lọc sheet / panel. Every tap filters the list at
+/// once; the footer says how many plugins show.
 class StoreFilterBody extends ConsumerWidget {
   const StoreFilterBody({super.key, required this.raised});
 
@@ -33,130 +33,70 @@ class StoreFilterBody extends ConsumerWidget {
       ...facets.languages,
     ]..sort((a, b) => languageLabel(l10n, a).compareTo(languageLabel(l10n, b)));
 
-    Widget chip(String label, bool on, VoidCallback tap, {String? tip}) {
-      final c = KChip(
-        label: Text(label),
-        selected: on,
-        onRaised: raised,
-        onTap: tap,
-      );
-      return tip == null ? c : Tooltip(message: tip, child: c);
-    }
-
-    final groups = <(String, List<Widget>)>[
-      (
-        l10n.pluginsFilterGroupKind,
-        [
-          for (final g in StoreKindGroup.values)
-            chip(
-              kindGroupLabel(l10n, g),
-              filter.hasKind(g),
-              () => edit((f) => f.toggleKind(g)),
-              tip: kindGroupHelp(l10n, g),
-            ),
-        ],
-      ),
-      (
-        l10n.pluginsFilterGroupState,
-        [
-          for (final s in StoreStateChip.values)
-            chip(
-              _stateLabel(l10n, s),
-              filter.hasState(s),
-              () => edit((f) => f.toggleState(s)),
-            ),
-        ],
-      ),
-      (
-        l10n.pluginsFilterGroupLanguage,
-        [
-          for (final key in languages)
-            chip(
-              languageLabel(l10n, key),
-              filter.languages.contains(key),
-              () => edit((f) => f.toggleLanguage(key)),
-            ),
-        ],
-      ),
-      (
-        l10n.pluginsFilterGroupAuthor,
-        [
-          for (final author in facets.authors)
-            chip(
-              author,
-              filter.authors.contains(author),
-              () => edit((f) => f.toggleAuthor(author)),
-            ),
-        ],
-      ),
-      (
-        l10n.pluginsFilterGroupRepository,
-        [
-          for (final repo in repos)
-            chip(
-              repo.name,
-              filter.repoIds.contains(repo.id),
-              () => edit((f) => f.toggleRepo(repo.id)),
-            ),
-        ],
-      ),
-    ];
-    final text = Theme.of(context).textTheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.x6,
-            KSpace.x4,
-            KSpace.x6,
-            KSpace.x2,
-          ),
-          child: Text(l10n.pluginsFilterTitle, style: text.titleMedium),
+    return KStoreFilterBody(
+      raised: raised,
+      title: l10n.pluginsFilterTitle,
+      showingLabel: l10n.pluginsFilterShowing(shown),
+      resetLabel: l10n.pluginsFilterClearAll,
+      doneLabel: l10n.pluginsFilterDone,
+      onReset: filter.differsFromDefault
+          ? () => edit((f) => f.withoutValues)
+          : null,
+      groups: [
+        KStoreFilterGroup(
+          title: l10n.pluginsFilterGroupKind,
+          chips: [
+            for (final g in StoreKindGroup.values)
+              KStoreFilterChip(
+                label: kindGroupLabel(l10n, g),
+                selected: filter.hasKind(g),
+                onTap: () => edit((f) => f.toggleKind(g)),
+                tooltip: kindGroupHelp(l10n, g),
+              ),
+          ],
         ),
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.x6,
-              vertical: KSpace.x2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (title, chips) in groups)
-                  if (chips.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: KSpace.x2),
-                      child: Semantics(
-                        header: true,
-                        child: Text(title, style: text.titleSmall),
-                      ),
-                    ),
-                    Wrap(
-                      spacing: KSpace.x2,
-                      runSpacing: KSpace.x2,
-                      children: chips,
-                    ),
-                    const KGap(KSpace.x4),
-                  ],
-              ],
-            ),
-          ),
+        KStoreFilterGroup(
+          title: l10n.pluginsFilterGroupState,
+          chips: [
+            for (final s in StoreStateChip.values)
+              KStoreFilterChip(
+                label: _stateLabel(l10n, s),
+                selected: filter.hasState(s),
+                onTap: () => edit((f) => f.toggleState(s)),
+              ),
+          ],
         ),
-        PickerFooter(
-          note: Text(l10n.pluginsFilterShowing(shown)),
-          buttons: [
-            TextButton(
-              onPressed: filter.differsFromDefault
-                  ? () => edit((f) => f.withoutValues)
-                  : null,
-              child: Text(l10n.pluginsFilterClearAll),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.pluginsFilterDone),
-            ),
+        KStoreFilterGroup(
+          title: l10n.pluginsFilterGroupLanguage,
+          chips: [
+            for (final key in languages)
+              KStoreFilterChip(
+                label: languageLabel(l10n, key),
+                selected: filter.languages.contains(key),
+                onTap: () => edit((f) => f.toggleLanguage(key)),
+              ),
+          ],
+        ),
+        KStoreFilterGroup(
+          title: l10n.pluginsFilterGroupAuthor,
+          chips: [
+            for (final author in facets.authors)
+              KStoreFilterChip(
+                label: author,
+                selected: filter.authors.contains(author),
+                onTap: () => edit((f) => f.toggleAuthor(author)),
+              ),
+          ],
+        ),
+        KStoreFilterGroup(
+          title: l10n.pluginsFilterGroupRepository,
+          chips: [
+            for (final repo in repos)
+              KStoreFilterChip(
+                label: repo.name,
+                selected: filter.repoIds.contains(repo.id),
+                onTap: () => edit((f) => f.toggleRepo(repo.id)),
+              ),
           ],
         ),
       ],

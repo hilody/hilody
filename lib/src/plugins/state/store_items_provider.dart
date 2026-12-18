@@ -35,6 +35,12 @@ class StoreItem {
 
   /// The live plugin installed from this entry, if any.
   final PluginRow? installed;
+
+  /// Metadata as the store shows this entry: the installed plugin's values
+  /// win over a newer catalog so row display, search, filters and facets agree.
+  String get displayName => installed?.name ?? entry.name;
+  String get displayAuthor => (installed?.author ?? entry.author).trim();
+  PluginKind? get displayKind => installed?.pluginKind ?? entry.kind;
 }
 
 /// The list the store shows: updates first, then installed, then the rest.
@@ -136,8 +142,15 @@ List<StoreItem> buildStoreItems(
 }
 
 /// Whether [item] passes [filter]: the search folds case and diacritics over
-/// name, author, repository name and hosts; every word must be found.
-bool storeItemMatches(StoreItem item, StoreFilter filter) {
+/// name, author, repository name and hosts; every word must be found. For an
+/// installed entry, its installed metadata wins over a newer catalog so the
+/// displayed name, author, kind and languages match what the user filters on.
+bool storeItemMatches(
+  StoreItem item,
+  StoreFilter filter, {
+  List<String>? installedLanguages,
+  List<String>? installedHosts,
+}) {
   final entry = item.entry;
   // An entry that needs a newer app has no row, only the footer count: the
   // default hiding of cosmetic kinds does not apply to it (explicit Loại
@@ -146,7 +159,7 @@ bool storeItemMatches(StoreItem item, StoreFilter filter) {
       item.state == StoreItemState.installed ||
       item.state == StoreItemState.updateAvailable;
   if (!storeKindVisible(
-    kind: entry.kind,
+    kind: item.displayKind,
     installed: installed || item.state == StoreItemState.needsNewerApp,
     filter: filter,
   )) {
@@ -157,21 +170,24 @@ bool storeItemMatches(StoreItem item, StoreFilter filter) {
       !filter.states.any((chip) => chip.matches(item.state))) {
     return false;
   }
-  if (filter.authors.isNotEmpty && !filter.authors.contains(entry.author)) {
+  if (filter.authors.isNotEmpty &&
+      !filter.authors.contains(item.displayAuthor)) {
     return false;
   }
   if (filter.repoIds.isNotEmpty && !filter.repoIds.contains(item.repo.id)) {
     return false;
   }
+  final languages = installedLanguages ?? entry.languages;
   if (filter.languages.isNotEmpty &&
-      entry.languages.isNotEmpty &&
-      !entry.languages.any(filter.languages.contains)) {
+      languages.isNotEmpty &&
+      !languages.any(filter.languages.contains)) {
     return false;
   }
   final words = [for (final w in search.words) foldDiacritics(w)];
   if (words.isEmpty) return true;
+  final hosts = installedHosts ?? entry.hosts;
   final haystack = foldDiacritics(
-    [entry.name, entry.author, item.repo.name, ...entry.hosts].join('\n'),
+    [item.displayName, item.displayAuthor, item.repo.name, ...hosts].join('\n'),
   );
   return words.every(haystack.contains);
 }
@@ -180,10 +196,21 @@ bool storeItemMatches(StoreItem item, StoreFilter filter) {
 /// Cập nhật / Đã cài / Chưa cài, each sorted by folded name.
 final storeSectionsProvider = Provider<AsyncValue<StoreSections>>((ref) {
   final filter = ref.watch(storeFilterProvider);
+  final manifests = ref.watch(pluginRowsProvider);
   return ref.watch(storeItemsProvider).whenData((items) {
     final shown = [
       for (final item in items)
-        if (storeItemMatches(item, filter)) item,
+        if (storeItemMatches(
+          item,
+          filter,
+          installedLanguages: item.installed == null
+              ? null
+              : manifests.manifestOf(item.installed!)?.languages,
+          installedHosts: item.installed == null
+              ? null
+              : manifests.manifestOf(item.installed!)?.hosts,
+        ))
+          item,
     ]..sort(_byName);
     List<StoreItem> pick(bool Function(StoreItemState) test) => [
       for (final item in shown)
@@ -203,7 +230,7 @@ final storeSectionsProvider = Provider<AsyncValue<StoreSections>>((ref) {
 });
 
 int _byName(StoreItem a, StoreItem b) {
-  final byName = foldDiacritics(a.entry.name)
-      .compareTo(foldDiacritics(b.entry.name));
+  final byName = foldDiacritics(a.displayName)
+      .compareTo(foldDiacritics(b.displayName));
   return byName != 0 ? byName : a.installId.compareTo(b.installId);
 }
