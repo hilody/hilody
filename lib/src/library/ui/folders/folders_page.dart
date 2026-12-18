@@ -143,6 +143,7 @@ class _FoldersBody extends ConsumerWidget {
 
   Widget _content(BuildContext context, WidgetRef ref, FolderPlace place) {
     final l10n = AppLocalizations.of(context);
+    final songSort = folderSongSort(input.sort);
     switch (place) {
       case NoFoldersPlace():
         return const SizedBox.shrink();
@@ -221,7 +222,7 @@ class _FoldersBody extends ConsumerWidget {
           // A new level starts at the top, with its own rows.
           key: ValueKey('level ${place.sourceUid}:${place.node.key}'),
           scope: scope,
-          sort: folderSongSort,
+          sort: songSort,
           filter: input.filter,
           playContext: levelPlayContext(place),
           lead: SongListLead(
@@ -249,6 +250,7 @@ class _FoldersBody extends ConsumerWidget {
                 SliverToBoxAdapter(
                   child: FolderSongsHeader(
                     scope: scope,
+                    sort: songSort,
                     filter: input.filter,
                     direct: false,
                   ),
@@ -268,13 +270,14 @@ class _FoldersBody extends ConsumerWidget {
         return SongList(
           key: ValueKey('flat ${root.source.sourceUid}:${node.key}'),
           scope: scope,
-          sort: folderSongSort,
+          sort: songSort,
           filter: input.filter,
           playContext: flatPlayContext(place),
           leadingSlivers: [
             SliverToBoxAdapter(
               child: FolderSongsHeader(
                 scope: scope,
+                sort: songSort,
                 filter: input.filter,
                 direct: true,
                 pathLine: node.key.isEmpty ? path : '$path/${node.key}',

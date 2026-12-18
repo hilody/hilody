@@ -19,9 +19,10 @@ import 'folder_tile.dart';
 /// Moves the page to another level (a replace that keeps the entry level).
 typedef FolderNavigator = void Function(FolderLocation to);
 
-/// Sort of the songs listed inside a folder: by title, whatever the sort of
-/// the folders above them.
-final folderSongSort = SortOrder.by(SortCriterion.title);
+/// Sort of the songs listed inside a folder: by title, in the direction of the
+/// list's sort bar (whatever criterion the folders above them use).
+SortOrder folderSongSort(SortOrder bar) =>
+    SortOrder.by(SortCriterion.title, descending: bar.primary.descending);
 
 /// Rows of folders (and music folders) as a fixed-extent sliver with the
 /// row gutter; [target] makes it a list the fast scroller covers.
@@ -221,12 +222,14 @@ class FolderSongsHeader extends ConsumerWidget {
   const FolderSongsHeader({
     super.key,
     required this.scope,
+    required this.sort,
     required this.filter,
     required this.direct,
     this.pathLine,
   });
 
   final SongScope scope;
+  final SortOrder sort;
   final String filter;
 
   /// A level of the flat view: the title says subfolders are not included.
@@ -240,9 +243,7 @@ class FolderSongsHeader extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final count = ref
-        .watch(
-          songIdsProvider((scope: scope, sort: folderSongSort, filter: filter)),
-        )
+        .watch(songIdsProvider((scope: scope, sort: sort, filter: filter)))
         .value
         ?.length;
     final title = count == null
