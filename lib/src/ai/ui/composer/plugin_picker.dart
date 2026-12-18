@@ -67,7 +67,7 @@ Future<void> showPluginPicker(
       },
     ),
   );
-  if (chosen != null && chosen != current) await session.switchPlugin(chosen);
+  if (chosen != null) await session.switchPlugin(chosen);
 }
 
 /// The state line, or none when the plugin has no state to tell.

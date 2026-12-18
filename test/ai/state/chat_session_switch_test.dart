@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/state/chat_conversation_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../plugins/domain/chat_test_support.dart';
+import '../../support/async_settle.dart';
 import 'chat_harness.dart';
 
 /// A store whose `bind` waits for [hold]: the rebind of a switch is stuck
@@ -112,6 +116,57 @@ void main() {
       expect(rows.last.message.role, AiMessageRole.assistant);
       expect(rows.last.message.installId, otherId);
       expect(rows.last.message.state, AiMessageState.complete);
+    },
+  );
+
+  test(
+    'switchPlugin rebinds the same plugin after reinstall and unlocks composer',
+    () async {
+      final id = await t.session.newConversation();
+      final liveGen = (await t.h.rows.liveById(t.installId))!.installedAt;
+      await t.store.bind(
+        id,
+        installId: t.installId,
+        installGeneration: liveGen - 1,
+        model: 'old-model',
+      );
+      t.container.listen(chatConversationProvider(id), (_, _) {});
+      t.container.listen(chatReadinessProvider(id), (_, _) {});
+      t.container.listen(composerViewProvider, (_, _) {});
+      await until(
+        () =>
+            t.container.read(chatReadinessProvider(id)).value
+                is ChatPluginReinstalled,
+        timeout: const Duration(seconds: 2),
+        what: 'readiness to report reinstalled',
+      );
+      expect(t.container.read(composerViewProvider).fieldEditable, isFalse);
+
+      expect(await t.session.switchPlugin(t.installId), isTrue);
+      await until(
+        () => t.container.read(chatReadinessProvider(id)).value is ChatReady,
+        timeout: const Duration(seconds: 2),
+        what: 'readiness to become ready after rebind',
+      );
+
+      final updated = (await t.store.conversation(id))!;
+      expect(updated.installGeneration, liveGen);
+      expect(updated.model, 'gemini-2.5-flash');
+      expect(t.container.read(composerViewProvider).fieldEditable, isTrue);
+      final rows = await t.store.messages(id);
+      expect(rows.map((m) => m.message.role), [AiMessageRole.event]);
+    },
+  );
+
+  test(
+    'switchPlugin on the same install and generation writes no event row',
+    () async {
+      final id = await t.session.newConversation();
+      expect(await t.store.messages(id), isEmpty);
+
+      expect(await t.session.switchPlugin(t.installId), isTrue);
+
+      expect(await t.store.messages(id), isEmpty);
     },
   );
 }
