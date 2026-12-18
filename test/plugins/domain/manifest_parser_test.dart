@@ -62,13 +62,8 @@ void main() {
       });
     }
 
-    Map<String, Object?> withScript(String key, String file) =>
-        validManifest()
-          ..['script'] = {
-            'search': 'search.js',
-            'lyrics': 'lyrics.js',
-            key: file,
-          };
+    Map<String, Object?> withScript(String key, String file) => validManifest()
+      ..['script'] = {'search': 'search.js', 'lyrics': 'lyrics.js', key: file};
 
     test('a script key of 64 characters is fine, 65 is refused', () {
       final ok = 'k' * 64;
@@ -175,18 +170,15 @@ void main() {
       expect(parseOk(withMeta((m) => m['name'] = 'x' * 80)).name.length, 80);
     });
 
-    for (final bad in [0, -3, 2147483648, 1.5, '3', null]) {
+    for (final bad in [0, -3, 1000001, 2147483648, 1.5, '3', null]) {
       test('refuses version $bad', () {
         expectInvalid(withMeta((m) => m['version'] = bad), 'metadata.version');
       });
     }
 
-    test('accepts version 1 and 2^31-1', () {
+    test('accepts version 1 and 1 000 000', () {
       expect(parseOk(withMeta((m) => m['version'] = 1)).version, 1);
-      expect(
-        parseOk(withMeta((m) => m['version'] = 2147483647)).version,
-        2147483647,
-      );
+      expect(parseOk(withMeta((m) => m['version'] = 1000000)).version, 1000000);
     });
 
     test('author and description are optional but length capped', () {

@@ -6,6 +6,7 @@ import '../config/config_schema_parser.dart';
 import 'chat_spec.dart';
 import 'json_read.dart';
 import 'manifest_rules.dart';
+import 'package_limits.dart';
 import 'package_problem.dart';
 import 'plugin_kind.dart';
 import 'plugin_languages.dart';
@@ -64,7 +65,7 @@ PluginManifest _read(String text, bool lenientSeekbar) {
   }
   final name = readText(metadata['name'], 'metadata.name', min: 1, max: 80);
   final version = metadata['version'];
-  if (version is! int || version < 1 || version > 2147483647) {
+  if (version is! int || version < 1 || version > maxPackageVersion) {
     invalid('metadata.version');
   }
   final isSeekbar = kind == PluginKind.seekbar;

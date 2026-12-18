@@ -8,10 +8,10 @@ import '../package/manifest_rules.dart';
 import '../package/package_limits.dart';
 import '../package/package_problem.dart';
 import '../package/plugin_languages.dart';
+import '../skins/catalog_skin_parser.dart';
 import 'catalog.dart';
 
 final _slug = RegExp(r'^[a-z0-9_-]{1,64}$');
-final _sha256 = RegExp(r'^[0-9a-fA-F]{64}$');
 const _maxReferenceLength = 2048;
 
 /// Parses a catalog fetched from [url] (the final address after redirects,
@@ -71,12 +71,19 @@ Result<Catalog, CatalogProblem> parseCatalog(
     entries.add(entry);
   }
   if (data.isNotEmpty && entries.isEmpty) return invalidCatalog;
+  final (:skins, :droppedSkins, :skinsDropReason) = parseCatalogSkins(
+    root!,
+    resolveReference: (v) => _reference(v, url, allowed),
+  );
   return Ok(
     Catalog(
       name: name,
       author: author,
       entries: List.unmodifiable(entries),
       dropped: dropped,
+      skins: skins,
+      droppedSkins: droppedSkins,
+      skinsDropReason: skinsDropReason,
     ),
   );
 }
@@ -93,7 +100,9 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
   final version = json['version'];
   final apiVersion = json['apiVersion'];
   if (name == null) return null;
-  if (version is! int || version < 1 || version > 2147483647) return null;
+  if (version is! int || version < 1 || version > maxPackageVersion) {
+    return null;
+  }
   if (apiVersion is! int || apiVersion < 1) return null;
   // A seekbar plugin runs no code and contacts nothing: no hosts at all.
   final hosts = kind == PluginKind.seekbar
@@ -121,7 +130,8 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
   final iconField = json['icon'];
   final sha256 = json['sha256'];
   final size = json['size'];
-  if (sha256 != null && (sha256 is! String || !_sha256.hasMatch(sha256))) {
+  if (sha256 != null &&
+      (sha256 is! String || !catalogSha256Pattern.hasMatch(sha256))) {
     return null;
   }
   if (size != null && (size is! int || size < 1 || size > maxPackageBytes)) {

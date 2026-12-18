@@ -1,0 +1,337 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../../../foundation/result.dart';
+import '../package/json_read.dart';
+import '../package/package_problem.dart';
+import '../package/seekbar_spec_read.dart';
+import 'skin_limits.dart';
+import 'skin_manifest.dart';
+import 'skin_warning.dart';
+
+// Format characters (Cf: bidi overrides/isolates, zero-width chars, BOM).
+final _formatChars = RegExp(r'\p{Cf}', unicode: true);
+
+// Control characters (Cc) and Unicode line/paragraph separators become spaces
+// so every skin text field is a single paragraph.
+final _controlOrBreak = RegExp(r'[\p{Cc}\u2028\u2029]', unicode: true);
+
+// Runs of whitespace collapse into one ASCII space.
+final _whitespaceRun = RegExp(r'\s+');
+
+/// Normalizes [raw] into a single paragraph: format characters are removed,
+/// control characters and newlines become spaces, consecutive whitespace is
+/// collapsed to one space, and leading/trailing spaces are trimmed.
+String cleanSkinParagraph(String raw) => raw
+    .replaceAll(_formatChars, '')
+    .replaceAll(_controlOrBreak, ' ')
+    .replaceAll(_whitespaceRun, ' ')
+    .trim();
+
+/// Parses raw UTF-8 bytes of `skin.json`. Refuses inputs over
+/// [maxSkinManifestBytes] (256 KiB) with [PackageTooLarge].
+Result<ParsedSkinManifest, PackageProblem> parseSkinManifestBytes(
+  Uint8List bytes,
+) {
+  if (bytes.length > maxSkinManifestBytes) {
+    return const Err(PackageTooLarge('skin.json'));
+  }
+  final String text;
+  try {
+    text = utf8.decode(bytes);
+  } on FormatException {
+    return const Err(InvalidManifest('skin.json'));
+  }
+  return _parseDecodedText(text);
+}
+
+/// Parses the text of `skin.json`. Enforces the 256 KiB UTF-8 byte cap,
+/// checks required fields (`schema`, `id`, `version`, `name`, `seekbar`),
+/// ignores unknown keys silently, and collects bounded lenient warnings for
+/// wrong optional / seekbar values.
+Result<ParsedSkinManifest, PackageProblem> parseSkinManifest(String text) {
+  if (utf8.encode(text).length > maxSkinManifestBytes) {
+    return const Err(PackageTooLarge('skin.json'));
+  }
+  return _parseDecodedText(text);
+}
+
+Result<ParsedSkinManifest, PackageProblem> _parseDecodedText(String text) {
+  try {
+    return Ok(_read(text));
+  } on PackageProblemError catch (e) {
+    return Err(e.problem);
+  }
+}
+
+ParsedSkinManifest _read(String text) {
+  final Object? json;
+  try {
+    json = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
+  } on FormatException {
+    invalid('skin.json');
+  }
+  final root = asObject(json);
+  if (root == null) invalid('skin.json');
+
+  final schema = root['schema'];
+  if (schema is! int || schema < 1) invalid('schema');
+  if (schema > supportedSkinSchema) {
+    throw PackageProblemError(NeedsNewerApp('$schema'));
+  }
+
+  final id = root['id'];
+  if (id is! String || !skinIdPattern.hasMatch(id)) invalid('id');
+
+  final version = root['version'];
+  if (version is! int || version < 1 || version > maxSkinVersion) {
+    invalid('version');
+  }
+
+  final warnings = SkinWarningCollector();
+
+  final name = _readRequiredText(
+    root['name'],
+    'name',
+    maxRunes: skinNameMaxRunes,
+    warnings: warnings,
+  );
+  final author = _readNonFatalText(
+    root,
+    'author',
+    maxRunes: skinAuthorMaxRunes,
+    warnWhenMissingOrEmpty: true,
+    warnings: warnings,
+  );
+  final license = _readNonFatalText(
+    root,
+    'license',
+    maxRunes: skinLicenseMaxRunes,
+    warnWhenMissingOrEmpty: true,
+    warnings: warnings,
+  );
+  final description = _readNonFatalText(
+    root,
+    'description',
+    maxRunes: skinDescriptionMaxRunes,
+    warnWhenMissingOrEmpty: false,
+    warnings: warnings,
+  );
+
+  final seekbarRaw = asObject(root['seekbar']);
+  if (seekbarRaw == null) invalid('seekbar');
+
+  final seekbarPreview = _readSeekbarPreview(root, warnings);
+  final seekbar = readSeekbarSpec(
+    seekbarRaw,
+    strict: false,
+    onWarning: warnings.add,
+  );
+
+  return ParsedSkinManifest(
+    manifest: SkinManifest(
+      schema: schema,
+      id: id,
+      version: version,
+      name: name,
+      author: author,
+      license: license,
+      description: description,
+      seekbarPreview: seekbarPreview,
+      seekbar: seekbar,
+    ),
+    warnings: warnings.build(),
+  );
+}
+
+String _readRequiredText(
+  Object? raw,
+  String field, {
+  required int maxRunes,
+  required SkinWarningCollector warnings,
+}) {
+  if (raw is! String) invalid(field);
+  final cleaned = cleanSkinParagraph(raw);
+  if (cleaned.isEmpty) invalid(field);
+  return _capRunes(cleaned, field, maxRunes, warnings);
+}
+
+String _readNonFatalText(
+  JsonObject root,
+  String field, {
+  required int maxRunes,
+  required bool warnWhenMissingOrEmpty,
+  required SkinWarningCollector warnings,
+}) {
+  if (!root.containsKey(field)) {
+    if (warnWhenMissingOrEmpty) {
+      warnings.add(
+        SkinWarning(
+          path: field,
+          problem: SkinWarningProblem.missing,
+          fallback: SkinWarningFallback.emptyText,
+        ),
+      );
+    }
+    return '';
+  }
+  final raw = root[field];
+  if (raw is! String) {
+    warnings.add(
+      SkinWarning(
+        path: field,
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.string,
+        fallback: SkinWarningFallback.emptyText,
+      ),
+    );
+    return '';
+  }
+  final cleaned = cleanSkinParagraph(raw);
+  if (cleaned.isEmpty) {
+    if (warnWhenMissingOrEmpty) {
+      warnings.add(
+        SkinWarning(
+          path: field,
+          problem: SkinWarningProblem.empty,
+          fallback: SkinWarningFallback.emptyText,
+        ),
+      );
+    }
+    return '';
+  }
+  return _capRunes(cleaned, field, maxRunes, warnings);
+}
+
+String _capRunes(
+  String cleaned,
+  String field,
+  int maxRunes,
+  SkinWarningCollector warnings,
+) {
+  final length = cleaned.runes.length;
+  if (length <= maxRunes) return cleaned;
+  final head = String.fromCharCodes(cleaned.runes.take(maxRunes - 1))
+      .trimRight();
+  warnings.add(
+    SkinWarning(
+      path: field,
+      problem: SkinWarningProblem.truncated,
+      length: length,
+      limit: maxRunes,
+      fallback: SkinWarningFallback.truncated,
+    ),
+  );
+  return '$head…';
+}
+
+SkinPreviewPaths _readSeekbarPreview(
+  JsonObject root,
+  SkinWarningCollector warnings,
+) {
+  if (!root.containsKey('preview')) {
+    warnings.add(
+      const SkinWarning(
+        path: 'preview.seekbar',
+        problem: SkinWarningProblem.missing,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return SkinPreviewPaths.empty;
+  }
+  final preview = asObject(root['preview']);
+  if (preview == null) {
+    warnings.add(
+      const SkinWarning(
+        path: 'preview',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.object,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return SkinPreviewPaths.empty;
+  }
+  if (!preview.containsKey('seekbar')) {
+    warnings.add(
+      const SkinWarning(
+        path: 'preview.seekbar',
+        problem: SkinWarningProblem.missing,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return SkinPreviewPaths.empty;
+  }
+  final entry = preview['seekbar'];
+  if (entry is String) {
+    if (!_isValidPreviewPath(entry)) {
+      warnings.add(
+        const SkinWarning(
+          path: 'preview.seekbar',
+          problem: SkinWarningProblem.invalidPath,
+          fallback: SkinWarningFallback.emptyPreview,
+        ),
+      );
+      return SkinPreviewPaths.empty;
+    }
+    return SkinPreviewPaths(light: entry, dark: entry, isSinglePath: true);
+  }
+  final map = asObject(entry);
+  if (map == null) {
+    warnings.add(
+      const SkinWarning(
+        path: 'preview.seekbar',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.previewSpec,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return SkinPreviewPaths.empty;
+  }
+  final light = _readPreviewMode(map, 'light', warnings);
+  final dark = _readPreviewMode(map, 'dark', warnings);
+  return SkinPreviewPaths(light: light, dark: dark);
+}
+
+String? _readPreviewMode(
+  JsonObject map,
+  String mode,
+  SkinWarningCollector warnings,
+) {
+  final path = 'preview.seekbar.$mode';
+  if (!map.containsKey(mode)) {
+    warnings.add(
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.missing,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return null;
+  }
+  final value = map[mode];
+  if (value is! String) {
+    warnings.add(
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.string,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return null;
+  }
+  if (!_isValidPreviewPath(value)) {
+    warnings.add(
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.invalidPath,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return null;
+  }
+  return value;
+}
+
+bool _isValidPreviewPath(String path) =>
+    !path.contains('..') && skinPreviewPathPattern.hasMatch(path);

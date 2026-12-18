@@ -1,3 +1,6 @@
+/// Highest package version accepted for plugins and skins (1..1 000 000).
+const maxPackageVersion = 1000000;
+
 /// Size and count caps for a plugin package. Each one applies to the declared
 /// size and to what inflating really produces.
 const maxPackageBytes = 5 * 1024 * 1024;

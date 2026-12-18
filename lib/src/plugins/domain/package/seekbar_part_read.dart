@@ -1,3 +1,4 @@
+import '../skins/skin_warning.dart';
 import 'json_read.dart';
 import 'package_problem.dart';
 import 'seekbar_field_read.dart';
@@ -90,7 +91,11 @@ SeekbarThumb _lottie(
     final map = asObject(raw['recolor']);
     if (map == null) invalid('$path.recolor');
     for (final e in map.entries) {
-      final c = f.colour(e.value, '$path.recolor.${e.key}');
+      final c = f.colour(
+        e.value,
+        '$path.recolor.${e.key}',
+        warningPath: '$path.recolor',
+      );
       if (c != null) recolor[e.key] = c;
     }
   }
@@ -101,7 +106,17 @@ SeekbarThumb _lottie(
   } else if (raw.containsKey('paused')) {
     pausedFrame = paused is int && paused >= 0
         ? paused
-        : f.refuse('$path.paused', 0);
+        : f.refuse(
+            '$path.paused',
+            0,
+            warning: () => const SkinWarning(
+              path: '$path.paused',
+              problem: SkinWarningProblem.wrongType,
+              expectedType: SkinExpectedType.pausedFrame,
+              fallback: SkinWarningFallback.value,
+              replacement: 0,
+            ),
+          );
   }
   return LottieThumb(
     lottie: file,
@@ -126,9 +141,31 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
     if (!raw.containsKey(key)) invalid('$path.$key');
   }
   final rawRate = raw['rate'];
-  if (rawRate is! num) invalid('$path.rate');
+  if (rawRate is! num || !rawRate.isFinite) invalid('$path.rate');
   if (f.strict && (rawRate <= 0 || rawRate > emitterRateRange.max)) {
     invalid('$path.rate');
+  }
+  final double rate;
+  if (f.strict) {
+    rate = rawRate.toDouble();
+  } else {
+    final rawDouble = rawRate.toDouble();
+    final clamped = rawDouble
+        .clamp(emitterRateRange.min, emitterRateRange.max)
+        .toDouble();
+    if (clamped != rawDouble) {
+      f.warn(
+        SkinWarning(
+          path: '$path.rate',
+          problem: SkinWarningProblem.outOfRange,
+          min: emitterRateRange.min,
+          max: emitterRateRange.max,
+          fallback: SkinWarningFallback.value,
+          replacement: clamped,
+        ),
+      );
+    }
+    rate = clamped;
   }
   final life = f.range(
     raw['life'],
@@ -160,9 +197,7 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
     width: size[0],
     height: size[1],
     tint: f.optionalColour(raw, 'tint', path),
-    rate: f.strict
-        ? rawRate.toDouble()
-        : rawRate.toDouble().clamp(emitterRateRange.min, emitterRateRange.max),
+    rate: rate,
     lifeMin: life[0],
     lifeMax: life[1],
     velocityXMin: vx[0],
@@ -206,12 +241,28 @@ List<double> _thumbSize(JsonObject raw, SeekbarFields f, String path) {
     }
     return [w, h];
   }
+  final origW = w;
+  final origH = h;
   if (w > max || h > max) {
     final scale = max / (w > h ? w : h);
     w *= scale;
     h *= scale;
   }
-  return [w.clamp(min, max).toDouble(), h.clamp(min, max).toDouble()];
+  final cw = w.clamp(min, max).toDouble();
+  final ch = h.clamp(min, max).toDouble();
+  if (cw != origW || ch != origH) {
+    f.warn(
+      SkinWarning(
+        path: '$path.$at',
+        problem: SkinWarningProblem.outOfRange,
+        min: min,
+        max: max,
+        fallback: SkinWarningFallback.value,
+        replacement: List<double>.unmodifiable([cw, ch]),
+      ),
+    );
+  }
+  return [cw, ch];
 }
 
 /// Particle `size` is required: `[w, h]` in dp, each with its own range.

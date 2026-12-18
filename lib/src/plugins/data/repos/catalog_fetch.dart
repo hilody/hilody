@@ -15,16 +15,20 @@ class FetchedCatalog {
     required this.catalog,
     required this.stored,
     required this.kind,
+    this.skinsDroppedReason,
   });
 
   final Catalog catalog;
 
-  /// `encodeCatalog(catalog)`.
+  /// `encodeCatalogChecked(catalog).json`.
   final String stored;
 
   /// The address class the fetch ended with (`public` once any hop was
   /// public).
   final AddressKind kind;
+
+  /// Non-null when `skins` was dropped while encoding to stay within 1 MiB.
+  final CatalogSkinsDropReason? skinsDroppedReason;
 }
 
 /// The error of a failed catalog fetch with its details.
@@ -59,13 +63,7 @@ Future<Result<FetchedCatalog, CatalogFetchError>> fetchCatalog(
         fetched.finalUrl,
         isReferenceAllowed: isCatalogReferenceAllowed(fetched.kind),
       )) {
-        Ok(:final value) => Ok(
-          FetchedCatalog(
-            catalog: value,
-            stored: encodeCatalog(value),
-            kind: fetched.kind,
-          ),
-        ),
+        Ok(:final value) => _finishFetch(value, fetched.kind),
         Err(:final error) => Err(
           CatalogFetchError(
             error == CatalogProblem.tooLarge
@@ -75,6 +73,35 @@ Future<Result<FetchedCatalog, CatalogFetchError>> fetchCatalog(
         ),
       };
   }
+}
+
+Result<FetchedCatalog, CatalogFetchError> _finishFetch(
+  Catalog parsed,
+  AddressKind kind,
+) {
+  final encoded = encodeCatalogChecked(parsed);
+  final droppedByCodec =
+      encoded.skinsDroppedReason == CatalogSkinsDropReason.encodedTooLarge &&
+      parsed.skins.isNotEmpty;
+  final catalog = droppedByCodec
+      ? Catalog(
+          name: parsed.name,
+          author: parsed.author,
+          entries: parsed.entries,
+          dropped: parsed.dropped,
+          skins: const [],
+          droppedSkins: parsed.droppedSkins + parsed.skins.length,
+          skinsDropReason: CatalogSkinsDropReason.encodedTooLarge,
+        )
+      : parsed;
+  return Ok(
+    FetchedCatalog(
+      catalog: catalog,
+      stored: encoded.json,
+      kind: kind,
+      skinsDroppedReason: encoded.skinsDroppedReason,
+    ),
+  );
 }
 
 CatalogFetchError _asError(FetchFailure failure) => switch (failure.kind) {

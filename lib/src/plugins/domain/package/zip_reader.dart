@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../skins/skin_limits.dart' show skinPreviewPathPattern;
 import 'capped_output.dart';
 import 'icon_check.dart';
 import 'package_limits.dart';
@@ -59,6 +60,54 @@ class ZipContents {
   final String? iconProblem;
 }
 
+/// The whitelisted entries of a skin zip, still raw bytes / lazy headers.
+class SkinZipContents {
+  const SkinZipContents({
+    required this.manifest,
+    this.assetHeaders = const {},
+    this.previewHeaders = const {},
+  });
+
+  /// `skin.json` bytes (at most [maxSeekbarJsonBytes]).
+  final Uint8List manifest;
+
+  /// `assets/` entries by bare file name (`t.png`), headers only.
+  final Map<String, ZipAssetEntry> assetHeaders;
+
+  /// Preview image entries by relative path (`preview/seekbar-light.webp` or
+  /// `seekbar-light.webp`), headers only.
+  final Map<String, ZipAssetEntry> previewHeaders;
+}
+
+({List<ZipFileHeader> headers, String prefix}) _scanAndValidateZip(
+  Uint8List bytes, {
+  required int maxBytes,
+  required int maxUnpacked,
+  required String manifestName,
+}) {
+  if (bytes.length > maxBytes) {
+    throw const PackageProblemError(PackageTooLarge());
+  }
+  final headers = _readHeaders(bytes);
+  for (final header in headers) {
+    checkEntryName(header.filename);
+    checkNotSymlink(header);
+  }
+  checkNoDuplicateNames(headers.map((h) => h.filename));
+  var declaredTotal = 0;
+  for (final header in headers) {
+    declaredTotal += header.uncompressedSize;
+    if (declaredTotal > maxUnpacked) {
+      throw PackageProblemError(PackageTooLarge(header.filename));
+    }
+  }
+  final folder = topFolder(
+    headers.map((h) => h.filename).toList(),
+    manifestName: manifestName,
+  );
+  return (headers: headers, prefix: folder == null ? '' : '$folder/');
+}
+
 /// Reads [bytes] as a plugin zip entirely in memory. Throws
 /// [PackageProblemError] for any rule broken; nothing is partly returned.
 ///
@@ -72,25 +121,12 @@ class ZipContents {
 ///
 /// Synchronous and CPU-bound on up to 5 MiB: callers run it in `Isolate.run`.
 ZipContents readZip(Uint8List bytes) {
-  if (bytes.length > maxPackageBytes) {
-    throw const PackageProblemError(PackageTooLarge());
-  }
-  final headers = _readHeaders(bytes);
-  for (final header in headers) {
-    checkEntryName(header.filename);
-    checkNotSymlink(header);
-  }
-  checkNoDuplicateNames(headers.map((h) => h.filename));
-  var declaredTotal = 0;
-  for (final header in headers) {
-    declaredTotal += header.uncompressedSize;
-    if (declaredTotal > maxUnpackedBytes) {
-      throw PackageProblemError(PackageTooLarge(header.filename));
-    }
-  }
-
-  final folder = topFolder(headers.map((h) => h.filename).toList());
-  final prefix = folder == null ? '' : '$folder/';
+  final (:headers, :prefix) = _scanAndValidateZip(
+    bytes,
+    maxBytes: maxPackageBytes,
+    maxUnpacked: maxUnpackedBytes,
+    manifestName: 'plugin.json',
+  );
   Uint8List? manifest;
   Uint8List? icon;
   String? droppedIcon;
@@ -151,6 +187,56 @@ ZipContents readZip(Uint8List bytes) {
     assetHeaders: Map.unmodifiable(assetHeaders),
     icon: icon,
     iconProblem: droppedIcon,
+  );
+}
+
+/// Reads [bytes] as a skin zip entirely in memory using the seekbar size caps
+/// (1 MiB zip / unpacked, 256 KiB `skin.json`, at most 50 entries) and the
+/// same zip safety checks as [readZip].
+///
+/// Only `skin.json` is inflated here; `assets/` and preview images are kept
+/// as lazy [ZipAssetEntry] headers so unreferenced files are never inflated
+/// and broken preview images can be dropped without blocking the skin. Any
+/// `.js` entry is refused with [CodeNotAllowed].
+SkinZipContents readSkinZip(Uint8List bytes) {
+  final (:headers, :prefix) = _scanAndValidateZip(
+    bytes,
+    maxBytes: maxSeekbarPackageBytes,
+    maxUnpacked: maxSeekbarUnpackedBytes,
+    manifestName: 'skin.json',
+  );
+  Uint8List? manifest;
+  final assetHeaders = <String, ZipAssetEntry>{};
+  final previewHeaders = <String, ZipAssetEntry>{};
+  final codeEntries = <String>[];
+  for (final header in headers) {
+    if (isFinderMetadata(header.filename)) continue;
+    final name = header.filename.substring(prefix.length);
+    if (name.toLowerCase().endsWith('.js')) {
+      codeEntries.add(name);
+      continue;
+    }
+    if (name == 'skin.json') {
+      if (header.uncompressedSize > maxSeekbarJsonBytes) {
+        throw PackageProblemError(PackageTooLarge(name));
+      }
+      manifest = _inflate(header, name);
+    } else if (name.startsWith('assets/') &&
+        assetFileName.hasMatch(name.substring(7))) {
+      assetHeaders[name.substring(7)] = ZipAssetEntry._(name, header);
+    } else if (skinPreviewPathPattern.hasMatch(name) && !name.contains('..')) {
+      previewHeaders[name] = ZipAssetEntry._(name, header);
+    }
+  }
+  if (manifest == null) throw const PackageProblemError(MissingManifest());
+  if (codeEntries.isNotEmpty) {
+    codeEntries.sort();
+    throw PackageProblemError(CodeNotAllowed(codeEntries.first));
+  }
+  return SkinZipContents(
+    manifest: manifest,
+    assetHeaders: Map.unmodifiable(assetHeaders),
+    previewHeaders: Map.unmodifiable(previewHeaders),
   );
 }
 

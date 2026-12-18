@@ -146,6 +146,7 @@ void main() {
         {'name': 5},
         {'version': 0},
         {'version': '3'},
+        {'version': 1000001},
         {'version': 2147483648},
         {'apiVersion': 0},
         {'apiVersion': 'one'},
@@ -194,6 +195,15 @@ void main() {
       final e = okCatalog(catalogJson([entryJson()])).entries.single;
       expect(e.sha256, isNull);
       expect(e.size, isNull);
+    });
+
+    test('accepts version 1 000 000', () {
+      final e = okCatalog(
+        catalogJson([
+          entryJson({'version': 1000000}),
+        ]),
+      ).entries.single;
+      expect(e.version, 1000000);
     });
 
     test('text is cleaned like manifest text', () {

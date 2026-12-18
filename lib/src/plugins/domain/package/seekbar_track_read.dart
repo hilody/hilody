@@ -1,3 +1,4 @@
+import '../skins/skin_warning.dart';
 import 'json_read.dart';
 import 'seekbar_field_read.dart';
 import 'seekbar_spec.dart';
@@ -25,7 +26,21 @@ const defaultSeekbarTrack = FlatTrack();
 /// that cannot be read is [defaultSeekbarTrack].
 SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
   final raw = asObject(value);
-  if (raw == null) return f.refuse(_path, defaultSeekbarTrack);
+  if (raw == null) {
+    return f.refuse(
+      _path,
+      defaultSeekbarTrack,
+      warning: () => SkinWarning(
+        path: _path,
+        problem: value == null
+            ? SkinWarningProblem.missing
+            : SkinWarningProblem.wrongType,
+        expectedType: value == null ? null : SkinExpectedType.object,
+        fallback: SkinWarningFallback.value,
+        replacement: 'flat',
+      ),
+    );
+  }
   final kind = raw['kind'];
   final wave = WaveKind.values.where((k) => k.name == kind).firstOrNull;
   if (wave != null) {
@@ -119,5 +134,22 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
         ),
       );
   }
-  return f.refuse('$_path.kind', defaultSeekbarTrack);
+  return f.refuse(
+    '$_path.kind',
+    defaultSeekbarTrack,
+    warning: () => kind is String
+        ? const SkinWarning(
+            path: '$_path.kind',
+            problem: SkinWarningProblem.unknownValue,
+            fallback: SkinWarningFallback.value,
+            replacement: 'flat',
+          )
+        : const SkinWarning(
+            path: '$_path.kind',
+            problem: SkinWarningProblem.wrongType,
+            expectedType: SkinExpectedType.string,
+            fallback: SkinWarningFallback.value,
+            replacement: 'flat',
+          ),
+  );
 }
