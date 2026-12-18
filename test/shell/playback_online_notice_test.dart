@@ -260,7 +260,7 @@ void main() {
       await _show(tester, const TrackFailed('Song'));
       expect(find.text('Could not play “Song”'), findsOneWidget);
       expect(find.byType(SnackBarAction), findsNothing);
-      expect(find.byTooltip('Close'), findsNothing);
+      expect(find.bySemanticsLabel('Close'), findsNothing);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text('Could not play “Song”'), findsNothing);
@@ -285,8 +285,8 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
         await tester.pumpAndSettle();
         expect(find.byType(SnackBar), findsOneWidget);
-        expect(find.byTooltip('Close'), findsOneWidget);
-        await tester.tap(find.byTooltip('Close'));
+        expect(find.bySemanticsLabel('Close'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Close'));
         await tester.pumpAndSettle();
         expect(find.byType(SnackBar), findsNothing);
       }

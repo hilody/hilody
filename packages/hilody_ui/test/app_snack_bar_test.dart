@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/finders.dart';
 import 'support/host.dart';
 
 Widget _opener({
@@ -61,7 +62,7 @@ void main() {
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
       expect(closed, 0, reason: 'still showing');
-      expect(find.byTooltip('Close'), findsNothing);
+      expect(find.bySemanticsLabel('Close'), findsNothing);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text('Removed'), findsNothing);
@@ -129,7 +130,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Removed'), findsOneWidget);
       expect(closed, 0);
-      final closeButton = find.byTooltip('Close');
+      final closeButton = find.bySemanticsLabel('Close');
       expect(closeButton, findsOneWidget);
       await tester.tap(closeButton);
       await tester.pumpAndSettle();
@@ -154,6 +155,7 @@ void main() {
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
       expect(find.text('Removed'), findsOneWidget);
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
@@ -179,12 +181,99 @@ void main() {
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
       expect(find.text('Removed'), findsOneWidget);
-      await tester.tap(find.byTooltip('Close'));
+      await tester.tap(find.bySemanticsLabel('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Removed'), findsNothing);
     });
   }
+
+  testWidgets('persistent close button uses KIcons.close, label Close, '
+      '48 dp target on Android', (tester) async {
+    await tester.pumpWidget(
+      host(
+        _opener(
+          onAction: () {},
+          onClosed: () {},
+          persistent: true,
+          actionLabel: 'Retry',
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(KIcons.close), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsNothing);
+    expect(byIconButton('Close'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(KIconButton)),
+      isSemantics(label: 'Close', isButton: true, isEnabled: true),
+    );
+    expect(tester.getSize(find.byType(KIconButton)), const Size(48, 48));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('persistent close button uses KIcons.close, label Close, '
+      '40 dp target on desktop', (tester) async {
+    await tester.pumpWidget(
+      host(
+        _opener(
+          onAction: () {},
+          onClosed: () {},
+          persistent: true,
+          actionLabel: 'Retry',
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(KIcons.close), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsNothing);
+    expect(byIconButton('Close'), findsOneWidget);
+    expect(tester.getSize(find.byType(KIconButton)), const Size(40, 40));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('a queued persistent bar behind a leaving toast is skipped '
+      'when replaced', (tester) async {
+    late ScaffoldMessengerState messenger;
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) {
+            messenger = ScaffoldMessenger.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    showAppSnackBarOn(messenger, 'Initial');
+    await tester.pumpAndSettle();
+    var persistentClosed = 0;
+    var undoClosed = 0;
+    showAppSnackBarOn(
+      messenger,
+      'Paused here',
+      actionLabel: 'Retry',
+      onAction: () {},
+      onClosedWithoutAction: () => persistentClosed++,
+      persistent: true,
+    );
+    showAppSnackBarOn(
+      messenger,
+      'Removed',
+      actionLabel: 'Undo',
+      onAction: () {},
+      onClosedWithoutAction: () => undoClosed++,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Removed'), findsOneWidget);
+    expect(find.text('Paused here'), findsNothing);
+    expect(persistentClosed, 1);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(undoClosed, 1);
+  });
 
   testWidgets('wrapContent wraps the text; hideCurrent false keeps the one '
       'on screen', (tester) async {

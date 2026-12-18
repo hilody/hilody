@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_snack_bar.dart';
 import 'k_action_card_countdown.dart';
 
 /// Floating snack bar with a sentence that changes every second and an action
@@ -19,6 +20,7 @@ void showCountdownSnackBar(
   DateTime Function() now = DateTime.now,
 }) {
   final messenger = ScaffoldMessenger.of(context);
+  obsoleteQueuedPersistentSnackBars(messenger);
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(

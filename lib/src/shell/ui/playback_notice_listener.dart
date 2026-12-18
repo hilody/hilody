@@ -95,6 +95,7 @@ class PlaybackNoticeListenerState
         return;
       }
       if (notice is SourceSlow) {
+        _pauseBar = null;
         _showSlow(notice);
         return;
       }
@@ -102,6 +103,7 @@ class PlaybackNoticeListenerState
         _showPause(notice);
         return;
       }
+      _pauseBar = null;
       showPlaybackNotice(context, notice);
     });
     // The wait it tells about is over (sound came, pause, stop): hide it.
@@ -109,14 +111,18 @@ class PlaybackNoticeListenerState
       if (l.kind == LoadingKind.none) _closeSlow();
       _announcer.onLoading(l);
     });
-    // Playback started again (Play, another song): hide any pausing notice.
-    // Check live intent too: ReplayStream delivers one microtask behind
-    // notices, so a stale `playing: true` from before the pause must not
-    // close the bar that just opened.
+    // Playback started again (Play, another song), the current entry moved
+    // (Next / Previous while paused), or the queue emptied: hide any pausing
+    // notice. Check live intent and live entry too: ReplayStream delivers one
+    // microtask behind notices, so a stale event from before the pause must
+    // not close the bar that just opened.
     _nowSub = controller.nowPlaying.listen((now) {
-      if (now.playing && controller.intent == PlayIntent.playing) {
-        _closePause();
-      }
+      final pause = _pauseBar;
+      if (pause == null) return;
+      final resumed = now.playing && controller.intent == PlayIntent.playing;
+      final liveEntry = controller.queueState.currentItem?.entryId;
+      final moved = now.entryId != pause.entryId && liveEntry != pause.entryId;
+      if (resumed || moved) _closePause();
     });
   }
 
@@ -174,10 +180,15 @@ class PlaybackNoticeListenerState
   }
 
   void _showPause(PlaybackNotice notice) {
+    final player = ref.read(playerControllerProvider);
+    final entryId = player.queueState.currentItem?.entryId;
     late final _TrackedBar pause;
     final controller = _showStandardNotice(
       context,
       notice,
+      canRetry: entryId == null
+          ? null
+          : () => player.queueState.currentItem?.entryId == entryId,
       wrapContent: (text) => Builder(
         builder: (_) {
           pause.reachedScreen();
@@ -185,7 +196,7 @@ class PlaybackNoticeListenerState
         },
       ),
     );
-    pause = _TrackedBar(controller);
+    pause = _TrackedBar(controller, entryId: entryId);
     _pauseBar = pause;
     unawaited(
       controller.closed.then((_) {
@@ -264,6 +275,7 @@ void showPlaybackNotice(
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
   BuildContext context,
   PlaybackNotice notice, {
+  bool Function()? canRetry,
   Widget Function(Widget text)? wrapContent,
 }) {
   final l10n = AppLocalizations.of(context);
@@ -273,12 +285,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
   switch (action) {
     case NoticeAction.retry:
       label = l10n.playbackNoticeRetry;
-      onAction = switch (notice) {
+      final retry = switch (notice) {
         TrackFailed(:final retry) => retry,
         PausedOffline(:final retry) => retry,
         PausedSourceBusy(:final retry) => retry,
         _ => null,
       };
+      onAction = retry == null || canRetry == null
+          ? retry
+          : () {
+              if (canRetry()) retry();
+            };
     case NoticeAction.openSettings:
       final router = GoRouter.maybeOf(context);
       if (notice is PausedNeedsConfig && router != null) {
@@ -425,19 +442,22 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
 /// about ends while the bar still waits behind another one, it closes as it
 /// arrives on screen.
 class _TrackedBar {
-  _TrackedBar(this._controller) {
+  _TrackedBar(this._controller, {this.entryId}) {
     unawaited(_controller.closed.then((_) => _gone = true));
   }
 
   final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _controller;
+  final int? entryId;
   bool _onScreen = false;
   bool _ended = false;
+  bool _closing = false;
   bool _gone = false;
 
   /// The bar is built: it is the one on screen now.
   void reachedScreen() {
     _onScreen = true;
-    if (_ended) {
+    if (_ended && !_closing) {
+      _closing = true;
       // Closing is invalid while building; this frame will run the callback.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_gone) _controller.close();
@@ -448,6 +468,9 @@ class _TrackedBar {
   /// The state it tells about is over.
   void end() {
     _ended = true;
-    if (_onScreen && !_gone) _controller.close();
+    if (_onScreen && !_gone && !_closing) {
+      _closing = true;
+      _controller.close();
+    }
   }
 }

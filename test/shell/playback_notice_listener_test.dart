@@ -254,8 +254,8 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
       expect(find.text(busyText), findsOneWidget);
-      expect(find.byTooltip('Close'), findsOneWidget);
-      await tester.tap(find.byTooltip('Close'));
+      expect(find.bySemanticsLabel('Close'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close'));
       await tester.pumpAndSettle();
       expect(find.text(busyText), findsNothing);
     });
@@ -308,6 +308,146 @@ void main() {
         await settleIo(tester);
         await tester.pump();
         expect(find.text('This is the first track'), findsOneWidget);
+      },
+    );
+
+    testWidgets('closes when Next moves to another track while paused', (
+      tester,
+    ) async {
+      final host = await startPaused(tester);
+      final firstEntry = host.h.c.queueState.currentItem!.entryId;
+      await host.run(tester, host.h.c.next);
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(host.h.c.queueState.currentItem!.entryId, isNot(firstEntry));
+      expect(host.h.c.intent.name, 'paused');
+      expect(find.text(busyText), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('Retry tapped while leaving after Next does not play the new '
+        'track', (tester) async {
+      final host = await startPaused(tester);
+      host.h.engine.failEveryRemoteLoad = false;
+      final firstEntry = host.h.c.queueState.currentItem!.entryId;
+      await host.run(tester, host.h.c.next);
+      await settleIo(tester);
+      if (find.text('Retry').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Retry'));
+        await host.run(tester, () async {});
+      }
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+      expect(host.h.c.queueState.currentItem!.entryId, isNot(firstEntry));
+      expect(host.h.c.intent.name, 'paused');
+      expect(find.text(busyText), findsNothing);
+    });
+
+    testWidgets('closes when the queue is emptied while paused', (
+      tester,
+    ) async {
+      final host = await startPaused(tester);
+      final entries = host.h.c.queueState.items.map((i) => i.entryId).toSet();
+      await host.run(tester, () => host.h.c.remove(entries));
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(host.h.c.queueState.currentItem, isNull);
+      expect(find.text(busyText), findsNothing);
+    });
+
+    Future<(UiHost, BuildContext)> pumpReadyWithInitialToast(
+      WidgetTester tester,
+    ) async {
+      late BuildContext ctx;
+      final remote = FakeRemotePlayback()
+        ..fallback = const RemoteFailure(
+          RemoteFailureKind.busy,
+          origin: PluginOrigin('inst-1'),
+          sourceName: 'Zing',
+        );
+      final host = await pumpWithPlayer(
+        tester,
+        PlaybackNoticeListener(
+          child: Builder(
+            builder: (c) {
+              ctx = c;
+              return const Text('page');
+            },
+          ),
+        ),
+        play: false,
+        remoteTracks: 1,
+        remote: remote,
+      );
+      host.h.engine.failEveryRemoteLoad = true;
+      showAppSnackBar(ctx, 'Initial toast');
+      await tester.pumpAndSettle();
+      expect(find.text('Initial toast'), findsOneWidget);
+      return (host, ctx);
+    }
+
+    testWidgets(
+      'a pause queued behind a leaving toast is replaced by FirstTrack',
+      (tester) async {
+        final (host, _) = await pumpReadyWithInitialToast(tester);
+        // Remote load fails while Initial toast is fully on screen, so the
+        // pause queues behind its exit animation.
+        await host.run(tester, host.h.play);
+        await settleIo(tester);
+        // Previous raises FirstTrack before Initial toast finishes leaving.
+        await host.run(tester, host.h.c.previous);
+        await settleIo(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('This is the first track'), findsOneWidget);
+        expect(find.text(busyText), findsNothing);
+        expect(find.text('Retry'), findsNothing);
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+        expect(find.text(busyText), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+      },
+    );
+
+    testWidgets('two pauses queued behind a leaving toast both clear on Play', (
+      tester,
+    ) async {
+      final (host, _) = await pumpReadyWithInitialToast(tester);
+      await host.run(tester, host.h.play);
+      await settleIo(tester);
+      // Second pause while Initial toast is still leaving.
+      await host.run(tester, host.h.c.play);
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsOneWidget);
+      host.h.engine.failEveryRemoteLoad = false;
+      await host.run(tester, host.h.c.play);
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets(
+      'an intervening Undo replaces a queued pause and still commits',
+      (tester) async {
+        final (host, ctx) = await pumpReadyWithInitialToast(tester);
+        var closed = 0;
+        await host.run(tester, host.h.play);
+        await settleIo(tester);
+        showAppSnackBar(
+          ctx,
+          'Removed',
+          actionLabel: 'Undo',
+          onAction: () {},
+          onClosedWithoutAction: () => closed++,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Removed'), findsOneWidget);
+        expect(find.text(busyText), findsNothing);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(closed, 1);
+        expect(find.byType(SnackBar), findsNothing);
       },
     );
   });
