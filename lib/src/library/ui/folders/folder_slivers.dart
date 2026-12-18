@@ -8,9 +8,11 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../state/browse/song_list_providers.dart';
+import '../../state/cloud/cloud_account_states_impl.dart';
 import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_scaffold.dart';
 import '../menus/open_menu.dart';
+import 'cloud_root_status.dart';
 import 'folder_locations.dart';
 import 'folder_place.dart';
 import 'folder_play.dart';
@@ -119,37 +121,90 @@ Widget rootsSliver(
     count: roots.length,
     builder: (context, i) {
       final root = roots[i];
-      return FolderTile(
-        title: root.node.name,
-        dimLine: root.folder == null
-            ? root.source.accountName
-            : folderLocationLabel(l10n, root.folder!, mobile: mobile),
-        countLine: folderCounts(l10n, root.node),
-        leading: root.folder == null
-            ? const Icon(KIcons.folders)
-            : RootIcon(volume: root.folder!.volume),
-        onPlay: () => playFolder(
-          ref,
-          context,
-          folder: root.source,
-          key: root.node.key,
-          name: root.node.name,
+      return switch (root.source) {
+        CloudFolderRoot cloud => _CloudRootTile(
+          root: root,
+          cloud: cloud,
+          mobile: mobile,
+          open: open,
         ),
-        playEnabled: root.node.deepSongs > 0,
-        onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
-          context,
-          folder: root.source,
-          key: root.node.key,
-          name: root.node.name,
-          subfolders: root.node.subfolders,
-          viaKeyboard: viaKeyboard,
+        LocalFolderRoot(:final local) => FolderTile(
+          title: root.node.name,
+          dimLine: folderLocationLabel(l10n, local, mobile: mobile),
+          countLine: folderCounts(l10n, root.node),
+          leading: RootIcon(volume: local.volume),
+          onPlay: () => playFolder(
+            ref,
+            context,
+            folder: root.source,
+            key: root.node.key,
+            name: root.node.name,
+          ),
+          playEnabled: root.node.deepSongs > 0,
+          onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
+            context,
+            folder: root.source,
+            key: root.node.key,
+            name: root.node.name,
+            subfolders: root.node.subfolders,
+            viaKeyboard: viaKeyboard,
+          ),
+          onTap: () => open(
+            FolderLocation(
+              sourceUid: root.source.sourceUid,
+              key: root.node.key,
+            ),
+          ),
         ),
-        onTap: () => open(
-          FolderLocation(sourceUid: root.source.sourceUid, key: root.node.key),
-        ),
-      );
+      };
     },
   );
+}
+
+class _CloudRootTile extends ConsumerWidget {
+  const _CloudRootTile({
+    required this.root,
+    required this.cloud,
+    required this.mobile,
+    required this.open,
+  });
+
+  final FolderRoot root;
+  final CloudFolderRoot cloud;
+  final bool mobile;
+  final FolderNavigator open;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final status = ref.watch(cloudStatusProvider(cloud.sourceUid)).value;
+    final state = cloudRootLine(l10n, status, folderCounts(l10n, root.node));
+    return FolderTile(
+      title: root.node.name,
+      dimLine: cloudRootLocationLabel(cloud, mobile: mobile),
+      countLine: state.line,
+      dimmed: state.dimmed,
+      leading: const RootIcon.cloud(),
+      onPlay: () => playFolder(
+        ref,
+        context,
+        folder: root.source,
+        key: root.node.key,
+        name: root.node.name,
+      ),
+      playEnabled: root.node.deepSongs > 0,
+      onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
+        context,
+        folder: root.source,
+        key: root.node.key,
+        name: root.node.name,
+        subfolders: root.node.subfolders,
+        viaKeyboard: viaKeyboard,
+      ),
+      onTap: () =>
+          open(FolderLocation(sourceUid: cloud.sourceUid, key: root.node.key)),
+    );
+  }
 }
 
 /// One row per folder with songs of its own (the flat view): name, the

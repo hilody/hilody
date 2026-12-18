@@ -9,7 +9,7 @@ Future<List<CloudFolderRoot>> cloudFolderRoots(AppDatabase db) async {
   final roots = await db
       .customSelect(
         """
- SELECT s.id,s.uid,s.kind,s.name,f.folder_key,f.display_path
+ SELECT s.id,s.uid,s.kind,s.name,s.root,f.folder_key,f.display_path
  FROM remote_library_folders f JOIN sources s ON s.id=f.source_id
  WHERE s.kind='webdav' AND s.deleted_at IS NULL AND f.deleted_at IS NULL
  """,
@@ -21,6 +21,7 @@ Future<List<CloudFolderRoot>> cloudFolderRoots(AppDatabase db) async {
           sourceUid: r.read<String>('uid'),
           kind: r.read<String>('kind'),
           accountName: r.read<String>('name'),
+          host: _hostOf(r.readNullable<String>('root')),
           folderKey: r.read<String>('folder_key'),
           displayPath: r.read<String>('display_path'),
         ),
@@ -39,6 +40,17 @@ Future<List<CloudFolderRoot>> cloudFolderRoots(AppDatabase db) async {
     return source != 0 ? source : a.folderKey.compareTo(b.folderKey);
   });
   return roots;
+}
+
+/// Host (and explicit non-default port) of a source base URL, never user info
+/// or path; empty on null or parse failure.
+String _hostOf(String? root) {
+  if (root == null || root.isEmpty) return '';
+  final uri = Uri.tryParse(root);
+  if (uri == null || uri.host.isEmpty) return '';
+  if (!uri.hasPort) return uri.host;
+  final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;
+  return '$host:${uri.port}';
 }
 
 /// The visible files of [sourceIds] as tree input. Excluded folders are
