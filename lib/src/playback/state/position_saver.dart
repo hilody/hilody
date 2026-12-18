@@ -67,6 +67,15 @@ class PositionSaver {
   void save(Duration position) {
     _position = position;
     if (frozen || _entryId == null) return;
+    writeNow(position);
+  }
+
+  /// Writes [position] now and moves the checkpoint baseline to it, even when
+  /// no entry is currently observed (removal to an empty queue, queue clear,
+  /// or undo before the next publish updates the observed entry).
+  void writeNow(Duration position) {
+    _position = position;
+    if (frozen) return;
     _lastWritten = position;
     writeSetting(
       _settings,

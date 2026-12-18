@@ -41,6 +41,25 @@ void main() {
       'Không phát được: ứng dụng khác đang dùng âm thanh',
     );
     expect(noticeText(en, const FocusDenied()), contains('another app'));
+    expect(
+      noticeText(vi, const RepeatCountDropped(2)),
+      'Bài đã chuyển, chưa đặt lặp',
+    );
+    expect(vi.playbackNoticeRepeatThis, 'Lặp bài này');
+    expect(
+      noticeText(en, const RepeatCountDropped(2)),
+      'Song changed, repeat not set',
+    );
+    expect(en.playbackNoticeRepeatThis, 'Repeat this song');
+    expect(noticeAction(const RepeatCountDropped(2)), isNull);
+    expect(
+      noticeAction(RepeatCountDropped(2, apply: () async {})),
+      NoticeAction.repeatCurrent,
+    );
+    expect(
+      noticeStaysUntilDismissed(RepeatCountDropped(2, apply: () async {})),
+      isFalse,
+    );
   });
 
   test('the repeat notices name the mode in both languages', () {
@@ -782,6 +801,56 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('dropped repeat count notice', () {
+    testWidgets('shows snackbar and action applies the count', (tester) async {
+      late BuildContext context;
+      await pumpWithPlayer(
+        tester,
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      var applied = 0;
+      showPlaybackNotice(
+        context,
+        RepeatCountDropped(2, apply: () async => applied++),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Song changed, repeat not set'), findsOneWidget);
+      expect(find.text('Repeat this song'), findsOneWidget);
+      await tester.tap(find.text('Repeat this song'));
+      await tester.pump();
+      expect(applied, 1);
+    });
+
+    testWidgets('a failing repeat-current action does not throw into the tap', (
+      tester,
+    ) async {
+      late BuildContext context;
+      await pumpWithPlayer(
+        tester,
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      showPlaybackNotice(
+        context,
+        RepeatCountDropped(2, apply: () async => throw StateError('disposed')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Song changed, repeat not set'), findsOneWidget);
+      await tester.tap(find.text('Repeat this song'));
       await tester.pump();
       expect(tester.takeException(), isNull);
     });

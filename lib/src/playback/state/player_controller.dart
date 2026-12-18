@@ -265,6 +265,12 @@ class PlayerController implements PlaybackCommands {
   bool _enginePlaying = false;
   bool _forceReload = false;
 
+  /// The handed next token selected by an automatic failure skip of the
+  /// current load; still allowed to report its paired failure from the same
+  /// load snapshot until any user jump, stop, replacement, removal, undo,
+  /// generation change, or reconcile runs.
+  EngineToken? _pairedFailureToken;
+
   /// The load a pause stopped while its loading was published (see
   /// `player_controller_loading.dart`); the reconcile empties the engine
   /// for it. Null = nothing to stop.
@@ -624,6 +630,13 @@ class PlayerController implements PlaybackCommands {
     final cur = _queue.currentItem;
     if (cur?.entryId != _publishedEntry ||
         _stoppedOrEnded != _publishedStopped) {
+      if (_publishedEntry != null &&
+          cur != null &&
+          cur.entryId != _publishedEntry &&
+          _repeatTimes > 0) {
+        _dropRepeatTimes(notify: true);
+        _dirty = true;
+      }
       _publishedEntry = cur?.entryId;
       _publishedStopped = _stoppedOrEnded;
       _repeatRevision++;
@@ -768,7 +781,7 @@ class PlayerController implements PlaybackCommands {
     _thaw();
     _writeSetting(shuffleSetting, shuffled);
     _writeSetting(contextSetting, context);
-    _writeSetting(positionMsSetting, 0);
+    _saver.writeNow(Duration.zero);
     if (replaced != null) _replacedCtrl.add(replaced);
   }
 
@@ -797,6 +810,7 @@ class PlayerController implements PlaybackCommands {
     _bad.clear();
     _atEnd = false;
     _forceReload = true;
+    _pairedFailureToken = null;
     _liftUserBlocks();
   }
 
@@ -904,6 +918,7 @@ class PlayerController implements PlaybackCommands {
     _intent = PlayIntent.stopped;
     _rewind();
     _forceReload = true;
+    _pairedFailureToken = null;
     _saveNow();
   });
 
@@ -959,13 +974,24 @@ class PlayerController implements PlaybackCommands {
 
   /// Makes the entry at play-order [index] current (a user action). With
   /// [loop], a counted repeat consumes one play instead of dropping the count.
-  void _jump(int index, {bool user = true, bool loop = false}) {
+  void _jump(
+    int index, {
+    bool user = true,
+    bool loop = false,
+    bool sleep = false,
+  }) {
+    final previous = _queue.current;
+    var droppedRepeat = 0;
     if (loop && _repeatTimes > 0) {
       _repeatTimes--;
       _writeSetting(repeatCountSetting, _repeatTimes);
     } else {
+      if (!user && !sleep && index != previous && _repeatTimes > 0) {
+        droppedRepeat = _repeatTimes;
+      }
       _dropRepeatTimes();
     }
+    _pairedFailureToken = null;
     _silenceHold = null;
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     // Another entry never fades in.
@@ -983,6 +1009,7 @@ class PlayerController implements PlaybackCommands {
       _liftUserBlocks();
       if (_intent == PlayIntent.stopped) _intent = PlayIntent.playing;
     }
+    if (droppedRepeat > 0) _notifyRepeatDropped(droppedRepeat);
   }
 
   /// Does nothing while the file of the current entry is not open (the
@@ -1199,12 +1226,42 @@ class PlayerController implements PlaybackCommands {
   bool get _stoppedOrEnded =>
       _queue.items.isEmpty || _intent == PlayIntent.stopped || _atEnd;
 
-  /// Ends a counted repeat. Nothing happens when none runs.
-  void _dropRepeatTimes() {
-    if (_repeatTimes == 0) return;
+  /// Ends a counted repeat. Nothing happens when none runs. With [notify],
+  /// emits [RepeatCountDropped] so the user can apply the same count to the
+  /// now-current entry.
+  void _dropRepeatTimes({bool notify = false}) {
+    final dropped = _repeatTimes;
+    if (dropped == 0) return;
     _repeatTimes = 0;
     _repeatRevision++;
     _writeSetting(repeatCountSetting, 0);
+    if (notify) _notifyRepeatDropped(dropped);
+  }
+
+  void _notifyRepeatDropped(int count) {
+    final entryId = _queue.currentItem?.entryId;
+    if (entryId == null || _stoppedOrEnded) return;
+    _notice(
+      RepeatCountDropped(count, apply: () => _applyRepeatCount(count, entryId)),
+    );
+  }
+
+  /// Sets a dropped repeat [count] on [entryId] while that entry is still
+  /// current and playback is active. A disposed player has nothing to update.
+  Future<void> _applyRepeatCount(int count, int entryId) {
+    if (_disposed) return Future.value();
+    return _cmd(() async {
+      if (_stoppedOrEnded || _queue.currentItem?.entryId != entryId) return;
+      final clamped = count.clamp(0, maxRepeatTimes);
+      if (clamped == 0 || clamped == _repeatTimes) return;
+      if (_queue.repeat == RepeatMode.one) {
+        _queue = _queue.copyWith(repeat: RepeatMode.off);
+        _writeSetting(repeatSetting, RepeatMode.off);
+      }
+      _repeatTimes = clamped;
+      _repeatRevision++;
+      _writeSetting(repeatCountSetting, clamped);
+    });
   }
 
   /// The last entry of a pass under "repeat all, reshuffled", with no extra
@@ -1262,10 +1319,14 @@ class PlayerController implements PlaybackCommands {
     );
     if (edit.isNoop) return null;
     await _applyEdit(edit);
+    if (_pairedFailureToken != null &&
+        entryIds.contains(_pairedFailureToken!.entryId)) {
+      _pairedFailureToken = null;
+    }
     if (currentId != null && entryIds.contains(currentId)) {
       _thaw();
       _resetPlayback();
-      _writeSetting(positionMsSetting, 0);
+      _saver.writeNow(Duration.zero);
       if (_queue.current == null) _intent = PlayIntent.stopped;
     }
     return edit;
@@ -1358,7 +1419,7 @@ class PlayerController implements PlaybackCommands {
     _undo = null;
     _resetPlayback();
     _thaw();
-    _writeSetting(positionMsSetting, 0);
+    _saver.writeNow(Duration.zero);
     _writeSetting(contextSetting, null);
     _replacedCtrl.add(cleared);
   });
@@ -1400,16 +1461,18 @@ class PlayerController implements PlaybackCommands {
     _thaw();
     _undo = null;
     final now = _queue.currentItem?.entryId;
-    if (now != null && now != before && now != _loaded?.entryId) {
-      _forceReload = true;
+    if (now != null && now != before) {
+      _pairedFailureToken = null;
+      if (now != _loaded?.entryId) _forceReload = true;
       if (now == token.previousCurrentEntryId) {
         _position = Duration(milliseconds: token.positionMs);
         _startAt = _position;
-        _writeSetting(positionMsSetting, token.positionMs);
+        _saver.writeNow(_position);
       }
       if (_intent == PlayIntent.stopped) {
         _intent = token.wasPlaying ? PlayIntent.playing : PlayIntent.paused;
       }
+      _dropRepeatTimes(notify: true);
     }
   });
 

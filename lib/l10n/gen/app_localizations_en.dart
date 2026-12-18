@@ -741,6 +741,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackNoticeRepeatOne => 'Repeat: this song';
 
   @override
+  String get playbackNoticeRepeatDropped => 'Song changed, repeat not set';
+
+  @override
+  String get playbackNoticeRepeatThis => 'Repeat this song';
+
+  @override
   String get playbackRepeatAllModes => 'All repeat modes…';
 
   @override

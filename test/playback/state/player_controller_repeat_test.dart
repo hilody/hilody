@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
@@ -310,6 +312,139 @@ void main() {
       expect(await times(), 0);
       expect(saved('playback.repeat_count'), 0);
     });
+
+    test('advance to handed next in the same burst as setRepeatTimes drops the count and notifies once', () async {
+      await h.play();
+      await h.settle();
+      final handedB = handed();
+      expect(handedB.entryId, entryAt(1));
+
+      final gate = Completer<void>();
+      h.engine.seekGate = gate.future;
+      final hold = h.c.seek(Duration.zero);
+      final setCount = h.c.setRepeatTimes(2);
+      h.engine.emit(EngineAdvanced(handedB));
+      await pumpEventQueue();
+      gate.complete();
+      await hold;
+      await setCount;
+      await h.settle();
+
+      expect(h.c.queueState.current, 1);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      expect(handed().entryId, entryAt(2));
+
+      final dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      expect(dropped.single.count, 2);
+
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 2);
+      expect(saved('playback.repeat_count'), 2);
+      expect(handed().entryId, entryAt(1));
+    });
+
+    test('undo back to the removed entry drops the count set on the replacement and notifies once', () async {
+      await h.play();
+      await h.settle();
+      final entryA = entryAt(0);
+      final token = await h.c.remove({entryA});
+      await h.settle();
+      await h.c.setRepeatTimes(3);
+      await h.settle();
+      expect(await times(), 3);
+
+      await h.c.undo(token!);
+      await h.settle();
+
+      expect(h.c.queueState.currentItem?.entryId, entryA);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      expect(handed().entryId, entryAt(1));
+
+      final dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      expect(dropped.single.count, 3);
+
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 3);
+      expect(saved('playback.repeat_count'), 3);
+      expect(handed().entryId, entryA);
+    });
+
+    test('reconcile skipping an unplayable current entry drops its repeat count before picking next', () async {
+      await h.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+      await h.markMissing(h.tracks[0]);
+      await h.restart();
+      await h.settle();
+      expect(await times(), 2, reason: 'restored count stays while frozen');
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      await h.c.play();
+      await h.settle();
+
+      expect(h.c.queueState.current, 1);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+      expect(h.engine.nexts.last?.token.entryId, entryAt(2));
+
+      final dropped = h.notices.whereType<RepeatCountDropped>().toList();
+      expect(dropped, hasLength(1));
+      expect(dropped.single.count, 2);
+
+      await dropped.single.apply!();
+      await h.settle();
+      expect(await times(), 2);
+      expect(saved('playback.repeat_count'), 2);
+      expect(handed().entryId, entryAt(1));
+    });
+
+    test('no dropped-repeat notice when the count runs out naturally or on a same-entry loop', () async {
+      await h.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.settle();
+
+      await advance();
+      expect(await times(), 1);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      await advance();
+      expect(await times(), 0);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+      await advance();
+      expect(h.c.queueState.current, 1);
+      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+    });
+
+    test(
+      'dropped-repeat action does nothing once the current entry changed again',
+      () async {
+        await h.play();
+        await h.settle();
+        final token = await h.c.remove({entryAt(0)});
+        await h.settle();
+        await h.c.setRepeatTimes(3);
+        await h.settle();
+        await h.c.undo(token!);
+        await h.settle();
+        final dropped = h.notices.whereType<RepeatCountDropped>().single;
+
+        await h.c.next();
+        await h.settle();
+        await dropped.apply!();
+        await h.settle();
+        expect(await times(), 0);
+        expect(saved('playback.repeat_count'), 0);
+      },
+    );
   });
 
   group('repeat all, reshuffled every pass', () {

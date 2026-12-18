@@ -196,7 +196,11 @@ stale events and repeat-one loops.
 - **Repeat:** `RepeatMode` (`off`/`all`/`one`/`allShuffled`) + counted repeat
   `0..99`. Never uses `loop-file`; loops hand current as `next` with a new
   handoff. Each counted loop uses one play even when the engine reloads
-  the entry without a gapless handoff. `cycleRepeat` steps
+  the entry without a gapless handoff. A repeat count belongs to the entry it
+  was set on: any change of the current entry drops it (persisting `0`), and
+  when dropped by an entry change rather than running out naturally,
+  `RepeatCountDropped` offers to apply the same count to the now-current
+  entry. `cycleRepeat` steps
   `off -> all -> one -> off` (revision-guarded
   undo from `allShuffled`/count). `previousPressed` obeys
   `playback.previous_button`; swipes call `previous()`.
@@ -240,8 +244,10 @@ stale events and repeat-one loops.
   until load or user action; remote current makes 0 engine loads until Play).
 - **Position saves (`position_saver.dart`):** immediate on pause/seek/track
   change/stop, and every 15 s of playing progress (tick-driven). Removing
-  the current entry saves zero immediately. Undo restores the saved position
-  when it restores that entry as current.
+  the current entry saves zero immediately, and undo restores the saved
+  position when it restores that entry as current (including before the
+  removal drain); both route through `PositionSaver.writeNow` so the 15 s
+  checkpoint baseline moves with them.
 - **Listens (`listen_accumulator.dart`, `listen_recorder.dart`):** one per full
   `EngineToken`. Counts forward speed-aware song time when duration > 30 s and
   heard >= earlier of `afterMs` and `percent` (`playback.listen_rule`). Writes
@@ -284,8 +290,8 @@ stale events and repeat-one loops.
   loading, Android sends `ready`, `playing: true`, **speed 0**
   (`stillClockWhileLoading: true`) to freeze the clock without hiding Pause
   (never `buffering`; never speed 0 on iOS). Noisy/interruption events emit
-  `Pause(immediate: true)`. A user pause or unplugging headphones during a
-  call cancels automatic resume when the call ends. `CommandBuffer` holds
+  `Pause(immediate: true)`. A user pause or unplugging headphones before or
+  during a call cancels automatic resume when the call ends. `CommandBuffer` holds
   pre-attach commands 10 s.
 
 ## Settings keys

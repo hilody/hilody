@@ -528,4 +528,108 @@ void main() {
       expect(h.engine.commands, containsAllInOrder(['volume:0', 'load']));
     },
   );
+
+  test(
+    'a late end during a stop and play burst keeps an armed fade-in',
+    () async {
+      await h.settings.write(fadeInMsSetting.key, 300);
+      await h.play();
+      await h.settle();
+      final displaced = h.loadedToken;
+      final gate = Completer<void>();
+      h.engine.seekGate = gate.future;
+      final hold = h.c.seek(Duration.zero);
+      final stopped = h.c.stop();
+      final played = h.c.play();
+      h.engine.emit(EngineEnded(displaced));
+      await pumpEventQueue();
+      h.engine.commands.clear();
+      h.engine.holdSound = true;
+      gate.complete();
+      await hold;
+      await stopped;
+      await played;
+      await h.settle();
+      expect(h.c.queueState.current, 0);
+      expect(h.engine.loads, hasLength(2));
+      expect(h.engine.commands, containsAllInOrder(['volume:0', 'load']));
+    },
+  );
+
+  test(
+    'a late advance during a stop and play burst keeps an armed fade-in',
+    () async {
+      await h.settings.write(fadeInMsSetting.key, 300);
+      await h.play();
+      await h.settle();
+      final displacedNext = nextToken();
+      final gate = Completer<void>();
+      h.engine.seekGate = gate.future;
+      final hold = h.c.seek(Duration.zero);
+      final stopped = h.c.stop();
+      final played = h.c.play();
+      h.engine.emit(EngineAdvanced(displacedNext));
+      await pumpEventQueue();
+      h.engine.commands.clear();
+      h.engine.holdSound = true;
+      gate.complete();
+      await hold;
+      await stopped;
+      await played;
+      await h.settle();
+      expect(h.c.queueState.current, 0);
+      expect(h.engine.loads, hasLength(2));
+      expect(h.engine.commands, containsAllInOrder(['volume:0', 'load']));
+    },
+  );
+
+  test('a paired failure of current and handed next advances directly to the third track', () async {
+    final gate = Completer<void>();
+    h.engine.loadGate = gate.future;
+    await h.play();
+    await pumpEventQueue();
+    final first = h.loadedToken;
+    final second = nextToken();
+    h.engine.emit(EngineFailed(first, 'open failed'));
+    h.engine.emit(EngineFailed(second, 'open failed'));
+    await pumpEventQueue();
+    h.engine.loadGate = null;
+    gate.complete();
+    await h.settle();
+
+    expect(h.c.queueState.current, 2);
+    expect(h.notices.whereType<TrackFailed>(), hasLength(2));
+    expect(h.engine.loads.map((m) => m.path), [
+      '/music/t0.mp3',
+      '/music/t2.mp3',
+    ]);
+  });
+
+  test(
+    'a user selection between paired failures wins over the handed failure',
+    () async {
+      final gate = Completer<void>();
+      h.engine.loadGate = gate.future;
+      await h.play();
+      await pumpEventQueue();
+      final first = h.loadedToken;
+      final second = nextToken();
+      h.engine.emit(EngineFailed(first, 'open failed'));
+      await pumpEventQueue();
+      final pick = h.c.playEntry(entryAt(1));
+      h.engine.emit(EngineFailed(second, 'open failed'));
+      await pumpEventQueue();
+      h.engine.loadGate = null;
+      gate.complete();
+      await pick;
+      await h.settle();
+
+      expect(h.c.queueState.current, 1);
+      expect(h.notices.whereType<TrackFailed>(), hasLength(1));
+      expect(h.engine.loads.map((m) => m.path), [
+        '/music/t0.mp3',
+        '/music/t1.mp3',
+      ]);
+    },
+  );
 }

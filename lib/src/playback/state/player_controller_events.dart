@@ -40,6 +40,9 @@ extension _Events on PlayerController {
   /// done and the entry after it in the queue as it is now loads at 0: the
   /// finished entry never plays again.
   Future<void> _onAdvanced(EngineToken token) async {
+    // A reload is already decided (a jump, a removal of C): it wins before
+    // fade state is touched, so an armed fade-in of the new play survives.
+    if (_forceReload) return;
     // The engine moved on while a pause was fading out: the fade ends, and
     // the new entry rests at its start like after a sleep stop.
     final pausing = _playFade == _PlayFade.fadingOut;
@@ -50,8 +53,6 @@ extension _Events on PlayerController {
     } else {
       await _settlePlayFade();
     }
-    // A reload is already decided (a jump, a removal of C): it wins.
-    if (_forceReload) return;
     final c = _loaded;
     if (c != null) {
       final f = await _cutOf(c);
@@ -88,6 +89,7 @@ extension _Events on PlayerController {
       go,
       user: false,
       loop: !sleep && go == currentBefore && _repeatTimes > 0,
+      sleep: sleep,
     );
     if (sleep) _intent = PlayIntent.paused;
   }
@@ -112,14 +114,20 @@ extension _Events on PlayerController {
     final endedId = _loaded?.entryId;
     // Decided with the queue and count before this move.
     final sleep = natural && _sleepStopNow(_queue);
+    final changed = index != _queue.current;
+    var droppedRepeat = 0;
     if (sleep) {
       _dropRepeatTimes();
-    } else if (natural && index == _queue.current && _repeatTimes > 0) {
+    } else if (changed && _repeatTimes > 0) {
+      droppedRepeat = _repeatTimes;
+      _dropRepeatTimes();
+    } else if (natural && !changed && _repeatTimes > 0) {
       // The same entry again: a loop of a counted repeat uses one play up.
       _repeatTimes--;
       _writeSetting(repeatCountSetting, _repeatTimes);
     }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
+    if (droppedRepeat > 0) _notifyRepeatDropped(droppedRepeat);
     final handed = token == _handedNext;
     final handedLength = handed ? _handedDurationMs : null;
     _loaded = token;
@@ -188,8 +196,16 @@ extension _Events on PlayerController {
   }
 
   Future<void> _onFailed(EngineToken token, String? code) async {
-    // A reload is already decided (a jump, a removal of C): it wins.
-    if (_forceReload) return;
+    // A reload is already decided (a jump, a removal of C): it wins before
+    // fade state is touched. Only the handed next that an automatic failure
+    // skip just selected may still report its paired failure from this load.
+    final paired =
+        _pairedFailureToken != null &&
+        token == _pairedFailureToken &&
+        token == _handedNext &&
+        token.entryId == _queue.currentItem?.entryId;
+    if (_forceReload && !paired) return;
+    _pairedFailureToken = null;
     await _settlePlayFade();
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
@@ -249,14 +265,19 @@ extension _Events on PlayerController {
         return;
       }
       _jump(i, user: false);
+      final next = _handedNext;
+      if (next != null && next.entryId == _queue.currentItem?.entryId) {
+        _pairedFailureToken = next;
+      }
     }
   }
 
   Future<void> _onEnded() async {
-    await _settlePlayFade();
     // A reload is already decided (a cut handled, a jump) or the queue
-    // already ended: a late end of the old file must not count.
+    // already ended: a late end of the old file must not count or cancel a
+    // newly armed fade-in.
     if (_forceReload || _atEnd) return;
+    await _settlePlayFade();
     final c = _loaded;
     if (c != null) {
       final f = await _cutOf(c);
@@ -282,6 +303,7 @@ extension _Events on PlayerController {
       i,
       user: false,
       loop: !sleep && i == currentBefore && _repeatTimes > 0,
+      sleep: sleep,
     );
     // A sleep stop: the next entry loads paused at its start.
     if (sleep) _intent = PlayIntent.paused;

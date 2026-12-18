@@ -139,3 +139,13 @@ class RepeatCycled extends PlaybackNotice {
   final RepeatMode mode;
   final Future<void> Function()? undo;
 }
+
+/// A counted repeat of [count] was dropped because the current entry changed
+/// before it ran out. [apply] sets the same count on the entry that became
+/// current, and does nothing once playback stops or the current entry changes
+/// again.
+class RepeatCountDropped extends PlaybackNotice {
+  const RepeatCountDropped(this.count, {this.apply});
+  final int count;
+  final Future<void> Function()? apply;
+}

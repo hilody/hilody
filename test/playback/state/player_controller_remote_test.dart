@@ -553,6 +553,38 @@ void main() {
       expect(h.c.intent, PlayIntent.stopped);
       expect(h.engine.remoteLoads, 1);
     });
+
+    test('paired track failure followed by a rate-limited handed next pauses without reloading', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 2);
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.track,
+        code: '500',
+      );
+      port.failures[h.remoteUri(1)] = _failure(
+        RemoteFailureKind.rateLimited,
+        until: DateTime.fromMillisecondsSinceEpoch(h.now + 60000),
+        pauseLength: const Duration(seconds: 60),
+      );
+      final gate = Completer<void>();
+      h.engine.loadGate = gate.future;
+      await h.play();
+      await pumpEventQueue();
+      final first = h.engine.loads.single.token;
+      final second = h.engine.nexts.last!.token;
+      h.engine.emit(EngineFailed(first, 'open failed'));
+      h.engine.emit(EngineFailed(second, 'open failed'));
+      await pumpEventQueue();
+      h.engine.loadGate = null;
+      gate.complete();
+      await _settle(h);
+
+      expect(h.notices, [isA<TrackFailed>(), isA<PausedRateLimited>()]);
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.c.queueState.current, 1);
+      expect(h.engine.remoteLoads, 1);
+      expect(port.failureCalls, 2);
+    });
   });
 
   group('rate limit edges', () {

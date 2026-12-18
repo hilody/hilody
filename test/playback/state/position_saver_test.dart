@@ -42,8 +42,16 @@ void main() {
   test('snapshot holds the last observed entry, position and context', () {
     saver.frozen = false;
     const ctx = PlayContext(PlayContextKind.album, ref: 'k', label: 'A');
-    saver.observe(entryId: 7, context: ctx, position: const Duration(seconds: 3));
-    saver.observe(entryId: 7, context: ctx, position: const Duration(seconds: 8));
+    saver.observe(
+      entryId: 7,
+      context: ctx,
+      position: const Duration(seconds: 3),
+    );
+    saver.observe(
+      entryId: 7,
+      context: ctx,
+      position: const Duration(seconds: 8),
+    );
     final s = saver.snapshot()!;
     expect(s.entryId, 7);
     expect(s.position, const Duration(seconds: 8));
@@ -89,6 +97,28 @@ void main() {
     await pumpEventQueue();
     expect(failing.attempts, 1);
   });
+
+  test(
+    'writeNow writes and rebases checkpoints even with no entry observed',
+    () {
+      saver.frozen = false;
+      saver.observe(entryId: 1, context: null, position: Duration.zero);
+      saver.save(const Duration(seconds: 14));
+      expect(store.read('playback.position_ms'), 14000);
+
+      saver.observe(entryId: null, context: null, position: Duration.zero);
+      saver.writeNow(Duration.zero);
+      expect(store.read('playback.position_ms'), 0);
+
+      saver.observe(
+        entryId: 2,
+        context: null,
+        position: const Duration(seconds: 15),
+        playing: true,
+      );
+      expect(store.read('playback.position_ms'), 15000);
+    },
+  );
 }
 
 class _FailingStore extends MemorySettingsStore {

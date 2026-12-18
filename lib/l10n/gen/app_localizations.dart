@@ -1166,6 +1166,18 @@ abstract class AppLocalizations {
   /// **'Repeat: this song'**
   String get playbackNoticeRepeatOne;
 
+  /// No description provided for @playbackNoticeRepeatDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Song changed, repeat not set'**
+  String get playbackNoticeRepeatDropped;
+
+  /// No description provided for @playbackNoticeRepeatThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat this song'**
+  String get playbackNoticeRepeatThis;
+
   /// No description provided for @playbackRepeatAllModes.
   ///
   /// In en, this message translates to:
