@@ -80,6 +80,58 @@ void main() {
       ]);
       expect(after.newestSeq, 4);
     });
+
+    test('a terminal too-large assistant stays newest across trailing tool '
+        'rows until superseded by a later assistant or user row', () {
+      final tooLarge = failedRow(2, code: 'too_large', kind: 'invalidResponse');
+      final readCall = writeCall('search_library', {'query': 'x'}, id: 'c1');
+      final write = writeCall('queue_tracks', {
+        'trackIds': [1],
+      }, id: 'c2');
+      final beforeFlatten = [
+        userRow(1),
+        tooLarge,
+        _tool(3, AiMessageState.skipped, readCall, [
+          errorResult(readCall, tooLargeSkippedText),
+        ]),
+        _tool(4, AiMessageState.skipped, write, [
+          ConfirmPart(
+            callId: write.id,
+            status: ConfirmStatus.denied,
+            reason: 'too_large',
+          ),
+          errorResult(write, tooLargeSkippedText),
+        ]),
+      ];
+      expect(turnEdgesOf(beforeFlatten), (latestUserSeq: 1, newestSeq: 2));
+
+      // After flattening, the denied confirmation tool row remains after seq 2.
+      final flattenedSkip = toolRow(
+        4,
+        state: AiMessageState.skipped,
+        parts: [
+          ConfirmPart(
+            callId: write.id,
+            status: ConfirmStatus.denied,
+            reason: 'too_large',
+          ),
+        ],
+      );
+      expect(turnEdgesOf([userRow(1), tooLarge, flattenedSkip]), (
+        latestUserSeq: 1,
+        newestSeq: 2,
+      ));
+
+      // A later assistant or user row supersedes the too-large assistant.
+      expect(
+        turnEdgesOf([userRow(1), tooLarge, flattenedSkip, chatMessage(5)]),
+        (latestUserSeq: 1, newestSeq: 5),
+      );
+      expect(turnEdgesOf([userRow(1), tooLarge, flattenedSkip, userRow(5)]), (
+        latestUserSeq: 5,
+        newestSeq: 5,
+      ));
+    });
   });
 
   group('in the message list', () {

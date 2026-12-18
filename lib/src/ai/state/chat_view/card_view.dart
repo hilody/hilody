@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
+import '../../domain/loop/card_results.dart' show isTooLargeRow;
 import '../../domain/output/chat_outcome.dart';
 import '../../domain/tools/ai_tool.dart';
 import '../chat_messages_provider.dart';
@@ -43,11 +44,26 @@ final chatTurnEdgesProvider = Provider.autoDispose.family<ChatTurnEdges, int>((
 /// The edges of [messages] (oldest first); -1 when there is none.
 ChatTurnEdges turnEdgesOf(List<AiMessage> messages) {
   var user = -1;
-  var newest = -1;
+  var newestTool = -1;
+  AiMessage? newestNonTool;
   for (final m in messages) {
-    if (m.role != AiMessageRole.event && m.seq > newest) newest = m.seq;
+    if (m.role == AiMessageRole.event) continue;
     if (m.role == AiMessageRole.user && m.seq > user) user = m.seq;
+    if (m.role == AiMessageRole.tool) {
+      if (m.seq > newestTool) newestTool = m.seq;
+    } else if (newestNonTool == null || m.seq > newestNonTool.seq) {
+      newestNonTool = m;
+    }
   }
+  final nonToolSeq = newestNonTool?.seq ?? -1;
+  // A terminal too-large assistant stays the live card across trailing tool
+  // rows from its round (before and after flattening) until superseded by a
+  // later user or assistant row.
+  final newest =
+      newestTool > nonToolSeq &&
+          !(newestNonTool != null && isTooLargeRow(newestNonTool))
+      ? newestTool
+      : nonToolSeq;
   return (latestUserSeq: user, newestSeq: newest);
 }
 
