@@ -45,6 +45,10 @@ class LoopTranscript {
   /// Whether any tool row of this turn hit the item limit (also after
   /// flattening, when a calls-only assistant row may have been deleted).
   bool get hitLimit => rows.any(isLimitToolRow);
+
+  /// Whether this turn ended because it grew too large (an assistant row
+  /// carrying `error(too_large)`, including after flattening).
+  bool get hitTooLarge => rows.any(isTooLargeRow);
 }
 
 /// The next step of a turn, decided by `ChatLoop.next`.
@@ -110,11 +114,13 @@ final class SkipCards extends LoopAction {
   final bool haltTurn;
 }
 
-/// The turn is over. [limitReached] is true when it ended with the item limit.
+/// The turn is over. [limitReached] is true when it ended with the item limit;
+/// [tooLarge] is true when it ended because the round or turn grew too large.
 final class Done extends LoopAction {
-  const Done({this.limitReached = false});
+  const Done({this.limitReached = false, this.tooLarge = false});
 
   final bool limitReached;
+  final bool tooLarge;
 }
 
 /// Something could run but nothing the user did asks for it.

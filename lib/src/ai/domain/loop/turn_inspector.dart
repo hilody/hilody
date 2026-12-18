@@ -72,6 +72,9 @@ class TurnInspector {
       if (action is Done && action.limitReached) {
         setView(limitReachedView);
         setState(TurnState.error);
+      } else if (action is Done && action.tooLarge) {
+        setView(tooLargeView);
+        setState(TurnState.error);
       } else {
         setState(switch (action) {
           AwaitConfirms() => TurnState.awaitingConfirm,

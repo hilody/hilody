@@ -5,7 +5,6 @@ import '../conversation/parts.dart';
 import '../input/chat_input_builder.dart';
 import '../input/system_prompt.dart';
 import '../input/tool_selection.dart';
-import '../output/ai_error_code.dart';
 import '../output/chat_outcome.dart';
 import '../output/chat_output_parser.dart';
 import '../output/outcome_mapper.dart';
@@ -15,13 +14,6 @@ import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
 import 'loop_state.dart';
-
-const _tooLargeView = ChatOutcomeView(
-  end: ChatMessageEnd.error,
-  card: ChatCardKind.tooLarge,
-  action: ChatCardAction.newConversation,
-  errorCode: AiErrorCode.tooLarge,
-);
 
 /// How a model round ended, for the pump.
 class RoundResult {
@@ -115,7 +107,7 @@ class ModelRound {
     }
 
     if (built is ChatInputTooLarge) {
-      return _storeFailure(messageId, _tooLargeView);
+      return _storeFailure(messageId, tooLargeView);
     }
     final input = (built as ChatInputBuilt).input;
 
@@ -257,7 +249,7 @@ class ModelRound {
       // flattened when it does).
       if (commit.blobTooLarge && drafts.isNotEmpty) {
         return (
-          result: const RoundResult.end(TurnState.error, _tooLargeView),
+          result: const RoundResult.end(TurnState.error, tooLargeView),
           committed: true,
         );
       }

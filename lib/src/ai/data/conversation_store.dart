@@ -668,7 +668,9 @@ class ConversationStore {
   /// is set). When the message is no longer streaming nothing is written and
   /// the result is lost (even if parts are over the size cap).
   ///
-  /// A [blob] over its cap is replaced by [oversizeBlobMarker]; every
+  /// A [blob] over its cap is replaced by [oversizeBlobMarker]; when [calls]
+  /// is non-empty, the assistant row is stored directly as `error(too_large)`
+  /// with an `ErrorPart(too_large)` (surviving flattening) and every
   /// non-terminal draft (and any preview-limit draft, since too-large wins
   /// over the item limit) is inserted directly as `skipped` with
   /// [tooLargeSkippedText] in the same transaction (pending drafts keep a
@@ -686,8 +688,13 @@ class ConversationStore {
     String? blob,
     List<ToolCardDraft> calls = const [],
   }) async {
-    final partsJson = encodeParts(finalParts);
     final tooLargeBlob = blob != null && utf8Size(blob) > limits.blobBytes;
+    final tooLargeCalls = tooLargeBlob && calls.isNotEmpty;
+    final partsJson = encodeParts([
+      ...finalParts,
+      if (tooLargeCalls)
+        ErrorPart(code: AiErrorCode.tooLarge.wire, kind: 'invalidResponse'),
+    ]);
     final limitHit =
         !tooLargeBlob && calls.any((c) => c.terminal?.limit == true);
     final cards = <({String state, String partsJson, String? errorJson})>[];
@@ -777,10 +784,15 @@ class ConversationStore {
           messageId,
           from: AiMessageState.streaming,
           companion: AiMessagesCompanion(
-            state: const Value('complete'),
+            state: Value(tooLargeCalls ? 'error' : 'complete'),
             partsJson: Value(partsJson),
             liveText: const Value(null),
             providerJson: Value(tooLargeBlob ? oversizeBlobMarker : blob),
+            errorJson: tooLargeCalls
+                ? Value(
+                    AiStoredError.local(AiErrorCode.tooLarge.wire).toJsonText(),
+                  )
+                : const Value.absent(),
           ),
         );
         if (n == 0 || row == null) return const CompleteRoundResult.lost();

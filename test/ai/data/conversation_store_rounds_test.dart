@@ -335,6 +335,15 @@ void main() {
         expect(r.cardIds, hasLength(5));
         expect(await store.openToolCards(chat), isEmpty);
 
+        final assistant = (await store.message(a))!;
+        expect(assistant.message.state, AiMessageState.error);
+        expect(assistant.blobTooLarge, isTrue);
+        expect(assistant.error, const AiStoredError.local('too_large'));
+        expect(
+          assistant.message.parts.whereType<ErrorPart>().single,
+          const ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+        );
+
         final readCard = (await store.message(r.cardIds[0]))!;
         expect(readCard.message.state, AiMessageState.skipped);
         expect(readCard.error, isNull);

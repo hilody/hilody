@@ -1,6 +1,7 @@
 import '../../../plugins/domain/package/chat_spec.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
+import '../output/ai_error_code.dart';
 import 'card_results.dart';
 import 'loop_ports.dart';
 import 'loop_state.dart';
@@ -52,6 +53,34 @@ class ChatLoop {
         return SkipCards(open, text: limitSkippedText);
       }
       return const Done(limitReached: true);
+    }
+
+    // A turn that ended too large stays ended (including after flattening,
+    // when skipped tool rows and tool calls have been stripped).
+    if (transcript.hitTooLarge) {
+      final running = [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool && r.state == AiMessageState.running)
+            r,
+      ];
+      if (running.isNotEmpty) {
+        return armed ? HealRunning(running) : const Done(tooLarge: true);
+      }
+      final open = [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool &&
+              (r.state == AiMessageState.pending ||
+                  r.state == AiMessageState.allowed))
+            r,
+      ];
+      if (open.isNotEmpty && armed) {
+        return SkipCards(
+          open,
+          text: tooLargeSkippedText,
+          reason: AiErrorCode.tooLarge.wire,
+        );
+      }
+      return const Done(tooLarge: true);
     }
 
     final assistants = transcript.assistants;

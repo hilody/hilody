@@ -34,6 +34,14 @@ const limitReachedView = ChatOutcomeView(
   card: ChatCardKind.limitReached,
 );
 
+/// The card of a turn that grew too large to go on.
+const tooLargeView = ChatOutcomeView(
+  end: ChatMessageEnd.error,
+  card: ChatCardKind.tooLarge,
+  action: ChatCardAction.newConversation,
+  errorCode: AiErrorCode.tooLarge,
+);
+
 /// The stored error code of a turn that hit the item or call limit.
 const limitReachedCode = 'limit_reached';
 
@@ -41,14 +49,22 @@ const limitReachedCode = 'limit_reached';
 /// retry after a failed sibling skip still knows the round halted.
 const batchHaltedCode = 'batch_halted';
 
-/// Stored on a `done` write row that finished after a Stop so a retry after a
-/// failed sibling skip still knows the round was stopped.
+/// Stored on a `done` write row that finished after a Stop, or on a
+/// ToolBatch stop-skipped row, so a retry after a failed sibling skip still
+/// knows the round was stopped.
 const batchStoppedCode = 'batch_stopped';
 
 /// Whether [m] is a tool row that ended its turn by hitting the item limit.
 bool isLimitToolRow(AiMessage m) =>
     m.role == AiMessageRole.tool &&
     m.parts.any((p) => p is ErrorPart && p.code == limitReachedCode);
+
+/// Whether [m] is an assistant row that ended its turn because the round or
+/// turn grew too large (`error(too_large)`).
+bool isTooLargeRow(AiMessage m) =>
+    m.role == AiMessageRole.assistant &&
+    m.state == AiMessageState.error &&
+    m.parts.any((p) => p is ErrorPart && p.code == AiErrorCode.tooLarge.wire);
 
 /// Plain text of the [ToolResultPart] on [card], or null when it has none.
 String? resultTextOf(AiMessage card) {

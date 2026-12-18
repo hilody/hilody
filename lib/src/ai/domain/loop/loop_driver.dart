@@ -421,10 +421,11 @@ class LoopDriver {
         now: _ctx.now(),
       );
       switch (action) {
-        case Done(:final limitReached):
+        case Done(:final limitReached, :final tooLarge):
           if (limitReached) _lastView = limitReachedView;
+          if (tooLarge) _lastView = tooLargeView;
           await _finish(
-            limitReached ? TurnState.error : TurnState.idle,
+            limitReached || tooLarge ? TurnState.error : TurnState.idle,
             endTurn: true,
             turnId: transcript.turnId,
           );
