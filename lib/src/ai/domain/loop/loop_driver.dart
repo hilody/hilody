@@ -101,6 +101,7 @@ class LoopDriver {
   final _gate = FlightGate();
   bool _disposed = false;
   bool _recoveryPending;
+  bool _permissionCleanupPending = false;
 
   /// The stop comes from the user's Stop (not a switch, open or dispose).
   bool _userStop = false;
@@ -182,7 +183,7 @@ class LoopDriver {
   /// tool does not run if they differ at execution) and, when [shownTrackIds]
   /// is passed from a previewed card, restricts writes to those songs.
   Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async {
-    if (!await _ensureRecoveredForAnswer()) return CardAnswer.notPending;
+    if (!await _ensureRecovered()) return CardAnswer.notPending;
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (snap, card, call) = found;
@@ -217,7 +218,7 @@ class LoopDriver {
 
   /// The user declines the pending call [callId]; the model is told.
   Future<CardAnswer> deny(String callId) async {
-    if (!await _ensureRecoveredForAnswer()) return CardAnswer.notPending;
+    if (!await _ensureRecovered()) return CardAnswer.notPending;
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (_, card, call) = found;
@@ -258,6 +259,11 @@ class LoopDriver {
   }
 
   Future<void> _stopBody() async {
+    if (_recoveryPending && !await _recoverInFlight()) {
+      _lastView = internalErrorView;
+      await _finish(TurnState.error);
+      return;
+    }
     await _cards.skipOpen(stoppedByUserText, ConfirmStatus.denied);
     await _finish(TurnState.idle, endTurn: true);
   }
@@ -320,18 +326,26 @@ class LoopDriver {
   }
 
   /// The chat's permission was changed to read-only: write calls still
-  /// pending or allowed and not run are denied at once.
+  /// pending or allowed and not run are denied at once. While restart recovery
+  /// is still outstanding, cleanup waits behind recovery so original cards are
+  /// never overwritten before the pre-restart round is closed.
   Future<void> applyPermission() async {
+    if (_recoveryPending) {
+      _permissionCleanupPending = true;
+      if (!await _ensureRecovered()) return;
+      await inspect();
+      return;
+    }
     await _cards.denyOpenWrites();
     await inspect();
   }
 
   /// Skips open cards of the latest round when restart recovery finds an
   /// unstarted `allowed` card (D5 + D6) or an interrupted barrier from a
-  /// partial recovery. A round with only `pending` cards stays untouched. Call
-  /// once per conversation per app run before its first armed action; on
-  /// failure, recovery stays pending and the driver ends in error with
-  /// [internalErrorView] so no armed action can run old calls.
+  /// partial recovery, in one transaction. A round with only `pending` cards
+  /// stays untouched. Call once per conversation per app run before its first
+  /// armed action; on failure, recovery stays pending and the driver ends in
+  /// error with [internalErrorView] so no armed action can run old calls.
   Future<bool> recoverAfterRestart() async {
     if (_disposed) return false;
     final flight = _reserve();
@@ -350,7 +364,7 @@ class LoopDriver {
     return ok;
   }
 
-  Future<bool> _ensureRecoveredForAnswer() async {
+  Future<bool> _ensureRecovered() async {
     while (_recoveryPending) {
       if (_disposed) return false;
       final flight = _reserve();
@@ -381,6 +395,7 @@ class LoopDriver {
       final snap = await _ctx.snapshot();
       final transcript = snap?.transcript;
       if (snap == null || transcript == null) {
+        _permissionCleanupPending = false;
         _recoveryPending = false;
         _onRecovered?.call();
         return true;
@@ -404,20 +419,24 @@ class LoopDriver {
           text = halt?.text ?? interruptedSkippedText;
           reason = halt != null ? halt.reason : 'interrupted';
         }
-        if (!await _tools.skipCards(targets, text: text, reason: reason)) {
-          _recoveryPending = true;
-          return false;
-        }
+        await _store.closeOpenCards(
+          conversationId,
+          skipParts: (card) {
+            final call = callOf(card);
+            if (call == null) return null;
+            return skippedParts(card, call, text, reason: reason);
+          },
+        );
       }
-      final after = await _ctx.snapshot();
-      final afterTranscript = after?.transcript;
-      if (afterTranscript != null &&
-          _recoveryTargets(afterTranscript).isNotEmpty) {
-        _recoveryPending = true;
-        return false;
-      }
+      final runReadOnlyCleanup =
+          _permissionCleanupPending ||
+          snap.conversation.permission == AiPermission.readOnly;
+      _permissionCleanupPending = false;
       _recoveryPending = false;
       _onRecovered?.call();
+      if (runReadOnlyCleanup) {
+        await _cards.denyOpenWrites();
+      }
       return true;
     } on Object catch (e, s) {
       _report(e, s);

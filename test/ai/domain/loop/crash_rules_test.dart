@@ -20,12 +20,16 @@ class _SwitchableRecoveryStore extends LoopStoreAdapter {
     super.store, {
     this.failSkipAt,
     this.failSnapshot = false,
-    this.returnFalseOnSkip = false,
+    this.failClose = false,
+    this.failSkipCardId,
+    this.failTransitionOnCardId,
   });
 
   int? failSkipAt;
   bool failSnapshot;
-  bool returnFalseOnSkip;
+  bool failClose;
+  int? failSkipCardId;
+  int? failTransitionOnCardId;
   bool healthy = false;
   int skipsSeen = 0;
 
@@ -38,6 +42,35 @@ class _SwitchableRecoveryStore extends LoopStoreAdapter {
   }
 
   @override
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) {
+    if (!healthy && failClose) {
+      throw StateError('injected closeOpenCards failure');
+    }
+    var txSkips = 0;
+    return super.closeOpenCards(
+      conversationId,
+      skipParts: (card) {
+        if (!healthy) {
+          final index = txSkips++;
+          skipsSeen++;
+          if (failSkipCardId != null && card.id == failSkipCardId) {
+            throw StateError('injected skip failure for card ${card.id}');
+          }
+          if (failSkipAt != null && index >= failSkipAt!) {
+            throw StateError('injected skip failure #$index');
+          }
+        }
+        return skipParts(card);
+      },
+      appendUser: appendUser,
+    );
+  }
+
+  @override
   Future<bool> transition(
     int messageId, {
     required AiMessageState from,
@@ -45,12 +78,11 @@ class _SwitchableRecoveryStore extends LoopStoreAdapter {
     List<AiPart>? parts,
     LoopError? error,
   }) async {
-    if (!healthy && to == AiMessageState.skipped) {
-      final index = skipsSeen++;
-      if (returnFalseOnSkip) return false;
-      if (failSkipAt != null && index >= failSkipAt!) {
-        throw StateError('injected skip failure #$index');
-      }
+    if (!healthy &&
+        to == AiMessageState.skipped &&
+        failTransitionOnCardId != null &&
+        messageId == failTransitionOnCardId) {
+      throw StateError('injected transition failure for card $messageId');
     }
     return super.transition(
       messageId,
@@ -475,7 +507,7 @@ void main() {
 
     test(
       'recovery quarantines an open row missing its ToolCallPart (state move '
-      'only, parts unchanged) and rejects false transition results',
+      'only, parts unchanged) and stays fail-closed on close failure',
       () async {
         rig = await Rig.create(permission: AiPermission.auto);
         await rig.store.append(
@@ -507,13 +539,8 @@ void main() {
           ),
         );
 
-        // First: a store returning false from transition must NOT be treated
-        // as recovered.
-        final falseStore = _SwitchableRecoveryStore(
-          rig.store,
-          returnFalseOnSkip: true,
-        );
-        final driver = rig.newDriver(store: falseStore, recoveryPending: true);
+        final failStore = _SwitchableRecoveryStore(rig.store, failClose: true);
+        final driver = rig.newDriver(store: failStore, recoveryPending: true);
         expect(await driver.recoverAfterRestart(), isFalse);
         expect(driver.turnState, TurnState.error);
         expect(driver.lastView, internalErrorView);
@@ -526,7 +553,7 @@ void main() {
 
         // Once healthy, recovery quarantines the corrupt row: state moves to
         // skipped while parts stay unchanged.
-        falseStore.healthy = true;
+        failStore.healthy = true;
         expect(await driver.recoverAfterRestart(), isTrue);
         final quarantined = (await rig.cards()).singleWhere(
           (c) => c.id == corrupt.message.id,
@@ -536,6 +563,157 @@ void main() {
         await driver.dispose();
       },
     );
+
+    for (final reconstruct in [false, true]) {
+      test(
+        'R1 combined case: malformed allowed A + valid pending B failing on B '
+        'rolls back A, keeps recovery pending, and Allow B '
+        '${reconstruct ? 'after reconstruction' : 'on same driver'} closes B '
+        'interrupted with zero runs',
+        () async {
+          rig = await Rig.create(
+            permission: AiPermission.ask,
+            script: [replies('never')],
+          );
+          await rig.store.append(
+            NewAiMessage(
+              conversationId: rig.conv.id,
+              role: AiMessageRole.user,
+              parts: const [TextPart('go')],
+            ),
+          );
+          final callB = ToolCallPart.parsed(
+            id: 't1-r1-1',
+            name: 'write_b',
+            args: const {},
+          );
+          await rig.store.append(
+            NewAiMessage(
+              conversationId: rig.conv.id,
+              role: AiMessageRole.assistant,
+              state: AiMessageState.complete,
+              parts: [const TextPart('x'), callB],
+              installId: 'plug',
+              installGeneration: 1,
+              pluginVersion: 3,
+              model: 'm1',
+            ),
+          );
+          // A comes first: malformed allowed row with no ToolCallPart.
+          final rowA = await rig.store.append(
+            NewAiMessage(
+              conversationId: rig.conv.id,
+              role: AiMessageRole.tool,
+              state: AiMessageState.allowed,
+              parts: const [TextPart('orphan')],
+            ),
+          );
+          // B comes second: valid pending write card.
+          final rowB = await rig.store.append(
+            NewAiMessage(
+              conversationId: rig.conv.id,
+              role: AiMessageRole.tool,
+              state: AiMessageState.pending,
+              parts: [
+                callB,
+                ConfirmPart(callId: callB.id, status: ConfirmStatus.pending),
+              ],
+            ),
+          );
+
+          final store = _SwitchableRecoveryStore(
+            rig.store,
+            failSkipCardId: rowB.message.id,
+          );
+          var recoveredCallbacks = 0;
+          final driver = rig.newDriver(
+            store: store,
+            recoveryPending: true,
+            onRecovered: () => recoveredCallbacks++,
+          );
+
+          // Recovery fails while closing B: transaction must roll back A's
+          // state-only quarantine too so nothing changed.
+          expect(await driver.recoverAfterRestart(), isFalse);
+          expect(driver.turnState, TurnState.error);
+          expect(driver.lastView, internalErrorView);
+          expect(recoveredCallbacks, 0);
+
+          final mid = await rig.cards();
+          final midA = mid.singleWhere((c) => c.id == rowA.message.id);
+          final midB = mid.singleWhere((c) => c.id == rowB.message.id);
+          expect(midA.state, AiMessageState.allowed);
+          expect(midA.parts, const [TextPart('orphan')]);
+          expect(midB.state, AiMessageState.pending);
+
+          // Storage becomes healthy; try Allow on B either on the same driver
+          // or on a freshly reconstructed driver (as after another restart).
+          store.healthy = true;
+          final target = reconstruct
+              ? rig.newDriver(recoveryPending: true)
+              : driver;
+          if (reconstruct) await driver.dispose();
+
+          expect(await target.allow(callB.id), CardAnswer.notPending);
+          await target.inFlight;
+          expect(rig.tool('write_b').runs, isEmpty);
+          expect(rig.runner.runs, 0);
+
+          final after = await rig.cards();
+          final afterA = after.singleWhere((c) => c.id == rowA.message.id);
+          final afterB = after.singleWhere((c) => c.id == rowB.message.id);
+          expect(afterA.state, AiMessageState.skipped);
+          expect(afterA.parts, const [TextPart('orphan')]);
+          expect(afterB.state, AiMessageState.skipped);
+          expect(resultText(afterB), interruptedSkippedText);
+          expect(confirmOf(afterB)?.reason, 'interrupted');
+          await target.dispose();
+        },
+      );
+    }
+
+    test('R2 stop cleanup waits behind pending recovery and cannot erase D6 '
+        'evidence before storage recovers', () async {
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        script: [replies('never')],
+      );
+      final cards = await rig.seedRound(['write_a', 'write_b'], confirm: true);
+      await rig.store.resolveConfirm(
+        cards[0].id,
+        ConfirmStatus.allowed,
+        approvalHash: callHash(callOf(cards[0])!),
+      );
+      final callB = callOf(cards[1])!;
+      final store = _SwitchableRecoveryStore(
+        rig.store,
+        failSkipCardId: cards[1].id,
+        failTransitionOnCardId: cards[1].id,
+      );
+      final driver = rig.newDriver(store: store, recoveryPending: true);
+
+      expect(await driver.recoverAfterRestart(), isFalse);
+      // Stop while recovery fails must not skip A with bare stoppedByUserText.
+      await driver.stop();
+      expect(driver.turnState, TurnState.error);
+      expect(driver.lastView, internalErrorView);
+      expect(cardStates(await rig.cards()), [
+        'write_a:allowed',
+        'write_b:pending',
+      ]);
+
+      // Storage healthy: Allow B closes both as interrupted, zero runs.
+      store.healthy = true;
+      expect(await driver.allow(callB.id), CardAnswer.notPending);
+      await driver.inFlight;
+      expect(rig.tool('write_a').runs, isEmpty);
+      expect(rig.tool('write_b').runs, isEmpty);
+      final after = await rig.cards();
+      expect(cardStates(after), ['write_a:skipped', 'write_b:skipped']);
+      expect(resultText(after[1]), interruptedSkippedText);
+      expect(confirmOf(after[1])?.reason, 'interrupted');
+      await driver.dispose();
+    });
 
     test('a card already skipped with reason interrupted is a barrier in '
         'haltedRoundSkip so a remaining allowed sibling never runs', () async {

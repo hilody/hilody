@@ -81,31 +81,33 @@ class ToolBatch {
   }
 
   /// Skips open [cards] (left behind after a failed skip in a halted, limited,
-  /// stopped or too-large turn, or during restart recovery). Re-reads each row
-  /// from the store first; false when a transition throws or does not move the
-  /// row.
+  /// stopped or too-large turn). Re-reads each row from the store first; when a
+  /// transition loses its compare-and-set (for example an Allow or read-only
+  /// denial committing concurrently), re-reads once and retries if still open.
+  /// Returns false when a transition throws or the row stays open.
   Future<bool> skipCards(
     List<AiMessage> cards, {
     required String text,
     String? reason,
   }) async {
     for (final card in cards) {
-      final snap = await ctx.snapshot();
-      final fresh = snap == null ? null : ctx.cardById(snap, card.id);
-      if (fresh == null ||
-          (fresh.state != AiMessageState.allowed &&
-              fresh.state != AiMessageState.pending)) {
-        continue;
-      }
-      if (!await _skip(
-        fresh,
-        text,
-        reason: reason,
-        from: fresh.state,
-        requireTransition: true,
-      )) {
-        return false;
-      }
+      var fresh = await _readCard(card.id);
+      if (!_isOpen(fresh)) continue;
+      final first = await _trySkip(fresh!, text, reason: reason);
+      if (first == _SkipAttempt.failed) return false;
+      if (first == _SkipAttempt.won) continue;
+
+      // Lost CAS: re-read; if another caller closed it we are done, otherwise
+      // retry once from its fresh open state (e.g. pending -> allowed).
+      fresh = await _readCard(card.id);
+      if (!_isOpen(fresh)) continue;
+      final retry = await _trySkip(fresh!, text, reason: reason);
+      if (retry == _SkipAttempt.failed) return false;
+      if (retry == _SkipAttempt.won) continue;
+
+      // Lost CAS a second time: fail only if the row is still open.
+      fresh = await _readCard(card.id);
+      if (_isOpen(fresh)) return false;
     }
     return true;
   }
@@ -129,13 +131,32 @@ class ToolBatch {
     return true;
   }
 
+  bool _isOpen(AiMessage? card) =>
+      card != null &&
+      (card.state == AiMessageState.allowed ||
+          card.state == AiMessageState.pending);
+
+  Future<AiMessage?> _readCard(int id) async {
+    final snap = await ctx.snapshot();
+    return snap == null ? null : ctx.cardById(snap, id);
+  }
+
   Future<bool> _skip(
     AiMessage card,
     String text, {
     String? reason,
     List<AiPart> extra = const [],
     AiMessageState from = AiMessageState.allowed,
-    bool requireTransition = false,
+  }) async =>
+      await _trySkip(card, text, reason: reason, extra: extra, from: from) !=
+      _SkipAttempt.failed;
+
+  Future<_SkipAttempt> _trySkip(
+    AiMessage card,
+    String text, {
+    String? reason,
+    List<AiPart> extra = const [],
+    AiMessageState? from,
   }) async {
     final call = callOf(card);
     // A row missing its call part cannot build skipped parts: quarantine it
@@ -143,24 +164,24 @@ class ToolBatch {
     final parts = call == null
         ? null
         : [...skippedParts(card, call, text, reason: reason), ...extra];
-    return _guard(
-      () => ctx.store.transition(
+    try {
+      final moved = await ctx.store.transition(
         card.id,
-        from: from,
+        from: from ?? card.state,
         to: AiMessageState.skipped,
         parts: parts,
-      ),
-      requireResult: requireTransition,
-    );
+      );
+      return moved ? _SkipAttempt.won : _SkipAttempt.lost;
+    } on Object catch (e, s) {
+      ctx.report(e, s);
+      return _SkipAttempt.failed;
+    }
   }
 
-  Future<bool> _guard(
-    Future<bool> Function() body, {
-    bool requireResult = false,
-  }) async {
+  Future<bool> _guard(Future<bool> Function() body) async {
     try {
-      final moved = await body();
-      return requireResult ? moved : true;
+      await body();
+      return true;
     } on Object catch (e, s) {
       ctx.report(e, s);
       return false;
@@ -409,6 +430,8 @@ class ToolBatch {
     return BatchEnd.done;
   }
 }
+
+enum _SkipAttempt { won, lost, failed }
 
 final _callRound = RegExp(r'^t\d+-r(\d+)-\d+$');
 

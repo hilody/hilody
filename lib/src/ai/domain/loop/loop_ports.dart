@@ -232,6 +232,23 @@ abstract interface class LoopStore {
     List<int>? approvedTrackIds,
   });
 
+  /// Atomically closes every open (`pending` or `allowed`) tool card of
+  /// [conversationId] as `skipped`, moves every `running` row of the
+  /// conversation to `unknown`, and optionally appends a user message
+  /// ([appendUser]) — all in one transaction.
+  ///
+  /// Open tool rows are re-selected inside the transaction; [skipParts] builds
+  /// the replacement parts for each row that carries a [ToolCallPart] (a row
+  /// without one, or when [skipParts] returns null, is quarantined with a
+  /// state-only move). Returns the appended user message id when [appendUser]
+  /// is given, or null otherwise. Throws [LoopStoreTooLarge] without mutating
+  /// anything when [appendUser] or a skip's parts exceed the row cap.
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  });
+
   /// Call when a turn ends (flattens it when a blob was too large).
   Future<void> endTurn(int turnId);
 }

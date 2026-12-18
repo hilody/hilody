@@ -140,6 +140,44 @@ class _PauseLatestTurnStore extends LoopStoreAdapter {
   }
 }
 
+class _RaceOnSkipStore extends LoopStoreAdapter {
+  _RaceOnSkipStore(
+    super.store, {
+    required this.targetCardId,
+    required this.onBeforeFirstSkip,
+    this.alwaysReturnFalse = false,
+  });
+
+  final int targetCardId;
+  final Future<void> Function() onBeforeFirstSkip;
+  final bool alwaysReturnFalse;
+  bool _raced = false;
+
+  @override
+  Future<bool> transition(
+    int messageId, {
+    required AiMessageState from,
+    required AiMessageState to,
+    List<AiPart>? parts,
+    LoopError? error,
+  }) async {
+    if (messageId == targetCardId && to == AiMessageState.skipped) {
+      if (alwaysReturnFalse) return false;
+      if (!_raced && from == AiMessageState.pending) {
+        _raced = true;
+        await onBeforeFirstSkip();
+      }
+    }
+    return super.transition(
+      messageId,
+      from: from,
+      to: to,
+      parts: parts,
+      error: error,
+    );
+  }
+}
+
 class _LateErrorWriteTool extends WriteTool {
   const _LateErrorWriteTool(this.pending, {this.onStart});
 
@@ -2527,6 +2565,206 @@ void main() {
       expect(pw.queued.single.ids, [1, 2]);
       expect(confirmOf((await rig.cards()).single)!.approvedTrackIds, isNull);
       await restarted.dispose();
+    });
+  });
+
+  group('N1 skipCards lost CAS re-read', () {
+    for (final kind in ['limit', 'too_large']) {
+      test('Allow committing at the same moment as a $kind skip re-reads and '
+          'closes without internalErrorView or tool execution', () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          script: [replies('never')],
+        );
+        await rig.store.append(
+          NewAiMessage(
+            conversationId: rig.conv.id,
+            role: AiMessageRole.user,
+            parts: const [TextPart('go')],
+          ),
+        );
+        final callA = ToolCallPart.parsed(
+          id: 't1-r1-0',
+          name: 'write_a',
+          args: const {},
+        );
+        final callB = ToolCallPart.parsed(
+          id: 't1-r1-1',
+          name: 'write_b',
+          args: const {},
+        );
+        await rig.store.append(
+          NewAiMessage(
+            conversationId: rig.conv.id,
+            role: AiMessageRole.assistant,
+            state: kind == 'too_large'
+                ? AiMessageState.error
+                : AiMessageState.complete,
+            parts: [
+              const TextPart('x'),
+              callA,
+              callB,
+              if (kind == 'too_large')
+                const ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+            ],
+            installId: 'plug',
+            installGeneration: 1,
+            pluginVersion: 3,
+            model: 'm1',
+          ),
+        );
+        if (kind == 'limit') {
+          await rig.store.append(
+            NewAiMessage(
+              conversationId: rig.conv.id,
+              role: AiMessageRole.tool,
+              state: AiMessageState.error,
+              parts: [
+                callA,
+                errorResult(callA, 'limit reached'),
+                const ErrorPart(
+                  code: limitReachedCode,
+                  kind: 'invalidResponse',
+                ),
+              ],
+            ),
+          );
+        }
+        final cardB = await rig.store.append(
+          NewAiMessage(
+            conversationId: rig.conv.id,
+            role: AiMessageRole.tool,
+            state: AiMessageState.pending,
+            parts: [
+              callB,
+              ConfirmPart(callId: callB.id, status: ConfirmStatus.pending),
+            ],
+          ),
+        );
+
+        late LoopDriver driver;
+        final store = _RaceOnSkipStore(
+          rig.store,
+          targetCardId: cardB.message.id,
+          // Allow commits pending -> allowed right before skipCards's
+          // transition(from: pending), causing a lost CAS.
+          onBeforeFirstSkip: () async {
+            expect(await driver.allow(callB.id), CardAnswer.accepted);
+          },
+        );
+        driver = rig.newDriver(store: store);
+
+        await ((await driver.retry()) as DriverStarted).done;
+
+        expect(rig.tool('write_a').runs, isEmpty);
+        expect(rig.tool('write_b').runs, isEmpty);
+        expect(rig.runner.runs, 0);
+        expect(driver.turnState, TurnState.error);
+        expect(
+          driver.lastView,
+          kind == 'limit' ? limitReachedView : tooLargeView,
+        );
+        final afterB = (await rig.cards()).singleWhere(
+          (c) => c.id == cardB.message.id,
+        );
+        expect(afterB.state, AiMessageState.skipped);
+        expect(
+          resultText(afterB),
+          kind == 'limit' ? limitSkippedText : tooLargeSkippedText,
+        );
+        await driver.dispose();
+      });
+    }
+
+    test('concurrent close winning CAS during skipCards succeeds without '
+        'internalErrorView, while a still-open row fails closed', () async {
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        script: [replies('never')],
+      );
+      await rig.store.append(
+        NewAiMessage(
+          conversationId: rig.conv.id,
+          role: AiMessageRole.user,
+          parts: const [TextPart('go')],
+        ),
+      );
+      final callA = ToolCallPart.parsed(
+        id: 't1-r1-0',
+        name: 'write_a',
+        args: const {},
+      );
+      final callB = ToolCallPart.parsed(
+        id: 't1-r1-1',
+        name: 'write_b',
+        args: const {},
+      );
+      await rig.store.append(
+        NewAiMessage(
+          conversationId: rig.conv.id,
+          role: AiMessageRole.assistant,
+          state: AiMessageState.complete,
+          parts: [const TextPart('x'), callA, callB],
+          installId: 'plug',
+          installGeneration: 1,
+          pluginVersion: 3,
+          model: 'm1',
+        ),
+      );
+      await rig.store.append(
+        NewAiMessage(
+          conversationId: rig.conv.id,
+          role: AiMessageRole.tool,
+          state: AiMessageState.error,
+          parts: [
+            callA,
+            errorResult(callA, 'limit reached'),
+            const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
+          ],
+        ),
+      );
+      final cardB = await rig.store.append(
+        NewAiMessage(
+          conversationId: rig.conv.id,
+          role: AiMessageRole.tool,
+          state: AiMessageState.pending,
+          parts: [
+            callB,
+            ConfirmPart(callId: callB.id, status: ConfirmStatus.pending),
+          ],
+        ),
+      );
+
+      // First: a store returning false while cardB stays open must fail
+      // closed with internalErrorView.
+      final stuckStore = _RaceOnSkipStore(
+        rig.store,
+        targetCardId: cardB.message.id,
+        onBeforeFirstSkip: () async {},
+        alwaysReturnFalse: true,
+      );
+      final stuckDriver = rig.newDriver(store: stuckStore);
+      await ((await stuckDriver.retry()) as DriverStarted).done;
+      expect(stuckDriver.turnState, TurnState.error);
+      expect(stuckDriver.lastView, internalErrorView);
+      await stuckDriver.dispose();
+
+      // Second: concurrent deny closes cardB right before skipCards's
+      // transition -> re-read sees skipped, no internalErrorView.
+      late LoopDriver driver;
+      final denyRaceStore = _RaceOnSkipStore(
+        rig.store,
+        targetCardId: cardB.message.id,
+        onBeforeFirstSkip: () async {
+          expect(await driver.deny(callB.id), CardAnswer.accepted);
+        },
+      );
+      driver = rig.newDriver(store: denyRaceStore);
+      await ((await driver.retry()) as DriverStarted).done;
+      expect(rig.tool('write_b').runs, isEmpty);
+      expect(driver.turnState, TurnState.error);
+      expect(driver.lastView, limitReachedView);
+      await driver.dispose();
     });
   });
 }

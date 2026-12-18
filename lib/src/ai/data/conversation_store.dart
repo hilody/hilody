@@ -672,6 +672,94 @@ class ConversationStore {
     return won;
   }
 
+  /// Atomically closes every open (`pending` or `allowed`) tool card of
+  /// [conversationId] as `skipped`, moves every `running` row of the
+  /// conversation to `unknown`, and optionally appends a user message
+  /// ([appendUser]) — all in one transaction, notifying once after commit.
+  ///
+  /// [appendUser] is size-checked before opening the transaction so an
+  /// [AiStoreTooLarge] mutates nothing. Inside the transaction, open tool rows
+  /// are re-selected directly from SQLite (no ids passed in). Each row's new
+  /// parts are built via [skipParts]; a row with no [ToolCallPart] (or
+  /// unreadable parts, or when [skipParts] returns null) is quarantined by
+  /// moving its state to `skipped` while leaving `parts_json` unchanged. Any
+  /// exception rolls back the entire transaction.
+  ///
+  /// Returns the id of the appended user message when [appendUser] is given,
+  /// or null otherwise.
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) async {
+    final userPartsJson = appendUser == null ? null : encodeParts(appendUser);
+    if (userPartsJson != null) _checkPartsSize(userPartsJson);
+
+    var changed = false;
+    final userId = await _db.transaction<int?>(() async {
+      final openRows = await selectMessagesNoBlob(
+        _db,
+        where:
+            "conversation_id = ? AND role = 'tool' "
+            "AND state IN ('pending', 'allowed')",
+        variables: [Variable.withInt(conversationId)],
+      );
+      for (final row in openRows) {
+        String? nextPartsJson;
+        AiMessage? decoded;
+        try {
+          decoded = messageFromRow(row).message;
+        } on AiPartsException {
+          decoded = null;
+        }
+        if (decoded != null && decoded.parts.any((p) => p is ToolCallPart)) {
+          final nextParts = skipParts(decoded);
+          if (nextParts != null) {
+            nextPartsJson = encodeParts(nextParts);
+            _checkPartsSize(nextPartsJson);
+          }
+        }
+        final n =
+            await (_db.update(_db.aiMessages)..where(
+                  (m) =>
+                      m.id.equals(row.id) &
+                      m.state.isIn(const ['pending', 'allowed']),
+                ))
+                .write(
+                  AiMessagesCompanion(
+                    state: const Value('skipped'),
+                    partsJson: nextPartsJson == null
+                        ? const Value.absent()
+                        : Value(nextPartsJson),
+                  ),
+                );
+        if (n > 0) changed = true;
+      }
+
+      final healed =
+          await (_db.update(_db.aiMessages)..where(
+                (m) =>
+                    m.conversationId.equals(conversationId) &
+                    m.state.equals('running'),
+              ))
+              .write(const AiMessagesCompanion(state: Value('unknown')));
+      if (healed > 0) changed = true;
+
+      if (userPartsJson != null) {
+        changed = true;
+        return _insertRow(
+          conversationId: conversationId,
+          role: AiMessageRole.user.wire,
+          state: AiMessageState.complete.wire,
+          partsJson: userPartsJson,
+        );
+      }
+      return null;
+    });
+    if (changed) _notify();
+    return userId;
+  }
+
   /// Ends a streaming round in one transaction: `streaming → complete` with
   /// [finalParts] and the provider [blob] (live text cleared), and one `tool`
   /// row per draft in [calls] (`pending` with a confirm part for ask-mode

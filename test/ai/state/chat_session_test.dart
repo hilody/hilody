@@ -116,11 +116,47 @@ class _ProbeTool extends AiTool {
 }
 
 class _FlakySkipConversationStore extends ConversationStore {
-  _FlakySkipConversationStore(super.db, {required this.failSkipAt});
+  _FlakySkipConversationStore(
+    super.db, {
+    required this.failSkipAt,
+    this.failLatestTurn = false,
+  });
 
   final int failSkipAt;
+  bool failLatestTurn;
   bool healthy = false;
   int skipsSeen = 0;
+
+  @override
+  Future<List<StoredMessage>> latestTurn(int conversationId) {
+    if (!healthy && failLatestTurn) {
+      throw StateError('injected session snapshot failure');
+    }
+    return super.latestTurn(conversationId);
+  }
+
+  @override
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) {
+    var txSkips = 0;
+    return super.closeOpenCards(
+      conversationId,
+      skipParts: (card) {
+        if (!healthy) {
+          final index = txSkips++;
+          skipsSeen++;
+          if (index >= failSkipAt) {
+            throw StateError('injected session close failure #$index');
+          }
+        }
+        return skipParts(card);
+      },
+      appendUser: appendUser,
+    );
+  }
 
   @override
   Future<bool> transition(
@@ -737,6 +773,188 @@ void main() {
       expect(resultTextOf(mixedRows[1]), interruptedSkippedText);
     });
   }
+
+  test(
+    'R2 permission cleanup waits behind pending recovery: switch to read-only '
+    '(where denying A would commit and B would fail) persists permission at '
+    'once without touching cards, and switch back + Allow B closes B '
+    'interrupted with zero runs',
+    () async {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) =>
+            flakyStore = _FlakySkipConversationStore(db, failSkipAt: 1),
+      );
+      final gen = (await t.h.rows.liveById(t.installId))!.installedAt;
+
+      final conv = await t.store.create(
+        title: 'R2 mixed',
+        permission: AiPermission.ask,
+        installId: t.installId,
+        installGeneration: gen,
+        model: 'gemini-2.5-flash',
+      );
+      await addUser(t.store, conv.id, 'go');
+      final a = await addStreaming(t.store, conv.id, install: t.installId);
+      final cA = ToolCallPart.parsed(
+        id: 't1-r1-0',
+        name: 'write_probe',
+        args: const {},
+      );
+      final cB = ToolCallPart.parsed(
+        id: 't1-r1-1',
+        name: 'write_probe',
+        args: const {},
+      );
+      final committed = await t.store.completeRound(
+        messageId: a,
+        finalParts: [const TextPart('x'), cA, cB],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: cA, needsConfirm: true),
+          ToolCardDraft(call: cB, needsConfirm: true),
+        ],
+      );
+      await t.store.resolveConfirm(
+        committed.cardIds[0],
+        ConfirmStatus.allowed,
+        approvalHash: callHash(cA),
+      );
+
+      // Recovery fails on open (closeOpenCards rolls back A when B throws).
+      expect(await t.session.open(conv.id), isTrue);
+      expect(t.session.state.turnState, TurnState.error);
+      expect(t.session.state.lastView, internalErrorView);
+
+      // Reset skipsSeen so a direct denyOpenWrites call would commit A (index
+      // 0) and fail on B (index 1) — Codex R2's exact sequence.
+      flakyStore.skipsSeen = 0;
+      await t.session.setPermission(AiPermission.readOnly);
+
+      // Permission is persisted immediately so execution checks stay effective.
+      expect(
+        (await t.store.conversation(conv.id))!.permission,
+        AiPermission.readOnly,
+      );
+      expect(
+        await t.store.startCall(committed.cardIds[0], write: true),
+        StartCall.readOnly,
+      );
+      // Cards are untouched while recovery is still pending.
+      final midTools = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(midTools.map((m) => m.state), [
+        AiMessageState.allowed,
+        AiMessageState.pending,
+      ]);
+
+      // Switch back to ask, make storage healthy, and tap Allow on B.
+      await t.session.setPermission(AiPermission.ask);
+      flakyStore.healthy = true;
+      expect(await t.session.allow(cB.id), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+      expect(t.engine.streamRequests, isEmpty);
+
+      final afterTools = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(afterTools.map((m) => m.state), [
+        AiMessageState.skipped,
+        AiMessageState.skipped,
+      ]);
+      expect(resultTextOf(afterTools[0]), interruptedSkippedText);
+      expect(resultTextOf(afterTools[1]), interruptedSkippedText);
+      expect(confirmOf(afterTools[0])?.reason, 'interrupted');
+      expect(confirmOf(afterTools[1])?.reason, 'interrupted');
+    },
+  );
+
+  test(
+    'R2 deferred read-only cleanup runs after pending-only recovery succeeds',
+    () async {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) => flakyStore = _FlakySkipConversationStore(
+          db,
+          failSkipAt: 99,
+          failLatestTurn: true,
+        ),
+      );
+      final gen = (await t.h.rows.liveById(t.installId))!.installedAt;
+
+      final conv = await t.store.create(
+        title: 'Pending deferred read-only',
+        permission: AiPermission.ask,
+        installId: t.installId,
+        installGeneration: gen,
+        model: 'gemini-2.5-flash',
+      );
+      await addUser(t.store, conv.id, 'go');
+      final a = await addStreaming(t.store, conv.id, install: t.installId);
+      final cA = ToolCallPart.parsed(
+        id: 't1-r1-0',
+        name: 'write_probe',
+        args: const {},
+      );
+      final cB = ToolCallPart.parsed(
+        id: 't1-r1-1',
+        name: 'write_probe',
+        args: const {},
+      );
+      await t.store.completeRound(
+        messageId: a,
+        finalParts: [const TextPart('x'), cA, cB],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: cA, needsConfirm: true),
+          ToolCardDraft(call: cB, needsConfirm: true),
+        ],
+      );
+
+      // Snapshot fails at open; switching to read-only persists immediately
+      // while leaving cards untouched until recovery succeeds.
+      expect(await t.session.open(conv.id), isTrue);
+      expect(t.session.state.turnState, TurnState.error);
+      await t.session.setPermission(AiPermission.readOnly);
+      expect(
+        (await t.store.conversation(conv.id))!.permission,
+        AiPermission.readOnly,
+      );
+      final midTools = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(midTools.map((m) => m.state), [
+        AiMessageState.pending,
+        AiMessageState.pending,
+      ]);
+
+      // Storage becomes healthy; recovery succeeds on the pending-only round
+      // and immediately runs the deferred read-only cleanup.
+      flakyStore.healthy = true;
+      expect(await t.session.allow(cA.id), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+      final afterTools = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(afterTools.map((m) => m.state), [
+        AiMessageState.skipped,
+        AiMessageState.skipped,
+      ]);
+      expect(
+        resultTextOf(afterTools[0]),
+        notAllowedNowText(ExecRefusal.readOnly),
+      );
+      expect(
+        resultTextOf(afterTools[1]),
+        notAllowedNowText(ExecRefusal.readOnly),
+      );
+    },
+  );
 
   test('session detached-write guard survives A -> B -> A conversation switches '
       'and releases on late success and late error', () async {

@@ -197,7 +197,11 @@ refuse them.
     still run, and when a write reaches `ToolBatch._runOne` it is skipped with
     `writeStillRunningText` and halts the batch (`BatchEnd.halt`), so every
     later card in that batch — later reads included — is skipped with
-    `writeStillRunningText`. The wait for the tool itself is bounded by `toolTimeout + writeGrace`
+    `writeStillRunningText`. A timed-out write that never settles blocks AI
+    writes in every conversation until the app restarts (D4); the user sees each
+    refused write (and later cards in its batch) as a skipped card
+    (`SkippedCard`, carrying `writeStillRunningText` for the model) and the turn
+    ends idle with no separate banner. The wait for the tool itself is bounded by `toolTimeout + writeGrace`
     (35 s); `stop()` / `dispose()` / `runExclusive` also wait for the store
     writes around it and, in ask mode, for a write's preview, which have no
     deadline of their own.
@@ -301,14 +305,18 @@ refuse them.
     the driver is exposed for any armed action, `LoopDriver.recoverAfterRestart()`
     checks the latest round: when it has at least one unstarted `allowed` (or
     `running`) card or an interrupted barrier from a partial recovery, **all**
-    open cards of that round (`allowed` and `pending`) are skipped as
-    interrupted (`interruptedSkippedText`, `reason: 'interrupted'`, or the
-    round's existing limit/too-large/halt skip wording if already set); a row
-    missing its `ToolCallPart` is quarantined via a state-only move to
-    `skipped`. A round with only `pending` cards stays untouched so the user can
-    approve or let them expire normally. Recovery succeeds only when every
-    transition succeeds and a fresh snapshot confirms no targeted row remains
-    open; on failure, `LoopDriver` keeps recovery pending and ends in
-    `TurnState.error` (`internalErrorView`), gating every armed operation
-    (`retry`, `allow`, `deny`, `send`) to re-run recovery first inside its own
-    flight so no old call can ever execute.
+    open cards of that round (`allowed` and `pending`) are closed atomically in
+    one transaction via `ConversationStore.closeOpenCards` as interrupted
+    (`interruptedSkippedText`, `reason: 'interrupted'`, or the round's existing
+    limit/too-large/halt skip wording if already set; any `running` rows of the
+    conversation become `unknown`; a row missing its `ToolCallPart` is
+    quarantined via a state-only move to `skipped`, parts unchanged; any error
+    rolls back everything). A round with only `pending` cards stays untouched so
+    the user can approve or let them expire normally. Recovery succeeds when the
+    transaction commits (or no close was needed); on failure, `LoopDriver` keeps
+    recovery pending and ends in `TurnState.error` (`internalErrorView`), gating
+    every armed operation (`retry`, `allow`, `deny`, `send`), `stop`, and
+    read-only permission cleanup (`applyPermission` — the permission itself is
+    persisted immediately, while `denyOpenWrites` waits behind recovery and runs
+    only after recovery succeeds) so no old call can ever execute or have its
+    interruption evidence erased.

@@ -776,4 +776,266 @@ void main() {
       expect(AiStoredError.tryParse('not json'), isNull);
     });
   });
+
+  group('closeOpenCards', () {
+    test('closes open cards, quarantines rows without a call part, heals running '
+        'to unknown, appends user row, and notifies once', () async {
+      final other = (await newChat(store)).id;
+      await addUser(store, other, 'other');
+      final otherRound = await toolRound(store, other, callId: 'oc1');
+      await store.transition(
+        otherRound.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+
+      await addUser(store, chat, 'go');
+      final a = await addStreaming(store, chat);
+      final c1 = call('t1-r1-0');
+      final c2 = call('t1-r1-1');
+      final c3 = call('t1-r1-2');
+      final committed = await store.completeRound(
+        messageId: a,
+        finalParts: [const TextPart('x'), c1, c2, c3],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: c1, needsConfirm: false),
+          ToolCardDraft(call: c2, needsConfirm: true),
+          ToolCardDraft(call: c3, needsConfirm: false),
+        ],
+      );
+      // Move c3 to running; add a malformed open row with an UnknownPart
+      // (no ToolCallPart).
+      await store.transition(
+        committed.cardIds[2],
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      const unknownPart = UnknownPart({'type': 'future_part', 'x': 1});
+      final corrupt = await store.append(
+        NewAiMessage(
+          conversationId: chat,
+          role: AiMessageRole.tool,
+          state: AiMessageState.allowed,
+          parts: [unknownPart],
+        ),
+      );
+
+      // Drain setup notifications, then count notifications of closeOpenCards.
+      await Future<void>.delayed(Duration.zero);
+      var notifies = 0;
+      final sub = store.changes.listen((_) => notifies++);
+      addTearDown(sub.cancel);
+
+      final userId = await store.closeOpenCards(
+        chat,
+        skipParts: (card) {
+          final c = callOf(card);
+          if (c == null) return null;
+          return skippedParts(
+            card,
+            c,
+            interruptedSkippedText,
+            reason: 'interrupted',
+          );
+        },
+        appendUser: const [TextPart('next turn')],
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifies, 1);
+      expect(userId, isNotNull);
+
+      final r1 = (await store.message(committed.cardIds[0]))!.message;
+      final r2 = (await store.message(committed.cardIds[1]))!.message;
+      final r3 = (await store.message(committed.cardIds[2]))!.message;
+      final rq = (await store.message(corrupt.message.id))!.message;
+      final user = (await store.message(userId!))!.message;
+
+      expect(r1.state, AiMessageState.skipped);
+      expect(resultTextOf(r1), interruptedSkippedText);
+      expect(r2.state, AiMessageState.skipped);
+      expect(resultTextOf(r2), interruptedSkippedText);
+      expect(confirmOf(r2)?.reason, 'interrupted');
+      expect(r3.state, AiMessageState.unknown);
+      // UnknownPart row was quarantined: state moved to skipped, parts kept.
+      expect(rq.state, AiMessageState.skipped);
+      expect(rq.parts, [unknownPart]);
+      // User row appended in the same transaction.
+      expect(user.role, AiMessageRole.user);
+      expect(user.state, AiMessageState.complete);
+      expect(user.parts, const [TextPart('next turn')]);
+      // Other conversation's running row is untouched.
+      expect(
+        (await store.message(otherRound.card))!.message.state,
+        AiMessageState.running,
+      );
+    });
+
+    test(
+      'rolls back every change and stays silent when skipParts throws mid-tx',
+      () async {
+        await addUser(store, chat, 'go');
+        final a = await addStreaming(store, chat);
+        final c1 = call('t1-r1-0');
+        final c2 = call('t1-r1-1');
+        final committed = await store.completeRound(
+          messageId: a,
+          finalParts: [const TextPart('x'), c1, c2],
+          blob: '{"b":1}',
+          calls: [
+            ToolCardDraft(call: c1, needsConfirm: false),
+            ToolCardDraft(call: c2, needsConfirm: true),
+          ],
+        );
+        final corrupt = await store.append(
+          NewAiMessage(
+            conversationId: chat,
+            role: AiMessageRole.tool,
+            state: AiMessageState.allowed,
+            parts: const [TextPart('orphan')],
+          ),
+        );
+        final r3 = await toolRound(store, chat, callId: 't1-r1-2');
+        await store.transition(
+          r3.card,
+          from: AiMessageState.allowed,
+          to: AiMessageState.running,
+        );
+
+        final countBefore = (await store.messages(chat)).length;
+        await Future<void>.delayed(Duration.zero);
+        var notifies = 0;
+        final sub = store.changes.listen((_) => notifies++);
+        addTearDown(sub.cancel);
+
+        await expectLater(
+          store.closeOpenCards(
+            chat,
+            skipParts: (card) {
+              if (card.id == committed.cardIds[1]) {
+                throw StateError('boom on card B');
+              }
+              return skippedParts(
+                card,
+                callOf(card)!,
+                interruptedSkippedText,
+                reason: 'interrupted',
+              );
+            },
+            appendUser: const [TextPart('should roll back')],
+          ),
+          throwsStateError,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(notifies, 0);
+        expect((await store.messages(chat)).length, countBefore);
+        expect(
+          (await store.message(committed.cardIds[0]))!.message.state,
+          AiMessageState.allowed,
+        );
+        expect(
+          (await store.message(committed.cardIds[1]))!.message.state,
+          AiMessageState.pending,
+        );
+        expect(
+          (await store.message(corrupt.message.id))!.message.state,
+          AiMessageState.allowed,
+        );
+        expect(
+          (await store.message(r3.card))!.message.state,
+          AiMessageState.running,
+        );
+      },
+    );
+
+    test('validates appendUser size before opening transaction (no mutation on '
+        'AiStoreTooLarge)', () async {
+      final tight = ConversationStore(
+        db,
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+      );
+      addTearDown(tight.dispose);
+
+      await addUser(tight, chat, 'go');
+      final r = await toolRound(tight, chat, callId: 'c1');
+      var called = 0;
+      await Future<void>.delayed(Duration.zero);
+      var notifies = 0;
+      final sub = tight.changes.listen((_) => notifies++);
+      addTearDown(sub.cancel);
+
+      await expectLater(
+        tight.closeOpenCards(
+          chat,
+          skipParts: (card) {
+            called++;
+            return skippedParts(card, callOf(card)!, interruptedSkippedText);
+          },
+          appendUser: [TextPart('x' * 600)],
+        ),
+        throwsA(isA<AiStoreTooLarge>()),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(called, 0);
+      expect(notifies, 0);
+      expect(
+        (await tight.message(r.card))!.message.state,
+        AiMessageState.allowed,
+      );
+    });
+
+    test(
+      'returns null and emits no notify when nothing is open and appendUser '
+      'is omitted; re-selects pending->allowed cards inside the transaction',
+      () async {
+        await addUser(store, chat, 'go');
+        final r = await toolRound(
+          store,
+          chat,
+          callId: 'c1',
+          needsConfirm: true,
+        );
+        // Move pending -> allowed before closeOpenCards; no ids passed in.
+        await store.resolveConfirm(
+          r.card,
+          ConfirmStatus.allowed,
+          approvalHash: 'h1',
+        );
+
+        await Future<void>.delayed(Duration.zero);
+        var notifies = 0;
+        final sub = store.changes.listen((_) => notifies++);
+        addTearDown(sub.cancel);
+
+        final first = await store.closeOpenCards(
+          chat,
+          skipParts: (card) => skippedParts(
+            card,
+            callOf(card)!,
+            interruptedSkippedText,
+            reason: 'interrupted',
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(first, isNull);
+        expect(notifies, 1);
+        expect(
+          (await store.message(r.card))!.message.state,
+          AiMessageState.skipped,
+        );
+
+        // Calling again with no open/running rows and no appendUser is quiet.
+        final second = await store.closeOpenCards(
+          chat,
+          skipParts: (_) => throw StateError('no open rows expected'),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(second, isNull);
+        expect(notifies, 1);
+      },
+    );
+  });
 }
