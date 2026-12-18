@@ -63,6 +63,12 @@ class FakeFavorites implements FavoritesController {
   }
 
   @override
+  Future<List<TrackId>> removeFavorites(List<TrackId> tracks) async {
+    await setFavorite(tracks, false);
+    return List.of(tracks);
+  }
+
+  @override
   Future<void> toggle(TrackId track) async {
     if (!_toggleEnabled) {
       unexpectedCalls.add('toggle');

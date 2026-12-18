@@ -32,7 +32,20 @@ class FavoritesRepository implements FavoritesController {
   Future<void> setFavorite(List<TrackId> tracks, bool favorite) {
     final ids = {for (final t in tracks) t.value}.toList();
     if (ids.isEmpty) return Future.value();
-    return _db.transaction(() => favorite ? _add(ids) : _remove(ids));
+    return _db.transaction(() async {
+      if (favorite) {
+        await _add(ids);
+      } else {
+        await _remove(ids);
+      }
+    });
+  }
+
+  @override
+  Future<List<TrackId>> removeFavorites(List<TrackId> tracks) {
+    final ids = {for (final t in tracks) t.value}.toList();
+    if (ids.isEmpty) return Future.value(const []);
+    return _db.transaction(() => _remove(ids));
   }
 
   @override
@@ -41,12 +54,17 @@ class FavoritesRepository implements FavoritesController {
     await (live.isEmpty ? _add([track.value]) : _remove([track.value]));
   });
 
-  Future<void> _remove(List<int> ids) async {
-    var removed = 0;
-    await for (final chunk in _chunks(ids)) {
-      removed += await _db.customUpdate(
+  Future<List<TrackId>> _remove(List<int> ids) async {
+    final live = await _liveFavorites(ids);
+    if (live.isEmpty) return const [];
+    final removedIds = [
+      for (final id in ids)
+        if (live.contains(id)) id,
+    ];
+    await for (final chunk in _chunks(removedIds)) {
+      await _db.customUpdate(
         'DELETE FROM playlist_entries WHERE track_id IN '
-        '(${_marks(chunk)}) AND playlist_id IN '
+        '(${_marks(chunk)}) AND deleted_at IS NULL AND playlist_id IN '
         '(SELECT id FROM playlists WHERE uid = ? AND deleted_at IS NULL)',
         variables: [
           for (final id in chunk) Variable.withInt(id),
@@ -56,7 +74,6 @@ class FavoritesRepository implements FavoritesController {
         updateKind: UpdateKind.delete,
       );
     }
-    if (removed == 0) return;
     // Same strictly-increasing rule as every other playlist write.
     await _db.customUpdate(
       'UPDATE playlists SET updated_at = MAX(?, updated_at + 1) '
@@ -68,6 +85,7 @@ class FavoritesRepository implements FavoritesController {
       updates: {_db.playlists},
       updateKind: UpdateKind.update,
     );
+    return [for (final id in removedIds) TrackId(id)];
   }
 
   Future<void> _add(List<int> ids) =>

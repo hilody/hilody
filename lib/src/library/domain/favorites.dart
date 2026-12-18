@@ -8,5 +8,9 @@ abstract interface class FavoritesController {
   /// changes nothing) when a track does not exist and [favorite] is true.
   Future<void> setFavorite(List<TrackId> tracks, bool favorite);
 
+  /// Removes [tracks] from Favorites in one transaction and returns the ids
+  /// that actually had a live favorite entry removed (in input order).
+  Future<List<TrackId>> removeFavorites(List<TrackId> tracks);
+
   Future<void> toggle(TrackId track);
 }

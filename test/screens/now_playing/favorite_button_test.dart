@@ -33,6 +33,10 @@ class _SlowFavorites implements FavoritesController {
   }
 
   @override
+  Future<List<TrackId>> removeFavorites(List<TrackId> tracks) =>
+      setFavorite(tracks, false).then((_) => List.of(tracks));
+
+  @override
   Future<void> toggle(TrackId track) => setFavorite([track], true);
 }
 

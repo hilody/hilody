@@ -6,6 +6,8 @@ import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
 import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart'
     show purgeRemovedPlaylistEntries, removedEntryGraceMs;
@@ -16,15 +18,28 @@ import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/membership/favorite_flows.dart';
 import 'package:hilody/src/library/ui/membership/membership_texts.dart';
+import 'package:hilody/src/library/ui/menus/open_menu.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KDestructiveButton, SelectionRow;
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart'
+    show
+        KChip,
+        KDestructiveButton,
+        KOverlayPageScope,
+        SelectionRow,
+        buildHilodyTheme;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/fake_favorites.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../browse/support/library_fixture.dart';
+import '../menus/menu_fakes.dart';
 import 'membership_invariant.dart';
 
 Future<BuildContext> _pumpHost(
@@ -789,6 +804,177 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Đã thêm vào Yêu thích'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'bulk stale snapshot [1 local, 2, 3] with only {2, 3} favorited: toast counts 2 and Undo restores only {2, 3}',
+      (tester) async {
+        // local1 is NOT favorited; only r1 and r2 are favorited.
+        await container.read(favoritesControllerProvider).setFavorite([
+          r1,
+          r2,
+        ], true);
+        final ctx = await _pumpHost(tester, container);
+
+        final flow = unfavoriteAndSay(ctx, [local1, r1, r2], now: () => 6000);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+
+        expect(await flow, isTrue);
+        expect(await _favoriteIds(db), isEmpty);
+        expect(await _visibleIds(db), [local1]);
+        expect(
+          find.text('Removed 2 songs from Favorites and library'),
+          findsOneWidget,
+        );
+        await expectLibraryMembershipInvariant(db);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(await _favoriteIds(db), {r1, r2});
+        expect(await _visibleIds(db), containsAll([local1, r1, r2]));
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'un-favoriting from Song Info overlay (including over an open song menu) keeps Undo hit-testable without closing the overlay',
+      (tester) async {
+        tester.view.physicalSize = const Size(500, 2600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await container.read(favoritesControllerProvider).setFavorite([
+          r1,
+        ], true);
+        final pl = await addPlaylist(db, uid: 'pl-info', name: 'Chill');
+        await addEntry(
+          db,
+          pl,
+          local1.value,
+          sortKey: 'a0',
+          uid: 'e-loc',
+          now: 1100,
+        );
+        await addEntry(db, pl, r1.value, sortKey: 'a1', uid: 'e-r1', now: 1200);
+        await addEntry(db, pl, r2.value, sortKey: 'a2', uid: 'e-r2', now: 1300);
+
+        final c = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            fileManagerProvider.overrideWithValue(FakeFileManager()),
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+            remoteSourcesProvider.overrideWithValue(
+              RemoteSources({
+                'audius': const RemoteSourceEntry(
+                  name: 'Audius',
+                  live: true,
+                  account: null,
+                  locked: false,
+                ),
+              }),
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+
+        late BuildContext ctx;
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: c,
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) {
+                    ctx = context;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final r1Info = TrackInfo(
+          id: r1,
+          title: 'Blinding Lights',
+          status: TrackAvailability.remote,
+          relPath: 'r1',
+          artist: 'The Weeknd',
+          remote: RemoteTrackInfo(
+            sourceId: remoteSrc,
+            installId: 'audius',
+            locator: 'r1',
+          ),
+        );
+
+        // Open song menu, then open Song Info over it via the header.
+        final menu = openSongMenu(ctx, r1Info);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Blinding Lights'));
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        final favChip = find.widgetWithText(KChip, en.libraryInfoFavoriteOn);
+        expect(favChip, findsOneWidget);
+
+        // 1) Cancel writes nothing and leaves Song Info open.
+        await tester.tap(favChip);
+        await tester.pumpAndSettle();
+        expect(find.text('Remove from Favorites?'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(await _favoriteIds(db), contains(r1));
+        expect(await _visibleIds(db), contains(r1));
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        // 2) Confirm with box ON: Song Info stays open and Undo is hit-testable on it.
+        await tester.tap(favChip);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(KDestructiveButton));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        expect(await _visibleIds(db), isNot(contains(r1)));
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+
+        // Tapping Undo without closing Song Info restores data.
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(await _favoriteIds(db), contains(r1));
+        expect(await _visibleIds(db), contains(r1));
+        final row = await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(r1.value))).getSingle();
+        expect(row.addedAt, 1000);
+        expect(
+          (await _playlistEntries(db, pl))
+              .where((e) => e.deletedAt == null)
+              .map((e) => (e.uid, e.sortKey, e.addedAt)),
+          [('e-loc', 'a0', 1100), ('e-r1', 'a1', 1200), ('e-r2', 'a2', 1300)],
+        );
+        await expectLibraryMembershipInvariant(db);
+
+        // Cleanly close Song Info and menu below.
+        Navigator.of(ctx, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+        Navigator.of(ctx, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+        await menu;
       },
     );
   });

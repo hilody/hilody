@@ -157,9 +157,10 @@ MenuSpec buildOnlineSongMenuSpec({
     // A song that cannot play has no footer: the queue would skip it.
     queueIds: pluginFacts == null || pluginFacts.queueable ? [id] : const [],
     origin: origin,
-    // Tapping ♥ on a song outside the Library adds it to the Library via the
-    // trigger, making "Add to library" and the plugin go-to rows stale.
-    favoriteClosesMenu: !inLibrary,
+    // Tapping ♥ on an online song can add it to or remove it from the Library
+    // (showing a confirmation dialog and Undo SnackBar), so always close the
+    // menu rather than keeping stale rows or covering the Undo SnackBar.
+    favoriteClosesMenu: true,
   );
 }
 
