@@ -14,9 +14,10 @@ import '../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../library/domain/playlists/playlist_models.dart';
 import '../../../../library/domain/playlists/playlist_store.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
-import '../../../../library/state/favorites_providers.dart';
 import '../../../../library/state/playlists/playlist_providers.dart';
 import '../../../../library/ui/add_to_playlist/add_to_playlist.dart';
+import '../../../../library/ui/membership/favorite_flows.dart';
+import '../../../../library/ui/membership/remove_from_library_flow.dart';
 import '../../../../library/ui/menus/menu_action_runner.dart';
 import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
@@ -55,11 +56,29 @@ Future<String?> _tryResolveLocalCoverKey(
   }
 }
 
+Future<bool> _tryReadInLibrary(
+  ProviderContainer container,
+  String accountUid,
+  String locator,
+) async {
+  try {
+    final locators = await container
+        .read(cloudLibraryLocatorsProvider)
+        .read(accountUid, [locator])
+        .timeout(menuLoadLimit, onTimeout: () => const {});
+    return locators.contains(locator);
+  } on Object catch (e) {
+    _log.warning('cloud library membership check failed: ${e.runtimeType}');
+    return false;
+  }
+}
+
 /// Opens the action menu for a browsed cloud song.
 ///
-/// Offers Favorites, Add to playlist, optional Go to album / Go to artist
-/// (when server ids are present and differ from the current detail page),
-/// Play next, and Add to queue; omits web link, radio, and download actions.
+/// Offers Favorites, Add to playlist, Add / Remove from library (Subsonic
+/// only), optional Go to album / Go to artist (when server ids are present and
+/// differ from the current detail page), Play next, and Add to queue; omits
+/// web link, radio, and download actions.
 Future<void> openCloudSongMenu(
   BuildContext context, {
   required CloudKind kind,
@@ -78,6 +97,10 @@ Future<void> openCloudSongMenu(
           .value
           ?.contains(song.locator) ??
       false;
+  final showLibraryRow = kind == CloudKind.subsonic;
+  final inLibrary =
+      showLibraryRow &&
+      await _tryReadInLibrary(container, accountUid, song.locator);
   final title = cloudSongTitle(song);
   final tags = song.serverTags;
   final artistName = cloudSongArtist(song);
@@ -142,6 +165,35 @@ Future<void> openCloudSongMenu(
             ),
           ),
         ),
+        if (showLibraryRow)
+          inLibrary
+              ? MenuItemSpec(
+                  MenuItemId.library,
+                  icon: KIcons.removeFromLibrary,
+                  title: l10n.libraryMenuRemoveFromLibrary,
+                  action: MenuAction.run(
+                    (ctx) => _removeFromLibrary(
+                      container,
+                      ctx,
+                      accountUid: accountUid,
+                      song: song,
+                      title: title,
+                    ),
+                  ),
+                )
+              : MenuItemSpec(
+                  MenuItemId.library,
+                  icon: KIcons.addToLibrary,
+                  title: l10n.libraryMenuAddToLibrary,
+                  action: MenuAction.run(
+                    (ctx) => _addToLibrary(
+                      container,
+                      ctx,
+                      accountUid: accountUid,
+                      song: song,
+                    ),
+                  ),
+                ),
       ],
       if (showGoAlbum || showGoArtist)
         [
@@ -605,23 +657,86 @@ Future<void> _setFavorite(
   required bool on,
 }) async {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final List<TrackId> ids;
   try {
-    final ids = await container.read(browseTrackWriterProvider).ensureTrack(
+    ids = await container.read(browseTrackWriterProvider).ensureTrack(
       accountUid,
       [song],
     );
-    await container.read(favoritesControllerProvider).setFavorite(ids, on);
   } on Object catch (e) {
     _log.warning('cloud favorite failed: ${e.runtimeType}');
-    if (context.mounted) showAppSnackBar(context, l10n.libraryFavoriteFailed);
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.libraryFavoriteFailed);
+    }
     return;
   }
-  if (context.mounted) {
-    showAppSnackBar(
+  if (!context.mounted) return;
+  if (on) {
+    await favoriteAndSay(
       context,
-      on ? l10n.onlineFavoriteAdded : l10n.onlineFavoriteRemoved,
+      ids,
+      fallbackToast: l10n.onlineFavoriteAdded,
+      container: container,
+    );
+  } else {
+    await unfavoriteAndSay(
+      context,
+      ids,
+      singleTitle: cloudSongTitle(song),
+      container: container,
     );
   }
+}
+
+Future<void> _addToLibrary(
+  ProviderContainer container,
+  BuildContext context, {
+  required String accountUid,
+  required CloudSongItem song,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final result = await container.read(browseTrackWriterProvider).addToLibrary(
+      accountUid,
+      [song],
+    );
+    if (result.added > 0 && messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.libraryAddedToLibrary);
+    }
+  } on Object catch (e) {
+    _log.warning('cloud add to library failed: ${e.runtimeType}');
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.libraryAddToLibraryFailed);
+    }
+  }
+}
+
+Future<void> _removeFromLibrary(
+  ProviderContainer container,
+  BuildContext context, {
+  required String accountUid,
+  required CloudSongItem song,
+  required String title,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final List<TrackId> ids;
+  try {
+    ids = await container.read(browseTrackWriterProvider).ensureTrack(
+      accountUid,
+      [song],
+    );
+  } on Object catch (e) {
+    _log.warning('cloud remove from library failed: ${e.runtimeType}');
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.libraryRemoveFailed);
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  await removeFromLibraryAndSay(context, ids, singleTitle: title);
 }
 
 Future<void> _addToPlaylist(

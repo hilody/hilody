@@ -652,6 +652,159 @@ void main() {
       expect(find.text('Sao chép liên kết'), findsNothing);
       expect(find.text('Phát radio từ bài này'), findsNothing);
       expect(find.text('Thêm vào thư viện'), findsNothing);
+      expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Subsonic song menu adds never-written song to library and removes with Undo',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-lib',
+        'Blinding Lights',
+        'The Weeknd',
+        durationMs: 200000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+
+      final env = await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      await tester.enterText(find.byType(TextField), 'Blinding');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      // Song was never written to DB -> menu shows "Thêm vào thư viện".
+      expect(await env.db.select(env.db.tracks).get(), isEmpty);
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thêm vào thư viện'), findsOneWidget);
+      expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+
+      // Tap Add -> persists row with in_library = 1 and shows toast.
+      await tester.tap(find.text('Thêm vào thư viện'));
+      await tester.pumpAndSettle();
+      var rows = await env.db.select(env.db.tracks).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.inLibrary, 1);
+      expect(find.text('Đã thêm vào thư viện'), findsOneWidget);
+
+      // Reopen menu -> shows "Bỏ khỏi thư viện".
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
+
+      // Tap Remove -> opens confirmation dialog, confirm removes, Undo restores.
+      await tester.tap(find.text('Bỏ khỏi thư viện'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi thư viện?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi thư viện'));
+      await tester.pumpAndSettle();
+
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 0);
+      expect(
+        find.text('Đã bỏ “Blinding Lights” khỏi thư viện'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Hoàn tác'));
+      await tester.pumpAndSettle();
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+    },
+  );
+
+  testWidgets(
+    'Subsonic heart button and song menu route un-favorite through confirmation flow',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-fav',
+        'Shape of You',
+        'Ed Sheeran',
+        durationMs: 233000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+
+      final env = await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      await tester.enterText(find.byType(TextField), 'Shape');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      // 1) Row heart ON on new song -> sets favorite + in_library = 1 + library toast.
+      await tester.tap(byIconButton('Thêm vào Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
+      expect(find.text('Đã thêm vào Yêu thích và Thư viện'), findsOneWidget);
+      var rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 2) Row heart OFF -> Cancel keeps heart filled and song in Favorites + Library.
+      await tester.tap(byIconButton('Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi Yêu thích?'), findsOneWidget);
+      await tester.tap(find.byType(TextButton));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 3) Row heart OFF with check ON -> removes from Favorites and Library; Undo restores.
+      await tester.tap(byIconButton('Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SelectionRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi thư viện'));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Thêm vào Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 0);
+      expect(
+        find.text('Đã bỏ “Shape of You” khỏi Yêu thích và thư viện'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Hoàn tác'));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 4) Song menu OFF with check OFF -> unfavorites only, keeps in Library.
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi Yêu thích?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đã bỏ khỏi Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 5) Song menu ON when already in Library -> plain "Đã thêm vào Yêu thích" toast.
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thêm vào Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đã thêm vào Yêu thích'), findsOneWidget);
     },
   );
 
