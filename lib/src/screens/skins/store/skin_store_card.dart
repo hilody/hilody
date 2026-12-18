@@ -1,0 +1,449 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/package/image_header.dart';
+import '../../../plugins/domain/skins/skin_store_models.dart';
+import '../../../plugins/state/skins/skin_ops.dart';
+import '../../../plugins/state/skins/skin_services_provider.dart';
+import '../../../plugins/state/skins/skin_store_providers.dart';
+import '../../plugins/common/plugin_labels.dart';
+
+/// Height-to-width ratio of a seek bar preview image (800 × 320 = 5:2).
+const double skinPreviewTileAspect = 2 / 5;
+
+/// Vertical space below the 5:2 preview tile in a [SkinStoreCard], scaled with
+/// the user's text scale so 200 % text never overflows.
+double skinStoreCardFooterExtent(BuildContext context) {
+  final scaler = MediaQuery.textScalerOf(context);
+  // Top pad (8) + bottom pad (12) + image-to-text gap (8) + 3 lines + buffer.
+  return KSpace.x2 +
+      KSpace.x3 +
+      KSpace.x2 +
+      scaler.scale(22 + 18 + 18) +
+      KSpace.x3;
+}
+
+/// One card in the skin store grid: static 5:2 preview image on top, three
+/// text lines (name · "Đang dùng" / author, "Từ {repo}" for non-Hilody repos ·
+/// package size) and one icon action right of the text (⬆ Cập nhật / 🗑 Gỡ /
+/// ⬇ Cài). In-use cards draw a 2 px `primary` border and a ✓ badge.
+class SkinStoreCard extends ConsumerStatefulWidget {
+  const SkinStoreCard({
+    super.key,
+    required this.item,
+    required this.inUse,
+    required this.updating,
+    required this.onTap,
+    required this.onAction,
+  });
+
+  final SkinStoreItem item;
+  final bool inUse;
+  final bool updating;
+
+  /// Tapping the card opens Xem thử.
+  final VoidCallback onTap;
+
+  /// Tapping the trailing icon button: update in place, remove confirm, or
+  /// open Xem thử for install.
+  final VoidCallback onAction;
+
+  @override
+  ConsumerState<SkinStoreCard> createState() => _SkinStoreCardState();
+}
+
+class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
+  bool _focused = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final item = widget.item;
+    final inUse = widget.inUse;
+    final externalRepo =
+        item.sourceRepoName != null && !isHilodySkinRepo(item.sourceRepoUrl)
+        ? item.sourceRepoName!
+        : null;
+    final sizeText = item.size != null ? formatPackageSize(item.size!) : '';
+
+    final String line2;
+    final bool line2Primary;
+    final String line3;
+    if (inUse) {
+      line2 = l10n.skinsInUse;
+      line2Primary = true;
+      line3 = externalRepo != null
+          ? (sizeText.isNotEmpty
+                ? '${l10n.skinsFromRepo(externalRepo)} · $sizeText'
+                : l10n.skinsFromRepo(externalRepo))
+          : sizeText;
+    } else {
+      line2Primary = false;
+      if (externalRepo != null) {
+        final fromRepo = l10n.skinsFromRepo(externalRepo);
+        line2 = item.author.trim().isNotEmpty
+            ? '${item.author.trim()} · $fromRepo'
+            : fromRepo;
+      } else {
+        line2 = item.author.trim();
+      }
+      line3 = sizeText;
+    }
+
+    final stateLabel = inUse
+        ? l10n.skinsInUse
+        : switch (item.state) {
+            SkinStoreItemState.updateAvailable => l10n.skinsStateUpdatable,
+            SkinStoreItemState.installed => l10n.skinsStateInstalled,
+            SkinStoreItemState.notInstalled ||
+            SkinStoreItemState.needsNewerApp => l10n.skinsStateNotInstalled,
+          };
+
+    final bg = Color.alphaBlend(
+      scheme.onSurface.withValues(alpha: _hovered ? 0.08 : 0.0),
+      scheme.surfaceContainerLow,
+    );
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: bg,
+              shape: RoundedRectangleBorder(
+                borderRadius: KRadius.lg,
+                side: BorderSide(
+                  color: inUse ? scheme.primary : const Color(0x00000000),
+                  width: 2,
+                ),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: KRadius.lg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      selected: inUse,
+                      label: l10n.skinsCardSemantics(item.name, stateLabel),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          onTap: widget.onTap,
+                          onFocusChange: (f) => setState(() => _focused = f),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              KSpace.x2,
+                              KSpace.x2,
+                              KSpace.x2,
+                              KSpace.x3,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AspectRatio(
+                                  aspectRatio: 1 / skinPreviewTileAspect,
+                                  child: _SkinStorePreviewPicture(item: item),
+                                ),
+                                const KGap(KSpace.x2),
+                                Expanded(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: ExcludeSemantics(
+                                          child: Padding(
+                                            padding:
+                                                const EdgeInsetsDirectional.only(
+                                                  start: KSpace.x1,
+                                                ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  item.name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: text.titleSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                                Text(
+                                                  line2,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: text.bodySmall?.copyWith(
+                                                    color: line2Primary
+                                                        ? scheme.primary
+                                                        : scheme
+                                                              .onSurfaceVariant,
+                                                    fontWeight: line2Primary
+                                                        ? FontWeight.w700
+                                                        : null,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  line3,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: text.bodySmall
+                                                      ?.copyWith(
+                                                        color: scheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      _actionButton(l10n, scheme),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (inUse)
+          PositionedDirectional(
+            top: KSpace.x3,
+            end: KSpace.x3,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox.square(
+                    dimension: 22,
+                    child: Icon(
+                      KIcons.check,
+                      size: KIconSize.xs,
+                      color: scheme.onPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: KFocusRing(
+              focused: _focused,
+              radius: KRadius.lg,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _actionButton(AppLocalizations l10n, ColorScheme scheme) {
+    if (widget.updating) {
+      return const SizedBox.square(
+        dimension: KLayout.minTarget,
+        child: Center(
+          child: SizedBox.square(
+            dimension: KIconSize.sm,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    return switch (widget.item.state) {
+      SkinStoreItemState.updateAvailable => KIconButton(
+        icon: KIcons.upload,
+        tooltip: l10n.skinsCardUpdateTooltip(widget.item.name),
+        color: scheme.primary,
+        onPressed: widget.onAction,
+      ),
+      SkinStoreItemState.installed => KIconButton(
+        icon: KIcons.delete,
+        tooltip: l10n.skinsCardRemoveTooltip(widget.item.name),
+        color: scheme.error,
+        onPressed: widget.onAction,
+      ),
+      SkinStoreItemState.notInstalled ||
+      SkinStoreItemState.needsNewerApp => KIconButton(
+        icon: KIcons.download,
+        tooltip: l10n.skinsCardInstallTooltip(widget.item.name),
+        color: scheme.primary,
+        onPressed: widget.onAction,
+      ),
+    };
+  }
+}
+
+class _SkinStorePreviewPicture extends ConsumerWidget {
+  const _SkinStorePreviewPicture({required this.item});
+
+  final SkinStoreItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final installed = item.installed;
+    final preview = item.preview;
+    final catalogUrl = dark
+        ? (preview?.dark ?? preview?.light)
+        : (preview?.light ?? preview?.dark);
+
+    Uint8List? bytes;
+    var loading = false;
+
+    if (installed != null && installed.packageDir != null) {
+      final local = ref.watch(
+        skinInstalledPreviewProvider((installId: item.installId, dark: dark)),
+      );
+      if (local.isLoading) {
+        loading = true;
+      } else {
+        bytes = local.value;
+      }
+    }
+
+    if (bytes == null &&
+        !loading &&
+        catalogUrl != null &&
+        item.sourceRepoId != null) {
+      final remote = ref.watch(
+        skinCatalogPreviewProvider((
+          repoId: item.sourceRepoId!,
+          url: catalogUrl,
+          sha256: null,
+          size: null,
+        )),
+      );
+      if (remote.isLoading) {
+        loading = true;
+      } else {
+        bytes = remote.value;
+      }
+    }
+
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: KRadius.md,
+        ),
+        child: ClipRRect(
+          borderRadius: KRadius.md,
+          child: loading
+              ? const SizedBox.expand()
+              : bytes == null
+              ? _emptyTile(scheme)
+              : KPreviewImage(
+                  bytes: bytes,
+                  intrinsicSize: _intrinsicSizeOf(bytes),
+                  borderRadius: KRadius.md,
+                  errorBuilder: (_, _, _) => _emptyTile(scheme),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Size? _intrinsicSizeOf(Uint8List bytes) {
+    final header = readImageHeader(
+      bytes.length >= 4 &&
+              bytes[0] == 0x52 &&
+              bytes[1] == 0x49 &&
+              bytes[2] == 0x46 &&
+              bytes[3] == 0x46
+          ? 'preview.webp'
+          : 'preview.png',
+      bytes,
+    );
+    if (header.problem != null || header.width <= 0 || header.height <= 0) {
+      return null;
+    }
+    return Size(header.width.toDouble(), header.height.toDouble());
+  }
+
+  Widget _emptyTile(ColorScheme scheme) => Center(
+    child: Icon(
+      KIcons.imageOff,
+      size: KIconSize.md,
+      color: scheme.onSurfaceVariant,
+    ),
+  );
+}
+
+/// Skeleton placeholder card shown while the skin store is loading.
+class SkinStorePlaceholderCard extends StatelessWidget {
+  const SkinStorePlaceholderCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainerLow,
+          shape: KShape.of(KRadius.lg),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x2,
+            KSpace.x2,
+            KSpace.x2,
+            KSpace.x3,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 1 / skinPreviewTileAspect,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: KRadius.md,
+                  ),
+                ),
+              ),
+              const KGap(KSpace.x3),
+              const KSkeletonLine(fontSize: 14, widthFactor: 0.65),
+              const KGap(KSpace.x2),
+              const KSkeletonLine(fontSize: 12, widthFactor: 0.4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

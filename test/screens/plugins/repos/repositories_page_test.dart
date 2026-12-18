@@ -3,17 +3,25 @@ import 'dart:async';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
+import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
+import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/plugins/repos/add_repository_dialog.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
+import 'package:hilody/src/screens/skins/common/hilody_skin_suggestion_row.dart';
+import 'package:hilody/src/screens/skins/skin_paths.dart';
+import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, ListView, TextButton, TextField;
 
 import '../../../support/icon_button_finders.dart';
+import '../../skins/support/skin_store_fixtures.dart' show FakeSkinOps;
 import '../support/plugin_fixtures.dart';
 
 const _repos = [
@@ -419,5 +427,66 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('opened from skin store vs plugin store', () {
+    testWidgets(
+      'empty Repositories opened from Kho plugin shows no Hilody skin suggestion',
+      (tester) async {
+        await pumpPlugins(
+          tester,
+          StoreFixture(repos: const []),
+          location: _path,
+        );
+        expect(find.text('No repository yet.'), findsOneWidget);
+        expect(find.byType(HilodySkinSuggestionRow), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'empty Repositories opened from skin store shows Hilody skin suggestion under empty card, adds via normal path, and Back returns to skin store',
+      (tester) async {
+        final ops = FakeStoreOps();
+        await pumpPlugins(
+          tester,
+          StoreFixture(repos: const [], ops: ops),
+          location: SkinPaths.repositories,
+          overrides: [
+            skinOpsProvider.overrideWithValue(FakeSkinOps()),
+            skinStoreItemsProvider.overrideWithValue(const AsyncData([])),
+            installedSkinsProvider.overrideWithValue(const AsyncData([])),
+            skinActivityProvider.overrideWith(
+              (_) => Stream.value(const SkinActivitySnapshot()),
+            ),
+          ],
+        );
+
+        final emptyText = find.text('No repository yet.');
+        final suggestion = find.byType(HilodySkinSuggestionRow);
+        expect(emptyText, findsOneWidget);
+        expect(suggestion, findsOneWidget);
+        expect(
+          tester.getTopLeft(suggestion).dy,
+          greaterThan(tester.getBottomLeft(emptyText).dy),
+        );
+
+        // Add repository dialog has no suggestion inside it.
+        await _openAdd(tester);
+        expect(find.byType(TextField), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // Tapping suggestion adds official Hilody skins URL + SnackBar.
+        await tester.tap(suggestion);
+        await tester.pumpAndSettle();
+        expect(ops.added, [hilodySkinsRepoUrl]);
+        expect(find.text('Added Hilody repository.'), findsOneWidget);
+
+        // Back arrow returns to Cửa hàng skin.
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SkinStorePage), findsOneWidget);
+      },
+    );
   });
 }

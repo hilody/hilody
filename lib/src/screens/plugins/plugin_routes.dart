@@ -16,7 +16,12 @@ GoRoute buildPluginsRoute() => GoRoute(
   routes: [
     GoRoute(
       path: 'repositories',
-      pageBuilder: (_, state) => _page(state, const RepositoriesPage()),
+      pageBuilder: (_, state) => _page(
+        state,
+        RepositoriesPage(
+          fromSkins: state.uri.queryParameters['from'] == 'skins',
+        ),
+      ),
     ),
     GoRoute(
       path: 'p/:installId',
