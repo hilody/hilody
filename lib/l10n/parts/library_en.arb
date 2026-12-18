@@ -85,6 +85,7 @@
   "libraryUnitGenres": "genres",
   "libraryUnitLanguages": "languages",
   "libraryUnitFolders": "folders",
+  "libraryUnitMusicFolders": "music folders",
   "libraryPlayAll": "Play",
   "libraryShuffle": "Shuffle",
   "libraryPlayAlbum": "Play album",
@@ -353,6 +354,9 @@
     }
   },
   "libraryFolderNoSubfolders": "No subfolders",
+  "libraryFolderNoMatch": "No folders or songs in this folder match.",
+  "libraryFoldersNoMatch": "No folders match.",
+  "libraryFolderSearchAll": "Search all folders",
   "libraryMenuExcludeNamed": "Exclude “{name}” from library",
   "@libraryMenuExcludeNamed": {
     "placeholders": {

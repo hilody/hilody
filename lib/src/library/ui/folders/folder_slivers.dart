@@ -246,6 +246,7 @@ class FolderSongsHeader extends ConsumerWidget {
         .watch(songIdsProvider((scope: scope, sort: sort, filter: filter)))
         .value
         ?.length;
+    if (count == 0 && pathLine == null) return const SizedBox.shrink();
     final title = count == null
         ? ''
         : direct
@@ -263,8 +264,57 @@ class FolderSongsHeader extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          if (count != 0)
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
         ],
+      ),
+    );
+  }
+}
+
+/// Empty filter state for a folder level, root list or flat list.
+class FolderNoMatch extends StatelessWidget {
+  const FolderNoMatch({super.key, required this.message, this.onSearchAll});
+
+  final String message;
+
+  /// Offered on a level or roots list to jump to the flat list keeping the
+  /// filter; null in the flat list itself.
+  final VoidCallback? onSearchAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final search = onSearchAll;
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: KSpace.x6,
+          horizontal: KSpace.x4,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            if (search != null) ...[
+              const SizedBox(height: KSpace.x2),
+              TextButton.icon(
+                onPressed: search,
+                icon: const Icon(KIcons.search, size: KIconSize.sm),
+                label: Text(l10n.libraryFolderSearchAll),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

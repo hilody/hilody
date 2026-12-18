@@ -1896,6 +1896,12 @@ abstract class AppLocalizations {
   /// **'folders'**
   String get libraryUnitFolders;
 
+  /// No description provided for @libraryUnitMusicFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'music folders'**
+  String get libraryUnitMusicFolders;
+
   /// No description provided for @libraryPlayAll.
   ///
   /// In en, this message translates to:
@@ -2423,6 +2429,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No subfolders'**
   String get libraryFolderNoSubfolders;
+
+  /// No description provided for @libraryFolderNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders or songs in this folder match.'**
+  String get libraryFolderNoMatch;
+
+  /// No description provided for @libraryFoldersNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders match.'**
+  String get libraryFoldersNoMatch;
+
+  /// No description provided for @libraryFolderSearchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all folders'**
+  String get libraryFolderSearchAll;
 
   /// No description provided for @libraryMenuExcludeNamed.
   ///
