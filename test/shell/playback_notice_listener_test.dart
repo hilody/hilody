@@ -7,6 +7,8 @@ import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_loading.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
+import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -218,6 +220,96 @@ void main() {
       await settleIo(tester);
       expect(find.text(text), findsNothing);
     });
+  });
+
+  group('pausing notice on screen', () {
+    const busyText = 'Zing is not answering: paused at this track.';
+
+    Future<UiHost> startPaused(WidgetTester tester) async {
+      final remote = FakeRemotePlayback()
+        ..fallback = const RemoteFailure(
+          RemoteFailureKind.busy,
+          origin: PluginOrigin('inst-1'),
+          sourceName: 'Zing',
+        );
+      final host = await pumpWithPlayer(
+        tester,
+        const PlaybackNoticeListener(child: Text('page')),
+        play: false,
+        remoteTracks: 1,
+        remote: remote,
+      );
+      host.h.engine.failEveryRemoteLoad = true;
+      await host.run(tester, host.h.play);
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsOneWidget);
+      return host;
+    }
+
+    testWidgets('stays past 10 s with a close button until dismissed', (
+      tester,
+    ) async {
+      await startPaused(tester);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsOneWidget);
+      expect(find.byTooltip('Close'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsNothing);
+    });
+
+    testWidgets('closes when the action is tapped', (tester) async {
+      final host = await startPaused(tester);
+      host.h.engine.failEveryRemoteLoad = false;
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(busyText), findsOneWidget);
+      await host.tap(tester, find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsNothing);
+      expect(host.h.c.intent.name, 'playing');
+    });
+
+    testWidgets('closes when playback starts again with Play', (tester) async {
+      final host = await startPaused(tester);
+      host.h.engine.failEveryRemoteLoad = false;
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(busyText), findsOneWidget);
+      await host.run(tester, host.h.c.play);
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsNothing);
+    });
+
+    testWidgets('closes when another song starts playing', (tester) async {
+      final host = await startPaused(tester);
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(busyText), findsOneWidget);
+      // Entry 1 is the first local track after the single remote track.
+      final localEntryId = host.h.c.queueState.items[1].entryId;
+      await host.run(tester, () => host.h.c.playEntry(localEntryId));
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(busyText), findsNothing);
+    });
+
+    testWidgets(
+      'a newer notice replaces it and is not closed when playback resumes',
+      (tester) async {
+        final host = await startPaused(tester);
+        host.h.engine.failEveryRemoteLoad = false;
+        await host.run(tester, host.h.c.previous);
+        await settleIo(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('This is the first track'), findsOneWidget);
+        expect(find.text(busyText), findsNothing);
+        await host.run(tester, host.h.c.play);
+        await settleIo(tester);
+        await tester.pump();
+        expect(find.text('This is the first track'), findsOneWidget);
+      },
+    );
   });
 
   testWidgets('a notice becomes a snack bar while a track is current', (

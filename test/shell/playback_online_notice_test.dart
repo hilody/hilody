@@ -4,12 +4,15 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 PausedRateLimited _limited({
   Duration length = const Duration(seconds: 60),
@@ -202,13 +205,103 @@ void main() {
         NoticeAction.openSettings,
       );
     });
+
+    test('only pausing notices stay open until dismissed', () {
+      expect(noticeStaysUntilDismissed(PausedOffline(retry: () {})), isTrue);
+      expect(
+        noticeStaysUntilDismissed(
+          PausedSourceBusy(sourceName: 'Audius', retry: () {}),
+        ),
+        isTrue,
+      );
+      expect(
+        noticeStaysUntilDismissed(
+          const PausedNeedsConfig(sourceName: 'Audius', installId: 'a'),
+        ),
+        isTrue,
+      );
+      expect(
+        noticeStaysUntilDismissed(
+          const PausedNeedsConfig(
+            sourceName: 'Navidrome',
+            origin: CloudOrigin('uid-1', kind: 'subsonic'),
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        noticeStaysUntilDismissed(TrackFailed('Song', retry: () {})),
+        isTrue,
+      );
+      expect(noticeStaysUntilDismissed(const TrackFailed('Song')), isFalse);
+      expect(noticeStaysUntilDismissed(const SourceSlow('Audius')), isFalse);
+      expect(noticeStaysUntilDismissed(_limited()), isFalse);
+      expect(noticeStaysUntilDismissed(const FirstTrack()), isFalse);
+      expect(noticeStaysUntilDismissed(const QueueEnd()), isFalse);
+      expect(noticeStaysUntilDismissed(const QueueEmpty()), isFalse);
+      expect(noticeStaysUntilDismissed(const FocusDenied()), isFalse);
+      expect(
+        noticeStaysUntilDismissed(
+          const TrackSkipped('Song', UnplayableReason.missing, 1),
+        ),
+        isFalse,
+      );
+      expect(
+        noticeStaysUntilDismissed(const RepeatCycled(RepeatMode.one)),
+        isFalse,
+      );
+    });
   });
 
   group('snack bars', () {
-    testWidgets('a local notice has no action', (tester) async {
+    testWidgets('a local notice has no action and closes after 4 s', (
+      tester,
+    ) async {
       await _show(tester, const TrackFailed('Song'));
       expect(find.text('Could not play “Song”'), findsOneWidget);
       expect(find.byType(SnackBarAction), findsNothing);
+      expect(find.byTooltip('Close'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not play “Song”'), findsNothing);
+    });
+
+    testWidgets('pausing notices stay past 10 s and close on close button', (
+      tester,
+    ) async {
+      for (final notice in <PlaybackNotice>[
+        PausedOffline(retry: () {}),
+        PausedSourceBusy(sourceName: 'Audius', retry: () {}),
+        const PausedNeedsConfig(sourceName: 'Audius', installId: 'a'),
+        TrackFailed(
+          'Song',
+          sourceName: 'Audius',
+          cause: RemoteFailureCause.linkRefused,
+          code: '403',
+          retry: () {},
+        ),
+      ]) {
+        await _show(tester, notice);
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.byTooltip('Close'), findsOneWidget);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+      }
+    });
+
+    testWidgets('a newer notice replaces a pausing notice', (tester) async {
+      await _show(tester, PausedSourceBusy(sourceName: 'Audius', retry: () {}));
+      final context = tester.element(find.text('show'));
+      showPlaybackNotice(context, const QueueEnd());
+      await tester.pumpAndSettle();
+      expect(find.text('End of the queue'), findsOneWidget);
+      expect(find.textContaining('paused at this track'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('retry runs the callback once', (tester) async {

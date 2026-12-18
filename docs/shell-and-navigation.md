@@ -93,6 +93,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
   `openCloudAccountProvider(router)` (default `router.go('/online')`;
   `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
+  Pausing notices (`PausedOffline`, `PausedSourceBusy`, `PausedNeedsConfig`,
+  `TrackFailed` with `retry`) use `showAppSnackBarOn(persistent: true)` (close
+  icon, no timeout) and close when `PlayerController.nowPlaying` resumes
+  (`playing` flips true).
   `RepeatNoticeToast` replaces visible repeat toasts without calling
   `clearSnackBars` (which would drop removal-undo toasts).
   `PlaybackLoadingAnnouncer` speaks loading transitions once `shown` flips true.
