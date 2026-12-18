@@ -63,12 +63,6 @@ pub(crate) fn scaled_plan(
     if side <= SCALED_DECODE_ABOVE || header.sampling.len() == 4 {
         return None;
     }
-    let coeff_bytes = progressive_coefficient_bytes(&header);
-    // Progressive coefficients stay at full size regardless of output scale,
-    // so no coarser scale can bring the decode within the cap.
-    if coeff_bytes >= MAX_DECODE_BYTES {
-        return None;
-    }
     let mut decoder = jpeg_decoder::Decoder::new(Cursor::new(bytes));
     let (want_width, want_height) = match crop_side.filter(|&side| side > 0) {
         // The decoder scales by the smallest factor that reaches the request
@@ -84,26 +78,20 @@ pub(crate) fn scaled_plan(
             (side, side)
         }
     };
-    let min_width = header.width.div_ceil(8);
-    let mut prev_width = None;
     let mut request = want_width;
     let (width, height, output) = loop {
         let (width, height) = decoder.scale(request, want_height).ok()?;
-        if prev_width.is_some_and(|prev| width >= prev) {
-            return None;
-        }
         let output = u64::from(width) * u64::from(height) * header.sampling.len() as u64;
         // The output is held about twice: component planes, then the
         // interleaved pixels.
-        if coeff_bytes + 2 * output <= MAX_DECODE_BYTES {
+        if progressive_coefficient_bytes(&header) + 2 * output <= MAX_DECODE_BYTES {
             break (width, height, output);
         }
         // When asked, give up resolution rather than the cover: try the next
         // coarser scale, down to 1/8.
-        if !degrade || crop_side.is_none() || width <= min_width {
+        if !degrade || crop_side.is_none() || u32::from(width) * 8 <= u32::from(header.width) {
             return None;
         }
-        prev_width = Some(width);
         request = width.div_ceil(2);
     };
     Some(ScaledPlan {
