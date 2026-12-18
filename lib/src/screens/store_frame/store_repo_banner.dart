@@ -1,53 +1,34 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/format/time_of_day_text.dart';
-import '../../plugins/state/store_ops.dart';
 import '../../plugins/state/store_view_models.dart';
 import '../plugins/common/plugin_labels.dart';
 
 /// Repository error or offline band placed above a store list: one repo failed
 /// (its name, why, when the saved list is from), several failed, or every
 /// repository failed for lack of a network. Renders nothing when all is well.
-class StoreRepoBanner extends ConsumerWidget {
+class StoreRepoBanner extends StatelessWidget {
   const StoreRepoBanner({
     super.key,
     required this.repos,
-    this.onRefreshAll,
-    this.onRefreshRepo,
+    required this.onRetryAll,
+    required this.onRetryRepo,
   });
 
   final List<RepoView> repos;
-  final VoidCallback? onRefreshAll;
-  final void Function(int repoId)? onRefreshRepo;
+  final VoidCallback onRetryAll;
+  final void Function(int repoId) onRetryRepo;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final failed = [
       for (final repo in repos)
         if (repo.errorKind != null) repo,
     ];
     if (failed.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    void retryAll() {
-      final cb = onRefreshAll;
-      if (cb != null) {
-        cb();
-      } else {
-        ref.read(storeOpsProvider).refreshAll();
-      }
-    }
-
-    void retryOne(int repoId) {
-      final cb = onRefreshRepo;
-      if (cb != null) {
-        cb(repoId);
-      } else {
-        ref.read(storeOpsProvider).refresh(repoId);
-      }
-    }
 
     // One failing repository is named; "offline" needs two or more, all down.
     final offline =
@@ -61,7 +42,7 @@ class StoreRepoBanner extends ConsumerWidget {
         title: l10n.pluginsOfflineTitle,
         message: l10n.pluginsOfflineBody,
         actionLabel: l10n.pluginsRetry,
-        onAction: retryAll,
+        onAction: onRetryAll,
       );
     }
     if (failed.length == 1) {
@@ -80,7 +61,7 @@ class StoreRepoBanner extends ConsumerWidget {
                 timeOfDayText(DateTime.fromMillisecondsSinceEpoch(at)),
               ),
         actionLabel: l10n.pluginsRetry,
-        onAction: () => retryOne(repo.id),
+        onAction: () => onRetryRepo(repo.id),
       );
     }
     return KInlineNotice(
@@ -89,7 +70,7 @@ class StoreRepoBanner extends ConsumerWidget {
       title: l10n.pluginsRepoFailedMany(failed.length),
       message: '',
       actionLabel: l10n.pluginsRetry,
-      onAction: retryAll,
+      onAction: onRetryAll,
     );
   }
 }

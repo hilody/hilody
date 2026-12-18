@@ -30,6 +30,8 @@
       }
     }
   },
+  "pluginsRefreshOffline": "Không làm mới được: không có kết nối mạng",
+  "pluginsRefreshFailed": "Không làm mới được repository nào.",
   "pluginsMenuLogsDesktop": "Mở thư mục nhật ký",
   "pluginsMenuLogsMobile": "Chia sẻ nhật ký plugin…",
   "pluginsSearchHint": "Tìm tên, tác giả, repository, host, #loại",

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/platform/state/settings_save_status_provider.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/store_frame/store_frame.dart';
 import 'package:hilody/src/screens/store_frame/store_repo_banner.dart';
@@ -53,10 +54,19 @@ StoreFrame _frame({
     required VoidCallback triggerRefreshAll,
   })?
   onOpenMenu,
-  Widget? banner,
-  Future<void> Function()? onRefreshAll,
-  String? refreshingMessage,
-  String? refreshedMessage,
+  Widget Function(
+    BuildContext, {
+    required VoidCallback triggerRefreshAll,
+    required void Function(int repoId) triggerRefreshRepo,
+  })?
+  bannerBuilder,
+  int repoCount = 0,
+  Future<List<RepoRefreshResult>> Function()? onRefreshAll,
+  Future<RepoRefreshResult?> Function(int repoId)? onRefreshRepo,
+  String Function(int count)? refreshingMessage,
+  String Function(int count)? refreshedMessage,
+  String? refreshOfflineMessage,
+  String? refreshFailedMessage,
   bool noMatch = false,
   VoidCallback? onClearFilters,
   List<KStoreSection> sections = const [],
@@ -86,10 +96,14 @@ StoreFrame _frame({
   menuTooltip: 'More options',
   onOpenMenu:
       onOpenMenu ?? (_, {required viaKeyboard, required triggerRefreshAll}) {},
-  banner: banner,
+  bannerBuilder: bannerBuilder,
+  repoCount: repoCount,
   onRefreshAll: onRefreshAll,
+  onRefreshRepo: onRefreshRepo,
   refreshingMessage: refreshingMessage,
   refreshedMessage: refreshedMessage,
+  refreshOfflineMessage: refreshOfflineMessage,
+  refreshFailedMessage: refreshFailedMessage,
   noMatch: noMatch,
   noMatchMessage: 'No matching items.',
   clearFiltersLabel: 'Clear filters',
@@ -291,24 +305,31 @@ void main() {
   });
 
   testWidgets(
-    'pull to refresh on mobile calls refresh once, shows row then SnackBar',
+    'pull to refresh on mobile calls refresh once, drops RefreshIndicator '
+    'spinner while row stays, then shows SnackBar',
     (tester) async {
       final search = TextEditingController();
       addTearDown(search.dispose);
       var calls = 0;
-      final gate = Completer<void>();
+      final gate = Completer<List<RepoRefreshResult>>();
       VoidCallback? menuRefresh;
       await _pumpFrame(
         tester,
         size: const Size(400, 900),
         child: _frame(
           search: search,
+          repoCount: 2,
           onRefreshAll: () {
             calls++;
             return gate.future;
           },
-          refreshingMessage: 'Refreshing 2 repositories…',
-          refreshedMessage: 'Refreshed 2 repositories.',
+          refreshingMessage: (n) => n == 1
+              ? 'Refreshing 1 repository…'
+              : 'Refreshing $n repositories…',
+          refreshedMessage: (n) =>
+              n == 1 ? 'Refreshed 1 repository.' : 'Refreshed $n repositories.',
+          refreshOfflineMessage: "Couldn't refresh: no network connection",
+          refreshFailedMessage: "Couldn't refresh any repository.",
           onOpenMenu: (_, {required viaKeyboard, required triggerRefreshAll}) {
             menuRefresh = triggerRefreshAll;
           },
@@ -331,8 +352,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
       expect(calls, 1);
       expect(find.text('Refreshing 2 repositories…'), findsOneWidget);
+      // L2: only the refreshing row spins; RefreshIndicator spinner is gone.
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      expect(find.byType(KStoreRefreshingRow), findsOneWidget);
 
       // Triggering via ⋮ while in flight must not start a second refresh.
       await tester.tap(byIconButton('More options'));
@@ -341,7 +366,7 @@ void main() {
       await tester.pump();
       expect(calls, 1);
 
-      gate.complete();
+      gate.complete(const [RepoRefreshResult(1), RepoRefreshResult(2)]);
       await tester.pumpAndSettle();
       expect(find.text('Refreshing 2 repositories…'), findsNothing);
       expect(find.text('Refreshed 2 repositories.'), findsOneWidget);
@@ -349,24 +374,99 @@ void main() {
     },
   );
 
+  group('refresh result SnackBar (M1)', () {
+    Future<void> runRefreshOutcome(
+      WidgetTester tester,
+      List<RepoRefreshResult> results,
+    ) async {
+      final search = TextEditingController();
+      addTearDown(search.dispose);
+      await _pumpFrame(
+        tester,
+        size: const Size(1400, 900),
+        child: _frame(
+          search: search,
+          repoCount: results.length,
+          onRefreshAll: () async => results,
+          refreshingMessage: (n) => n == 1
+              ? 'Refreshing 1 repository…'
+              : 'Refreshing $n repositories…',
+          refreshedMessage: (n) =>
+              n == 1 ? 'Refreshed 1 repository.' : 'Refreshed $n repositories.',
+          refreshOfflineMessage: "Couldn't refresh: no network connection",
+          refreshFailedMessage: "Couldn't refresh any repository.",
+          onOpenMenu: (_, {required viaKeyboard, required triggerRefreshAll}) {
+            triggerRefreshAll();
+          },
+        ),
+      );
+      await tester.tap(byIconButton('More options'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('all ok reports total count', (tester) async {
+      await runRefreshOutcome(tester, const [
+        RepoRefreshResult(1),
+        RepoRefreshResult(2),
+      ]);
+      expect(find.text('Refreshed 2 repositories.'), findsOneWidget);
+    });
+
+    testWidgets('partial failure counts only succeeded repos', (tester) async {
+      await runRefreshOutcome(tester, const [
+        RepoRefreshResult(1),
+        RepoRefreshResult(2, RepoError.badStatus),
+      ]);
+      expect(find.text('Refreshed 1 repository.'), findsOneWidget);
+      expect(find.text('Refreshed 2 repositories.'), findsNothing);
+    });
+
+    testWidgets('every repo failing offline shows offline SnackBar', (
+      tester,
+    ) async {
+      await runRefreshOutcome(tester, const [
+        RepoRefreshResult(1, RepoError.network),
+        RepoRefreshResult(2, RepoError.timeout),
+      ]);
+      expect(
+        find.text("Couldn't refresh: no network connection"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'every repo failing non-offline shows generic failure SnackBar',
+      (tester) async {
+        await runRefreshOutcome(tester, const [
+          RepoRefreshResult(1, RepoError.badStatus),
+          RepoRefreshResult(2, RepoError.network),
+        ]);
+        expect(find.text("Couldn't refresh any repository."), findsOneWidget);
+      },
+    );
+  });
+
   testWidgets('desktop omits pull to refresh; menu refresh still runs once', (
     tester,
   ) async {
     final search = TextEditingController();
     addTearDown(search.dispose);
     var calls = 0;
-    final gate = Completer<void>();
+    final gate = Completer<List<RepoRefreshResult>>();
     await _pumpFrame(
       tester,
       size: const Size(1400, 900),
       child: _frame(
         search: search,
+        repoCount: 1,
         onRefreshAll: () {
           calls++;
           return gate.future;
         },
-        refreshingMessage: 'Refreshing 1 repository…',
-        refreshedMessage: 'Refreshed 1 repository.',
+        refreshingMessage: (n) =>
+            n == 1 ? 'Refreshing 1 repository…' : 'Refreshing $n repositories…',
+        refreshedMessage: (n) =>
+            n == 1 ? 'Refreshed 1 repository.' : 'Refreshed $n repositories.',
         onOpenMenu: (_, {required viaKeyboard, required triggerRefreshAll}) {
           triggerRefreshAll();
         },
@@ -377,51 +477,75 @@ void main() {
     await tester.pump();
     expect(calls, 1);
     expect(find.text('Refreshing 1 repository…'), findsOneWidget);
-    gate.complete();
+    gate.complete(const [RepoRefreshResult(1)]);
     await tester.pumpAndSettle();
     expect(find.text('Refreshing 1 repository…'), findsNothing);
     expect(find.text('Refreshed 1 repository.'), findsOneWidget);
   });
 
-  testWidgets('error banner renders above list and Retry fires callback', (
-    tester,
-  ) async {
-    final search = TextEditingController();
-    addTearDown(search.dispose);
-    final retried = <int>[];
-    await _pumpFrame(
-      tester,
-      child: _frame(
-        search: search,
-        banner: StoreRepoBanner(
-          repos: const [
-            RepoView(
-              id: 7,
-              name: 'Demo Repo',
-              url: 'https://r.example.com/p.json',
-              pluginCount: 0,
-              errorKind: 'badStatus',
+  testWidgets(
+    'banner Retry uses frame refresh flow (row + SnackBar) for single and all',
+    (tester) async {
+      final search = TextEditingController();
+      addTearDown(search.dispose);
+      final retried = <int>[];
+      final oneGate = Completer<RepoRefreshResult?>();
+      await _pumpFrame(
+        tester,
+        child: _frame(
+          search: search,
+          repoCount: 1,
+          onRefreshRepo: (id) {
+            retried.add(id);
+            return oneGate.future;
+          },
+          refreshingMessage: (n) => n == 1
+              ? 'Refreshing 1 repository…'
+              : 'Refreshing $n repositories…',
+          refreshedMessage: (n) =>
+              n == 1 ? 'Refreshed 1 repository.' : 'Refreshed $n repositories.',
+          refreshOfflineMessage: "Couldn't refresh: no network connection",
+          refreshFailedMessage: "Couldn't refresh any repository.",
+          bannerBuilder:
+              (_, {required triggerRefreshAll, required triggerRefreshRepo}) =>
+                  StoreRepoBanner(
+                    repos: const [
+                      RepoView(
+                        id: 7,
+                        name: 'Demo Repo',
+                        url: 'https://r.example.com/p.json',
+                        pluginCount: 0,
+                        errorKind: 'badStatus',
+                      ),
+                    ],
+                    onRetryAll: triggerRefreshAll,
+                    onRetryRepo: triggerRefreshRepo,
+                  ),
+          sections: [
+            KStoreSection.rows(
+              title: 'Available (1)',
+              itemCount: 1,
+              itemBuilder: (_, _) =>
+                  const SizedBox(height: 56, child: Text('Entry')),
             ),
           ],
-          onRefreshRepo: retried.add,
         ),
-        sections: [
-          KStoreSection.rows(
-            title: 'Available (1)',
-            itemCount: 1,
-            itemBuilder: (_, _) =>
-                const SizedBox(height: 56, child: Text('Entry')),
-          ),
-        ],
-      ),
-    );
-    expect(
-      find.text('Couldn\'t load Demo Repo: file not found'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Retry'));
-    expect(retried, [7]);
-  });
+      );
+      expect(
+        find.text("Couldn't load Demo Repo: file not found"),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(retried, [7]);
+      expect(find.text('Refreshing 1 repository…'), findsOneWidget);
+
+      oneGate.complete(const RepoRefreshResult(7));
+      await tester.pumpAndSettle();
+      expect(find.text('Refreshing 1 repository…'), findsNothing);
+      expect(find.text('Refreshed 1 repository.'), findsOneWidget);
+    },
+  );
 
   group('grid builder column layout', () {
     Widget gridFrame(TextEditingController search) => _frame(

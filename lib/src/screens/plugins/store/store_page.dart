@@ -120,14 +120,23 @@ class _StorePageState extends ConsumerState<StorePage> {
               ),
             );
           },
-      banner: repos.any((r) => r.errorKind != null)
-          ? StoreRepoBanner(repos: repos)
+      bannerBuilder: repos.any((r) => r.errorKind != null)
+          ? (_, {required triggerRefreshAll, required triggerRefreshRepo}) =>
+                StoreRepoBanner(
+                  repos: repos,
+                  onRetryAll: triggerRefreshAll,
+                  onRetryRepo: triggerRefreshRepo,
+                )
           : null,
+      repoCount: repos.length,
       onRefreshAll: repos.isEmpty
           ? null
           : () => ref.read(storeOpsProvider).refreshAll(),
-      refreshingMessage: l10n.pluginsRefreshingRepos(repos.length),
-      refreshedMessage: l10n.pluginsRefreshedRepos(repos.length),
+      onRefreshRepo: (id) => ref.read(storeOpsProvider).refresh(id),
+      refreshingMessage: l10n.pluginsRefreshingRepos,
+      refreshedMessage: l10n.pluginsRefreshedRepos,
+      refreshOfflineMessage: l10n.pluginsRefreshOffline,
+      refreshFailedMessage: l10n.pluginsRefreshFailed,
       loading: loading,
       errorMessage: hasError ? l10n.pluginsLoadFailed : null,
       emptyCard: _kindApplied && bare

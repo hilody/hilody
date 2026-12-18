@@ -8318,6 +8318,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsRefreshOffline =>
+      'Couldn\'t refresh: no network connection';
+
+  @override
+  String get pluginsRefreshFailed => 'Couldn\'t refresh any repository.';
+
+  @override
   String get pluginsMenuLogsDesktop => 'Open log folder';
 
   @override

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../plugins/domain/install/repo_results.dart';
+import '../plugins/common/plugin_labels.dart';
 import '../settings/ui/settings_scaffold.dart';
 
 /// Shared page frame for catalog stores (Kho plugin, Cửa hàng skin, and
@@ -11,9 +13,9 @@ import '../settings/ui/settings_scaffold.dart';
 ///   when [filterDiffers]), and ⋮ menu button;
 /// - pinned search field with ✕ (omitted when [showSearch] is false);
 /// - mobile pull-to-refresh at the top of the list (the same refresh flow as
-///   ⋮ › Làm mới tất cả: shows [refreshingMessage] while running, then a
-///   SnackBar with [refreshedMessage] when done);
-/// - optional repository error [banner];
+///   ⋮ › Làm mới tất cả and banner Thử lại: shows [refreshingMessage] while
+///   running, then a SnackBar from the per-repo results when done);
+/// - optional repository error [bannerBuilder];
 /// - loading / error / [emptyCard] / [noMatch] / [sections] (rows or responsive
 ///   card grid, hiding empty sections) + [footer].
 class StoreFrame extends StatefulWidget {
@@ -33,10 +35,14 @@ class StoreFrame extends StatefulWidget {
     required this.onOpenMenu,
     this.showSearch = true,
     this.maxWidth = KLayout.settings,
-    this.banner,
+    this.bannerBuilder,
+    this.repoCount = 0,
     this.onRefreshAll,
+    this.onRefreshRepo,
     this.refreshingMessage,
     this.refreshedMessage,
+    this.refreshOfflineMessage,
+    this.refreshFailedMessage,
     this.loading = false,
     this.errorMessage,
     this.emptyCard,
@@ -80,19 +86,41 @@ class StoreFrame extends StatefulWidget {
 
   final double maxWidth;
 
-  /// Repository error or offline notice placed above the list.
-  final Widget? banner;
+  /// Builds the repository error or offline notice placed above the list.
+  /// Passes [triggerRefreshAll] and [triggerRefreshRepo] so Retry uses the
+  /// frame's refresh flow (refreshing row + SnackBar).
+  final Widget Function(
+    BuildContext context, {
+    required VoidCallback triggerRefreshAll,
+    required void Function(int repoId) triggerRefreshRepo,
+  })?
+  bannerBuilder;
 
-  /// Refreshes all repositories. Null disables mobile pull-to-refresh (when
-  /// there are no repositories).
-  final Future<void> Function()? onRefreshAll;
+  /// Repository count passed to [refreshingMessage] when refreshing all.
+  final int repoCount;
 
-  /// Live-region row shown while [onRefreshAll] is running ("Đang làm mới N
-  /// repository…").
-  final String? refreshingMessage;
+  /// Refreshes all repositories and returns per-repo results. Null disables
+  /// mobile pull-to-refresh (when there are no repositories).
+  final Future<List<RepoRefreshResult>> Function()? onRefreshAll;
 
-  /// SnackBar shown after [onRefreshAll] finishes ("Đã làm mới N repository.").
-  final String? refreshedMessage;
+  /// Refreshes a single repository (used by a single-repository banner Retry).
+  final Future<RepoRefreshResult?> Function(int repoId)? onRefreshRepo;
+
+  /// Live-region row shown while a refresh is running ("Đang làm mới N
+  /// repository…"), given the count of repositories being refreshed.
+  final String Function(int count)? refreshingMessage;
+
+  /// SnackBar shown after a refresh when at least one repository succeeded
+  /// ("Đã làm mới N repository.").
+  final String Function(int count)? refreshedMessage;
+
+  /// SnackBar shown when every refreshed repository failed due to a network or
+  /// timeout error ("Không làm mới được: không có kết nối mạng").
+  final String? refreshOfflineMessage;
+
+  /// SnackBar shown when every refreshed repository failed for another reason
+  /// ("Không làm mới được repository nào.").
+  final String? refreshFailedMessage;
 
   final bool loading;
   final String? errorMessage;
@@ -110,48 +138,88 @@ class StoreFrame extends StatefulWidget {
 
 class _StoreFrameState extends State<StoreFrame> {
   final _filterKey = GlobalKey();
-  bool _refreshing = false;
+  int? _refreshingCount;
   Future<void>? _refreshFuture;
 
-  Future<void> _runRefresh() {
-    final existing = _refreshFuture;
-    if (existing != null) return existing;
+  Future<void> _onPullRefresh() {
+    unawaited(_runRefreshAll());
+    return Future<void>.value();
+  }
+
+  Future<void> _runRefreshAll() {
     final run = widget.onRefreshAll;
     if (run == null) return Future<void>.value();
-    final future = _executeRefresh(run);
+    return _runRefresh(count: widget.repoCount, run: run);
+  }
+
+  Future<void> _runRefreshRepo(int repoId) {
+    final run = widget.onRefreshRepo;
+    if (run == null) return Future<void>.value();
+    return _runRefresh(
+      count: 1,
+      run: () async {
+        final result = await run(repoId);
+        return result == null ? const [] : [result];
+      },
+    );
+  }
+
+  Future<void> _runRefresh({
+    required int count,
+    required Future<List<RepoRefreshResult>> Function() run,
+  }) {
+    final existing = _refreshFuture;
+    if (existing != null) return existing;
+    final future = _executeRefresh(count: count, run: run);
     _refreshFuture = future;
     return future;
   }
 
-  Future<void> _executeRefresh(Future<void> Function() run) async {
-    final doneMessage = widget.refreshedMessage;
-    setState(() => _refreshing = true);
-    var completed = false;
+  Future<void> _executeRefresh({
+    required int count,
+    required Future<List<RepoRefreshResult>> Function() run,
+  }) async {
+    setState(() => _refreshingCount = count);
+    final List<RepoRefreshResult> results;
     try {
-      await run();
-      completed = true;
+      results = await run();
     } finally {
       _refreshFuture = null;
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted) setState(() => _refreshingCount = null);
     }
-    if (completed && mounted && doneMessage != null) {
-      showAppSnackBar(context, doneMessage);
-    }
+    if (!mounted) return;
+    final message = _refreshSnackBar(results);
+    if (message != null) showAppSnackBar(context, message);
+  }
+
+  String? _refreshSnackBar(List<RepoRefreshResult> results) {
+    if (results.isEmpty) return null;
+    final ok = results.where((r) => r.error == null).length;
+    if (ok > 0) return widget.refreshedMessage?.call(ok);
+    final offline = results.every((r) => isNetworkFailure(r.error?.name));
+    return offline ? widget.refreshOfflineMessage : widget.refreshFailedMessage;
   }
 
   @override
   Widget build(BuildContext context) {
-    final banner = widget.banner;
-    final refreshingText = widget.refreshingMessage;
+    final banner = widget.bannerBuilder?.call(
+      context,
+      triggerRefreshAll: () => unawaited(_runRefreshAll()),
+      triggerRefreshRepo: (id) => unawaited(_runRefreshRepo(id)),
+    );
+    final refreshingCount = _refreshingCount;
+    final refreshingText = refreshingCount == null
+        ? null
+        : widget.refreshingMessage?.call(refreshingCount);
     return SettingsScaffold.slivers(
       title: widget.title,
       parentPath: widget.parentPath,
       maxWidth: widget.maxWidth,
       actions: [_filterButton(), _moreButton(context)],
       pinnedBelowHeader: widget.showSearch ? _searchField() : null,
-      onRefresh: widget.onRefreshAll == null ? null : _runRefresh,
+      onRefresh: widget.onRefreshAll == null ? null : _onPullRefresh,
       slivers: [
-        if (_refreshing && refreshingText != null)
+        if (refreshingText != null)
           SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -194,7 +262,7 @@ class _StoreFrameState extends State<StoreFrame> {
     onPressed: ({required viaKeyboard}) => widget.onOpenMenu(
       context,
       viaKeyboard: viaKeyboard,
-      triggerRefreshAll: () => unawaited(_runRefresh()),
+      triggerRefreshAll: () => unawaited(_runRefreshAll()),
     ),
   );
 

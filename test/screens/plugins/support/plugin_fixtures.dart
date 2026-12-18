@@ -118,6 +118,9 @@ class FakeStoreOps implements StoreOps {
   RepoRemoveResult removeResult = RepoRemoveResult.removed;
   Future<void>? addGate;
   Future<void>? refreshAllGate;
+  Future<void>? refreshGate;
+  List<RepoRefreshResult>? refreshAllResults;
+  RepoError? refreshError;
   RepoView? described = const RepoView(
     id: 1,
     name: 'Nhạc Việt Plugins',
@@ -132,13 +135,14 @@ class FakeStoreOps implements StoreOps {
   Future<List<RepoRefreshResult>> refreshAll() async {
     refreshAlls++;
     await refreshAllGate;
-    return const [];
+    return refreshAllResults ?? const [];
   }
 
   @override
   Future<RepoRefreshResult?> refresh(int repoId) async {
     refreshed.add(repoId);
-    return refreshFails ? null : RepoRefreshResult(repoId);
+    await refreshGate;
+    return refreshFails ? null : RepoRefreshResult(repoId, refreshError);
   }
 
   @override
@@ -168,7 +172,11 @@ class StoreFixture {
     this.reviewIds = const [],
     this.updateAllCount = 0,
     FakeStoreOps? ops,
-  }) : ops = ops ?? FakeStoreOps();
+  }) : ops = ops ?? FakeStoreOps() {
+    this.ops.refreshAllResults ??= [
+      for (final r in repos) RepoRefreshResult(r.id),
+    ];
+  }
 
   final List<StoreItem> items;
   final List<PluginRow> live;

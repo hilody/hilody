@@ -11607,6 +11607,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{Refreshed 1 repository.} other{Refreshed {count} repositories.}}'**
   String pluginsRefreshedRepos(int count);
 
+  /// No description provided for @pluginsRefreshOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh: no network connection'**
+  String get pluginsRefreshOffline;
+
+  /// No description provided for @pluginsRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh any repository.'**
+  String get pluginsRefreshFailed;
+
   /// No description provided for @pluginsMenuLogsDesktop.
   ///
   /// In en, this message translates to:

@@ -5765,6 +5765,8 @@
       }
     }
   },
+  "pluginsRefreshOffline": "Couldn't refresh: no network connection",
+  "pluginsRefreshFailed": "Couldn't refresh any repository.",
   "pluginsMenuLogsDesktop": "Open log folder",
   "pluginsMenuLogsMobile": "Share plugin logs…",
   "pluginsSearchHint": "Search name, author, repository, host, #type",

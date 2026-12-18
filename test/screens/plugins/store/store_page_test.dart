@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show Locale, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
@@ -12,7 +13,7 @@ import 'package:hilody/src/screens/plugins/store/store_actions.dart';
 import 'package:hilody/src/screens/plugins/store/store_filter_toggles.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show CustomScrollView, RefreshIndicator;
+    show CustomScrollView, RefreshIndicator, RefreshProgressIndicator;
 
 import '../../../support/icon_button_finders.dart';
 import '../support/plugin_fixtures.dart';
@@ -657,6 +658,109 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(ops.refreshAlls, 1);
+        expect(find.text('Refreshing 2 repositories…'), findsOneWidget);
+        expect(find.byType(RefreshProgressIndicator), findsNothing);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Refreshing 2 repositories…'), findsNothing);
+        expect(find.text('Refreshed 2 repositories.'), findsOneWidget);
+        expect(ops.refreshAlls, 1);
+      },
+    );
+
+    Future<void> pullWith(
+      WidgetTester tester,
+      List<RepoRefreshResult> results,
+    ) async {
+      final ops = FakeStoreOps()..refreshAllResults = results;
+      final fixture = StoreFixture(
+        items: [itemOf('new', StoreItemState.notInstalled, name: 'Fresh')],
+        repos: const [
+          RepoView(id: 1, name: 'Kho A', url: 'a', pluginCount: 1),
+          RepoView(id: 2, name: 'Kho B', url: 'b', pluginCount: 0),
+        ],
+        ops: ops,
+      );
+      await pumpPlugins(tester, fixture, size: const Size(400, 900));
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'pull SnackBar counts only succeeded repos on partial failure',
+      (tester) async {
+        await pullWith(tester, const [
+          RepoRefreshResult(1),
+          RepoRefreshResult(2, RepoError.badStatus),
+        ]);
+        expect(find.text('Refreshed 1 repository.'), findsOneWidget);
+      },
+    );
+
+    testWidgets('pull SnackBar reports offline when every repo fails network', (
+      tester,
+    ) async {
+      await pullWith(tester, const [
+        RepoRefreshResult(1, RepoError.network),
+        RepoRefreshResult(2, RepoError.timeout),
+      ]);
+      expect(
+        find.text("Couldn't refresh: no network connection"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'pull SnackBar reports generic failure when every repo fails non-offline',
+      (tester) async {
+        await pullWith(tester, const [
+          RepoRefreshResult(1, RepoError.badStatus),
+          RepoRefreshResult(2, RepoError.notACatalog),
+        ]);
+        expect(find.text("Couldn't refresh any repository."), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'banner Retry runs through frame refresh flow (row + SnackBar)',
+      (tester) async {
+        final gate = Completer<void>();
+        final ops = FakeStoreOps()
+          ..refreshAllGate = gate.future
+          ..refreshAllResults = const [
+            RepoRefreshResult(1),
+            RepoRefreshResult(2),
+          ];
+        final fixture = StoreFixture(
+          items: [itemOf('new', StoreItemState.notInstalled, name: 'Fresh')],
+          repos: const [
+            RepoView(
+              id: 1,
+              name: 'A',
+              url: 'a',
+              pluginCount: 1,
+              errorKind: 'network',
+            ),
+            RepoView(
+              id: 2,
+              name: 'B',
+              url: 'b',
+              pluginCount: 1,
+              errorKind: 'timeout',
+            ),
+          ],
+          ops: ops,
+        );
+        await pumpPlugins(tester, fixture, size: const Size(400, 900));
+        await tester.tap(find.text('Retry'));
+        await tester.pump();
         expect(ops.refreshAlls, 1);
         expect(find.text('Refreshing 2 repositories…'), findsOneWidget);
 
@@ -664,7 +768,38 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Refreshing 2 repositories…'), findsNothing);
         expect(find.text('Refreshed 2 repositories.'), findsOneWidget);
-        expect(ops.refreshAlls, 1);
+      },
+    );
+
+    testWidgets(
+      'single-repo banner Retry runs through frame refresh flow (row + SnackBar)',
+      (tester) async {
+        final gate = Completer<void>();
+        final ops = FakeStoreOps()..refreshGate = gate.future;
+        final fixture = StoreFixture(
+          items: [itemOf('new', StoreItemState.notInstalled, name: 'Fresh')],
+          repos: const [
+            RepoView(id: 1, name: 'Good', url: 'a', pluginCount: 1),
+            RepoView(
+              id: 2,
+              name: 'Broken',
+              url: 'b',
+              pluginCount: 0,
+              errorKind: 'badStatus',
+            ),
+          ],
+          ops: ops,
+        );
+        await pumpPlugins(tester, fixture, size: const Size(400, 900));
+        await tester.tap(find.text('Retry'));
+        await tester.pump();
+        expect(ops.refreshed, [2]);
+        expect(find.text('Refreshing 1 repository…'), findsOneWidget);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Refreshing 1 repository…'), findsNothing);
+        expect(find.text('Refreshed 1 repository.'), findsOneWidget);
       },
     );
 
@@ -682,6 +817,11 @@ void main() {
       final vi = lookupAppLocalizations(const Locale('vi'));
       expect(vi.pluginsRefreshingRepos(2), 'Đang làm mới 2 repository…');
       expect(vi.pluginsRefreshedRepos(2), 'Đã làm mới 2 repository.');
+      expect(
+        vi.pluginsRefreshOffline,
+        'Không làm mới được: không có kết nối mạng',
+      );
+      expect(vi.pluginsRefreshFailed, 'Không làm mới được repository nào.');
     });
   });
 }

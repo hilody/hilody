@@ -408,5 +408,75 @@ void main() {
         expect(_names(byLang.updates), ['Old Installed Name']);
       },
     );
+
+    test('searching the installed host finds the plugin', () async {
+      final c = _container(renamedFixture());
+      c
+          .read(storeFilterProvider.notifier)
+          .set(const StoreFilter(query: 'old.example'));
+      final view = await _view(c);
+      expect(_names(view.updates), ['Old Installed Name']);
+    });
+
+    test('installed rows sort by installed name, not catalog name', () async {
+      final first = liveRow('id-first', name: 'Alpha Installed');
+      final second = liveRow('id-second', name: 'Omega Installed');
+      final c = _container(
+        StoreFixture(
+          items: [
+            StoreItem(
+              repo: repoRow(1),
+              entry: entryOf('second', name: 'Aardvark Catalog'),
+              installId: 'id-second',
+              state: StoreItemState.updateAvailable,
+              installed: second,
+            ),
+            StoreItem(
+              repo: repoRow(1),
+              entry: entryOf('first', name: 'Zebra Catalog'),
+              installId: 'id-first',
+              state: StoreItemState.updateAvailable,
+              installed: first,
+            ),
+          ],
+          live: [first, second],
+          repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 2)],
+        ),
+      );
+      final view = await _view(c);
+      expect(_names(view.updates), ['Alpha Installed', 'Omega Installed']);
+    });
+
+    test('installed kind (not catalog kind) drives storeKindVisible', () async {
+      final seekbarRow = liveRow(
+        'id-retyped',
+        name: 'Installed Style',
+        kind: 'seekbar',
+      );
+      final c = _container(
+        StoreFixture(
+          items: [
+            StoreItem(
+              repo: repoRow(1),
+              entry: entryOf(
+                'retyped',
+                name: 'Catalog Lyrics',
+                kind: PluginKind.lyrics,
+              ),
+              installId: 'id-retyped',
+              state: StoreItemState.installed,
+              installed: seekbarRow,
+            ),
+          ],
+          live: [seekbarRow],
+          repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
+        ),
+      );
+      // Deselecting all functional kinds keeps an installed cosmetic plugin
+      // visible because its installed kind is seekbar, not catalog lyrics.
+      c.read(storeFilterProvider.notifier).set(const StoreFilter(kinds: {}));
+      final view = await _view(c);
+      expect(_names(view.installed), ['Installed Style']);
+    });
   });
 }

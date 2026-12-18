@@ -7746,6 +7746,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsRefreshOffline =>
+      'Không làm mới được: không có kết nối mạng';
+
+  @override
+  String get pluginsRefreshFailed => 'Không làm mới được repository nào.';
+
+  @override
   String get pluginsMenuLogsDesktop => 'Mở thư mục nhật ký';
 
   @override
