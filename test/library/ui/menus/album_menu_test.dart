@@ -1,15 +1,26 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/browse/menu_targets.dart';
 import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/album_menu.dart';
+import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
+import '../../../database/support/test_db.dart';
+import '../../../support/memory_settings_store.dart';
+import '../../browse/support/library_fixture.dart';
 import 'menu_fixtures.dart';
 
 MenuSpec _menu({
@@ -115,18 +126,114 @@ void main() {
     expect(rowOf(_menu(tracks: 0), MenuItemId.favorite).enabled, isFalse);
   });
 
-  test('dimmed set and hide row for local vs remote scopes', () {
-    final local = _menu();
-    for (final id in [MenuItemId.edit, MenuItemId.ai, MenuItemId.delete]) {
-      expect(rowOf(local, id).soon, isTrue, reason: '$id');
-    }
-    expect(rowOf(local, MenuItemId.hide).soon, isFalse);
-    expect(rowOf(local, MenuItemId.hide).active, isTrue);
-    expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
+  test(
+    'dimmed set and Advanced rows for local, mixed, and online-only albums',
+    () {
+      final local = _menu();
+      for (final id in [MenuItemId.edit, MenuItemId.ai, MenuItemId.delete]) {
+        expect(rowOf(local, id).soon, isTrue, reason: '$id');
+      }
+      expect(rowOf(local, MenuItemId.hide).soon, isFalse);
+      expect(rowOf(local, MenuItemId.hide).active, isTrue);
+      expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
 
-    final mixed = _menu(kinds: (local: 2, remote: 1));
-    expect(rowOf(mixed, MenuItemId.hide).soon, isTrue);
-    expect(rowOf(mixed, MenuItemId.hide).active, isFalse);
+      // Mixed album ("dont smile at me": 1 local + 1 online).
+      final mixed = buildAlbumMenu(
+        AlbumMenuData(
+          album: albumSummary('dont smile at me', 'Billie Eilish', tracks: 2),
+          key: albumKeyOf('dont smile at me', 'Billie Eilish'),
+          ids: trackIds(2),
+          folders: [folderRef('Pop', songs: 1)],
+          kinds: (local: 1, remote: 1),
+        ),
+        const MenuOrigin.list(),
+        env(),
+      );
+      expect(rowIds(mixed.advanced), [MenuItemId.hide, MenuItemId.delete]);
+      expect(rowOf(mixed, MenuItemId.hide).active, isTrue);
+      expect(
+        rowOf(mixed, MenuItemId.hide).subtitle,
+        '1 local song: keep files · 1 online song: remove',
+      );
+      expect(rowOf(mixed, MenuItemId.delete).subtitle, '1 file');
+      expect(hasRow(mixed, MenuItemId.edit), isTrue);
+
+      // Online-only album ("After Hours": 0 local + 8 online).
+      final onlineOnly = buildAlbumMenu(
+        AlbumMenuData(
+          album: albumSummary('After Hours', 'The Weeknd', tracks: 8),
+          key: albumKeyOf('After Hours', 'The Weeknd'),
+          ids: trackIds(8),
+          folders: const [],
+          kinds: (local: 0, remote: 8),
+        ),
+        const MenuOrigin.list(),
+        env(),
+      );
+      expect(rowIds(onlineOnly.advanced), [MenuItemId.library]);
+      final remove = rowOf(onlineOnly, MenuItemId.library);
+      expect(remove.title, 'Remove from library');
+      expect(remove.subtitle, '8 online songs');
+      expect(remove.icon, KIcons.removeFromLibrary);
+      expect(remove.active, isTrue);
+      expect(hasRow(onlineOnly, MenuItemId.delete), isFalse);
+      expect(hasRow(onlineOnly, MenuItemId.edit), isFalse);
+    },
+  );
+
+  test('album of WebDAV present songs gets local-only hide row and can be excluded', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final dav = await addSource(
+      db,
+      kind: SourceKind.webdav,
+      uid: 'dav-1',
+      name: 'NAS',
+    );
+    final id1 = TrackId(
+      await addLibraryTrack(
+        db,
+        source: dav,
+        locator: 'Music/1.flac',
+        title: 'Ocean Eyes',
+        artists: ['Billie Eilish'],
+        album: 'dont smile at me',
+        albumArtist: 'Billie Eilish',
+      ),
+    );
+    final id2 = TrackId(
+      await addLibraryTrack(
+        db,
+        source: dav,
+        locator: 'Music/2.flac',
+        title: 'Copycat',
+        artists: ['Billie Eilish'],
+        album: 'dont smile at me',
+        albumArtist: 'Billie Eilish',
+      ),
+    );
+    final spec = await albumMenuSpec(
+      container,
+      env(),
+      albumKeyOf('dont smile at me', 'Billie Eilish'),
+      const MenuOrigin.list(),
+    );
+    expect(rowIds(spec.advanced), [MenuItemId.hide, MenuItemId.delete]);
+    expect(rowOf(spec, MenuItemId.hide).active, isTrue);
+    expect(rowOf(spec, MenuItemId.hide).subtitle, l10n.libraryMenuHideNote);
+    expect(rowOf(spec, MenuItemId.delete).subtitle, '2 files');
+    expect(hasRow(spec, MenuItemId.edit), isTrue);
+
+    final exclusion = await MembershipRepository(db).exclude([id1, id2], 5000);
+    expect(exclusion.ids, {id1, id2});
   });
 
   test('own page: no "Go to album", no play, no shuffle', () {

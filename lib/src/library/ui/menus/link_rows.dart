@@ -1,9 +1,12 @@
 import 'package:flutter/widgets.dart' show IconData;
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../folders/folder_locations.dart';
+import '../library_locations.dart';
 import 'menu_model.dart';
+import 'menu_origin.dart';
 
 /// From this many targets a link row opens a sub-page instead of unfolding
 /// its chips.
@@ -215,4 +218,58 @@ LinkRow? folderLinks(
       ],
     ),
   );
+}
+
+/// Library artist destinations for a song's [refs]; every artist is kept,
+/// including the page's own artist.
+List<LinkTarget> artistTargets(List<ArtistRef> refs) => [
+  for (final a in refs) LinkTarget(a.name, LibraryLocations.artist(a.key)),
+];
+
+/// "Go to album" row for a song in the library. Omitted on that album's own
+/// page. When the song has no album, returns a dimmed "No album" row if
+/// [showWhenMissing] is true, or null otherwise.
+MenuItemSpec? songAlbumRow(
+  TrackLinks links,
+  MenuOrigin origin,
+  MenuEnv env, {
+  bool showWhenMissing = true,
+}) {
+  final key = links.albumKey;
+  final l10n = env.l10n;
+  if (key == null) {
+    if (!showWhenMissing) return null;
+    return MenuItemSpec(
+      MenuItemId.goAlbum,
+      icon: KIcons.album,
+      title: l10n.libraryMenuGoAlbum,
+      subtitle: l10n.libraryMenuNoAlbum,
+      enabled: false,
+    );
+  }
+  if (origin is AlbumOrigin && origin.key == key) return null;
+  return MenuItemSpec(
+    MenuItemId.goAlbum,
+    icon: KIcons.album,
+    title: l10n.libraryMenuGoAlbum,
+    subtitle: links.albumTitle,
+    action: MenuAction.go(LibraryLocations.album(key)),
+  );
+}
+
+/// "Go to artist" row for a song in the library: plain row for one artist,
+/// open/folded chips for several, or a dimmed "No artist" row when empty.
+MenuItemSpec songArtistRow(List<ArtistRef> refs, AppLocalizations l10n) {
+  final targets = artistTargets(refs);
+  return linkRow(
+    id: MenuItemId.goArtist,
+    icon: KIcons.artists,
+    manyIcon: KIcons.artistsMany,
+    title: l10n.libraryMenuGoArtist,
+    targets: targets,
+    manyText: l10n.libraryArtistCount(targets.length),
+    noneText: l10n.libraryMenuNoArtist,
+    pageKey: 'artists',
+    chipsOnly: true,
+  ).item;
 }

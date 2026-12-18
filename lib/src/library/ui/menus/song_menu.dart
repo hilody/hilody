@@ -5,7 +5,6 @@ import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/menu_targets.dart';
-import '../library_locations.dart';
 import '../membership/exclude_flow.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
@@ -21,6 +20,7 @@ class SongMenuData {
     required this.links,
     required this.favorite,
     required this.selected,
+    this.inLibrary = false,
     this.lyricsLabel,
     this.openLyrics,
     this.online,
@@ -31,6 +31,10 @@ class SongMenuData {
 
   final bool favorite;
   final bool selected;
+
+  /// Whether an online (`remote`) song is currently in the Library; always
+  /// false for local songs.
+  final bool inLibrary;
 
   /// Subtitle of the "Lyrics source" row; null when not known.
   final String? lyricsLabel;
@@ -46,9 +50,9 @@ class SongMenuData {
 
 /// Menu of a song. [origin] is the page the song is listed on: a song on its
 /// album page has no "Go to album", on its folder's page "Show in file
-/// manager" replaces "Go to folder", on an artist's page that artist is left
-/// out of the artist chips. The header opens the song info (the caller wires
-/// it when it renders the menu).
+/// manager" replaces "Go to folder"; on an artist's page all of the song's
+/// artists remain in "Go to artist". The header opens the song info (the caller
+/// wires it when it renders the menu).
 MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final info = data.info;
@@ -60,6 +64,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
       trackLinks: links,
       favorite: data.favorite,
       selected: data.selected,
+      inLibrary: data.inLibrary,
       facts: data.online,
       origin: origin,
       env: env,
@@ -68,26 +73,8 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     );
   }
 
-  // Every artist is a link, the page's own artist included (old app: "always
-  // show all artists in Go to artist"); only the album and the folder have a
-  // self-link rule.
-  List<LinkTarget> artistTargets(List<ArtistRef> refs) => [
-    for (final a in refs) LinkTarget(a.name, LibraryLocations.artist(a.key)),
-  ];
-
-  final goAlbum = _goAlbum(data, origin, env);
-  final artists = artistTargets(links.artists);
-  final artistRow = linkRow(
-    id: MenuItemId.goArtist,
-    icon: KIcons.artists,
-    manyIcon: KIcons.artistsMany,
-    title: l10n.libraryMenuGoArtist,
-    targets: artists,
-    manyText: l10n.libraryArtistCount(artists.length),
-    noneText: l10n.libraryMenuNoArtist,
-    pageKey: 'artists',
-    chipsOnly: true,
-  ).item;
+  final goAlbum = songAlbumRow(links, origin, env);
+  final artistRow = songArtistRow(links.artists, l10n);
   final albumArtists = artistTargets(links.albumArtists);
   final albumArtistRow = albumArtists.isEmpty
       ? null
@@ -194,28 +181,6 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
   );
 }
 
-MenuItemSpec? _goAlbum(SongMenuData data, MenuOrigin origin, MenuEnv env) {
-  final key = data.links.albumKey;
-  final l10n = env.l10n;
-  if (key == null) {
-    return MenuItemSpec(
-      MenuItemId.goAlbum,
-      icon: KIcons.album,
-      title: l10n.libraryMenuGoAlbum,
-      subtitle: l10n.libraryMenuNoAlbum,
-      enabled: false,
-    );
-  }
-  if (origin is AlbumOrigin && origin.key == key) return null;
-  return MenuItemSpec(
-    MenuItemId.goAlbum,
-    icon: KIcons.album,
-    title: l10n.libraryMenuGoAlbum,
-    subtitle: data.links.albumTitle,
-    action: MenuAction.go(LibraryLocations.album(key)),
-  );
-}
-
 /// Rows a caller adds around the song menu's lyrics row, in the same group:
 /// [before] above it, [after] below it.
 typedef SongMenuAroundLyrics = ({
@@ -280,8 +245,7 @@ MenuSpec withSongPageRows(
     ]);
   }
   if (playlistGroup.isNotEmpty) {
-    // Always after the first group: "Go to" in a local menu, the heart group
-    // in an online one, whatever groups follow.
+    // Always right after the first group ("Go to" when present).
     groups.insert(groups.isEmpty ? 0 : 1, playlistGroup);
   }
   if (around != null && !placed) {

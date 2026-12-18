@@ -5,7 +5,11 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
+import '../../domain/membership/library_membership.dart';
 import '../../domain/playlists/playlist_models.dart';
+import '../membership/exclude_flow.dart';
+import '../membership/membership_texts.dart';
+import '../membership/remove_from_library_flow.dart';
 import 'favorite_all.dart';
 import 'menu_model.dart';
 
@@ -159,19 +163,74 @@ MenuItemSpec favoriteAllRow(
   action: MenuAction.run((ctx) => addAllToFavoritesAndSay(ctx, add)),
 );
 
-/// The two "Advanced" rows: hide from the library (live when [hide] is passed,
-/// coming soon otherwise), and delete the files ([count] of them; the Trash on
-/// desktop, still coming soon).
-List<MenuItemSpec> removeRows(MenuEnv env, int count, {MenuAction? hide}) {
+/// The "Advanced" removal rows for local-only, mixed, or online-only tracks:
+///
+/// - Online-only (`local == 0 && remote > 0`): one live "Remove from library"
+///   row with the online song count and no delete-files row.
+/// - Mixed (`local > 0 && remote > 0`): live "Remove from library" with the
+///   mixed subtitle running [excludeOrRemoveAndSay], plus the delete-files row
+///   counting only the local files (`kinds.local`).
+/// - Local-only (or [kinds] null): hide from the library (live when [hide] is
+///   passed or when local-only [ids] are given, coming soon otherwise), plus
+///   the delete-files row (still coming soon).
+List<MenuItemSpec> removeRows(
+  MenuEnv env,
+  int count, {
+  MenuAction? hide,
+  SongKinds? kinds,
+  List<TrackId> ids = const [],
+  String? groupName,
+}) {
   final l10n = env.l10n;
+  final local = kinds?.local ?? count;
+  final remote = kinds?.remote ?? 0;
+
+  if (kinds != null && local == 0 && remote > 0 && ids.isNotEmpty) {
+    return [
+      MenuItemSpec(
+        MenuItemId.library,
+        icon: KIcons.removeFromLibrary,
+        title: l10n.libraryMenuRemoveFromLibrary,
+        subtitle: onlineSongsSubtitle(l10n, remote),
+        action: MenuAction.run(
+          (ctx) => removeFromLibraryAndSay(ctx, ids, groupName: groupName),
+        ),
+      ),
+    ];
+  }
+
+  if (kinds != null && local > 0 && remote > 0 && ids.isNotEmpty) {
+    return [
+      MenuItemSpec(
+        MenuItemId.hide,
+        icon: KIcons.hideFromLibrary,
+        title: l10n.libraryMenuHide,
+        subtitle: mixedHideSubtitle(l10n, local: local, remote: remote),
+        action: MenuAction.run((ctx) => excludeOrRemoveAndSay(ctx, ids)),
+      ),
+      soonRow(
+        MenuItemId.delete,
+        KIcons.delete,
+        env.trash ? l10n.libraryMenuMoveToTrash : l10n.libraryMenuDeleteFiles,
+        subtitle: l10n.libraryMenuFileCount(local),
+        danger: true,
+      ),
+    ];
+  }
+
+  final localHide =
+      hide ??
+      (kinds != null && local > 0 && remote == 0 && ids.isNotEmpty
+          ? MenuAction.run((ctx) => excludeAndSay(ctx, ids))
+          : null);
   return [
-    if (hide != null)
+    if (localHide != null)
       MenuItemSpec(
         MenuItemId.hide,
         icon: KIcons.hideFromLibrary,
         title: l10n.libraryMenuHide,
         subtitle: l10n.libraryMenuHideNote,
-        action: hide,
+        action: localHide,
       )
     else
       soonRow(
@@ -184,7 +243,7 @@ List<MenuItemSpec> removeRows(MenuEnv env, int count, {MenuAction? hide}) {
       MenuItemId.delete,
       KIcons.delete,
       env.trash ? l10n.libraryMenuMoveToTrash : l10n.libraryMenuDeleteFiles,
-      subtitle: l10n.libraryMenuFileCount(count),
+      subtitle: l10n.libraryMenuFileCount(local),
       danger: true,
     ),
   ];

@@ -28,6 +28,7 @@ enum MenuItemId {
   playDirect,
   playlist,
   favorite,
+  library,
   edit,
   select,
   ai,

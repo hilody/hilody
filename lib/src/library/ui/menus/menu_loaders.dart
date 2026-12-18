@@ -34,6 +34,7 @@ import 'folder_menu.dart';
 import 'group_menu.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
+import 'menu_page_presenter.dart' show menuLoadLimit;
 import 'online_menu_facts_loader.dart';
 import 'selection_menu.dart';
 import 'song_lyrics_entry.dart';
@@ -47,14 +48,16 @@ final _log = Logger('library.menu');
 /// hands plain data to the pure builder of its kind.
 
 /// The first value of [provider]. A provider nobody listens to is paused, so
-/// the read holds a listener until the value is there.
+/// the read holds a listener until the value is there or [limit] expires.
 Future<T> _first<T>(
   ProviderContainer container,
-  StreamProvider<T> provider,
-) async {
+  StreamProvider<T> provider, {
+  Duration? limit,
+}) async {
   final hold = container.listen(provider, (_, _) {});
   try {
-    return await container.read(provider.future);
+    final future = container.read(provider.future);
+    return limit == null ? await future : await future.timeout(limit);
   } finally {
     hold.close();
   }
@@ -75,8 +78,12 @@ Future<MenuEnv> loadMenuEnv(
     folders = await _first(
       container,
       musicFoldersProvider,
-    ).timeout(_foldersWait, onTimeout: () => const []);
-  } on Object {
+      limit: _foldersWait,
+    );
+  } on TimeoutException {
+    folders = const [];
+  } on Object catch (e) {
+    _log.warning('music folders for a menu failed: ${e.runtimeType}');
     folders = const [];
   }
   return MenuEnv(
@@ -120,7 +127,15 @@ Future<MenuSpec> songMenuSpec(
   final db = container.read(appDatabaseProvider);
   final links = await trackLinks(db, info.id);
   if (links == null) throw ItemGoneException('track ${info.id}');
-  final favorites = await _first(container, favoriteTrackIdsProvider);
+  final favorites = await _first(
+    container,
+    favoriteTrackIdsProvider,
+    limit: menuLoadLimit,
+  );
+  final inLibrary = info.status == TrackAvailability.remote
+      ? (await container.read(libraryMembershipProvider).inLibraryOf([info.id]))
+            .contains(info.id)
+      : false;
   final entry = container.read(songLyricsEntryProvider);
   String? lyricsLabel;
   if (entry != null) {
@@ -137,6 +152,7 @@ Future<MenuSpec> songMenuSpec(
       links: links,
       favorite: favorites.contains(info.id),
       selected: container.read(librarySelectionProvider).set.contains(info.id),
+      inLibrary: inLibrary,
       lyricsLabel: lyricsLabel,
       online: await loadOnlineMenuFacts(container, info, links),
       openLyrics:
@@ -402,14 +418,19 @@ Future<MenuSpec> selectionMenuSpec(
     for (final id in selection.ids)
       if (!gone.contains(id)) id,
   ];
-  final favorites = await _first(container, favoriteTrackIdsProvider);
+  final favorites = await _first(
+    container,
+    favoriteTrackIdsProvider,
+    limit: menuLoadLimit,
+  );
   final kinds = ids.isEmpty
       ? (local: 0, remote: 0)
       : await container
             .read(libraryMembershipProvider)
             .impactOf(ids)
             .then(
-              (i) => (local: i.localIds.length, remote: i.remoteIds.length),
+              (i) =>
+                  (local: i.localIds.length, remote: i.remoteInLibrary.length),
             );
   return buildSelectionMenu(
     SelectionMenuData(

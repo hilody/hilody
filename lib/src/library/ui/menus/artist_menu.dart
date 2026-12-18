@@ -12,7 +12,6 @@ import '../browse/library_labels.dart';
 import '../../state/custom_cover_providers.dart' show CustomCoverKind;
 import '../covers/pick_custom_cover.dart';
 import '../library_locations.dart';
-import '../membership/exclude_flow.dart';
 import 'favorite_all.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
@@ -107,13 +106,6 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     ref: artist.key,
     label: artist.name,
   );
-  final hide =
-      data.ids.isNotEmpty &&
-          data.kinds != null &&
-          data.kinds!.remote == 0 &&
-          data.kinds!.local > 0
-      ? MenuAction.run((ctx) => excludeAndSay(ctx, data.ids))
-      : null;
   final advanced = [
     [
       soonRow(
@@ -123,7 +115,13 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         subtitle: l10n.libraryMenuSplitArtistsNote,
       ),
     ],
-    removeRows(env, data.ids.length, hide: hide),
+    removeRows(
+      env,
+      data.ids.length,
+      kinds: data.kinds,
+      ids: data.ids,
+      groupName: artist.name,
+    ),
   ];
   return MenuSpec(
     header: MenuHeader(

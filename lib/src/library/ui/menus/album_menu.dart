@@ -12,7 +12,6 @@ import '../browse/library_labels.dart';
 import '../../state/custom_cover_providers.dart' show CustomCoverKind;
 import '../covers/pick_custom_cover.dart';
 import '../library_locations.dart';
-import '../membership/exclude_flow.dart';
 import 'favorite_all.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
@@ -97,14 +96,17 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     ref: album.key,
     label: album.title,
   );
-  final hide =
-      data.ids.isNotEmpty &&
-          data.kinds != null &&
-          data.kinds!.remote == 0 &&
-          data.kinds!.local > 0
-      ? MenuAction.run((ctx) => excludeAndSay(ctx, data.ids))
-      : null;
-  final advanced = [removeRows(env, data.ids.length, hide: hide)];
+  final onlineOnly =
+      data.kinds != null && data.kinds!.local == 0 && data.kinds!.remote > 0;
+  final advanced = [
+    removeRows(
+      env,
+      data.ids.length,
+      kinds: data.kinds,
+      ids: data.ids,
+      groupName: album.title,
+    ),
+  ];
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.album,
@@ -152,12 +154,13 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
             enabled: data.ids.isNotEmpty,
             add: (c, _) => addTracksToFavorites(c, data.ids),
           ),
-          soonRow(
-            MenuItemId.edit,
-            KIcons.edit,
-            l10n.libraryMenuEditAlbum,
-            subtitle: l10n.librarySongCount(album.trackCount),
-          ),
+          if (!onlineOnly)
+            soonRow(
+              MenuItemId.edit,
+              KIcons.edit,
+              l10n.libraryMenuEditAlbum,
+              subtitle: l10n.librarySongCount(album.trackCount),
+            ),
           askAiRow(
             env,
             l10n.libraryMenuAskAiAlbum,
