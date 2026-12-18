@@ -775,6 +775,160 @@ void main() {
     );
 
     testWidgets(
+      'adding favorite to an online song already in the library keeps the menu open, and un-favoriting with box on closes it and leaves Undo hit-testable',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final pluginSrc = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          name: 'Audius',
+          root: 'audius',
+        );
+        final localSrc = await addSource(db);
+        final local1 = TrackId(
+          await addLibraryTrack(
+            db,
+            source: localSrc,
+            locator: 'loc-live-1.flac',
+            title: 'Local',
+            artists: ['Artist'],
+          ),
+        );
+        final r1 = TrackId(
+          await addLibraryTrack(
+            db,
+            source: pluginSrc,
+            locator: 'r-live-1',
+            title: 'Blinding Lights',
+            artists: ['The Weeknd'],
+            album: 'After Hours',
+            status: TrackStatus.remote,
+          ),
+        );
+        final r2 = TrackId(
+          await addLibraryTrack(
+            db,
+            source: pluginSrc,
+            locator: 'r-live-2',
+            title: 'Save Your Tears',
+            artists: ['The Weeknd'],
+            status: TrackStatus.remote,
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            remoteSourcesProvider.overrideWithValue(
+              RemoteSources({
+                'audius': const RemoteSourceEntry(
+                  name: 'Audius',
+                  live: true,
+                  account: null,
+                  locked: false,
+                ),
+              }),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final favSub = container.listen(favoriteTrackIdsProvider, (_, _) {});
+        addTearDown(favSub.close);
+        await container.read(libraryMembershipProvider).addRemote([
+          r1,
+          r2,
+        ], 1000);
+        final pl = await addPlaylist(db, uid: 'pl-live', name: 'Chill');
+        await addEntry(
+          db,
+          pl,
+          local1.value,
+          sortKey: 'a0',
+          uid: 'e-loc',
+          now: 1100,
+        );
+        await addEntry(db, pl, r1.value, sortKey: 'a1', uid: 'e-r1', now: 1200);
+        await addEntry(db, pl, r2.value, sortKey: 'a2', uid: 'e-r2', now: 1300);
+
+        final ctx = await pumpHost(tester, container);
+        final r1Info = TrackInfo(
+          id: r1,
+          title: 'Blinding Lights',
+          status: TrackAvailability.remote,
+          relPath: 'r-live-1',
+          artist: 'The Weeknd',
+          album: 'After Hours',
+          remote: RemoteTrackInfo(
+            sourceId: pluginSrc,
+            installId: 'audius',
+            locator: 'r-live-1',
+          ),
+        );
+
+        // Song is already in Library and not yet favorited: tapping Add to
+        // favorites keeps the menu open with its live heart row.
+        final menu = openSongMenu(ctx, r1Info);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add to favorites'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove from favorites'), findsOneWidget);
+        expect(find.text('Remove from library'), findsOneWidget);
+
+        // Un-favoriting with box ON from that still-open menu pops the menu and
+        // leaves Undo hit-testable with nothing closed by hand.
+        await tester.tap(find.text('Remove from favorites'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(KDestructiveButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Remove from library'), findsNothing);
+        await menu;
+        expect(await FavoritesRepository(db).watchIds().first, isEmpty);
+        expect(
+          await container.read(libraryMembershipProvider).inLibraryOf([r1]),
+          isEmpty,
+        );
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(await FavoritesRepository(db).watchIds().first, contains(r1));
+        expect(
+          await container.read(libraryMembershipProvider).inLibraryOf([r1]),
+          {r1},
+        );
+        final row = await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(r1.value))).getSingle();
+        expect(row.addedAt, 1000);
+        final entries = await db
+            .customSelect(
+              'SELECT uid, sort_key, added_at FROM playlist_entries '
+              'WHERE playlist_id = ? AND deleted_at IS NULL ORDER BY sort_key, uid',
+              variables: [Variable.withInt(pl)],
+            )
+            .get();
+        expect(
+          entries
+              .map(
+                (r) => (
+                  r.read<String>('uid'),
+                  r.read<String>('sort_key'),
+                  r.read<int>('added_at'),
+                ),
+              )
+              .toList(),
+          [('e-loc', 'a0', 1100), ('e-r1', 'a1', 1200), ('e-r2', 'a2', 1300)],
+        );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
       'tapping Remove from library and Add to library through the real menu acts on the right song and supports Undo',
       (tester) async {
         final db = openTestDb();

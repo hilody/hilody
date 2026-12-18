@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,8 @@ import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/ui/info/open_song_info.dart';
+import 'package:hilody/src/library/ui/info/song_info_actions.dart';
 import 'package:hilody/src/library/ui/membership/favorite_flows.dart';
 import 'package:hilody/src/library/ui/membership/membership_texts.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
@@ -91,6 +95,30 @@ Future<Set<TrackId>> _favoriteIds(AppDatabase db) async {
       )
       .get();
   return {for (final r in rows) TrackId(r.read<int>('track_id'))};
+}
+
+Future<List<({String uid, int? deletedAt})>> _favoriteEntriesForTrack(
+  AppDatabase db,
+  TrackId id,
+) async {
+  final rows = await db
+      .customSelect(
+        'SELECT e.uid, e.deleted_at FROM playlist_entries e '
+        'JOIN playlists p ON p.id = e.playlist_id '
+        'WHERE p.uid = ? AND e.track_id = ?',
+        variables: [
+          Variable.withString(favoritesPlaylistUid),
+          Variable.withInt(id.value),
+        ],
+      )
+      .get();
+  return [
+    for (final r in rows)
+      (
+        uid: r.read<String>('uid'),
+        deletedAt: r.readNullable<int>('deleted_at'),
+      ),
+  ];
 }
 
 Future<List<({String uid, String sortKey, int addedAt, int? deletedAt})>>
@@ -843,84 +871,153 @@ void main() {
       },
     );
 
-    testWidgets(
-      'un-favoriting from Song Info overlay (including over an open song menu) keeps Undo hit-testable without closing the overlay',
-      (tester) async {
-        tester.view.physicalSize = const Size(500, 2600);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+    Future<({BuildContext ctx, int playlistId, TrackInfo r1Info})>
+    pumpOverlayScenario(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(500, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-        await container.read(favoritesControllerProvider).setFavorite([
-          r1,
-        ], true);
-        final pl = await addPlaylist(db, uid: 'pl-info', name: 'Chill');
-        await addEntry(
-          db,
-          pl,
-          local1.value,
-          sortKey: 'a0',
-          uid: 'e-loc',
-          now: 1100,
-        );
-        await addEntry(db, pl, r1.value, sortKey: 'a1', uid: 'e-r1', now: 1200);
-        await addEntry(db, pl, r2.value, sortKey: 'a2', uid: 'e-r2', now: 1300);
+      await container.read(favoritesControllerProvider).setFavorite([r1], true);
+      final pl = await addPlaylist(db, uid: 'pl-info', name: 'Chill');
+      await addEntry(
+        db,
+        pl,
+        local1.value,
+        sortKey: 'a0',
+        uid: 'e-loc',
+        now: 1100,
+      );
+      await addEntry(db, pl, r1.value, sortKey: 'a1', uid: 'e-r1', now: 1200);
+      await addEntry(db, pl, r2.value, sortKey: 'a2', uid: 'e-r2', now: 1300);
 
-        final c = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-            fileManagerProvider.overrideWithValue(FakeFileManager()),
-            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
-            remoteSourcesProvider.overrideWithValue(
-              RemoteSources({
-                'audius': const RemoteSourceEntry(
-                  name: 'Audius',
-                  live: true,
-                  account: null,
-                  locked: false,
-                ),
-              }),
-            ),
-          ],
-        );
-        addTearDown(c.dispose);
+      final c = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          fileManagerProvider.overrideWithValue(FakeFileManager()),
+          extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+          remoteSourcesProvider.overrideWithValue(
+            RemoteSources({
+              'audius': const RemoteSourceEntry(
+                name: 'Audius',
+                live: true,
+                account: null,
+                locked: false,
+              ),
+            }),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      final favSub = c.listen(favoriteTrackIdsProvider, (_, _) {});
+      addTearDown(favSub.close);
 
-        late BuildContext ctx;
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: c,
-            child: MaterialApp(
-              theme: buildHilodyTheme(brightness: Brightness.light),
-              locale: const Locale('en'),
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: Builder(
-                  builder: (context) {
-                    ctx = context;
-                    return const SizedBox.shrink();
-                  },
-                ),
+      late BuildContext rootCtx;
+      late BuildContext pageCtx;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  rootCtx = context;
+                  return const Text('Library Home');
+                },
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        final r1Info = TrackInfo(
-          id: r1,
-          title: 'Blinding Lights',
-          status: TrackAvailability.remote,
-          relPath: 'r1',
-          artist: 'The Weeknd',
-          remote: RemoteTrackInfo(
-            sourceId: remoteSrc,
-            installId: 'audius',
-            locator: 'r1',
+      // Push a detail page so tests also prove overlay popping never pops the
+      // current page itself.
+      unawaited(
+        Navigator.of(rootCtx).push<void>(
+          MaterialPageRoute<void>(
+            builder: (context) => Scaffold(
+              body: Builder(
+                builder: (inner) {
+                  pageCtx = inner;
+                  return const Text('Library Detail Page');
+                },
+              ),
+            ),
           ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final r1Info = TrackInfo(
+        id: r1,
+        title: 'Blinding Lights',
+        status: TrackAvailability.remote,
+        relPath: 'r1',
+        artist: 'The Weeknd',
+        remote: RemoteTrackInfo(
+          sourceId: remoteSrc,
+          installId: 'audius',
+          locator: 'r1',
+        ),
+      );
+      return (ctx: pageCtx, playlistId: pl, r1Info: r1Info);
+    }
+
+    testWidgets(
+      'Song info -> more menu -> Remove from favorites closes overlays, leaves Undo hit-testable, and Undo restores all data',
+      (tester) async {
+        final s = await pumpOverlayScenario(tester);
+
+        final info = openSongInfo(s.ctx, s.r1Info);
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await tester.tap(find.byType(SongInfoMoreButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Remove from favorites'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(KDestructiveButton));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsNothing);
+        expect(find.text('Library Detail Page'), findsOneWidget);
+        await info;
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        expect(await _visibleIds(db), isNot(contains(r1)));
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(await _favoriteIds(db), contains(r1));
+        expect(await _visibleIds(db), contains(r1));
+        final row = await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(r1.value))).getSingle();
+        expect(row.addedAt, 1000);
+        expect(
+          (await _playlistEntries(db, s.playlistId))
+              .where((e) => e.deletedAt == null)
+              .map((e) => (e.uid, e.sortKey, e.addedAt)),
+          [('e-loc', 'a0', 1100), ('e-r1', 'a1', 1200), ('e-r2', 'a2', 1300)],
         );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'menu -> Song info -> heart closes both overlays, leaves Undo hit-testable, and Undo restores all data',
+      (tester) async {
+        final s = await pumpOverlayScenario(tester);
 
         // Open song menu, then open Song Info over it via the header.
-        final menu = openSongMenu(ctx, r1Info);
+        final menu = openSongMenu(s.ctx, s.r1Info);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Blinding Lights'));
         await tester.pumpAndSettle();
@@ -938,7 +1035,28 @@ void main() {
         expect(await _visibleIds(db), contains(r1));
         expect(find.byType(KOverlayPageScope), findsOneWidget);
 
-        // 2) Confirm with box ON: Song Info stays open and Undo is hit-testable on it.
+        // 2) Check OFF un-favorites, keeps in Library, and leaves Song Info open.
+        await tester.tap(favChip);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        expect(await _visibleIds(db), contains(r1));
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        // Re-favorite from Song Info (keeps Song Info open).
+        final favOffChip = find.widgetWithText(
+          KChip,
+          en.libraryInfoFavoriteOff,
+        );
+        expect(favOffChip, findsOneWidget);
+        await tester.tap(favOffChip);
+        await tester.pumpAndSettle();
+        expect(await _favoriteIds(db), contains(r1));
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        // 3) Confirm with box ON: both Song Info and the menu below close, the
+        // page stays, and Undo is hit-testable without closing anything by hand.
         await tester.tap(favChip);
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
@@ -946,12 +1064,16 @@ void main() {
         await tester.tap(find.byType(KDestructiveButton));
         await tester.pumpAndSettle();
 
-        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(find.byType(KOverlayPageScope), findsNothing);
+        expect(find.text('Remove from favorites'), findsNothing);
+        expect(find.text('Remove from library'), findsNothing);
+        expect(find.text('Library Detail Page'), findsOneWidget);
+        await menu;
         expect(await _favoriteIds(db), isNot(contains(r1)));
         expect(await _visibleIds(db), isNot(contains(r1)));
         expect(find.text('Undo').hitTestable(), findsOneWidget);
 
-        // Tapping Undo without closing Song Info restores data.
+        // Tapping Undo restores heart, membership, and all playlist entries.
         await tester.tap(find.text('Undo'));
         await tester.pumpAndSettle();
 
@@ -962,19 +1084,64 @@ void main() {
         )..where((t) => t.id.equals(r1.value))).getSingle();
         expect(row.addedAt, 1000);
         expect(
-          (await _playlistEntries(db, pl))
+          (await _playlistEntries(db, s.playlistId))
               .where((e) => e.deletedAt == null)
               .map((e) => (e.uid, e.sortKey, e.addedAt)),
           [('e-loc', 'a0', 1100), ('e-r1', 'a1', 1200), ('e-r2', 'a2', 1300)],
         );
         await expectLibraryMembershipInvariant(db);
+      },
+    );
 
-        // Cleanly close Song Info and menu below.
-        Navigator.of(ctx, rootNavigator: true).pop();
+    testWidgets(
+      'Song info -> more menu -> Remove from favorites commits Favorites and playlist tombstones when SnackBar closes without Undo',
+      (tester) async {
+        final s = await pumpOverlayScenario(tester);
+
+        final info = openSongInfo(s.ctx, s.r1Info);
         await tester.pumpAndSettle();
-        Navigator.of(ctx, rootNavigator: true).pop();
+        await tester.tap(find.byType(SongInfoMoreButton));
         await tester.pumpAndSettle();
-        await menu;
+        await tester.tap(find.text('Remove from favorites'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(KDestructiveButton));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsNothing);
+        expect(find.text('Library Detail Page'), findsOneWidget);
+        await info;
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+
+        // Tombstones exist while the Undo SnackBar is still open.
+        final favBefore = await _favoriteEntriesForTrack(db, r1);
+        expect(favBefore, hasLength(1));
+        expect(favBefore.single.deletedAt, isNotNull);
+        final chillBefore = await _playlistEntries(db, s.playlistId);
+        expect(
+          chillBefore.where((e) => e.uid == 'e-r1').single.deletedAt,
+          isNotNull,
+        );
+
+        // Let the SnackBar time out without tapping Undo -> tombstones commit.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Undo'), findsNothing);
+        expect(await _favoriteEntriesForTrack(db, r1), isEmpty);
+        expect(
+          (await _playlistEntries(
+            db,
+            s.playlistId,
+          )).map((e) => (e.uid, e.deletedAt)),
+          [('e-loc', null), ('e-r2', null)],
+        );
+        final row = await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(r1.value))).getSingle();
+        expect(row.inLibrary, 0);
+        await expectLibraryMembershipInvariant(db);
       },
     );
   });

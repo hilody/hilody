@@ -55,7 +55,7 @@ Future<bool> favoriteAndSay(
   final scope = container ?? ProviderScope.containerOf(context, listen: false);
   final root =
       Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
-  final messenger = _MessengerChoice.capture(context, root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
   final membership = scope.read(libraryMembershipProvider);
   final favorites = scope.read(favoritesControllerProvider);
   final addedWithLibrary = l10n.libraryFavoriteAddedWithLibrary;
@@ -70,17 +70,17 @@ Future<bool> favoriteAndSay(
     await favorites.setFavorite(distinct, true);
   } on Object catch (e) {
     _log.warning('favoriting tracks failed: ${e.runtimeType}');
-    if (messenger.active case final m?) {
-      showAppSnackBarOn(m, failedMessage);
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, failedMessage);
     }
     return false;
   }
 
-  if (messenger.active case final m?) {
+  if (messenger != null && messenger.mounted) {
     if (addedRemoteToLibrary) {
-      showAppSnackBarOn(m, addedWithLibrary);
+      showAppSnackBarOn(messenger, addedWithLibrary);
     } else if (fallbackToast != null) {
-      showAppSnackBarOn(m, fallbackToast);
+      showAppSnackBarOn(messenger, fallbackToast);
     }
   }
   return true;
@@ -111,9 +111,9 @@ Future<bool> unfavoriteAndSay(
   if (distinct.isEmpty) return false;
   final l10n = AppLocalizations.of(context);
   final scope = container ?? ProviderScope.containerOf(context, listen: false);
-  final root =
-      Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
-  final messenger = _MessengerChoice.capture(context, root);
+  final navigator = Navigator.maybeOf(context, rootNavigator: true);
+  final root = navigator?.context ?? context;
+  final messenger = ScaffoldMessenger.maybeOf(root);
   final membership = scope.read(libraryMembershipProvider);
   final favorites = scope.read(favoritesControllerProvider);
   final selection = scope.read(librarySelectionProvider.notifier);
@@ -127,8 +127,8 @@ Future<bool> unfavoriteAndSay(
     impact = await membership.impactOf(distinct);
   } on Object catch (e) {
     _log.warning('reading unfavorite impact failed: ${e.runtimeType}');
-    if (messenger.active case final m?) {
-      showAppSnackBarOn(m, failedMessage);
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, failedMessage);
     }
     return false;
   }
@@ -143,8 +143,8 @@ Future<bool> unfavoriteAndSay(
         await favorites.setFavorite(distinct, false);
       } on Object catch (e) {
         _log.warning('unfavoriting tracks failed: ${e.runtimeType}');
-        if (messenger.active case final m?) {
-          showAppSnackBarOn(m, failedMessage);
+        if (messenger != null && messenger.mounted) {
+          showAppSnackBarOn(messenger, failedMessage);
         }
         return false;
       }
@@ -183,18 +183,16 @@ Future<bool> unfavoriteAndSay(
         removed = await favorites.removeFavorites(distinct);
       } on Object catch (e) {
         _log.warning('unfavoriting tracks failed: ${e.runtimeType}');
-        if (messenger.active case final m?) {
-          showAppSnackBarOn(m, failedMessage);
+        if (messenger != null && messenger.mounted) {
+          showAppSnackBarOn(messenger, failedMessage);
         }
         return false;
       }
-      if (removed.isNotEmpty) {
-        if (messenger.active case final m?) {
-          showAppSnackBarOn(
-            m,
-            unfavoritedToastText(l10n, count: removed.length),
-          );
-        }
+      if (removed.isNotEmpty && messenger != null && messenger.mounted) {
+        showAppSnackBarOn(
+          messenger,
+          unfavoritedToastText(l10n, count: removed.length),
+        );
       }
       return true;
     }
@@ -211,8 +209,8 @@ Future<bool> unfavoriteAndSay(
       _log.warning(
         'removing unfavorited online tracks from library failed: ${e.runtimeType}',
       );
-      if (messenger.active case final m?) {
-        showAppSnackBarOn(m, failedMessage);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, failedMessage);
       }
       return false;
     }
@@ -243,8 +241,8 @@ Future<bool> unfavoriteAndSay(
                 );
               }
             }
-            if (messenger.active case final m?) {
-              showAppSnackBarOn(m, failedMessage);
+            if (messenger != null && messenger.mounted) {
+              showAppSnackBarOn(messenger, failedMessage);
             }
             return false;
           }
@@ -252,12 +250,12 @@ Future<bool> unfavoriteAndSay(
 
         if (receipt.oldAddedAt.isNotEmpty) {
           selection.removeAll(receipt.oldAddedAt.keys);
+          _popOverlays(navigator);
         }
 
         final totalRemoved = receipt.oldAddedAt.length + unfavoritedRest.length;
         if (totalRemoved == 0) return true;
-        final activeMessenger = messenger.active;
-        if (activeMessenger == null) {
+        if (messenger == null || !messenger.mounted) {
           if (receipt.oldAddedAt.isNotEmpty) {
             unawaited(_commitRemote(membership, receipt));
           }
@@ -271,7 +269,7 @@ Future<bool> unfavoriteAndSay(
               : null,
         );
         showAppSnackBarOn(
-          activeMessenger,
+          messenger,
           message,
           actionLabel: undoLabel,
           onAction: () => unawaited(
@@ -309,9 +307,9 @@ Future<RemoteUnfavoriteOutcome> confirmAndRemoveRemoteFavorite(
 }) async {
   final l10n = AppLocalizations.of(context);
   final scope = container ?? ProviderScope.containerOf(context, listen: false);
-  final root =
-      Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
-  final messenger = _MessengerChoice.capture(context, root);
+  final navigator = Navigator.maybeOf(context, rootNavigator: true);
+  final root = navigator?.context ?? context;
+  final messenger = ScaffoldMessenger.maybeOf(root);
   final membership = scope.read(libraryMembershipProvider);
   final selection = scope.read(librarySelectionProvider.notifier);
   final undoLabel = l10n.libraryMenuUndo;
@@ -326,8 +324,8 @@ Future<RemoteUnfavoriteOutcome> confirmAndRemoveRemoteFavorite(
     _log.warning(
       'reading favorite page removal impact failed: ${e.runtimeType}',
     );
-    if (messenger.active case final m?) {
-      showAppSnackBarOn(m, failedMessage);
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, failedMessage);
     }
     return RemoteUnfavoriteOutcome.failed;
   }
@@ -371,8 +369,8 @@ Future<RemoteUnfavoriteOutcome> confirmAndRemoveRemoteFavorite(
       _log.warning(
         'removing online song from Favorites page failed: ${e.runtimeType}',
       );
-      if (messenger.active case final m?) {
-        showAppSnackBarOn(m, failedMessage);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, failedMessage);
       }
       return RemoteUnfavoriteOutcome.failed;
     }
@@ -386,13 +384,13 @@ Future<RemoteUnfavoriteOutcome> confirmAndRemoveRemoteFavorite(
           return RemoteUnfavoriteOutcome.cancelled;
         }
         selection.removeAll(receipt.oldAddedAt.keys);
-        final activeMessenger = messenger.active;
-        if (activeMessenger == null) {
+        _popOverlays(navigator);
+        if (messenger == null || !messenger.mounted) {
           unawaited(_commitRemote(membership, receipt));
           return RemoteUnfavoriteOutcome.removedFromLibrary;
         }
         showAppSnackBarOn(
-          activeMessenger,
+          messenger,
           unfavoritedAndRemovedToastText(l10n, count: 1, singleTitle: title),
           actionLabel: undoLabel,
           onAction: () => unawaited(
@@ -412,22 +410,13 @@ Future<RemoteUnfavoriteOutcome> confirmAndRemoveRemoteFavorite(
   }
 }
 
-/// Prefers the caller's nearest [ScaffoldMessenger] (so an overlay page such as
-/// Song Info shows toasts above itself, matching its other actions) and falls
-/// back to the root navigator's messenger if the overlay closes.
-class _MessengerChoice {
-  _MessengerChoice.capture(BuildContext context, BuildContext root)
-    : _local = ScaffoldMessenger.maybeOf(context),
-      _root = ScaffoldMessenger.maybeOf(root);
-
-  final ScaffoldMessengerState? _local;
-  final ScaffoldMessengerState? _root;
-
-  ScaffoldMessengerState? get active {
-    if (_local != null && _local.mounted) return _local;
-    if (_root != null && _root.mounted) return _root;
-    return null;
-  }
+/// Pops every overlay route (menus, sheets, dialogs, overlay pages) above the
+/// current page on the root navigator without popping the page itself.
+void _popOverlays(NavigatorState? navigator) {
+  if (navigator == null || !navigator.mounted) return;
+  navigator.popUntil(
+    (route) => route.isFirst || route is! PopupRoute || route.settings is Page,
+  );
 }
 
 int _playlistsCount(MembershipImpact impact, Set<TrackId> targets) => targets
@@ -452,7 +441,7 @@ Future<void> _undoUnfavoriteAndRemove({
   required RemoteRemoval receipt,
   required List<TrackId> rest,
   required int now,
-  required _MessengerChoice messenger,
+  required ScaffoldMessengerState messenger,
   required String failedMessage,
 }) async {
   try {
@@ -464,8 +453,8 @@ Future<void> _undoUnfavoriteAndRemove({
     }
   } on Object catch (e) {
     _log.warning('undoing unfavorite and removal failed: ${e.runtimeType}');
-    if (messenger.active case final m?) {
-      showAppSnackBarOn(m, failedMessage);
+    if (messenger.mounted) {
+      showAppSnackBarOn(messenger, failedMessage);
     }
   }
 }
@@ -474,7 +463,7 @@ Future<void> _undoRemoteOnly(
   LibraryMembership membership,
   RemoteRemoval receipt,
   int now,
-  _MessengerChoice messenger,
+  ScaffoldMessengerState messenger,
   String failedMessage,
 ) async {
   try {
@@ -483,8 +472,8 @@ Future<void> _undoRemoteOnly(
     _log.warning(
       'undoing Favorites page online removal failed: ${e.runtimeType}',
     );
-    if (messenger.active case final m?) {
-      showAppSnackBarOn(m, failedMessage);
+    if (messenger.mounted) {
+      showAppSnackBarOn(messenger, failedMessage);
     }
   }
 }
