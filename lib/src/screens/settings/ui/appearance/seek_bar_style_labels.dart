@@ -36,3 +36,16 @@ String seekBarStyleCaption(AppLocalizations l10n, SeekBarStyle style) =>
       SeekBarStyle.strands => l10n.settingsSeekBarStyleStrandsCaption,
       SeekBarStyle.flat => l10n.settingsSeekBarFlatCaption,
     };
+
+/// Full one-sentence description of a built-in style, shown under the grid on
+/// the skins settings page and in the style's customise sheet.
+String seekBarStyleDescription(AppLocalizations l10n, SeekBarStyle style) =>
+    switch (style) {
+      SeekBarStyle.bars => l10n.settingsSeekBarDescBars,
+      SeekBarStyle.dots => l10n.settingsSeekBarDescDots,
+      SeekBarStyle.line => l10n.settingsSeekBarDescLine,
+      SeekBarStyle.mirror => l10n.settingsSeekBarDescMirror,
+      SeekBarStyle.squiggle => l10n.settingsSeekBarDescSquiggle,
+      SeekBarStyle.strands => l10n.settingsSeekBarDescStrands,
+      SeekBarStyle.flat => l10n.settingsSeekBarDescFlat,
+    };

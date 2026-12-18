@@ -10,6 +10,7 @@ class DashedOutline extends StatelessWidget {
     required this.color,
     required this.child,
     this.radius,
+    this.strokeWidth = 1,
   });
 
   final Color color;
@@ -18,29 +19,40 @@ class DashedOutline extends StatelessWidget {
   /// Corner radius; null = half the height (pill).
   final double? radius;
 
+  /// Width of the dashed stroke in logical pixels.
+  final double strokeWidth;
+
   @override
   Widget build(BuildContext context) => CustomPaint(
-    foregroundPainter: _DashedPainter(color, radius),
+    foregroundPainter: _DashedPainter(color, radius, strokeWidth),
     child: child,
   );
 }
 
 class _DashedPainter extends CustomPainter {
-  _DashedPainter(this.color, this.radius);
+  _DashedPainter(this.color, this.radius, this.strokeWidth);
 
   final Color color;
   final double? radius;
+  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final inset = strokeWidth / 2;
+    final rect = Rect.fromLTWH(
+      inset,
+      inset,
+      size.width - strokeWidth,
+      size.height - strokeWidth,
+    );
     final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
+      rect,
       Radius.circular(radius ?? size.height / 2),
     );
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = strokeWidth;
     for (final PathMetric m in (Path()..addRRect(rrect)).computeMetrics()) {
       for (var d = 0.0; d < m.length; d += 8) {
         canvas.drawPath(m.extractPath(d, d + 4), paint);
@@ -50,5 +62,7 @@ class _DashedPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedPainter old) =>
-      old.color != color || old.radius != radius;
+      old.color != color ||
+      old.radius != radius ||
+      old.strokeWidth != strokeWidth;
 }

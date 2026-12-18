@@ -18835,6 +18835,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Root folder'**
   String get cloudRootFolder;
+
+  /// Text button at the right of the seek bar style section heading that opens the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get skinsStoreButton;
+
+  /// Label on the dashed card at the end of the style grid when no skins are installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get skinsAddCardLabel;
+
+  /// Accessible label for the dashed Add card that opens the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Add skins from the store'**
+  String get skinsAddCardSemantics;
+
+  /// Second line on an installed skin card when a newer version is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get skinsStateHasUpdate;
+
+  /// Second line on an installed skin card when its package or assets cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be read'**
+  String get skinsStateUnreadable;
+
+  /// Snack bar after choosing a seek bar style or skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {style}.'**
+  String skinsSeekBarUsing(String style);
+
+  /// Notice under the seek bar preview when the chosen skin cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'{skin} cannot be read, so Bars is used. When the skin can be read again, the bar goes back to {skin}.'**
+  String skinsSeekBarNoticeUnreadable(String skin);
+
+  /// Explanation shown at the top of the fallback style picker on the skins seek bar page.
+  ///
+  /// In en, this message translates to:
+  /// **'While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and skins built on them) are replaced by this style. The style you chose does not change.'**
+  String get skinsSeekBarFallbackPickerCaption;
+
+  /// Subtitle of an installed skin row in the fallback style picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin · based on {base}'**
+  String skinsSeekBarFallbackSub(String base);
+
+  /// Origin subline in a skin's customise sheet when the skin has no author.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin · based on {base}'**
+  String skinsSeekBarSubline(String base);
+
+  /// Origin subline in a skin's customise sheet with its base style and author.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin · based on {base} · {author}'**
+  String skinsSeekBarSublineBy(String base, String author);
+
+  /// Tooltip of the reset icon in a skin's customise sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset {style} to the skin\'s'**
+  String skinsSeekBarResetTooltip(String style);
+
+  /// Snack bar after resetting a skin's customisation back to the skin's values.
+  ///
+  /// In en, this message translates to:
+  /// **'{style} set to the skin\'s.'**
+  String skinsSeekBarResetDone(String style);
+
+  /// Segmented option keeping the colours declared by the skin.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin\'s'**
+  String get skinsSeekBarColourOwn;
+
+  /// Description under the Colour row when the skin keeps its own colours.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the colours the skin sets. Changing the colour on the Seek bar page does not affect this style.'**
+  String get skinsSeekBarColourOwnDesc;
+
+  /// Note in a skin's customise sheet when the skin uses only theme colour roles.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin sets no colours of its own, so it follows the Colour section of the Seek bar page.'**
+  String get skinsSeekBarColourRoleOnly;
+
+  /// Tooltip and accessible label of the delete icon button in a skin's customise sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove skin'**
+  String get skinsSeekBarRemove;
+
+  /// Value chip shown on the locked Thumb row when a skin provides an image thumb.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin image'**
+  String get skinsSeekBarLockedImage;
+
+  /// Value chip shown on the locked Thumb row when a skin provides a Lottie thumb.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin Lottie'**
+  String get skinsSeekBarLockedLottie;
+
+  /// Reason shown under the locked Seek feedback row of a wave-based skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Always off with a skin: the effect belongs to the skin.'**
+  String get skinsSeekBarLockedWaveEffect;
+
+  /// Reason shown under the locked Effect while playing row of a flat-based skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.'**
+  String get skinsSeekBarLockedFlatEffect;
+
+  /// Reason shown under the locked Thumb row when a skin provides an image thumb.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin uses its own image thumb.'**
+  String get skinsSeekBarLockedImageReason;
+
+  /// Reason shown under the locked Thumb row when a skin provides a Lottie thumb.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin uses its own Lottie thumb.'**
+  String get skinsSeekBarLockedLottieReason;
+
+  /// Notice title in an unreadable skin's sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin cannot be read.'**
+  String get skinsSeekBarUnreadableTitle;
+
+  /// Notice body when an installed skin's manifest or runtime assets failed to read or decode.
+  ///
+  /// In en, this message translates to:
+  /// **'skin.json or its assets cannot be read.'**
+  String get skinsSeekBarUnreadableBroken;
+
+  /// Notice body when a store-installed skin's package folder is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin\'s package is no longer on this device. Install it again from the skin store.'**
+  String get skinsSeekBarUnreadablePackageMissing;
+
+  /// Notice body when a file-installed skin's package folder is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin\'s package is no longer on this device. Pick the package file again to install it.'**
+  String get skinsSeekBarUnreadableReinstall;
+
+  /// Body paragraph in an unreadable skin's sheet while that skin is the stored choice.
+  ///
+  /// In en, this message translates to:
+  /// **'The seek bar is using Bars instead. Your choice of {skin} is kept: when the skin can be read again, the bar goes back to it.'**
+  String skinsSeekBarUnreadableHeld(String skin);
+
+  /// Body paragraph in an unreadable skin's sheet while another style is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin cannot be used until it can be read again.'**
+  String get skinsSeekBarUnreadableNotUsable;
 }
 
 class _AppLocalizationsDelegate

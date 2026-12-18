@@ -160,12 +160,19 @@ class SeekPreviewCard extends ConsumerWidget {
     final pending = resolved.mainPending || draw.draw == null;
     final name = seekBarDrawnTitle(l10n, resolved.shownMain);
     final unreadable = resolved.unreadableMain;
+    final unreadableSkin = resolved.unreadableSkinMain;
     final notices = <(IconData, String, String?)>[
       if (!pending && unreadable != null)
         (
           KIcons.errorCircle,
           l10n.settingsSeekBarNoticeUnreadable(unreadable.name),
           unreadable.name,
+        ),
+      if (!pending && unreadableSkin != null)
+        (
+          KIcons.errorCircle,
+          l10n.skinsSeekBarNoticeUnreadable(unreadableSkin.name),
+          unreadableSkin.name,
         ),
       if (MediaQuery.disableAnimationsOf(context))
         (KIcons.info, l10n.settingsSeekBarNoticeReduceMotion, null),

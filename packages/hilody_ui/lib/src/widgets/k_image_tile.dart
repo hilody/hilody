@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,93 @@ class KImageTile extends StatelessWidget {
         dimension: size,
         child: ClipRRect(borderRadius: radiusOf(size), child: face),
       ),
+    );
+  }
+}
+
+/// A rectangular memory-backed preview picture sized for `BoxFit.cover` so
+/// large previews decode at cover resolution without upscaling blur.
+///
+/// When [intrinsicSize] is provided, the decode width is
+/// `ceil(intrinsicWidth * max(boxWidth * dpr / intrinsicWidth,
+/// boxHeight * dpr / intrinsicHeight))` (the engine keeps the aspect ratio),
+/// so the decoded picture covers the box on both axes. When `scale >= 1` or
+/// [intrinsicSize] is null, the picture is decoded without resizing.
+class KPreviewImage extends StatelessWidget {
+  const KPreviewImage({
+    super.key,
+    required this.bytes,
+    required this.height,
+    required this.borderRadius,
+    required this.errorBuilder,
+    this.intrinsicSize,
+    this.fit = BoxFit.cover,
+    this.filterQuality = FilterQuality.medium,
+  });
+
+  final Uint8List bytes;
+  final double height;
+  final BorderRadius borderRadius;
+  final ImageErrorWidgetBuilder errorBuilder;
+  final Size? intrinsicSize;
+  final BoxFit fit;
+  final FilterQuality filterQuality;
+
+  static int? _decodeWidth({
+    required Size? intrinsicSize,
+    required double boxWidth,
+    required double boxHeight,
+    required double dpr,
+  }) {
+    if (intrinsicSize == null) return null;
+    final iw = intrinsicSize.width;
+    final ih = intrinsicSize.height;
+    if (!iw.isFinite || !ih.isFinite || iw <= 0 || ih <= 0) return null;
+    if (!boxWidth.isFinite ||
+        !boxHeight.isFinite ||
+        !dpr.isFinite ||
+        boxWidth <= 0 ||
+        boxHeight <= 0 ||
+        dpr <= 0) {
+      return null;
+    }
+    final scale = math.max((boxWidth * dpr) / iw, (boxHeight * dpr) / ih);
+    if (scale >= 1) return null;
+    final width = (iw * scale).ceil();
+    if (width >= iw) return null;
+    return math.max(1, width);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final cacheWidth = box.hasBoundedWidth
+            ? _decodeWidth(
+                intrinsicSize: intrinsicSize,
+                boxWidth: box.maxWidth,
+                boxHeight: height,
+                dpr: dpr,
+              )
+            : null;
+        return ClipRRect(
+          borderRadius: borderRadius,
+          child: Image(
+            image: ResizeImage.resizeIfNeeded(
+              cacheWidth,
+              null,
+              MemoryImage(bytes),
+            ),
+            width: double.infinity,
+            height: height,
+            fit: fit,
+            gaplessPlayback: true,
+            filterQuality: filterQuality,
+            errorBuilder: errorBuilder,
+          ),
+        );
+      },
     );
   }
 }

@@ -15,15 +15,18 @@ import 'k_seek_style_card_parts.dart';
 const double _wellGap = 6;
 
 /// What a [KSeekStyleCard] shows inside its frame: the preview well, the title
-/// and the caption line. Seek style look: the title line is [★] title [⚙], one
-/// line with an ellipsis, and the chosen card has a tick badge in the top-right
-/// corner. Plain look: the name wraps, with the tick at its end. Excludes the text from semantics: the card node carries the label.
+/// and either a one-line [status] or a two-line [caption]. Seek style look: the
+/// title line is [★] title [⚙], one line with an ellipsis, and the chosen card
+/// has a tick badge in the top-right corner. Plain look: the name wraps, with
+/// the tick at its end. Excludes the text from semantics: the card node carries
+/// the label.
 class SeekStyleCardBody extends StatelessWidget {
   const SeekStyleCardBody({
     super.key,
     required this.preview,
     required this.title,
     required this.selected,
+    this.status,
     this.caption,
     this.customisable = true,
     required this.fallback,
@@ -32,6 +35,7 @@ class SeekStyleCardBody extends StatelessWidget {
 
   final Widget preview;
   final String title;
+  final String? status;
   final String? caption;
   final bool selected;
 
@@ -55,14 +59,18 @@ class SeekStyleCardBody extends StatelessWidget {
     final captionStyle = text.bodySmall!.copyWith(
       color: unreadable ? scheme.error : scheme.onSurfaceVariant,
     );
+    final statusStyle = text.bodySmall!.copyWith(
+      color: unreadable ? scheme.error : scheme.primary,
+      fontWeight: unreadable ? FontWeight.w400 : FontWeight.w700,
+    );
+    final oneSmallLine =
+        (MediaQuery.textScalerOf(context).scale(captionStyle.fontSize!) *
+                (captionStyle.height ?? 1))
+            .ceilToDouble();
     // Height of two caption lines at the current text scale.
     // (a laid-out line is a whole number of logical pixels tall).
-    final captionLines = caption == null
-        ? 0.0
-        : 2 *
-              (MediaQuery.textScalerOf(context).scale(captionStyle.fontSize!) *
-                      (captionStyle.height ?? 1))
-                  .ceilToDouble();
+    final captionLines = caption == null ? 0.0 : 2 * oneSmallLine;
+    final showStatus = caption == null && status != null;
     final column = Padding(
       // The mockup's 10 / 10 / 12 inside its 2 px border: the border here
       // is paint only, so it is part of the padding. The plain look is 10 / 10
@@ -155,6 +163,29 @@ class SeekStyleCardBody extends StatelessWidget {
             )
           else
             _PlainName(title: title, selected: selected, animate: animate),
+          if (showStatus)
+            Row(
+              children: [
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: oneSmallLine),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        status!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: statusStyle,
+                        strutStyle: StrutStyle.fromTextStyle(
+                          statusStyle,
+                          forceStrutHeight: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           if (caption != null)
             Row(
               children: [

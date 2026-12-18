@@ -15,26 +15,26 @@ import 'seek_bar_previews.dart'
 
 const Duration _length = Duration(seconds: 100);
 
-/// [draw] rendered for the page: the page colours, and for a plugin its skin
-/// as soon as the decoded images settle (until then the skin has none). Reads
-/// the same providers Now Playing does, so a plugin looks the same here.
+/// [draw] rendered for the page: the page colours, and for a plugin or skin
+/// its decoded images as soon as they settle (until then the skin has none).
+/// Reads the same providers Now Playing does, so a style looks the same here.
 SeekStyleRender watchSeekRender(
   BuildContext context,
   WidgetRef ref,
   SeekStyleDraw draw,
 ) {
+  final dpr = MediaQuery.devicePixelRatioOf(context);
   final plugin = draw.plugin;
+  final skin = draw.skin;
   return renderSeekStyle(
     draw,
     paint: ref.watch(seekPaintProvider),
     scheme: Theme.of(context).colorScheme,
-    decoded: plugin == null
-        ? null
-        : ref.watch(
-            seekSkinProvider(
-              seekSkinKey(plugin, MediaQuery.devicePixelRatioOf(context)),
-            ),
-          ),
+    decoded: plugin != null
+        ? ref.watch(seekSkinProvider(seekSkinKey(plugin, dpr)))
+        : skin != null
+        ? ref.watch(seekSkinStyleProvider(seekSkinStyleKey(skin, dpr)))
+        : null,
   );
 }
 

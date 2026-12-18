@@ -163,6 +163,7 @@ abstract final class KIcons {
   static const IconData permission = FluentIcons.shield_keyhole_24_regular;
   static const IconData permissionMissing = FluentIcons.warning_24_regular;
   static const IconData image = FluentIcons.image_24_regular;
+  static const IconData imageOff = FluentIcons.image_off_24_regular;
   static const IconData musicFile = FluentIcons.document_24_regular;
   static const IconData circleOutline = FluentIcons.circle_24_regular;
 

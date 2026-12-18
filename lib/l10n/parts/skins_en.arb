@@ -1,0 +1,161 @@
+{
+  "skinsStoreButton": "Store",
+  "@skinsStoreButton": {
+    "description": "Text button at the right of the seek bar style section heading that opens the skin store."
+  },
+  "skinsAddCardLabel": "Add",
+  "@skinsAddCardLabel": {
+    "description": "Label on the dashed card at the end of the style grid when no skins are installed."
+  },
+  "skinsAddCardSemantics": "Add skins from the store",
+  "@skinsAddCardSemantics": {
+    "description": "Accessible label for the dashed Add card that opens the skin store."
+  },
+  "skinsStateHasUpdate": "Update available",
+  "@skinsStateHasUpdate": {
+    "description": "Second line on an installed skin card when a newer version is available."
+  },
+  "skinsStateUnreadable": "Cannot be read",
+  "@skinsStateUnreadable": {
+    "description": "Second line on an installed skin card when its package or assets cannot be read."
+  },
+  "skinsSeekBarUsing": "Using {style}.",
+  "@skinsSeekBarUsing": {
+    "description": "Snack bar after choosing a seek bar style or skin.",
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarNoticeUnreadable": "{skin} cannot be read, so Bars is used. When the skin can be read again, the bar goes back to {skin}.",
+  "@skinsSeekBarNoticeUnreadable": {
+    "description": "Notice under the seek bar preview when the chosen skin cannot be read.",
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarFallbackPickerCaption": "While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and skins built on them) are replaced by this style. The style you chose does not change.",
+  "@skinsSeekBarFallbackPickerCaption": {
+    "description": "Explanation shown at the top of the fallback style picker on the skins seek bar page."
+  },
+  "skinsSeekBarFallbackSub": "Skin · based on {base}",
+  "@skinsSeekBarFallbackSub": {
+    "description": "Subtitle of an installed skin row in the fallback style picker.",
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarSubline": "Skin · based on {base}",
+  "@skinsSeekBarSubline": {
+    "description": "Origin subline in a skin's customise sheet when the skin has no author.",
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarSublineBy": "Skin · based on {base} · {author}",
+  "@skinsSeekBarSublineBy": {
+    "description": "Origin subline in a skin's customise sheet with its base style and author.",
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarResetTooltip": "Reset {style} to the skin's",
+  "@skinsSeekBarResetTooltip": {
+    "description": "Tooltip of the reset icon in a skin's customise sheet.",
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarResetDone": "{style} set to the skin's.",
+  "@skinsSeekBarResetDone": {
+    "description": "Snack bar after resetting a skin's customisation back to the skin's values.",
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarColourOwn": "The skin's",
+  "@skinsSeekBarColourOwn": {
+    "description": "Segmented option keeping the colours declared by the skin."
+  },
+  "skinsSeekBarColourOwnDesc": "Keeps the colours the skin sets. Changing the colour on the Seek bar page does not affect this style.",
+  "@skinsSeekBarColourOwnDesc": {
+    "description": "Description under the Colour row when the skin keeps its own colours."
+  },
+  "skinsSeekBarColourRoleOnly": "This skin sets no colours of its own, so it follows the Colour section of the Seek bar page.",
+  "@skinsSeekBarColourRoleOnly": {
+    "description": "Note in a skin's customise sheet when the skin uses only theme colour roles."
+  },
+  "skinsSeekBarRemove": "Remove skin",
+  "@skinsSeekBarRemove": {
+    "description": "Tooltip and accessible label of the delete icon button in a skin's customise sheet."
+  },
+  "skinsSeekBarLockedImage": "Skin image",
+  "@skinsSeekBarLockedImage": {
+    "description": "Value chip shown on the locked Thumb row when a skin provides an image thumb."
+  },
+  "skinsSeekBarLockedLottie": "Skin Lottie",
+  "@skinsSeekBarLockedLottie": {
+    "description": "Value chip shown on the locked Thumb row when a skin provides a Lottie thumb."
+  },
+  "skinsSeekBarLockedWaveEffect": "Always off with a skin: the effect belongs to the skin.",
+  "@skinsSeekBarLockedWaveEffect": {
+    "description": "Reason shown under the locked Seek feedback row of a wave-based skin."
+  },
+  "skinsSeekBarLockedFlatEffect": "Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.",
+  "@skinsSeekBarLockedFlatEffect": {
+    "description": "Reason shown under the locked Effect while playing row of a flat-based skin."
+  },
+  "skinsSeekBarLockedImageReason": "The skin uses its own image thumb.",
+  "@skinsSeekBarLockedImageReason": {
+    "description": "Reason shown under the locked Thumb row when a skin provides an image thumb."
+  },
+  "skinsSeekBarLockedLottieReason": "The skin uses its own Lottie thumb.",
+  "@skinsSeekBarLockedLottieReason": {
+    "description": "Reason shown under the locked Thumb row when a skin provides a Lottie thumb."
+  },
+  "skinsSeekBarUnreadableTitle": "The skin cannot be read.",
+  "@skinsSeekBarUnreadableTitle": {
+    "description": "Notice title in an unreadable skin's sheet."
+  },
+  "skinsSeekBarUnreadableBroken": "skin.json or its assets cannot be read.",
+  "@skinsSeekBarUnreadableBroken": {
+    "description": "Notice body when an installed skin's manifest or runtime assets failed to read or decode."
+  },
+  "skinsSeekBarUnreadablePackageMissing": "The skin's package is no longer on this device. Install it again from the skin store.",
+  "@skinsSeekBarUnreadablePackageMissing": {
+    "description": "Notice body when a store-installed skin's package folder is missing."
+  },
+  "skinsSeekBarUnreadableReinstall": "The skin's package is no longer on this device. Pick the package file again to install it.",
+  "@skinsSeekBarUnreadableReinstall": {
+    "description": "Notice body when a file-installed skin's package folder is missing."
+  },
+  "skinsSeekBarUnreadableHeld": "The seek bar is using Bars instead. Your choice of {skin} is kept: when the skin can be read again, the bar goes back to it.",
+  "@skinsSeekBarUnreadableHeld": {
+    "description": "Body paragraph in an unreadable skin's sheet while that skin is the stored choice.",
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUnreadableNotUsable": "This skin cannot be used until it can be read again.",
+  "@skinsSeekBarUnreadableNotUsable": {
+    "description": "Body paragraph in an unreadable skin's sheet while another style is chosen."
+  }
+}

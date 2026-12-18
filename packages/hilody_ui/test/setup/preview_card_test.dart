@@ -372,4 +372,137 @@ void main() {
     expect(chosen, [_Bar.flat]);
     handle.dispose();
   });
+
+  testWidgets(
+    'rows with a status line keep equal card height, rows without stay shorter, and the add tile matches its sibling card',
+    (tester) async {
+      useWindow(tester, const Size(400, 900));
+      await tester.pumpWidget(
+        host(
+          KPreviewCardGroup<int>(
+            options: const [
+              KPreviewOption<int>(
+                value: 0,
+                preview: SizedBox(height: 56),
+                title: 'Card 0',
+              ),
+              KPreviewOption<int>(
+                value: 1,
+                preview: SizedBox(height: 56),
+                title: 'Card 1',
+                status: 'Có bản mới',
+              ),
+              KPreviewOption<int>(
+                value: 2,
+                preview: SizedBox(height: 56),
+                title: 'Card 2',
+              ),
+              KPreviewOption<int>(
+                value: 3,
+                preview: SizedBox(height: 56),
+                title: 'Card 3',
+              ),
+              KPreviewOption<int>(
+                value: 4,
+                preview: SizedBox(height: 56),
+                title: 'Card 4',
+              ),
+            ],
+            selected: 0,
+            onChanged: (_) {},
+            addAction: KPreviewAddAction(
+              label: 'Thêm',
+              semanticLabel: 'Thêm từ cửa hàng',
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+
+      double cardHeight(String title) => tester
+          .getSize(
+            find.ancestor(
+              of: find.text(title),
+              matching: find.byType(KSeekStyleCard),
+            ),
+          )
+          .height;
+
+      final h0 = cardHeight('Card 0');
+      final h1 = cardHeight('Card 1');
+      final h2 = cardHeight('Card 2');
+      final h3 = cardHeight('Card 3');
+      final h4 = cardHeight('Card 4');
+      final addHeight = tester
+          .getSize(find.bySemanticsLabel('Thêm từ cửa hàng'))
+          .height;
+
+      expect(h0, h1, reason: 'sibling card in a status row stretches to match');
+      expect(h2, h3);
+      expect(
+        h2,
+        lessThan(h0),
+        reason: 'a row without a status line stays shorter',
+      );
+      expect(addHeight, h4, reason: 'add tile matches its sibling card height');
+    },
+  );
+
+  testWidgets('add tile alone on its row matches the measured card height', (
+    tester,
+  ) async {
+    Widget buildGroup({double textScale = 1}) => host(
+      KPreviewCardGroup<int>(
+        options: const [
+          KPreviewOption<int>(
+            value: 0,
+            preview: SizedBox(height: 56),
+            title: 'Card 0',
+          ),
+          KPreviewOption<int>(
+            value: 1,
+            preview: SizedBox(height: 56),
+            title: 'Card 1',
+          ),
+        ],
+        selected: 0,
+        onChanged: (_) {},
+        addAction: KPreviewAddAction(
+          label: 'Thêm',
+          semanticLabel: 'Thêm từ cửa hàng',
+          onTap: () {},
+        ),
+      ),
+      textScale: textScale,
+    );
+
+    useWindow(tester, const Size(400, 900));
+    await tester.pumpWidget(buildGroup());
+    final cardH1 = tester
+        .getSize(
+          find.ancestor(
+            of: find.text('Card 1'),
+            matching: find.byType(KSeekStyleCard),
+          ),
+        )
+        .height;
+    final addH1 = tester
+        .getSize(find.bySemanticsLabel('Thêm từ cửa hàng'))
+        .height;
+    expect(addH1, cardH1);
+
+    await tester.pumpWidget(buildGroup(textScale: 2));
+    final cardH2 = tester
+        .getSize(
+          find.ancestor(
+            of: find.text('Card 1'),
+            matching: find.byType(KSeekStyleCard),
+          ),
+        )
+        .height;
+    final addH2 = tester
+        .getSize(find.bySemanticsLabel('Thêm từ cửa hàng'))
+        .height;
+    expect(addH2, cardH2);
+  });
 }

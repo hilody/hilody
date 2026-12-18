@@ -12439,4 +12439,117 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cloudRootFolder => 'Thư mục gốc';
+
+  @override
+  String get skinsStoreButton => 'Cửa hàng';
+
+  @override
+  String get skinsAddCardLabel => 'Thêm';
+
+  @override
+  String get skinsAddCardSemantics => 'Thêm skin từ Cửa hàng';
+
+  @override
+  String get skinsStateHasUpdate => 'Có bản mới';
+
+  @override
+  String get skinsStateUnreadable => 'Không đọc được';
+
+  @override
+  String skinsSeekBarUsing(String style) {
+    return 'Đang dùng $style.';
+  }
+
+  @override
+  String skinsSeekBarNoticeUnreadable(String skin) {
+    return '$skin không đọc được nên đang dùng Vạch. Khi skin đọc lại được, thanh tua tự quay về $skin.';
+  }
+
+  @override
+  String get skinsSeekBarFallbackPickerCaption =>
+      'Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và skin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.';
+
+  @override
+  String skinsSeekBarFallbackSub(String base) {
+    return 'Skin · nền $base';
+  }
+
+  @override
+  String skinsSeekBarSubline(String base) {
+    return 'Skin · nền $base';
+  }
+
+  @override
+  String skinsSeekBarSublineBy(String base, String author) {
+    return 'Skin · nền $base · $author';
+  }
+
+  @override
+  String skinsSeekBarResetTooltip(String style) {
+    return 'Đặt lại $style về gốc của skin';
+  }
+
+  @override
+  String skinsSeekBarResetDone(String style) {
+    return 'Đã đặt $style về gốc của skin.';
+  }
+
+  @override
+  String get skinsSeekBarColourOwn => 'Của skin';
+
+  @override
+  String get skinsSeekBarColourOwnDesc =>
+      'Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
+
+  @override
+  String get skinsSeekBarColourRoleOnly =>
+      'Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
+
+  @override
+  String get skinsSeekBarRemove => 'Gỡ skin';
+
+  @override
+  String get skinsSeekBarLockedImage => 'Ảnh của skin';
+
+  @override
+  String get skinsSeekBarLockedLottie => 'Lottie của skin';
+
+  @override
+  String get skinsSeekBarLockedWaveEffect =>
+      'Luôn tắt với skin: hiệu ứng là của skin.';
+
+  @override
+  String get skinsSeekBarLockedFlatEffect =>
+      'Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.';
+
+  @override
+  String get skinsSeekBarLockedImageReason => 'Skin dùng con trỏ ảnh riêng.';
+
+  @override
+  String get skinsSeekBarLockedLottieReason =>
+      'Skin dùng con trỏ Lottie riêng.';
+
+  @override
+  String get skinsSeekBarUnreadableTitle => 'Không đọc được skin.';
+
+  @override
+  String get skinsSeekBarUnreadableBroken =>
+      'skin.json hoặc ảnh của skin không đọc được.';
+
+  @override
+  String get skinsSeekBarUnreadablePackageMissing =>
+      'Gói của skin không còn trên máy. Cài lại từ Cửa hàng skin.';
+
+  @override
+  String get skinsSeekBarUnreadableReinstall =>
+      'Gói của skin không còn trên máy. Chọn lại tệp gói để cài.';
+
+  @override
+  String skinsSeekBarUnreadableHeld(String skin) {
+    return 'Thanh tua đang dùng Vạch thay thế. Lựa chọn $skin vẫn được giữ: khi skin đọc lại được, thanh tua tự quay về.';
+  }
+
+  @override
+  String get skinsSeekBarUnreadableNotUsable =>
+      'Skin này chưa dùng được cho tới khi đọc lại được.';
 }
