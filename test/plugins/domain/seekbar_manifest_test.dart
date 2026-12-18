@@ -171,7 +171,7 @@ void main() {
             .toList()
           ..sort((a, b) => a.path.compareTo(b.path));
 
-    test('24 samples are there', () => expect(files, hasLength(24)));
+    test('28 samples are there', () => expect(files, hasLength(28)));
 
     for (final file in files) {
       final slug = file.uri.pathSegments.last.replaceFirst('.json', '');

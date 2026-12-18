@@ -29,7 +29,6 @@ Future<SettingsHarness> _open(
   // The "Customise" button opens the style in use, which is Bars while the
   // plugin cannot be read: that plugin's own sheet opens from its card.
   bool fromCard = false,
-  FakeInstalledSeekStyles? fake,
 }) async {
   final h = await pumpSettings(
     tester,
@@ -273,7 +272,10 @@ void main() {
       final switchRect = tester.getRect(
         find.descendant(of: sheet, matching: find.byType(KSwitch)),
       );
-      expect(fallbackTitle.left, moreOrLessEquals(optionTitle.left, epsilon: 1));
+      expect(
+        fallbackTitle.left,
+        moreOrLessEquals(optionTitle.left, epsilon: 1),
+      );
       expect(
         switchRect.right,
         moreOrLessEquals(sheetRect.right - KSpace.x6, epsilon: 1),
@@ -370,8 +372,7 @@ void main() {
   testWidgets('the sheet closes itself when its plugin disappears', (
     tester,
   ) async {
-    final fake = FakeInstalledSeekStyles([sampleStyle('neon')]);
-    final h = await _open(tester, 'neon', fake: fake);
+    final h = await _open(tester, 'neon');
     expect(find.text('Customise · Neon'), findsOneWidget);
     // Reached through the container: the notifier the page built.
     (h.container.read(

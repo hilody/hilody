@@ -131,3 +131,7 @@ String _problem(AppLocalizations l10n, AddressProblem problem) =>
       AddressProblem.mixedAddresses => l10n.pluginsAddressMixed,
       AddressProblem.localNameOnPublic => l10n.pluginsAddressLocalNamePublic,
     };
+
+/// A package size as the screen writes it: whole KB, at least 1.
+String formatPackageSize(int bytes) =>
+    '${(bytes / 1024).ceil().clamp(1, 1 << 30)} KB';

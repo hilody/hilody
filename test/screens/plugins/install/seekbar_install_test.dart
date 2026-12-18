@@ -12,7 +12,7 @@ import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/screens/plugins/install/install_progress.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
-import 'package:hilody/src/screens/plugins/install/source_card.dart'
+import 'package:hilody/src/screens/plugins/common/plugin_labels.dart'
     show formatPackageSize;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncData, AsyncValue;

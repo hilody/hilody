@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
+import '../common/plugin_labels.dart';
 
 /// Where the package comes from: the repository (name and address), the file
 /// (name and size) or the link.
@@ -80,7 +81,3 @@ class SourceCard extends ConsumerWidget {
     );
   }
 }
-
-/// A package size as the screen writes it: whole KB, at least 1.
-String formatPackageSize(int bytes) =>
-    '${(bytes / 1024).ceil().clamp(1, 1 << 30)} KB';

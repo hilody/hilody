@@ -295,6 +295,42 @@ Uint8List _bigLottie(int perLayer) {
   );
 }
 
+const _slugs = ['vinyl', 'runner', 'neon'];
+
+String _profileConflictMessage(Iterable<String> ids) =>
+    'profile đã có ${ids.join(', ')}: chạy trên profile sạch '
+    '(phone: `pm clear io.github.hilody.hilody`; '
+    'Linux: thư mục dữ liệu `hilody` mới)';
+
+/// Fails before any mutation when the profile already holds any test sample.
+Future<void> _ensureCleanProfile(
+  ProviderContainer container,
+  Set<String> existing,
+  String zipDir,
+  Iterable<String> slugs,
+) async {
+  if (existing.isEmpty) return;
+  final held = container.read(pluginServicesProvider).held;
+  final conflicts = <String>[];
+  for (final slug in slugs) {
+    final path = '$zipDir/$slug.zip';
+    if (!File(path).existsSync()) continue;
+    final prepared = await held
+        .prepareFromFile(
+          PickedDocument(name: '$slug.zip', handle: path, localPath: path),
+        )
+        .result;
+    if (prepared case Ok(:final value)) {
+      final id = value.installId;
+      held.discard(value.token);
+      if (existing.contains(id)) conflicts.add(id);
+    }
+  }
+  if (conflicts.isNotEmpty) {
+    fail(_profileConflictMessage(conflicts));
+  }
+}
+
 /// Self-check of PR C3: the Lottie seek bar thumb of the sample plugin
 /// "Đĩa than" (vinyl).
 ///
@@ -350,8 +386,10 @@ void main() {
     final theme0 = container.read(themeChoiceProvider);
     final textScale0 = container.read(appTextScaleProvider);
     final repeat0 = container.read(queueViewProvider).value?.repeat;
+    final liveRows = await container.read(pluginRowsProvider).live();
+    final existing = {for (final row in liveRows) row.installId};
     final others = {
-      for (final row in await container.read(pluginRowsProvider).live())
+      for (final row in liveRows)
         if (row.pluginKind == PluginKind.seekbar) row.installId,
     };
     debugPrint(
@@ -371,6 +409,14 @@ void main() {
 
     void finding(String what) => debugPrint('$_p FINDING $what');
     void note(String what) => debugPrint('$_p $what');
+
+    String zipDir = Platform.environment['SEEKPLUG_ZIPS'] ?? '';
+    if (Platform.isAndroid) {
+      final base = await tester.runAsync(getExternalStorageDirectory);
+      zipDir = '${base!.path}/seekzips';
+    }
+    note('zips from $zipDir');
+    await _ensureCleanProfile(container, existing, zipDir, _slugs);
 
     if (Platform.isAndroid) {
       await SystemChrome.setPreferredOrientations(const [
@@ -487,12 +533,6 @@ void main() {
     }
 
     // ---- install -------------------------------------------------------------
-    String zipDir = Platform.environment['SEEKPLUG_ZIPS'] ?? '';
-    if (Platform.isAndroid) {
-      final base = await tester.runAsync(getExternalStorageDirectory);
-      zipDir = '${base!.path}/seekzips';
-    }
-    note('zips from $zipDir');
     final db = container.read(appDatabaseProvider);
     final ids = <String, String>{};
     final addedHere = <String>{};
@@ -506,9 +546,8 @@ void main() {
         check(false, 'no zip for $slug in $zipDir');
         return;
       }
-      final prepared = await container
-          .read(pluginServicesProvider)
-          .held
+      final heldService = container.read(pluginServicesProvider).held;
+      final prepared = await heldService
           .prepareFromFile(
             PickedDocument(name: '$slug.zip', handle: path, localPath: path),
           )
@@ -521,6 +560,10 @@ void main() {
           check(false, 'install $slug: not prepared: $error');
           return;
       }
+      if (existing.contains(held.installId)) {
+        heldService.discard(held.token);
+        fail(_profileConflictMessage([held.installId]));
+      }
       final result = await container
           .read(installOpsProvider)
           .install(held.token);
@@ -531,12 +574,7 @@ void main() {
           note('install $slug: ${outcome.name} ${held.installId}');
         case InstallRefused(:final failure):
           note('install $slug: refused ${failure.name}');
-          if (others.contains(held.installId)) {
-            ids[slug] = held.installId;
-            addedHere.add(held.installId);
-          } else {
-            check(false, 'install $slug refused: ${failure.name}');
-          }
+          check(false, 'install $slug refused: ${failure.name}');
         default:
           check(false, 'install $slug: $result');
       }
@@ -545,7 +583,9 @@ void main() {
     Future<void> restore() async {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
-      if (damagedId != null && goodManifest != null) {
+      if (damagedId != null &&
+          goodManifest != null &&
+          addedHere.contains(damagedId)) {
         await (db.update(
           db.plugins,
         )..where((t) => t.installId.equals(damagedId!))).write(
@@ -577,10 +617,27 @@ void main() {
     }
 
     try {
-      for (final slug in ['vinyl', 'runner', 'neon']) {
+      final missingZips = [
+        for (final slug in _slugs)
+          if (!File('$zipDir/$slug.zip').existsSync()) slug,
+      ];
+      if (missingZips.isNotEmpty) {
+        final where = zipDir.isEmpty ? '<SEEKPLUG_ZIPS unset>' : zipDir;
+        final hint = Platform.isAndroid
+            ? 'push sample zips to $where (seekzips/<slug>.zip)'
+            : 'set SEEKPLUG_ZIPS to a directory containing <slug>.zip '
+                  '(Android: external files dir seekzips/<slug>.zip)';
+        final msg =
+            'missing ${missingZips.length} of ${_slugs.length} sample zips '
+            'in $where ($hint): $missingZips';
+        check(false, msg);
+        fail(msg);
+      }
+
+      for (final slug in _slugs) {
         await install(slug);
       }
-      final want = ids.length + others.difference(addedHere).length;
+      final want = ids.length + others.difference(ids.values.toSet()).length;
       await app.pumpUntil(
         () =>
             (container.read(installedSeekStylesProvider).value?.list.length ??
@@ -589,9 +646,17 @@ void main() {
         what: 'the plugin list to show $want',
         timeout: const Duration(seconds: 60),
       );
-      check(ids.containsKey('vinyl'), 'vinyl was not installed');
-      if (!ids.containsKey('vinyl')) {
-        return;
+      final missing = [
+        for (final slug in _slugs)
+          if (!ids.containsKey(slug)) slug,
+      ];
+      check(
+        missing.isEmpty,
+        'install: expected all ${_slugs.length} samples installed from $zipDir '
+        '(seekzips/<slug>.zip), missing $missing (installed ${ids.length})',
+      );
+      if (missing.isNotEmpty) {
+        fail(problems.join('\n'));
       }
       InstalledSeekStyle? installed(String slug) =>
           container.read(installedSeekStylesProvider).value?.byId[ids[slug]];
@@ -1087,7 +1152,7 @@ void main() {
         await settle();
 
         // Neon has own colours; the Màu section shows no notice for it.
-        if (ids.containsKey('neon')) {
+        if (ids.containsKey('neon') && addedHere.contains(ids['neon'])) {
           final neon = nameOf('neon');
           await choose('neon');
           await openPage();

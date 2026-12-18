@@ -17,7 +17,7 @@ Future<void> showSeekbarFacts(
   required int? sizeBytes,
   required String sha256,
 }) {
-  Widget content(BuildContext context, {required bool full}) {
+  Widget content(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
@@ -83,8 +83,7 @@ Future<void> showSeekbarFacts(
     return Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (context) =>
-            Scaffold(body: SafeArea(child: content(context, full: true))),
+        builder: (context) => Scaffold(body: SafeArea(child: content(context))),
       ),
     );
   }
@@ -93,7 +92,7 @@ Future<void> showSeekbarFacts(
     maxWidth: 560,
     builder: (context) => Dialog(
       insetPadding: const EdgeInsets.symmetric(vertical: 24),
-      child: content(context, full: false),
+      child: content(context),
     ),
   );
 }

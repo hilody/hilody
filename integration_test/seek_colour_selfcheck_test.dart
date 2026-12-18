@@ -11,6 +11,7 @@ import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_paint.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -79,7 +80,7 @@ void main() {
     final player = container.read(playerControllerProvider);
 
     final paint0 = container.read(seekPaintProvider);
-    final style0 = container.read(seekBarStyleProvider);
+    final style0 = container.read(seekStyleChoiceProvider);
     final tuning0 = container.read(seekStyleTuningProvider);
     final theme0 = container.read(themeChoiceProvider);
     final textScale0 = container.read(appTextScaleProvider);
@@ -208,7 +209,9 @@ void main() {
     }
 
     Future<void> useStyle(SeekBarStyle style, Finder scope) async {
-      await container.read(seekBarStyleProvider.notifier).set(style);
+      await container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(BuiltinSeekStyle(style));
       await settle();
       if (waveSeekBarStyles.contains(style)) {
         final bar = find.descendant(
@@ -280,7 +283,9 @@ void main() {
       SeekBarStyle? style,
     }) async {
       if (style != null) {
-        await container.read(seekBarStyleProvider.notifier).set(style);
+        await container
+            .read(seekStyleChoiceProvider.notifier)
+            .set(BuiltinSeekStyle(style));
       }
       await setPaint(p);
       await showSection();
@@ -444,8 +449,8 @@ void main() {
     Future<void> sectionChecks(String prefix) async {
       await openSettings();
       await container
-          .read(seekBarStyleProvider.notifier)
-          .set(SeekBarStyle.bars);
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.bars));
       await paintState(
         prefix,
         'solid-app',
@@ -502,8 +507,8 @@ void main() {
         );
       }
       await container
-          .read(seekBarStyleProvider.notifier)
-          .set(SeekBarStyle.bars);
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.bars));
 
       // ↺ puts it back; Hoàn tác brings the old paint back.
       const before = SeekPaint(
@@ -707,8 +712,8 @@ void main() {
 
     try {
       await container
-          .read(seekBarStyleProvider.notifier)
-          .set(SeekBarStyle.bars);
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.bars));
       // A fixture track only: the phone's own library is never played.
       final ids = await app.trackIdsByTitle();
       final id = TrackId(ids[fixtureTracks.first.title]!);
@@ -760,7 +765,7 @@ void main() {
       await container.read(appTextScaleProvider.notifier).set(textScale0);
       await container.read(themeChoiceProvider.notifier).set(theme0);
       await container.read(seekStyleTuningProvider.notifier).set(tuning0);
-      await container.read(seekBarStyleProvider.notifier).set(style0);
+      await container.read(seekStyleChoiceProvider.notifier).set(style0);
       await container.read(seekPaintProvider.notifier).set(paint0);
       if (container.read(isPlayingProvider)) await player.pause();
       await settle();

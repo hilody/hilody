@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show OffsetLayer, RenderParagraph;
 import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -117,6 +118,40 @@ class _QueuePicker implements DocumentPicker {
   ) async => const Err(DocumentError.unsupported);
 }
 
+String _profileConflictMessage(Iterable<String> ids) =>
+    'profile đã có ${ids.join(', ')}: chạy trên profile sạch '
+    '(phone: `pm clear io.github.hilody.hilody`; '
+    'Linux: thư mục dữ liệu `hilody` mới)';
+
+/// Fails before any mutation when the profile already holds any test sample.
+Future<void> _ensureCleanProfile(
+  ProviderContainer container,
+  Set<String> existing,
+  String zipDir,
+  Iterable<String> slugs,
+) async {
+  if (existing.isEmpty) return;
+  final held = container.read(pluginServicesProvider).held;
+  final conflicts = <String>[];
+  for (final slug in slugs) {
+    final path = '$zipDir/$slug.zip';
+    if (!File(path).existsSync()) continue;
+    final prepared = await held
+        .prepareFromFile(
+          PickedDocument(name: '$slug.zip', handle: path, localPath: path),
+        )
+        .result;
+    if (prepared case Ok(:final value)) {
+      final id = value.installId;
+      held.discard(value.token);
+      if (existing.contains(id)) conflicts.add(id);
+    }
+  }
+  if (conflicts.isNotEmpty) {
+    fail(_profileConflictMessage(conflicts));
+  }
+}
+
 /// Self-check of PR C2b: plugin seek styles in Cài đặt › Giao diện › Thanh tua
 /// and the plugin screens (store rows, plugin page, install screen, remove).
 ///
@@ -159,8 +194,10 @@ void main() {
     final fallback0 = container.read(seekFallbackChoiceProvider);
     final tuning0 = container.read(seekStyleTuningProvider);
     final textScale0 = container.read(appTextScaleProvider);
+    final liveRows = await container.read(pluginRowsProvider).live();
+    final existing = {for (final row in liveRows) row.installId};
     final others = {
-      for (final row in await container.read(pluginRowsProvider).live())
+      for (final row in liveRows)
         if (row.pluginKind == PluginKind.seekbar) row.installId,
     };
     debugPrint(
@@ -168,6 +205,14 @@ void main() {
       'tuning=${tuning0.toJson()} text=$textScale0 seekPlugins=$others '
       'view=${tester.view.physicalSize} dpr=${tester.view.devicePixelRatio}',
     );
+
+    String zipDir = Platform.environment['SEEKPLUG_ZIPS'] ?? '';
+    if (Platform.isAndroid) {
+      final base = await tester.runAsync(getExternalStorageDirectory);
+      zipDir = '${base!.path}/seekzips';
+    }
+    debugPrint('$_p zips from $zipDir');
+    await _ensureCleanProfile(container, existing, zipDir, _many);
 
     final problems = <String>[];
     void check(bool ok, String what) {
@@ -338,12 +383,6 @@ void main() {
     }
 
     // ---- install helpers ---------------------------------------------------
-    String zipDir = Platform.environment['SEEKPLUG_ZIPS'] ?? '';
-    if (Platform.isAndroid) {
-      final base = await tester.runAsync(getExternalStorageDirectory);
-      zipDir = '${base!.path}/seekzips';
-    }
-    debugPrint('$_p zips from $zipDir');
     final db = container.read(appDatabaseProvider);
     final ids = <String, String>{}; // slug -> install id (this run's)
     final addedHere = <String>{};
@@ -351,12 +390,13 @@ void main() {
     Future<void> installSlug(String slug) async {
       final path = '$zipDir/$slug.zip';
       if (!File(path).existsSync()) {
-        check(false, 'no zip for $slug in $zipDir');
-        return;
+        final msg =
+            'missing zip $slug in $zipDir (expected seekzips/<slug>.zip)';
+        check(false, msg);
+        fail(msg);
       }
-      final prepared = await container
-          .read(pluginServicesProvider)
-          .held
+      final heldService = container.read(pluginServicesProvider).held;
+      final prepared = await heldService
           .prepareFromFile(
             PickedDocument(name: '$slug.zip', handle: path, localPath: path),
           )
@@ -367,7 +407,11 @@ void main() {
           held = value;
         case Err(:final error):
           check(false, 'install $slug: not prepared: $error');
-          return;
+          fail(problems.join('\n'));
+      }
+      if (existing.contains(held.installId)) {
+        heldService.discard(held.token);
+        fail(_profileConflictMessage([held.installId]));
       }
       final result = await container
           .read(installOpsProvider)
@@ -377,14 +421,12 @@ void main() {
           ids[slug] = held.installId;
           addedHere.add(held.installId);
         case InstallRefused(:final failure):
-          // A leftover of an aborted run: use it, remove it at the end.
-          if (others.contains(held.installId)) {
-            ids[slug] = held.installId;
-            addedHere.add(held.installId);
-          }
           debugPrint('$_p install $slug: refused ${failure.name}');
+          check(false, 'install $slug: refused ${failure.name}');
+          fail(problems.join('\n'));
         default:
           check(false, 'install $slug: $result');
+          fail(problems.join('\n'));
       }
     }
 
@@ -783,6 +825,11 @@ void main() {
 
       // -- unreadable chosen --------------------------------------------------
       final neonId = ids['neon']!;
+      expect(
+        addedHere.contains(neonId),
+        isTrue,
+        reason: 'refusing to corrupt pre-existing plugin $neonId',
+      );
       final row = await (db.select(
         db.plugins,
       )..where((x) => x.installId.equals(neonId))).getSingle();
@@ -898,6 +945,11 @@ void main() {
 
       // -- unreadable ★ + ★ picker ----------------------------------------------
       final runnerId = ids['runner']!;
+      expect(
+        addedHere.contains(runnerId),
+        isTrue,
+        reason: 'refusing to corrupt pre-existing plugin $runnerId',
+      );
       final rrow = await (db.select(
         db.plugins,
       )..where((x) => x.installId.equals(runnerId))).getSingle();
@@ -1000,6 +1052,11 @@ void main() {
 
       // -- remove from the sheet 🗑: cancel, then confirm (both held) --------------
       final ghostId = ids['ghost']!;
+      expect(
+        addedHere.contains(ghostId),
+        isTrue,
+        reason: 'refusing to remove pre-existing plugin $ghostId',
+      );
       final ghost = nameOf('ghost');
       await setStar(PluginFallback(ghostId));
       await openPluginSheet('ghost');
@@ -1141,6 +1198,11 @@ void main() {
 
       // -- plugin page: Xem trước + facts + remove ---------------------------------------
       final fishId = ids['fish']!;
+      expect(
+        addedHere.contains(fishId),
+        isTrue,
+        reason: 'refusing to remove pre-existing plugin $fishId',
+      );
       router.go(PluginPaths.plugin(fishId));
       await settle();
       final pageOk = await soft(
@@ -1205,6 +1267,11 @@ void main() {
       await setChoice(const BuiltinSeekStyle(SeekBarStyle.bars));
       // Take Matrix out so the install is a fresh install of a known package.
       final matrixId = ids['matrix']!;
+      expect(
+        addedHere.contains(matrixId),
+        isTrue,
+        reason: 'refusing to remove pre-existing plugin $matrixId',
+      );
       await container.read(installOpsProvider).remove(matrixId);
       addedHere.remove(matrixId);
       ids.remove('matrix');
@@ -1251,7 +1318,8 @@ void main() {
         await tapC(find.text(t.pluginsPkgUseNow));
         await settle();
         // The id comes from the package, so it is the one removed above.
-        if (list().any((p) => p.installId == matrixId)) {
+        if (!existing.contains(matrixId) &&
+            list().any((p) => p.installId == matrixId)) {
           addedHere.add(matrixId);
           ids['matrix'] = matrixId;
         }
@@ -1286,11 +1354,21 @@ void main() {
     }
 
     try {
-      for (final slug in _many) {
-        // Fail early when a zip is missing.
-        if (!File('$zipDir/$slug.zip').existsSync()) {
-          check(false, 'zip missing: $zipDir/$slug.zip');
-        }
+      final missingZips = [
+        for (final slug in _many)
+          if (!File('$zipDir/$slug.zip').existsSync()) slug,
+      ];
+      if (missingZips.isNotEmpty) {
+        final where = zipDir.isEmpty ? '<SEEKPLUG_ZIPS unset>' : zipDir;
+        final hint = Platform.isAndroid
+            ? 'push sample zips to $where (seekzips/<slug>.zip)'
+            : 'set SEEKPLUG_ZIPS to a directory containing <slug>.zip '
+                  '(Android: external files dir seekzips/<slug>.zip)';
+        final msg =
+            'missing ${missingZips.length} of ${_many.length} sample zips '
+            'in $where ($hint): $missingZips';
+        check(false, msg);
+        fail(msg);
       }
       if (problems.isEmpty) {
         shell = Platform.isAndroid ? 'phone' : 'desktop';
