@@ -198,7 +198,19 @@ class ToolBatch {
       return BatchEnd.done;
     }
     final call = callOf(card);
-    if (call == null) return BatchEnd.done;
+    if (call == null) {
+      // A row missing its call part cannot run: quarantine it with a
+      // state-only move (parts unchanged) so the pump never loops on it.
+      return await _guard(
+            () => ctx.store.transition(
+              card.id,
+              from: card.state,
+              to: AiMessageState.skipped,
+            ),
+          )
+          ? BatchEnd.done
+          : BatchEnd.failed;
+    }
     final round = ctx.roundOf(snap, card);
     if (snap.transcript != null) {
       if (snap.transcript!.hitLimit) {

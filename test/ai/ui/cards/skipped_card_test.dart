@@ -256,4 +256,22 @@ void main() {
       expectNoButtons();
     },
   );
+
+  testWidgets(
+    'quarantined card with missing call part (callOf == null) renders cleanly',
+    (tester) async {
+      final quarantined = toolRow(
+        2,
+        state: AiMessageState.skipped,
+        parts: const [
+          UnknownPart({'t': 'tool_call', 'id': 'c1', 'name': 'write_a'}),
+        ],
+      );
+      expect(callOf(quarantined), isNull);
+      expect(skipReasonOf(quarantined), SkipReason.other);
+      await pumpCard(tester, quarantined);
+      expect(find.text('Không chạy'), findsOneWidget);
+      expectNoButtons();
+    },
+  );
 }

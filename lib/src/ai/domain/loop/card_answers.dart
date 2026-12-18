@@ -70,20 +70,38 @@ class CardAnswers {
     }
   }
 
-  /// Marks the cards [ids] of [snap] expired. Re-reads via `openCards` only on
-  /// a lost compare-and-set ([AnswerWrite.moved]), never on a store failure.
-  /// Returns false when a store operation failed or a pending card stayed open.
+  /// Moves a pending or allowed card without a call part to `skipped`,
+  /// leaving its parts unchanged so it never stays open.
+  Future<AnswerWrite> _quarantine(AiMessage card) async {
+    try {
+      final won = await ctx.store.transition(
+        card.id,
+        from: card.state,
+        to: AiMessageState.skipped,
+      );
+      return won ? AnswerWrite.won : AnswerWrite.moved;
+    } on Object catch (e, s) {
+      ctx.report(e, s);
+      return AnswerWrite.failed;
+    }
+  }
+
+  Future<AnswerWrite> _expireOne(AiMessage card) {
+    final call = callOf(card);
+    if (call == null) return _quarantine(card);
+    return answer(card, call, expiredText, ConfirmStatus.expired);
+  }
+
+  /// Marks the cards [ids] of [snap] expired. A card missing its call part is
+  /// quarantined with a state-only move to `skipped` (parts unchanged).
+  /// Re-reads via `openCards` only on a lost compare-and-set
+  /// ([AnswerWrite.moved]), never on a store failure. Returns false when a
+  /// store operation failed or a pending card stayed open.
   Future<bool> expire(LoopSnapshot snap, List<int> ids) async {
     for (final id in ids) {
       final card = ctx.cardById(snap, id);
-      final call = card == null ? null : callOf(card);
-      if (card == null || call == null) continue;
-      final first = await answer(
-        card,
-        call,
-        expiredText,
-        ConfirmStatus.expired,
-      );
+      if (card == null) continue;
+      final first = await _expireOne(card);
       if (first == AnswerWrite.won) continue;
       if (first == AnswerWrite.failed) return false;
       final AiMessage? fresh;
@@ -94,14 +112,7 @@ class CardAnswers {
         return false;
       }
       if (fresh == null || fresh.state != AiMessageState.pending) continue;
-      final retryCall = callOf(fresh);
-      if (retryCall == null) continue;
-      final second = await answer(
-        fresh,
-        retryCall,
-        expiredText,
-        ConfirmStatus.expired,
-      );
+      final second = await _expireOne(fresh);
       if (second == AnswerWrite.failed) return false;
       if (second == AnswerWrite.moved) {
         final AiMessage? still;
@@ -134,16 +145,7 @@ class CardAnswers {
       if (card.state != AiMessageState.allowed) continue;
       final call = callOf(card);
       if (call == null) {
-        try {
-          await ctx.store.transition(
-            card.id,
-            from: AiMessageState.allowed,
-            to: AiMessageState.skipped,
-          );
-        } on Object catch (e, s) {
-          ctx.report(e, s);
-          return false;
-        }
+        if (await _quarantine(card) == AnswerWrite.failed) return false;
         continue;
       }
       if (await answer(card, call, text, status) == AnswerWrite.failed) {

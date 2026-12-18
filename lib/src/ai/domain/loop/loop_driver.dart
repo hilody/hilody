@@ -889,6 +889,7 @@ class LoopDriver {
       return;
     }
     var continueInterrupted = fromRetry;
+    String? lastProgressKey;
     while (true) {
       final snap = await _ctx.snapshot();
       final transcript = snap?.transcript;
@@ -971,6 +972,20 @@ class LoopDriver {
         now: _ctx.now(),
         continueInterrupted: continueInterrupted,
       );
+      final progressKey = _progressFingerprint(snap, action);
+      if (progressKey != null && progressKey == lastProgressKey) {
+        _report(
+          StateError(
+            'AI loop action ${action.runtimeType} made no progress '
+            '(conversation=$conversationId, revision=${snap.revision})',
+          ),
+          StackTrace.current,
+        );
+        _lastView = internalErrorView;
+        await _finish(TurnState.error);
+        return;
+      }
+      lastProgressKey = progressKey;
       switch (action) {
         case Done(:final limitReached, :final tooLarge):
           if (limitReached) _lastView = limitReachedView;
@@ -1113,3 +1128,24 @@ class LoopDriver {
 }
 
 enum _StopCloseOutcome { failed, stopped, interrupted }
+
+/// Fingerprint of a guarded pump action and the latest turn's row states.
+/// Returns null for actions bounded elsewhere ([RunModel]) or intentionally
+/// repeatable on wakes ([AwaitConfirms]) and terminal actions.
+String? _progressFingerprint(LoopSnapshot snap, LoopAction action) {
+  final kind = switch (action) {
+    ExpireCards() => 'expire',
+    HealRunning() => 'heal',
+    SkipCards() => 'skip',
+    RunTools() => 'run',
+    _ => null,
+  };
+  if (kind == null) return null;
+  final turn = snap.turn;
+  final rows = <AiMessage>[
+    if (turn != null) turn.user.message,
+    if (turn != null) ...[for (final r in turn.rows) r.message],
+  ]..sort((a, b) => a.id.compareTo(b.id));
+  final states = [for (final r in rows) '${r.id}:${r.state.wire}'].join(',');
+  return '$kind|${snap.revision}|$states';
+}

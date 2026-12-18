@@ -210,8 +210,22 @@ refuse them.
   (dropped, never queued). Allow and Deny are compare-and-set answers on the
   stored card (`CardAnswers.answer` distinguishes `won`, `moved`, and `failed`:
   `deny` and `expire` re-read via `openCards` only on `moved`, never on a store
-  failure, and a failing `ExpireCards` step ends in `TurnState.error`), so they
-  work during a flight and two Allows run the tool once. `send` closes all open
+  failure, and a failing `ExpireCards` step ends in `TurnState.error` with
+  `internalErrorView`), so they
+  work during a flight and two Allows run the tool once. **Loop progress &
+  damaged-call quarantine (`tool_batch.dart`, `card_answers.dart`,
+  `loop_driver.dart`):** a tool card whose call part decoded as `UnknownPart`
+  (`callOf == null`) is quarantined with a state-only transition to `skipped`
+  (leaving `UnknownPart` intact; model input fills `'This call did not run.'`
+  via `wireTurn`, `flattenTurnIn` accepts it, and `SkippedCard` renders it) in
+  `ToolBatch._trySkip`, `ToolBatch._runOne`, `CardAnswers.expire`,
+  `CardAnswers.skipAllowed`, and `ConversationStore.closeOpenCards`. In
+  addition, `LoopDriver._pump` computes a progress fingerprint `(action kind,
+  snap.revision, sorted id:state of every latest-turn row)` for `ExpireCards`,
+  `HealRunning`, `SkipCards`, and `RunTools` (excluding `AwaitConfirms` and
+  `RunModel`, which is bounded by `_lostInARow`): seeing the same fingerprint
+  twice in a row reports once and ends in `TurnState.error`
+  (`internalErrorView`) instead of spinning. `send` closes all open
   (`pending` / `allowed`) cards with `newMessageText`, moves any stray `running`
   rows to `unknown`, and appends the user message atomically in one
   `ConversationStore.closeOpenCards` transaction (size-checking `appendUser` up
