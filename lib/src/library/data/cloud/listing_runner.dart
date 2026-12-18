@@ -539,6 +539,14 @@ class ListingRunner {
   }
 }
 
+String _savedTrackClause(String alias) =>
+    '($alias.in_library = 1 OR EXISTS ('
+    'SELECT 1 FROM playlist_entries e '
+    'JOIN playlists p ON p.id = e.playlist_id '
+    'WHERE e.track_id = $alias.id AND e.deleted_at IS NULL '
+    "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites')"
+    '))';
+
 /// Retires saved tracks newly excluded by listing policy (e.g. `.mp4` or
 /// skipped folders like `@Recycle`) to `remote` references, preserving IDs
 /// and playlist/favorite links with the same saved-reference semantics as
@@ -546,12 +554,16 @@ class ListingRunner {
 Future<int> _retireSavedPolicyExcluded(
   AppDatabase db,
   List<int> ids,
-  int now,
-) async {
+  int now, {
+  bool missingOnly = false,
+}) async {
   final unique = ids.toSet().toList();
   if (unique.isEmpty) return 0;
   const chunk = 500;
   var changed = 0;
+  final statusFilter = missingOnly
+      ? "= '${TrackStatus.missing}'"
+      : "IN ('${TrackStatus.present}', '${TrackStatus.missing}')";
   for (var i = 0; i < unique.length; i += chunk) {
     final part = unique.sublist(
       i,
@@ -562,13 +574,8 @@ Future<int> _retireSavedPolicyExcluded(
       'in_library = 1, lib = (dup_hidden = 0), '
       'missing_since = NULL, updated_at = ? '
       'WHERE id IN (${List.filled(part.length, '?').join(', ')}) '
-      "AND +status IN ('${TrackStatus.present}', '${TrackStatus.missing}') "
-      'AND (in_library = 1 OR EXISTS ('
-      'SELECT 1 FROM playlist_entries e '
-      'JOIN playlists p ON p.id = e.playlist_id '
-      'WHERE e.track_id = tracks.id AND e.deleted_at IS NULL '
-      "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites')"
-      '))',
+      'AND +status $statusFilter '
+      'AND ${_savedTrackClause('tracks')}',
       variables: [
         Variable.withInt(now),
         for (final id in part) Variable.withInt(id),
@@ -588,64 +595,88 @@ Future<int> repairLegacyMissingPolicyExcluded(
   int? sourceId,
   Set<String>? onlyRoots,
 }) async {
-  final rows = await db
+  final hasMissing = await db
       .customSelect(
-        'SELECT t.id, t.source_id, t.locator, sm.scan_cursor '
-        'FROM tracks t '
+        'SELECT 1 FROM tracks t '
         'JOIN sources s ON s.id = t.source_id '
-        'JOIN source_mounts sm ON sm.source_id = s.id '
-        "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}' "
-        "AND t.status = '${TrackStatus.missing}'"
-        '${sourceId == null ? '' : ' AND t.source_id = ?'}',
+        "WHERE t.status = '${TrackStatus.missing}' "
+        "AND s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}'"
+        '${sourceId == null ? '' : ' AND t.source_id = ?'} '
+        'AND ${_savedTrackClause('t')} '
+        'LIMIT 1',
         variables: [if (sourceId != null) Variable.withInt(sourceId)],
-        readsFrom: {db.tracks, db.sources, db.sourceMounts},
+        readsFrom: {db.tracks, db.sources, db.playlistEntries, db.playlists},
       )
-      .get();
-  if (rows.isEmpty) return 0;
+      .getSingleOrNull();
+  if (hasMissing == null) return 0;
 
-  final bySource = <int, List<({int id, String locator})>>{};
-  final cursors = <int, String?>{};
-  for (final r in rows) {
-    final sid = r.read<int>('source_id');
-    cursors.putIfAbsent(sid, () => r.readNullable<String>('scan_cursor'));
-    (bySource[sid] ??= []).add((
-      id: r.read<int>('id'),
-      locator: r.read<String>('locator'),
-    ));
-  }
+  return db.transaction(() async {
+    final rows = await db
+        .customSelect(
+          'SELECT t.id, t.source_id, t.locator, sm.scan_cursor '
+          'FROM tracks t '
+          'JOIN sources s ON s.id = t.source_id '
+          'JOIN source_mounts sm ON sm.source_id = s.id '
+          "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}' "
+          "AND t.status = '${TrackStatus.missing}'"
+          '${sourceId == null ? '' : ' AND t.source_id = ?'} '
+          'AND ${_savedTrackClause('t')}',
+          variables: [if (sourceId != null) Variable.withInt(sourceId)],
+          readsFrom: {
+            db.tracks,
+            db.sources,
+            db.sourceMounts,
+            db.playlistEntries,
+            db.playlists,
+          },
+        )
+        .get();
+    if (rows.isEmpty) return 0;
 
-  final idsToRetire = <int>[];
-  for (final entry in bySource.entries) {
-    final absent = <String>{};
-    if (cursors[entry.key] case final rawCursor?) {
-      try {
-        if (jsonDecode(rawCursor) case {'absent': final List<dynamic> list}) {
-          absent.addAll(list.whereType<String>());
+    final bySource = <int, List<({int id, String locator})>>{};
+    final cursors = <int, String?>{};
+    for (final r in rows) {
+      final sid = r.read<int>('source_id');
+      cursors.putIfAbsent(sid, () => r.readNullable<String>('scan_cursor'));
+      (bySource[sid] ??= []).add((
+        id: r.read<int>('id'),
+        locator: r.read<String>('locator'),
+      ));
+    }
+
+    final idsToRetire = <int>[];
+    for (final entry in bySource.entries) {
+      final absent = <String>{};
+      if (cursors[entry.key] case final rawCursor?) {
+        try {
+          if (jsonDecode(rawCursor) case {'absent': final List<dynamic> list}) {
+            absent.addAll(list.whereType<String>());
+          }
+        } on FormatException {
+          // Ignore malformed cursors; treat no roots as confirmed absent.
         }
-      } on FormatException {
-        // Ignore malformed cursors; treat no roots as confirmed absent.
+      }
+      final liveFolders = await liveRemoteLibraryFolders(db, entry.key);
+      final eligibleRoots = [
+        for (final folder in liveFolders)
+          if (!absent.contains(folder.folderKey) &&
+              (onlyRoots == null || onlyRoots.contains(folder.folderKey)))
+            folder.folderKey,
+      ];
+      if (eligibleRoots.isEmpty) continue;
+      for (final row in entry.value) {
+        for (final root in eligibleRoots) {
+          if (inListing(root, row.locator) &&
+              _policyExcluded(root, row.locator)) {
+            idsToRetire.add(row.id);
+            break;
+          }
+        }
       }
     }
-    final liveFolders = await liveRemoteLibraryFolders(db, entry.key);
-    final eligibleRoots = [
-      for (final folder in liveFolders)
-        if (!absent.contains(folder.folderKey) &&
-            (onlyRoots == null || onlyRoots.contains(folder.folderKey)))
-          folder.folderKey,
-    ];
-    if (eligibleRoots.isEmpty) continue;
-    for (final row in entry.value) {
-      for (final root in eligibleRoots) {
-        if (inListing(root, row.locator) &&
-            _policyExcluded(root, row.locator)) {
-          idsToRetire.add(row.id);
-          break;
-        }
-      }
-    }
-  }
-  if (idsToRetire.isEmpty) return 0;
-  return _retireSavedPolicyExcluded(db, idsToRetire, now);
+    if (idsToRetire.isEmpty) return 0;
+    return _retireSavedPolicyExcluded(db, idsToRetire, now, missingOnly: true);
+  });
 }
 
 bool _policyExcluded(String folderKey, String locator) {

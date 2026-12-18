@@ -1,6 +1,14 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart'
+    show
+        ApplyInterceptor,
+        QueryExecutor,
+        QueryInterceptor,
+        TransactionExecutor,
+        Variable,
+        driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
@@ -926,6 +934,155 @@ void main() {
       {mp4Id: TrackStatus.missing, mp3Id: TrackStatus.missing},
     );
   });
+  test('repairLegacyMissingPolicyExcluded rolls back all chunks atomically and is idempotent', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    await f.db.batch((batch) {
+      for (var i = 0; i < 501; i++) {
+        batch.customStatement(
+          "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+          "VALUES(?,?,?,?,'Song','missing',1,0,5,1,1)",
+          ['chunk-$i', source.id, 'a/s$i.mp4', 'a/s$i.mp4'],
+        );
+      }
+    });
+    await f.db.customStatement(
+      "CREATE TEMP TRIGGER fail_second_chunk BEFORE UPDATE ON tracks "
+      "WHEN NEW.locator = 'a/s500.mp4' BEGIN SELECT RAISE(ABORT, 'chunk2'); END",
+    );
+    await expectLater(
+      repairLegacyMissingPolicyExcluded(f.db, now: 1000),
+      throwsA(anything),
+    );
+    // Chunk 1 must have rolled back with chunk 2: all 501 rows stay missing.
+    final afterFail = await tracks();
+    expect(
+      afterFail.where((t) => t.status == TrackStatus.missing),
+      hasLength(501),
+    );
+    expect(afterFail.where((t) => t.status == TrackStatus.remote), isEmpty);
+
+    await f.db.customStatement('DROP TRIGGER fail_second_chunk');
+    expect(await repairLegacyMissingPolicyExcluded(f.db, now: 1000), 501);
+    final afterRepair = await tracks();
+    expect(
+      afterRepair.where((t) => t.status == TrackStatus.remote),
+      hasLength(501),
+    );
+
+    // Second run is a clean idempotent no-op and does not rewrite updated_at.
+    expect(await repairLegacyMissingPolicyExcluded(f.db, now: 2000), 0);
+    expect((await tracks()).every((t) => t.updatedAt == 1000), isTrue);
+  });
+  test('repairLegacyMissingPolicyExcluded skips transactions when nothing needs repair and runs inside one when repairing', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final spy = _TxSpy();
+    final db = AppDatabase(
+      NativeDatabase.memory(setup: configureConnection).interceptWith(spy),
+    );
+    addTearDown(db.close);
+    final sourceId = await db.customInsert(
+      "INSERT INTO sources(uid,kind,name,added_at,updated_at) "
+      "VALUES('dav-spy','webdav','WebDAV',1,1)",
+    );
+    await db.customInsert(
+      "INSERT INTO source_mounts(source_id,root,added_at) VALUES(?,'https://dav.example',1)",
+      variables: [Variable.withInt(sourceId)],
+    );
+    await db.customInsert(
+      "INSERT INTO remote_library_folders(uid,source_id,folder_key,display_path,added_at,updated_at) "
+      "VALUES('rf-1',?,'a','a',1,1)",
+      variables: [Variable.withInt(sourceId)],
+    );
+    // Present audio and unsaved missing rows require no repair.
+    await db.customInsert(
+      "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,added_at,updated_at) "
+      "VALUES('p-1',?,'a/ok.mp3','a/ok.mp3','OK','present',1,1,1,1)",
+      variables: [Variable.withInt(sourceId)],
+    );
+    await db.customInsert(
+      "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+      "VALUES('u-1',?,'a/unsaved.mp4','a/unsaved.mp4','Unsaved','missing',0,0,5,1,1)",
+      variables: [Variable.withInt(sourceId)],
+    );
+
+    spy.reset();
+    expect(await repairLegacyMissingPolicyExcluded(db, now: 1000), 0);
+    expect(spy.transactions, 0);
+    expect(spy.selects, hasLength(1));
+    expect(spy.updates, isEmpty);
+
+    // Seed a legacy missing saved .mp4 row: read + folder lookup + update run
+    // together inside a single transaction.
+    await db.customInsert(
+      "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+      "VALUES('s-1',?,'a/saved.mp4','a/saved.mp4','Saved','missing',1,0,5,1,1)",
+      variables: [Variable.withInt(sourceId)],
+    );
+    spy.reset();
+    expect(await repairLegacyMissingPolicyExcluded(db, now: 1000), 1);
+    expect(spy.transactions, 1);
+    expect(
+      spy.selects.where((s) => s.sql.contains('source_mounts')),
+      everyElement(predicate<({String sql, bool inTx})>((s) => s.inTx)),
+    );
+    expect(
+      spy.selects.where((s) => s.sql.contains('remote_library_folders')),
+      everyElement(predicate<({String sql, bool inTx})>((s) => s.inTx)),
+    );
+    expect(spy.updates, isNotEmpty);
+    expect(
+      spy.updates,
+      everyElement(predicate<({String sql, bool inTx})>((u) => u.inTx)),
+    );
+
+    // Subsequent call returns to the cheap no-transaction fast path.
+    spy.reset();
+    expect(await repairLegacyMissingPolicyExcluded(db, now: 2000), 0);
+    expect(spy.transactions, 0);
+    expect(spy.selects, hasLength(1));
+    expect(spy.updates, isEmpty);
+  });
+}
+
+class _TxSpy extends QueryInterceptor {
+  int transactions = 0;
+  final selects = <({String sql, bool inTx})>[];
+  final updates = <({String sql, bool inTx})>[];
+
+  void reset() {
+    transactions = 0;
+    selects.clear();
+    updates.clear();
+  }
+
+  @override
+  TransactionExecutor beginTransaction(QueryExecutor parent) {
+    transactions++;
+    return super.beginTransaction(parent);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    selects.add((sql: statement, inTx: executor is TransactionExecutor));
+    return super.runSelect(executor, statement, args);
+  }
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    updates.add((sql: statement, inTx: executor is TransactionExecutor));
+    return super.runUpdate(executor, statement, args);
+  }
 }
 
 class Rejected extends FakeScanProvider {
