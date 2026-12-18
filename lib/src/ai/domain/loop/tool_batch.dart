@@ -225,6 +225,7 @@ final _callRound = RegExp(r'^t\d+-r(\d+)-\d+$');
 
 /// Why a stored call must be answered with an error instead of running: it
 /// names no tool, its arguments never parsed, or it came in the final round.
+/// Fallback for rows written before refusals were stored at round commit.
 ChatCallRefusal? _storedRefusal(
   ToolCallPart call,
   AiTool? tool,

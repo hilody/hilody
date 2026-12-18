@@ -430,6 +430,7 @@ class ConversationStore {
     required String partsJson,
     String? liveText,
     String? providerJson,
+    String? errorJson,
     String? installId,
     int? installGeneration,
     int? pluginVersion,
@@ -453,6 +454,7 @@ class ConversationStore {
             partsJson: partsJson,
             liveText: Value(liveText),
             providerJson: Value(providerJson),
+            errorJson: Value(errorJson),
             installId: Value(installId),
             installGeneration: Value(installGeneration),
             pluginVersion: Value(pluginVersion),
@@ -635,8 +637,10 @@ class ConversationStore {
   /// Ends a streaming round in one transaction: `streaming → complete` with
   /// [finalParts] and the provider [blob] (live text cleared), and one `tool`
   /// row per draft in [calls] (`pending` with a confirm part for ask-mode
-  /// writes, `allowed` for the rest). When the message is no longer
-  /// streaming nothing is written and the result is lost.
+  /// writes, `allowed` for runnable calls, or directly `skipped` / `error`
+  /// with its result and optional limit error when [ToolCardDraft.terminal]
+  /// is set). When the message is no longer streaming nothing is written and
+  /// the result is lost.
   ///
   /// A [blob] over its cap is replaced by [oversizeBlobMarker]; call
   /// [endTurn] when the turn ends. Past the per-conversation blob cap the
@@ -650,18 +654,54 @@ class ConversationStore {
     List<ToolCardDraft> calls = const [],
   }) async {
     final partsJson = encodeParts(finalParts);
-    final cards = [
-      for (final c in calls)
-        encodeParts([
-          c.call,
-          if (c.needsConfirm)
-            ConfirmPart(callId: c.call.id, status: ConfirmStatus.pending),
-        ]),
-    ];
+    final cards = <({String state, String partsJson, String? errorJson})>[];
+    for (final c in calls) {
+      final terminal = c.terminal;
+      if (terminal != null) {
+        if (c.needsConfirm ||
+            (terminal.state != AiMessageState.skipped &&
+                terminal.state != AiMessageState.error) ||
+            (terminal.limit && terminal.state != AiMessageState.error)) {
+          throw ArgumentError(
+            'illegal terminal tool draft state ${terminal.state.wire}',
+          );
+        }
+        cards.add((
+          state: terminal.state.wire,
+          partsJson: encodeParts([
+            c.call,
+            ToolResultPart(
+              id: c.call.id,
+              providerId: c.call.providerId,
+              name: c.call.name,
+              isError: true,
+              content: [TextPart(terminal.text)],
+            ),
+            if (terminal.limit)
+              const ErrorPart(code: 'limit_reached', kind: 'invalidResponse'),
+          ]),
+          errorJson: terminal.limit
+              ? const AiStoredError.local('limit_reached').toJsonText()
+              : null,
+        ));
+      } else {
+        cards.add((
+          state: c.needsConfirm ? 'pending' : 'allowed',
+          partsJson: encodeParts([
+            c.call,
+            if (c.needsConfirm)
+              ConfirmPart(callId: c.call.id, status: ConfirmStatus.pending),
+          ]),
+          errorJson: null,
+        ));
+      }
+    }
     final tooLargeBlob = blob != null && utf8Size(blob) > limits.blobBytes;
     try {
       _checkPartsSize(partsJson);
-      cards.forEach(_checkPartsSize);
+      for (final card in cards) {
+        _checkPartsSize(card.partsJson);
+      }
       final result = await _db.transaction(() async {
         final row = await (_db.select(
           _db.aiMessages,
@@ -678,13 +718,14 @@ class ConversationStore {
         );
         if (n == 0 || row == null) return const CompleteRoundResult.lost();
         final ids = <int>[];
-        for (var i = 0; i < calls.length; i++) {
+        for (final card in cards) {
           ids.add(
             await _insertRow(
               conversationId: row.conversationId,
               role: 'tool',
-              state: calls[i].needsConfirm ? 'pending' : 'allowed',
-              partsJson: cards[i],
+              state: card.state,
+              partsJson: card.partsJson,
+              errorJson: card.errorJson,
             ),
           );
         }

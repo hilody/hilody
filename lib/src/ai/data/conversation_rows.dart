@@ -194,13 +194,23 @@ class NewAiMessage {
 
 /// A tool call of a finished round, stored as one row of role `tool`.
 class ToolCardDraft {
-  const ToolCardDraft({required this.call, required this.needsConfirm});
+  const ToolCardDraft({
+    required this.call,
+    this.needsConfirm = false,
+    this.terminal,
+  }) : assert(terminal == null || !needsConfirm);
 
   final ToolCallPart call;
 
   /// An ask-mode write: the card starts `pending` with a confirm part.
-  /// Otherwise (auto writes, reads) it starts `allowed`.
+  /// Otherwise (auto writes, reads) it starts `allowed` unless [terminal] is
+  /// set.
   final bool needsConfirm;
+
+  /// When set, the row is inserted directly in this terminal state (`skipped`
+  /// or `error`) with its error result [text], and (when [limit]) the limit
+  /// error part and stored error.
+  final ({AiMessageState state, String text, bool limit})? terminal;
 }
 
 /// What [ConversationStore.completeRound] did.

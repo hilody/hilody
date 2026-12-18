@@ -92,7 +92,11 @@ class LoopStoreAdapter implements LoopStore {
         blob: blob,
         calls: [
           for (final c in calls)
-            ToolCardDraft(call: c.call, needsConfirm: c.needsConfirm),
+            ToolCardDraft(
+              call: c.call,
+              needsConfirm: c.needsConfirm,
+              terminal: c.terminal,
+            ),
         ],
       );
       if (!r.won) return null;

@@ -23,6 +23,11 @@ const _tooLargeView = ChatOutcomeView(
   errorCode: AiErrorCode.tooLarge,
 );
 
+const _limitReachedView = ChatOutcomeView(
+  end: ChatMessageEnd.error,
+  card: ChatCardKind.limitReached,
+);
+
 /// How a model round ended, for the pump.
 class RoundResult {
   const RoundResult.next() : goOn = true, state = TurnState.idle, view = null;
@@ -193,14 +198,66 @@ class ModelRound {
     ChatRoundOutput output,
     AiPermission permission,
   ) async {
-    final drafts = <CardDraft>[
-      for (final c in output.calls)
-        CardDraft(
-          call: c.part,
-          needsConfirm:
-              c.refusal == null && await _needsConfirm(c.part, permission),
-        ),
-    ];
+    var limitHit = false;
+    final drafts = <CardDraft>[];
+    for (final c in output.calls) {
+      if (limitHit) {
+        drafts.add(
+          CardDraft(
+            call: c.part,
+            terminal: (
+              state: AiMessageState.skipped,
+              text: limitSkippedText,
+              limit: false,
+            ),
+          ),
+        );
+        continue;
+      }
+      if (c.refusal != null) {
+        drafts.add(
+          CardDraft(
+            call: c.part,
+            terminal: (
+              state: AiMessageState.skipped,
+              text: refusalText(c.refusal!),
+              limit: false,
+            ),
+          ),
+        );
+        continue;
+      }
+      final check = await _previewCall(c.part, permission);
+      if (check.refusal != null) {
+        if (check.limit) {
+          limitHit = true;
+          for (var i = 0; i < drafts.length; i++) {
+            if (drafts[i].terminal == null) {
+              drafts[i] = CardDraft(
+                call: drafts[i].call,
+                terminal: (
+                  state: AiMessageState.skipped,
+                  text: limitSkippedText,
+                  limit: false,
+                ),
+              );
+            }
+          }
+        }
+        drafts.add(
+          CardDraft(
+            call: c.part,
+            terminal: (
+              state: AiMessageState.error,
+              text: check.refusal!,
+              limit: check.limit,
+            ),
+          ),
+        );
+      } else {
+        drafts.add(CardDraft(call: c.part, needsConfirm: check.confirm));
+      }
+    }
     try {
       final commit = await ctx.store.completeRound(
         messageId,
@@ -221,6 +278,9 @@ class ModelRound {
         await _skipDrafts(commit.cardIds, drafts);
         return const RoundResult.end(TurnState.error, _tooLargeView);
       }
+      if (limitHit) {
+        return const RoundResult.end(TurnState.error, _limitReachedView);
+      }
       return const RoundResult.next();
     } on LoopStoreTooLarge {
       // The store marked the message `error(too_large)`.
@@ -228,11 +288,13 @@ class ModelRound {
     }
   }
 
-  /// Moves the cards stored for [drafts] to `skipped` with the too-large
-  /// text; a card someone else moved first is left alone.
+  /// Moves the cards stored for [drafts] (`pending` or `allowed`) to `skipped`
+  /// with the too-large text; drafts already stored in a terminal state or
+  /// moved by someone else are left alone.
   Future<void> _skipDrafts(List<int> ids, List<CardDraft> drafts) async {
     for (var i = 0; i < ids.length && i < drafts.length; i++) {
       final draft = drafts[i];
+      if (draft.terminal != null) continue;
       try {
         await ctx.store.transition(
           ids[i],
@@ -257,21 +319,33 @@ class ModelRound {
     }
   }
 
-  /// An ask-mode write waits for the user, unless its preview is already a
-  /// refusal (the model is told at run time, no card).
-  Future<bool> _needsConfirm(ToolCallPart call, AiPermission permission) async {
-    if (permission != AiPermission.ask) return false;
+  /// Decides how an unrefused call is stored: an ask-mode write waits for the
+  /// user unless its preview already refused it (stored as `error` right away,
+  /// never queued to run); everything else starts `allowed`.
+  Future<({bool confirm, String? refusal, bool limit})> _previewCall(
+    ToolCallPart call,
+    AiPermission permission,
+  ) async {
+    if (permission != AiPermission.ask) {
+      return (confirm: false, refusal: null, limit: false);
+    }
     final tool = ctx.env.registry.byName(call.name);
-    if (tool == null || tool.risk != ToolRisk.write) return false;
+    if (tool == null || tool.risk != ToolRisk.write) {
+      return (confirm: false, refusal: null, limit: false);
+    }
     try {
       final preview = await tool.describe(
         call.args ?? const {},
-        ctx.env.toolEnv,
+        ctx.env.toolEnv.copyWith(turnUsage: ctx.turnUsage),
       );
-      return preview?.refusal == null;
+      final refusal = preview?.refusal;
+      if (refusal != null) {
+        return (confirm: false, refusal: refusal, limit: preview!.limitReached);
+      }
+      return (confirm: true, refusal: null, limit: false);
     } on Object catch (e, s) {
       ctx.report(e, s);
-      return true;
+      return (confirm: true, refusal: null, limit: false);
     }
   }
 

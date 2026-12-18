@@ -146,11 +146,22 @@ refuse them.
   `chatRunTimeout = 300 s` and manifest `chat.idleTimeoutSec`. A monotonic
   `_generation` counter drops late stream events after cancel or completion.
   Unknown `emit` event types are silently ignored.
-- **Execution gate (`lib/src/ai/domain/loop/may_execute.dart`):**
-  Right before every call moves `allowed -> running` (reads and writes alike),
+- **Execution gate & stored refusals (`may_execute.dart`, `model_round.dart`, `conversation_store.dart`):**
+  Every refusal decided at round commit is persisted directly in its terminal
+  state inside the same `completeRound` transaction (never queued `allowed` and
+  never re-checked later against changed library state or `maxRounds`): parser
+  refusals (unoffered/unknown tool, final-round call, unparsed arguments) are
+  inserted `skipped` with `refusalText`; ask-mode writes whose `describe`
+  preview (run with current `turnUsage`) refuses are inserted `error` with the
+  refusal text, or `error` + `limit_reached` when the turn item limit is hit
+  (other non-terminal calls of that round are inserted `skipped` with
+  `limitSkippedText` and the turn ends with the limit card). `ToolBatch._storedRefusal`
+  remains only as a fallback for rows stored before this change. Right before
+  any `allowed` call moves `allowed -> running` (reads and writes alike),
   `mayExecute` verifies:
   1. tool exists and `tool.risk != ToolRisk.external`;
-  2. writes are refused in `AiPermission.readOnly`;
+  2. writes are refused in `AiPermission.readOnly`, and in `AiPermission.ask`
+     when `approvedHash == null` (`ExecRefusal.notApproved`);
   3. `tool.group` is enabled now;
   4. `RoundBinding(installId, installGeneration, model)` still matches the
      conversation's live binding (blocks calls across plugin reinstall/switch or

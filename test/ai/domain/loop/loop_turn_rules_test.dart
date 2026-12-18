@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/data/conversation_rows.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
+import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/loop/may_execute.dart';
 import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
@@ -16,11 +18,24 @@ import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/state/stored_error_card.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
+import 'package:hilody/src/ai/domain/tools/queue_write_tools.dart';
+import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
+import '../tools/fake_tool_env.dart';
 import 'loop_fixtures.dart';
+
+class _CountingPlayback extends FakePlayback {
+  int nowPlayingCalls = 0;
+
+  @override
+  Future<NowPlayingSnapshot> nowPlaying() {
+    nowPlayingCalls++;
+    return super.nowPlaying();
+  }
+}
 
 FakeTool _write(
   String name, {
@@ -266,5 +281,241 @@ void main() {
         ChatCardKind.pluginError,
       );
     });
+  });
+
+  group('stored refusals and ask-mode write gate', () {
+    test('09-R01: ask-mode write refused at preview stays error and never runs '
+        'even if the track becomes visible before sibling approval', () async {
+      final remoteIds = <int>{};
+      final playbackWrite = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('queue_tracks', {
+                'trackIds': [1],
+              }),
+              toolCall('queue_tracks', {
+                'trackIds': [99],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: remoteIds),
+        playbackWrite: playbackWrite,
+      );
+
+      await rig.send('queue both');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+      final before = await rig.cards();
+      expect(cardStates(before), [
+        'queue_tracks:pending',
+        'queue_tracks:error',
+      ]);
+      expect(
+        resultText(before[1]),
+        contains('none of the ids is a song in the library: 99'),
+      );
+      expect(playbackWrite.queued, isEmpty);
+
+      // Library changes while the first card waits for the user.
+      remoteIds.add(99);
+      expect(
+        await rig.driver.allow(callOf(before[0])!.id),
+        CardAnswer.accepted,
+      );
+      await rig.driver.inFlight;
+
+      expect(playbackWrite.queued, hasLength(1));
+      expect(playbackWrite.queued.single.ids, [1]);
+      expect(cardStates(await rig.cards()), [
+        'queue_tracks:done',
+        'queue_tracks:error',
+      ]);
+      expect(rig.runner.runs, 2);
+      expect(rig.errors, isEmpty);
+    });
+
+    test('09-R02: model without tools refuses registry read and ask-mode write '
+        'at commit without running ports', () async {
+      final playback = _CountingPlayback();
+      final playbackWrite = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [GetNowPlayingTool(), QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('get_now_playing'),
+              toolCall('queue_tracks', {
+                'trackIds': [1],
+              }),
+            ],
+          ),
+          replies('ok'),
+        ],
+      );
+      rig.env.installed = pluginOf(tools: false);
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1),
+        playback: playback,
+        playbackWrite: playbackWrite,
+      );
+
+      await rig.send('play');
+
+      final cards = await rig.cards();
+      expect(cardStates(cards), [
+        'get_now_playing:skipped',
+        'queue_tracks:skipped',
+      ]);
+      expect(resultText(cards[0]), 'not run: unknown tool');
+      expect(resultText(cards[1]), 'not run: unknown tool');
+      expect(confirmOf(cards[1]), isNull);
+      expect(playback.nowPlayingCalls, 0);
+      expect(playbackWrite.queued, isEmpty);
+      expect(rig.runner.runs, 2);
+      expect(rig.driver.turnState, TurnState.idle);
+    });
+
+    test(
+      'final-round call stored as skipped does not run if maxRounds is raised '
+      'before retry',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          script: [
+            replies('', calls: [toolCall('read_a')]),
+            replies('after'),
+          ],
+        );
+        // maxRounds: 0 makes round 1 a final round (no tools offered).
+        rig.env.current = const LoopSettings(maxRounds: 0);
+        // Simulate a stop/crash right after completeRound commits round 1,
+        // before the next pump step executes any tool rows.
+        rig.env.onPlugin = () async {
+          if ((await rig.cards()).isNotEmpty) {
+            throw StateError('crash right after commit');
+          }
+        };
+
+        await rig.send('go');
+        final stored = (await rig.cards()).single;
+        expect(stored.state, AiMessageState.skipped);
+        expect(resultText(stored), contains('tools are not available'));
+
+        rig.env.onPlugin = null;
+        rig.env.current = const LoopSettings(maxRounds: 6);
+        final restarted = rig.newDriver();
+        await ((await restarted.retry()) as DriverStarted).done;
+
+        final after = (await rig.cards()).single;
+        expect(after.state, AiMessageState.skipped);
+        expect(resultText(after), contains('tools are not available'));
+        expect(rig.tool('read_a').runs, isEmpty);
+        await restarted.dispose();
+      },
+    );
+
+    test('limit in ask mode: remove_from_queue over 50 stores error+limit, '
+        'skips later calls, and ends the turn with the limit card', () async {
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: [const RemoveFromQueueTool(), FakeTool('read_a')],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('remove_from_queue', {
+                'entryIds': [for (var i = 1; i <= 51; i++) i],
+              }),
+              toolCall('read_a'),
+            ],
+          ),
+          replies('never'),
+        ],
+      );
+
+      await rig.send('clear queue');
+
+      final cards = await rig.cards();
+      expect(cardStates(cards), ['remove_from_queue:error', 'read_a:skipped']);
+      expect(
+        cards[0].parts.whereType<ErrorPart>().single.code,
+        limitReachedCode,
+      );
+      expect(
+        (await rig.store.message(cards[0].id))!.error,
+        const AiStoredError.local(limitReachedCode),
+      );
+      expect(resultText(cards[0]), contains('limit reached'));
+      expect(resultText(cards[1]), limitSkippedText);
+      expect(rig.tool('read_a').runs, isEmpty);
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+      expect(rig.runner.runs, 1);
+      expect(rig.errors, isEmpty);
+    });
+
+    test(
+      'ask-mode write preview sees earlier rounds turnUsage and hits limit',
+      () async {
+        final playbackWrite = FakePlaybackWrite()
+          ..entries = [
+            for (var i = 1; i <= 55; i++) QueueEntryRef(entryId: i, trackId: i),
+          ];
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: const [RemoveFromQueueTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 45; i++) i],
+                }),
+              ],
+            ),
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 46; i <= 51; i++) i],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: playbackWrite);
+
+        await rig.send('trim queue');
+        final first = (await rig.cards()).single;
+        expect(first.state, AiMessageState.pending);
+        expect(await rig.driver.allow(callOf(first)!.id), CardAnswer.accepted);
+        await rig.driver.inFlight;
+
+        final cards = await rig.cards();
+        expect(cardStates(cards), [
+          'remove_from_queue:done',
+          'remove_from_queue:error',
+        ]);
+        expect(confirmOf(cards[1]), isNull);
+        expect(
+          cards[1].parts.whereType<ErrorPart>().single.code,
+          limitReachedCode,
+        );
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+        expect(rig.runner.runs, 2);
+      },
+    );
   });
 }

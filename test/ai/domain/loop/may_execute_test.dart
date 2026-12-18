@@ -28,8 +28,10 @@ final _call = ToolCallPart.parsed(
   args: const {'tag': 'x', 'n': 2},
 );
 
+const _defaultTool = Object();
+
 ExecDecision _gate({
-  AiTool? tool,
+  Object? tool = _defaultTool,
   AiPermission permission = AiPermission.auto,
   bool Function(AiToolGroup)? groups,
   RoundBinding? current = _round,
@@ -37,7 +39,7 @@ ExecDecision _gate({
   ToolCallPart? call,
 }) => mayExecute(
   call: call ?? _call,
-  tool: tool ?? _write,
+  tool: identical(tool, _defaultTool) ? _write : tool as AiTool?,
   permission: permission,
   groupEnabled: groups ?? (_) => true,
   round: _round,
@@ -161,7 +163,31 @@ void main() {
         _gate(tool: FakeTool('ext', risk: ToolRisk.external)),
         _refusedWith(ExecRefusal.external),
       );
-      expect(_gate(tool: null), isA<ExecAllowed>());
+    });
+
+    test('unknown tool (null) is refused with unknownTool', () {
+      expect(_gate(tool: null), _refusedWith(ExecRefusal.unknownTool));
+    });
+
+    test('ask-mode writes require a matching approval hash', () {
+      expect(
+        _gate(permission: AiPermission.ask),
+        _refusedWith(ExecRefusal.notApproved),
+      );
+      // Checked after readOnly and before groupOff.
+      expect(
+        _gate(permission: AiPermission.ask, groups: (_) => false),
+        _refusedWith(ExecRefusal.notApproved),
+      );
+      expect(
+        _gate(permission: AiPermission.ask, hash: callHash(_call)),
+        isA<ExecAllowed>(),
+      );
+      expect(_gate(permission: AiPermission.auto), isA<ExecAllowed>());
+      expect(
+        _gate(tool: _read, permission: AiPermission.ask),
+        isA<ExecAllowed>(),
+      );
     });
   });
 
@@ -297,5 +323,21 @@ void main() {
         await restarted.dispose();
       },
     );
+
+    test('ask-mode seeded allowed write without confirm part is refused with notApproved', () async {
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        script: [replies('after')],
+      );
+      // Pre-fix row: an allowed write with no confirm part / approval hash.
+      await rig.seedRound(['write_a']);
+
+      await ((await rig.driver.retry()) as DriverStarted).done;
+
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.skipped);
+      expect(resultText(card), notAllowedNowText(ExecRefusal.notApproved));
+      expect(rig.tool('write_a').runs, isEmpty);
+    });
   });
 }

@@ -109,10 +109,19 @@ class LoopError {
 
 /// A call of a finished round, to be stored as a tool row.
 class CardDraft {
-  const CardDraft({required this.call, required this.needsConfirm});
+  const CardDraft({
+    required this.call,
+    this.needsConfirm = false,
+    this.terminal,
+  }) : assert(terminal == null || !needsConfirm);
 
   final ToolCallPart call;
   final bool needsConfirm;
+
+  /// When set, the row is stored directly in this terminal state (`skipped` or
+  /// `error`) with its error result [text], and (when [limit]) the limit error
+  /// part and stored error.
+  final ({AiMessageState state, String text, bool limit})? terminal;
 }
 
 class RoundCommit {

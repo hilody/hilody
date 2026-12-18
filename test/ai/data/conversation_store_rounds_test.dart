@@ -160,6 +160,127 @@ void main() {
         isEmpty,
       );
     });
+
+    test('inserts terminal drafts directly in skipped or error state in one '
+        'transaction', () async {
+      await addUser(store, chat);
+      final a = await addStreaming(store, chat, live: 'partial');
+      final r = await store.completeRound(
+        messageId: a,
+        finalParts: [
+          const TextPart('done'),
+          call('c1'),
+          call('c2'),
+          call('c3'),
+        ],
+        blob: '{"sig":1}',
+        calls: [
+          ToolCardDraft(
+            call: call('c1'),
+            terminal: (
+              state: AiMessageState.skipped,
+              text: 'not run: unknown tool',
+              limit: false,
+            ),
+          ),
+          ToolCardDraft(
+            call: call('c2'),
+            terminal: (
+              state: AiMessageState.error,
+              text: 'none of the ids is a song in the library: 99',
+              limit: false,
+            ),
+          ),
+          ToolCardDraft(
+            call: call('c3'),
+            terminal: (
+              state: AiMessageState.error,
+              text: 'limit reached',
+              limit: true,
+            ),
+          ),
+        ],
+      );
+
+      expect(r.won, isTrue);
+      expect(r.cardIds, hasLength(3));
+      expect((await row(a)).state, 'complete');
+
+      final skipped = (await store.message(r.cardIds[0]))!;
+      expect(skipped.message.state, AiMessageState.skipped);
+      expect(skipped.error, isNull);
+      expect(skipped.message.parts, [
+        call('c1'),
+        ToolResultPart(
+          id: 'c1',
+          name: 'search_library',
+          isError: true,
+          content: const [TextPart('not run: unknown tool')],
+        ),
+      ]);
+
+      final err = (await store.message(r.cardIds[1]))!;
+      expect(err.message.state, AiMessageState.error);
+      expect(err.error, isNull);
+      expect(err.message.parts, [
+        call('c2'),
+        ToolResultPart(
+          id: 'c2',
+          name: 'search_library',
+          isError: true,
+          content: const [
+            TextPart('none of the ids is a song in the library: 99'),
+          ],
+        ),
+      ]);
+
+      final limited = (await store.message(r.cardIds[2]))!;
+      expect(limited.message.state, AiMessageState.error);
+      expect(limited.error, const AiStoredError.local('limit_reached'));
+      expect(limited.message.parts, [
+        call('c3'),
+        ToolResultPart(
+          id: 'c3',
+          name: 'search_library',
+          isError: true,
+          content: const [TextPart('limit reached')],
+        ),
+        const ErrorPart(code: 'limit_reached', kind: 'invalidResponse'),
+      ]);
+
+      // Terminal rows are ignored by openToolCards and the crash sweep.
+      expect(await store.openToolCards(chat), isEmpty);
+      final sweep = await store.sweepAfterCrash();
+      expect((sweep.stopped, sweep.unknown), (0, 0));
+    });
+
+    test('lost completeRound with terminal drafts writes nothing', () async {
+      final a = await addStreaming(store, chat);
+      await store.transition(
+        a,
+        from: AiMessageState.streaming,
+        to: AiMessageState.stopped,
+      );
+      final lost = await store.completeRound(
+        messageId: a,
+        finalParts: [call('c1')],
+        calls: [
+          ToolCardDraft(
+            call: call('c1'),
+            terminal: (
+              state: AiMessageState.error,
+              text: 'limit reached',
+              limit: true,
+            ),
+          ),
+        ],
+      );
+
+      expect(lost.won, isFalse);
+      expect(lost.cardIds, isEmpty);
+      expect((await store.message(a))!.message.state, AiMessageState.stopped);
+      expect(await store.messages(chat), hasLength(1));
+    });
   });
 
   group('live text', () {
