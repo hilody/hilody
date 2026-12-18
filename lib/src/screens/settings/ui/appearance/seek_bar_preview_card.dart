@@ -27,6 +27,7 @@ class SeekDemoBar extends ConsumerStatefulWidget {
     required this.clock,
     required SeekBarStyle this.style,
     this.levels,
+    this.skinBleed = 0,
   }) : draw = null;
 
   /// A bar of an already resolved style (a plugin, or a built-in with its
@@ -36,6 +37,7 @@ class SeekDemoBar extends ConsumerStatefulWidget {
     required this.clock,
     required SeekStyleDraw this.draw,
     this.levels,
+    this.skinBleed = 0,
   }) : style = null;
 
   final SeekPreviewClock clock;
@@ -44,6 +46,10 @@ class SeekDemoBar extends ConsumerStatefulWidget {
 
   /// Waveform of the playing track; null draws the sample.
   final Uint8List? levels;
+
+  /// Horizontal room each side for a plugin skin layer (see
+  /// [KSeekBand.skinBleed]).
+  final double skinBleed;
 
   @override
   ConsumerState<SeekDemoBar> createState() => _SeekDemoBarState();
@@ -88,22 +94,26 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
           children: [
             SizedBox(
               height: seekBandHeight,
-              child: buildSeekDrawBar(
-                draw: draw,
-                render: render,
-                position: clock.position,
-                duration: clock.duration,
-                onSeek: clock.seekTo,
-                playing: clock.playing,
-                levels: widget.levels,
-                semanticLabel: l10n.playbackSeek,
-                semanticValue: l10n.playbackPositionValue(
-                  formatClock(shown),
-                  formatClock(clock.duration),
+              child: KSeekBleedFrame(
+                bleed: widget.skinBleed,
+                child: buildSeekDrawBar(
+                  draw: draw,
+                  render: render,
+                  position: clock.position,
+                  duration: clock.duration,
+                  onSeek: clock.seekTo,
+                  playing: clock.playing,
+                  skinBleed: widget.skinBleed,
+                  levels: widget.levels,
+                  semanticLabel: l10n.playbackSeek,
+                  semanticValue: l10n.playbackPositionValue(
+                    formatClock(shown),
+                    formatClock(clock.duration),
+                  ),
+                  bubbleLabel: formatClock,
+                  cancelLabel: l10n.playbackSeekCancel,
+                  onScrub: _onScrub,
                 ),
-                bubbleLabel: formatClock,
-                cancelLabel: l10n.playbackSeekCancel,
-                onScrub: _onScrub,
               ),
             ),
             Padding(
@@ -190,6 +200,7 @@ class SeekPreviewCard extends ConsumerWidget {
                     clock: clock,
                     draw: drawn,
                     levels: draw.levels,
+                    skinBleed: seekSkinBleedCard,
                   )
                 else
                   const SizedBox(height: seekBandHeight),

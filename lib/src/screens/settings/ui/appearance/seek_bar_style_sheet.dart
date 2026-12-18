@@ -64,7 +64,11 @@ class SeekBarStyleSheet extends ConsumerWidget {
         title: l10n.settingsSeekBarCustomiseTitle(name),
         closeTooltip: l10n.settingsSeekBarCustomiseClose,
         onClose: () => Navigator.of(context).maybePop(),
-        preview: SeekDemoBar(clock: clock, style: style),
+        preview: SeekDemoBar(
+          clock: clock,
+          style: style,
+          skinBleed: seekSkinBleedCard,
+        ),
         caption: _description(l10n),
         subline: l10n.settingsSeekBarSheetSubline,
         resetTooltip: l10n.settingsSeekBarResetTooltip(name),

@@ -170,7 +170,11 @@ class SeekBarPluginSheet extends ConsumerWidget {
       title: l10n.settingsSeekBarCustomiseTitle(plugin.name),
       closeTooltip: l10n.settingsSeekBarCustomiseClose,
       onClose: () => Navigator.of(context).maybePop(),
-      preview: SeekDemoBar.draw(clock: clock, draw: draw),
+      preview: SeekDemoBar.draw(
+        clock: clock,
+        draw: draw,
+        skinBleed: seekSkinBleedCard,
+      ),
       caption: plugin.description.isEmpty ? null : plugin.description,
       subline: author == null || author.isEmpty
           ? l10n.settingsSeekBarSublinePlugin(base)

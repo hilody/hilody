@@ -142,6 +142,18 @@ final class InvalidAsset extends PackageProblem {
       : 'InvalidAsset($detail, $reason)';
 }
 
+/// A seekbar plugin declares a thumb draw box wider or taller than the 32 × 32
+/// dp cap; [width] and [height] carry the declared dimensions.
+final class ThumbTooLarge extends PackageProblem {
+  const ThumbTooLarge(super.path, {required this.width, required this.height});
+
+  final double width;
+  final double height;
+
+  @override
+  String toString() => 'ThumbTooLarge($detail, ${width}x$height)';
+}
+
 /// Thrown inside the parsers to stop at the first problem; the public entry
 /// points catch it and return the problem as a value.
 final class PackageProblemError implements Exception {

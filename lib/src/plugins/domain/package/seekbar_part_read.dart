@@ -1,4 +1,5 @@
 import 'json_read.dart';
+import 'package_problem.dart';
 import 'seekbar_field_read.dart';
 import 'seekbar_limits.dart';
 import 'seekbar_spec.dart';
@@ -34,7 +35,7 @@ SeekbarThumb readSeekbarThumb(Object? value, SeekbarFields f) {
   final lottie = raw.containsKey('lottie');
   if (lottie == raw.containsKey('image')) invalid(path);
   f.noUnknownKeys(raw, lottie ? _lottieKeys : _spriteKeys, path);
-  final size = _size(raw, f, path);
+  final size = _thumbSize(raw, f, path);
   // Absent gives the default; a present `null` is a wrong value (strict
   // refuses it, lenient falls back to the default).
   final anchor = raw.containsKey('anchor')
@@ -120,7 +121,7 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
   if (raw == null) invalid(path);
   f.noUnknownKeys(raw, _emitterKeys, path);
   final image = _asset(raw['image'], seekbarImageAsset, '$path.image');
-  final size = _size(raw, f, path);
+  final size = _emitterSize(raw, f, path);
   for (final key in const ['rate', 'life', 'velocity']) {
     if (!raw.containsKey(key)) invalid('$path.$key');
   }
@@ -182,8 +183,39 @@ List<double> _velocity(JsonObject velocity, String axis, SeekbarFields f) =>
       hi: emitterVelocityRange.max,
     );
 
-/// `size` is required: `[w, h]` in dp, each with its own range.
-List<double> _size(JsonObject raw, SeekbarFields f, String path) {
+/// Thumb `size` is required: `[w, h]` in dp, 4..32 per side. Strict refuses a
+/// value out of range; lenient scales down keeping aspect when over 32 and
+/// floors at 4.
+List<double> _thumbSize(JsonObject raw, SeekbarFields f, String path) {
+  final v = raw['size'];
+  const at = 'size';
+  if (v is! List || v.length != 2 || v.any((x) => x is! num)) {
+    invalid('$path.$at');
+  }
+  var w = (v[0] as num).toDouble();
+  var h = (v[1] as num).toDouble();
+  if (!w.isFinite || !h.isFinite) invalid('$path.$at');
+  final min = seekbarThumbSizeRange.min;
+  final max = seekbarThumbSizeRange.max;
+  if (f.strict) {
+    if (w < min || h < min) invalid('$path.$at');
+    if (w > max || h > max) {
+      throw PackageProblemError(
+        ThumbTooLarge('$path.$at', width: w, height: h),
+      );
+    }
+    return [w, h];
+  }
+  if (w > max || h > max) {
+    final scale = max / (w > h ? w : h);
+    w *= scale;
+    h *= scale;
+  }
+  return [w.clamp(min, max).toDouble(), h.clamp(min, max).toDouble()];
+}
+
+/// Particle `size` is required: `[w, h]` in dp, each with its own range.
+List<double> _emitterSize(JsonObject raw, SeekbarFields f, String path) {
   final v = raw['size'];
   const at = 'size';
   if (v is! List || v.length != 2 || v.any((x) => x is! num)) {
@@ -193,15 +225,15 @@ List<double> _size(JsonObject raw, SeekbarFields f, String path) {
     f.numberIn(
       v[0],
       '$path.$at',
-      seekbarSizeWidthRange.min,
-      seekbarSizeWidthRange.max,
+      seekbarEmitterSizeWidthRange.min,
+      seekbarEmitterSizeWidthRange.max,
       null,
     ),
     f.numberIn(
       v[1],
       '$path.$at',
-      seekbarSizeHeightRange.min,
-      seekbarSizeHeightRange.max,
+      seekbarEmitterSizeHeightRange.min,
+      seekbarEmitterSizeHeightRange.max,
       null,
     ),
   ];

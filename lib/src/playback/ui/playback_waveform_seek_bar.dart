@@ -39,7 +39,11 @@ import '../../foundation/format/duration_clock.dart';
 /// [seekLandedWindow] of the target, the entry changes, or
 /// [seekSettleTimeoutProvider] passes.
 class PlaybackWaveformSeekBar extends ConsumerStatefulWidget {
-  const PlaybackWaveformSeekBar({super.key});
+  const PlaybackWaveformSeekBar({super.key, this.skinBleed = 0});
+
+  /// Horizontal room already included at each side of this bar's box for a
+  /// plugin skin layer (see [KSeekBand.skinBleed]).
+  final double skinBleed;
 
   @override
   ConsumerState<PlaybackWaveformSeekBar> createState() =>
@@ -259,6 +263,7 @@ class _PlaybackWaveformSeekBarState
         duration: duration,
         look: render.flat(main),
         skin: render.skin,
+        skinBleed: widget.skinBleed,
         playing: playing,
         semanticLabel: label,
         semanticValue: value,
@@ -273,6 +278,7 @@ class _PlaybackWaveformSeekBarState
         duration: duration,
         look: render.squiggle(main),
         skin: render.skin,
+        skinBleed: widget.skinBleed,
         playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
@@ -289,6 +295,7 @@ class _PlaybackWaveformSeekBarState
         duration: duration,
         look: render.strands(main),
         skin: render.skin,
+        skinBleed: widget.skinBleed,
         playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
@@ -311,6 +318,7 @@ class _PlaybackWaveformSeekBarState
         look: render.wave(main),
         skin: render.skin,
         fallbackSkin: fallbackRender?.skin,
+        skinBleed: widget.skinBleed,
         playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,

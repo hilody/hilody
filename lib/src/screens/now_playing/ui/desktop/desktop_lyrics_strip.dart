@@ -84,7 +84,7 @@ class DesktopLyricsStrip extends ConsumerWidget {
       leading: _CoverButton(onTap: onShowSplit),
       text: const _StripText(),
       elapsed: const PlaybackTimeLabel(followScrub: true),
-      seek: const NowPlayingSeekSlot(),
+      seek: const NowPlayingSeekSlot(skinBleed: KStripPlan.timeGap),
       total: const PlaybackTimeLabel(total: true),
       controls: Row(
         mainAxisSize: MainAxisSize.min,

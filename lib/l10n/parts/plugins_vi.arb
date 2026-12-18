@@ -1288,6 +1288,20 @@
       }
     }
   },
+  "pluginsReasonThumbTooLarge": "Con trỏ thanh tua tối đa {max} × {max} (gói khai {width} × {height})",
+  "@pluginsReasonThumbTooLarge": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      },
+      "width": {
+        "type": "String"
+      },
+      "height": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsReasonAssetOther": "{detail}: không dùng được ảnh này",
   "@pluginsReasonAssetOther": {
     "placeholders": {

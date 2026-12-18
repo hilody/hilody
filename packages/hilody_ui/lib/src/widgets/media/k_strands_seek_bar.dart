@@ -136,6 +136,7 @@ class KStrandsSeekBar extends StatefulWidget {
     this.onScrub,
     this.skin,
     this.animateSkin = true,
+    this.skinBleed = 0,
   });
 
   final Duration position;
@@ -162,6 +163,9 @@ class KStrandsSeekBar extends StatefulWidget {
   /// A plugin skin around the track (null: none); mounted once by [KSeekBand].
   final KSeekSkinStyle? skin;
   final bool animateSkin;
+
+  /// See [KSeekBand.skinBleed].
+  final double skinBleed;
 
   @override
   State<KStrandsSeekBar> createState() => _KStrandsSeekBarState();
@@ -204,6 +208,7 @@ class _KStrandsSeekBarState extends State<KStrandsSeekBar> {
       skin: widget.skin,
       playing: widget.playing,
       animateSkin: widget.animateSkin,
+      skinBleed: widget.skinBleed,
       track: (context, inner) => KStrandsTrack(
         state: inner,
         look: widget.look,

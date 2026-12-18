@@ -51,7 +51,8 @@ class KSeekBand extends StatelessWidget {
     this.skin,
     this.playing = false,
     this.animateSkin = true,
-  });
+    this.skinBleed = 0,
+  }) : assert(skinBleed >= 0);
 
   final Duration position;
   final Duration? duration;
@@ -82,31 +83,58 @@ class KSeekBand extends StatelessWidget {
   /// False: a skin shows its paused frame and schedules no frame.
   final bool animateSkin;
 
+  /// Horizontal room already included at each side of this box for the plugin
+  /// skin layer to paint outside the inner band. The time axis, gesture area,
+  /// focus ring, time bubble and built-in tracks stay inside the inner band.
+  final double skinBleed;
+
   /// Draws the look into a box as wide as the state it gets.
   final Widget Function(BuildContext context, KSeekState inner) track;
 
   Widget _band(BuildContext context, KSeekState state) {
     final inner = insetSeekState(state, seekInset);
     final style = skin;
+    if (style == null) {
+      // Built-in styles (including flat SparkPool) stay clipped to the inner
+      // band even when the host provides skinBleed.
+      return RepaintBoundary(
+        child: ClipRect(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: seekInset),
+            child: track(context, inner),
+          ),
+        ),
+      );
+    }
+    final bleed = skinBleed;
+    final outerInset = bleed + seekInset;
+    final outerState = bleed <= 0 ? state : insetSeekState(state, -bleed);
     final drawn = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: seekInset),
+      padding: EdgeInsets.symmetric(horizontal: outerInset),
       child: track(context, inner),
     );
-    // A skin clips at the band edge, not at the inner box (the head x still
-    // runs over the inner width, hence the inset).
-    return RepaintBoundary(
+    // A skin clips at the outer band edge (inner band + skinBleed each side),
+    // not at the inner box (the head x still runs over the inner width, hence
+    // outerInset).
+    final layer = RepaintBoundary(
       child: ClipRect(
-        child: style == null
-            ? drawn
-            : KSeekSkinLayer(
-                style: style,
-                state: state,
-                inset: seekInset,
-                playing: playing,
-                animate: animateSkin,
-                track: drawn,
-              ),
+        child: KSeekSkinLayer(
+          style: style,
+          state: outerState,
+          inset: outerInset,
+          playing: playing,
+          animate: animateSkin,
+          track: drawn,
+        ),
       ),
+    );
+    if (bleed <= 0) return layer;
+    return OverflowBox(
+      minWidth: outerState.width,
+      maxWidth: outerState.width,
+      minHeight: seekBandHeight,
+      maxHeight: seekBandHeight,
+      child: layer,
     );
   }
 
@@ -126,7 +154,7 @@ class KSeekBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KSeekGestureArea(
+    final area = KSeekGestureArea(
       position: position,
       duration: duration,
       track: trackId,
@@ -143,6 +171,11 @@ class KSeekBand extends StatelessWidget {
       onScrub: onScrub,
       focusRing: true,
       builder: _withBubble,
+    );
+    if (skinBleed <= 0) return area;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: skinBleed),
+      child: area,
     );
   }
 }

@@ -29,7 +29,7 @@ void main() {
     final rects = <Rect>[];
     final thumb = skin.thumb;
     if (thumb != null) {
-      final s = capSkinSize(thumb.size);
+      final s = capSkinThumbSize(thumb.size);
       rects.add(
         Rect.fromLTWH(
           x - thumb.anchor.dx.clamp(0, 1) * s.width,

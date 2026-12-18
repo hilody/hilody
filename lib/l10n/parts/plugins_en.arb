@@ -1288,6 +1288,20 @@
       }
     }
   },
+  "pluginsReasonThumbTooLarge": "Seek bar thumb is at most {max} × {max} (package declares {width} × {height})",
+  "@pluginsReasonThumbTooLarge": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      },
+      "width": {
+        "type": "String"
+      },
+      "height": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsReasonAssetOther": "{detail}: the image cannot be used",
   "@pluginsReasonAssetOther": {
     "placeholders": {

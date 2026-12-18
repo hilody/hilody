@@ -6,6 +6,8 @@ import '../../../plugins/domain/package/image_header.dart' show ImageProblem;
 import '../../../plugins/domain/package/package_limits.dart'
     show maxSeekbarImageSide;
 import '../../../plugins/domain/package/package_problem.dart';
+import '../../../plugins/domain/package/seekbar_limits.dart'
+    show seekbarThumbSizeRange;
 import 'install_problem.dart';
 
 /// The line of the "Lý do" box for [reason].
@@ -85,8 +87,19 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
         'frames' => l10n.pluginsReasonAssetFrames(detail),
         _ => l10n.pluginsReasonAssetOther(detail),
       },
+    ThumbTooLarge(:final width, :final height) =>
+      l10n.pluginsReasonThumbTooLarge(
+        seekbarThumbSizeRange.max.toInt(),
+        _thumbSideText(width),
+        _thumbSideText(height),
+      ),
   };
 }
+
+String _thumbSideText(double value) =>
+    value >= 0 && value <= 999999 && value == value.truncateToDouble()
+    ? '${value.toInt()}'
+    : '$value';
 
 String _assetSizeText(
   AppLocalizations l10n,

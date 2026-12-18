@@ -68,19 +68,25 @@ void main() {
   KSpriteThumb sprite(Size size, {Offset anchor = const Offset(0.5, 0.5)}) =>
       KSpriteThumb(image: image, size: size, anchor: anchor);
 
-  test('thumb sits at the head: anchored, capped to 64 x 72, in the box', () {
+  test('thumb sits at the head: anchored, capped to 32 x 32, in the box', () {
     for (final p in [0.0, 0.5, 1.0]) {
       final r = painter(
         KSeekSkin(thumb: sprite(const Size(500, 500))),
         progress: p,
         inset: 6,
       ).thumbRect(_band)!;
-      expect(r.size, const Size(64, 72));
+      expect(r.size, const Size(32, 32));
       final head = 6 + (300 - 12) * p;
       expect(r.left + 0.5 * r.width, closeTo(head, 1e-9));
-      expect(r.top, closeTo(0, 1e-9)); // centred on the 72 band
-      expect(r.bottom, closeTo(72, 1e-9));
+      expect(r.top, closeTo(20, 1e-9)); // centred on the 72 band
+      expect(r.bottom, closeTo(52, 1e-9));
     }
+    final clamped = painter(
+      KSeekSkin(thumb: sprite(const Size(36, 18))),
+      progress: 0.5,
+      inset: 6,
+    ).thumbRect(_band)!;
+    expect(clamped.size, const Size(32, 16));
   });
 
   test('anchor [0.5, 0.95] puts the feet on the centre line', () {

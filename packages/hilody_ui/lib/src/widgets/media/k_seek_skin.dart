@@ -65,6 +65,7 @@ const double skinGlowMax = 16;
 const double skinSizeMinWidth = 4;
 const double skinSizeMaxWidth = 64;
 const double skinSizeMin = 4;
+const double skinThumbMaxSize = 32;
 const int skinMaxParticles = 60;
 const double skinMaxRate = 20;
 const double skinMaxLife = 3;
@@ -72,11 +73,30 @@ const double skinMinLife = 0.05;
 const int skinMaxFrames = 64;
 const double skinMaxFps = 30;
 
-/// [size] held inside what a skin may draw: width 4..64, height 4..band.
+/// [size] of a particle held inside what a skin may draw: width 4..64,
+/// height 4..band.
 Size capSkinSize(Size size) => Size(
   size.width.clamp(skinSizeMinWidth, skinSizeMaxWidth),
   size.height.clamp(skinSizeMin, seekBandHeight),
 );
+
+/// [size] of a thumb held inside 4..32 per side. When either side exceeds
+/// [skinThumbMaxSize], both sides are scaled down together to preserve the
+/// aspect ratio, then floored at [skinSizeMin].
+Size capSkinThumbSize(Size size) {
+  var w = size.width;
+  var h = size.height;
+  if (w > skinThumbMaxSize || h > skinThumbMaxSize) {
+    final longest = w > h ? w : h;
+    final scale = skinThumbMaxSize / longest;
+    w *= scale;
+    h *= scale;
+  }
+  return Size(
+    w.clamp(skinSizeMin, skinThumbMaxSize),
+    h.clamp(skinSizeMin, skinThumbMaxSize),
+  );
+}
 
 /// The marker of a skin at the playing position. The overlay places it:
 /// [paint] draws into [dst] (already capped and anchored).

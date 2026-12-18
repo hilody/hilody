@@ -129,6 +129,7 @@ class KSquiggleSeekBar extends StatefulWidget {
     this.onScrub,
     this.skin,
     this.animateSkin = true,
+    this.skinBleed = 0,
   });
 
   final Duration position;
@@ -154,6 +155,9 @@ class KSquiggleSeekBar extends StatefulWidget {
   /// be `skin.colours.track`.
   final KSeekSkinStyle? skin;
   final bool animateSkin;
+
+  /// See [KSeekBand.skinBleed].
+  final double skinBleed;
 
   @override
   State<KSquiggleSeekBar> createState() => _KSquiggleSeekBarState();
@@ -201,6 +205,7 @@ class _KSquiggleSeekBarState extends State<KSquiggleSeekBar> {
       skin: widget.skin,
       playing: widget.playing,
       animateSkin: widget.animateSkin,
+      skinBleed: widget.skinBleed,
       track: (context, inner) => KSquiggleTrack(
         state: inner,
         look: widget.look,

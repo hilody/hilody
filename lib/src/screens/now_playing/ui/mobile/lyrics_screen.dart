@@ -124,6 +124,7 @@ class _Footer extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(KSpace.x6, KSpace.x2, KSpace.x6, KSpace.x4),
       child: NowPlayingSeekControls(
         discSize: lyricsFooterPlaySize,
+        skinBleed: seekSkinBleedPage,
         controls: NowPlayingControls(compact: true),
       ),
     );

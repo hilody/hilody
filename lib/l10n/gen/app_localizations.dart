@@ -13904,6 +13904,12 @@ abstract class AppLocalizations {
   /// **'{detail}: the image width does not divide by its number of frames'**
   String pluginsReasonAssetFrames(String detail);
 
+  /// No description provided for @pluginsReasonThumbTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek bar thumb is at most {max} × {max} (package declares {width} × {height})'**
+  String pluginsReasonThumbTooLarge(int max, String width, String height);
+
   /// No description provided for @pluginsReasonAssetOther.
   ///
   /// In en, this message translates to:

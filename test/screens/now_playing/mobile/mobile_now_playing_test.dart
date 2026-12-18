@@ -396,7 +396,12 @@ void main() {
     ) async {
       final host = await _open(tester);
       await _loadDuration(tester, host);
-      final bar = tester.getRect(find.byType(KWaveformSeekBar));
+      final bar = tester.getRect(
+        find.descendant(
+          of: find.byType(KWaveformSeekBar),
+          matching: find.byType(KSeekGestureArea),
+        ),
+      );
       final g = await tester.startGesture(Offset(bar.left + 40, bar.center.dy));
       await g.moveBy(const Offset(80, 0));
       await tester.pump();
@@ -433,7 +438,12 @@ void main() {
             find.byType(Scrollable).first,
           );
           expect(page.position.maxScrollExtent, greaterThan(0));
-          final bar = tester.getRect(find.byType(KWaveformSeekBar));
+          final bar = tester.getRect(
+            find.descendant(
+              of: find.byType(KWaveformSeekBar),
+              matching: find.byType(KSeekGestureArea),
+            ),
+          );
           final g = await tester.startGesture(bar.center);
           await tester.pump(const Duration(milliseconds: 200));
           // The middle of a 240 s bar, as the elapsed time (and in the bubble).
@@ -1468,7 +1478,12 @@ void main() {
     await _loadDuration(tester, host);
     String shown() => _elapsed(tester);
     expect(shown(), '0:00');
-    final bar = tester.getRect(find.byType(KWaveformSeekBar));
+    final bar = tester.getRect(
+      find.descendant(
+        of: find.byType(KWaveformSeekBar),
+        matching: find.byType(KSeekGestureArea),
+      ),
+    );
     final g = await tester.startGesture(Offset(bar.left + 40, bar.center.dy));
     await g.moveTo(
       Offset(bar.left + 6 + (bar.width - 12) * 65.5 / 240, bar.center.dy),

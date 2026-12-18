@@ -57,10 +57,45 @@ void main() {
                 ),
               ).thumb!
               as SpriteThumb;
-      expect((t.width, t.height), (4, 72));
+      expect((t.width, t.height), (4, 32));
       expect((t.anchorX, t.anchorY), (0, 1));
       expect((t.frames, t.fps, t.paused), (64, 1, 63));
     });
+
+    test(
+      'oversized thumb is clamped keeping aspect, particle 64 stays valid',
+      () {
+        final t =
+            lenient(
+                  block(
+                    (b) => b['thumb'] = thumb({
+                      'size': [36, 18],
+                    }),
+                  ),
+                ).thumb!
+                as SpriteThumb;
+        expect((t.width, t.height), (32, 16));
+        final car =
+            lenient(
+                  block(
+                    (b) => b['thumb'] = thumb({
+                      'size': [36, 22],
+                    }),
+                  ),
+                ).thumb!
+                as SpriteThumb;
+        expect(car.width, 32);
+        expect(car.height, closeTo(22 * 32 / 36, 1e-9));
+        final e = lenient(
+          block(
+            (b) => b['emitter'] = emitter({
+              'size': [64, 72],
+            }),
+          ),
+        ).emitter!;
+        expect((e.width, e.height), (64, 72));
+      },
+    );
 
     test('emitter', () {
       final e = lenient(

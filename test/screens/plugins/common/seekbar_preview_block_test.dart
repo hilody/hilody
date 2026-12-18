@@ -145,4 +145,47 @@ void main() {
     );
     expect(find.byType(KFlatStyledSeekBar), findsNothing);
   });
+
+  testWidgets('card adds 12 dp horizontal padding and passes skinBleed 12 '
+      'with full-width RepaintBoundary', (tester) async {
+    await _pump(
+      tester,
+      PackageSeekbarPreview(spec: _spec('flat'), assets: const {}),
+    );
+    final card = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(PackageSeekbarPreview),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    final bar = tester.widget<KFlatStyledSeekBar>(
+      find.byType(KFlatStyledSeekBar),
+    );
+    expect(bar.skinBleed, seekSkinBleedCard);
+    expect(seekSkinBleedCard, KSpace.x3);
+
+    // Inner gesture area is inset by the card's 12 dp horizontal padding.
+    final gesture = tester.getRect(find.byType(KSeekGestureArea));
+    expect(gesture.left, closeTo(card.left + KSpace.x3, 0.01));
+    expect(gesture.right, closeTo(card.right - KSpace.x3, 0.01));
+
+    // The RepaintBoundary around the bar (and the bar itself) spans the whole
+    // card (bleed included).
+    final outerBar = tester.getRect(find.byType(KFlatStyledSeekBar));
+    expect(outerBar.left, closeTo(card.left, 0.01));
+    expect(outerBar.right, closeTo(card.right, 0.01));
+
+    final boundary = tester.getRect(
+      find
+          .ancestor(
+            of: find.byType(KFlatStyledSeekBar),
+            matching: find.byType(RepaintBoundary),
+          )
+          .first,
+    );
+    expect(boundary.left, closeTo(card.left, 0.01));
+    expect(boundary.right, closeTo(card.right, 0.01));
+  });
 }
