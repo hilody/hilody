@@ -199,7 +199,7 @@ class ListingRunner {
         );
         previous[old.locator] = old;
         final excluded = _policyExcluded(old.key, old.locator);
-        if (old.status == 'missing' && !excluded) {
+        if (old.status == 'missing') {
           state.revisitParents(old.locator);
         }
         if (!excluded && (old.status == 'present' || old.status == 'missing')) {

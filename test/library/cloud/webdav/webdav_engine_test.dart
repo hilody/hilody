@@ -716,6 +716,48 @@ void main() {
     expect(stored.version, media.coverColorsVersion);
   });
 
+  test(
+    'a missing saved MP4 under an unchanged child survives GC as remote',
+    () async {
+      tree = true;
+      const locator = 'a/sub/saved.mp4';
+      files['a/keep.flac'] = 'keep';
+      files[locator] = 'saved';
+      await list();
+      expect(calls, contains('1 a/sub'));
+
+      final id = await addTrack(
+        fixture.db,
+        (await rows()).single.sourceId,
+        locator: locator,
+        status: TrackStatus.missing,
+      );
+      await fixture.db.customStatement(
+        'UPDATE tracks SET in_library=1 WHERE id=?',
+        [id],
+      );
+
+      calls.clear();
+      revision = 'changed';
+      await list();
+      expect(calls, contains('1 a/sub'));
+      final saved = (await rows()).singleWhere((t) => t.locator == locator);
+      expect(saved.id, id);
+      expect(saved.status, TrackStatus.remote);
+      expect(saved.inLibrary, 1);
+      expect(saved.missingSince, isNull);
+
+      await collectOrphanTracks(
+        fixture.db,
+        now: DateTime.now().millisecondsSinceEpoch + missingGraceMs + 1,
+      );
+      expect(
+        (await rows()).singleWhere((t) => t.id == id).status,
+        TrackStatus.remote,
+      );
+    },
+  );
+
   for (final depth1 in [false, true]) {
     test(
       'policy-excluded saved songs survive as remote past GC grace period (${depth1 ? "depth1" : "infinity"})',
