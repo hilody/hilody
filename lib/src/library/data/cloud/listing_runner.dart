@@ -1,13 +1,16 @@
 import 'dart:convert';
-import 'dart:developer' as developer;
 
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../database/track_relocate.dart';
 import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
+import '../../../media/domain/library_keys.dart';
+import '../../../storage/data/webdav/webdav_depth1.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
 import '../../../storage/domain/cloud/remote_scan_provider.dart';
@@ -27,6 +30,8 @@ import '../scan/scan_writer.dart';
 import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
 import 'scan_state_reader_impl.dart';
+
+final _log = Logger('library.cloud.listing_runner');
 
 typedef _Stored = ({
   int id,
@@ -193,8 +198,11 @@ class ListingRunner {
           key: key,
         );
         previous[old.locator] = old;
-        if (old.status == 'missing') state.revisitParents(old.locator);
-        if (old.status == 'present' || old.status == 'missing') {
+        final excluded = _policyExcluded(old.key, old.locator);
+        if (old.status == 'missing') {
+          state.revisitParents(old.locator);
+        }
+        if (!excluded && (old.status == 'present' || old.status == 'missing')) {
           final signal = moveSignal(moveKey, old.revision, old.locator);
           if (signal == null) continue;
           if (fallback) {
@@ -323,10 +331,8 @@ class ListingRunner {
                 old.status == 'missing' &&
                 !scanned.contains(old.key))) {
           if (previousHolds[path] == old.id) {
-            developer.log(
+            _log.info(
               'Move unconfirmed after two scans. Inserting a new track.',
-              name: 'ListingRunner',
-              level: 800,
             );
             ready.add(entry);
             continue;
@@ -344,14 +350,28 @@ class ListingRunner {
       }
       await _write(source, ready, previous, check);
       written += ready.length;
-      await markTracksMissing(db, [
-        for (final old in previous.values)
-          if (old.status == 'present' &&
-              complete.contains(old.key) &&
-              !seen.contains(old.locator) &&
-              !state.isRetained(old.locator))
-            old.id,
-      ], now);
+      final policyExcludedIds = <int>[];
+      final missingIds = <int>[];
+      for (final old in previous.values) {
+        if (!complete.contains(old.key) ||
+            seen.contains(old.locator) ||
+            state.isRetained(old.locator)) {
+          continue;
+        }
+        if (!confirmed.contains(old.key) &&
+            _policyExcluded(old.key, old.locator)) {
+          if (old.status == 'present' || old.status == 'missing') {
+            policyExcludedIds.add(old.id);
+          }
+          if (old.status == 'present') {
+            missingIds.add(old.id);
+          }
+        } else if (old.status == 'present') {
+          missingIds.add(old.id);
+        }
+      }
+      await _retireSavedPolicyExcluded(policyExcludedIds, now);
+      await markTracksMissing(db, missingIds, now);
       // A previous page may already have persisted a matching directory
       // etag. Invalidate both persisted and buffered nodes before relisting.
       for (final key in dropped) {
@@ -416,6 +436,16 @@ class ListingRunner {
             updates: {db.tracks},
           );
         }
+        final oldStem = fileStemOf(old.locator);
+        final newStem = fileStemOf(path);
+        if (oldStem != newStem) {
+          await _rebuildMovedNameFields(
+            old.id,
+            oldStem: oldStem,
+            newStem: newStem,
+            now: now,
+          );
+        }
         continue;
       }
       final built = buildSnapshotRow(
@@ -432,7 +462,10 @@ class ListingRunner {
       items.add(
         SnapshotWrite(
           BuiltTrack(
-            row: built.row.copyWith(tagsVersion: const Value(0)),
+            row: built.row.copyWith(
+              tagsVersion: const Value(0),
+              coverKey: const Value(null),
+            ),
             names: built.names,
           ),
         ),
@@ -441,4 +474,102 @@ class ListingRunner {
     }
     await flush();
   }
+
+  Future<void> _rebuildMovedNameFields(
+    int trackId, {
+    required String oldStem,
+    required String newStem,
+    required int now,
+  }) async {
+    final row = await db
+        .customSelect(
+          'SELECT title, tags_version, scan_error FROM tracks WHERE id=?',
+          variables: [Variable(trackId)],
+        )
+        .getSingleOrNull();
+    if (row == null) return;
+    final title = row.read<String>('title');
+    final tagsVersion = row.read<int>('tags_version');
+    final scanError = row.readNullable<String>('scan_error');
+    final newNameKey = groupKey(newStem);
+    final rebuildTitle = tagsVersion == 0 || title == oldStem;
+    if (!rebuildTitle) {
+      await db.customUpdate(
+        'UPDATE tracks SET name_key=?, updated_at=? WHERE id=?',
+        variables: [Variable(newNameKey), Variable(now), Variable(trackId)],
+        updates: {db.tracks},
+      );
+      return;
+    }
+    final artistRows = await db
+        .customSelect(
+          'SELECT artist_name FROM track_artists WHERE track_id=? ORDER BY position',
+          variables: [Variable(trackId)],
+        )
+        .get();
+    final artists = [for (final r in artistRows) r.read<String>('artist_name')];
+    final nextTagsVersion = tagsVersion > 0 && scanError == null
+        ? 0
+        : tagsVersion;
+    await db.customUpdate(
+      'UPDATE tracks SET name_key=?, title=?, title_sort=?, title_search=?, '
+      'song_key=?, tags_version=?, updated_at=? WHERE id=?',
+      variables: [
+        Variable(newNameKey),
+        Variable(newStem),
+        Variable(sortForm(newStem)),
+        Variable(searchForm(newStem)),
+        Variable(songKey(title: newStem, artists: artists)),
+        Variable(nextTagsVersion),
+        Variable(now),
+        Variable(trackId),
+      ],
+      updates: {db.tracks},
+    );
+  }
+
+  /// Retires saved tracks newly excluded by listing policy (e.g. `.mp4` or
+  /// skipped folders like `@Recycle`) to `remote` references, preserving IDs
+  /// and playlist/favorite links with the same saved-reference semantics as
+  /// `retireCloudTracks`. Unsaved excluded rows remain `present` here and are
+  /// marked `missing` by `markTracksMissing`.
+  Future<void> _retireSavedPolicyExcluded(List<int> ids, int now) async {
+    final unique = ids.toSet().toList();
+    if (unique.isEmpty) return;
+    const chunk = 500;
+    var changed = 0;
+    for (var i = 0; i < unique.length; i += chunk) {
+      final part = unique.sublist(
+        i,
+        i + chunk > unique.length ? unique.length : i + chunk,
+      );
+      changed += await db.customUpdate(
+        "UPDATE tracks SET status = '${TrackStatus.remote}', "
+        'in_library = 1, lib = (dup_hidden = 0), '
+        'missing_since = NULL, updated_at = ? '
+        'WHERE id IN (${List.filled(part.length, '?').join(', ')}) '
+        "AND +status IN ('${TrackStatus.present}', '${TrackStatus.missing}') "
+        'AND (in_library = 1 OR EXISTS ('
+        'SELECT 1 FROM playlist_entries e '
+        'JOIN playlists p ON p.id = e.playlist_id '
+        'WHERE e.track_id = tracks.id AND e.deleted_at IS NULL '
+        "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites')"
+        '))',
+        variables: [
+          Variable.withInt(now),
+          for (final id in part) Variable.withInt(id),
+        ],
+      );
+    }
+    if (changed > 0) db.notifyUpdates({const TableUpdate('tracks')});
+  }
+}
+
+bool _policyExcluded(String folderKey, String locator) {
+  final rel = folderKey.isEmpty
+      ? locator
+      : locator.startsWith('$folderKey/')
+      ? locator.substring(folderKey.length + 1)
+      : locator;
+  return !audioKey(locator) || !scanKey(rel);
 }

@@ -52,9 +52,10 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   bookmarks inside `Documents`. Only `Documents` folders may be empty during
   presence checks; exclusions (`pickFolder`) never request bookmarks.
 - **All platforms:** listing failures are reported in `AudioListing`, never
-  thrown. Skip dot-folders and `isSkippedFolderName` dirs; scan only the 15
-  `audioExtensions`; skip non-regular files (broken symlinks -> `unstattable`);
-  failing/timed-out roots never stop others.
+  thrown. Skip dot-folders and case-insensitive `isSkippedFolderName` dirs
+  (shared with WebDAV, including `__MACOSX` and `System Volume Information`);
+  scan only the 15 `audioExtensions`; skip non-regular files (broken symlinks ->
+  `unstattable`); failing/timed-out roots never stop others.
 - **Editor & first-run (`music_folder_editor.dart`,
   `music_folder_editor_defaults.dart`, `setup_completion.dart`):**
   `MusicFolderEditor` returns values, never throws. Android requests audio

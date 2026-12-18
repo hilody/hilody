@@ -22,10 +22,10 @@ void main() {
 
   test('every junk folder name is skipped', () {
     const junk = [
-      'lost+found', '@eaDir', '.Trash', '.Trash-1000', '.Trashes', //
+      'lost+found', '@eaDir', '@eadir', '.Trash', '.Trash-1000', '.Trashes', //
       r'$RECYCLE.BIN', r'$Recycle.Bin', '.snapshot', '.snapshots', '.zfs',
-      '.stversions', '#recycle', '@Recycle', '#snapshot', '.@__thumb',
-      '.AppleDouble',
+      '.stversions', '#recycle', '@Recycle', '@recycle', '#snapshot',
+      '.@__thumb', '.AppleDouble', '__MACOSX', 'System Volume Information',
     ];
     for (final name in junk) {
       expect(isSkippedFolderName(name), isTrue, reason: name);

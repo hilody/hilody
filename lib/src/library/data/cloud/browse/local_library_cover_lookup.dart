@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Variable;
+import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
 import '../../../../media/domain/cover_files.dart';
@@ -10,6 +11,7 @@ import '../cloud_accounts_query.dart';
 import 'browse_cover_cache.dart';
 
 const _localCoverLocatorChunk = 500;
+final _log = Logger('library.cloud.local_library_cover_lookup');
 
 /// Account-scoped reader for locally imported library artwork used before
 /// falling back to a remote browse cover request.
@@ -66,7 +68,8 @@ final class LocalLibraryCoverReader {
           if (bytes.isNotEmpty) return bytes;
         }
       }
-    } catch (_) {
+    } on Exception catch (e) {
+      _log.fine('local library cover read failed (${e.runtimeType})');
       return null;
     }
     return null;

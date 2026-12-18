@@ -133,6 +133,58 @@ void main() {
     expect(ranges.where((r) => r == 'bytes=32768-100007').length, 1);
     cleaned();
   });
+  test('a 200 on an embedded picture gap isolates only that file', () async {
+    final flacBytes = Uint8List(250000)
+      ..fillRange(0, 250000, 7)
+      ..setAll(0, [...'fLaC'.codeUnits, 134, 1, 134, 160]);
+    final localProvider = WebDavProvider(
+      await serve((req) async {
+        final res = req.response;
+        final key = req.uri.path;
+        final header = req.headers.value('range')!;
+        final ends = header.substring(6).split('-').map(int.parse).toList();
+        if (key.endsWith('gap200.flac') && ends.first > 0) {
+          res.statusCode = 200;
+        } else {
+          res.statusCode = 206;
+          res.headers.set(
+            'content-range',
+            'bytes ${ends.first}-${ends.last}/${flacBytes.length}',
+          );
+          res.add(flacBytes.sublist(ends.first, ends.last + 1));
+        }
+        await res.close();
+      }),
+    );
+    final covers = FolderCoverPass(
+      WebDavSidecars(),
+      (path, {required sidecars}) async => 'art',
+    );
+    final reader = RangeTagReader<int>(
+      localProvider,
+      cache,
+      'uid',
+      (paths) async => {for (final p in paths) p: 1},
+      covers: covers,
+    );
+    final result = await reader.read([
+      RemoteEntry(
+        locator: 'A/gap200.flac',
+        name: 'gap200.flac',
+        size: flacBytes.length,
+      ),
+      RemoteEntry(
+        locator: 'B/ok.flac',
+        name: 'ok.flac',
+        size: flacBytes.length,
+      ),
+    ], cancel: cancel);
+    expect(result.failures['A/gap200.flac'], RangeTagFailure.noRange);
+    expect(result.failures.containsKey('B/ok.flac'), isFalse);
+    expect(result.tags['B/ok.flac'], 1);
+    expect(covers.keys['B'], 'art');
+    cleaned();
+  });
   test('never decodes an ignored or mismatched range', () async {
     final reader = RangeTagReader<int>(
       provider,

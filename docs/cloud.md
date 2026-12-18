@@ -103,11 +103,19 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   deltas/nodes/checkpoint atomically; partial marker stops restarted traversals
   marking earlier pages missing; unknown cursor restarts full scan; out-of-scope
   rejected; only clean `completeScope` marks missing. Moves reconcile 1-to-1 by
-  file ID or `(size, etag)` (drop both checkpoints if unproven). Tag enrichment
-  runs scan-priority range reads (4 workers, 2 metered); writes verify
+  file ID or `(size, etag)` (drop both checkpoints if unproven); renames at
+  constant revision rebuild `name_key` and filename-derived title fields while
+  keeping tagged titles, and audio revision changes clear stale `cover_key`.
+  Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
+  user `LibraryReadRules`, persists `cover_colors`, and resolves affected albums
+  via `runLibraryPasses` (`albumResolvePass`); writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
-  permanent record pass version; `CloudCoverRedo.evicted` on vanished cover keys;
-  post-pass runs `duplicateHidingProvider.apply()` + `collectOrphanTracks`.
+  permanent record pass version; `coverMissesProvider` triggers
+  `recoverEvictedCloudCovers` (resets `cover_scan_version = 0` for evicted
+  cloud rows so the next regular WebDAV sync recovers them without clearing a
+  user pause or bypassing the account queue, and re-imports Subsonic covers
+  with a fresh child cancel token per job); post-pass runs
+  `duplicateHidingProvider.apply()` + `collectOrphanTracks`.
   `reportAuthFailed` cancels token, invalidates queued scans, blocks retries until
   `clearAuthFailed`. 429/503 honour `Retry-After` (1 min fallback). Pausing
   enrichment keeps pending work so resume skips listing.
@@ -162,7 +170,8 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   as `locator` and empty `rel_path` (never match by tags); revision hashes
   canonical sorted-key JSON (`null` for compact browse). `SubsonicCoverImport`
   stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
-  rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB.
+  rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
+  `cover_colors` with `cover_key`.
   `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`
   and `songDetailsProvider`) runs coalesced refresh (10 s scan deadline with
   `deadlineIncludesQueue`, unchanged-revision skip, code 70 -> `cloud_gone`, keeps
@@ -205,10 +214,21 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   MP4/M4A/ALAC walk boxes to `moov`; Ogg lacing through packet 2 + <= 64 KiB EOF;
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
-  <= 16 via `RustTagReader.read`, always deletes batch. `WebDavSidecars` matches
-  `.lrc` by stem (`fetchLyrics` UTF-8 + optional BOM <= 1 MiB). `FolderCoverPass`
-  (32 MiB, `RustCoverMaker.extract`) tries track/cover/folder/front images before
-  embedded art.
+  <= 16 via `RustTagReader.read`, always deletes batch, and isolates picture-gap
+  HTTP 200 (`noRange`) to that file. WebDAV listing and `WebDavSidecars` reuse
+  `posix_path.dart` and `local_audio_catalog.dart` (`isAudioPath`,
+  `isSkippedFolderName`) so accepted audio extensions (accepting `.dff`,
+  excluding `.mp4`) and skipped folders (including `@Recycle`) match local
+  scans. On a complete listing, previously scanned rows newly excluded by these
+  rules are separated before move matching and missing reconciliation: saved
+  rows (in library, favorites, or regular playlists) transition to `remote`
+  references keeping their IDs and links, while unsaved excluded rows go
+  `missing` and are collected after the normal grace period. `WebDavSidecars`
+  matches `.lrc` by stem (`fetchLyrics` UTF-8 +
+  optional BOM <= 1 MiB). `FolderCoverPass` (32 MiB, `RustCoverMaker.extract`,
+  persisting `cover_colors`) tries track/cover/folder/front images before
+  embedded art and memoizes failed sidecar fetches per pass so repeated 5xx for
+  one sidecar does not trip the 16-failure batch breaker.
 
 ## Cloud browse
 
@@ -252,8 +272,10 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; Subsonic: `buildSubsonicTrackRow`; WebDAV: `present`
   in live folders else `remote`). `addToLibrary` (1..1000 `maxBrowseLibraryAdd`,
-  outside tx) adds membership and imports Subsonic covers async (10 s
-  `OneShotStorageLookup`).
+  outside tx) batches `track_details.cover_src` conflict updates, adds
+  membership, resolves affected album grouping when `runLibraryPasses` is
+  wired (logging operational pass failures without failing the committed add),
+  and imports Subsonic covers async (10 s `OneShotStorageLookup`).
 
 ## Online cloud UI, routes, Settings, and First run
 

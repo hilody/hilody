@@ -206,7 +206,10 @@ Widget buildHilodyRoot({
   List<Override> overrides = const [],
   Widget child = const HilodyApp(),
 }) {
-  final cloudMedia = NativeCloudMedia(started.paths.cacheDir);
+  final cloudMedia = NativeCloudMedia(
+    started.paths.cacheDir,
+    db: started.database,
+  );
   return ProviderScope(
     overrides: [
       if (documents != null)

@@ -1,4 +1,5 @@
 import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../domain/cloud/remote_entry.dart';
 import '../../domain/cloud/scan_batch.dart';
 import '../../domain/cloud/scan_capabilities.dart';
@@ -50,7 +51,7 @@ Stream<ScanBatch> davInfinity(
       if (!item.key.startsWith(prefix)) continue;
       final path = item.key.substring(prefix.length);
       final count = counts.update(
-        parentKey(item.key),
+        folderKeyOf(item.key),
         (n) => n + 1,
         ifAbsent: () => 1,
       );

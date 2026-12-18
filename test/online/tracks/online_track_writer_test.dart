@@ -255,7 +255,7 @@ void main() {
       storageOf(db),
       detector: RustTitleLanguageDetector(
         batch: ({required titles}) async {
-          if (titles.length == 500) throw StateError('unavailable');
+          if (titles.length == 500) throw const FormatException('unavailable');
           return List<String?>.filled(titles.length, null);
         },
       ),

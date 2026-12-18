@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../database/database.dart';
+import '../../../media/domain/cover_colors.dart' as media;
 import '../../domain/scan/tag_read.dart';
 import '../scan/native_cover_maker.dart';
 import '../scan/native_tag_reader.dart';
@@ -8,8 +10,14 @@ import '../scan/native_tag_reader.dart';
 /// The fallback byte callbacks use the same path-based native readers as
 /// local scans. WebDAV normally goes through EnrichRunner.webDav directly.
 class NativeCloudMedia {
-  const NativeCloudMedia(this.cache);
+  const NativeCloudMedia(
+    this.cache, {
+    this.db,
+    this.coverMaker = const RustCoverMaker(),
+  });
   final Directory cache;
+  final AppDatabase? db;
+  final CoverMaker coverMaker;
 
   Future<T> _temporary<T>(Future<T> Function(Directory) run) async {
     final dir = await cache.createTemp('cloud-');
@@ -34,11 +42,28 @@ class NativeCloudMedia {
     final ext = bytes.isNotEmpty && bytes.first == 0x89 ? 'png' : 'jpg';
     await File('${dir.path}/cover.$ext').writeAsBytes(bytes);
     final track = await File('${dir.path}/track.mp3').create();
-    final result = await const RustCoverMaker().extract(
+    final results = await coverMaker.extract(
       cacheDir: cache.path,
       items: [(trackId: 0, path: track.path)],
       sidecars: true,
     );
-    return result.single.key ?? (throw const FormatException('Invalid cover'));
+    final result = results.single;
+    final key = result.key ?? (throw const FormatException('Invalid cover'));
+    final database = db;
+    final colors = result.colors;
+    if (database != null &&
+        key.isNotEmpty &&
+        colors != null &&
+        colors.palette.isNotEmpty) {
+      await upsertCoverColors(
+        database,
+        coverKey: key,
+        seed: colors.seed,
+        colors: colors.palette,
+        version: media.coverColorsVersion,
+        now: DateTime.now().millisecondsSinceEpoch,
+      );
+    }
+    return key;
   });
 }

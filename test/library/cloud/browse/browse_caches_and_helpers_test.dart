@@ -1,17 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_cover_cache.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_for.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
+import 'package:hilody/src/library/data/cloud/browse/local_library_cover_lookup.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_search_filter.dart';
 import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
+import 'package:hilody/src/library/domain/covers/cover_file_paths.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
@@ -32,6 +38,7 @@ import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 import 'package:hilody/src/storage/domain/net/source_priority.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../storage/subsonic/browse/fake_cloud_browse.dart';
 
 final class _CancellingOnCleanupTimer implements Timer {
@@ -978,6 +985,140 @@ void main() {
       expect(await bounceFuture, isNull);
       expect(cache.get('u1', 'bounce-ref', 300), isNull);
     });
+
+    test('BrowseCoverCache logs operational fallback exceptions by type and rethrows Errors', () async {
+      final previousLevel = Logger.root.level;
+      Logger.root.level = Level.ALL;
+      final logs = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(() async {
+        await sub.cancel();
+        Logger.root.level = previousLevel;
+      });
+
+      final runner = _makeRunner();
+      addTearDown(runner.dispose);
+      final cache = BrowseCoverCache();
+
+      final remoteBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+      final got = await cache.fetchWithRunner(
+        uid: 'u1',
+        coverRef: 'c-fallback',
+        cardPx: 100,
+        runner: runner,
+        loadLocal: () async => throw const FileSystemException('secret-local'),
+        browseFor: (_, _) =>
+            FakeCloudBrowse(onCover: (_, _, _) async => Ok(remoteBytes)),
+        cancel: CancelToken(),
+      );
+      expect(got, remoteBytes);
+      expect(
+        logs.any(
+          (r) =>
+              r.message.contains('FileSystemException') &&
+              !r.message.contains('secret-local'),
+        ),
+        isTrue,
+      );
+
+      await expectLater(
+        cache.fetchWithRunner(
+          uid: 'u1',
+          coverRef: 'c-local-err',
+          cardPx: 100,
+          runner: runner,
+          loadLocal: () async => throw StateError('local-bug'),
+          browseFor: (_, _) => FakeCloudBrowse(),
+          cancel: CancelToken(),
+        ),
+        throwsStateError,
+      );
+
+      await expectLater(
+        cache.fetchWithRunner(
+          uid: 'u1',
+          coverRef: 'c-remote-err',
+          cardPx: 100,
+          runner: runner,
+          browseFor: (_, _) => throw StateError('remote-bug'),
+          cancel: CancelToken(),
+        ),
+        throwsStateError,
+      );
+    });
+
+    test(
+      'LocalLibraryCoverReader logs IO exceptions by type and rethrows Errors',
+      () async {
+        final previousLevel = Logger.root.level;
+        Logger.root.level = Level.ALL;
+        final logs = <LogRecord>[];
+        final sub = Logger.root.onRecord.listen(logs.add);
+        addTearDown(() async {
+          await sub.cancel();
+          Logger.root.level = previousLevel;
+        });
+
+        final db = openTestDb();
+        addTearDown(db.close);
+        final cacheDir = await Directory.systemTemp.createTemp('local-cover-');
+        addTearDown(() => cacheDir.delete(recursive: true));
+
+        const key = 'aa/0123456789abcdef0123456789abcdef';
+        final src = await addSource(db, kind: SourceKind.subsonic, uid: 'u1');
+        await db
+            .into(db.sourceMounts)
+            .insert(
+              SourceMountsCompanion.insert(sourceId: Value(src), addedAt: 1000),
+            );
+        final tid = await addTrack(
+          db,
+          src,
+          locator: 's1',
+          status: TrackStatus.remote,
+        );
+        await db.customStatement(
+          'UPDATE tracks SET cover_key = ? WHERE id = ?',
+          [key, tid],
+        );
+
+        final thumb = songCoverThumb(cacheDir.path, key);
+        await thumb.parent.create(recursive: true);
+        await thumb.writeAsBytes([1, 2, 3]);
+        Process.runSync('chmod', ['000', thumb.path]);
+        addTearDown(() => Process.runSync('chmod', ['644', thumb.path]));
+        final reader = LocalLibraryCoverReader(db, cacheDir.path);
+        expect(
+          await reader.read(uid: 'u1', cardPx: 100, localCoverKey: key),
+          isNull,
+        );
+        expect(
+          logs.any(
+            (r) =>
+                (r.message.contains('PathAccessException') ||
+                    r.message.contains('FileSystemException')) &&
+                !r.message.contains(cacheDir.path),
+          ),
+          isTrue,
+        );
+
+        Process.runSync('chmod', ['644', thumb.path]);
+        var calls = 0;
+        await expectLater(
+          reader.read(
+            uid: 'u1',
+            cardPx: 100,
+            localCoverKey: key,
+            isCancelled: () {
+              calls++;
+              if (calls >= 5) throw StateError('cancel-bug');
+              return false;
+            },
+          ),
+          throwsStateError,
+        );
+      },
+    );
   });
 
   group('browseFor', () {
