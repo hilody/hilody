@@ -75,9 +75,31 @@ class Exclusion {
 
 typedef MembershipRemoval = ({Exclusion local, RemoteRemoval remote});
 
+/// Outcome of a removal checked against the [MembershipImpact] the user
+/// confirmed. When the current loss is larger than confirmed, nothing is
+/// written and [RemovalImpactChanged] returns the fresh impact to re-confirm.
+sealed class ConfirmedRemoval<T> {
+  const ConfirmedRemoval();
+}
+
+final class RemovalApplied<T> extends ConfirmedRemoval<T> {
+  const RemovalApplied(this.receipt);
+  final T receipt;
+}
+
+final class RemovalImpactChanged<T> extends ConfirmedRemoval<T> {
+  const RemovalImpactChanged(this.impact);
+  final MembershipImpact impact;
+}
+
 abstract interface class LibraryMembership {
   Future<RemoteAdd> addRemote(Iterable<TrackId> ids, int now);
   Future<RemoteRemoval> removeRemote(Iterable<TrackId> ids, int now);
+  Future<ConfirmedRemoval<RemoteRemoval>> removeRemoteConfirmed(
+    Iterable<TrackId> ids,
+    int now, {
+    required MembershipImpact confirmed,
+  });
   Future<void> undoRemoteRemoval(RemoteRemoval receipt, int now);
   Future<void> commitRemoteRemoval(RemoteRemoval receipt);
   Future<Exclusion> exclude(Iterable<TrackId> ids, int now);
@@ -85,6 +107,11 @@ abstract interface class LibraryMembership {
   Future<int> restore(Iterable<TrackId> ids);
   Future<int> restoreAll();
   Future<MembershipRemoval> excludeOrRemove(Iterable<TrackId> ids, int now);
+  Future<ConfirmedRemoval<MembershipRemoval>> excludeOrRemoveConfirmed(
+    Iterable<TrackId> ids,
+    int now, {
+    required MembershipImpact confirmed,
+  });
   Future<void> undoExcludeOrRemove(MembershipRemoval receipt, int now);
 
   Future<MembershipImpact> impactOf(Iterable<TrackId> ids);

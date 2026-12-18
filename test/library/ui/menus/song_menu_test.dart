@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
@@ -13,6 +15,8 @@ import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
+import '../../../database/support/test_db.dart';
+import '../../browse/support/library_fixture.dart';
 import 'menu_fixtures.dart';
 
 MenuSpec _menu({
@@ -132,13 +136,97 @@ void main() {
       env(),
     );
     expect(rowIds(spec.groups), [
-      MenuItemId.favorite,
-      MenuItemId.playlist,
-      MenuItemId.select,
       MenuItemId.lyrics,
+      MenuItemId.playlist,
+      MenuItemId.favorite,
+      MenuItemId.library,
+      MenuItemId.select,
     ]);
     expect(spec.advanced.expand((g) => g), isEmpty);
     expect(spec.queueIds, [TrackId(1)]);
+  });
+
+  test(
+    'a WebDAV present song enables hide and is excluded as a local row',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final dav = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        uid: 'dav-1',
+        name: 'NAS',
+      );
+      final id = TrackId(
+        await addLibraryTrack(
+          db,
+          source: dav,
+          locator: 'Music/song.flac',
+          title: 'Ocean Eyes',
+          artists: ['Billie Eilish'],
+          album: 'dont smile at me',
+        ),
+      );
+      final spec = buildSongMenu(
+        SongMenuData(
+          info: TrackInfo(
+            id: id,
+            title: 'Ocean Eyes',
+            status: TrackAvailability.present,
+            relPath: 'Music/song.flac',
+            artists: const ['Billie Eilish'],
+            album: 'dont smile at me',
+            cloudSourceUid: 'dav-1',
+            cloudSourceKind: SourceKind.webdav,
+          ),
+          links: trackLinks(
+            artists: const ['Billie Eilish'],
+            album: 'dont smile at me',
+            folder: 'Music',
+            sourceName: 'NAS',
+          ),
+          favorite: false,
+          selected: false,
+        ),
+        const MenuOrigin.list(),
+        env(),
+      );
+      expect(rowOf(spec, MenuItemId.hide).active, isTrue);
+      expect(rowOf(spec, MenuItemId.hide).enabled, isTrue);
+
+      final exclusion = await MembershipRepository(db).exclude([id], 5000);
+      expect(exclusion.ids, {id});
+    },
+  );
+
+  test('a cloud remote song has no Advanced sub-menu', () {
+    final spec = buildSongMenu(
+      SongMenuData(
+        info: TrackInfo(
+          id: TrackId(9),
+          title: 'Bellyache',
+          status: TrackAvailability.remote,
+          relPath: 'sub-9',
+          artist: 'Billie Eilish',
+          cloudSourceUid: 'sub-1',
+          cloudSourceKind: SourceKind.subsonic,
+        ),
+        links: trackLinks(
+          artists: const ['Billie Eilish'],
+          album: null,
+          folder: '',
+          sourceName: 'Navidrome',
+        ),
+        favorite: false,
+        selected: false,
+        inLibrary: true,
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+    expect(spec.advanced.expand((g) => g), isEmpty);
+    expect(hasRow(spec, MenuItemId.advanced), isFalse);
+    expect(hasRow(spec, MenuItemId.library), isTrue);
   });
 
   group('remote song head', () {

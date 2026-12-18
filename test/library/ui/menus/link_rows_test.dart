@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/folders/folder_locations.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/link_rows.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import 'menu_fixtures.dart';
@@ -173,6 +176,68 @@ void main() {
       final row = revealRow(env(), null);
       expect(row.enabled, isFalse);
       expect(row.action, isNull);
+    });
+  });
+
+  group('shared song go-to helpers', () {
+    test('artistTargets maps each ArtistRef to its Library artist route', () {
+      final targets = artistTargets([artistRef('Miles'), artistRef('Billie')]);
+      expect(targets.map((t) => t.label), ['Miles', 'Billie']);
+      expect(targets.map((t) => t.location), [
+        LibraryLocations.artist(ArtistKey(groupKey('Miles'))),
+        LibraryLocations.artist(ArtistKey(groupKey('Billie'))),
+      ]);
+    });
+
+    test('songAlbumRow returns link, omits own album, and handles missing', () {
+      final links = trackLinks(album: 'After Hours');
+      final row = songAlbumRow(links, const MenuOrigin.list(), env())!;
+      expect(row.subtitle, 'After Hours');
+      expect(
+        row.action,
+        MenuAction.go(
+          LibraryLocations.album(albumKeyOf('After Hours', 'Miles')),
+        ),
+      );
+
+      expect(
+        songAlbumRow(
+          links,
+          MenuOrigin.album(albumKeyOf('After Hours', 'Miles')),
+          env(),
+        ),
+        isNull,
+      );
+
+      final missing = trackLinks(album: null);
+      final dimmed = songAlbumRow(missing, const MenuOrigin.list(), env())!;
+      expect(dimmed.enabled, isFalse);
+      expect(dimmed.subtitle, 'No album');
+
+      expect(
+        songAlbumRow(
+          missing,
+          const MenuOrigin.list(),
+          env(),
+          showWhenMissing: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('songArtistRow builds direct link, chips, or dimmed none row', () {
+      final one = songArtistRow([artistRef('The Weeknd')], l10n);
+      expect(one.subtitle, 'The Weeknd');
+      expect(
+        one.action,
+        MenuAction.go(
+          LibraryLocations.artist(ArtistKey(groupKey('The Weeknd'))),
+        ),
+      );
+
+      final none = songArtistRow(const [], l10n);
+      expect(none.enabled, isFalse);
+      expect(none.subtitle, 'No artist');
     });
   });
 }

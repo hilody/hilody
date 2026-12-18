@@ -2720,6 +2720,332 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryHideFailed => 'Could not remove from the library';
 
   @override
+  String get libraryMenuAddToLibrary => 'Add to library';
+
+  @override
+  String get libraryMenuRemoveFromLibrary => 'Remove from library';
+
+  @override
+  String libraryMenuOnlineSongsNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString online songs',
+      one: '1 online song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMenuMixedHideNote(int local, int remote) {
+    final intl.NumberFormat localNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String localString = localNumberFormat.format(local);
+    final intl.NumberFormat remoteNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String remoteString = remoteNumberFormat.format(remote);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      local,
+      locale: localeName,
+      other: '$localString local songs',
+      one: '1 local song',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      remote,
+      locale: localeName,
+      other: '$remoteString online songs',
+      one: '1 online song',
+    );
+    return '$_temp0: keep files · $_temp1: remove';
+  }
+
+  @override
+  String get libraryRemoveTitleOne => 'Remove from library?';
+
+  @override
+  String libraryRemoveTitleMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs from library?',
+      one: 'Remove 1 song from library?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveBodyOne(String title) {
+    return '“$title” will no longer be in your library.';
+  }
+
+  @override
+  String libraryRemoveBodyGroup(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString songs from “$name” will no longer be in your library.',
+      one: '1 song from “$name” will no longer be in your library.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveBodySelection(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString songs will no longer be in your library.',
+      one: '1 song will no longer be in your library.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveLossOneBoth =>
+      'It will also be removed from Favorites and playlists, but stays in History.';
+
+  @override
+  String get libraryRemoveLossOnePlaylist =>
+      'It will also be removed from playlists, but stays in History.';
+
+  @override
+  String get libraryRemoveLossOneFavorite =>
+      'It will also be removed from Favorites, but stays in History.';
+
+  @override
+  String libraryRemoveLossManyBoth(int favorites, int playlists) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites',
+      one: '1 song will also be removed from Favorites',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs from playlists',
+      one: '1 song from playlists',
+    );
+    return '$_temp0, $_temp1; they stay in History.';
+  }
+
+  @override
+  String libraryRemoveLossManyFavorite(int favorites) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other:
+          '$favoritesString songs will also be removed from Favorites; they stay in History.',
+      one: '1 song will also be removed from Favorites; it stays in History.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveLossManyPlaylist(int playlists) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other:
+          '$playlistsString songs will also be removed from playlists; they stay in History.',
+      one: '1 song will also be removed from playlists; it stays in History.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveConfirmMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs',
+      one: 'Remove 1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryAddedToLibrary => 'Added to library';
+
+  @override
+  String get libraryAddToLibraryFailed => 'Could not add to library';
+
+  @override
+  String libraryRemovedOne(String title) {
+    return 'Removed “$title” from library';
+  }
+
+  @override
+  String libraryRemovedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed $countString songs from library',
+      one: 'Removed 1 song from library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveFailed => 'Could not remove from library';
+
+  @override
+  String libraryMixedHideTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs from library?',
+      one: 'Remove 1 song from library?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideLocal(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString local songs move to Removed; files stay on your device and can be restored in Settings › Library › Removed.',
+      one: '1 local song moves to Removed; the file stays on your device and can be restored in Settings › Library › Removed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideRemote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString online songs will be removed from your library.',
+      one: '1 online song will be removed from your library.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossBoth(int favorites, int playlists) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites',
+      one: '1 song will also be removed from Favorites',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs from playlists',
+      one: '1 song from playlists',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String libraryMixedLossFavorite(int favorites) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites.',
+      one: '1 song will also be removed from Favorites.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossPlaylist(int playlists) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs will also be removed from playlists.',
+      one: '1 song will also be removed from playlists.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideConfirm(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs',
+      one: 'Remove 1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override

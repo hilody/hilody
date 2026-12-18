@@ -91,6 +91,17 @@ trio). Readers always use stored columns and never recompute keys. Changing
     returning `Exclusion` (changed ids + timestamp checked by `restoreWrite`).
     `excludeAndSay` (`exclude_flow.dart`) hides immediately (no confirm), clears
     ids from `librarySelectionProvider`, shows SnackBar Undo.
+  - Online & mixed UI flows (`lib/src/library/ui/membership/`):
+    `membership_texts.dart` holds pure text builders
+    (`removeFromLibraryDialogText`, `mixedHideDialogText`,
+    `removeFromLibraryDoneText`, `onlineSongsSubtitle`, `mixedHideSubtitle`).
+    `addToLibraryAndSay` (`remove_from_library_flow.dart`) adds online rows with
+    a plain toast; `removeFromLibraryAndSay` confirms through `confirmAction`
+    (destructive only when Favorites or playlists lose entries), drops removed
+    ids from `librarySelectionProvider`, shows SnackBar Undo, and commits
+    tombstones via `onClosedWithoutAction`; `excludeOrRemoveAndSay` confirms and
+    applies mixed local+online removal with one Undo SnackBar and commits remote
+    tombstones on close.
   - **Removed songs:** `excludedSongsProvider`/`excludedCountProvider`
     (`membership_providers.dart`) list `present` excluded rows via
     `tracks_excluded`. Settings -> Library mounts `RemovedBlock` ->
@@ -224,9 +235,19 @@ trio). Readers always use stored columns and never recompute keys. Changing
   `selectionSummaryProvider` runs through `throttledQuery`. The expanded panel
   uses a `TrackWindow` alive only while expanded.
 - **Menus and cross-module seams (`lib/src/library/ui/menus/`):** menus load a
-  snapshot once on open (`menu_queries.dart`). `openSongMenu` (`song_menu.dart`)
-  is shared by library lists, Now Playing (`openNowPlayingSongMenu`), and queue
-  rows (`queue_row_menu.dart`).
+  snapshot once on open (`menu_queries.dart`, `menu_loaders.dart`).
+  `openSongMenu` (`open_menu.dart`) is shared by library lists, Now Playing
+  (`openNowPlayingSongMenu`), and queue rows (`queue_row_menu.dart`).
+  - Online song menu (`buildOnlineSongMenuSpec`, `online_song_menu_spec.dart`):
+    four groups — go-to (`songAlbumRow` / `songArtistRow` from `link_rows.dart`
+    when `inLibrary`, omitting missing album; plugin pages when not in Library;
+    none for non-plugin cloud rows outside the Library), lyrics source, actions
+    (`playlist`, `favorite`, `MenuItemId.library` Add/Remove, `select`), and
+    plugin web links (shown disabled when the plugin is removed and a link is
+    known; never shown for non-plugin cloud rows). `songMenuSpec` queries
+    `inLibraryOf` only for `TrackAvailability.remote` rows; `_first` bounds
+    stream subscriptions inside `try`/`finally` (`_foldersWait`,
+    `menuLoadLimit`) and `loadMenuEnv` logs folder load errors by type only.
   - `AskAiEntry` (`askAiEntryProvider`): wired in `lib/hilody.dart`; `askAiRow`
     is live without a Pro badge.
   - `SongLyricsEntry` (`songLyricsEntryProvider`): "Lyrics source" subtitle (no
@@ -235,9 +256,15 @@ trio). Readers always use stored columns and never recompute keys. Changing
     watched online links without running plugins or network calls.
   - `ExtensionRegistry.songDetailSections`: `LyricsExtension` registers
     `SongDetailSection(id: 'lyrics')` on song info (`songDetailsProvider`).
-  - `removeRows`: live `excludeAndSay` (file delete stays `soonRow`).
-    `library/ui` never touches the platform file manager directly; "Open in file
-    manager" uses `FileManager` ([platform.md](platform.md)).
+  - `removeRows` (`menu_items.dart`): single builder shared by song, album,
+    artist, and selection menus — local-only uses `excludeAndSay` (file delete
+    stays `soonRow`), mixed uses `excludeOrRemoveAndSay` with
+    `mixedHideSubtitle` and `kinds.local` file count, online-only shows one
+    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row;
+    `buildAlbumMenu` also omits `edit`). `selectionMenuSpec` counts
+    `remoteInLibrary` for remote kinds. `library/ui` never touches the platform
+    file manager directly; "Open in file manager" uses `FileManager`
+    ([platform.md](platform.md)).
 - **Cover tint (`shown_cover_provider.dart`, `detail_tint.dart`):**
   `shownCoverProvider` emits `ShownCoverLoading`, `ShownCustomCover`, or
   `ShownAutomaticCover` via `customCoverIndexProvider(kind)` (one set stream per

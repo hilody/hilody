@@ -1,16 +1,35 @@
-import 'package:flutter/widgets.dart' show BuildContext, Builder, SizedBox;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
 import 'package:hilody/src/library/ui/menus/online_song_menu_spec.dart';
+import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KIcons;
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons, buildHilodyTheme;
+import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
+import '../../../support/memory_settings_store.dart';
+import '../../browse/support/library_fixture.dart';
+import '../membership/membership_invariant.dart';
 import 'menu_fixtures.dart';
 
 const _artistPlace = OnlinePlace(location: '/online/a/1', name: 'The Weeknd');
@@ -62,6 +81,11 @@ MenuSpec _menu(
   OnlineMenuFacts? facts, {
   MenuOrigin origin = const MenuOrigin.list(),
   bool favorite = false,
+  bool inLibrary = false,
+  bool isCloud = false,
+  String? webUrl,
+  String? album = 'After Hours',
+  List<String> linkArtists = const ['The Weeknd'],
 }) => buildSongMenu(
   SongMenuData(
     info: TrackInfo(
@@ -70,22 +94,28 @@ MenuSpec _menu(
       status: TrackAvailability.remote,
       relPath: 'x',
       artist: 'The Weeknd',
-      album: 'After Hours',
+      album: album,
       durationMs: 200000,
-      remote: const RemoteTrackInfo(
-        sourceId: 2,
-        installId: 'audius',
-        locator: 'x',
-      ),
+      remote: isCloud
+          ? null
+          : RemoteTrackInfo(
+              sourceId: 2,
+              installId: 'audius',
+              locator: 'x',
+              webUrl: webUrl,
+            ),
+      cloudSourceUid: isCloud ? 'u1' : null,
+      cloudSourceKind: isCloud ? SourceKind.subsonic : null,
     ),
     links: trackLinks(
-      artists: const [],
-      album: null,
+      artists: linkArtists,
+      album: album,
       folder: '',
-      sourceName: 'Audius',
+      sourceName: isCloud ? 'Navidrome' : 'Audius',
     ),
     favorite: favorite,
     selected: false,
+    inLibrary: inLibrary,
     online: facts,
   ),
   origin,
@@ -96,7 +126,12 @@ List<List<MenuItemId>> _ids(MenuSpec s) => [
   for (final g in s.groups) [for (final i in g) i.id],
 ];
 
-const _first = [MenuItemId.favorite, MenuItemId.playlist, MenuItemId.select];
+const _actions = [
+  MenuItemId.playlist,
+  MenuItemId.favorite,
+  MenuItemId.library,
+  MenuItemId.select,
+];
 
 void main() {
   setUp(() {
@@ -104,34 +139,84 @@ void main() {
     _opened.clear();
   });
 
-  test('a playable song has the four groups of the picture, in order', () {
+  test('a playable song not in library has the four groups in spec order', () {
     final spec = _menu(_facts(TrackSourceState.available, _full));
     expect(_ids(spec), [
-      _first,
+      [MenuItemId.goAlbum, MenuItemId.goArtist],
       [MenuItemId.lyrics],
-      [MenuItemId.goArtist, MenuItemId.goAlbum],
+      _actions,
       [MenuItemId.copyLink, MenuItemId.openOnSource],
     ]);
     expect(spec.queueIds, [TrackId(1)]);
     expect(spec.advanced, isEmpty);
     expect(spec.header.note, 'Audius · 3:20');
+    final lib = rowOf(spec, MenuItemId.library);
+    expect(lib.title, 'Add to library');
+    expect(lib.icon, KIcons.addToLibrary);
+    expect(lib.active, isTrue);
   });
 
-  test('the go-to rows open the plugin pages with the name as extra', () {
-    final spec = _menu(_facts(TrackSourceState.available, _full));
-    final artist = rowOf(spec, MenuItemId.goArtist);
-    expect(artist.title, 'Go to artist: The Weeknd');
-    expect(
-      artist.action,
-      const MenuAction.go('/online/a/1', extra: 'The Weeknd'),
+  test('plugin song in library uses Library go-to links and Remove row', () {
+    final spec = _menu(
+      _facts(TrackSourceState.available, _full),
+      inLibrary: true,
     );
-    final album = rowOf(spec, MenuItemId.goAlbum);
-    expect(album.title, 'Go to album: After Hours');
+    expect(_ids(spec), [
+      [MenuItemId.goAlbum, MenuItemId.goArtist],
+      [MenuItemId.lyrics],
+      _actions,
+      [MenuItemId.copyLink, MenuItemId.openOnSource],
+    ]);
     expect(
-      album.action,
-      const MenuAction.go('/online/al/9', extra: 'After Hours'),
+      rowOf(spec, MenuItemId.goAlbum).action,
+      MenuAction.go(LibraryLocations.album(albumKeyOf('After Hours', 'Miles'))),
     );
+    expect(
+      rowOf(spec, MenuItemId.goArtist).action,
+      MenuAction.go(LibraryLocations.artist(ArtistKey(groupKey('The Weeknd')))),
+    );
+    final lib = rowOf(spec, MenuItemId.library);
+    expect(lib.title, 'Remove from library');
+    expect(lib.icon, KIcons.removeFromLibrary);
+    expect(lib.active, isTrue);
   });
+
+  test('in-library online song omits album row when missing or on its own album page', () {
+    final noAlbum = _menu(
+      _facts(TrackSourceState.available, _full),
+      inLibrary: true,
+      album: null,
+    );
+    expect(hasRow(noAlbum, MenuItemId.goAlbum), isFalse);
+    expect(hasRow(noAlbum, MenuItemId.goArtist), isTrue);
+
+    final ownAlbum = _menu(
+      _facts(TrackSourceState.available, _full),
+      inLibrary: true,
+      origin: MenuOrigin.album(albumKeyOf('After Hours', 'Miles')),
+    );
+    expect(hasRow(ownAlbum, MenuItemId.goAlbum), isFalse);
+    expect(hasRow(ownAlbum, MenuItemId.goArtist), isTrue);
+  });
+
+  test(
+    'not-in-library go-to rows open the plugin pages with the name as extra',
+    () {
+      final spec = _menu(_facts(TrackSourceState.available, _full));
+      final artist = rowOf(spec, MenuItemId.goArtist);
+      expect(artist.title, 'Go to artist: The Weeknd');
+      expect(
+        artist.action,
+        const MenuAction.go('/online/a/1', extra: 'The Weeknd'),
+      );
+      final album = rowOf(spec, MenuItemId.goAlbum);
+      expect(album.title, 'Go to album: After Hours');
+      expect(
+        album.action,
+        const MenuAction.go('/online/al/9', extra: 'After Hours'),
+      );
+    },
+  );
 
   test(
     'several artists with pages are chips; one that has none is left out',
@@ -183,15 +268,91 @@ void main() {
     },
   );
 
-  test('a removed plugin: no pages, no footer, the link stays', () {
-    final spec = _menu(_facts(TrackSourceState.removed, _plainLink));
+  test('a removed plugin shows copy/open disabled when a link is known and keeps library enabled', () {
+    final spec = _menu(
+      _facts(TrackSourceState.removed, _plainLink),
+      inLibrary: true,
+    );
     expect(_ids(spec), [
-      _first,
+      [MenuItemId.goAlbum, MenuItemId.goArtist],
       [MenuItemId.lyrics],
+      _actions,
       [MenuItemId.copyLink, MenuItemId.openOnSource],
     ]);
+    expect(rowOf(spec, MenuItemId.copyLink).enabled, isFalse);
+    expect(rowOf(spec, MenuItemId.copyLink).action, isNull);
+    expect(rowOf(spec, MenuItemId.openOnSource).enabled, isFalse);
+    expect(rowOf(spec, MenuItemId.openOnSource).action, isNull);
+    expect(rowOf(spec, MenuItemId.library).enabled, isTrue);
+    expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
     expect(spec.queueIds, isEmpty);
     expect(spec.header.note, 'Plugin removed · Audius');
+
+    // Fallback to remote.webUrl when port links are null.
+    final fallback = _menu(
+      _facts(TrackSourceState.removed, null),
+      webUrl: _web,
+    );
+    expect(rowOf(fallback, MenuItemId.copyLink).enabled, isFalse);
+    expect(rowOf(fallback, MenuItemId.openOnSource).enabled, isFalse);
+
+    // No link known at all -> link rows stay out.
+    final none = _menu(_facts(TrackSourceState.removed, _noLink));
+    expect(hasRow(none, MenuItemId.copyLink), isFalse);
+    expect(hasRow(none, MenuItemId.openOnSource), isFalse);
+  });
+
+  test(
+    'cloud row in library gets Library go-to and Remove, never web links',
+    () {
+      final spec = _menu(null, isCloud: true, inLibrary: true);
+      expect(_ids(spec), [
+        [MenuItemId.goAlbum, MenuItemId.goArtist],
+        [MenuItemId.lyrics],
+        _actions,
+      ]);
+      expect(hasRow(spec, MenuItemId.copyLink), isFalse);
+      expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
+      expect(hasRow(spec, MenuItemId.radio), isFalse);
+      expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
+    },
+  );
+
+  test('cloud row not in library gets no go-to, no web links, and Add row', () {
+    final spec = _menu(null, isCloud: true, inLibrary: false);
+    expect(_ids(spec), [
+      [MenuItemId.lyrics],
+      _actions,
+    ]);
+    expect(hasRow(spec, MenuItemId.goAlbum), isFalse);
+    expect(hasRow(spec, MenuItemId.goArtist), isFalse);
+    expect(hasRow(spec, MenuItemId.copyLink), isFalse);
+    expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
+    expect(hasRow(spec, MenuItemId.radio), isFalse);
+    expect(rowOf(spec, MenuItemId.library).title, 'Add to library');
+  });
+
+  test('cloud row ignores plugin facts even when caller passes non-null OnlineMenuFacts', () {
+    final outSpec = _menu(
+      _facts(TrackSourceState.available, _full, name: 'Audius'),
+      isCloud: true,
+      inLibrary: false,
+    );
+    expect(hasRow(outSpec, MenuItemId.goAlbum), isFalse);
+    expect(hasRow(outSpec, MenuItemId.goArtist), isFalse);
+    expect(hasRow(outSpec, MenuItemId.copyLink), isFalse);
+    expect(hasRow(outSpec, MenuItemId.openOnSource), isFalse);
+    expect(outSpec.header.note, 'Navidrome · 3:20');
+
+    final inSpec = _menu(
+      _facts(TrackSourceState.removed, _plainLink, name: 'Audius'),
+      isCloud: true,
+      inLibrary: true,
+    );
+    expect(hasRow(inSpec, MenuItemId.copyLink), isFalse);
+    expect(hasRow(inSpec, MenuItemId.openOnSource), isFalse);
+    expect(inSpec.queueIds, [TrackId(1)]);
+    expect(inSpec.header.note, 'Navidrome · 3:20');
   });
 
   test('a locked source: no footer, shows only the source name', () {
@@ -201,7 +362,7 @@ void main() {
     expect(hasRow(spec, MenuItemId.select), isTrue);
   });
 
-  test('an old row without ids has no go-to rows', () {
+  test('an old row without ids has no go-to rows when not in library', () {
     final spec = _menu(_facts(TrackSourceState.available, _oldRow));
     expect(hasRow(spec, MenuItemId.goArtist), isFalse);
     expect(hasRow(spec, MenuItemId.goAlbum), isFalse);
@@ -218,8 +379,8 @@ void main() {
   test('a port that failed drops both linked groups and still opens', () {
     final spec = _menu(_facts(TrackSourceState.available, null));
     expect(_ids(spec), [
-      _first,
       [MenuItemId.lyrics],
+      _actions,
     ]);
     expect(spec.queueIds, [TrackId(1)]);
   });
@@ -231,6 +392,349 @@ void main() {
     );
     expect(on.icon, KIcons.heartFilled);
     expect(on.title, 'Remove from favorites');
+  });
+
+  testWidgets('tapping Add to library sets in_library = 1 and shows toast', (
+    tester,
+  ) async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final src = await addSource(
+      db,
+      kind: SourceKind.plugin,
+      name: 'Audius',
+      root: 'audius',
+    );
+    final id = TrackId(
+      await addLibraryTrack(
+        db,
+        source: src,
+        locator: 'r-add',
+        title: 'Blinding Lights',
+        artists: ['The Weeknd'],
+        status: TrackStatus.remote,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (c) {
+                ctx = c;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final spec = buildSongMenu(
+      SongMenuData(
+        info: TrackInfo(
+          id: id,
+          title: 'Blinding Lights',
+          status: TrackAvailability.remote,
+          relPath: 'r-add',
+          artist: 'The Weeknd',
+          remote: RemoteTrackInfo(
+            sourceId: src,
+            installId: 'audius',
+            locator: 'r-add',
+          ),
+        ),
+        links: trackLinks(
+          artists: const ['The Weeknd'],
+          album: null,
+          folder: '',
+        ),
+        favorite: false,
+        selected: false,
+        inLibrary: false,
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+
+    await (rowOf(spec, MenuItemId.library).action! as RunAction).run(ctx);
+    await tester.pumpAndSettle();
+
+    expect(await container.read(libraryMembershipProvider).inLibraryOf([id]), {
+      id,
+    });
+    expect(find.text('Added to library'), findsOneWidget);
+  });
+
+  group('real openSongMenu interactions', () {
+    Future<BuildContext> pumpHost(
+      WidgetTester tester,
+      ProviderContainer container,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late BuildContext ctx;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (c) {
+                  ctx = c;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      return ctx;
+    }
+
+    testWidgets(
+      'tapping favorite on an online song outside the library closes the menu instead of showing stale Add to library; reopening shows Remove from library and live heart',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final cloudSrc = await addSource(
+          db,
+          kind: SourceKind.subsonic,
+          uid: 'u1',
+          name: 'Navidrome',
+        );
+        final id = TrackId(
+          await addLibraryTrack(
+            db,
+            source: cloudSrc,
+            locator: 'sub-1',
+            title: 'Bellyache',
+            artists: ['Billie Eilish'],
+            album: 'dont smile at me',
+            albumArtist: 'Billie Eilish',
+            status: TrackStatus.remote,
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            remoteSourcesProvider.overrideWithValue(
+              RemoteSources({
+                'audius': const RemoteSourceEntry(
+                  name: 'Audius',
+                  live: true,
+                  account: null,
+                  locked: false,
+                ),
+              }),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final info = TrackInfo(
+          id: id,
+          title: 'Bellyache',
+          status: TrackAvailability.remote,
+          relPath: 'sub-1',
+          artist: 'Billie Eilish',
+          album: 'dont smile at me',
+          cloudSourceUid: 'u1',
+          cloudSourceKind: SourceKind.subsonic,
+        );
+        final ctx = await pumpHost(tester, container);
+
+        // Open menu while outside library: shows Add to favorites + Add to library.
+        final firstMenu = openSongMenu(ctx, info);
+        await tester.pumpAndSettle();
+        expect(find.text('Add to favorites'), findsOneWidget);
+        expect(find.text('Add to library'), findsOneWidget);
+        expect(find.text('Remove from library'), findsNothing);
+
+        // Tap heart: closes menu (no stale Add to library alongside Remove from favorites),
+        // and DB trigger adds the song to the Library.
+        await tester.tap(find.text('Add to favorites'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add to library'), findsNothing);
+        expect(find.text('Remove from favorites'), findsNothing);
+        await firstMenu;
+        expect(
+          await container.read(libraryMembershipProvider).inLibraryOf([id]),
+          {id},
+        );
+        expect(await FavoritesRepository(db).watchIds().first, contains(id));
+
+        // Re-opening reflects Library membership and keeps the heart row live.
+        final secondMenu = openSongMenu(ctx, info);
+        await tester.pumpAndSettle();
+        expect(find.text('Remove from favorites'), findsOneWidget);
+        expect(find.text('Remove from library'), findsOneWidget);
+        expect(find.text('Add to library'), findsNothing);
+        expect(find.text('Go to album'), findsOneWidget);
+
+        await tester.tap(find.text('Remove from favorites'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add to favorites'), findsOneWidget);
+        expect(find.text('Remove from library'), findsOneWidget);
+
+        Navigator.of(ctx, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+        await secondMenu;
+      },
+    );
+
+    testWidgets(
+      'tapping Remove from library and Add to library through the real menu acts on the right song and supports Undo',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final pluginSrc = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          name: 'Audius',
+          root: 'audius',
+        );
+        final r1 = TrackId(
+          await addLibraryTrack(
+            db,
+            source: pluginSrc,
+            locator: 'r-1',
+            title: 'Blinding Lights',
+            artists: ['The Weeknd'],
+            album: 'After Hours',
+            status: TrackStatus.remote,
+          ),
+        );
+        final r2 = TrackId(
+          await addLibraryTrack(
+            db,
+            source: pluginSrc,
+            locator: 'r-2',
+            title: 'Save Your Tears',
+            artists: ['The Weeknd'],
+            album: 'After Hours',
+            status: TrackStatus.remote,
+          ),
+        );
+        final r3 = TrackId(
+          await addLibraryTrack(
+            db,
+            source: pluginSrc,
+            locator: 'r-3',
+            title: 'Starboy',
+            artists: ['The Weeknd'],
+            status: TrackStatus.remote,
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            remoteSourcesProvider.overrideWithValue(
+              RemoteSources({
+                'audius': const RemoteSourceEntry(
+                  name: 'Audius',
+                  live: true,
+                  account: null,
+                  locked: false,
+                ),
+              }),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container.read(libraryMembershipProvider).addRemote([
+          r1,
+          r2,
+        ], 1500);
+        final pl = await addPlaylist(db, uid: 'pl-menu', name: 'Menu List');
+        await addEntry(db, pl, r1.value, sortKey: 'a0', uid: 'e-menu');
+
+        final ctx = await pumpHost(tester, container);
+        final r1Info = TrackInfo(
+          id: r1,
+          title: 'Blinding Lights',
+          status: TrackAvailability.remote,
+          relPath: 'r-1',
+          artist: 'The Weeknd',
+          album: 'After Hours',
+          remote: RemoteTrackInfo(
+            sourceId: pluginSrc,
+            installId: 'audius',
+            locator: 'r-1',
+          ),
+        );
+
+        // Tap Remove from library through the real menu.
+        final removeMenu = openSongMenu(ctx, r1Info);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('“Blinding Lights” will no longer be in your library.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        await removeMenu;
+
+        Future<List<TrackId>> visible() => songIds(
+          db,
+          const SongScope.all(),
+          SortOrder.by(SortCriterion.title),
+          '',
+        );
+        expect(await visible(), [r2]);
+        await expectLibraryMembershipInvariant(db);
+
+        // Tap Undo and confirm r1 and its playlist entry return.
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(await visible(), unorderedEquals([r1, r2]));
+        await expectLibraryMembershipInvariant(db);
+
+        // Tap Add to library for r3 through the real menu.
+        final r3Info = TrackInfo(
+          id: r3,
+          title: 'Starboy',
+          status: TrackAvailability.remote,
+          relPath: 'r-3',
+          artist: 'The Weeknd',
+          remote: RemoteTrackInfo(
+            sourceId: pluginSrc,
+            installId: 'audius',
+            locator: 'r-3',
+          ),
+        );
+        final addMenu = openSongMenu(ctx, r3Info);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add to library'));
+        await tester.pumpAndSettle();
+        await addMenu;
+
+        expect(await visible(), unorderedEquals([r1, r2, r3]));
+        expect(find.text('Added to library'), findsOneWidget);
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
   });
 
   group('rows a page adds', () {
@@ -248,8 +752,11 @@ void main() {
         _facts(TrackSourceState.available, _oldRow),
         _facts(TrackSourceState.available, null),
       ]) {
-        final spec = withSongPageRows(_menu(facts), playlistGroup: [remove]);
-        expect(_ids(spec)[0], _first);
+        final spec = withSongPageRows(
+          _menu(facts, inLibrary: true),
+          playlistGroup: [remove],
+        );
+        expect(_ids(spec)[0], [MenuItemId.goAlbum, MenuItemId.goArtist]);
         expect(_ids(spec)[1], [MenuItemId.playlistRemove]);
       }
     });

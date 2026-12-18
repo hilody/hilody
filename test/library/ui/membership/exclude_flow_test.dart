@@ -98,90 +98,102 @@ void main() {
       remoteSrc = await addSource(db, name: 'Online');
     });
 
-    test('album, artist, and selection menus enable hide for local-only scopes '
-        'and keep it soon when a remote song is present', () async {
-      final localId = TrackId(
-        await addLibraryTrack(
-          db,
-          source: localSrc,
-          locator: 'a.flac',
-          title: 'Local Track',
-          artists: ['Miles'],
-          album: 'Blue',
-          albumArtist: 'Miles',
-        ),
-      );
-      final albumKey = albumKeyOf('Blue', 'Miles');
-      final artistKey = ArtistKey(groupKey('Miles'));
+    test(
+      'album, artist, and selection menus enable hide for local-only scopes '
+      'and switch to the mixed hide row when a remote song is present',
+      () async {
+        final localId = TrackId(
+          await addLibraryTrack(
+            db,
+            source: localSrc,
+            locator: 'a.flac',
+            title: 'Local Track',
+            artists: ['Miles'],
+            album: 'Blue',
+            albumArtist: 'Miles',
+          ),
+        );
+        final albumKey = albumKeyOf('Blue', 'Miles');
+        final artistKey = ArtistKey(groupKey('Miles'));
 
-      // Local-only album & artist.
-      final localAlbum = await albumMenuSpec(
-        container,
-        env(),
-        albumKey,
-        const MenuOrigin.list(),
-      );
-      expect(rowOf(localAlbum, MenuItemId.hide).soon, isFalse);
-      expect(rowOf(localAlbum, MenuItemId.hide).active, isTrue);
+        // Local-only album & artist.
+        final localAlbum = await albumMenuSpec(
+          container,
+          env(),
+          albumKey,
+          const MenuOrigin.list(),
+        );
+        expect(rowOf(localAlbum, MenuItemId.hide).soon, isFalse);
+        expect(rowOf(localAlbum, MenuItemId.hide).active, isTrue);
 
-      final localArtist = await artistMenuSpec(
-        container,
-        env(),
-        artistKey,
-        const MenuOrigin.list(),
-      );
-      expect(rowOf(localArtist, MenuItemId.hide).soon, isFalse);
-      expect(rowOf(localArtist, MenuItemId.hide).active, isTrue);
+        final localArtist = await artistMenuSpec(
+          container,
+          env(),
+          artistKey,
+          const MenuOrigin.list(),
+        );
+        expect(rowOf(localArtist, MenuItemId.hide).soon, isFalse);
+        expect(rowOf(localArtist, MenuItemId.hide).active, isTrue);
 
-      // Local-only selection.
-      container.read(librarySelectionProvider.notifier).selectAll([localId]);
-      final localSelection = await selectionMenuSpec(container, env());
-      expect(rowOf(localSelection, MenuItemId.hide).soon, isFalse);
-      expect(rowOf(localSelection, MenuItemId.hide).active, isTrue);
+        // Local-only selection.
+        container.read(librarySelectionProvider.notifier).selectAll([localId]);
+        final localSelection = await selectionMenuSpec(container, env());
+        expect(rowOf(localSelection, MenuItemId.hide).soon, isFalse);
+        expect(rowOf(localSelection, MenuItemId.hide).active, isTrue);
 
-      // Add a remote track to the same album & artist and into the library.
-      final remoteId = TrackId(
-        await addLibraryTrack(
-          db,
-          source: remoteSrc,
-          locator: 'r-1',
-          title: 'Remote Track',
-          artists: ['Miles'],
-          album: 'Blue',
-          albumArtist: 'Miles',
-          status: TrackStatus.remote,
-        ),
-      );
-      await container.read(libraryMembershipProvider).addRemote([
-        remoteId,
-      ], 2000);
+        // Add a remote track to the same album & artist and into the library.
+        final remoteId = TrackId(
+          await addLibraryTrack(
+            db,
+            source: remoteSrc,
+            locator: 'r-1',
+            title: 'Remote Track',
+            artists: ['Miles'],
+            album: 'Blue',
+            albumArtist: 'Miles',
+            status: TrackStatus.remote,
+          ),
+        );
+        await container.read(libraryMembershipProvider).addRemote([
+          remoteId,
+        ], 2000);
 
-      final mixedAlbum = await albumMenuSpec(
-        container,
-        env(),
-        albumKey,
-        const MenuOrigin.list(),
-      );
-      expect(rowOf(mixedAlbum, MenuItemId.hide).soon, isTrue);
-      expect(rowOf(mixedAlbum, MenuItemId.hide).active, isFalse);
+        const expectedMixed =
+            '1 local song: keep files · 1 online song: remove';
 
-      final mixedArtist = await artistMenuSpec(
-        container,
-        env(),
-        artistKey,
-        const MenuOrigin.list(),
-      );
-      expect(rowOf(mixedArtist, MenuItemId.hide).soon, isTrue);
-      expect(rowOf(mixedArtist, MenuItemId.hide).active, isFalse);
+        final mixedAlbum = await albumMenuSpec(
+          container,
+          env(),
+          albumKey,
+          const MenuOrigin.list(),
+        );
+        expect(rowOf(mixedAlbum, MenuItemId.hide).soon, isFalse);
+        expect(rowOf(mixedAlbum, MenuItemId.hide).active, isTrue);
+        expect(rowOf(mixedAlbum, MenuItemId.hide).subtitle, expectedMixed);
+        expect(rowOf(mixedAlbum, MenuItemId.delete).subtitle, '1 file');
 
-      container.read(librarySelectionProvider.notifier).selectAll([
-        localId,
-        remoteId,
-      ]);
-      final mixedSelection = await selectionMenuSpec(container, env());
-      expect(rowOf(mixedSelection, MenuItemId.hide).soon, isTrue);
-      expect(rowOf(mixedSelection, MenuItemId.hide).active, isFalse);
-    });
+        final mixedArtist = await artistMenuSpec(
+          container,
+          env(),
+          artistKey,
+          const MenuOrigin.list(),
+        );
+        expect(rowOf(mixedArtist, MenuItemId.hide).soon, isFalse);
+        expect(rowOf(mixedArtist, MenuItemId.hide).active, isTrue);
+        expect(rowOf(mixedArtist, MenuItemId.hide).subtitle, expectedMixed);
+        expect(rowOf(mixedArtist, MenuItemId.delete).subtitle, '1 file');
+
+        container.read(librarySelectionProvider.notifier).selectAll([
+          localId,
+          remoteId,
+        ]);
+        final mixedSelection = await selectionMenuSpec(container, env());
+        expect(rowOf(mixedSelection, MenuItemId.hide).soon, isFalse);
+        expect(rowOf(mixedSelection, MenuItemId.hide).active, isTrue);
+        expect(rowOf(mixedSelection, MenuItemId.hide).subtitle, expectedMixed);
+        expect(rowOf(mixedSelection, MenuItemId.delete).subtitle, '1 file');
+      },
+    );
   });
 
   group('excludeAndSay with real database', () {

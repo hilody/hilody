@@ -3744,6 +3744,174 @@ abstract class AppLocalizations {
   /// **'Could not remove from the library'**
   String get libraryHideFailed;
 
+  /// No description provided for @libraryMenuAddToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get libraryMenuAddToLibrary;
+
+  /// No description provided for @libraryMenuRemoveFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get libraryMenuRemoveFromLibrary;
+
+  /// No description provided for @libraryMenuOnlineSongsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 online song} other{{count} online songs}}'**
+  String libraryMenuOnlineSongsNote(int count);
+
+  /// No description provided for @libraryMenuMixedHideNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{local, plural, =1{1 local song} other{{local} local songs}}: keep files · {remote, plural, =1{1 online song} other{{remote} online songs}}: remove'**
+  String libraryMenuMixedHideNote(int local, int remote);
+
+  /// No description provided for @libraryRemoveTitleOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library?'**
+  String get libraryRemoveTitleOne;
+
+  /// No description provided for @libraryRemoveTitleMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song from library?} other{Remove {count} songs from library?}}'**
+  String libraryRemoveTitleMany(int count);
+
+  /// No description provided for @libraryRemoveBodyOne.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” will no longer be in your library.'**
+  String libraryRemoveBodyOne(String title);
+
+  /// No description provided for @libraryRemoveBodyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song from “{name}” will no longer be in your library.} other{{count} songs from “{name}” will no longer be in your library.}}'**
+  String libraryRemoveBodyGroup(int count, String name);
+
+  /// No description provided for @libraryRemoveBodySelection.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song will no longer be in your library.} other{{count} songs will no longer be in your library.}}'**
+  String libraryRemoveBodySelection(int count);
+
+  /// No description provided for @libraryRemoveLossOneBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from Favorites and playlists, but stays in History.'**
+  String get libraryRemoveLossOneBoth;
+
+  /// No description provided for @libraryRemoveLossOnePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from playlists, but stays in History.'**
+  String get libraryRemoveLossOnePlaylist;
+
+  /// No description provided for @libraryRemoveLossOneFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from Favorites, but stays in History.'**
+  String get libraryRemoveLossOneFavorite;
+
+  /// No description provided for @libraryRemoveLossManyBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}; they stay in History.'**
+  String libraryRemoveLossManyBoth(int favorites, int playlists);
+
+  /// No description provided for @libraryRemoveLossManyFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites; it stays in History.} other{{favorites} songs will also be removed from Favorites; they stay in History.}}'**
+  String libraryRemoveLossManyFavorite(int favorites);
+
+  /// No description provided for @libraryRemoveLossManyPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'{playlists, plural, =1{1 song will also be removed from playlists; it stays in History.} other{{playlists} songs will also be removed from playlists; they stay in History.}}'**
+  String libraryRemoveLossManyPlaylist(int playlists);
+
+  /// No description provided for @libraryRemoveConfirmMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song} other{Remove {count} songs}}'**
+  String libraryRemoveConfirmMany(int count);
+
+  /// No description provided for @libraryAddedToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to library'**
+  String get libraryAddedToLibrary;
+
+  /// No description provided for @libraryAddToLibraryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add to library'**
+  String get libraryAddToLibraryFailed;
+
+  /// No description provided for @libraryRemovedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{title}” from library'**
+  String libraryRemovedOne(String title);
+
+  /// No description provided for @libraryRemovedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed 1 song from library} other{Removed {count} songs from library}}'**
+  String libraryRemovedMany(int count);
+
+  /// No description provided for @libraryRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove from library'**
+  String get libraryRemoveFailed;
+
+  /// No description provided for @libraryMixedHideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song from library?} other{Remove {count} songs from library?}}'**
+  String libraryMixedHideTitle(int count);
+
+  /// No description provided for @libraryMixedHideLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 local song moves to Removed; the file stays on your device and can be restored in Settings › Library › Removed.} other{{count} local songs move to Removed; files stay on your device and can be restored in Settings › Library › Removed.}}'**
+  String libraryMixedHideLocal(int count);
+
+  /// No description provided for @libraryMixedHideRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 online song will be removed from your library.} other{{count} online songs will be removed from your library.}}'**
+  String libraryMixedHideRemote(int count);
+
+  /// No description provided for @libraryMixedLossBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}.'**
+  String libraryMixedLossBoth(int favorites, int playlists);
+
+  /// No description provided for @libraryMixedLossFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites.} other{{favorites} songs will also be removed from Favorites.}}'**
+  String libraryMixedLossFavorite(int favorites);
+
+  /// No description provided for @libraryMixedLossPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'{playlists, plural, =1{1 song will also be removed from playlists.} other{{playlists} songs will also be removed from playlists.}}'**
+  String libraryMixedLossPlaylist(int playlists);
+
+  /// No description provided for @libraryMixedHideConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song} other{Remove {count} songs}}'**
+  String libraryMixedHideConfirm(int count);
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
