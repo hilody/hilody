@@ -33,6 +33,22 @@ class _ObservingQueueTracks extends QueueTracksTool {
   }
 }
 
+/// Real [QueueTracksTool] that signals when [run] finishes (after `plan`,
+/// `env.cancelled()` and any `execute`), so tests can await completion instead
+/// of draining a fixed number of event turns.
+class _CompletingQueueTracks extends QueueTracksTool {
+  const _CompletingQueueTracks(this.onRunComplete);
+
+  final void Function(ToolOutcome outcome) onRunComplete;
+
+  @override
+  Future<ToolOutcome> run(Map<String, Object?> args, ToolEnv env) async {
+    final outcome = await super.run(args, env);
+    onRunComplete(outcome);
+    return outcome;
+  }
+}
+
 class _DelayedLibrary extends FakeLibrary {
   _DelayedLibrary({this.playableGate, this.onPlayableEnter});
 
@@ -369,11 +385,16 @@ void main() {
     () async {
       final oldPlanStarted = Completer<void>();
       final oldPlanGate = Completer<void>();
+      final oldRunDone = Completer<ToolOutcome>();
       final pw = FakePlaybackWrite();
 
       rig = await Rig.create(
         permission: AiPermission.auto,
-        tools: const [QueueTracksTool()],
+        tools: [
+          _CompletingQueueTracks((outcome) {
+            if (!oldRunDone.isCompleted) oldRunDone.complete(outcome);
+          }),
+        ],
         script: [
           replies(
             '',
@@ -411,10 +432,13 @@ void main() {
       expect(rig.driver.turnState, TurnState.idle);
 
       // Now release the old turn's hung plan: its own latched timeout flag
-      // must still block execute().
+      // must still block execute(). Await the old run's completion instead of
+      // draining a fixed number of event turns.
       oldPlanGate.complete();
-      await pumpEventQueue();
+      final lateOutcome = await oldRunDone.future;
 
+      expect(lateOutcome.isError, isTrue);
+      expect(lateOutcome.text, writeCancelledText);
       expect(pw.queued, isEmpty);
       expect(rig.errors, isEmpty);
     },

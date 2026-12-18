@@ -270,6 +270,41 @@ void main() {
       }
     });
 
+    test('a too-large turn stays ended when armed or unarmed, also after '
+        'flattening', () {
+      final call = _call('c_big');
+      final beforeFlatten = [
+        _row(
+          AiMessageRole.assistant,
+          AiMessageState.error,
+          parts: [
+            call,
+            const ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+          ],
+        ),
+        _row(
+          AiMessageRole.tool,
+          AiMessageState.skipped,
+          parts: [call, errorResult(call, tooLargeSkippedText)],
+        ),
+      ];
+      final afterFlatten = [
+        _row(
+          AiMessageRole.assistant,
+          AiMessageState.error,
+          parts: const [ErrorPart(code: 'too_large', kind: 'invalidResponse')],
+        ),
+      ];
+      for (final rows in [beforeFlatten, afterFlatten]) {
+        for (final armed in [true, false]) {
+          expect(
+            _next(rows, armed: armed),
+            isA<Done>().having((d) => d.tooLarge, 'tooLarge', isTrue),
+          );
+        }
+      }
+    });
+
     test('a halted round with an allowed sibling returns SkipCards instead of '
         'RunTools when armed', () {
       final c1 = _call('c1');
@@ -289,6 +324,34 @@ void main() {
         isA<SkipCards>()
             .having((s) => s.cards.map((c) => c.id), 'cards', [rows[2].id])
             .having((s) => s.text, 'text', writeStillRunningText)
+            .having((s) => s.haltTurn, 'haltTurn', isTrue),
+      );
+    });
+
+    test('an auto-mode row skipped by stop with batchStoppedCode skips '
+        'remaining allowed siblings instead of running them', () {
+      final c1 = _call('c1');
+      final c2 = _call('c2');
+      final rows = [
+        _row(AiMessageRole.assistant, AiMessageState.complete, parts: [c1, c2]),
+        _row(
+          AiMessageRole.tool,
+          AiMessageState.skipped,
+          parts: [
+            c1,
+            errorResult(c1, stoppedByUserText),
+            const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+          ],
+        ),
+        _row(AiMessageRole.tool, AiMessageState.allowed, parts: [c2]),
+      ];
+      final action = _next(rows, armed: true);
+      expect(
+        action,
+        isA<SkipCards>()
+            .having((s) => s.cards.map((c) => c.id), 'cards', [rows[2].id])
+            .having((s) => s.text, 'text', stoppedByUserText)
+            .having((s) => s.reason, 'reason', 'stopped')
             .having((s) => s.haltTurn, 'haltTurn', isTrue),
       );
     });
