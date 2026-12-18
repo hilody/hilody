@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart' show Locale, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -9,7 +11,8 @@ import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/store/store_actions.dart';
 import 'package:hilody/src/screens/plugins/store/store_filter_toggles.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show ListView;
+import 'package:material_ui/material_ui.dart'
+    show CustomScrollView, RefreshIndicator;
 
 import '../../../support/icon_button_finders.dart';
 import '../support/plugin_fixtures.dart';
@@ -569,7 +572,7 @@ void main() {
         repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 40)],
       ),
     );
-    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
     await tester.pump();
     expect(find.text('Plugin store'), findsOneWidget);
     expect(find.byType(KFilterField), findsOneWidget);
@@ -627,6 +630,58 @@ void main() {
       await tester.pumpAndSettle();
       expect(files.revealed, isEmpty);
       expect(find.text('Share plugin logs…'), findsOneWidget, reason: 'open');
+    });
+  });
+
+  group('pull to refresh', () {
+    testWidgets(
+      'mobile pull calls refreshAll once and shows refreshing row then SnackBar',
+      (tester) async {
+        final gate = Completer<void>();
+        final ops = FakeStoreOps()..refreshAllGate = gate.future;
+        final fixture = StoreFixture(
+          items: [itemOf('new', StoreItemState.notInstalled, name: 'Fresh')],
+          repos: const [
+            RepoView(id: 1, name: 'Kho A', url: 'a', pluginCount: 1),
+            RepoView(id: 2, name: 'Kho B', url: 'b', pluginCount: 0),
+          ],
+          ops: ops,
+        );
+        await pumpPlugins(tester, fixture, size: const Size(400, 900));
+        expect(find.byType(RefreshIndicator), findsOneWidget);
+
+        await tester.fling(
+          find.byType(CustomScrollView),
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(ops.refreshAlls, 1);
+        expect(find.text('Refreshing 2 repositories…'), findsOneWidget);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Refreshing 2 repositories…'), findsNothing);
+        expect(find.text('Refreshed 2 repositories.'), findsOneWidget);
+        expect(ops.refreshAlls, 1);
+      },
+    );
+
+    testWidgets('desktop omits pull to refresh and bare store disables it', (
+      tester,
+    ) async {
+      await pumpPlugins(tester, _full(), size: _wide);
+      expect(find.byType(RefreshIndicator), findsNothing);
+
+      await pumpPlugins(tester, StoreFixture(), size: const Size(400, 900));
+      expect(find.byType(RefreshIndicator), findsNothing);
+    });
+
+    test('Vietnamese refresh strings match mockup copy', () {
+      final vi = lookupAppLocalizations(const Locale('vi'));
+      expect(vi.pluginsRefreshingRepos(2), 'Đang làm mới 2 repository…');
+      expect(vi.pluginsRefreshedRepos(2), 'Đã làm mới 2 repository.');
     });
   });
 }

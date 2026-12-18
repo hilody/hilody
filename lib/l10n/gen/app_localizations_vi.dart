@@ -7726,6 +7726,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsMenuRefreshAll => 'Làm mới tất cả';
 
   @override
+  String pluginsRefreshingRepos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đang làm mới $count repository…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pluginsRefreshedRepos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã làm mới $count repository.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get pluginsMenuLogsDesktop => 'Mở thư mục nhật ký';
 
   @override

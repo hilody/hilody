@@ -95,7 +95,11 @@ StoreItem itemOf(
     installed:
         state == StoreItemState.installed ||
             state == StoreItemState.updateAvailable
-        ? liveRow(id, name: name ?? slug)
+        ? liveRow(
+            id,
+            name: name ?? slug,
+            kind: (kind ?? PluginKind.lyrics).name,
+          )
         : null,
   );
 }
@@ -113,6 +117,7 @@ class FakeStoreOps implements StoreOps {
   RepoAddResult Function(String input) onAdd = (_) => const RepoAdded(1);
   RepoRemoveResult removeResult = RepoRemoveResult.removed;
   Future<void>? addGate;
+  Future<void>? refreshAllGate;
   RepoView? described = const RepoView(
     id: 1,
     name: 'Nhạc Việt Plugins',
@@ -126,6 +131,7 @@ class FakeStoreOps implements StoreOps {
   @override
   Future<List<RepoRefreshResult>> refreshAll() async {
     refreshAlls++;
+    await refreshAllGate;
     return const [];
   }
 

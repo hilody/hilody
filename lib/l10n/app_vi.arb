@@ -5714,6 +5714,22 @@
     }
   },
   "pluginsMenuRefreshAll": "Làm mới tất cả",
+  "pluginsRefreshingRepos": "{count, plural, other{Đang làm mới {count} repository…}}",
+  "@pluginsRefreshingRepos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsRefreshedRepos": "{count, plural, other{Đã làm mới {count} repository.}}",
+  "@pluginsRefreshedRepos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsMenuLogsDesktop": "Mở thư mục nhật ký",
   "pluginsMenuLogsMobile": "Chia sẻ nhật ký plugin…",
   "pluginsSearchHint": "Tìm tên, tác giả, repository, host, #loại",

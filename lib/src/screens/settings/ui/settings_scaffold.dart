@@ -31,13 +31,38 @@ class SettingsScaffold extends ConsumerStatefulWidget {
     this.buildAll = false,
     this.revealable = false,
     this.revealReady = true,
-  }) : assert(
+  }) : slivers = null,
+       onRefresh = null,
+       assert(
          !revealable || buildAll,
          'a lazy list cannot reveal a section it has not built',
        );
 
+  /// Settings page whose scrolling body is [slivers] (via [KPage.slivers]),
+  /// for store pages that mix sections of rows and card grids and support
+  /// mobile pull-to-refresh ([onRefresh]).
+  const SettingsScaffold.slivers({
+    super.key,
+    required this.title,
+    required List<Widget> this.slivers,
+    this.parentPath,
+    this.pinnedBelowHeader,
+    this.headerBuilder,
+    this.actions = const [],
+    this.maxWidth = KLayout.settings,
+    this.buildAll = false,
+    this.onRefresh,
+  }) : children = const [],
+       spaced = false,
+       revealable = false,
+       revealReady = true;
+
   final String title;
   final List<Widget> children;
+  final List<Widget>? slivers;
+
+  /// Mobile pull-to-refresh callback for [SettingsScaffold.slivers].
+  final Future<void> Function()? onRefresh;
 
   /// Where the header back arrow goes when the page was opened directly.
   /// Null on the root, which has no arrow of its own.
@@ -233,18 +258,31 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
     if (pinned != null || widget.headerBuilder != null) {
       return _pinnedLayout(context, l10n, failing, pinned);
     }
+    final header = PageHeader(
+      title: widget.title,
+      onBack: parent == null
+          ? null
+          : () => SettingsScaffold._back(context, ref, parent),
+      backTooltip: parent == null ? null : l10n.tooltipBack,
+      actions: widget.actions,
+    );
+    if (widget.slivers != null) {
+      return KPage.slivers(
+        maxWidth: widget.maxWidth,
+        buildAll: widget.buildAll,
+        onRefresh: widget.onRefresh,
+        slivers: [
+          SliverToBoxAdapter(child: header),
+          if (failing) _failingNoticeSliver(l10n),
+          ...widget.slivers!,
+        ],
+      );
+    }
     return KPage(
       maxWidth: widget.maxWidth,
       buildAll: widget.buildAll,
       children: [
-        PageHeader(
-          title: widget.title,
-          onBack: parent == null
-              ? null
-              : () => SettingsScaffold._back(context, ref, parent),
-          backTooltip: parent == null ? null : l10n.tooltipBack,
-          actions: widget.actions,
-        ),
+        header,
         if (failing) ...[
           KInlineNotice(
             icon: KIcons.permissionMissing,
@@ -260,6 +298,20 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
       ],
     );
   }
+
+  Widget _failingNoticeSliver(AppLocalizations l10n) => SliverToBoxAdapter(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KInlineNotice(
+          icon: KIcons.permissionMissing,
+          tone: KInlineNoticeTone.errorFilled,
+          message: l10n.settingsSaveFailed,
+        ),
+        const KGap(SettingsScaffold.blockGap),
+      ],
+    ),
+  );
 
   Widget _pinnedLayout(
     BuildContext context,
@@ -309,25 +361,35 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
               ),
             ),
             Expanded(
-              child: KPage(
-                maxWidth: widget.maxWidth,
-                buildAll: widget.buildAll,
-                children: [
-                  if (failing) ...[
-                    KInlineNotice(
-                      icon: KIcons.permissionMissing,
-                      tone: KInlineNoticeTone.errorFilled,
-                      message: l10n.settingsSaveFailed,
+              child: widget.slivers != null
+                  ? KPage.slivers(
+                      maxWidth: widget.maxWidth,
+                      buildAll: widget.buildAll,
+                      onRefresh: widget.onRefresh,
+                      slivers: [
+                        if (failing) _failingNoticeSliver(l10n),
+                        ...widget.slivers!,
+                      ],
+                    )
+                  : KPage(
+                      maxWidth: widget.maxWidth,
+                      buildAll: widget.buildAll,
+                      children: [
+                        if (failing) ...[
+                          KInlineNotice(
+                            icon: KIcons.permissionMissing,
+                            tone: KInlineNoticeTone.errorFilled,
+                            message: l10n.settingsSaveFailed,
+                          ),
+                          const KGap(SettingsScaffold.blockGap),
+                        ],
+                        for (var i = 0; i < widget.children.length; i++) ...[
+                          if (widget.spaced && i > 0)
+                            const KGap(SettingsScaffold.blockGap),
+                          widget.children[i],
+                        ],
+                      ],
                     ),
-                    const KGap(SettingsScaffold.blockGap),
-                  ],
-                  for (var i = 0; i < widget.children.length; i++) ...[
-                    if (widget.spaced && i > 0)
-                      const KGap(SettingsScaffold.blockGap),
-                    widget.children[i],
-                  ],
-                ],
-              ),
             ),
           ],
         ),

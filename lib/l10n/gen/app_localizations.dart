@@ -11595,6 +11595,18 @@ abstract class AppLocalizations {
   /// **'Refresh all'**
   String get pluginsMenuRefreshAll;
 
+  /// No description provided for @pluginsRefreshingRepos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Refreshing 1 repository…} other{Refreshing {count} repositories…}}'**
+  String pluginsRefreshingRepos(int count);
+
+  /// No description provided for @pluginsRefreshedRepos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Refreshed 1 repository.} other{Refreshed {count} repositories.}}'**
+  String pluginsRefreshedRepos(int count);
+
   /// No description provided for @pluginsMenuLogsDesktop.
   ///
   /// In en, this message translates to:

@@ -83,4 +83,29 @@ void main() {
     expect(find.text('row 29', skipOffstage: false), findsOneWidget);
     expect(find.byType(ListView), findsOneWidget);
   });
+
+  testWidgets('KPage.slivers wraps mobile pull-to-refresh only on mobile', (
+    tester,
+  ) async {
+    Future<void> pump(Size size) async {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(size: size),
+            child: KPage.slivers(
+              onRefresh: () async {},
+              slivers: const [SliverToBoxAdapter(child: Text('Item'))],
+            ),
+          ),
+        ),
+      );
+    }
+
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pump(const Size(400, 800));
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    await pump(const Size(1400, 800));
+    expect(find.byType(RefreshIndicator), findsNothing);
+  });
 }
