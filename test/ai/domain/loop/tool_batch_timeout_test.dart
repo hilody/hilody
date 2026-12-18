@@ -94,6 +94,22 @@ class _LateErrorWriteTool extends WriteTool {
       pending.future;
 }
 
+/// Real [RemoveFromQueueTool] whose plan waits on [gate] and exposes the
+/// `env.cancelled` callback, so a test can hold it past the tool timeout.
+class _GatedRemove extends RemoveFromQueueTool {
+  const _GatedRemove(this.gate, this.onPlan);
+
+  final Completer<void> gate;
+  final void Function(bool Function() cancelled) onPlan;
+
+  @override
+  Future<WritePlan> plan(Map<String, Object?> args, ToolEnv env) async {
+    onPlan(env.cancelled);
+    await gate.future;
+    return super.plan(args, env);
+  }
+}
+
 void main() {
   late Rig rig;
   tearDown(() => rig.dispose());
@@ -434,4 +450,103 @@ void main() {
     expect(rig.driver.turnState, TurnState.idle);
     expect(rig.errors, isEmpty);
   });
+
+  test('Stop then timeout keeps the stop wording', () async {
+    final planStarted = Completer<void>();
+    final planGate = Completer<void>();
+    final pw = FakePlaybackWrite();
+
+    rig = await Rig.create(
+      permission: AiPermission.auto,
+      tools: [const QueueTracksTool()],
+      script: [
+        replies(
+          '',
+          calls: [
+            toolCall('queue_tracks', {
+              'trackIds': [1, 2],
+            }),
+          ],
+        ),
+        replies('never'),
+      ],
+    );
+    rig.env.toolEnv = fakeEnv(
+      library: _DelayedLibrary(
+        playableGate: planGate,
+        onPlayableEnter: () {
+          if (!planStarted.isCompleted) planStarted.complete();
+        },
+      ),
+      playbackWrite: pw,
+    );
+    rig.driver = rig.newDriver(
+      toolTimeout: const Duration(milliseconds: 50),
+      writeGrace: const Duration(seconds: 2),
+    );
+
+    final started = await rig.driver.send([const TextPart('go')]);
+    await planStarted.future;
+    final stopping = rig.driver.stop();
+    // Let the tool timeout fire after the stop, then release the plan.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    planGate.complete();
+    await stopping;
+    await (started as DriverStarted).done;
+
+    expect(pw.queued, isEmpty);
+    final cards = await rig.cards();
+    expect(cardStates(cards), ['queue_tracks:error']);
+    expect(resultText(cards[0]), writeStoppedBeforeChangeText);
+    expect(rig.errors, isEmpty);
+  });
+
+  test(
+    'timed-out write that settles in grace with the limit ends as limit',
+    () async {
+      final gate = Completer<void>();
+      bool Function()? cancelled;
+
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: [_GatedRemove(gate, (c) => cancelled = c), FakeTool('read_a')],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('remove_from_queue', {
+                'entryIds': [for (var i = 1; i <= 51; i++) i],
+              }),
+              toolCall('read_a'),
+            ],
+          ),
+          replies('never'),
+        ],
+      );
+      rig.driver = rig.newDriver(
+        toolTimeout: const Duration(milliseconds: 50),
+        writeGrace: const Duration(seconds: 2),
+      );
+
+      final started = await rig.driver.send([const TextPart('go')]);
+      await until(
+        () => cancelled != null && cancelled!(),
+        what: 'timeout fires',
+      );
+      gate.complete();
+      await (started as DriverStarted).done;
+
+      final cards = await rig.cards();
+      expect(cardStates(cards), ['remove_from_queue:error', 'read_a:skipped']);
+      expect(
+        cards[0].parts.whereType<ErrorPart>().single.code,
+        limitReachedCode,
+      );
+      expect(resultText(cards[1]), limitSkippedText);
+      expect(rig.tool('read_a').runs, isEmpty);
+      expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+      expect(rig.runner.runs, 1);
+      expect(rig.errors, isEmpty);
+    },
+  );
 }

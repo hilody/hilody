@@ -191,6 +191,8 @@ class ToolBatch {
     AiTool tool,
   ) async {
     var timedOut = false;
+    // A Stop that came before the timeout keeps its own wording.
+    var stoppedFirst = false;
     final env = ctx.env.toolEnv.copyWith(
       turnUsage: ctx.turnUsage,
       cancelled: () => timedOut || ctx.stopRequested,
@@ -202,6 +204,7 @@ class ToolBatch {
     try {
       outcome = await pending.timeout(ctx.toolTimeout);
     } on TimeoutException {
+      stoppedFirst = ctx.stopRequested;
       timedOut = true;
       if (isWrite) {
         try {
@@ -244,7 +247,9 @@ class ToolBatch {
       ];
     } else if (outcome.isError) {
       final text = isWrite && outcome.text == writeCancelledText
-          ? (timedOut
+          ? (stoppedFirst
+                ? writeStoppedBeforeChangeText
+                : timedOut
                 ? writeTimedOutBeforeChangeText
                 : ctx.stopRequested
                 ? writeStoppedBeforeChangeText
@@ -275,8 +280,11 @@ class ToolBatch {
         error: error,
       ),
     );
+    // A write that settled in the grace with the item limit ends the turn as
+    // a limit, so the live card matches the stored `limit_reached` row.
+    if (limit) return BatchEnd.limit;
     if (isWrite && timedOut) return BatchEnd.halt;
-    return limit ? BatchEnd.limit : BatchEnd.done;
+    return BatchEnd.done;
   }
 }
 

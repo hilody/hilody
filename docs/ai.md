@@ -143,10 +143,14 @@ refuse them.
     changed; if still running, it becomes `unknown` (`writeTimedOutText`) and
     any late failure is reported. Either way, every later call in the batch is
     `skipped` (`writeStillRunningText`) and the turn ends `idle` with no limit
-    card (`BatchEnd.halt`). A hung `execute()` past the grace cannot be killed
-    in Dart — only kept from running anything after it in the turn — and
-    `stop()` / `dispose()` / `runExclusive` remain bounded by `toolTimeout +
-    writeGrace` (35 s).
+    card (`BatchEnd.halt`), unless the settled outcome is the item limit: then
+    the turn ends as a limit, like any limit (`BatchEnd.limit`). When a Stop
+    came before the timeout, a cancelled write keeps the stop wording. A hung
+    `execute()` past the grace cannot be killed in Dart — only kept from
+    running anything after it in the turn. The wait for the tool itself is
+    bounded by `toolTimeout + writeGrace` (35 s); `stop()` / `dispose()` /
+    `runExclusive` also wait for the store writes around it and, in ask mode,
+    for a write's preview, which have no deadline of their own.
 - **Single flight and concurrency (`loop_driver.dart`, `flight_gate.dart`, `model_round.dart`):**
   at most one in-flight turn; `send` / `retry` while it runs return `DriverBusy`
   (dropped, never queued). Allow and Deny are compare-and-set answers on the
