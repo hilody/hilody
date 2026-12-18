@@ -17,9 +17,9 @@ import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart'
     show
         KMarqueeText,
+        KSeekGestureArea,
         KTimeRow,
         KTransportRow,
-        KWaveformSeekBar,
         SelectionRow,
         splitTransportGap,
         splitTransportHeight;
@@ -101,7 +101,7 @@ void main() {
     expect(text(inColumn), '0:00');
 
     final bar = tester.getRect(
-      find.descendant(of: column, matching: find.byType(KWaveformSeekBar)),
+      find.descendant(of: column, matching: find.byType(KSeekGestureArea)),
     );
     final g = await tester.startGesture(
       Offset(bar.left + 40, bar.center.dy),

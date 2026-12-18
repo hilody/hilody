@@ -25,8 +25,8 @@ import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_draw_views.da
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_plugin_sheet.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
+import '../../../integration_test/support/seek_bleed_bounds.dart';
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../playback/support/seek_style_fixtures.dart';
 import '../../shell/support/desktop_now_playing_host.dart';
@@ -256,8 +256,9 @@ void main() {
     expect(find.byType(SeekBarPluginSheet), findsOneWidget);
     expect(_seekBarBleed(tester, find.byType(SeekBarPluginSheet)), 12);
 
-    // Verify no narrow RepaintBoundary between the sheet's KSeekSkinLayer and
-    // KCustomiseSheetFrame's DecoratedBox preview container.
+    // Verify the sheet's KSeekSkinLayer is widened by 2 * 12 over the inner
+    // gesture area and no narrow RepaintBoundary sits between the layer and
+    // KCustomiseSheetFrame.
     final layer = find.descendant(
       of: find.byType(SeekBarPluginSheet),
       matching: find.byType(KSeekSkinLayer),
@@ -271,5 +272,99 @@ void main() {
       ),
     );
     expect(layerBox.size.width, closeTo(barBox.size.width + 24, 0.01));
+
+    final layerRect = layerBox.localToGlobal(Offset.zero) & layerBox.size;
+    final sheetStop = tester.renderObject(find.byType(KCustomiseSheetFrame));
+    var sawBoundary = false;
+    RenderObject? node = layerBox.parent;
+    while (node != null) {
+      if (node is RenderRepaintBoundary) {
+        sawBoundary = true;
+        final rect = node.localToGlobal(Offset.zero) & node.size;
+        expect(rect.left, lessThanOrEqualTo(layerRect.left + 0.01));
+        expect(rect.right, greaterThanOrEqualTo(layerRect.right - 0.01));
+      }
+      if (identical(node, sheetStop)) break;
+      node = node.parent;
+    }
+    expect(sawBoundary, isTrue);
+  });
+
+  group('seekBleedFrameFor / skinLayerFitsBleedFrame selfcheck helper', () {
+    const inner = Rect.fromLTWH(40, 100, 300, 72);
+
+    test('host bleed constants match 24 / 8 / 12', () {
+      expect(SeekBleedHost.page.bleed, 24);
+      expect(SeekBleedHost.strip.bleed, 8);
+      expect(SeekBleedHost.card.bleed, 12);
+    });
+
+    for (final host in SeekBleedHost.values) {
+      test('${host.name}: accepts widened layer, rejects overflow', () {
+        final frame = seekBleedFrameFor(inner, host);
+        expect(frame.left, inner.left - host.bleed);
+        expect(frame.right, inner.right + host.bleed);
+        expect(frame.top, inner.top);
+        expect(frame.bottom, inner.bottom);
+
+        expect(
+          skinLayerFitsBleedFrame(layer: frame, inner: inner, host: host),
+          isTrue,
+        );
+        // Exceeding left, right, top, or bottom past tolerance must fail.
+        expect(
+          skinLayerFitsBleedFrame(
+            layer: Rect.fromLTRB(
+              frame.left - 1,
+              frame.top,
+              frame.right,
+              frame.bottom,
+            ),
+            inner: inner,
+            host: host,
+          ),
+          isFalse,
+        );
+        expect(
+          skinLayerFitsBleedFrame(
+            layer: Rect.fromLTRB(
+              frame.left,
+              frame.top,
+              frame.right + 1,
+              frame.bottom,
+            ),
+            inner: inner,
+            host: host,
+          ),
+          isFalse,
+        );
+        expect(
+          skinLayerFitsBleedFrame(
+            layer: Rect.fromLTRB(
+              frame.left,
+              frame.top - 1,
+              frame.right,
+              frame.bottom,
+            ),
+            inner: inner,
+            host: host,
+          ),
+          isFalse,
+        );
+        expect(
+          skinLayerFitsBleedFrame(
+            layer: Rect.fromLTRB(
+              frame.left,
+              frame.top,
+              frame.right,
+              frame.bottom + 1,
+            ),
+            inner: inner,
+            host: host,
+          ),
+          isFalse,
+        );
+      });
+    }
   });
 }

@@ -528,7 +528,12 @@ void main() {
       await _loadDuration(tester, host);
       String shown() => _elapsed(tester);
       expect(shown(), '0:00');
-      final bar = tester.getRect(find.byType(KWaveformSeekBar).last);
+      final bar = tester.getRect(
+        find.descendant(
+          of: find.byType(KWaveformSeekBar).last,
+          matching: find.byType(KSeekGestureArea),
+        ),
+      );
       final g = await tester.startGesture(Offset(bar.left + 40, bar.center.dy));
       await g.moveTo(
         Offset(bar.left + 6 + (bar.width - 12) * 65.5 / 240, bar.center.dy),

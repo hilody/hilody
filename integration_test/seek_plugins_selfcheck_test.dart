@@ -45,6 +45,7 @@ import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_lyrics_strip.dart';
 import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
@@ -59,6 +60,7 @@ import 'package:path_provider/path_provider.dart'
 import 'support/fixtures.dart';
 import 'support/harness.dart';
 import 'support/open_lyrics_screen.dart';
+import 'support/seek_bleed_bounds.dart';
 
 const _p = 'SEEKPLUGINS-CHECK';
 
@@ -794,16 +796,39 @@ void main() {
 
       Rect slotRect(Finder scope) => tester.getRect(slotIn(scope).first);
 
-      /// Band and skin layer sizes; the layer must sit inside the band.
+      Finder gestureIn(Finder scope) => find.descendant(
+        of: slotIn(scope).first,
+        matching: find.byType(KSeekGestureArea),
+      );
+
+      SeekBleedHost bleedHostFor(Finder scope) =>
+          find
+              .descendant(of: scope, matching: find.byType(DesktopLyricsStrip))
+              .evaluate()
+              .isNotEmpty
+          ? SeekBleedHost.strip
+          : SeekBleedHost.page;
+
+      /// Band and skin layer sizes; the layer must sit inside the host's
+      /// widened bleed frame (inner gesture area + allowed horizontal bleed).
       void geo(String label, Finder scope) {
         final band = slotRect(scope);
+        final host = bleedHostFor(scope);
+        final gesture = gestureIn(scope);
+        final inner = gesture.evaluate().isNotEmpty
+            ? tester.getRect(gesture.first)
+            : band;
+        final frame = seekBleedFrameFor(inner, host);
         final layers = find.descendant(
           of: slotIn(scope),
           matching: find.byType(KSeekSkinLayer),
         );
         final sb = StringBuffer(
           '$_p geo $label: band=${f1(band.width)}x'
-          '${f1(band.height)}@(${f1(band.left)},${f1(band.top)})',
+          '${f1(band.height)}@(${f1(band.left)},${f1(band.top)})'
+          ' frame=${f1(frame.width)}x${f1(frame.height)}'
+          '@(${f1(frame.left)},${f1(frame.top)})'
+          ' bleed=${f1(host.bleed)}',
         );
         final scale =
             MediaQuery.textScalerOf(
@@ -818,16 +843,19 @@ void main() {
           sb.write(' layers=${layers.evaluate().length}');
           for (var i = 0; i < layers.evaluate().length; i++) {
             final r = tester.getRect(layers.at(i));
-            final inside =
-                r.left >= band.left - 0.5 &&
-                r.right <= band.right + 0.5 &&
-                r.top >= band.top - 0.5 &&
-                r.bottom <= band.bottom + 0.5;
+            final inside = skinLayerFitsBleedFrame(
+              layer: r,
+              inner: inner,
+              host: host,
+            );
             sb.write(
               ' layer$i=${f1(r.width)}x${f1(r.height)}@(${f1(r.left)},'
               '${f1(r.top)}) inside=$inside',
             );
-            check(inside, '$label: skin layer $i leaves the band: $r vs $band');
+            check(
+              inside,
+              '$label: skin layer $i leaves the bleed frame: $r vs $frame',
+            );
           }
         }
         final want = seekBandHeight;

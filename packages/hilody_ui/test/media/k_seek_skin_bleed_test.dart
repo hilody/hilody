@@ -272,6 +272,42 @@ void main() {
           );
         },
       );
+
+      testWidgets(
+        'KWaveformSeekBar built-in wave under a plugin ★ fallbackSkin',
+        (tester) async {
+          await tester.pumpWidget(
+            host(
+              Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: _outerWidth,
+                  height: seekBandHeight,
+                  child: KWaveformSeekBar(
+                    position: _duration,
+                    duration: _duration,
+                    onSeek: (_) {},
+                    status: KWaveformStatus.ready,
+                    levels: Uint8List.fromList(List.filled(40, 128)),
+                    fallbackSkin: _snailStyle(red),
+                    skinBleed: _bleed,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          final waveClip = find.ancestor(
+            of: find.byKey(waveformBandKey),
+            matching: find.byType(ClipRect),
+          );
+          expect(waveClip, findsWidgets);
+          expect(
+            tester.getRect(waveClip.first),
+            const Rect.fromLTWH(_bleed, 0, _innerWidth, seekBandHeight),
+          );
+        },
+      );
     },
   );
 

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart' show BuildContext, Text;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
@@ -9,8 +11,10 @@ import 'package:hilody/src/plugins/domain/install/script_checker.dart';
 import 'package:hilody/src/plugins/domain/install/update_diff.dart';
 import 'package:hilody/src/plugins/domain/package/image_header.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec_read.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
+import 'package:hilody/src/screens/plugins/problems/problem_texts.dart';
 
 import '../support/install_fixtures.dart';
 
@@ -505,6 +509,29 @@ void main() {
         );
       });
 
+      testWidgets(
+        'a seek bar thumb over 32 names the limit and declared size',
+        (tester) async {
+          final ops = FakeInstallOps();
+          await _open(
+            tester,
+            ops,
+            () => const Err(
+              PackageUnreadable(
+                ThumbTooLarge('seekbar.thumb.size', width: 36, height: 22),
+              ),
+            ),
+            wide: wide,
+          );
+          expect(
+            find.text(
+              'Seek bar thumb is at most 32 × 32 (package declares 36 × 22)',
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+
       testWidgets('a path that is unsafe keeps the unsafe-name line', (
         tester,
       ) async {
@@ -519,4 +546,28 @@ void main() {
       });
     });
   }
+
+  test(
+    'strict thumb over 32 refusal text names 32 and declared size in en/vi',
+    () {
+      late PackageProblem problem;
+      try {
+        readSeekbarSpec({
+          'track': {'kind': 'flat'},
+          'thumb': {
+            'image': 'assets/car.png',
+            'size': [36, 22],
+          },
+        }, strict: true);
+        fail('expected PackageProblemError');
+      } on PackageProblemError catch (e) {
+        problem = e.problem;
+      }
+      expect(problem, isA<ThumbTooLarge>());
+      final en = packageProblemText(AppLocalizationsEn(), problem);
+      final vi = packageProblemText(AppLocalizationsVi(), problem);
+      expect(en, allOf(contains('32 × 32'), contains('36 × 22')));
+      expect(vi, allOf(contains('32 × 32'), contains('36 × 22')));
+    },
+  );
 }

@@ -9833,6 +9833,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String pluginsReasonThumbTooLarge(int max, String width, String height) {
+    return 'Seek bar thumb is at most $max × $max (package declares $width × $height)';
+  }
+
+  @override
   String pluginsReasonAssetOther(String detail) {
     return '$detail: the image cannot be used';
   }

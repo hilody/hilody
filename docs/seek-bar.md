@@ -98,6 +98,17 @@ in `playback.seek_bar_style` or `playback.seek_bar_fallback`.
   (never `Lottie.network`/`Lottie.asset`), shares compositions via `configured`,
   and caches <= 4 recoloured `LottieDrawable`s. Reduced motion freezes frame 0
   and disables particles/effects.
+- **Skin-layer bleed (`skinBleed` / `KSeekBleedFrame`):** only the plugin skin
+  layer (`KSeekSkinLayer`, thumb + particles) may bleed horizontally past the
+  inner band so thumbs up to 32 × 32 dp do not clip at 0 % or 100 %. Built-in
+  tracks/waves, `KSeekGestureArea`, the time axis, scrub bubble, and focus ring
+  stay clipped/confined to the inner band, and hosts widen above every narrow
+  `RepaintBoundary` / `OpacityLayer` (`KSeekBleedFrame`). Per-host values:
+  `24` dp (`seekSkinBleedPage` / `splitColumnPadding.left`) on phone Now
+  Playing, phone lyrics screen, and desktop track column; `8` dp
+  (`KStripPlan.timeGap`) on the desktop lyrics strip; `12` dp
+  (`seekSkinBleedCard`) on the settings preview card, plugin customise sheet,
+  and store/install preview card; `0` dp on style cards and the ★ picker.
 
 ## Colour and height rules
 

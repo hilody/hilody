@@ -171,9 +171,21 @@ void main() {
     expect(gesture.left, closeTo(card.left + KSpace.x3, 0.01));
     expect(gesture.right, closeTo(card.right - KSpace.x3, 0.01));
 
-    // The RepaintBoundary around the bar spans the whole card (bleed included).
+    // The RepaintBoundary around the bar (and the bar itself) spans the whole
+    // card (bleed included).
     final outerBar = tester.getRect(find.byType(KFlatStyledSeekBar));
     expect(outerBar.left, closeTo(card.left, 0.01));
     expect(outerBar.right, closeTo(card.right, 0.01));
+
+    final boundary = tester.getRect(
+      find
+          .ancestor(
+            of: find.byType(KFlatStyledSeekBar),
+            matching: find.byType(RepaintBoundary),
+          )
+          .first,
+    );
+    expect(boundary.left, closeTo(card.left, 0.01));
+    expect(boundary.right, closeTo(card.right, 0.01));
   });
 }

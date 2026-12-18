@@ -9190,6 +9190,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String pluginsReasonThumbTooLarge(int max, String width, String height) {
+    return 'Con trỏ thanh tua tối đa $max × $max (gói khai $width × $height)';
+  }
+
+  @override
   String pluginsReasonAssetOther(String detail) {
     return '$detail: không dùng được ảnh này';
   }

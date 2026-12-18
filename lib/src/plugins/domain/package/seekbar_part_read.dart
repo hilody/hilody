@@ -1,4 +1,5 @@
 import 'json_read.dart';
+import 'package_problem.dart';
 import 'seekbar_field_read.dart';
 import 'seekbar_limits.dart';
 import 'seekbar_spec.dart';
@@ -193,11 +194,15 @@ List<double> _thumbSize(JsonObject raw, SeekbarFields f, String path) {
   }
   var w = (v[0] as num).toDouble();
   var h = (v[1] as num).toDouble();
+  if (!w.isFinite || !h.isFinite) invalid('$path.$at');
   final min = seekbarThumbSizeRange.min;
   final max = seekbarThumbSizeRange.max;
   if (f.strict) {
-    if (!(w >= min && w <= max) || !(h >= min && h <= max)) {
-      invalid('$path.$at');
+    if (w < min || h < min) invalid('$path.$at');
+    if (w > max || h > max) {
+      throw PackageProblemError(
+        ThumbTooLarge('$path.$at', width: w, height: h),
+      );
     }
     return [w, h];
   }

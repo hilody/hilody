@@ -164,30 +164,6 @@ void main() {
         ),
         'seekbar.thumb.size',
       ),
-      'thumb wide': (
-        block(
-          (b) => b['thumb'] = thumb({
-            'size': [33, 16],
-          }),
-        ),
-        'seekbar.thumb.size',
-      ),
-      'thumb 36 wide': (
-        block(
-          (b) => b['thumb'] = thumb({
-            'size': [36, 22],
-          }),
-        ),
-        'seekbar.thumb.size',
-      ),
-      'thumb tall': (
-        block(
-          (b) => b['thumb'] = thumb({
-            'size': [16, 33],
-          }),
-        ),
-        'seekbar.thumb.size',
-      ),
       'thumb size three': (
         block(
           (b) => b['thumb'] = thumb({
@@ -400,6 +376,29 @@ void main() {
         expect(problem.detail, c.$2);
       });
     });
+
+    for (final (name, w, h) in [
+      ('thumb wide', 33.0, 16.0),
+      ('thumb 36 wide', 36.0, 22.0),
+      ('thumb tall', 16.0, 33.0),
+    ]) {
+      test('$name reports ThumbTooLarge with declared size', () {
+        final problem = strictProblem(
+          block(
+            (b) => b['thumb'] = thumb({
+              'size': [w, h],
+            }),
+          ),
+        );
+        expect(
+          problem,
+          isA<ThumbTooLarge>()
+              .having((p) => p.detail, 'detail', 'seekbar.thumb.size')
+              .having((p) => p.width, 'width', w)
+              .having((p) => p.height, 'height', h),
+        );
+      });
+    }
   });
 
   group('strict accepts the ends of every range', () {
