@@ -193,10 +193,14 @@ void main() {
     notifier.ensure(const [b]);
     c.dispose();
 
+    // A reload armed after dispose would read the disposed state and log a
+    // warning; nothing may be logged.
+    final records = <LogRecord>[];
+    final sub = Logger('QueueRowInfos').onRecord.listen(records.add);
+    addTearDown(sub.cancel);
     pending.removeAt(0).complete([_info(a, 'A2')]);
-    // Flush the completion only: a timer armed after dispose stays pending
-    // and fails the test at teardown.
-    await tester.pump();
+    await tester.pump(queueRowInfoReloadDelay * 2);
+    expect(records, isEmpty);
     expect(requested, [
       const [a],
       const [a],
