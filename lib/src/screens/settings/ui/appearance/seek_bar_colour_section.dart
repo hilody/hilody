@@ -122,6 +122,7 @@ class SeekBarColourSection extends ConsumerWidget {
     final style = switch (drawn) {
       DrawnBuiltin(:final style) => style,
       DrawnPlugin(:final plugin) => plugin.base,
+      DrawnSkin(:final skin) => skin.base,
       null => null,
     };
     if (style == SeekBarStyle.strands) {
@@ -143,6 +144,7 @@ class SeekBarColourSection extends ConsumerWidget {
     final style = switch (main) {
       DrawnBuiltin(:final style) => style,
       DrawnPlugin(:final plugin) => plugin.base,
+      DrawnSkin(:final skin) => skin.base,
       null => null,
     };
     if (style == null || !waveSeekBarStyles.contains(style)) return main;
