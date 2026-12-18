@@ -954,9 +954,15 @@ class PlayerController implements PlaybackCommands {
     _intent = PlayIntent.playing;
   });
 
-  /// Makes the entry at play-order [index] current (a user action).
-  void _jump(int index, {bool user = true}) {
-    _dropRepeatTimes();
+  /// Makes the entry at play-order [index] current (a user action). With
+  /// [loop], a counted repeat consumes one play instead of dropping the count.
+  void _jump(int index, {bool user = true, bool loop = false}) {
+    if (loop && _repeatTimes > 0) {
+      _repeatTimes--;
+      _writeSetting(repeatCountSetting, _repeatTimes);
+    } else {
+      _dropRepeatTimes();
+    }
     _silenceHold = null;
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     // Another entry never fades in.

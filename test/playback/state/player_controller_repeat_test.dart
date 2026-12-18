@@ -3,8 +3,17 @@ import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/queue_logic.dart';
+import 'package:hilody/src/playback/domain/sleep_stop_policy.dart';
 
 import '../support/controller_harness.dart';
+
+class _StopAfterCurrent implements SleepStopPolicy {
+  @override
+  bool stopsAfterCurrent(QueueState queue, int repeatTimes) => true;
+
+  @override
+  void trackEnded() {}
+}
 
 void main() {
   late Harness h;
@@ -242,6 +251,65 @@ void main() {
       await h.settle();
       expect(await times(), maxRepeatTimes);
     });
+
+    test(
+      'non-gapless end with no hand-over reloads and uses one count',
+      () async {
+        await h.play();
+        await h.settle();
+        await h.c.setRepeatTimes(2);
+        await h.settle();
+        final loads = h.engine.loads.length;
+        h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+        h.engine.emit(EngineEnded(h.loadedToken));
+        await h.settle();
+
+        expect(h.c.queueState.current, 0);
+        expect(h.engine.loads, hasLength(loads + 1));
+        expect(h.engine.loads.last.token.entryId, entryAt(0));
+        expect(await times(), 1);
+        expect(saved('playback.repeat_count'), 1);
+      },
+    );
+
+    test(
+      'an advance to an entry that does not follow reloads and uses one count',
+      () async {
+        await h.play();
+        await h.settle();
+        await h.c.setRepeatTimes(2);
+        await h.settle();
+        final loads = h.engine.loads.length;
+        final stray = EngineToken(
+          entryId: entryAt(2),
+          generation: h.loadedToken.generation,
+          handoff: 999,
+        );
+        h.engine.emit(EngineAdvanced(stray));
+        await h.settle();
+
+        expect(h.c.queueState.current, 0);
+        expect(h.engine.loads, hasLength(loads + 1));
+        expect(h.engine.loads.last.token.entryId, entryAt(0));
+        expect(await times(), 1);
+        expect(saved('playback.repeat_count'), 1);
+      },
+    );
+
+    test('a sleep stop at a non-gapless end still drops the count', () async {
+      await h.play();
+      await h.settle();
+      await h.c.setRepeatTimes(2);
+      await h.c.setSleepStopPolicy(_StopAfterCurrent());
+      await h.settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+      h.engine.emit(EngineEnded(h.loadedToken));
+      await h.settle();
+
+      expect(h.c.intent, PlayIntent.paused);
+      expect(await times(), 0);
+      expect(saved('playback.repeat_count'), 0);
+    });
   });
 
   group('repeat all, reshuffled every pass', () {
@@ -339,8 +407,7 @@ void main() {
       expect(h.c.queueState.shuffled, isFalse);
     });
 
-    test('an advance to a replaced next at the end of a pass starts the next '
-        'pass', () async {
+    test('a stale advance after a jump changes nothing', () async {
       await h.c.setRepeat(RepeatMode.allShuffled);
       await h.play(start: 4);
       await h.settle();
@@ -351,6 +418,33 @@ void main() {
       await h.settle();
       expect(h.c.queueState.shuffled, isFalse, reason: 'stale: no change');
     });
+
+    test(
+      'an advance to a replaced next at the end of a pass starts the next pass',
+      () async {
+        await h.c.setRepeat(RepeatMode.allShuffled);
+        await h.play(start: 4);
+        await h.settle();
+        final oldHanded = handed();
+        final lastBefore = entryAt(4);
+        await h.c.remove({entryAt(5)});
+        await h.settle();
+        expect(h.engine.nexts.last, isNull);
+        final loads = h.engine.loads.length;
+
+        h.engine.emit(EngineAdvanced(oldHanded));
+        await h.settle();
+
+        expect(h.c.queueState.shuffled, isTrue);
+        expect(h.c.queueState.current, 0);
+        expect(h.c.queueState.items.first.entryId, isNot(lastBefore));
+        expect(h.engine.loads, hasLength(loads + 1));
+        expect(
+          h.engine.loads.last.token.entryId,
+          h.c.queueState.items.first.entryId,
+        );
+      },
+    );
 
     test('a one-entry queue plays the entry again', () async {
       final one = await Harness.create(tracks: 1);
@@ -535,38 +629,33 @@ void main() {
       },
     );
 
-    test(
-      'removing the only entry drops a counted repeat, keeps the base mode '
-      'and marks the view stopped',
-      () async {
-        final one = await Harness.create(tracks: 1);
-        addTearDown(one.close);
-        await one.c.setRepeat(RepeatMode.all);
-        await one.play();
-        await one.settle();
-        await one.c.setRepeatTimes(3);
-        await one.settle();
-        expect((await one.c.queueView.first).repeatTimes, 3);
+    test('removing the only entry drops a counted repeat, keeps the base mode '
+        'and marks the view stopped', () async {
+      final one = await Harness.create(tracks: 1);
+      addTearDown(one.close);
+      await one.c.setRepeat(RepeatMode.all);
+      await one.play();
+      await one.settle();
+      await one.c.setRepeatTimes(3);
+      await one.settle();
+      expect((await one.c.queueView.first).repeatTimes, 3);
 
-        final token = await one.c.remove({
-          one.c.queueState.items.single.entryId,
-        });
-        await one.settle();
-        final emptied = await one.c.queueView.first;
-        expect(emptied.length, 0);
-        expect(emptied.repeat, RepeatMode.all);
-        expect(emptied.repeatTimes, 0);
-        expect(emptied.stopped, isTrue);
-        expect(one.settings.read('playback.repeat_count'), 0);
+      final token = await one.c.remove({one.c.queueState.items.single.entryId});
+      await one.settle();
+      final emptied = await one.c.queueView.first;
+      expect(emptied.length, 0);
+      expect(emptied.repeat, RepeatMode.all);
+      expect(emptied.repeatTimes, 0);
+      expect(emptied.stopped, isTrue);
+      expect(one.settings.read('playback.repeat_count'), 0);
 
-        await one.c.undo(token!);
-        await one.settle();
-        final restored = await one.c.queueView.first;
-        expect(restored.length, 1);
-        expect(restored.repeat, RepeatMode.all);
-        expect(restored.repeatTimes, 0);
-      },
-    );
+      await one.c.undo(token!);
+      await one.settle();
+      final restored = await one.c.queueView.first;
+      expect(restored.length, 1);
+      expect(restored.repeat, RepeatMode.all);
+      expect(restored.repeatTimes, 0);
+    });
 
     test(
       'restoring an empty queue clears a leftover repeat count in settings',

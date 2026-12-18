@@ -62,6 +62,7 @@ extension _Events on PlayerController {
       return _promote(token, natural: true, rest: pausing);
     }
     final endedId = _loaded?.entryId;
+    final currentBefore = _queue.current;
     final sleep = _sleepStopNow(_queue);
     _generation++;
     _handedNext = null;
@@ -83,7 +84,11 @@ extension _Events on PlayerController {
       return;
     }
     _naturalEnd(endedId, sleep: sleep, queueEnded: false);
-    _jump(go, user: false);
+    _jump(
+      go,
+      user: false,
+      loop: !sleep && go == currentBefore && _repeatTimes > 0,
+    );
     if (sleep) _intent = PlayIntent.paused;
   }
 
@@ -258,6 +263,7 @@ extension _Events on PlayerController {
       if (f != null) return _actOnCut(c, f);
     }
     final endedId = _loaded?.entryId;
+    final currentBefore = _queue.current;
     final sleep = _sleepEndsNow(endedId);
     final i = await _stepIndex(auto: true);
     _naturalEnd(endedId, sleep: sleep, queueEnded: i == null);
@@ -268,7 +274,11 @@ extension _Events on PlayerController {
       _finishQueue();
       return;
     }
-    _jump(i, user: false);
+    _jump(
+      i,
+      user: false,
+      loop: !sleep && i == currentBefore && _repeatTimes > 0,
+    );
     // A sleep stop: the next entry loads paused at its start.
     if (sleep) _intent = PlayIntent.paused;
   }
