@@ -370,6 +370,10 @@ final seekSkinStyleProvider = FutureProvider.autoDispose
 /// brightness.
 typedef SkinPreviewKey = ({InstalledSkinSeekStyle style, bool dark});
 
+/// Header-validated `preview.seekbar` image of an installed skin: the encoded
+/// PNG/WebP [bytes] and pixel [intrinsicSize] read from its header.
+typedef SkinPreviewImage = ({Uint8List bytes, ui.Size intrinsicSize});
+
 /// Reads and header-validates the `preview.seekbar` image of an installed skin
 /// through [InstalledSkinSeekStyle.readAsset] (never draws the skin).
 ///
@@ -377,8 +381,8 @@ typedef SkinPreviewKey = ({InstalledSkinSeekStyle style, bool dark});
 /// static, wrong extension, or side > 2048 px) before decoding, returning null so
 /// the card shows an empty tile while remaining usable. Never enters
 /// [skinDecodeFailuresProvider].
-final skinPreviewBytesProvider = FutureProvider.autoDispose
-    .family<Uint8List?, SkinPreviewKey>((ref, key) async {
+final skinPreviewImageProvider = FutureProvider.autoDispose
+    .family<SkinPreviewImage?, SkinPreviewKey>((ref, key) async {
       final style = key.style;
       final path = style.previewAssetFor(dark: key.dark);
       final reader = style.readAsset;
@@ -397,10 +401,17 @@ final skinPreviewBytesProvider = FutureProvider.autoDispose
         return null;
       }
       final fileName = path.split('/').last;
-      if (readImageHeader(fileName, bytes).problem != null) {
+      final header = readImageHeader(fileName, bytes);
+      if (header.problem != null) {
         return null;
       }
-      return bytes;
+      return (
+        bytes: bytes,
+        intrinsicSize: ui.Size(
+          header.width.toDouble(),
+          header.height.toDouble(),
+        ),
+      );
     }, retry: _noRetry);
 
 /// A package the user is about to install: its spec and checked assets

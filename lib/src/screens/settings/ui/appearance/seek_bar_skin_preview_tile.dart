@@ -28,20 +28,21 @@ class SkinSeekPreviewTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final asyncBytes = ref.watch(
-      skinPreviewBytesProvider((style: skin, dark: dark)),
+    final asyncPreview = ref.watch(
+      skinPreviewImageProvider((style: skin, dark: dark)),
     );
     return ExcludeSemantics(
       child: SizedBox(
         width: double.infinity,
         height: height,
-        child: asyncBytes.when(
+        child: asyncPreview.when(
           loading: () => const SizedBox.expand(),
           error: (_, _) => _emptyTile(context),
-          data: (bytes) {
-            if (bytes == null) return _emptyTile(context);
+          data: (preview) {
+            if (preview == null) return _emptyTile(context);
             return KPreviewImage(
-              bytes: bytes,
+              bytes: preview.bytes,
+              intrinsicSize: preview.intrinsicSize,
               height: height,
               borderRadius: borderRadius,
               errorBuilder: (_, _, _) => _emptyTile(context),

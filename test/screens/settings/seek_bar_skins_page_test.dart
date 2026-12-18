@@ -16,8 +16,6 @@ import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart'
-    show seekPreviewHeight;
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_actions.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_preview_tile.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
@@ -26,7 +24,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
     show Brightness, Icon, SnackBar, TextButton;
 
-import '../../playback/support/fake_skin_codec.dart';
 import '../../plugins/fixtures/image_bytes.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
@@ -34,14 +31,35 @@ import 'support/settings_host.dart';
 
 String _skinId(int n) => 'skin-${n.toRadixString(16).padLeft(32, '0')}';
 
-Future<Uint8List> _validPng() async {
-  final image = await makeTestImage();
+Future<Uint8List> _pngOf(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder).drawRect(
+    ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    ui.Paint()..color = const ui.Color(0xFF00AA00),
+  );
+  final image = await recorder.endRecording().toImage(width, height);
   try {
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     return data!.buffer.asUint8List();
   } finally {
     image.dispose();
   }
+}
+
+Future<Uint8List> _validPng() => _pngOf(2, 2);
+
+Future<ui.Image> _decodeImage(WidgetTester tester, Finder imageFinder) async {
+  for (var i = 0; i < 100; i++) {
+    final raw = tester.widget<RawImage>(
+      find.descendant(of: imageFinder, matching: find.byType(RawImage)),
+    );
+    if (raw.image != null) return raw.image!;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+  fail('Timed out waiting for RawImage.image to decode');
 }
 
 class _FakeInstalledSkins extends InstalledSkinSeekStylesNotifier {
@@ -106,9 +124,17 @@ Finder _cardByTitle(String title) => find.byWidgetPredicate(
 
 void main() {
   late Uint8List png;
+  late Uint8List widePng;
+  late Uint8List extraWidePng;
+  late Uint8List tallPng;
+  late Uint8List smallPng;
 
   setUpAll(() async {
     png = await _validPng();
+    widePng = await _pngOf(800, 320);
+    extraWidePng = await _pngOf(1600, 200);
+    tallPng = await _pngOf(800, 1200);
+    smallPng = await _pngOf(120, 48);
   });
 
   Future<Uint8List?> validReader(String name) async => png;
@@ -812,50 +838,116 @@ void main() {
       expect(find.byType(SkinSeekPreviewTile), findsOneWidget);
     });
 
-    testWidgets(
-      'preview image provider is resized to display size times devicePixelRatio',
-      (tester) async {
-        final good = _skin(1, name: 'Good', readAsset: validReader);
-        await pumpSettings(
-          tester,
-          location: SettingsPaths.seekBarSkins,
-          size: const Size(400, 1400),
-          reduceMotion: true,
-          scaffold: true,
-          overrides: [
-            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([good])))
-                .asOverride,
-          ],
-        );
+    for (final (label, pageSize, dpr) in [
+      ('mobile', const Size(400, 1400), 3.0),
+      ('desktop', const Size(1400, 1400), 3.0),
+    ]) {
+      testWidgets(
+        '$label: decoded skin preview covers box on both sides (wide, tall) and skips resize when smaller',
+        (tester) async {
+          PaintingBinding.instance.imageCache.clear();
+          addTearDown(PaintingBinding.instance.imageCache.clear);
+          final skins = [
+            _skin(1, name: 'Wide', readAsset: (_) async => widePng),
+            _skin(2, name: 'ExtraWide', readAsset: (_) async => extraWidePng),
+            _skin(3, name: 'Tall', readAsset: (_) async => tallPng),
+            _skin(4, name: 'Small', readAsset: (_) async => smallPng),
+          ];
 
-        final tileFinder = find.descendant(
-          of: _cardByTitle('Good'),
-          matching: find.byType(SkinSeekPreviewTile),
-        );
-        final imageFinder = find.descendant(
-          of: tileFinder,
-          matching: find.byType(Image),
-        );
-        expect(imageFinder, findsOneWidget);
-        final tileSize = tester.getSize(tileFinder);
+          await pumpSettings(
+            tester,
+            location: SettingsPaths.seekBarSkins,
+            size: pageSize,
+            reduceMotion: true,
+            scaffold: true,
+            overrides: [
+              _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles(skins)))
+                  .asOverride,
+            ],
+          );
+          tester.view.devicePixelRatio = dpr;
+          tester.view.physicalSize = Size(
+            pageSize.width * dpr,
+            pageSize.height * dpr,
+          );
+          await tester.pump();
 
-        void expectResizedFor(double dpr) {
-          final image = tester.widget<Image>(imageFinder);
-          expect(image.image, isA<ResizeImage>());
-          final resized = image.image as ResizeImage;
-          expect(resized.policy, ResizeImagePolicy.fit);
-          expect(resized.width, (tileSize.width * dpr).ceil());
-          expect(resized.height, (seekPreviewHeight * dpr).ceil());
-        }
+          Future<({ImageProvider provider, Size box, ui.Image decoded})>
+          inspect(String title) async {
+            final tileFinder = find.descendant(
+              of: _cardByTitle(title),
+              matching: find.byType(SkinSeekPreviewTile),
+            );
+            final imageFinder = find.descendant(
+              of: tileFinder,
+              matching: find.byType(Image),
+            );
+            expect(imageFinder, findsOneWidget);
+            final box = tester.getSize(tileFinder);
+            final provider = tester.widget<Image>(imageFinder).image;
+            final decoded = await _decodeImage(tester, imageFinder);
+            return (provider: provider, box: box, decoded: decoded);
+          }
 
-        expectResizedFor(1.0);
+          // Wide 5:2 (800x320): covers box on both sides, downscaled to cover.
+          final wide = await inspect('Wide');
+          expect(
+            wide.decoded.width,
+            greaterThanOrEqualTo(wide.box.width * dpr),
+          );
+          expect(
+            wide.decoded.height,
+            greaterThanOrEqualTo(wide.box.height * dpr),
+          );
+          expect(
+            wide.decoded.width,
+            lessThanOrEqualTo((wide.box.width * dpr).ceil() + 1),
+          );
+          expect(wide.decoded.width, lessThan(800));
+          expect(wide.decoded.height, lessThan(320));
 
-        tester.view.devicePixelRatio = 2.0;
-        tester.view.physicalSize = const Size(400 * 2.0, 1400 * 2.0);
-        await tester.pump();
-        expectResizedFor(2.0);
-      },
-    );
+          // Extra-wide 8:1 (1600x200): height-constrained cover, downscaled.
+          final extraWide = await inspect('ExtraWide');
+          expect(
+            extraWide.decoded.width,
+            greaterThanOrEqualTo(extraWide.box.width * dpr),
+          );
+          expect(
+            extraWide.decoded.height,
+            greaterThanOrEqualTo(extraWide.box.height * dpr),
+          );
+          expect(
+            extraWide.decoded.height,
+            lessThanOrEqualTo((extraWide.box.height * dpr).ceil() + 1),
+          );
+          expect(extraWide.decoded.width, lessThan(1600));
+          expect(extraWide.decoded.height, lessThan(200));
+
+          // Tall (800x1200): covers box on both sides, downscaled.
+          final tall = await inspect('Tall');
+          expect(
+            tall.decoded.width,
+            greaterThanOrEqualTo(tall.box.width * dpr),
+          );
+          expect(
+            tall.decoded.height,
+            greaterThanOrEqualTo(tall.box.height * dpr),
+          );
+          expect(
+            tall.decoded.width,
+            lessThanOrEqualTo((tall.box.width * dpr).ceil() + 1),
+          );
+          expect(tall.decoded.width, lessThan(800));
+          expect(tall.decoded.height, lessThan(1200));
+
+          // Smaller than box (120x48): no resize, exact intrinsic dimensions.
+          final small = await inspect('Small');
+          expect(small.provider, isNot(isA<ResizeImage>()));
+          expect(small.decoded.width, 120);
+          expect(small.decoded.height, 48);
+        },
+      );
+    }
   });
 
   group('skin sheet tuning, reset, ★ switch and a11y', () {
