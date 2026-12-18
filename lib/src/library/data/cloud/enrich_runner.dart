@@ -99,7 +99,15 @@ Future<List<Track>> pendingTracks(
               (through == null
                   ? const Constant(true)
                   : t.id.isSmallerOrEqualValue(through)) &
-              ((t.status.equals('remote') & t.inLibrary.equals(1) & predicate) |
+              ((t.status.equals('remote') &
+                      t.inLibrary.equals(1) &
+                      (covers
+                          ? predicate |
+                                (t.coverKey.isNotNull() &
+                                    t.coverScanVersion.isSmallerThanValue(
+                                      cloudCoverVersion,
+                                    ))
+                          : predicate)) |
                   (Constant(includePresent) &
                       t.status.equals('present') &
                       (covers

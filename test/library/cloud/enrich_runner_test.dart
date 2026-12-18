@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/cloud_cover_redo.dart';
@@ -10,14 +13,21 @@ import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/native_cloud_media.dart';
 import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/cover_read.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/cover_providers.dart';
 import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
+import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
+import '../../support/memory_settings_store.dart';
 import 'fixture.dart';
 
 class Covers extends Fixture {
@@ -190,6 +200,131 @@ void main() {
     expect(stored!.seed, 0xFF335577);
     expect(stored.colors, [0xFF335577, 0xFF99BBDD]);
     expect(stored.version, media.coverColorsVersion);
+  });
+  test(
+    'pendingTracks selects evicted saved remote WebDAV rows with a cover key',
+    () async {
+      final track = await row();
+      await f.db.customStatement(
+        "UPDATE tracks SET status='remote', in_library=1, tags_version=?, "
+        "cover_key='aa/0123456789abcdef0123456789abcdef', cover_scan_version=0 "
+        'WHERE id=?',
+        [cloudTagsVersion, track.id],
+      );
+      final pending = await pendingTracks(
+        f.db,
+        track.sourceId,
+        includePresent: false,
+      );
+      expect(pending.map((t) => t.id), [track.id]);
+    },
+  );
+  test('recoverEvictedCloudCovers schedules WebDAV present and remote rows separately from Subsonic', () async {
+    const davPresentKey = 'aa/0123456789abcdef0123456789abcdef';
+    const davRemoteKey = 'bb/0123456789abcdef0123456789abcdef';
+    const subsonicKey = 'cc/0123456789abcdef0123456789abcdef';
+
+    final presentTrack = await row();
+    await f.db.customStatement(
+      'UPDATE tracks SET cover_key=?, cover_scan_version=? WHERE id=?',
+      [davPresentKey, cloudCoverVersion, presentTrack.id],
+    );
+
+    final davRemoteSource = await addSource(
+      f.db,
+      kind: SourceKind.webdav,
+      uid: 'dav-remote-only',
+    );
+    final davRemoteTrack = await addTrack(
+      f.db,
+      davRemoteSource,
+      locator: 'remote/song.flac',
+      status: TrackStatus.remote,
+    );
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? WHERE id=?',
+      [davRemoteKey, cloudCoverVersion, davRemoteTrack],
+    );
+
+    final subSource = await addSource(
+      f.db,
+      kind: SourceKind.subsonic,
+      uid: 'sub-account',
+    );
+    final subTrack = await addTrack(
+      f.db,
+      subSource,
+      locator: 'song-42',
+      status: TrackStatus.remote,
+    );
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? WHERE id=?',
+      [subsonicKey, cloudCoverVersion, subTrack],
+    );
+    await upsertTrackDetails(
+      f.db,
+      TrackDetailsCompanion(
+        trackId: Value(subTrack),
+        coverSrc: const Value('al-42'),
+      ),
+    );
+
+    final scheduledPresent = <String>[];
+    final recoveredDavRemote = <String>[];
+    final recoveredSubsonic = <(int, String, String)>[];
+
+    await recoverEvictedCloudCovers(
+      f.db,
+      [davPresentKey, davRemoteKey, subsonicKey, 'not-a-valid-key'],
+      cancel: CancelToken(),
+      scheduleWebDavPresent: (accountUid) async {
+        scheduledPresent.add(accountUid);
+      },
+      recoverWebDavRemote: (accountUid) async {
+        recoveredDavRemote.add(accountUid);
+      },
+      recoverSubsonicRemote: (sourceId, accountUid, ref, _) async {
+        recoveredSubsonic.add((sourceId, accountUid, ref));
+      },
+    );
+
+    expect(scheduledPresent, [uid]);
+    expect(recoveredDavRemote, ['dav-remote-only']);
+    expect(recoveredSubsonic, [(subSource, 'sub-account', 'al-42')]);
+
+    final updated = {
+      for (final t in await f.db.select(f.db.tracks).get()) t.id: t,
+    };
+    expect(updated[presentTrack.id]!.coverScanVersion, 0);
+    expect(updated[davRemoteTrack]!.coverScanVersion, 0);
+    expect(updated[subTrack]!.coverScanVersion, 0);
+  });
+  test('cloudSyncProvider reacts to coverMissesProvider and recovers evicted WebDAV cover', () async {
+    const oldKey = 'dd/0123456789abcdef0123456789abcdef';
+    const newKey = 'ee/0123456789abcdef0123456789abcdef';
+    final track = await row();
+    await f.db.customStatement(
+      'UPDATE tracks SET tags_version=?, cover_key=?, cover_scan_version=? WHERE id=?',
+      [cloudTagsVersion, oldKey, cloudCoverVersion, track.id],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) => f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => newKey,
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(cloudSyncProvider);
+    container.read(coverMissesProvider).report(oldKey);
+    await until(() async => (await row()).coverKey == newKey);
+    expect((await row()).coverScanVersion, cloudCoverVersion);
   });
 }
 
