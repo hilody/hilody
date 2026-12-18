@@ -1,8 +1,31 @@
 import 'package:drift/drift.dart';
 
 /// Start of the message [verifyDevSchema] throws; callers recognise it by text.
-const String oldSchemaMessage =
-    'hilody.db was created by an older build of schema v1';
+const String oldSchemaMessage = 'hilody.db schema does not match this build';
+
+/// Start of the message thrown when opening a database created by a newer
+/// Hilody build (`user_version > schemaVersion`). Must not match
+/// [oldSchemaMessage] so old-schema recovery never moves a newer database aside.
+const String newerSchemaMessage =
+    'database from a newer Hilody build cannot be opened by this version';
+
+/// Start of the message thrown when a database fails migration baseline
+/// preflight (incompatible schema shape before migrating). Must not match
+/// [oldSchemaMessage] so old-schema recovery never moves the database aside.
+const String incompatibleMigrationBaselineMessage =
+    'database schema does not match the supported migration baseline';
+
+/// Objects introduced in schema v2; allowed to be absent or already present
+/// with the exact reference shape when resuming an interrupted v1 -> v2
+/// upgrade.
+const Set<String> _v2SchemaObjects = {'table:skins', 'index:skins_repo_entry'};
+
+/// Verified v1 -> v2 migration plan returned by [preflightV1Baseline].
+typedef V1ToV2MigrationPlan = ({
+  List<({String name, SchemaObject expected})> missingIndexes,
+  SchemaObject skinsTable,
+  SchemaObject skinsRepoEntryIndex,
+});
 
 /// One schema object: its normalized SQL and the table it belongs to.
 typedef SchemaObject = ({String sql, String table});
@@ -39,9 +62,9 @@ Future<String> databaseFilePath(DatabaseConnectionUser db) async {
   return rows.isEmpty ? '' : (rows.first.read<String?>('file') ?? '');
 }
 
-/// Pre-release guard (runs in every build while `schemaVersion` is 1): fails
-/// when the database file was created by an older build of schema v1, which
-/// keeps `schemaVersion` at 1 while tables change.
+/// Schema guard (runs in `beforeOpen` after `onCreate` / `onUpgrade`): fails
+/// when the database file does not match the current reference schema (for
+/// example an incompatible older dev file or a broken migration).
 ///
 /// Compares every table, index and trigger of the reference schema (a fresh
 /// in-memory database from [openReference]) with [db]. Tables that only [db]
@@ -64,6 +87,7 @@ Future<void> verifyDevSchema(
     await reference.close();
   }
   final actual = await dumpSchema(db);
+  const statsCtlKey = 'table:play_stats_ctl';
   final differing = [
     for (final e in expected.entries)
       if (actual[e.key] != e.value) e.key,
@@ -72,7 +96,9 @@ Future<void> verifyDevSchema(
           !expected.containsKey(e.key) &&
           expected.containsKey('table:${e.value.table}'))
         'extra ${e.key}',
-    if (actual.containsKey('table:play_stats_ctl') && !await _hasStatsSeed(db))
+    if (actual[statsCtlKey] != null &&
+        actual[statsCtlKey] == expected[statsCtlKey] &&
+        !await _hasStatsSeed(db))
       'missing seed row of play_stats_ctl',
   ]..sort();
   if (differing.isEmpty) return;
@@ -80,6 +106,103 @@ Future<void> verifyDevSchema(
     '$oldSchemaMessage; delete it '
     '(hilody.db, hilody.db-wal and hilody.db-shm together): $path. '
     'Differing schema objects: ${differing.join(', ')}',
+  );
+}
+
+/// Opens a fresh reference database, dumps its schema, and closes it.
+Future<Map<String, SchemaObject>> loadReferenceSchema(
+  GeneratedDatabase Function() openReference,
+) async {
+  final reference = openReference();
+  try {
+    return await dumpSchema(reference);
+  } finally {
+    await reference.close();
+  }
+}
+
+/// Checks a v1 database against the supported v1 baseline before migrating to
+/// v2. Returns missing additive v1 indexes that can be repaired with
+/// `IF NOT EXISTS`, plus the expected reference shapes of the v2 skin objects.
+/// Known partial v2 skin objects from an interrupted upgrade are permitted when
+/// their SQL and owner table match the reference schema. Any other difference
+/// (including case-insensitive name collisions across SQLite's shared
+/// table/view/index namespace) throws [StateError] with
+/// [incompatibleMigrationBaselineMessage] before any DDL runs or v2 is stamped.
+Future<V1ToV2MigrationPlan> preflightV1Baseline(
+  DatabaseConnectionUser db, {
+  required GeneratedDatabase Function() openReference,
+  Map<String, SchemaObject>? expectedSchema,
+}) async {
+  final expected = expectedSchema ?? await loadReferenceSchema(openReference);
+  final actual = await dumpSchema(db);
+  final missingIndexes = <({String name, SchemaObject expected})>[];
+  final incompatible = <String>[];
+
+  for (final e in expected.entries) {
+    if (_v2SchemaObjects.contains(e.key)) {
+      if (actual.containsKey(e.key) && actual[e.key] != e.value) {
+        incompatible.add(e.key);
+      }
+      continue;
+    }
+    if (actual[e.key] == e.value) continue;
+    if (e.key.startsWith('index:') && !actual.containsKey(e.key)) {
+      missingIndexes.add((
+        name: e.key.substring('index:'.length),
+        expected: e.value,
+      ));
+    } else {
+      incompatible.add(e.key);
+    }
+  }
+  for (final e in actual.entries) {
+    if (!e.key.startsWith('table:') &&
+        !expected.containsKey(e.key) &&
+        expected.containsKey('table:${e.value.table}')) {
+      incompatible.add('extra ${e.key}');
+    }
+  }
+  // Reject case-insensitive name collisions across SQLite's shared
+  // table/view/index namespace for every object this migration creates.
+  final createdByLowerName = <String, String>{
+    for (final key in _v2SchemaObjects)
+      key.substring(key.indexOf(':') + 1).toLowerCase(): key,
+    for (final idx in missingIndexes)
+      idx.name.toLowerCase(): 'index:${idx.name}',
+  };
+  final namespaceRows = await db.customSelect('''
+    SELECT type, name FROM sqlite_master
+    WHERE type IN ('table', 'view', 'index')
+  ''').get();
+  for (final r in namespaceRows) {
+    final type = r.read<String>('type');
+    final name = r.read<String>('name');
+    final expectedKey = createdByLowerName[name.toLowerCase()];
+    if (expectedKey == null) continue;
+    final actualKey = '$type:$name';
+    if (actualKey != expectedKey || !actual.containsKey(expectedKey)) {
+      incompatible.add('collision $actualKey ($expectedKey)');
+    }
+  }
+  const statsCtlKey = 'table:play_stats_ctl';
+  if (actual[statsCtlKey] != null &&
+      actual[statsCtlKey] == expected[statsCtlKey] &&
+      !await _hasStatsSeed(db)) {
+    incompatible.add('missing seed row of play_stats_ctl');
+  }
+  if (incompatible.isNotEmpty) {
+    incompatible.sort();
+    throw StateError(
+      '$incompatibleMigrationBaselineMessage (v1 -> v2). '
+      'Incompatible schema objects: ${incompatible.join(', ')}',
+    );
+  }
+  missingIndexes.sort((a, b) => a.name.compareTo(b.name));
+  return (
+    missingIndexes: missingIndexes,
+    skinsTable: expected['table:skins']!,
+    skinsRepoEntryIndex: expected['index:skins_repo_entry']!,
   );
 }
 

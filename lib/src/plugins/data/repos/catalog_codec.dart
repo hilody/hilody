@@ -98,8 +98,8 @@ Map<String, Object?> _encodeSkin(CatalogSkinEntry s) => {
   if (s.license.isNotEmpty) 'license': s.license,
   'parts': s.parts,
   'path': s.path.toString(),
-  if (s.size != null) 'size': s.size,
-  if (s.sha256 != null) 'sha256': s.sha256,
+  'size': s.size,
+  'sha256': s.sha256,
   if (s.preview.isNotEmpty)
     'preview': {
       for (final entry in s.preview.entries)

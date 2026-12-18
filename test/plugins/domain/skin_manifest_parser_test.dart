@@ -8,7 +8,7 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
-import 'package:hilody/src/plugins/domain/skins/skin_warning.dart';
+import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 
 Map<String, Object?> _validSkin([Map<String, Object?>? over]) => {
   'schema': 1,

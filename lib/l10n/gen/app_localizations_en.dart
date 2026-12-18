@@ -8613,6 +8613,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String pluginsRepoSkinCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skins',
+      one: '1 skin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pluginsRepoCounts(String plugins, String skins) {
+    return '$plugins · $skins';
+  }
+
+  @override
   String pluginsRepoLastError(String reason) {
     return 'Last load failed: $reason';
   }
@@ -8649,14 +8665,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsCancel => 'Cancel';
 
   @override
-  String pluginsAddedRepo(int count, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Added $name · $count plugins',
-      one: 'Added $name · 1 plugin',
-    );
-    return '$_temp0';
+  String pluginsAddedRepo(String counts, String name) {
+    return 'Added $name · $counts';
   }
 
   @override

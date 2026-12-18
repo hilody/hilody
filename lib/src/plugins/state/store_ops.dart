@@ -87,7 +87,7 @@ class _ServiceStoreOps implements StoreOps {
 
 final storeOpsProvider = Provider<StoreOps>(_ServiceStoreOps.new);
 
-/// The repositories with the number of plugins each lists.
+/// The repositories with the number of plugins and skins each lists.
 final repoViewsProvider = Provider<AsyncValue<List<RepoView>>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   return ref
@@ -95,14 +95,39 @@ final repoViewsProvider = Provider<AsyncValue<List<RepoView>>>((ref) {
       .whenData((rows) => [for (final row in rows) _viewOf(row, catalogs)]);
 });
 
-RepoView _viewOf(PluginRepoRow row, CatalogCache catalogs) => RepoView(
-  id: row.id,
-  name: row.name,
-  url: row.url,
-  pluginCount: catalogs.catalogOf(row)?.entries.length ?? 0,
-  errorKind: row.lastError,
-  refreshedAt: row.refreshedAt,
-);
+/// Repositories counted for Kho plugin (Lọc › Repository and `repoCount`):
+/// excludes only repositories known to be skins-only (`skinCount > 0 &&
+/// pluginCount == 0`), keeping unreadable or empty catalogs counted as on dev.
+final pluginStoreFilterReposProvider = Provider<List<RepoView>>((ref) {
+  final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
+  return [
+    for (final repo in repos)
+      if (!repo.isSkinsOnly) repo,
+  ];
+});
+
+/// Repositories relevant to Kho plugin's error band: excludes only repositories
+/// known to be skins-only.
+final pluginStoreBannerReposProvider = Provider<List<RepoView>>((ref) {
+  final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
+  return [
+    for (final repo in repos)
+      if (!repo.isSkinsOnly) repo,
+  ];
+});
+
+RepoView _viewOf(PluginRepoRow row, CatalogCache catalogs) {
+  final catalog = catalogs.catalogOf(row);
+  return RepoView(
+    id: row.id,
+    name: row.name,
+    url: row.url,
+    pluginCount: catalog?.entries.length ?? 0,
+    skinCount: catalog?.skins.length ?? 0,
+    errorKind: row.lastError,
+    refreshedAt: row.refreshedAt,
+  );
+}
 
 /// The icon bytes of a plugin of the store list (installed icon from its
 /// package folder, else the catalog icon); null when it has none.

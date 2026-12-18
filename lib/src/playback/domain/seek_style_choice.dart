@@ -1,5 +1,6 @@
 import '../../platform/domain/setting.dart';
 import '../../plugins/domain/package/install_id.dart';
+import '../../plugins/domain/skins/skin_install_id.dart';
 import 'seek_bar_style.dart';
 
 /// Stored value prefix that names an installed seek bar plugin
@@ -9,15 +10,6 @@ const seekPluginPrefix = 'plugin:';
 /// Stored value prefix that names an installed seek bar skin
 /// (`skin:<installId>`) in the style, fallback and tuning settings.
 const seekSkinPrefix = 'skin:';
-
-final _skinInstallId = RegExp(r'^skin-[0-9a-f]{32}$');
-
-/// Whether [value] has the shape of a skin install id (`skin-` + 32 hex).
-///
-/// Stored skin references have their id shape checked here; the storage
-/// adapter (phase 6) must also validate ids, enforce package containment and
-/// reject symlinks before reading package files.
-bool isSkinInstallIdShape(String value) => _skinInstallId.hasMatch(value);
 
 /// The install id in [stored] (`plugin:<installId>`), or null when [stored]
 /// is not a plugin value or the id has the wrong shape.

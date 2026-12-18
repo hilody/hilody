@@ -824,4 +824,29 @@ void main() {
       expect(vi.pluginsRefreshFailed, 'Không làm mới được repository nào.');
     });
   });
+
+  group('skins-only repository isolation (C4)', () {
+    testWidgets(
+      'a skins-only repo keeps Kho plugin bare and shows no error band',
+      (tester) async {
+        final fixture = StoreFixture(
+          repos: const [
+            RepoView(
+              id: 1,
+              name: 'Hilody Skins',
+              url: 'https://raw.githubusercontent.com/hilody/hilody-skins/main/skins.json',
+              pluginCount: 0,
+              skinCount: 28,
+              errorKind: 'network',
+            ),
+          ],
+        );
+        await pumpPlugins(tester, fixture);
+        expect(find.text('No repository yet'), findsOneWidget);
+        expect(find.byType(KFilterField), findsNothing);
+        expect(find.textContaining('Hilody Skins'), findsNothing);
+        expect(find.text('Retry'), findsNothing);
+      },
+    );
+  });
 }

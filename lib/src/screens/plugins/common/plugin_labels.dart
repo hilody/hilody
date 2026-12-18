@@ -135,3 +135,16 @@ String _problem(AppLocalizations l10n, AddressProblem problem) =>
 /// A package size as the screen writes it: whole KB, at least 1.
 String formatPackageSize(int bytes) =>
     '${(bytes / 1024).ceil().clamp(1, 1 << 30)} KB';
+
+/// Count line of a repository: `"N plugin · M skin"` when both are present,
+/// `"M skin"` for a skins-only repository, and `"N plugin"` otherwise.
+String repoCountsLabel(AppLocalizations l10n, int pluginCount, int skinCount) {
+  if (pluginCount > 0 && skinCount > 0) {
+    return l10n.pluginsRepoCounts(
+      l10n.pluginsRepoPluginCount(pluginCount),
+      l10n.pluginsRepoSkinCount(skinCount),
+    );
+  }
+  if (skinCount > 0) return l10n.pluginsRepoSkinCount(skinCount);
+  return l10n.pluginsRepoPluginCount(pluginCount);
+}

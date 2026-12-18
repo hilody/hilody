@@ -369,4 +369,55 @@ void main() {
       expect(find.text('Couldn\'t remove Broken'), findsOneWidget);
     });
   });
+
+  group('plugin and skin counts', () {
+    testWidgets('row shows mixed, skins-only, and plugins-only counts', (
+      tester,
+    ) async {
+      final fixture = StoreFixture(
+        repos: const [
+          RepoView(
+            id: 1,
+            name: 'Mixed Repo',
+            url: 'https://m.example.org/p.json',
+            pluginCount: 3,
+            skinCount: 5,
+          ),
+          RepoView(
+            id: 2,
+            name: 'Hilody Skins',
+            url: 'https://s.example.org/skins.json',
+            pluginCount: 0,
+            skinCount: 28,
+          ),
+        ],
+      );
+      await pumpPlugins(tester, fixture, location: _path);
+      expect(find.text('3 plugins · 5 skins'), findsOneWidget);
+      expect(find.text('28 skins'), findsOneWidget);
+    });
+
+    testWidgets('add dialog SnackBar shows both plugin and skin counts', (
+      tester,
+    ) async {
+      final ops = FakeStoreOps()
+        ..described = const RepoView(
+          id: 9,
+          name: 'Mixed Repo',
+          url: 'https://m.example.org/p.json',
+          pluginCount: 3,
+          skinCount: 5,
+        );
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await _openAdd(tester);
+      await tester.enterText(find.byType(TextField), 'https://m.example.org/p');
+      await tester.pump();
+      await tester.tap(_addButton);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Added Mixed Repo · 3 plugins · 5 skins'),
+        findsOneWidget,
+      );
+    });
+  });
 }

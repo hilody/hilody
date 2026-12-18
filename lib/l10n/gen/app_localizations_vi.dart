@@ -8035,6 +8035,21 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String pluginsRepoSkinCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pluginsRepoCounts(String plugins, String skins) {
+    return '$plugins · $skins';
+  }
+
+  @override
   String pluginsRepoLastError(String reason) {
     return 'Lần tải gần nhất bị lỗi: $reason';
   }
@@ -8071,13 +8086,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsCancel => 'Huỷ';
 
   @override
-  String pluginsAddedRepo(int count, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Đã thêm $name · $count plugin',
-    );
-    return '$_temp0';
+  String pluginsAddedRepo(String counts, String name) {
+    return 'Đã thêm $name · $counts';
   }
 
   @override

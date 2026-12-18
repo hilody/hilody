@@ -27,7 +27,7 @@ class StoreFilterBody extends ConsumerWidget {
         .read(storeFilterProvider.notifier)
         .set(change(ref.read(storeFilterProvider)));
     final facets = ref.watch(storeFacetsProvider);
-    final repos = ref.watch(repoViewsProvider).value ?? const [];
+    final repos = ref.watch(pluginStoreFilterReposProvider);
     final shown = ref.watch(storeViewProvider).value?.shownCount ?? 0;
     final languages = [
       ...facets.languages,

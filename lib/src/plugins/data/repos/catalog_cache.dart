@@ -44,6 +44,14 @@ class CatalogCache {
     return null;
   }
 
+  /// The skin entry [skinId] of [row]'s catalog, or null.
+  CatalogSkinEntry? skinEntryOf(PluginRepoRow row, String skinId) {
+    for (final entry in catalogOf(row)?.skins ?? const <CatalogSkinEntry>[]) {
+      if (entry.id == skinId) return entry;
+    }
+    return null;
+  }
+
   /// Forgets a removed repository.
   void forget(int repoId) => _decoded.remove(repoId);
 }

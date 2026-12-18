@@ -210,6 +210,25 @@
       }
     }
   },
+  "pluginsRepoSkinCount": "{count, plural, other{{count} skin}}",
+  "@pluginsRepoSkinCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsRepoCounts": "{plugins} · {skins}",
+  "@pluginsRepoCounts": {
+    "placeholders": {
+      "plugins": {
+        "type": "String"
+      },
+      "skins": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsRepoLastError": "Lần tải gần nhất bị lỗi: {reason}",
   "@pluginsRepoLastError": {
     "placeholders": {
@@ -234,11 +253,11 @@
   "pluginsAddDialogConfirm": "Thêm",
   "pluginsAddDialogLoading": "Đang tải…",
   "pluginsCancel": "Huỷ",
-  "pluginsAddedRepo": "{count, plural, other{Đã thêm {name} · {count} plugin}}",
+  "pluginsAddedRepo": "Đã thêm {name} · {counts}",
   "@pluginsAddedRepo": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "counts": {
+        "type": "String"
       },
       "name": {
         "type": "String"

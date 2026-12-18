@@ -107,8 +107,9 @@ Root files in `lib/` wire modules together; modules never import them:
 5. `AppDatabase.file`: opens `dataDir/hilody.db` and forces `doWhenOpened` so
    migrations and `PRAGMA foreign_keys = ON` run immediately. On iOS,
    `recoverOldDatabase` moves aside an incompatible older DB plus companion
-   folders (`custom_covers`, `plugins`, `plugin-logs`) and resets queue-entry
-   settings before reopening; `prepareIosFolders` then repairs iOS folder rows.
+   folders (`custom_covers`, `plugins`, `plugin-logs`, `skins`) and resets
+   queue-entry settings before reopening; `prepareIosFolders` then repairs iOS
+   folder rows.
 6. `ExtensionRegistry.install`: registers `builtInExtensions`
    (`ScreensExtension`, `LibraryExtension`, `LyricsExtension`,
    `OnlineExtension`, `AiExtension`), then any bundled downstream extensions.
@@ -225,11 +226,11 @@ Android backup rules exclude files that must stay device-local or exceed cloud
 quotas:
 
 - `android/app/src/main/res/xml/backup_rules.xml` (Android 11 and older):
-  excludes `data/device_id`, `data/custom_covers`, `data/plugins`, and
-  `data/plugin-logs`.
+  excludes `data/device_id`, `data/custom_covers`, `data/plugins`,
+  `data/plugin-logs`, and `data/skins`.
 - `android/app/src/main/res/xml/data_extraction_rules.xml` (Android 12+):
-  excludes all four from `<cloud-backup>`; `<device-transfer>` excludes only
-  `data/device_id` so covers and plugins transfer between devices.
+  excludes all five from `<cloud-backup>`; `<device-transfer>` excludes only
+  `data/device_id` so covers, plugins, and skins transfer between devices.
 
 ## Localisation
 
@@ -249,8 +250,9 @@ locale mismatches, unknown part files, or unused ARB keys.
 
 One drift SQLite database lives at `dataDir/hilody.db` on a background isolate
 (`NativeDatabase.createInBackground`). `AppDatabase` owns `schemaVersion`
-(stays `1` until the first release), enables `PRAGMA foreign_keys = ON`, and
-requires explicit `ON DELETE RESTRICT` on every foreign key into `tracks`.
+(bumped with a migration step on every schema change), enables
+`PRAGMA foreign_keys = ON`, and requires explicit `ON DELETE RESTRICT` on every
+foreign key into `tracks`.
 Extensions connect to the same isolate via `StartupContext.connection`
 (`AppDatabase.openedConnection()`), track versions in `extension_schema`, and
 never mix two database objects in one transaction. Full schema and table rules:
