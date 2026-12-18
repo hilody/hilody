@@ -23,6 +23,7 @@ class MembershipImpact {
     required this.remoteInLibrary,
     required this.favoriteRemote,
     required this.playlistsByTrack,
+    this.writableEntryUids = const {},
   });
 
   final Set<TrackId> localIds;
@@ -30,6 +31,12 @@ class MembershipImpact {
   final Set<TrackId> remoteInLibrary;
   final Set<TrackId> favoriteRemote;
   final Map<TrackId, List<AffectedPlaylist>> playlistsByTrack;
+
+  /// Live entry uids across every writable playlist (Favorites included) for
+  /// [remoteInLibrary], so a second copy added to an already-listed playlist
+  /// before confirmation is detected as unconfirmed loss.
+  final Set<String> writableEntryUids;
+
   int get tracksInPlaylists => playlistsByTrack.length;
 }
 

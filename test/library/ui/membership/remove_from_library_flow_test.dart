@@ -802,6 +802,76 @@ void main() {
         await flow;
       },
     );
+
+    testWidgets(
+      'second copy added to the same playlist while dialog is open asks again before removing',
+      (tester) async {
+        final pl = await addPlaylist(db, uid: 'pl-same', name: 'Chill');
+        await addEntry(
+          db,
+          pl,
+          r1.value,
+          sortKey: 'a0',
+          uid: 'e-same-1',
+          now: 1200,
+        );
+
+        final ctx = await _pumpHost(tester, container);
+        final flow = removeFromLibraryAndSay(
+          ctx,
+          [r1],
+          singleTitle: 'Blinding Lights',
+          now: () => 5000,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Remove from library?'), findsOneWidget);
+
+        // Add a second copy to the SAME playlist while the dialog is open.
+        await addEntry(
+          db,
+          pl,
+          r1.value,
+          sortKey: 'a1',
+          uid: 'e-same-2',
+          now: 1500,
+        );
+
+        // First confirm must not write and must re-open the confirmation dialog.
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove from library?'), findsOneWidget);
+        expect(await _visibleIds(db), contains(r1));
+        expect(
+          (await _playlistEntries(
+            db,
+            pl,
+          )).where((e) => e.deletedAt == null).map((e) => e.uid),
+          ['e-same-1', 'e-same-2'],
+        );
+
+        // Second confirm removes both copies cleanly and Undo restores both.
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        await flow;
+
+        expect(await _visibleIds(db), isNot(contains(r1)));
+        expect(
+          (await _playlistEntries(db, pl)).where((e) => e.deletedAt == null),
+          isEmpty,
+        );
+        await expectLibraryMembershipInvariant(db);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(
+          (await _playlistEntries(db, pl))
+              .where((e) => e.deletedAt == null)
+              .map((e) => (e.uid, e.sortKey, e.addedAt)),
+          [('e-same-1', 'a0', 1200), ('e-same-2', 'a1', 1500)],
+        );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
   });
 
   group('removeFromLibraryAndSay & addToLibraryAndSay errors', () {

@@ -2036,6 +2036,70 @@
       }
     }
   },
+  "libraryUnfavoriteTitleOne": "Bỏ khỏi Yêu thích?",
+  "libraryUnfavoriteTitleMany": "{count, plural, other{Bỏ {count} bài khỏi Yêu thích?}}",
+  "@libraryUnfavoriteTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyOne": "“{title}” sẽ không còn trong Yêu thích.",
+  "@libraryUnfavoriteBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyMany": "{count, plural, other{{count} bài sẽ không còn trong Yêu thích.}}",
+  "@libraryUnfavoriteBodyMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteAlsoRemoveOne": "Bỏ luôn khỏi thư viện",
+  "libraryUnfavoriteAlsoRemoveMany": "{count, plural, other{Bỏ luôn {count} bài trực tuyến khỏi thư viện}}",
+  "@libraryUnfavoriteAlsoRemoveMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedMany": "{count, plural, other{Đã bỏ {count} bài khỏi Yêu thích}}",
+  "@libraryUnfavoritedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedOne": "Đã bỏ “{title}” khỏi Yêu thích và thư viện",
+  "@libraryUnfavoritedAndRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedMany": "{count, plural, other{Đã bỏ {count} bài khỏi Yêu thích và thư viện}}",
+  "@libraryUnfavoritedAndRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện",
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",
@@ -2585,6 +2649,19 @@
   "plAddAddedToOne": "Đã thêm {count, plural, other{{count} bài}} vào “{name}”",
   "@plAddAddedToOne": {
     "description": "Toast: songs added to one playlist.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plAddAddedToOneWithLibrary": "{count, plural, =1{Đã thêm vào “{name}” và Thư viện} other{Đã thêm {count} bài vào “{name}” và Thư viện}}",
+  "@plAddAddedToOneWithLibrary": {
+    "description": "Toast: songs added to one playlist, with at least one online song also added to the library.",
     "placeholders": {
       "count": {
         "type": "int",

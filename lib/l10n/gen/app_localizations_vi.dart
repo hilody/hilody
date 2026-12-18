@@ -2794,6 +2794,96 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get libraryUnfavoriteTitleOne => 'Bỏ khỏi Yêu thích?';
+
+  @override
+  String libraryUnfavoriteTitleMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bỏ $countString bài khỏi Yêu thích?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryUnfavoriteBodyOne(String title) {
+    return '“$title” sẽ không còn trong Yêu thích.';
+  }
+
+  @override
+  String libraryUnfavoriteBodyMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString bài sẽ không còn trong Yêu thích.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnfavoriteAlsoRemoveOne => 'Bỏ luôn khỏi thư viện';
+
+  @override
+  String libraryUnfavoriteAlsoRemoveMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bỏ luôn $countString bài trực tuyến khỏi thư viện',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryUnfavoritedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã bỏ $countString bài khỏi Yêu thích',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryUnfavoritedAndRemovedOne(String title) {
+    return 'Đã bỏ “$title” khỏi Yêu thích và thư viện';
+  }
+
+  @override
+  String libraryUnfavoritedAndRemovedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã bỏ $countString bài khỏi Yêu thích và thư viện',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryFavoriteAddedWithLibrary =>
+      'Đã thêm vào Yêu thích và Thư viện';
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -3532,6 +3622,21 @@ class AppLocalizationsVi extends AppLocalizations {
       other: '$countString bài',
     );
     return 'Đã thêm $_temp0 vào “$name”';
+  }
+
+  @override
+  String plAddAddedToOneWithLibrary(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thêm $countString bài vào “$name” và Thư viện',
+      one: 'Đã thêm vào “$name” và Thư viện',
+    );
+    return '$_temp0';
   }
 
   @override

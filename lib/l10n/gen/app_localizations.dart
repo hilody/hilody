@@ -3912,6 +3912,66 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Remove 1 song} other{Remove {count} songs}}'**
   String libraryMixedHideConfirm(int count);
 
+  /// No description provided for @libraryUnfavoriteTitleOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Favorites?'**
+  String get libraryUnfavoriteTitleOne;
+
+  /// No description provided for @libraryUnfavoriteTitleMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song from Favorites?} other{Remove {count} songs from Favorites?}}'**
+  String libraryUnfavoriteTitleMany(int count);
+
+  /// No description provided for @libraryUnfavoriteBodyOne.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” will no longer be in Favorites.'**
+  String libraryUnfavoriteBodyOne(String title);
+
+  /// No description provided for @libraryUnfavoriteBodyMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song will no longer be in Favorites.} other{{count} songs will no longer be in Favorites.}}'**
+  String libraryUnfavoriteBodyMany(int count);
+
+  /// No description provided for @libraryUnfavoriteAlsoRemoveOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Also remove from library'**
+  String get libraryUnfavoriteAlsoRemoveOne;
+
+  /// No description provided for @libraryUnfavoriteAlsoRemoveMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Also remove 1 online song from library} other{Also remove {count} online songs from library}}'**
+  String libraryUnfavoriteAlsoRemoveMany(int count);
+
+  /// No description provided for @libraryUnfavoritedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed 1 song from Favorites} other{Removed {count} songs from Favorites}}'**
+  String libraryUnfavoritedMany(int count);
+
+  /// No description provided for @libraryUnfavoritedAndRemovedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{title}” from Favorites and library'**
+  String libraryUnfavoritedAndRemovedOne(String title);
+
+  /// No description provided for @libraryUnfavoritedAndRemovedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed 1 song from Favorites and library} other{Removed {count} songs from Favorites and library}}'**
+  String libraryUnfavoritedAndRemovedMany(int count);
+
+  /// No description provided for @libraryFavoriteAddedWithLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to Favorites and library'**
+  String get libraryFavoriteAddedWithLibrary;
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -4833,6 +4893,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Added {count, plural, =1{1 song} other{{count} songs}} to “{name}”'**
   String plAddAddedToOne(int count, String name);
+
+  /// Toast: songs added to one playlist, with at least one online song also added to the library.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added to “{name}” and library} other{Added {count} songs to “{name}” and library}}'**
+  String plAddAddedToOneWithLibrary(int count, String name);
 
   /// Toast: nothing was added because the one playlist held every song.
   ///

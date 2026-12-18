@@ -7,8 +7,12 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../media/domain/track_info.dart';
+import '../../../domain/membership/library_membership.dart';
 import '../../../domain/playlists/playlist_ids.dart';
 import '../../../domain/playlists/playlist_models.dart';
+import '../../../state/browse/selection_providers.dart';
+import '../../../state/membership/membership_providers.dart';
 import '../../../state/playlists/playlist_page_controller.dart';
 import '../../../state/playlists/playlist_prefs_providers.dart';
 import '../../../state/playlists/playlist_providers.dart';
@@ -94,10 +98,16 @@ Future<void> deletePlaylistFlow(
 /// Asks, then removes every song from Favorites with an Undo toast. On the
 /// Favorites page the removal goes through the page's write gate (the list
 /// updates at once); elsewhere straight to the store.
+///
+/// When [favorites] includes online songs in the library, offers an unchecked
+/// option to also remove them from the library via confirmed-impact removal,
+/// with one Undo SnackBar restoring remote membership first and Favorites
+/// entries second.
 Future<void> clearFavoritesFlow(
   BuildContext context,
-  PlaylistDetail favorites,
-) async {
+  PlaylistDetail favorites, {
+  int Function()? now,
+}) async {
   assert(favorites.summary.isFavorites, 'Only Favorites is cleared');
   final l10n = AppLocalizations.of(context);
   final container = ProviderScope.containerOf(context);
@@ -107,22 +117,209 @@ Future<void> clearFavoritesFlow(
   final uids = [for (final e in favorites.entries) e.uid];
   if (uids.isEmpty) return;
 
-  final confirmed = await confirmAction(
-    context,
-    title: l10n.playlistClearFavoritesTitle,
-    message: l10n.playlistClearFavoritesBody(uids.length),
-    confirmLabel: l10n.playlistClearFavoritesConfirm,
-    destructive: true,
-  );
-  if (!confirmed) return;
+  final remoteCandidates = {
+    for (final e in favorites.entries)
+      if (e.info.status == TrackAvailability.remote) e.info.id,
+  };
+  if (remoteCandidates.isEmpty) {
+    final confirmed = await confirmAction(
+      context,
+      title: l10n.playlistClearFavoritesTitle,
+      message: l10n.playlistClearFavoritesBody(uids.length),
+      confirmLabel: l10n.playlistClearFavoritesConfirm,
+      destructive: true,
+    );
+    if (!confirmed || !rootContext.mounted) return;
+    await _clearFavoritesEntries(rootContext, container, messenger, l10n, uids);
+    return;
+  }
 
+  final membership = container.read(libraryMembershipProvider);
+  final selection = container.read(librarySelectionProvider.notifier);
+  int readNow() => now?.call() ?? DateTime.now().millisecondsSinceEpoch;
+
+  MembershipImpact impact;
   try {
-    final page = playlistPageProvider(PlaylistUids.favorites);
-    final removal = container.read(page.exists)
-        ? await container.read(page.notifier).remove(uids)
-        : await container
-              .read(playlistStoreProvider)
-              .removeEntries(PlaylistUids.favorites, uids);
+    impact = await membership.impactOf(remoteCandidates);
+  } on Object catch (e) {
+    _log.warning(
+      'Reading clear Favorites impact failed for ${remoteCandidates.length} '
+      'songs: ${e.runtimeType}',
+    );
+    if (messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+    }
+    return;
+  }
+
+  while (true) {
+    final remoteInLib = impact.remoteInLibrary;
+    if (remoteInLib.isEmpty) {
+      if (!rootContext.mounted) return;
+      final confirmed = await confirmAction(
+        rootContext,
+        title: l10n.playlistClearFavoritesTitle,
+        message: l10n.playlistClearFavoritesBody(uids.length),
+        confirmLabel: l10n.playlistClearFavoritesConfirm,
+        destructive: true,
+      );
+      if (!confirmed || !rootContext.mounted) return;
+      await _clearFavoritesEntries(
+        rootContext,
+        container,
+        messenger,
+        l10n,
+        uids,
+      );
+      return;
+    }
+
+    if (!rootContext.mounted) return;
+    final inPlaylists = remoteInLib
+        .where((id) => impact.playlistsByTrack[id]?.isNotEmpty ?? false)
+        .length;
+    final answer = await confirmWithCheck(
+      rootContext,
+      title: l10n.playlistClearFavoritesTitle,
+      message: l10n.playlistClearFavoritesBody(uids.length),
+      checkLabel: l10n.libraryUnfavoriteAlsoRemoveMany(remoteInLib.length),
+      checkSubtitle: inPlaylists > 0
+          ? l10n.libraryRemoveLossManyPlaylist(inPlaylists)
+          : null,
+      confirmLabel: l10n.playlistClearFavoritesConfirm,
+      confirmLabelChecked: l10n.playlistClearFavoritesConfirm,
+      destructive: true,
+      initial: false,
+    );
+    if (answer == null) return;
+    if (!answer.checked) {
+      if (!rootContext.mounted) return;
+      await _clearFavoritesEntries(
+        rootContext,
+        container,
+        messenger,
+        l10n,
+        uids,
+      );
+      return;
+    }
+
+    final timestamp = readNow();
+    final ConfirmedRemoval<RemoteRemoval> outcome;
+    try {
+      outcome = await membership.removeRemoteConfirmed(
+        remoteInLib,
+        timestamp,
+        confirmed: impact,
+      );
+    } on Object catch (e) {
+      _log.warning(
+        'Removing ${remoteInLib.length} online songs while clearing Favorites '
+        'failed: ${e.runtimeType}',
+      );
+      if (messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+      }
+      return;
+    }
+
+    switch (outcome) {
+      case RemovalImpactChanged(impact: final fresh):
+        impact = fresh;
+        continue;
+      case RemovalApplied(receipt: final remoteReceipt):
+        final remainingUids = [
+          for (final e in favorites.entries)
+            if (!remoteInLib.contains(e.info.id)) e.uid,
+        ];
+        PlaylistRemoval? localRemoval;
+        if (remainingUids.isNotEmpty) {
+          try {
+            localRemoval = await _removeFavoriteEntries(
+              container,
+              remainingUids,
+            );
+          } on Object catch (e) {
+            if (remoteReceipt.oldAddedAt.isNotEmpty) {
+              try {
+                await membership.undoRemoteRemoval(remoteReceipt, readNow());
+              } on Object catch (undoError) {
+                _log.warning(
+                  'Rolling back Favorites remote removal failed: '
+                  '${undoError.runtimeType}',
+                );
+              }
+            }
+            if (e is PlaylistWriteFailure && e.cancelled) return;
+            _log.warning(
+              'Clearing ${remainingUids.length} remaining Favorites entries '
+              'failed: ${e.runtimeType}',
+            );
+            if (messenger.mounted) {
+              showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+            }
+            return;
+          }
+        }
+        if (remoteReceipt.oldAddedAt.isNotEmpty) {
+          selection.removeAll(remoteReceipt.oldAddedAt.keys);
+        }
+        if (remoteReceipt.oldAddedAt.isEmpty && localRemoval == null) return;
+
+        final holder = container.read(playlistRemovalHolderProvider);
+        if (localRemoval != null) holder.hold(localRemoval);
+        if (!messenger.mounted) {
+          unawaited(
+            _commitBoth(membership, remoteReceipt, holder, localRemoval),
+          );
+          return;
+        }
+        showAppSnackBarOn(
+          messenger,
+          l10n.playlistClearedFavorites,
+          actionLabel: l10n.libraryMenuUndo,
+          onAction: () => unawaited(
+            _undoClearedFavorites(
+              container: container,
+              membership: membership,
+              remoteReceipt: remoteReceipt,
+              holder: holder,
+              localRemoval: localRemoval,
+              now: readNow(),
+              messenger: messenger,
+              l10n: l10n,
+            ),
+          ),
+          onClosedWithoutAction: () => unawaited(
+            _commitBoth(membership, remoteReceipt, holder, localRemoval),
+          ),
+        );
+        return;
+    }
+  }
+}
+
+Future<PlaylistRemoval?> _removeFavoriteEntries(
+  ProviderContainer container,
+  List<String> uids,
+) {
+  final page = playlistPageProvider(PlaylistUids.favorites);
+  return container.read(page.exists)
+      ? container.read(page.notifier).remove(uids)
+      : container
+            .read(playlistStoreProvider)
+            .removeEntries(PlaylistUids.favorites, uids);
+}
+
+Future<void> _clearFavoritesEntries(
+  BuildContext rootContext,
+  ProviderContainer container,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  List<String> uids,
+) async {
+  try {
+    final removal = await _removeFavoriteEntries(container, uids);
     if (removal == null || !rootContext.mounted) return;
     showRemovalToast(
       rootContext,
@@ -138,5 +335,66 @@ Future<void> clearFavoritesFlow(
       l10n,
       what: 'Clearing Favorites',
     );
+  }
+}
+
+Future<void> _undoClearedFavorites({
+  required ProviderContainer container,
+  required LibraryMembership membership,
+  required RemoteRemoval remoteReceipt,
+  required PlaylistRemovalHolder holder,
+  required PlaylistRemoval? localRemoval,
+  required int now,
+  required ScaffoldMessengerState messenger,
+  required AppLocalizations l10n,
+}) async {
+  if (localRemoval != null) holder.cancel(localRemoval);
+  var ok = true;
+  try {
+    // Restore online library membership first so the database trigger sees
+    // in_library = 1 and keeps the original added_at timestamp.
+    if (remoteReceipt.oldAddedAt.isNotEmpty) {
+      await membership.undoRemoteRemoval(remoteReceipt, now);
+    }
+    if (localRemoval != null) {
+      final page = playlistPageProvider(localRemoval.playlistUid);
+      final revived = container.read(page.exists)
+          ? await container.read(page.notifier).undo(localRemoval)
+          : await container
+                .read(playlistStoreProvider)
+                .undoRemoval(localRemoval);
+      if (revived == 0) ok = false;
+    }
+  } on Object catch (e) {
+    _log.warning(
+      'Undoing clear Favorites failed for '
+      '${remoteReceipt.oldAddedAt.length} online and '
+      '${localRemoval?.entryUids.length ?? 0} local entries: '
+      '${e.runtimeType}',
+    );
+    ok = false;
+  }
+  if (!ok && messenger.mounted) {
+    showAppSnackBarOn(messenger, l10n.libraryMenuUndoFailed);
+  }
+}
+
+Future<void> _commitBoth(
+  LibraryMembership membership,
+  RemoteRemoval remoteReceipt,
+  PlaylistRemovalHolder holder,
+  PlaylistRemoval? localRemoval,
+) async {
+  if (remoteReceipt.oldAddedAt.isNotEmpty) {
+    try {
+      await membership.commitRemoteRemoval(remoteReceipt);
+    } on Object catch (e) {
+      _log.warning(
+        'Committing Favorites remote removal failed: ${e.runtimeType}',
+      );
+    }
+  }
+  if (localRemoval != null) {
+    await holder.commit(localRemoval);
   }
 }

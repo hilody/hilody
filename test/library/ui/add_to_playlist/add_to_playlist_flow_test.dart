@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
 import 'support/flow_harness.dart';
 import 'support/picker_host.dart';
 
@@ -457,4 +460,83 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'remote song not yet in library added to one playlist shows library toast; already in library or many playlists stay plain',
+    (tester) async {
+      final env = await FlowEnv.open(tester);
+      final chill = await env.playlist(tester, 'Chill');
+      final road = await env.playlist(tester, 'Road trip');
+      final remoteSrc = await env.db(
+        tester,
+        () => addSource(
+          env.fx.db,
+          kind: SourceKind.plugin,
+          uid: 'plug-1',
+          name: 'Audius',
+        ),
+      );
+      final rNew = TrackId(
+        await env.db(
+          tester,
+          () => addTrack(
+            env.fx.db,
+            remoteSrc,
+            locator: 'r-new',
+            status: TrackStatus.remote,
+          ),
+        ),
+      );
+      final rMany = TrackId(
+        await env.db(
+          tester,
+          () => addTrack(
+            env.fx.db,
+            remoteSrc,
+            locator: 'r-many',
+            status: TrackStatus.remote,
+          ),
+        ),
+      );
+
+      final vi = l10nOf('vi');
+      // 1) Remote not in Library -> one playlist -> Vietnamese "và Thư viện" toast.
+      await env.start(tester, request: env.request([rNew]), locale: 'vi');
+      await tick(tester, 'Chill');
+      await pressAdd(tester, vi.playlistPickerAdd);
+      await pumpFlowUntil(
+        tester,
+        () => toast('Đã thêm vào “Chill” và Thư viện'),
+      );
+      await pumpFlowUntil(tester, () => env.ended);
+      await tester.pumpAndSettle();
+
+      // Verify K4 trigger marked it in_library = 1.
+      final row = await env.db(
+        tester,
+        () => (env.fx.db.select(
+          env.fx.db.tracks,
+        )..where((t) => t.id.equals(rNew.value))).getSingle(),
+      );
+      expect(row.inLibrary, 1);
+      expect(await env.held(tester, chill), [rNew.value]);
+
+      // 2) Same song (now ALREADY in Library) -> one playlist -> plain toast.
+      await env.start(tester, request: env.request([rNew]), locale: 'vi');
+      await tick(tester, 'Road trip');
+      await pressAdd(tester, vi.playlistPickerAdd);
+      await pumpFlowUntil(tester, () => toast('Đã thêm 1 bài vào “Road trip”'));
+      await pumpFlowUntil(tester, () => env.ended);
+      await tester.pumpAndSettle();
+
+      // 3) Remote not in Library -> many playlists -> plain many-playlists toast (open Q6).
+      await env.start(tester, request: env.request([rMany]), locale: 'vi');
+      await tick(tester, 'Chill');
+      await tick(tester, 'Road trip');
+      await pressAdd(tester, vi.playlistPickerAdd);
+      await pumpFlowUntil(tester, () => toast('Đã thêm 1 bài vào 2 playlist'));
+      await pumpFlowUntil(tester, () => env.ended);
+      expect(await env.held(tester, road), contains(rMany.value));
+    },
+  );
 }

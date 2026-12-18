@@ -344,7 +344,15 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `CloudArtistTopSongsPage` (`›` when > 5), `loadCloudArtistSongs` (cap
   `maxPagedRows`), `CloudCover` (local hints -> `cloudBrowseCoverProvider`).
   `playCloudSongs`, `CloudFavoriteButton`, queueing, and saving playlists (deduped,
-  cap `maxPagedRows`) call `browseTrackWriterProvider.ensureTrack`.
+  cap `maxPagedRows`) call `browseTrackWriterProvider.ensureTrack`. On Subsonic
+  song menus (`openCloudSongMenu`), group 1 adds an Add / Remove from library
+  row (`MenuItemId.library`) driven by `OnlineLibraryLocators.read`
+  (`cloudLibraryLocatorsProvider` in `cloud_play.dart`): adding calls
+  `browseTrackWriterProvider.addToLibrary` with a plain toast, removing runs
+  `removeFromLibraryAndSay`. Both `CloudFavoriteButton` and `openCloudSongMenu`
+  route favorites through `favoriteAndSay` and `unfavoriteAndSay` (clearing
+  `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
+  cancelled).
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/

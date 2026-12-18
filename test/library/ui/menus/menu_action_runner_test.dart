@@ -6,11 +6,14 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/folder_exclusion_providers.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
 import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
@@ -23,12 +26,30 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../support/fake_favorites.dart';
 import '../../../support/fake_playback_commands.dart';
+import '../../browse/support/library_fixture.dart';
 import '../../playlists/support/playlist_fixtures.dart';
+import '../membership/membership_invariant.dart';
 import '../support/ui_harness.dart';
 import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
+
+class _LocalMembership implements LibraryMembership {
+  @override
+  Future<MembershipImpact> impactOf(Iterable<TrackId> ids) async =>
+      MembershipImpact(
+        localIds: ids.toSet(),
+        remoteIds: const {},
+        remoteInLibrary: const {},
+        favoriteRemote: const {},
+        playlistsByTrack: const {},
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Rig {
   _Rig(
@@ -64,6 +85,7 @@ Future<_Rig> _pump(
       playbackCommandsProvider.overrideWithValue(playback),
       folderExclusionsProvider.overrideWithValue(exclusions),
       favoritesControllerProvider.overrideWithValue(favorites),
+      libraryMembershipProvider.overrideWithValue(_LocalMembership()),
       fileManagerProvider.overrideWithValue(files),
       ...overrides,
     ],
@@ -430,4 +452,94 @@ void main() {
     expect(logged, contains('opening a page failed'));
     expect(logged, isNot(contains('secret')));
   });
+
+  testWidgets(
+    'MenuAction.favorite routes online songs through favoriteAndSay and unfavoriteAndSay',
+    (tester) async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final remoteSrc = await addSource(
+        db,
+        kind: SourceKind.plugin,
+        name: 'Audius',
+        root: 'audius',
+      );
+      final r1 = TrackId(
+        await addLibraryTrack(
+          db,
+          source: remoteSrc,
+          locator: 'm-r1',
+          title: 'Blinding Lights',
+          artists: ['The Weeknd'],
+          status: TrackStatus.remote,
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+      late BuildContext root;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) {
+                root = Navigator.of(context, rootNavigator: true).context;
+                return const Scaffold(body: Text('home'));
+              },
+            ),
+          ),
+        ),
+      );
+      final runner = MenuActionRunner(container, root);
+
+      // 1) Favorite ON for remote outside library -> adds to library + toast.
+      await runner.run(MenuAction.favorite([r1], on: true));
+      await tester.pumpAndSettle();
+      expect(find.text('Added to Favorites and library'), findsOneWidget);
+      var row = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(r1.value))).getSingle();
+      expect(row.inLibrary, 1);
+
+      // 2) Favorite OFF -> asks; Cancel keeps favorite & library; settled waits.
+      var done = false;
+      unawaited(runner.run(MenuAction.favorite([r1], on: false)).then((_) {}));
+      unawaited(runner.settled().then((_) => done = true));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove from Favorites?'), findsOneWidget);
+      expect(done, isFalse);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(done, isTrue);
+
+      // 3) Favorite OFF with check ON -> removes from library + Undo restores.
+      unawaited(runner.run(MenuAction.favorite([r1], on: false)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SelectionRow));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Remove from library'),
+      );
+      await tester.pumpAndSettle();
+      await runner.settled();
+      row = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(r1.value))).getSingle();
+      expect(row.inLibrary, 0);
+      await expectLibraryMembershipInvariant(db);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      row = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(r1.value))).getSingle();
+      expect(row.inLibrary, 1);
+      await expectLibraryMembershipInvariant(db);
+    },
+  );
 }

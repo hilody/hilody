@@ -1233,5 +1233,69 @@
         "format": "decimalPattern"
       }
     }
-  }
+  },
+  "libraryUnfavoriteTitleOne": "Remove from Favorites?",
+  "libraryUnfavoriteTitleMany": "{count, plural, =1{Remove 1 song from Favorites?} other{Remove {count} songs from Favorites?}}",
+  "@libraryUnfavoriteTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyOne": "“{title}” will no longer be in Favorites.",
+  "@libraryUnfavoriteBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyMany": "{count, plural, =1{1 song will no longer be in Favorites.} other{{count} songs will no longer be in Favorites.}}",
+  "@libraryUnfavoriteBodyMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteAlsoRemoveOne": "Also remove from library",
+  "libraryUnfavoriteAlsoRemoveMany": "{count, plural, =1{Also remove 1 online song from library} other{Also remove {count} online songs from library}}",
+  "@libraryUnfavoriteAlsoRemoveMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedMany": "{count, plural, =1{Removed 1 song from Favorites} other{Removed {count} songs from Favorites}}",
+  "@libraryUnfavoritedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedOne": "Removed “{title}” from Favorites and library",
+  "@libraryUnfavoritedAndRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedMany": "{count, plural, =1{Removed 1 song from Favorites and library} other{Removed {count} songs from Favorites and library}}",
+  "@libraryUnfavoritedAndRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFavoriteAddedWithLibrary": "Added to Favorites and library"
 }

@@ -63,6 +63,19 @@
       }
     }
   },
+  "plAddAddedToOneWithLibrary": "{count, plural, =1{Added to “{name}” and library} other{Added {count} songs to “{name}” and library}}",
+  "@plAddAddedToOneWithLibrary": {
+    "description": "Toast: songs added to one playlist, with at least one online song also added to the library.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "plAddNothingNewOne": "Every song is already in “{name}”",
   "@plAddNothingNewOne": {
     "description": "Toast: nothing was added because the one playlist held every song.",

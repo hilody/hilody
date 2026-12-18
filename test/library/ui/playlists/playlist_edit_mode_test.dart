@@ -1,24 +1,42 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_prefs_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/browse/library_labels.dart';
 import 'package:hilody/src/library/ui/playlists/page/playlist_hero.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_page.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/library/ui/songs/song_tile_edit.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_cover_importer.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
+import '../../../support/memory_settings_store.dart';
+import '../../../support/test_app_paths.dart';
+import '../../playlists/support/playlist_fixtures.dart';
+import 'support/playlist_menu_support.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
-    show PlaylistUiHarness, canTap, toggled, pumpLiveUntil;
+    show PlaylistUiHarness, canTap, drain, toggled, pumpLiveUntil;
 import 'support/reorder_support.dart';
+import 'support/test_store.dart';
 
 const _titles = ['Alpha', 'Bravo', 'Cello'];
 
@@ -92,6 +110,106 @@ void main() {
       h.router.pop();
       await settlePlaylistPage(t);
       expect(byAnyIconButton(l10n.plScreensEditList), findsOneWidget);
+    });
+
+    testWidgets('switching tabs ends edit mode when tickers turn off', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(360, 800);
+      addTearDown(t.view.reset);
+
+      final fixture = (await t.runAsync(PlaylistFixture.open))!;
+      final root = Directory.systemTemp.createTempSync('hilody_pl_tab');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final uid = (await t.runAsync(() async {
+        final tracks = [
+          for (final title in _titles) await fixture.track(title),
+        ];
+        return fixture.repo.createPlaylist(
+          name: 'Mix',
+          description: '',
+          tracks: tracks,
+        );
+      }))!;
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(fixture.db),
+          playlistStoreProvider.overrideWithValue(TestStore(fixture.repo)),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
+          coverImporterProvider.overrideWithValue(FakeCoverImporter()),
+          customCoverKeepAliveProvider.overrideWithValue(Duration.zero),
+          fileManagerProvider.overrideWithValue(NoFileManager()),
+          playbackCommandsProvider.overrideWithValue(FakePlaybackCommands()),
+        ],
+      );
+      addTearDown(container.dispose);
+      late StatefulNavigationShell navShell;
+      final router = GoRouter(
+        initialLocation: '/playlist',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, shell) {
+              navShell = shell;
+              return shell;
+            },
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/playlist',
+                    builder: (_, _) => Scaffold(body: PlaylistPage(uid: uid)),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/other',
+                    builder: (_, _) =>
+                        const Scaffold(body: Center(child: Text('OTHER TAB'))),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await settlePlaylistPage(t);
+      final l10n = pageL10n(t);
+
+      await t.tap(byAnyIconButton(l10n.plScreensEditList));
+      await settlePlaylistPage(t);
+      expect(byAnyIconButton(l10n.plScreensEditDone), findsOneWidget);
+
+      // Switch to the other tab -> branch 0 stays mounted with tickers disabled.
+      navShell.goBranch(1);
+      await settlePlaylistPage(t);
+      expect(find.text('OTHER TAB'), findsOneWidget);
+
+      // Return to branch 0 -> edit mode has ended.
+      navShell.goBranch(0);
+      await settlePlaylistPage(t);
+      expect(byAnyIconButton(l10n.plScreensEditList), findsOneWidget);
+      expect(byAnyIconButton(l10n.plScreensEditDone), findsNothing);
+
+      await t.pumpWidget(const SizedBox());
+      await drain(t);
     });
 
     pageTest('removing the last entry leaves edit mode', (t) async {

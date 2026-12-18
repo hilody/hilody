@@ -157,9 +157,10 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
     final editing = widget.edit.editing;
     final empty = widget.detail.entries.isEmpty;
     final onTop = pageOnTop;
-    if (editing && (empty || !onTop) && !widget.edit.dragging) {
-      // Nothing left to edit, or the page is covered (a drag in progress
-      // ends first).
+    if (editing && (empty || !tickersEnabled) && !widget.edit.dragging) {
+      // Nothing left to edit, or an opaque route / tab switch covered the
+      // page (a drag in progress ends first; a confirmation dialog above keeps
+      // tickers enabled so edit mode stays open).
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.edit.exit();
       });

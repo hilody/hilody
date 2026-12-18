@@ -9,14 +9,15 @@ import 'package:flutter/widgets.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../database/state/database_providers.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
-import '../../../../library/state/favorites_providers.dart';
 import '../../../../library/state/play/play_requests.dart';
 import '../../../../library/ui/favorite_heart_button.dart';
+import '../../../../library/ui/membership/favorite_flows.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../data/lookup/online_favorite_locators.dart';
+import '../../../data/lookup/online_library_locators.dart';
 
 final _log = Logger('cloud.play');
 
@@ -29,6 +30,11 @@ final cloudFavoriteLocatorsProvider = StreamProvider.autoDispose
           OnlineFavoriteLocators(ref.watch(appDatabaseProvider))
               .watch(accountUid),
     );
+
+/// One-shot lookup of which song locators for a cloud source are in the library.
+final cloudLibraryLocatorsProvider = Provider<OnlineLibraryLocators>(
+  (ref) => OnlineLibraryLocators(ref.watch(appDatabaseProvider)),
+);
 
 /// Maps song locator to persisted [TrackId] for the last playback started on a
 /// cloud list, so the currently playing row can highlight itself.
@@ -204,7 +210,6 @@ class _CloudFavoriteButtonState extends ConsumerState<CloudFavoriteButton> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final failed = AppLocalizations.of(context).libraryFavoriteFailed;
     final writer = ref.read(browseTrackWriterProvider);
-    final favorites = ref.read(favoritesControllerProvider);
     final accountUid = widget.accountUid;
     final song = widget.song;
     final mine = ++_writeNo;
@@ -212,9 +217,9 @@ class _CloudFavoriteButtonState extends ConsumerState<CloudFavoriteButton> {
       _intended = intended;
       _written = false;
     });
+    final List<TrackId> ids;
     try {
-      final ids = await writer.ensureTrack(accountUid, [song]);
-      await favorites.setFavorite(ids, intended);
+      ids = await writer.ensureTrack(accountUid, [song]);
     } on Object catch (e) {
       _log.warning('cloud favorite write failed: ${e.runtimeType}');
       if (messenger != null && messenger.mounted) {
@@ -224,6 +229,18 @@ class _CloudFavoriteButtonState extends ConsumerState<CloudFavoriteButton> {
       return;
     }
     if (!mounted || _writeNo != mine) return;
+    final done = intended
+        ? await favoriteAndSay(context, ids)
+        : await unfavoriteAndSay(
+            context,
+            ids,
+            singleTitle: cloudSongTitle(song),
+          );
+    if (!mounted || _writeNo != mine) return;
+    if (!done) {
+      setState(_clear);
+      return;
+    }
     if (_member == intended) {
       setState(_clear);
       return;

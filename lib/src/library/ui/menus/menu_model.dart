@@ -259,10 +259,9 @@ class MenuSpec {
   /// (a song's "Add to playlist" leaves out the playlist it is listed in).
   final MenuOrigin? origin;
 
-  /// True when toggling Favourite changes other rows of this menu (e.g. an
-  /// online song outside the Library enters the Library on ♥, changing its
-  /// Library row and Go-to targets), so tapping ♥ closes the menu instead of
-  /// staying open with stale rows.
+  /// True when tapping Favourite can change library membership (adding ♥ to an
+  /// online song outside the Library, or un-favoriting an online song), so
+  /// tapping ♥ closes the menu instead of staying open with stale rows.
   final bool favoriteClosesMenu;
 
   /// A copy with [groups] and / or [queueIds] replaced; every other field is

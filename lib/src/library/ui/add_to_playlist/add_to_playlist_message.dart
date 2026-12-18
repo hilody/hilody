@@ -6,7 +6,11 @@ import 'add_to_playlist_model.dart';
 /// The suffix strings carry their own leading `, `, so parts are joined by
 /// plain concatenation; a second sentence (playlists deleted meanwhile) is
 /// joined with `. `.
-String addToPlaylistMessage(AppLocalizations l10n, AddSummary s) {
+String addToPlaylistMessage(
+  AppLocalizations l10n,
+  AddSummary s, {
+  bool addedToLibrary = false,
+}) {
   // Nothing was written anywhere (every target gone, nothing created).
   if (s.failed) return l10n.playlistAddFailed;
 
@@ -20,7 +24,11 @@ String addToPlaylistMessage(AppLocalizations l10n, AddSummary s) {
           : l10n.plAddNothingNewMany(s.playlists),
     );
   } else if (one) {
-    b.write(l10n.plAddAddedToOne(s.singleAdded, name));
+    b.write(
+      addedToLibrary
+          ? l10n.plAddAddedToOneWithLibrary(s.singleAdded, name)
+          : l10n.plAddAddedToOne(s.singleAdded, name),
+    );
     if (s.singleSkipped > 0) b.write(l10n.plAddSkippedSuffix(s.singleSkipped));
     if (s.moved > 0) b.write(l10n.plAddMovedSuffix(s.moved));
   } else {
