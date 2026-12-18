@@ -13,6 +13,7 @@ const List<String> databaseCompanions = [
   customCoversDirName,
   'plugins',
   'plugin-logs',
+  'skins',
 ];
 
 /// `bootstrap`'s `recoverDatabase` on iOS. The user cannot reach the database

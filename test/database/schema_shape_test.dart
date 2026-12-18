@@ -54,6 +54,7 @@ void main() {
         'plugin_repos',
         'plugins',
         'plugin_data',
+        'skins',
       }),
     );
   });
@@ -172,6 +173,7 @@ void main() {
         'playlist_entries_track',
         'saved_items_lookup',
         'plugins_repo_entry',
+        'skins_repo_entry',
       }),
     );
   });
@@ -184,10 +186,11 @@ void main() {
     expect(fk['action'], 'RESTRICT');
   });
 
-  test('plugins and plugin_repos reference nothing', () async {
+  test('plugins, plugin_repos and skins reference nothing', () async {
     final fks = await rows(_allForeignKeys);
     expect(fks.where((r) => r['tbl'] == 'plugins'), isEmpty);
     expect(fks.where((r) => r['tbl'] == 'plugin_repos'), isEmpty);
+    expect(fks.where((r) => r['tbl'] == 'skins'), isEmpty);
   });
 
   test('every foreign key into tracks is RESTRICT', () async {

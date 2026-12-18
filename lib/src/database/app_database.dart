@@ -68,6 +68,7 @@ void configureConnection(CommonDatabase db) {
     PluginRepos,
     Plugins,
     PluginData,
+    Skins,
     AiConversations,
     AiMessages,
   ],
@@ -167,11 +168,17 @@ class AppDatabase extends $AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(skins);
+        await m.createIndex(skinsRepoEntry);
+      }
+    },
     beforeOpen: (details) async {
       // `journal_mode` is a property of the file, set once by
       // [configureConnection]; only per-connection pragmas repeat here.
@@ -180,11 +187,10 @@ class AppDatabase extends $AppDatabase {
       await customStatement('PRAGMA journal_size_limit = 8388608');
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA recursive_triggers = ON');
-      // Pre-release guard: schema v1 changes in place, so a file from an older
-      // build is refused. After the first schema bump migrations take over and
-      // a migrated file no longer matches a fresh schema text for text, so the
-      // guard switches itself off there.
-      if (!_isReferenceDatabase && schemaVersion == 1) {
+      // Schema guard: runs after onCreate / onUpgrade to catch unmigrated
+      // drift or incompatible dev files whose tables/indexes/triggers do not
+      // match the current reference schema.
+      if (!_isReferenceDatabase) {
         await verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
       }
       // No transaction is in flight at open, so a set switch is stale

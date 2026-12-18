@@ -85,6 +85,7 @@ void main() {
       'custom_covers/covers/a.jpg',
       'plugins/x/plugin.json',
       'plugin-logs/x.log',
+      'skins/x/skin.json',
     ];
     for (final f in files) {
       File('${paths.dataDir.path}/$f')

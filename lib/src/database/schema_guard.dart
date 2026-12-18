@@ -1,8 +1,7 @@
 import 'package:drift/drift.dart';
 
 /// Start of the message [verifyDevSchema] throws; callers recognise it by text.
-const String oldSchemaMessage =
-    'hilody.db was created by an older build of schema v1';
+const String oldSchemaMessage = 'hilody.db schema does not match this build';
 
 /// One schema object: its normalized SQL and the table it belongs to.
 typedef SchemaObject = ({String sql, String table});
@@ -39,9 +38,9 @@ Future<String> databaseFilePath(DatabaseConnectionUser db) async {
   return rows.isEmpty ? '' : (rows.first.read<String?>('file') ?? '');
 }
 
-/// Pre-release guard (runs in every build while `schemaVersion` is 1): fails
-/// when the database file was created by an older build of schema v1, which
-/// keeps `schemaVersion` at 1 while tables change.
+/// Schema guard (runs in `beforeOpen` after `onCreate` / `onUpgrade`): fails
+/// when the database file does not match the current reference schema (for
+/// example an incompatible older dev file or a broken migration).
 ///
 /// Compares every table, index and trigger of the reference schema (a fresh
 /// in-memory database from [openReference]) with [db]. Tables that only [db]
