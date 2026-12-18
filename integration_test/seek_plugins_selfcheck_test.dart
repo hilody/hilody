@@ -815,9 +815,11 @@ void main() {
         final band = slotRect(scope);
         final host = bleedHostFor(scope);
         final gesture = gestureIn(scope);
-        final inner = gesture.evaluate().isNotEmpty
-            ? tester.getRect(gesture.first)
-            : band;
+        // No touch area means the frame cannot be measured: fail, never
+        // fall back to the slot box (wider on the phone, so it would pass).
+        check(gesture.evaluate().isNotEmpty, '$label: no KSeekGestureArea');
+        if (gesture.evaluate().isEmpty) return;
+        final inner = tester.getRect(gesture.first);
         final frame = seekBleedFrameFor(inner, host);
         final layers = find.descendant(
           of: slotIn(scope),
