@@ -20,7 +20,9 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `setup:` so it runs on the database isolate) sets pragmas in this exact order:
   1. `PRAGMA busy_timeout = 5000` (first, because switching to WAL needs a lock
      another process may hold);
-  2. `PRAGMA journal_mode = WAL` (file-persistent; in-memory reports `memory`);
+  2. `PRAGMA journal_mode = WAL` (file-persistent; in-memory reports `memory`).
+     **Skipped for a v1 file:** WAL is switched on only after the v1 → v2 upgrade
+     commits, so a refused v1 file keeps its journal mode;
   3. `PRAGMA synchronous = NORMAL` (app crash loses nothing; only power/OS crash
      can drop trailing commits);
   4. `PRAGMA journal_size_limit = 8388608` (shrinks `-wal` to 8 MiB);
@@ -56,7 +58,14 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `newerSchemaMessage` without modifying the file or triggering old-schema
   recovery, and runs `onUpgrade` step by step for older versions (each step is
   idempotent so an interrupted upgrade reopens cleanly; v1 → v2 creates `skins`
-  and `skins_repo_entry`). `beforeOpen` runs `verifyDevSchema`
+  and `skins_repo_entry`). **v1 → v2:** a read-only pre-check compares the file
+  with the supported v1 baseline and refuses case-insensitive name collisions
+  with the objects it creates; known additive gaps (missing indexes) are
+  repaired and the skin tables created inside one `BEGIN IMMEDIATE`
+  transaction, then both new objects are verified (owner table and SQL). Any
+  other difference, or a uniqueness conflict while repairing, rolls back and
+  fails with the distinct "incompatible database" error (no move-aside, version
+  stays 1); busy and I/O errors are rethrown unchanged. `beforeOpen` runs `verifyDevSchema`
   (`lib/src/database/schema_guard.dart`) only when no migration ran
   (`details.versionBefore == details.versionNow`), comparing `dumpSchema` of a
   fresh in-memory `_ReferenceAppDatabase` against the opened file (skipping
