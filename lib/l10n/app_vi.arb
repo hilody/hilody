@@ -10217,9 +10217,28 @@
   "skinsAddCardLabel": "Thêm",
   "skinsAddCardSemantics": "Thêm skin từ Cửa hàng",
   "skinsStateHasUpdate": "Có bản mới",
+  "skinsStateShowingOnTrack": "Đang hiện ở bài này",
   "skinsStateUnreadable": "Không đọc được",
+  "skinsRandomSwitchTitle": "Đổi ngẫu nhiên theo từng bài",
+  "skinsRandomSwitchSubtitle": "Mỗi bài một skin trong {count} skin đã cài.",
+  "@skinsRandomSwitchSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsRandomSwitchNeedTwo": "Cần ít nhất 2 skin đã cài.",
   "skinsSeekBarUsing": "Đang dùng {style}.",
   "@skinsSeekBarUsing": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUsingRandomOff": "Đang dùng {style}. Đã tắt đổi ngẫu nhiên.",
+  "@skinsSeekBarUsingRandomOff": {
     "placeholders": {
       "style": {
         "type": "String"

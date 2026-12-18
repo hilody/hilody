@@ -185,3 +185,27 @@ final Setting<SeekFallbackChoice> seekFallbackChoiceSetting = Setting(
   decode: SeekFallbackChoice.decode,
   encode: (v) => v.wire,
 );
+
+/// Settings key `playback.seek_skin_random`, default off: pick a random
+/// installed readable seek bar skin for each queue entry.
+final Setting<bool> seekSkinRandomSetting = Setting<bool>(
+  'playback.seek_skin_random',
+  false,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('Not a bool: $json');
+  },
+  encode: (v) => v,
+);
+
+/// Settings key `playback.seek_skin_before_random`: the [SeekStyleChoice] held
+/// before random-per-song was turned on, restored when random turns off (or
+/// shown while fewer than 2 readable skins are available). Null when unset;
+/// unknown or malformed stored values fall back to null.
+final Setting<SeekStyleChoice?> seekSkinBeforeRandomSetting =
+    Setting<SeekStyleChoice?>(
+      'playback.seek_skin_before_random',
+      null,
+      decode: (json) => json == null ? null : SeekStyleChoice.decode(json),
+      encode: (v) => v?.wire,
+    );

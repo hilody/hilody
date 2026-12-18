@@ -3,16 +3,18 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
+import '../../../../playback/domain/seek_skin_random.dart';
 import '../../../../playback/domain/seek_style_choice.dart';
 import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/domain/skin_seek_style.dart';
-import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
+import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
@@ -26,6 +28,8 @@ import 'seek_bar_skin_preview_tile.dart';
 import 'seek_bar_skin_sheet.dart';
 import 'seek_bar_style_labels.dart';
 import 'seek_bar_style_sheet.dart';
+
+final _log = Logger('seek_bar_skins_page');
 
 /// Skins-backed Seek bar sub-page of Appearance (hidden until phase 6 swaps
 /// routes): live preview, one unified grid of built-ins followed by all
@@ -71,7 +75,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   );
 
   void _customiseShown() {
-    final shown = ref.read(resolvedSeekStyleProvider).shownMain;
+    final shown = ref.read(seekRandomResolvedStyleProvider).shownMain;
     switch (shown) {
       case DrawnBuiltin(:final style):
         _customise(style);
@@ -83,16 +87,26 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     }
   }
 
+  void _logWriteFailure(String action, Future<Object?> future) {
+    unawaited(() async {
+      try {
+        await future;
+      } on Object catch (e, st) {
+        _log.warning('$action failed: $e', e, st);
+      }
+    }());
+  }
+
   void _selectChoice(
     SeekStyleChoice next,
     AppLocalizations l10n,
     Map<String, InstalledSkinSeekStyle> skinsById,
   ) {
-    final previous = ref.read(seekStyleChoiceProvider);
-    if (previous == next) return;
     final container = ProviderScope.containerOf(context);
-    final notifier = ref.read(seekStyleChoiceProvider.notifier);
-    notifier.set(next);
+    final randomNotifier = ref.read(seekRandomStateProvider.notifier);
+    final result = randomNotifier.chooseStyle(next);
+    if (!result.changed) return;
+    _logWriteFailure('choosing seek bar style', result.persisted);
     final name = switch (next) {
       BuiltinSeekStyle(:final style) => seekBarStyleTitle(l10n, style),
       SkinSeekStyle(:final installId) => skinsById[installId]?.name ?? '',
@@ -100,13 +114,16 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     };
     if (name.isEmpty) return;
     _showReplacingChoiceSnackBar(
-      message: l10n.skinsSeekBarUsing(name),
+      message: result.turnedOffRandom
+          ? l10n.skinsSeekBarUsingRandomOff(name)
+          : l10n.skinsSeekBarUsing(name),
       actionLabel: l10n.settingsSeekBarColourUndo,
-      onAction: () {
-        if (container.read(seekStyleChoiceProvider) == next) {
-          notifier.set(previous);
-        }
-      },
+      onAction: () => _logWriteFailure(
+        'undoing seek bar style choice',
+        container
+            .read(seekRandomStateProvider.notifier)
+            .undoChooseStyle(result, applied: next),
+      ),
     );
   }
 
@@ -160,7 +177,16 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final l10n = AppLocalizations.of(context);
     final title = l10n.settingsSeekBarStylesTitle;
     final actions = ref.watch(seekBarSkinActionsProvider);
-    final resolved = ref.watch(resolvedSeekStyleProvider);
+    final resolved = ref.watch(seekRandomResolvedStyleProvider);
+    final randomState = ref.watch(seekRandomStateProvider);
+    final installedAsync = ref.watch(installedSkinSeekStylesProvider);
+    final failures = ref.watch(skinDecodeFailuresProvider);
+    final readableCount = installedAsync.hasValue
+        ? readableRandomSkins(
+            installedAsync.requireValue,
+            failures.reconciled(installedAsync.requireValue.byId),
+          ).length
+        : 0;
     final description = _activeDescription(l10n, resolved);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     return SettingsScaffold(
@@ -168,7 +194,11 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       parentPath: SettingsPaths.appearance,
       maxWidth: KLayout.settingsWide,
       children: [
-        SeekPreviewCard(clock: _clock, onCustomise: _customiseShown),
+        SeekPreviewCard(
+          clock: _clock,
+          onCustomise: _customiseShown,
+          useRandomSkins: true,
+        ),
         SetupSection(
           card: false,
           title: Text(title),
@@ -195,7 +225,14 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
             ),
           ),
           children: [
-            _grid(l10n, resolved, actions),
+            _grid(
+              l10n,
+              resolved,
+              randomState,
+              installedAsync,
+              failures,
+              actions,
+            ),
             if (description.isNotEmpty) ...[
               const KGap(KSpace.x3),
               Padding(
@@ -209,7 +246,12 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
               ),
             ],
             const KGap(KSpace.x3),
-            SetupCard(children: [_fallbackRow(l10n, resolved)]),
+            SetupCard(
+              children: [
+                _randomRow(l10n, readableCount, randomState.active),
+                _fallbackRow(l10n, resolved),
+              ],
+            ),
           ],
         ),
         const SeekBarColourSection(),
@@ -229,13 +271,14 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   Widget _grid(
     AppLocalizations l10n,
     ResolvedSeekStyles resolved,
+    SeekRandomState randomState,
+    AsyncValue<InstalledSkinSeekStyles> installedAsync,
+    SkinDecodeFailures failures,
     SeekBarSkinActions actions,
   ) {
     final tuning = ref.watch(seekStyleTuningProvider);
     final paint = ref.watch(seekPaintProvider);
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
-    final installedAsync = ref.watch(installedSkinSeekStylesProvider);
-    final failures = ref.watch(skinDecodeFailuresProvider);
 
     final installed = installedAsync.value;
     final skins = installed?.list ?? const <InstalledSkinSeekStyle>[];
@@ -243,6 +286,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         installed?.byId ?? const <String, InstalledSkinSeekStyle>{};
     final showAddCard = installedAsync.hasValue && skins.isEmpty;
 
+    final randomActive = randomState.active;
+    final randomCurrentId = randomState.current?.installId;
     final shown = resolved.shownMain;
     final shownBuiltin = shown is DrawnBuiltin ? shown.style : null;
     final selectedChoice = switch (shown) {
@@ -289,9 +334,10 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
               selectedHint: l10n.settingsSeekBarCardSelectedHint(
                 seekBarStyleTitle(l10n, kind),
               ),
-              // Tapping Bars while it stands in for an unreadable skin chooses
-              // Bars instead of opening Bars' customise sheet.
-              onReselect: resolved.main == BuiltinSeekStyle(kind)
+              // Tapping Bars while it stands in for an unreadable skin (or
+              // while random is on) chooses Bars instead of opening its sheet.
+              onReselect:
+                  !randomActive && resolved.main == BuiltinSeekStyle(kind)
                   ? () => _customise(kind)
                   : null,
               onLongPress: () => _customise(kind),
@@ -301,6 +347,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
               l10n: l10n,
               skin: raw.applyingFailures(failures),
               star: star,
+              randomActive: randomActive,
+              showingOnTrack: randomActive && raw.installId == randomCurrentId,
             ),
         ],
       ),
@@ -311,6 +359,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     required AppLocalizations l10n,
     required InstalledSkinSeekStyle skin,
     required DrawnSeekStyle? star,
+    required bool randomActive,
+    required bool showingOnTrack,
   }) {
     final id = skin.installId;
     final unreadable = !skin.isReadable;
@@ -318,6 +368,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final String? status;
     if (unreadable) {
       status = l10n.skinsStateUnreadable;
+    } else if (showingOnTrack) {
+      status = l10n.skinsStateShowingOnTrack;
     } else if (skin.hasUpdate) {
       status = l10n.skinsStateHasUpdate;
     } else {
@@ -334,8 +386,35 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       fallback: starred,
       fallbackLabel: l10n.settingsSeekBarFallbackMark,
       selectedHint: l10n.settingsSeekBarCardSelectedHint(skin.name),
-      onReselect: () => _customiseSkin(skin),
+      onReselect: unreadable || !randomActive
+          ? () => _customiseSkin(skin)
+          : null,
       onLongPress: unreadable ? null : () => _customiseSkin(skin),
+    );
+  }
+
+  Widget _randomRow(
+    AppLocalizations l10n,
+    int readableCount,
+    bool randomActive,
+  ) {
+    final canEnable = readableCount >= minReadableSkinsForRandom;
+    return KSwitchRow(
+      title: Text(l10n.skinsRandomSwitchTitle),
+      subtitle: Text(
+        canEnable
+            ? l10n.skinsRandomSwitchSubtitle(readableCount)
+            : l10n.skinsRandomSwitchNeedTwo,
+      ),
+      switchLabel: l10n.skinsRandomSwitchTitle,
+      lockedLabel: canEnable ? null : l10n.skinsRandomSwitchNeedTwo,
+      value: canEnable && randomActive,
+      onChanged: canEnable
+          ? (v) => _logWriteFailure(
+              'toggling random seek bar skin',
+              ref.read(seekRandomStateProvider.notifier).setEnabled(v),
+            )
+          : null,
     );
   }
 

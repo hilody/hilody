@@ -13667,11 +13667,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsStateHasUpdate => 'Update available';
 
   @override
+  String get skinsStateShowingOnTrack => 'Showing on this track';
+
+  @override
   String get skinsStateUnreadable => 'Cannot be read';
+
+  @override
+  String get skinsRandomSwitchTitle => 'Random skin per track';
+
+  @override
+  String skinsRandomSwitchSubtitle(int count) {
+    return 'One skin per track from $count installed skins.';
+  }
+
+  @override
+  String get skinsRandomSwitchNeedTwo => 'Needs at least 2 installed skins.';
 
   @override
   String skinsSeekBarUsing(String style) {
     return 'Using $style.';
+  }
+
+  @override
+  String skinsSeekBarUsingRandomOff(String style) {
+    return 'Using $style. Random skin turned off.';
   }
 
   @override

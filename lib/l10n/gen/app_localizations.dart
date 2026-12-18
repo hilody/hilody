@@ -19028,17 +19028,47 @@ abstract class AppLocalizations {
   /// **'Update available'**
   String get skinsStateHasUpdate;
 
+  /// Second line on the skin card currently picked while random skin per track is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing on this track'**
+  String get skinsStateShowingOnTrack;
+
   /// Second line on an installed skin card when its package or assets cannot be read.
   ///
   /// In en, this message translates to:
   /// **'Cannot be read'**
   String get skinsStateUnreadable;
 
+  /// Title of the random skin per track switch on the seek bar skins page.
+  ///
+  /// In en, this message translates to:
+  /// **'Random skin per track'**
+  String get skinsRandomSwitchTitle;
+
+  /// Subtitle of the random skin per track switch when at least 2 readable skins are installed.
+  ///
+  /// In en, this message translates to:
+  /// **'One skin per track from {count} installed skins.'**
+  String skinsRandomSwitchSubtitle(int count);
+
+  /// Subtitle of the disabled random skin per track switch when fewer than 2 readable skins are installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs at least 2 installed skins.'**
+  String get skinsRandomSwitchNeedTwo;
+
   /// Snack bar after choosing a seek bar style or skin.
   ///
   /// In en, this message translates to:
   /// **'Using {style}.'**
   String skinsSeekBarUsing(String style);
+
+  /// Snack bar after choosing a seek bar style or skin while random skin per track was on.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {style}. Random skin turned off.'**
+  String skinsSeekBarUsingRandomOff(String style);
 
   /// Notice under the seek bar preview when the chosen skin cannot be read.
   ///
