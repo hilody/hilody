@@ -145,9 +145,7 @@ class RepoSourceGeneration {
         entry.schema != schema ||
         entry.path != path ||
         entry.size != size ||
-        entry.sha256 != sha256 ||
-        entry.needsNewerApp ||
-        !entry.hasSeekbar) {
+        entry.sha256 != sha256) {
       return false;
     }
     final currentParts = normalizeSkinParts(entry.parts);

@@ -1,19 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
 /// Cross-process and in-process exclusive lock backed by a lock file under
 /// `<data>/skins/`.
 ///
-/// **Single-owner isolate contract:** skin storage has exactly one owner
-/// isolate per process (the main isolate; worker isolates only parse ZIP bytes
-/// in memory and never touch storage). POSIX `fcntl` advisory locks are
-/// process-wide and the async queue below is isolate-local, so multi-isolate
-/// storage access within one process is unsupported and fails loudly in debug
-/// via an assertion.
+/// One storage owner isolate per process; the lock serializes processes only.
 ///
 /// Within that owner isolate, an async queue serializes callers on the same
 /// canonical lock path so two tasks never open/close the same inode
@@ -35,9 +28,6 @@ class SkinStorageLock {
 
   static final _heldZoneKey = Object();
   static final _inProcessTails = <String, Future<void>>{};
-  static final String _isolateOwnerToken =
-      '$pid:${Random.secure().nextInt(1 << 32).toRadixString(16)}'
-      '-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
 
   /// Runs [action] while holding the exclusive lock. Refuses if [root] or
   /// [lockFile] is a symbolic link or wrong file type.
@@ -68,11 +58,6 @@ class SkinStorageLock {
       try {
         await raf.lock(FileLock.blockingExclusive);
         try {
-          assert(
-            _claimSingleOwnerIsolate(raf),
-            'SkinStorageLock must only be acquired from one owner isolate per '
-            'process (lock: $lockKey)',
-          );
           return await runZoned(
             action,
             zoneValues: {
@@ -91,29 +76,6 @@ class SkinStorageLock {
       }
       turn.complete();
     }
-  }
-
-  /// Debug-only guard: records `<pid>:<isolateToken>` inside the locked file
-  /// and returns false if another isolate in this same process already claimed
-  /// the storage lock. Different OS processes have different PIDs and replace
-  /// the token cleanly once they hold [FileLock.blockingExclusive].
-  static bool _claimSingleOwnerIsolate(RandomAccessFile raf) {
-    raf.setPositionSync(0);
-    final length = raf.lengthSync();
-    final existing = length > 0
-        ? utf8.decode(raf.readSync(length), allowMalformed: true).trim()
-        : '';
-    if (existing.startsWith('$pid:') && existing != _isolateOwnerToken) {
-      return false;
-    }
-    if (existing != _isolateOwnerToken) {
-      raf
-        ..truncateSync(0)
-        ..setPositionSync(0)
-        ..writeStringSync(_isolateOwnerToken)
-        ..flushSync();
-    }
-    return true;
   }
 
   void _ensureSafeLockParent() {

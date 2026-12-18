@@ -1313,18 +1313,123 @@ void main() {
           ),
         ]);
 
+        var writeCalls = 0;
+        final countedFiles = SkinFiles(
+          dir,
+          clock: () => ++now,
+          writeFile: (file, bytes) async {
+            writeCalls++;
+            await file.writeAsBytes(bytes, flush: true);
+          },
+        );
+        final countedInstaller = SkinInstaller(
+          queue: queue,
+          rows: rows,
+          repoRows: repoRows,
+          catalogs: catalogs,
+          held: held,
+          writer: SkinWriter(rows: rows, files: countedFiles),
+          activity: actions.activity,
+        );
+
         expect(
-          await actions.installer.install(prep.token),
+          await countedInstaller.install(prep.token),
           isA<SkinInstallRefused>().having(
             (r) => r.failure,
             'failure',
             InstallFailure.needsNewerApp,
           ),
         );
+        expect(writeCalls, 0);
         expect(tokens.peek(prep.token), isNull);
-        expect(await files.listFolders(), isEmpty);
+        expect(await countedFiles.listFolders(), isEmpty);
         expect(await rows.byId(prep.installId), isNull);
       },
     );
+
+    test('pre-check refuses changed but still seekbar-capable parts set with zero writes', () async {
+      final v1 = _skinZip(id: 'partschg', version: 1, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(
+          id: 'partschg',
+          version: 1,
+          parts: const ['seekbar'],
+          zip: v1,
+        ),
+      ]);
+      final prep =
+          (await held.prepareFromRepo(repoId, 'partschg').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+
+      await saveRepo([
+        skinEntry(
+          id: 'partschg',
+          version: 1,
+          parts: const ['seekbar', 'cover'],
+          zip: v1,
+        ),
+      ]);
+
+      var writeCalls = 0;
+      final countedFiles = SkinFiles(
+        dir,
+        clock: () => ++now,
+        writeFile: (file, bytes) async {
+          writeCalls++;
+          await file.writeAsBytes(bytes, flush: true);
+        },
+      );
+      final countedInstaller = SkinInstaller(
+        queue: queue,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        held: held,
+        writer: SkinWriter(rows: rows, files: countedFiles),
+        activity: actions.activity,
+      );
+
+      expect(
+        await countedInstaller.install(prep.token),
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.reviewStale,
+        ),
+      );
+      expect(writeCalls, 0);
+      expect(tokens.peek(prep.token), isNull);
+      expect(await countedFiles.listFolders(), isEmpty);
+      expect(await rows.byId(prep.installId), isNull);
+    });
+
+    test('pure reorder of declared parts is accepted', () async {
+      final v1 = _skinZip(id: 'partsord', version: 1, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(
+          id: 'partsord',
+          version: 1,
+          parts: const ['seekbar', 'cover'],
+          zip: v1,
+        ),
+      ]);
+      final prep =
+          (await held.prepareFromRepo(repoId, 'partsord').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+
+      await saveRepo([
+        skinEntry(
+          id: 'partsord',
+          version: 1,
+          parts: const ['cover', 'seekbar'],
+          zip: v1,
+        ),
+      ]);
+
+      expect(await actions.installer.install(prep.token), isA<SkinInstalled>());
+      expect(await rows.liveById(prep.installId), isNotNull);
+    });
   });
 }

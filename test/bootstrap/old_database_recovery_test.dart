@@ -227,6 +227,103 @@ void main() {
     }
   });
 
+  test('a populated v1 database with a case-colliding Skins table is refused '
+      'across two bootstraps without recovery', () async {
+    final schemaSql = File('test/database/fixtures/schema_v1.sql')
+        .readAsStringSync();
+    final raw = sqlite.sqlite3.open(file.path);
+    late List<Map<String, Object?>> schemaBefore;
+    try {
+      raw
+        ..execute(schemaSql)
+        ..execute(
+          'INSERT INTO sources (uid, kind, name, added_at, updated_at) '
+          "VALUES ('src:collide', 'local', 'Music', 1, 1)",
+        )
+        ..execute(
+          'INSERT INTO tracks (uid, source_id, locator, rel_path, title, '
+          'added_at, updated_at) '
+          "VALUES ('trk:collide', 1, 'keep.flac', 'keep.flac', 'Keep', 1, 1)",
+        )
+        ..execute('CREATE TABLE Skins (repo_url TEXT, id TEXT)')
+        ..execute(
+          "INSERT INTO Skins (repo_url, id) VALUES ('https://r.example.com', 'legacy')",
+        )
+        ..execute('PRAGMA user_version = 1')
+        ..execute('PRAGMA journal_mode = DELETE');
+      schemaBefore = [
+        for (final r in raw.select(
+          'SELECT type, name, tbl_name, sql FROM sqlite_master '
+          'ORDER BY type, name',
+        ))
+          {
+            'type': r['type'],
+            'name': r['name'],
+            'tbl_name': r['tbl_name'],
+            'sql': r['sql'],
+          },
+      ];
+    } finally {
+      raw.close();
+    }
+    final companion = File('${paths.dataDir.path}/skins/s1/skin.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"id":"keep-collision"}');
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await expectLater(
+        start(recover: recoverOldDatabase),
+        throwsA(
+          allOf(
+            predicate(
+              isIncompatibleMigrationError,
+              'isIncompatibleMigrationError',
+            ),
+            predicate((Object e) => !isOldSchemaError(e), '!isOldSchemaError'),
+            predicate(
+              (Object e) => !isNewerSchemaError(e),
+              '!isNewerSchemaError',
+            ),
+          ),
+        ),
+        reason: 'bootstrap attempt ${attempt + 1}',
+      );
+      expect(oldFolders(), isEmpty);
+      expect(companion.readAsStringSync(), '{"id":"keep-collision"}');
+      expect(File('${file.path}-wal').existsSync(), isFalse);
+
+      final check = sqlite.sqlite3.open(file.path);
+      try {
+        expect(
+          (check.select('PRAGMA journal_mode').first['journal_mode']! as String)
+              .toLowerCase(),
+          'delete',
+        );
+        expect(check.select('PRAGMA user_version').first['user_version'], 1);
+        final schemaAfter = [
+          for (final r in check.select(
+            'SELECT type, name, tbl_name, sql FROM sqlite_master '
+            'ORDER BY type, name',
+          ))
+            {
+              'type': r['type'],
+              'name': r['name'],
+              'tbl_name': r['tbl_name'],
+              'sql': r['sql'],
+            },
+        ];
+        expect(schemaAfter, schemaBefore);
+        expect(check.select('SELECT id FROM Skins').first['id'], 'legacy');
+        expect(
+          check.select('SELECT uid FROM tracks').first['uid'],
+          'trk:collide',
+        );
+      } finally {
+        check.close();
+      }
+    }
+  });
+
   test('files only the old database knows move with it', () async {
     await writeOldDatabase();
     final files = [

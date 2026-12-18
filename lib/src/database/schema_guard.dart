@@ -20,6 +20,13 @@ const String incompatibleMigrationBaselineMessage =
 /// upgrade.
 const Set<String> _v2SchemaObjects = {'table:skins', 'index:skins_repo_entry'};
 
+/// Verified v1 -> v2 migration plan returned by [preflightV1Baseline].
+typedef V1ToV2MigrationPlan = ({
+  List<({String name, SchemaObject expected})> missingIndexes,
+  SchemaObject skinsTable,
+  SchemaObject skinsRepoEntryIndex,
+});
+
 /// One schema object: its normalized SQL and the table it belongs to.
 typedef SchemaObject = ({String sql, String table});
 
@@ -80,6 +87,7 @@ Future<void> verifyDevSchema(
     await reference.close();
   }
   final actual = await dumpSchema(db);
+  const statsCtlKey = 'table:play_stats_ctl';
   final differing = [
     for (final e in expected.entries)
       if (actual[e.key] != e.value) e.key,
@@ -88,7 +96,9 @@ Future<void> verifyDevSchema(
           !expected.containsKey(e.key) &&
           expected.containsKey('table:${e.value.table}'))
         'extra ${e.key}',
-    if (actual.containsKey('table:play_stats_ctl') && !await _hasStatsSeed(db))
+    if (actual[statsCtlKey] != null &&
+        actual[statsCtlKey] == expected[statsCtlKey] &&
+        !await _hasStatsSeed(db))
       'missing seed row of play_stats_ctl',
   ]..sort();
   if (differing.isEmpty) return;
@@ -99,25 +109,34 @@ Future<void> verifyDevSchema(
   );
 }
 
-/// Checks a v1 database against the supported v1 baseline before migrating to
-/// v2. Returns missing additive v1 indexes `(name, sql)` that can be repaired
-/// with `IF NOT EXISTS`. Known partial v2 skin objects from an interrupted
-/// upgrade are permitted when their SQL matches the reference schema. Any other
-/// difference throws [StateError] with [incompatibleMigrationBaselineMessage]
-/// before any DDL runs or v2 is stamped.
-Future<List<({String name, String sql})>> preflightV1Baseline(
-  DatabaseConnectionUser db, {
-  required GeneratedDatabase Function() openReference,
-}) async {
+/// Opens a fresh reference database, dumps its schema, and closes it.
+Future<Map<String, SchemaObject>> loadReferenceSchema(
+  GeneratedDatabase Function() openReference,
+) async {
   final reference = openReference();
-  final Map<String, SchemaObject> expected;
   try {
-    expected = await dumpSchema(reference);
+    return await dumpSchema(reference);
   } finally {
     await reference.close();
   }
+}
+
+/// Checks a v1 database against the supported v1 baseline before migrating to
+/// v2. Returns missing additive v1 indexes that can be repaired with
+/// `IF NOT EXISTS`, plus the expected reference shapes of the v2 skin objects.
+/// Known partial v2 skin objects from an interrupted upgrade are permitted when
+/// their SQL and owner table match the reference schema. Any other difference
+/// (including case-insensitive name collisions across SQLite's shared
+/// table/view/index namespace) throws [StateError] with
+/// [incompatibleMigrationBaselineMessage] before any DDL runs or v2 is stamped.
+Future<V1ToV2MigrationPlan> preflightV1Baseline(
+  DatabaseConnectionUser db, {
+  required GeneratedDatabase Function() openReference,
+  Map<String, SchemaObject>? expectedSchema,
+}) async {
+  final expected = expectedSchema ?? await loadReferenceSchema(openReference);
   final actual = await dumpSchema(db);
-  final missingIndexes = <({String name, String sql})>[];
+  final missingIndexes = <({String name, SchemaObject expected})>[];
   final incompatible = <String>[];
 
   for (final e in expected.entries) {
@@ -131,7 +150,7 @@ Future<List<({String name, String sql})>> preflightV1Baseline(
     if (e.key.startsWith('index:') && !actual.containsKey(e.key)) {
       missingIndexes.add((
         name: e.key.substring('index:'.length),
-        sql: e.value.sql,
+        expected: e.value,
       ));
     } else {
       incompatible.add(e.key);
@@ -144,7 +163,32 @@ Future<List<({String name, String sql})>> preflightV1Baseline(
       incompatible.add('extra ${e.key}');
     }
   }
-  if (actual.containsKey('table:play_stats_ctl') && !await _hasStatsSeed(db)) {
+  // Reject case-insensitive name collisions across SQLite's shared
+  // table/view/index namespace for every object this migration creates.
+  final createdByLowerName = <String, String>{
+    for (final key in _v2SchemaObjects)
+      key.substring(key.indexOf(':') + 1).toLowerCase(): key,
+    for (final idx in missingIndexes)
+      idx.name.toLowerCase(): 'index:${idx.name}',
+  };
+  final namespaceRows = await db.customSelect('''
+    SELECT type, name FROM sqlite_master
+    WHERE type IN ('table', 'view', 'index')
+  ''').get();
+  for (final r in namespaceRows) {
+    final type = r.read<String>('type');
+    final name = r.read<String>('name');
+    final expectedKey = createdByLowerName[name.toLowerCase()];
+    if (expectedKey == null) continue;
+    final actualKey = '$type:$name';
+    if (actualKey != expectedKey || !actual.containsKey(expectedKey)) {
+      incompatible.add('collision $actualKey ($expectedKey)');
+    }
+  }
+  const statsCtlKey = 'table:play_stats_ctl';
+  if (actual[statsCtlKey] != null &&
+      actual[statsCtlKey] == expected[statsCtlKey] &&
+      !await _hasStatsSeed(db)) {
     incompatible.add('missing seed row of play_stats_ctl');
   }
   if (incompatible.isNotEmpty) {
@@ -155,7 +199,11 @@ Future<List<({String name, String sql})>> preflightV1Baseline(
     );
   }
   missingIndexes.sort((a, b) => a.name.compareTo(b.name));
-  return missingIndexes;
+  return (
+    missingIndexes: missingIndexes,
+    skinsTable: expected['table:skins']!,
+    skinsRepoEntryIndex: expected['index:skins_repo_entry']!,
+  );
 }
 
 /// The stats triggers only run while `play_stats_ctl` has its row 1.

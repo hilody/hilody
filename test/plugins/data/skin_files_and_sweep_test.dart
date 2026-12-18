@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +10,6 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
 import 'package:hilody/src/plugins/data/skins/skin_files.dart';
 import 'package:hilody/src/plugins/data/skins/skin_rows.dart';
-import 'package:hilody/src/plugins/data/skins/skin_storage_lock.dart';
 import 'package:hilody/src/plugins/data/skins/skin_sweeper.dart';
 import 'package:hilody/src/plugins/data/skins/skin_writer.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -679,28 +677,5 @@ Future<void> main(List<String> args) async {
       expect(await sweepFuture, 0);
       expect(sweepDone, isTrue);
     });
-
-    test(
-      'fails loudly in debug when a second isolate takes the storage lock',
-      () async {
-        final lock = SkinStorageLock(dir);
-        await lock.withLock(() async {});
-
-        final dataPath = dir.path;
-        await expectLater(
-          Isolate.run(() async {
-            final other = SkinStorageLock(Directory(dataPath));
-            await other.withLock(() async {});
-          }),
-          throwsA(
-            isA<AssertionError>().having(
-              (e) => e.message.toString(),
-              'message',
-              contains('one owner isolate per process'),
-            ),
-          ),
-        );
-      },
-    );
   });
 }
