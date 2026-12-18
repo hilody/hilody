@@ -1,6 +1,7 @@
 import 'dart:async' show FutureOr, unawaited;
 
 import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
+import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
 import '../../../../database/remote_library_folders.dart';
@@ -24,7 +25,10 @@ import '../subsonic/subsonic_row_builder.dart';
 const maxBrowseLibraryAdd = 1000;
 
 const _sqlChunk = 500;
+const _coverRefChunk = 250;
 const _maxConcurrentCoverImports = 4;
+
+final _log = Logger('library.cloud.browse_track_writer');
 
 typedef _ExistingRow = ({
   int id,
@@ -355,6 +359,7 @@ final class BrowseTrackWriter {
       for (final built in builtTracks) built.row,
     ], statusPolicy: statusPolicy);
 
+    final coverRefs = <({int trackId, String coverSrc})>[];
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       final id = ids[i];
@@ -363,15 +368,35 @@ final class BrowseTrackWriter {
       if (!isWebDav) {
         final coverRef = item.serverTags?.coverRef;
         if (coverRef != null && coverRef.trim().isNotEmpty) {
-          await upsertTrackDetails(
-            _db,
-            TrackDetailsCompanion(
-              trackId: Value(id),
-              coverSrc: Value(coverRef),
-            ),
-          );
+          coverRefs.add((trackId: id, coverSrc: coverRef));
         }
       }
+    }
+    if (coverRefs.isNotEmpty) {
+      await _writeCoverRefs(coverRefs);
+    }
+  }
+
+  Future<void> _writeCoverRefs(
+    List<({int trackId, String coverSrc})> refs,
+  ) async {
+    for (var from = 0; from < refs.length; from += _coverRefChunk) {
+      final end = from + _coverRefChunk > refs.length
+          ? refs.length
+          : from + _coverRefChunk;
+      final part = refs.sublist(from, end);
+      await _db.customInsert(
+        'INSERT INTO track_details (track_id, cover_src) VALUES '
+        '${List.filled(part.length, '(?, ?)').join(', ')} '
+        'ON CONFLICT (track_id) DO UPDATE SET cover_src = excluded.cover_src',
+        variables: [
+          for (final entry in part) ...[
+            Variable<int>(entry.trackId),
+            Variable<String>(entry.coverSrc),
+          ],
+        ],
+        updates: {_db.trackDetails},
+      );
     }
   }
 
@@ -493,7 +518,8 @@ final class BrowseTrackWriter {
     try {
       await Future<void>.value();
       client = await resolveClient(accountUid);
-    } catch (_) {
+    } on Exception catch (e) {
+      _log.warning('cover import client lookup failed (${e.runtimeType})');
       return;
     }
     if (client == null) return;
@@ -507,8 +533,9 @@ final class BrowseTrackWriter {
         final ref = refs[next++];
         try {
           await coverImport.load(sourceId, ref, resolved, CancelToken());
-        } catch (_) {
+        } on Exception catch (e) {
           // Keep individual cover failures isolated.
+          _log.warning('cover import failed (${e.runtimeType})');
         }
       }
     }

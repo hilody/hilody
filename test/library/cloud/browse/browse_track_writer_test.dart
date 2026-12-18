@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart'
-    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,7 +100,7 @@ class _FakeCoverImporter implements CoverImporter {
     if (fail) {
       failedAttempts++;
       if (!failureObserved.isCompleted) failureObserved.complete();
-      throw StateError('import failed');
+      throw const FileSystemException('import failed');
     }
     completed++;
     final key = 'cov-key-$completed';
@@ -148,7 +148,7 @@ class _CountingCoverImport extends SubsonicCoverImport {
       }
     }
     if (ref == throwOnRef) {
-      throw StateError('load threw synchronously for $ref');
+      throw const SourceError(SourceErrorKind.unreachable);
     }
     final gate = gates?[ref];
     final f = gate != null
@@ -973,7 +973,7 @@ void main() {
         covers: covers,
         clientFor: (_) {
           if (!syncAttempted.isCompleted) syncAttempted.complete();
-          throw StateError('sync resolver failure');
+          throw const SourceError(SourceErrorKind.unreachable);
         },
         now: () => clock,
       );
@@ -991,7 +991,7 @@ void main() {
         covers: covers,
         clientFor: (_) async {
           if (!asyncAttempted.isCompleted) asyncAttempted.complete();
-          throw StateError('async resolver failure');
+          throw const SourceError(SourceErrorKind.unreachable);
         },
         now: () => clock,
       );
@@ -2268,5 +2268,81 @@ void main() {
         );
       },
     );
+
+    test(
+      'addToLibrary batches cover_src detail writes for large Subsonic adds',
+      () async {
+        final detailCounter = _DetailInsertCounter();
+        final countedDb = AppDatabase(
+          NativeDatabase.memory(setup: configureConnection)
+              .interceptWith(detailCounter),
+        );
+        addTearDown(countedDb.close);
+        final src = await addSource(
+          countedDb,
+          kind: SourceKind.subsonic,
+          uid: 'sub-batch',
+        );
+        await countedDb
+            .into(countedDb.sourceMounts)
+            .insert(
+              SourceMountsCompanion.insert(sourceId: Value(src), addedAt: 1000),
+            );
+        final batchWriter = BrowseTrackWriter(countedDb, now: () => 5000);
+        final items = [
+          for (var i = 0; i < 600; i++)
+            _subsonicItem('sub-batch', 'song-$i', coverRef: 'art-${i % 20}'),
+        ];
+        await batchWriter.addToLibrary('sub-batch', items);
+
+        expect(detailCounter.detailInserts, lessThanOrEqualTo(10));
+        final detailRows = await countedDb.select(countedDb.trackDetails).get();
+        expect(detailRows, hasLength(600));
+      },
+    );
+
+    test('background cover import rethrows programming Errors instead of swallowing them', () async {
+      final covers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: _FakeCoverImporter(),
+      );
+      final writerWithBug = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (_) => throw StateError('resolver-bug'),
+        now: () => clock,
+      );
+      final uncaught = Completer<Object>();
+      await runZonedGuarded(
+        () async {
+          await writerWithBug.addToLibrary(subsonicUid, [
+            _subsonicItem(subsonicUid, 'bug-1', coverRef: 'art-bug'),
+          ]);
+          await pumpEventQueue();
+        },
+        (error, _) {
+          if (!uncaught.isCompleted) uncaught.complete(error);
+        },
+      );
+      expect(
+        await uncaught.future.timeout(const Duration(seconds: 1)),
+        isA<StateError>(),
+      );
+    });
   });
+}
+
+class _DetailInsertCounter extends QueryInterceptor {
+  int detailInserts = 0;
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (statement.contains('track_details')) detailInserts++;
+    return super.runInsert(executor, statement, args);
+  }
 }

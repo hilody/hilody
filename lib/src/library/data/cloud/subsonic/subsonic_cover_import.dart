@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Variable;
+import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
 import '../../../../foundation/async/cancel_token.dart';
@@ -8,6 +9,8 @@ import '../../../../media/domain/cover_colors.dart' as media;
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../domain/scan/scan_versions.dart';
 import '../../scan/native_cover_import.dart';
+
+final _log = Logger('library.cloud.subsonic_cover_import');
 
 /// Call after committing cover_src. Concurrent adds on one account share work.
 class SubsonicCoverImport {
@@ -85,8 +88,9 @@ class SubsonicCoverImport {
       } finally {
         await dir.delete(recursive: true);
       }
-    } catch (_) {
+    } on Exception catch (e) {
       // Missing artwork, offline servers and native import failures are optional.
+      _log.warning('subsonic cover import failed (${e.runtimeType})');
     }
   }
 }

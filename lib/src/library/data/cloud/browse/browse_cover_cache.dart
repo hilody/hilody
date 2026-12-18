@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
+
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
 import '../../../../storage/domain/cloud/browse/library_cloud_browse.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import 'account_browse_runner.dart';
+
+final _log = Logger('library.cloud.browse_cover_cache');
 
 /// Rounds 2x the display card pixel size up to 300 or 600 for thumbnail fetches.
 int browseCoverSize(num cardPx) => cardPx * 2 <= 300 ? 300 : 600;
@@ -135,7 +139,8 @@ final class BrowseCoverCache {
         if (effectiveLocalMissKey != null) {
           markLocalMiss(uid, effectiveLocalMissKey);
         }
-      } catch (_) {
+      } on Exception catch (e) {
+        _log.fine('local browse cover fallback failed (${e.runtimeType})');
         if (cancel.isCancelled || !runner.isActive(uid, gen)) return null;
       }
     }
@@ -158,7 +163,8 @@ final class BrowseCoverCache {
         cancel: cancel,
         expectedGeneration: gen,
       );
-    } catch (_) {
+    } on Exception catch (e) {
+      _log.fine('remote browse cover fetch failed (${e.runtimeType})');
       return null;
     }
 

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/scan/title_language.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
@@ -71,18 +72,45 @@ void main() {
       expect(result.owners, isEmpty);
     },
   );
-  test('a failed native batch leaves only that range unknown', () async {
-    final calls = <int>[];
+  test(
+    'a failed native batch leaves only that range unknown and logs type only',
+    () async {
+      final logs = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
+      final calls = <int>[];
+      final detector = RustTitleLanguageDetector(
+        batch: ({required titles}) async {
+          calls.add(titles.length);
+          if (titles.first == '500') throw const FormatException('secret-msg');
+          return List.filled(
+            titles.length,
+            titles.first == '0' ? 'eng' : 'vie',
+          );
+        },
+      );
+      final out = await detector.detect(List.generate(1001, (i) => '$i'));
+      expect(calls, [500, 500, 1]);
+      expect(out, [
+        ...List.filled(500, 'eng'),
+        ...List.filled(500, null),
+        'vie',
+      ]);
+      expect(
+        logs.any(
+          (r) =>
+              r.message.contains('FormatException') &&
+              !r.message.contains('secret-msg'),
+        ),
+        isTrue,
+      );
+    },
+  );
+  test('RustTitleLanguageDetector rethrows programming errors', () async {
     final detector = RustTitleLanguageDetector(
-      batch: ({required titles}) async {
-        calls.add(titles.length);
-        if (titles.first == '500') throw StateError('unavailable');
-        return List.filled(titles.length, titles.first == '0' ? 'eng' : 'vie');
-      },
+      batch: ({required titles}) async => throw StateError('bug'),
     );
-    final out = await detector.detect(List.generate(1001, (i) => '$i'));
-    expect(calls, [500, 500, 1]);
-    expect(out, [...List.filled(500, 'eng'), ...List.filled(500, null), 'vie']);
+    await expectLater(detector.detect(['Hello']), throwsStateError);
   });
   test('cardTrackRow writes base keys and applies AlbumGrouping switches', () {
     final card = track(
