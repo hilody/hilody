@@ -10,6 +10,8 @@ import '../../plugins/domain/package/seekbar_spec.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/seek_skin_loader.dart';
 import '../domain/plugin_seek_style.dart';
+import '../domain/skin_seek_style.dart';
+import 'installed_skin_seek_styles_provider.dart';
 import 'seek_skin_queue.dart';
 
 final _log = Logger('seek_skin');
@@ -271,6 +273,84 @@ final seekSkinProvider = FutureProvider.autoDispose
           isCancelled: isCancelled,
         );
       });
+    }, retry: _noRetry);
+
+/// Whether [skin] hit a non-timeout decode, parse, header or missing-asset
+/// failure. Transient timeouts are retried once and never permanently mark a
+/// skin unreadable.
+bool hasPermanentDecodeFailure(DecodedSkin skin) =>
+    skin.problems.values.any((reason) => reason != 'timeout');
+
+/// What identifies one decoded installed skin: the skin style (equality covers
+/// installId, version, sha256 and revision, so an update or reinstall is a new
+/// key) and the normalised pixel density.
+typedef SeekSkinStyleKey = ({InstalledSkinSeekStyle style, double dpr});
+
+/// The key for an installed skin [style] at screen [dpr] (rounded to 0.25 and
+/// clamped to 1..4). Equality includes [style.installId], [style.version],
+/// [style.sha256], [style.revision] and normalised [dpr].
+SeekSkinStyleKey seekSkinStyleKey(InstalledSkinSeekStyle style, double dpr) =>
+    (style: style, dpr: normalizeSkinDpr(dpr));
+
+/// The decoded images of an installed seek bar skin, read through
+/// [InstalledSkinSeekStyle.readAsset].
+///
+/// Uses the same concurrency queue (at most two decodes at once), single
+/// timeout retry, and disposal contract as [seekSkinProvider]. When decoding
+/// still has a non-timeout failure after the retry, the skin is recorded in
+/// [skinDecodeFailuresProvider] without modifying
+/// [installedSkinSeekStylesProvider], so the resolver falls back without a
+/// rebuild loop.
+final seekSkinStyleProvider = FutureProvider.autoDispose
+    .family<DecodedSkin, SeekSkinStyleKey>((ref, key) async {
+      final style = key.style;
+      final spec = style.spec;
+      if (spec == null || !style.isReadable) {
+        return DecodedSkin();
+      }
+      final loader = ref.read(seekSkinLoaderProvider);
+      final dpr = normalizeSkinDpr(key.dpr);
+      var disposed = false;
+      ref.onDispose(() => disposed = true);
+      final skin = await _decodeQueued(ref, (isCancelled) async {
+        final assets = <String, Uint8List>{};
+        final reader = style.readAsset;
+        for (final path in referencedAssets(spec)) {
+          if (isCancelled()) return null;
+          final name = assetNameOf(path);
+          if (name == null) continue;
+          Uint8List? bytes;
+          if (reader != null) {
+            try {
+              bytes = await reader(name);
+            } on Object catch (e) {
+              // Any read failure is a missing asset, never an error state.
+              _log.warning('A skin asset read failed: ${e.runtimeType}');
+            }
+          }
+          if (isCancelled()) return null;
+          if (bytes == null) {
+            _log.warning('A skin asset could not be read');
+          } else {
+            assets[name] = bytes;
+          }
+        }
+        return decodeSkin(
+          spec,
+          assets,
+          dpr,
+          loader: loader,
+          isCancelled: isCancelled,
+        );
+      });
+      if (!disposed && hasPermanentDecodeFailure(skin)) {
+        _log.warning(
+          'A skin failed to decode and is marked unreadable: '
+          '${skin.problems.values.toSet().join(', ')}',
+        );
+        ref.read(skinDecodeFailuresProvider.notifier).markFailed(style);
+      }
+      return skin;
     }, retry: _noRetry);
 
 /// A package the user is about to install: its spec and checked assets

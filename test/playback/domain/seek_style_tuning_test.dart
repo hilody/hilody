@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/plugin_style_origin.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
 
 import '../../support/memory_settings_store.dart';
 
@@ -401,5 +403,94 @@ void main() {
       final t = _empty.withValue('bars', 'density', 'dense');
       expect(t.withEntry('bars', null), _empty);
     });
+  });
+
+  group('skin styles', () {
+    const installId = 'skin-0123456789abcdef0123456789abcdef';
+    const id = 'skin:$installId';
+    const pluginId = 'plugin:plugin-0123456789abcdef0123456789abcdef';
+
+    test('recognises valid skin ids and rejects malformed ones', () {
+      expect(isSkinTuningId(id), isTrue);
+      expect(isSkinTuningId(pluginId), isFalse);
+      expect(
+        isSkinTuningId('skin:plugin-0123456789abcdef0123456789abcdef'),
+        isFalse,
+      );
+      expect(isSkinTuningId('skin:x'), isFalse);
+      expect(isSkinTuningId('bars'), isFalse);
+      expect(seekOriginOf(id), isNull);
+    });
+
+    test('codec keeps valid keys of skin entries and drops garbage', () {
+      final t = SeekStyleTuning.fromJson({
+        id: {
+          'density': 'dense',
+          'stroke': 'dots',
+          'colour': 'mine',
+          'amplitude': 'huge',
+          'unknown': 'x',
+        },
+        'skin:bad': {'stroke': 'dots'},
+      });
+      expect(t.toJson(), {
+        id: {'density': 'dense', 'stroke': 'dots', 'colour': 'mine'},
+      });
+    });
+
+    test(
+      'writes, overlays, locks and colour work through PluginStyleOrigin',
+      () {
+        final origin = pluginOrigin(
+          const spec.SeekbarSpec(
+            track: spec.FlatTrack(),
+            primary: spec.SkinRgbColor(0x112233),
+          ),
+        );
+        expect(PluginStyleOrigin.skinTuningId(installId), id);
+        final tuned = origin
+            .withValue(_empty, installId, 'stroke', 'dots', skin: true)
+            .withValue(
+              id,
+              'effect',
+              'comet',
+              origin: origin.values,
+              locked: origin.locked,
+            );
+        final withColour = origin.withValue(
+          tuned,
+          installId,
+          'colour',
+          'mine',
+          skin: true,
+        );
+        expect(withColour.toJson(), {
+          id: {'stroke': 'dots', 'colour': 'mine'},
+        });
+        expect(
+          origin.flatOptions(withColour, installId, skin: true),
+          const FlatSeekOptions(
+            stroke: FlatStroke.dots,
+            effect: FlatEffect.off,
+          ),
+        );
+        expect(origin.usesMyColour(withColour, installId, skin: true), isTrue);
+        expect(origin.changedKeys(withColour, installId, skin: true), [
+          'colour',
+          'stroke',
+        ]);
+        // Plugin key with same hex suffix stays isolated.
+        expect(withColour.flatOptions(pluginId), FlatSeekOptions.defaults);
+        expect(
+          origin
+              .withoutKey(withColour, installId, 'colour', skin: true)
+              .toJson(),
+          {
+            id: {'stroke': 'dots'},
+          },
+        );
+        expect(withColour.colourOf(id, ownColours: false), isNull);
+      },
+    );
   });
 }

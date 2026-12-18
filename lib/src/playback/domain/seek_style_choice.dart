@@ -6,6 +6,17 @@ import 'seek_bar_style.dart';
 /// (`plugin:<installId>`) in the style, fallback and tuning settings.
 const seekPluginPrefix = 'plugin:';
 
+/// Stored value prefix that names an installed seek bar skin
+/// (`skin:<installId>`) in the style, fallback and tuning settings.
+const seekSkinPrefix = 'skin:';
+
+final _skinInstallId = RegExp(r'^skin-[0-9a-f]{32}$');
+
+/// Whether [value] has the shape of a skin install id (`skin-` + 32 hex).
+/// Every skin id is checked with this before it becomes part of a path or
+/// stored reference.
+bool isSkinInstallIdShape(String value) => _skinInstallId.hasMatch(value);
+
 /// The install id in [stored] (`plugin:<installId>`), or null when [stored]
 /// is not a plugin value or the id has the wrong shape.
 String? seekPluginIdOf(String stored) {
@@ -14,8 +25,17 @@ String? seekPluginIdOf(String stored) {
   return isInstallIdShape(id) ? id : null;
 }
 
-/// What the user chose as the seek bar style: a built-in kind or an installed
-/// seek bar plugin. Stored under `playback.seek_bar_style`.
+/// The install id in [stored] (`skin:<installId>`), or null when [stored]
+/// is not a skin value or the id has the wrong shape.
+String? seekSkinIdOf(String stored) {
+  if (!stored.startsWith(seekSkinPrefix)) return null;
+  final id = stored.substring(seekSkinPrefix.length);
+  return isSkinInstallIdShape(id) ? id : null;
+}
+
+/// What the user chose as the seek bar style: a built-in kind, an installed
+/// seek bar plugin, or an installed seek bar skin. Stored under
+/// `playback.seek_bar_style`.
 sealed class SeekStyleChoice {
   const SeekStyleChoice();
 
@@ -27,8 +47,10 @@ sealed class SeekStyleChoice {
   /// [SeekBarStyle.bars]. Reading never rewrites the stored value.
   factory SeekStyleChoice.decode(Object? json) {
     if (json is String) {
-      final id = seekPluginIdOf(json);
-      if (id != null) return PluginSeekStyle(id);
+      final skinId = seekSkinIdOf(json);
+      if (skinId != null) return SkinSeekStyle(skinId);
+      final pluginId = seekPluginIdOf(json);
+      if (pluginId != null) return PluginSeekStyle(pluginId);
     }
     return BuiltinSeekStyle(
       enumByName(SeekBarStyle.values, json == 'waveform' ? 'bars' : json),
@@ -68,9 +90,26 @@ final class PluginSeekStyle extends SeekStyleChoice {
   int get hashCode => Object.hash(PluginSeekStyle, installId);
 }
 
+final class SkinSeekStyle extends SeekStyleChoice {
+  const SkinSeekStyle(this.installId);
+
+  final String installId;
+
+  @override
+  String get wire => '$seekSkinPrefix$installId';
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkinSeekStyle && other.installId == installId;
+
+  @override
+  int get hashCode => Object.hash(SkinSeekStyle, installId);
+}
+
 /// The style stood in while the chosen one has no waveform: a built-in
-/// fallback or an installed seek bar plugin (flat or squiggle base only; the
-/// resolver checks that). Stored under `playback.seek_bar_fallback`.
+/// fallback, an installed seek bar plugin, or an installed seek bar skin
+/// (flat, squiggle or strands base only; the resolver checks that). Stored
+/// under `playback.seek_bar_fallback`.
 sealed class SeekFallbackChoice {
   const SeekFallbackChoice();
 
@@ -79,8 +118,10 @@ sealed class SeekFallbackChoice {
   /// Decodes a stored value; throws [FormatException] for anything unknown.
   factory SeekFallbackChoice.decode(Object? json) {
     if (json is String) {
-      final id = seekPluginIdOf(json);
-      if (id != null) return PluginFallback(id);
+      final skinId = seekSkinIdOf(json);
+      if (skinId != null) return SkinFallback(skinId);
+      final pluginId = seekPluginIdOf(json);
+      if (pluginId != null) return PluginFallback(pluginId);
     }
     return BuiltinFallback(enumByName(SeekBarFallback.values, json));
   }
@@ -116,6 +157,22 @@ final class PluginFallback extends SeekFallbackChoice {
 
   @override
   int get hashCode => Object.hash(PluginFallback, installId);
+}
+
+final class SkinFallback extends SeekFallbackChoice {
+  const SkinFallback(this.installId);
+
+  final String installId;
+
+  @override
+  String get wire => '$seekSkinPrefix$installId';
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkinFallback && other.installId == installId;
+
+  @override
+  int get hashCode => Object.hash(SkinFallback, installId);
 }
 
 /// `playback.seek_bar_style` read as a [SeekStyleChoice] (default bars).

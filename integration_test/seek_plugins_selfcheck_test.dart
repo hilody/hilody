@@ -788,6 +788,7 @@ void main() {
         null => 'pending',
         DrawnBuiltin(:final style) => 'builtin:${style.name}',
         DrawnPlugin(:final plugin) => 'plugin:${plugin.installId}',
+        DrawnSkin(:final skin) => 'skin:${skin.installId}',
       };
 
       // ---- geometry, pixels --------------------------------------------------
