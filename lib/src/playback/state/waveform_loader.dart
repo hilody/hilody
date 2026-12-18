@@ -122,6 +122,7 @@ class _Session {
   /// wanted; that is not a failure, so the entry may be tried again.
   int? _cancelledEntry;
   bool _pumping = false;
+  int _wantRev = 0;
 
   /// The decision of what the bar shows first for the current entry; the
   /// jobs wait for it, so a cached waveform is never decoded.
@@ -148,6 +149,7 @@ class _Session {
   void _onWant(WaveformWant want) {
     final previous = _want;
     _want = want;
+    _wantRev++;
     final running = _runningEntry;
     if (running != null &&
         running != want.currentEntry &&
@@ -227,11 +229,20 @@ class _Session {
     _pumping = true;
     try {
       while (!_closed) {
+        final rev = _wantRev;
         await _showing;
+        if (_closed) return;
+        if (_wantRev != rev) continue;
         final next = await _nextTarget();
-        if (next == null || _closed) return;
+        if (_closed) return;
+        if (next == null) {
+          if (_wantRev != rev) continue;
+          return;
+        }
         final (entry, path) = next;
         final key = await _loader.repository.cacheKey(path);
+        if (_closed) return;
+        if (entry != _want.currentEntry && entry != _want.nextEntry) continue;
         final load = _loader.repository.load(path);
         _running = load;
         _runningEntry = entry;

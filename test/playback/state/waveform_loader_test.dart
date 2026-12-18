@@ -24,13 +24,17 @@ class _Harness {
   _Harness({int memory = 8}) {
     loader = WaveformLoader(
       repository: repo,
-      pathOf: (id) async => hasFile(id) ? _path(id) : null,
+      pathOf: (id) async {
+        await pathGates[id]?.future;
+        return hasFile(id) ? _path(id) : null;
+      },
       memoryEntries: memory,
     );
   }
 
   final repo = FakeWaveformRepository();
   bool Function(TrackId) hasFile = (_) => true;
+  final pathGates = <TrackId, Completer<void>>{};
   late final WaveformLoader loader;
   final wants = StreamController<WaveformWant>();
   final views = <WaveformView>[];
@@ -382,6 +386,63 @@ void main() {
       expect(h.views.last.entryId, 2);
       expect(h.views.last.status, WaveformStatus.ready);
       expect(h.views.last.levels, [2, 3, 4]);
+      await h.close();
+    },
+  );
+
+  test('a newer want arriving during a path lookup still decodes', () async {
+    final h = _Harness();
+    final gateA = Completer<void>();
+    h.repo.cached[_path(const TrackId(1))] = _ready(1);
+    h.pathGates[const TrackId(2)] = gateA;
+    h.watch();
+    await h.want(_want(1, 2));
+    expect(h.repo.loads, isEmpty);
+    await h.want(_want(3));
+    gateA.complete();
+    await pumpEventQueue(times: 8);
+    expect(h.repo.started, [_path(const TrackId(3))]);
+    await h.close();
+  });
+
+  test('closing while cacheKey awaits does not start a decode', () async {
+    final h = _Harness();
+    final gate = Completer<void>();
+    var keyCalls = 0;
+    h.repo.onCacheKey = (path) async {
+      if (path == _path(const TrackId(1)) && ++keyCalls == 3) {
+        await gate.future;
+      }
+    };
+    h.watch();
+    await h.want(_want(1));
+    expect(keyCalls, 3);
+    expect(h.repo.loads, isEmpty);
+    await h.close();
+    gate.complete();
+    await pumpEventQueue(times: 8);
+    expect(h.repo.loads, isEmpty);
+  });
+
+  test(
+    'a newer want arriving while cacheKey awaits drops the superseded decode',
+    () async {
+      final h = _Harness();
+      final gate = Completer<void>();
+      var keyCalls = 0;
+      h.repo.onCacheKey = (path) async {
+        if (path == _path(const TrackId(1)) && ++keyCalls == 3) {
+          await gate.future;
+        }
+      };
+      h.watch();
+      await h.want(_want(1));
+      expect(keyCalls, 3);
+      expect(h.repo.loads, isEmpty);
+      await h.want(_want(2));
+      gate.complete();
+      await pumpEventQueue(times: 8);
+      expect(h.repo.started, [_path(const TrackId(2))]);
       await h.close();
     },
   );
