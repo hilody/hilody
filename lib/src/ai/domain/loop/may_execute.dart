@@ -47,6 +47,7 @@ enum ExecRefusal {
   groupOff('the tool group is turned off'),
   pluginChanged('the plugin changed'),
   modelChanged('the model changed'),
+  toolsUnsupported('the model does not support tools'),
   hashMismatch('the call changed after it was allowed');
 
   const ExecRefusal(this.text);
@@ -78,6 +79,7 @@ final class ExecRefused extends ExecDecision {
 /// `ask` a write requires a user approval), the switch of the tool's group,
 /// that the plugin install and the model are the ones the round was made with
 /// ([round] against [current]; [current] is null when the plugin is gone),
+/// that the current model supports tools ([modelSupportsTools]),
 /// and, for a call the user allowed, that it is still the call they saw
 /// ([approvedHash] from [callHash]).
 ExecDecision mayExecute({
@@ -87,6 +89,7 @@ ExecDecision mayExecute({
   required bool Function(AiToolGroup group) groupEnabled,
   required RoundBinding round,
   required RoundBinding? current,
+  bool modelSupportsTools = true,
   String? approvedHash,
 }) {
   if (tool == null) return const ExecRefused(ExecRefusal.unknownTool);
@@ -111,6 +114,9 @@ ExecDecision mayExecute({
   }
   if (current.model != round.model) {
     return const ExecRefused(ExecRefusal.modelChanged);
+  }
+  if (!modelSupportsTools) {
+    return const ExecRefused(ExecRefusal.toolsUnsupported);
   }
   if (approvedHash != null && approvedHash != callHash(call)) {
     return const ExecRefused(ExecRefusal.hashMismatch);

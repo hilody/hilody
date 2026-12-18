@@ -400,13 +400,17 @@ void main() {
         rig.env.current = const LoopSettings(maxRounds: 0);
         // Simulate a stop/crash right after completeRound commits round 1,
         // before the next pump step executes any tool rows.
+        var crashHookFired = 0;
         rig.env.onPlugin = () async {
           if ((await rig.cards()).isNotEmpty) {
+            crashHookFired++;
             throw StateError('crash right after commit');
           }
         };
 
         await rig.send('go');
+        expect(crashHookFired, 1);
+        expect(rig.errors, hasLength(1));
         final stored = (await rig.cards()).single;
         expect(stored.state, AiMessageState.skipped);
         expect(resultText(stored), contains('tools are not available'));
@@ -420,6 +424,8 @@ void main() {
         expect(after.state, AiMessageState.skipped);
         expect(resultText(after), contains('tools are not available'));
         expect(rig.tool('read_a').runs, isEmpty);
+        expect(rig.runner.runs, 2);
+        expect(rig.errors, hasLength(1));
         await restarted.dispose();
       },
     );
@@ -515,6 +521,121 @@ void main() {
         expect(rig.driver.turnState, TurnState.error);
         expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
         expect(rig.runner.runs, 2);
+      },
+    );
+
+    test(
+      'legacy allowed read row is refused when the current model has no tools',
+      () async {
+        final playback = _CountingPlayback();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [GetNowPlayingTool()],
+          script: [replies('after')],
+        );
+        rig.env.installed = pluginOf(tools: false);
+        rig.env.toolEnv = fakeEnv(playback: playback);
+        await rig.seedRound(['get_now_playing']);
+
+        await ((await rig.driver.retry()) as DriverStarted).done;
+
+        final card = (await rig.cards()).single;
+        expect(card.state, AiMessageState.skipped);
+        expect(
+          resultText(card),
+          notAllowedNowText(ExecRefusal.toolsUnsupported),
+        );
+        expect(playback.nowPlayingCalls, 0);
+        expect(rig.runner.runs, 1);
+        expect(rig.errors, isEmpty);
+      },
+    );
+
+    test(
+      'limit in ask mode skips earlier open drafts of the same round',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: [
+            FakeTool('read_a'),
+            _write('write_a'),
+            const RemoveFromQueueTool(),
+          ],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('read_a'),
+                toolCall('write_a'),
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+
+        await rig.send('clear queue');
+
+        final cards = await rig.cards();
+        expect(cardStates(cards), [
+          'read_a:skipped',
+          'write_a:skipped',
+          'remove_from_queue:error',
+        ]);
+        expect(resultText(cards[0]), limitSkippedText);
+        expect(resultText(cards[1]), limitSkippedText);
+        expect(confirmOf(cards[1]), isNull);
+        expect(
+          cards[2].parts.whereType<ErrorPart>().single.code,
+          limitReachedCode,
+        );
+        expect(
+          (await rig.store.message(cards[2].id))!.error,
+          const AiStoredError.local(limitReachedCode),
+        );
+        expect(await rig.store.openToolCards(rig.conv.id), isEmpty);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(rig.tool('write_a').runs, isEmpty);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+        expect(rig.runner.runs, 1);
+        expect(rig.errors, isEmpty);
+      },
+    );
+
+    test(
+      'preview-limit reply still stamps the plugin version that ran it',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: const [RemoveFromQueueTool()],
+          script: [
+            (ctl) async => RunOk(
+              replyJson(
+                '',
+                calls: [
+                  toolCall('remove_from_queue', {
+                    'entryIds': [for (var i = 1; i <= 51; i++) i],
+                  }),
+                ],
+              ),
+              pluginVersion: '4',
+            ),
+          ],
+        );
+
+        await rig.send('clear queue');
+
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+        final assistant = (await rig.rows()).firstWhere(
+          (m) => m.role == AiMessageRole.assistant,
+        );
+        expect(assistant.state, AiMessageState.complete);
+        expect(assistant.pluginVersion, 4);
+        expect(rig.errors, isEmpty);
       },
     );
   });

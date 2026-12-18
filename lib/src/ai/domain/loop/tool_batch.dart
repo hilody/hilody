@@ -123,6 +123,7 @@ class ToolBatch {
               installGeneration: plugin.installGeneration,
               model: plugin.model,
             ),
+      modelSupportsTools: plugin?.capabilities.tools ?? false,
       approvedHash: approvedHash,
     );
     if (decision is ExecRefused) {
@@ -135,7 +136,7 @@ class ToolBatch {
     }
 
     // The permission is checked again in the step that starts the call, so a
-    // switch to read-only that committed after the check above still wins.
+    // switch to read-only or ask that committed after the snapshot still wins.
     final started = await ctx.store.startCall(
       card.id,
       write: tool!.risk == ToolRisk.write,
@@ -148,6 +149,13 @@ class ToolBatch {
           card,
           notAllowedNowText(ExecRefusal.readOnly),
           reason: ExecRefusal.readOnly.code,
+        );
+        return false;
+      case CallStart.notApproved:
+        await _skip(
+          card,
+          notAllowedNowText(ExecRefusal.notApproved),
+          reason: ExecRefusal.notApproved.code,
         );
         return false;
       case CallStart.started:

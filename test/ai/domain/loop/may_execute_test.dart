@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -35,6 +37,7 @@ ExecDecision _gate({
   AiPermission permission = AiPermission.auto,
   bool Function(AiToolGroup)? groups,
   RoundBinding? current = _round,
+  bool modelSupportsTools = true,
   String? hash,
   ToolCallPart? call,
 }) => mayExecute(
@@ -44,6 +47,7 @@ ExecDecision _gate({
   groupEnabled: groups ?? (_) => true,
   round: _round,
   current: current,
+  modelSupportsTools: modelSupportsTools,
   approvedHash: hash,
 );
 
@@ -187,6 +191,21 @@ void main() {
       expect(
         _gate(tool: _read, permission: AiPermission.ask),
         isA<ExecAllowed>(),
+      );
+    });
+
+    test('refused when the current model does not support tools', () {
+      expect(
+        _gate(modelSupportsTools: false),
+        _refusedWith(ExecRefusal.toolsUnsupported),
+      );
+      expect(
+        _gate(tool: _read, modelSupportsTools: false),
+        _refusedWith(ExecRefusal.toolsUnsupported),
+      );
+      expect(
+        _gate(current: null, modelSupportsTools: false),
+        _refusedWith(ExecRefusal.pluginChanged),
       );
     });
   });
@@ -338,6 +357,42 @@ void main() {
       expect(card.state, AiMessageState.skipped);
       expect(resultText(card), notAllowedNowText(ExecRefusal.notApproved));
       expect(rig.tool('write_a').runs, isEmpty);
+    });
+
+    test('auto-to-ask switch during plugin lookup refuses hashless write at '
+        'startCall', () async {
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        script: [replies('after')],
+      );
+      await rig.seedRound(['write_a']);
+
+      final atPlugin = Completer<void>();
+      final resume = Completer<void>();
+      rig.env.onPlugin = () async {
+        // Wait for the batch's own plugin lookup (after _runOne's snapshot
+        // already saw auto), not _pump()'s earlier lookup.
+        if (rig.driver.turnState == TurnState.runningTools) {
+          rig.env.onPlugin = null;
+          atPlugin.complete();
+          await resume.future;
+        }
+      };
+
+      final started = (await rig.driver.retry()) as DriverStarted;
+      await atPlugin.future;
+      // Snapshot already saw auto; switching to ask now must still be
+      // caught in startCall's transaction.
+      await rig.store.setPermission(rig.conv.id, AiPermission.ask);
+      resume.complete();
+      await started.done;
+
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.skipped);
+      expect(resultText(card), notAllowedNowText(ExecRefusal.notApproved));
+      expect(rig.tool('write_a').runs, isEmpty);
+      expect(rig.runner.runs, 1);
+      expect(rig.errors, isEmpty);
     });
   });
 }

@@ -165,15 +165,15 @@ class ModelRound {
     final output = view.output;
     if (view.end == ChatMessageEnd.complete && output != null) {
       await live.drain();
-      final result = await _storeReply(
+      final stored = await _storeReply(
         messageId,
         output,
         conversation.permission,
       );
-      if (result.goOn && outcome is RunOk) {
+      if (stored.committed && outcome is RunOk) {
         await _stampVersion(messageId, outcome, plugin);
       }
-      return result;
+      return stored.result;
     }
     return _storeFailure(messageId, view);
   }
@@ -193,7 +193,7 @@ class ModelRound {
         if (p is ToolCallPart) p,
   ].length;
 
-  Future<RoundResult> _storeReply(
+  Future<({RoundResult result, bool committed})> _storeReply(
     int messageId,
     ChatRoundOutput output,
     AiPermission permission,
@@ -269,22 +269,33 @@ class ModelRound {
         calls: drafts,
       );
       // Someone else ended the message (a stop got in first).
-      if (commit == null) return const RoundResult.end(TurnState.idle);
+      if (commit == null) {
+        return (
+          result: const RoundResult.end(TurnState.idle),
+          committed: false,
+        );
+      }
       // The blob did not fit, so this turn can never be sent whole again and
       // a running turn is never flattened: the turn ends here. Calls of the
       // round do not run (a reply without calls ends the turn on its own and
       // is flattened when it does).
       if (commit.blobTooLarge && drafts.isNotEmpty) {
         await _skipDrafts(commit.cardIds, drafts);
-        return const RoundResult.end(TurnState.error, _tooLargeView);
+        return (
+          result: const RoundResult.end(TurnState.error, _tooLargeView),
+          committed: true,
+        );
       }
       if (limitHit) {
-        return const RoundResult.end(TurnState.error, _limitReachedView);
+        return (
+          result: const RoundResult.end(TurnState.error, _limitReachedView),
+          committed: true,
+        );
       }
-      return const RoundResult.next();
+      return (result: const RoundResult.next(), committed: true);
     } on LoopStoreTooLarge {
       // The store marked the message `error(too_large)`.
-      return const RoundResult.end(TurnState.error);
+      return (result: const RoundResult.end(TurnState.error), committed: false);
     }
   }
 

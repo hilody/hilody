@@ -39,6 +39,7 @@ class LoopStoreAdapter implements LoopStore {
         StartCall.started => CallStart.started,
         StartCall.moved => CallStart.moved,
         StartCall.readOnly => CallStart.readOnly,
+        StartCall.notApproved => CallStart.notApproved,
       };
 
   @override

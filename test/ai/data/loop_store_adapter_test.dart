@@ -206,4 +206,16 @@ void main() {
       'limit_reached',
     );
   });
+
+  test(
+    'startCall maps notApproved in ask mode without approval hash',
+    () async {
+      await addUser(store, chat);
+      final round = await toolRound(store, chat, callId: 'c1');
+      expect(
+        await adapter.startCall(round.card, write: true),
+        CallStart.notApproved,
+      );
+    },
+  );
 }

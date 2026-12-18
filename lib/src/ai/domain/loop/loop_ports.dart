@@ -145,7 +145,7 @@ class LoopStoreTooLarge implements Exception {
 }
 
 /// How [LoopStore.startCall] ended.
-enum CallStart { started, moved, readOnly }
+enum CallStart { started, moved, readOnly, notApproved }
 
 /// The conversation store as the loop uses it. `data/loop_store_adapter.dart`
 /// implements it on `ConversationStore`.
@@ -167,7 +167,8 @@ abstract interface class LoopStore {
   Future<List<AiMessage>> openCards(int conversationId);
 
   /// `allowed -> running` in one step. A write is refused while the chat is
-  /// read-only; the permission is read in the same step.
+  /// read-only, or in ask mode without a stored approval hash; the permission
+  /// is read in the same step.
   Future<CallStart> startCall(int messageId, {required bool write});
 
   /// Appends a user message; returns its id.

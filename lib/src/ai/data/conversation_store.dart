@@ -7,6 +7,7 @@ import '../domain/conversation/ai_conversation.dart';
 import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/conversation/parts_codec.dart';
+import '../domain/loop/card_results.dart' show limitReachedCode;
 import '../domain/permission.dart';
 import 'conversation_maintenance.dart';
 import 'conversation_queries.dart';
@@ -28,6 +29,10 @@ enum StartCall {
 
   /// A write while the chat is read-only: nothing was written.
   readOnly,
+
+  /// A write while the chat is ask-mode without a user approval hash:
+  /// nothing was written.
+  notApproved,
 }
 
 // Message states a row can leave, and where it may go. A confirm answer other
@@ -541,8 +546,10 @@ class ConversationStore {
   }
 
   /// Moves an `allowed` call to `running` and, for a [write], only while the
-  /// chat is not read-only: the permission is read in the same transaction as
-  /// the move, so a switch to read-only that commits first always wins.
+  /// chat is not read-only and (in ask mode) the row carries an allowed confirm
+  /// part with an approval hash: the permission and parts are read in the same
+  /// transaction as the move, so a permission switch that commits first always
+  /// wins.
   Future<StartCall> startCall(int messageId, {required bool write}) async {
     final result = await _db.transaction(() async {
       final row = await (_db.select(
@@ -552,6 +559,10 @@ class ConversationStore {
       if (write) {
         final c = await conversation(row.conversationId);
         if (c?.permission == AiPermission.readOnly) return StartCall.readOnly;
+        if (c?.permission == AiPermission.ask &&
+            !_hasApprovalHash(decodeParts(row.partsJson))) {
+          return StartCall.notApproved;
+        }
       }
       final n = await _cas(
         messageId,
@@ -562,6 +573,15 @@ class ConversationStore {
     });
     if (result == StartCall.started) _notify();
     return result;
+  }
+
+  bool _hasApprovalHash(List<AiPart> parts) {
+    for (final p in parts) {
+      if (p is ConfirmPart) {
+        return p.status == ConfirmStatus.allowed && p.approvalHash != null;
+      }
+    }
+    return false;
   }
 
   Future<int> _cas(
@@ -678,10 +698,10 @@ class ConversationStore {
               content: [TextPart(terminal.text)],
             ),
             if (terminal.limit)
-              const ErrorPart(code: 'limit_reached', kind: 'invalidResponse'),
+              const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
           ]),
           errorJson: terminal.limit
-              ? const AiStoredError.local('limit_reached').toJsonText()
+              ? const AiStoredError.local(limitReachedCode).toJsonText()
               : null,
         ));
       } else {

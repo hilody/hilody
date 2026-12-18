@@ -281,6 +281,65 @@ void main() {
       expect((await store.message(a))!.message.state, AiMessageState.stopped);
       expect(await store.messages(chat), hasLength(1));
     });
+
+    test(
+      'rollback on transaction failure with mixed drafts inserts nothing',
+      () async {
+        final tiny = ConversationStore(
+          db,
+          limits: const ConversationStoreLimits(
+            blobBytes: 100,
+            conversationBlobBytes: 150,
+          ),
+        );
+        addTearDown(tiny.dispose);
+        await addUser(tiny, chat);
+        final first = await addStreaming(tiny, chat);
+        await tiny.completeRound(
+          messageId: first,
+          finalParts: const [],
+          blob: 'a' * 90,
+        );
+        final a = await addStreaming(tiny, chat);
+        await expectLater(
+          tiny.completeRound(
+            messageId: a,
+            finalParts: [call('c1'), call('c2'), call('c3'), call('c4')],
+            blob: 'b' * 90,
+            calls: [
+              ToolCardDraft(
+                call: call('c1'),
+                terminal: (
+                  state: AiMessageState.skipped,
+                  text: 'not run: unknown tool',
+                  limit: false,
+                ),
+              ),
+              ToolCardDraft(
+                call: call('c2'),
+                terminal: (
+                  state: AiMessageState.error,
+                  text: 'limit reached',
+                  limit: true,
+                ),
+              ),
+              ToolCardDraft(call: call('c3'), needsConfirm: false),
+              ToolCardDraft(call: call('c4'), needsConfirm: true),
+            ],
+          ),
+          throwsA(isA<AiStoreTooLarge>()),
+        );
+        final msg = (await tiny.message(a))!;
+        expect(msg.message.state, AiMessageState.error);
+        expect(msg.error?.code, 'too_large');
+        expect(
+          (await tiny.messages(chat))
+              .where((m) => m.message.role == AiMessageRole.tool),
+          isEmpty,
+        );
+        expect(await tiny.openToolCards(chat), isEmpty);
+      },
+    );
   });
 
   group('live text', () {
