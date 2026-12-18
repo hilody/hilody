@@ -115,10 +115,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
           db,
           keys,
           cancel: batchCancel,
-          // Present and saved-remote WebDAV recovery stay disabled here until
-          // CloudSyncController exposes a pause-preserving queued enrich entry
-          // and counts pending saved-remote covers; resetting
-          // cover_scan_version = 0 lets the next regular sync recover them.
+          scheduleWebDav: controller.requestEnrich,
           recoverSubsonicRemote: (sourceId, uid, coverRef, cancel) async {
             if (disposed ||
                 cancel.isCancelled ||

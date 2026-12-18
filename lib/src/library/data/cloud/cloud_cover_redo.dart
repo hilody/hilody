@@ -13,10 +13,7 @@ final _log = Logger('library.cloud.cover_recovery');
 const _evictKeyChunk = 200;
 
 typedef SaveCloudCover = Future<String> Function(Uint8List bytes);
-typedef ScheduleCloudAccountCoverRecovery = Future<void> Function(
-  String uid,
-  CancelToken cancel,
-);
+typedef ScheduleWebDavCoverRecovery = void Function(String uid);
 typedef RecoverSubsonicCoverRef = Future<void> Function(
   int sourceId,
   String accountUid,
@@ -37,15 +34,15 @@ Future<T> _withChildCancel<T>(
   }
 }
 
-/// Resets evicted cloud cover rows and dispatches recovery for affected live
-/// accounts. Each per-account or per-cover callback receives a fresh child
-/// [CancelToken] linked one-way to [cancel] so one account failure never
-/// cancels other accounts or later recovery batches.
+/// Resets evicted cloud cover rows and schedules recovery for affected live
+/// accounts. WebDAV accounts are queued via [scheduleWebDav] on the sync
+/// controller; each Subsonic cover import receives a fresh child [CancelToken]
+/// linked one-way to [cancel] so one failure never cancels other jobs or later
+/// recovery batches.
 Future<void> recoverEvictedCloudCovers(
   AppDatabase db,
   Iterable<String> keys, {
-  ScheduleCloudAccountCoverRecovery? scheduleWebDavPresent,
-  ScheduleCloudAccountCoverRecovery? recoverWebDavRemote,
+  ScheduleWebDavCoverRecovery? scheduleWebDav,
   RecoverSubsonicCoverRef? recoverSubsonicRemote,
   required CancelToken cancel,
 }) async {
@@ -55,8 +52,7 @@ Future<void> recoverEvictedCloudCovers(
   };
   if (valid.isEmpty || cancel.isCancelled) return;
 
-  final webDavPresentUids = <String>{};
-  final webDavRemoteUids = <String>{};
+  final webDavUids = <String>{};
   final subsonicRefs = <(int, String, String)>{};
   final list = valid.toList(growable: false);
 
@@ -69,33 +65,20 @@ Future<void> recoverEvictedCloudCovers(
     final marks = List.filled(part.length, '?').join(',');
     final vars = [for (final k in part) Variable.withString(k)];
 
-    final presentRows = await db
+    final davRows = await db
         .customSelect(
           'SELECT DISTINCT s.uid FROM tracks t '
           'JOIN sources s ON s.id = t.source_id '
           "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}' "
-          "AND t.status = '${TrackStatus.present}' AND t.cover_key IN ($marks)",
-          variables: vars,
-          readsFrom: {db.tracks, db.sources},
-        )
-        .get();
-    for (final r in presentRows) {
-      webDavPresentUids.add(r.read<String>('uid'));
-    }
-
-    final remoteDavRows = await db
-        .customSelect(
-          'SELECT DISTINCT s.uid FROM tracks t '
-          'JOIN sources s ON s.id = t.source_id '
-          "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}' "
-          "AND t.status = '${TrackStatus.remote}' AND t.in_library = 1 "
+          "AND (t.status = '${TrackStatus.present}' "
+          "OR (t.status = '${TrackStatus.remote}' AND t.in_library = 1)) "
           'AND t.cover_key IN ($marks)',
           variables: vars,
           readsFrom: {db.tracks, db.sources},
         )
         .get();
-    for (final r in remoteDavRows) {
-      webDavRemoteUids.add(r.read<String>('uid'));
+    for (final r in davRows) {
+      webDavUids.add(r.read<String>('uid'));
     }
 
     final subsonicRows = await db
@@ -118,9 +101,7 @@ Future<void> recoverEvictedCloudCovers(
       ));
     }
 
-    if (presentRows.isNotEmpty ||
-        remoteDavRows.isNotEmpty ||
-        subsonicRows.isNotEmpty) {
+    if (davRows.isNotEmpty || subsonicRows.isNotEmpty) {
       await db.customUpdate(
         'UPDATE tracks SET cover_scan_version = 0 '
         'WHERE cover_key IN ($marks) AND ('
@@ -137,30 +118,13 @@ Future<void> recoverEvictedCloudCovers(
     }
   }
 
-  if (scheduleWebDavPresent != null) {
-    for (final uid in webDavPresentUids) {
+  if (scheduleWebDav != null) {
+    for (final uid in webDavUids) {
       if (cancel.isCancelled) return;
       try {
-        await _withChildCancel(
-          cancel,
-          (jobCancel) => scheduleWebDavPresent(uid, jobCancel),
-        );
+        scheduleWebDav(uid);
       } on Exception catch (e) {
         _log.warning('webdav cover recovery failed (${e.runtimeType})');
-      }
-    }
-  }
-
-  if (recoverWebDavRemote != null) {
-    for (final uid in webDavRemoteUids.difference(webDavPresentUids)) {
-      if (cancel.isCancelled) return;
-      try {
-        await _withChildCancel(
-          cancel,
-          (jobCancel) => recoverWebDavRemote(uid, jobCancel),
-        );
-      } on Exception catch (e) {
-        _log.warning('remote webdav cover recovery failed (${e.runtimeType})');
       }
     }
   }
@@ -206,7 +170,8 @@ class CloudCoverRedo {
         final key = value == null ? null : await save(value);
         if (cancel.isCancelled) return;
         await db.customUpdate(
-          "UPDATE tracks SET cover_key=?,cover_scan_version=?,cover_error=NULL WHERE id=? AND locator=? AND revision IS ? AND status='present'",
+          "UPDATE tracks SET cover_key=?,cover_scan_version=?,cover_error=NULL "
+          "WHERE id=? AND locator=? AND revision IS ? AND (status='present' OR (status='remote' AND in_library=1))",
           variables: [
             Variable<String>(key),
             Variable(cloudCoverVersion),

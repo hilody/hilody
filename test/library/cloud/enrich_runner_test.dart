@@ -279,27 +279,20 @@ void main() {
       ),
     );
 
-    final scheduledPresent = <String>[];
-    final recoveredDavRemote = <String>[];
+    final scheduledWebDav = <String>[];
     final recoveredSubsonic = <(int, String, String)>[];
 
     await recoverEvictedCloudCovers(
       f.db,
       [davPresentKey, davRemoteKey, subsonicKey, 'not-a-valid-key'],
       cancel: CancelToken(),
-      scheduleWebDavPresent: (accountUid, _) async {
-        scheduledPresent.add(accountUid);
-      },
-      recoverWebDavRemote: (accountUid, _) async {
-        recoveredDavRemote.add(accountUid);
-      },
+      scheduleWebDav: scheduledWebDav.add,
       recoverSubsonicRemote: (sourceId, accountUid, ref, _) async {
         recoveredSubsonic.add((sourceId, accountUid, ref));
       },
     );
 
-    expect(scheduledPresent, [uid]);
-    expect(recoveredDavRemote, ['dav-remote-only']);
+    expect(scheduledWebDav, unorderedEquals([uid, 'dav-remote-only']));
     expect(recoveredSubsonic, [(subSource, 'sub-account', 'al-42')]);
 
     final updated = {
@@ -309,427 +302,503 @@ void main() {
     expect(updated[davRemoteTrack]!.coverScanVersion, 0);
     expect(updated[subTrack]!.coverScanVersion, 0);
   });
-  test(
-    'cloudSyncProvider reacts to coverMissesProvider and recovers evicted WebDAV cover on next regular sync',
-    () async {
-      const oldKey = 'dd/0123456789abcdef0123456789abcdef';
-      const newKey = 'ee/0123456789abcdef0123456789abcdef';
-      final track = await row();
-      await f.db.customStatement(
-        'UPDATE tracks SET tags_version=?, cover_key=?, cover_scan_version=? WHERE id=?',
-        [cloudTagsVersion, oldKey, cloudCoverVersion, track.id],
+  test('cloudSyncProvider reacts to coverMissesProvider and recovers evicted WebDAV cover via controller', () async {
+    const oldKey = 'dd/0123456789abcdef0123456789abcdef';
+    const newKey = 'ee/0123456789abcdef0123456789abcdef';
+    final track = await row();
+    await f.db.customStatement(
+      'UPDATE tracks SET tags_version=?, cover_key=?, cover_scan_version=? WHERE id=?',
+      [cloudTagsVersion, oldKey, cloudCoverVersion, track.id],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) => f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => newKey,
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(cloudSyncProvider);
+    await until(() async => controller.status(uid).lastSyncAt != null);
+    container.read(coverMissesProvider).report(oldKey);
+    await until(() async => (await row()).coverKey == newKey);
+    expect((await row()).coverScanVersion, cloudCoverVersion);
+  });
+  test('one failed Subsonic recovery cancelling its child token does not stop other jobs or later miss batches', () async {
+    const keyA = 'a1/0123456789abcdef0123456789abcdef';
+    const keyB = 'b2/0123456789abcdef0123456789abcdef';
+    const keyC = 'c3/0123456789abcdef0123456789abcdef';
+
+    final uidA = await f.add('subsonic', 'https://fail-a.example');
+    final uidB = await f.add('subsonic', 'https://ok-b.example');
+    final srcA = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uidA))).getSingle()).id;
+    final srcB = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uidB))).getSingle()).id;
+
+    Future<int> seedSub(int srcId, String loc, String key, String ref) async {
+      final id = await addTrack(
+        f.db,
+        srcId,
+        locator: loc,
+        status: TrackStatus.remote,
       );
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(f.db),
-          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-          cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
-          cloudServicesProvider.overrideWithValue((
-            factory: (kind, address, user, {password, storedAuth}) => f,
-            decode: (locator, _) async => TagRead(path: locator),
-            saveCover: (_) async => newKey,
-            metered: () => false,
-          )),
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? WHERE id=?',
+        [key, cloudCoverVersion, id],
+      );
+      await upsertTrackDetails(
+        f.db,
+        TrackDetailsCompanion(trackId: Value(id), coverSrc: Value(ref)),
+      );
+      return id;
+    }
+
+    await seedSub(srcA, 'sub-a', keyA, 'ref-a');
+    await seedSub(srcB, 'sub-b', keyB, 'ref-b');
+    final trackC = await seedSub(srcB, 'sub-c', keyC, 'ref-c');
+
+    final disposeCancel = CancelToken();
+    final seenTokens = <(String, String, bool)>[];
+
+    // First batch: job A cancels its child token and throws; job B must still
+    // receive a fresh uncancelled child token.
+    await recoverEvictedCloudCovers(
+      f.db,
+      [keyA, keyB],
+      cancel: disposeCancel,
+      recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
+        seenTokens.add((accountUid, ref, jobCancel.isCancelled));
+        if (accountUid == uidA) {
+          jobCancel.cancel();
+          throw const SourceError(SourceErrorKind.offline);
+        }
+      },
+    );
+
+    expect(disposeCancel.isCancelled, isFalse);
+    expect(disposeCancel.listenerCount, 0);
+    expect(
+      seenTokens,
+      unorderedEquals([(uidA, 'ref-a', false), (uidB, 'ref-b', false)]),
+    );
+
+    // Second miss batch with the same parent token must still run.
+    final secondBatch = <(String, String, bool)>[];
+    await recoverEvictedCloudCovers(
+      f.db,
+      [keyC],
+      cancel: disposeCancel,
+      recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
+        secondBatch.add((accountUid, ref, jobCancel.isCancelled));
+      },
+    );
+    expect(secondBatch, [(uidB, 'ref-c', false)]);
+    expect(disposeCancel.listenerCount, 0);
+
+    // Cancelling the parent dispose token propagates to an in-flight job.
+    await f.db.customStatement(
+      'UPDATE tracks SET cover_scan_version=? WHERE id=?',
+      [cloudCoverVersion, trackC],
+    );
+    final started = Completer<void>();
+    final release = Completer<void>();
+    CancelToken? inFlightToken;
+    final running = recoverEvictedCloudCovers(
+      f.db,
+      [keyC],
+      cancel: disposeCancel,
+      recoverSubsonicRemote: (_, _, _, jobCancel) async {
+        inFlightToken = jobCancel;
+        started.complete();
+        await release.future;
+      },
+    );
+    await started.future;
+    expect(inFlightToken!.isCancelled, isFalse);
+    disposeCancel.cancel();
+    expect(inFlightToken!.isCancelled, isTrue);
+    release.complete();
+    await running;
+    expect(disposeCancel.listenerCount, 0);
+  });
+  test('cloudSyncProvider recovers another Subsonic account and later miss batch after one failure', () async {
+    const keyFail = 'd4/0123456789abcdef0123456789abcdef';
+    const keyOk = 'e5/0123456789abcdef0123456789abcdef';
+    const keyBatch2 = 'f6/0123456789abcdef0123456789abcdef';
+    final cacheDir = await Directory.systemTemp.createTemp('sub-redo-');
+    addTearDown(() => cacheDir.delete(recursive: true));
+
+    final subCalls = <String>[];
+    final failServer = subsonic_server.Server();
+    await failServer.start((r) {
+      subCalls.add('fail:${r.uri.queryParameters['id']}');
+      r.response.statusCode = 500;
+    });
+    final okServer = subsonic_server.Server();
+    await okServer.start((r) {
+      subCalls.add('ok:${r.uri.queryParameters['id']}');
+      r.response.statusCode = 200;
+      r.response.headers.set('content-type', 'text/plain');
+      r.response.write('not-an-image');
+    });
+
+    final uidFail = await f.add('subsonic', 'https://sub-fail.example');
+    final uidOk = await f.add('subsonic', 'https://sub-ok.example');
+    final srcFail = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uidFail))).getSingle()).id;
+    final srcOk = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uidOk))).getSingle()).id;
+
+    Future<int> seedSub(int srcId, String loc, String key, String ref) async {
+      final id = await addTrack(
+        f.db,
+        srcId,
+        locator: loc,
+        status: TrackStatus.remote,
+      );
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? WHERE id=?',
+        [key, cloudCoverVersion, id],
+      );
+      await upsertTrackDetails(
+        f.db,
+        TrackDetailsCompanion(trackId: Value(id), coverSrc: Value(ref)),
+      );
+      return id;
+    }
+
+    await seedSub(srcFail, 'sf-1', keyFail, 'ref-fail');
+    await seedSub(srcOk, 'so-1', keyOk, 'ref-ok-1');
+    await seedSub(srcOk, 'so-2', keyBatch2, 'ref-ok-2');
+
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) {
+            if (kind == SourceKind.subsonic) {
+              return address.host == 'sub-fail.example'
+                  ? SubsonicProvider(failServer.client)
+                  : SubsonicProvider(okServer.client);
+            }
+            return f;
+          },
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => keyOk,
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(cloudSyncProvider);
+
+    container.read(coverMissesProvider).report(keyFail);
+    container.read(coverMissesProvider).report(keyOk);
+    await until(
+      () async =>
+          subCalls.contains('fail:ref-fail') &&
+          subCalls.contains('ok:ref-ok-1'),
+    );
+
+    // Second miss batch still runs cleanly.
+    container.read(coverMissesProvider).report(keyBatch2);
+    await until(() async => subCalls.contains('ok:ref-ok-2'));
+  });
+  test('EnrichRunner without runLibraryPasses does not regroup local albums', () async {
+    final localSource = await addSource(
+      f.db,
+      kind: SourceKind.local,
+      uid: 'local-enrich-1',
+    );
+    final baseKey = groupKey('Shared Album');
+    Future<int> insertLocal(String locator, int year) async {
+      final id = await addTrack(
+        f.db,
+        localSource,
+        locator: locator,
+        title: 'Local $year',
+        now: 1000,
+      );
+      await f.db.customStatement(
+        'UPDATE tracks SET album=?, album_base_title_key=?, album_title_key=?, '
+        'artist=?, album_artist=?, album_artist_key=?, year=? WHERE id=?',
+        [
+          'Shared Album',
+          baseKey,
+          baseKey,
+          'Artist A',
+          'Artist A',
+          groupKey('Artist A'),
+          year,
+          id,
         ],
       );
-      addTearDown(container.dispose);
-      final controller = container.read(cloudSyncProvider);
-      await until(() async => controller.status(uid).lastSyncAt != null);
-      container.read(coverMissesProvider).report(oldKey);
-      await until(() async => (await row()).coverScanVersion == 0);
-      await controller.trigger(uid);
-      expect((await row()).coverKey, newKey);
-      expect((await row()).coverScanVersion, cloudCoverVersion);
-    },
-  );
-  test(
-    'one failed remote recovery cancelling its token does not stop other accounts or later miss batches',
-    () async {
-      const keyA = 'a1/0123456789abcdef0123456789abcdef';
-      const keyB = 'b2/0123456789abcdef0123456789abcdef';
-      const keyC = 'c3/0123456789abcdef0123456789abcdef';
+      return id;
+    }
 
-      final uidA = await f.add('webdav', 'https://fail-a.example/dav');
-      final uidB = await f.add('webdav', 'https://ok-b.example/dav');
-      final srcA = (await (f.db.select(
-        f.db.sources,
-      )..where((s) => s.uid.equals(uidA))).getSingle()).id;
-      final srcB = (await (f.db.select(
-        f.db.sources,
-      )..where((s) => s.uid.equals(uidB))).getSingle()).id;
+    final id2020 = await insertLocal('/local/2020.flac', 2020);
+    final id2024 = await insertLocal('/local/2024.flac', 2024);
+    await library_passes.runLibraryPasses(
+      f.db,
+      grouping: const AlbumGrouping(byAlbumArtist: false, byYear: true),
+      baseTitleKeys: {baseKey},
+    );
+    final key2020 = albumTitleKeyWith(
+      baseTitleKey: baseKey,
+      byYear: true,
+      year: 2020,
+    );
+    final key2024 = albumTitleKeyWith(
+      baseTitleKey: baseKey,
+      byYear: true,
+      year: 2024,
+    );
 
-      final trackA = await addTrack(
-        f.db,
-        srcA,
-        locator: 'remote/a.mp3',
-        status: TrackStatus.remote,
-      );
-      final trackB = await addTrack(
-        f.db,
-        srcB,
-        locator: 'remote/b.mp3',
-        status: TrackStatus.remote,
-      );
-      final trackC = await addTrack(
-        f.db,
-        srcB,
-        locator: 'remote/c.mp3',
-        status: TrackStatus.remote,
-      );
-      for (final (id, key) in [
-        (trackA, keyA),
-        (trackB, keyB),
-        (trackC, keyC),
-      ]) {
-        await f.db.customStatement(
-          'UPDATE tracks SET in_library=1, tags_version=0, cover_key=?, cover_scan_version=? WHERE id=?',
-          [key, cloudCoverVersion, id],
-        );
-      }
-
-      final disposeCancel = CancelToken();
-      final seenTokens = <(String, bool)>[];
-      final failingRunner = EnrichRunner(
-        f.db,
-        (_, _) async => throw const SourceError(SourceErrorKind.offline),
-      );
-
-      // First batch: account A's EnrichRunner throws offline and cancels the
-      // job token passed to it; account B must still run with a fresh token.
-      await recoverEvictedCloudCovers(
-        f.db,
-        [keyA, keyB],
-        cancel: disposeCancel,
-        recoverWebDavRemote: (accountUid, jobCancel) async {
-          seenTokens.add((accountUid, jobCancel.isCancelled));
-          if (accountUid == uidA) {
-            await failingRunner.run(accountUid, jobCancel);
-          }
-        },
-      );
-
-      expect(disposeCancel.isCancelled, isFalse);
-      expect(disposeCancel.listenerCount, 0);
-      expect(seenTokens, unorderedEquals([(uidA, false), (uidB, false)]));
-
-      // Second miss batch with the same parent token must still run.
-      final secondBatch = <(String, bool)>[];
-      await recoverEvictedCloudCovers(
-        f.db,
-        [keyC],
-        cancel: disposeCancel,
-        recoverWebDavRemote: (accountUid, jobCancel) async {
-          secondBatch.add((accountUid, jobCancel.isCancelled));
-        },
-      );
-      expect(secondBatch, [(uidB, false)]);
-      expect(disposeCancel.listenerCount, 0);
-
-      // Cancelling the parent dispose token propagates to an in-flight job.
-      await f.db.customStatement(
-        'UPDATE tracks SET cover_scan_version=? WHERE id=?',
-        [cloudCoverVersion, trackC],
-      );
-      final started = Completer<void>();
-      final release = Completer<void>();
-      CancelToken? inFlightToken;
-      final running = recoverEvictedCloudCovers(
-        f.db,
-        [keyC],
-        cancel: disposeCancel,
-        recoverWebDavRemote: (_, jobCancel) async {
-          inFlightToken = jobCancel;
-          started.complete();
-          await release.future;
-        },
-      );
-      await started.future;
-      expect(inFlightToken!.isCancelled, isFalse);
-      disposeCancel.cancel();
-      expect(inFlightToken!.isCancelled, isTrue);
-      release.complete();
-      await running;
-      expect(disposeCancel.listenerCount, 0);
-    },
-  );
-  test(
-    'cloudSyncProvider recovers another Subsonic account and later miss batch after one failure',
-    () async {
-      const keyFail = 'd4/0123456789abcdef0123456789abcdef';
-      const keyOk = 'e5/0123456789abcdef0123456789abcdef';
-      const keyBatch2 = 'f6/0123456789abcdef0123456789abcdef';
-      final cacheDir = await Directory.systemTemp.createTemp('sub-redo-');
-      addTearDown(() => cacheDir.delete(recursive: true));
-
-      final subCalls = <String>[];
-      final failServer = subsonic_server.Server();
-      await failServer.start((r) {
-        subCalls.add('fail:${r.uri.queryParameters['id']}');
-        r.response.statusCode = 500;
-      });
-      final okServer = subsonic_server.Server();
-      await okServer.start((r) {
-        subCalls.add('ok:${r.uri.queryParameters['id']}');
-        r.response.statusCode = 200;
-        r.response.headers.set('content-type', 'text/plain');
-        r.response.write('not-an-image');
-      });
-
-      final uidFail = await f.add('subsonic', 'https://sub-fail.example');
-      final uidOk = await f.add('subsonic', 'https://sub-ok.example');
-      final srcFail = (await (f.db.select(
-        f.db.sources,
-      )..where((s) => s.uid.equals(uidFail))).getSingle()).id;
-      final srcOk = (await (f.db.select(
-        f.db.sources,
-      )..where((s) => s.uid.equals(uidOk))).getSingle()).id;
-
-      Future<int> seedSub(int srcId, String loc, String key, String ref) async {
-        final id = await addTrack(
-          f.db,
-          srcId,
-          locator: loc,
-          status: TrackStatus.remote,
-        );
-        await f.db.customStatement(
-          'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? WHERE id=?',
-          [key, cloudCoverVersion, id],
-        );
-        await upsertTrackDetails(
-          f.db,
-          TrackDetailsCompanion(trackId: Value(id), coverSrc: Value(ref)),
-        );
-        return id;
-      }
-
-      await seedSub(srcFail, 'sf-1', keyFail, 'ref-fail');
-      await seedSub(srcOk, 'so-1', keyOk, 'ref-ok-1');
-      await seedSub(srcOk, 'so-2', keyBatch2, 'ref-ok-2');
-
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(f.db),
-          appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
-          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-          cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
-          cloudServicesProvider.overrideWithValue((
-            factory: (kind, address, user, {password, storedAuth}) {
-              if (kind == SourceKind.subsonic) {
-                return address.host == 'sub-fail.example'
-                    ? SubsonicProvider(failServer.client)
-                    : SubsonicProvider(okServer.client);
-              }
-              return f;
-            },
-            decode: (locator, _) async => TagRead(path: locator),
-            saveCover: (_) async => keyOk,
-            metered: () => false,
-          )),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.read(cloudSyncProvider);
-
-      container.read(coverMissesProvider).report(keyFail);
-      container.read(coverMissesProvider).report(keyOk);
-      await until(
-        () async =>
-            subCalls.contains('fail:ref-fail') &&
-            subCalls.contains('ok:ref-ok-1'),
-      );
-
-      // Second miss batch still runs cleanly.
-      container.read(coverMissesProvider).report(keyBatch2);
-      await until(() async => subCalls.contains('ok:ref-ok-2'));
-    },
-  );
-  test(
-    'EnrichRunner without runLibraryPasses does not regroup local albums',
-    () async {
-      final localSource = await addSource(
-        f.db,
-        kind: SourceKind.local,
-        uid: 'local-enrich-1',
-      );
-      final baseKey = groupKey('Shared Album');
-      Future<int> insertLocal(String locator, int year) async {
-        final id = await addTrack(
-          f.db,
-          localSource,
-          locator: locator,
-          title: 'Local $year',
-          now: 1000,
-        );
-        await f.db.customStatement(
-          'UPDATE tracks SET album=?, album_base_title_key=?, album_title_key=?, '
-          'artist=?, album_artist=?, album_artist_key=?, year=? WHERE id=?',
-          [
-            'Shared Album',
-            baseKey,
-            baseKey,
-            'Artist A',
-            'Artist A',
-            groupKey('Artist A'),
-            year,
-            id,
-          ],
-        );
-        return id;
-      }
-
-      final id2020 = await insertLocal('/local/2020.flac', 2020);
-      final id2024 = await insertLocal('/local/2024.flac', 2024);
-      await library_passes.runLibraryPasses(
-        f.db,
-        grouping: const AlbumGrouping(byAlbumArtist: false, byYear: true),
-        baseTitleKeys: {baseKey},
-      );
-      final key2020 = albumTitleKeyWith(
-        baseTitleKey: baseKey,
-        byYear: true,
-        year: 2020,
-      );
-      final key2024 = albumTitleKeyWith(
-        baseTitleKey: baseKey,
-        byYear: true,
-        year: 2024,
-      );
-
-      final runner = EnrichRunner(
-        f.db,
-        (track, _) async => TagRead(
-          path: track.locator,
-          fields: const TagFields(
-            title: 'Cloud Song',
-            artists: ['Artist A'],
-            album: 'Shared Album',
-            albumArtists: ['Artist A'],
-          ),
+    final runner = EnrichRunner(
+      f.db,
+      (track, _) async => TagRead(
+        path: track.locator,
+        fields: const TagFields(
+          title: 'Cloud Song',
+          artists: ['Artist A'],
+          album: 'Shared Album',
+          albumArtists: ['Artist A'],
         ),
-      );
-      expect(await runner.run(uid, CancelToken()), 1);
+      ),
+    );
+    expect(await runner.run(uid, CancelToken()), 1);
 
-      final local2020 = await (f.db.select(
-        f.db.tracks,
-      )..where((t) => t.id.equals(id2020))).getSingle();
-      final local2024 = await (f.db.select(
-        f.db.tracks,
-      )..where((t) => t.id.equals(id2024))).getSingle();
-      expect(local2020.albumTitleKey, key2020);
-      expect(local2024.albumTitleKey, key2024);
-      expect(local2020.albumArtistKey, '');
-    },
-  );
-  test(
-    'cover eviction miss does not clear user pause even when status moved away from enrichPaused',
-    () async {
-      const oldKey = 'dd/0123456789abcdef0123456789abcdef';
-      const newKey = 'ee/0123456789abcdef0123456789abcdef';
-      final track = await row();
-      await f.db.customStatement(
-        'UPDATE tracks SET tags_version=?, cover_key=?, cover_scan_version=? WHERE id=?',
-        [cloudTagsVersion, oldKey, cloudCoverVersion, track.id],
-      );
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(f.db),
-          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-          cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
-          cloudServicesProvider.overrideWithValue((
-            factory: (kind, address, user, {password, storedAuth}) => f,
-            decode: (locator, _) async => TagRead(path: locator),
-            saveCover: (_) async => newKey,
-            metered: () => false,
-          )),
-        ],
-      );
-      addTearDown(container.dispose);
-      final controller = container.read(cloudSyncProvider);
-      await until(() async => controller.status(uid).lastSyncAt != null);
+    final local2020 = await (f.db.select(
+      f.db.tracks,
+    )..where((t) => t.id.equals(id2020))).getSingle();
+    final local2024 = await (f.db.select(
+      f.db.tracks,
+    )..where((t) => t.id.equals(id2024))).getSingle();
+    expect(local2020.albumTitleKey, key2020);
+    expect(local2024.albumTitleKey, key2024);
+    expect(local2020.albumArtistKey, '');
+  });
+  test('cover eviction miss does not clear user pause even when status moved away from enrichPaused', () async {
+    const oldKey = 'dd/0123456789abcdef0123456789abcdef';
+    const newKey = 'ee/0123456789abcdef0123456789abcdef';
+    final track = await row();
+    await f.db.customStatement(
+      'UPDATE tracks SET tags_version=?, cover_key=?, cover_scan_version=? WHERE id=?',
+      [cloudTagsVersion, oldKey, cloudCoverVersion, track.id],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) => f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => newKey,
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(cloudSyncProvider);
+    await until(() async => controller.status(uid).lastSyncAt != null);
 
-      await controller.pauseEnrich(uid);
-      // Move phase away from enrichPaused while the internal pause flag stays set.
-      controller.reportError(uid, const SourceError(SourceErrorKind.offline));
-      expect(controller.status(uid).phase, SyncPhase.failed);
+    await controller.pauseEnrich(uid);
+    // Move phase away from enrichPaused while the internal pause flag stays set.
+    controller.reportError(uid, const SourceError(SourceErrorKind.offline));
+    expect(controller.status(uid).phase, SyncPhase.failed);
 
-      container.read(coverMissesProvider).report(oldKey);
-      await until(() async {
-        final r = await row();
-        return r.coverScanVersion == 0 || r.coverKey == newKey;
-      });
-      await pumpEventQueue(times: 50);
+    container.read(coverMissesProvider).report(oldKey);
+    await until(() async {
+      final r = await row();
+      return r.coverScanVersion == 0 || r.coverKey == newKey;
+    });
+    await pumpEventQueue(times: 50);
 
-      expect((await row()).coverKey, oldKey);
-      expect(f.fetched, isEmpty);
+    expect((await row()).coverKey, oldKey);
+    expect(f.fetched, isEmpty);
 
-      // Next regular sync still respects the pause flag.
-      await controller.trigger(uid);
-      expect(controller.status(uid).phase, SyncPhase.enrichPaused);
-      expect((await row()).coverKey, oldKey);
-      expect(f.fetched, isEmpty);
+    // Next regular sync still respects the pause flag.
+    await controller.trigger(uid);
+    expect(controller.status(uid).phase, SyncPhase.enrichPaused);
+    expect((await row()).coverKey, oldKey);
+    expect(f.fetched, isEmpty);
 
-      // Explicitly resuming recovers the evicted cover.
-      await controller.resumeEnrich(uid);
-      expect((await row()).coverKey, newKey);
-      expect((await row()).coverScanVersion, cloudCoverVersion);
-    },
-  );
-  test(
-    'cover eviction miss resets saved remote WebDAV cover without running enrichment outside controller queue',
-    () async {
-      const remoteKey = 'ff/0123456789abcdef0123456789abcdef';
-      final remoteUid = await f.add('webdav', 'https://remote-only.example/dav');
-      final remoteSource = (await (f.db.select(
-        f.db.sources,
-      )..where((s) => s.uid.equals(remoteUid))).getSingle()).id;
-      final trackId = await addTrack(
-        f.db,
-        remoteSource,
-        locator: 'remote/song.mp3',
-        status: TrackStatus.remote,
-      );
-      await f.db.customStatement(
-        'UPDATE tracks SET in_library=1, tags_version=?, cover_key=?, cover_scan_version=? WHERE id=?',
-        [cloudTagsVersion, remoteKey, cloudCoverVersion, trackId],
-      );
+    // Explicitly resuming recovers the evicted cover.
+    await controller.resumeEnrich(uid);
+    expect((await row()).coverKey, newKey);
+    expect((await row()).coverScanVersion, cloudCoverVersion);
+  });
+  test('cover eviction miss recovers saved remote WebDAV cover inside controller queue and honours metered wait', () async {
+    const remoteKey = 'ff/0123456789abcdef0123456789abcdef';
+    const recoveredKey = '11/0123456789abcdef0123456789abcdef';
+    final remoteUid = await f.add('webdav', 'https://remote-only.example/dav');
+    final remoteSource = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(remoteUid))).getSingle()).id;
+    final trackId = await addTrack(
+      f.db,
+      remoteSource,
+      locator: 'remote/song.mp3',
+      status: TrackStatus.remote,
+    );
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=1, tags_version=?, cover_key=?, cover_scan_version=? WHERE id=?',
+      [cloudTagsVersion, remoteKey, cloudCoverVersion, trackId],
+    );
 
-      var remoteFetches = 0;
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(f.db),
-          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-          cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
-          cloudServicesProvider.overrideWithValue((
-            factory: (kind, address, user, {password, storedAuth}) => f,
-            decode: (locator, _) async => TagRead(path: locator),
-            saveCover: (_) async {
-              remoteFetches++;
-              return '11/0123456789abcdef0123456789abcdef';
-            },
-            metered: () => false,
-          )),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.read(cloudSyncProvider);
+    var metered = false;
+    var remoteFetches = 0;
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) => f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async {
+            remoteFetches++;
+            return recoveredKey;
+          },
+          metered: () => metered,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(cloudSyncProvider);
+    await controller.whenIdle();
 
-      container.read(coverMissesProvider).report(remoteKey);
-      await until(() async {
-        final t = await (f.db.select(
-          f.db.tracks,
-        )..where((r) => r.id.equals(trackId))).getSingle();
-        return t.coverScanVersion == 0 || remoteFetches > 0;
-      });
-      await pumpEventQueue(times: 50);
+    // Hold the per-account queue via exclusive(): recovery must wait behind it.
+    final holdEntered = Completer<void>();
+    final holdRelease = Completer<void>();
+    final held = controller.exclusive(remoteUid, () async {
+      holdEntered.complete();
+      await holdRelease.future;
+    });
+    await holdEntered.future;
 
-      final after = await (f.db.select(
+    container.read(coverMissesProvider).report(remoteKey);
+    await until(() async {
+      final t = await (f.db.select(
         f.db.tracks,
       )..where((r) => r.id.equals(trackId))).getSingle();
-      expect(remoteFetches, 0);
-      expect(after.coverScanVersion, 0);
-      expect(after.coverKey, remoteKey);
-    },
-  );
+      return t.coverScanVersion == 0;
+    });
+    await pumpEventQueue(times: 50);
+    expect(remoteFetches, 0);
+
+    // Releasing the queue lets the queued enrich recover the saved remote cover.
+    holdRelease.complete();
+    await held;
+    await until(() async {
+      final t = await (f.db.select(
+        f.db.tracks,
+      )..where((r) => r.id.equals(trackId))).getSingle();
+      return t.coverKey == recoveredKey;
+    });
+    expect(remoteFetches, 1);
+
+    // On metered network, eviction queues a Wi-Fi wait and resumes when unmetered.
+    metered = true;
+    container.read(coverMissesProvider).report(recoveredKey);
+    await until(
+      () async =>
+          controller.status(remoteUid).phase == SyncPhase.waitingUnmetered,
+    );
+    expect(remoteFetches, 1);
+    metered = false;
+    controller.resumeWaiting();
+    await until(() async => remoteFetches == 2);
+    final after = await (f.db.select(
+      f.db.tracks,
+    )..where((r) => r.id.equals(trackId))).getSingle();
+    expect(after.coverScanVersion, cloudCoverVersion);
+  });
+  test('evicted cover of a saved remote WebDAV song recovers on regular sync while a paused account skips it', () async {
+    const oldKey = 'aa/11111111111111111111111111111111';
+    const newKey = 'bb/22222222222222222222222222222222';
+    final remoteUid = await f.add('webdav', 'https://saved-remote.example/dav');
+    final remoteSource = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(remoteUid))).getSingle()).id;
+    final trackId = await addTrack(
+      f.db,
+      remoteSource,
+      locator: 'remote/album/song.flac',
+      status: TrackStatus.remote,
+    );
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=1, tags_version=?, cover_key=?, cover_scan_version=0 WHERE id=?',
+      [cloudTagsVersion, oldKey, trackId],
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) => f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => newKey,
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(cloudSyncProvider);
+    await controller.whenIdle();
+
+    // Pause first and re-reset version so regular sync skips recovery.
+    await controller.pauseEnrich(remoteUid);
+    await f.db.customStatement(
+      'UPDATE tracks SET cover_key=?, cover_scan_version=0 WHERE id=?',
+      [oldKey, trackId],
+    );
+    f.fetched.clear();
+    await controller.trigger(remoteUid);
+    expect(controller.status(remoteUid).phase, SyncPhase.enrichPaused);
+    expect(f.fetched, isEmpty);
+    var rowAfterPause = await (f.db.select(
+      f.db.tracks,
+    )..where((r) => r.id.equals(trackId))).getSingle();
+    expect(rowAfterPause.coverKey, oldKey);
+    expect(rowAfterPause.coverScanVersion, 0);
+
+    // Unpause via resumeEnrich, then reset again and verify regular trigger recovers it.
+    await controller.resumeEnrich(remoteUid);
+    var rowAfterResume = await (f.db.select(
+      f.db.tracks,
+    )..where((r) => r.id.equals(trackId))).getSingle();
+    expect(rowAfterResume.coverKey, newKey);
+    expect(rowAfterResume.coverScanVersion, cloudCoverVersion);
+
+    await f.db.customStatement(
+      'UPDATE tracks SET cover_key=?, cover_scan_version=0 WHERE id=?',
+      [oldKey, trackId],
+    );
+    await controller.trigger(remoteUid);
+    final recovered = await (f.db.select(
+      f.db.tracks,
+    )..where((r) => r.id.equals(trackId))).getSingle();
+    expect(recovered.coverKey, newKey);
+    expect(recovered.coverScanVersion, cloudCoverVersion);
+  });
 }
 
 class _ColorMaker implements CoverMaker {
