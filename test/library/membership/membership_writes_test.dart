@@ -196,4 +196,39 @@ void main() {
     expect((await read(local)).excludedAt, 2500);
     expect((await read(remote)).inLibrary, 0);
   });
+
+  test('removeRemoteConfirmed rejects a second copy added to the same playlist without writing', () async {
+    final pl = await addPlaylist(db, uid: 'pl-dup', name: 'Chill');
+    await addEntry(db, pl, remote.value, sortKey: 'a0', uid: 'e-copy-1');
+    final confirmed = await repo.impactOf([remote]);
+    expect(confirmed.playlistsByTrack[remote]?.map((p) => p.uid), ['pl-dup']);
+
+    // Second copy added to the SAME playlist after impactOf.
+    await addEntry(db, pl, remote.value, sortKey: 'a1', uid: 'e-copy-2');
+    final changed = await repo.removeRemoteConfirmed(
+      [remote],
+      2000,
+      confirmed: confirmed,
+    );
+    expect(changed, isA<RemovalImpactChanged<RemoteRemoval>>());
+    expect((await read(remote)).inLibrary, 1);
+    final liveBefore = await (db.select(
+      db.playlistEntries,
+    )..where((e) => e.deletedAt.isNull())).get();
+    expect(liveBefore.map((e) => e.uid), ['e-copy-1', 'e-copy-2']);
+
+    // Re-confirming with the fresh impact removes both copies.
+    final fresh = (changed as RemovalImpactChanged<RemoteRemoval>).impact;
+    final applied = await repo.removeRemoteConfirmed(
+      [remote],
+      2500,
+      confirmed: fresh,
+    );
+    expect(applied, isA<RemovalApplied<RemoteRemoval>>());
+    expect((await read(remote)).inLibrary, 0);
+    final liveAfter = await (db.select(
+      db.playlistEntries,
+    )..where((e) => e.deletedAt.isNull())).get();
+    expect(liveAfter, isEmpty);
+  });
 }

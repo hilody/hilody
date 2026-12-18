@@ -59,6 +59,9 @@ bool hasUnconfirmedLoss(MembershipImpact current, MembershipImpact confirmed) {
       if (!allowedUids.contains(p.uid)) return true;
     }
   }
+  for (final entryUid in current.writableEntryUids) {
+    if (!confirmed.writableEntryUids.contains(entryUid)) return true;
+  }
   return false;
 }
 
