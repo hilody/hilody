@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 
 import '../../../../database/remote_library_folders.dart';
@@ -21,6 +22,12 @@ import '../../../data/cloud/subsonic/subsonic_cover_import.dart';
 import '../../scan/read_rules_settings.dart';
 import '../cloud_account_prefs_provider.dart';
 import '../cloud_account_states_impl.dart';
+
+SourceError browseOperationError(Object error, String operation) {
+  if (error is SourceError) return error;
+  Logger('cloud.browse').warning('$operation failed (${error.runtimeType})');
+  return const SourceError(SourceErrorKind.protocol);
+}
 
 /// Resolves the browse capability object (`LibraryCloudBrowse` and/or
 /// `FolderCloudBrowse`) for [uid] under [cancel], or null if the account does
@@ -257,14 +264,36 @@ final liveLibraryFolderKeysProvider = Provider<LiveLibraryFolderKeysLookup>((
   };
 });
 
+/// A UID survives server and username edits. Scan timestamps and display
+/// names do not change the identity of a browse result.
+Set<String> _editedAccounts(
+  List<CloudAccountView>? previous,
+  List<CloudAccountView> accounts,
+) {
+  if (previous == null) return const {};
+  final old = {for (final a in previous) a.uid: (a.root, a.account)};
+  return {
+    for (final a in accounts)
+      if (old.containsKey(a.uid) && old[a.uid] != (a.root, a.account)) a.uid,
+  };
+}
+
+void retainBrowseAccounts(Ref ref, void Function(Set<String>) retain) {
+  ref.listen(cloudAccountsProvider, (previous, next) {
+    final accounts = next.value;
+    if (accounts == null) return;
+    final edited = _editedAccounts(previous?.value, accounts);
+    retain({
+      for (final a in accounts)
+        if (!edited.contains(a.uid)) a.uid,
+    });
+  });
+}
+
 /// Session-scoped LRU cache shared across cloud browse services.
 final browseSessionCacheProvider = Provider<BrowseSessionCache>((ref) {
   final cache = BrowseSessionCache();
-  ref.listen(cloudAccountsProvider, (_, next) {
-    final accounts = next.value;
-    if (accounts == null) return;
-    cache.retainAccounts({for (final a in accounts) a.uid});
-  });
+  retainBrowseAccounts(ref, cache.retainAccounts);
   ref.onDispose(cache.clear);
   return cache;
 });
@@ -278,10 +307,29 @@ final accountBrowseRunnerProvider =
         networkCost: () => ref.read(networkCostProvider).current,
         isNeedsLogin: auth.isNeedsLogin,
         reportAuthFailed: auth.reportAuthFailed,
+        reportReachable: (uid) {
+          if (ref.read(cloudSyncProvider.exists)) {
+            ref.read(cloudSyncProvider).reportReachable(uid);
+          }
+        },
       );
       runner.setViewedAccount(ref.read(viewedCloudAccountUidProvider(kind)));
       ref.listen<String?>(viewedCloudAccountUidProvider(kind), (_, next) {
         runner.setViewedAccount(next);
+      });
+      ref.listen(cloudAccountsProvider, (previous, next) {
+        final accounts = next.value;
+        if (accounts == null) return;
+        final edited = _editedAccounts(previous?.value, accounts);
+        for (final account in accounts) {
+          if (account.kind == kind && edited.contains(account.uid)) {
+            ref.invalidate(cloudStorageProvider(account.uid));
+          }
+        }
+        if (edited.contains(runner.viewedUid)) {
+          runner.dispose();
+          ref.invalidateSelf();
+        }
       });
       ref.onDispose(runner.dispose);
       return runner;

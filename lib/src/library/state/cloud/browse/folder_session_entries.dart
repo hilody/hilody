@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/cloud/browse/browse_result.dart';
-import '../cloud_account_states_impl.dart';
+import 'cloud_browse_lookup.dart';
 
 typedef _ParentListing = ({
   Map<String, BrowsedFolder> folders,
@@ -203,11 +203,7 @@ final class FolderSessionEntries {
 /// Session-scoped registry of listed folder entries per account for local search.
 final folderSessionEntriesProvider = Provider<FolderSessionEntries>((ref) {
   final entries = FolderSessionEntries();
-  ref.listen(cloudAccountsProvider, (_, next) {
-    final accounts = next.value;
-    if (accounts == null) return;
-    entries.retainAccounts({for (final a in accounts) a.uid});
-  });
+  retainBrowseAccounts(ref, entries.retainAccounts);
   ref.onDispose(entries.clear);
   return entries;
 });

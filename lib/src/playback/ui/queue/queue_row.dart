@@ -87,7 +87,7 @@ class _QueueRowState extends ConsumerState<QueueRow> {
         sel!.onSelect(item);
       case SongClick.play:
         if (widget.role == QueueRowRole.current) return;
-        if (block != null) {
+        if (block != null && block.blocksPlayback) {
           showTrackBlock(context, block);
           return;
         }

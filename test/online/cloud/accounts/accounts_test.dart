@@ -8,10 +8,14 @@ import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_accounts_query.dart';
+import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/domain/cloud/network_rules.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/online/state/source/cloud_kind_setting.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_page.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_states.dart';
@@ -1326,6 +1330,80 @@ void main() {
     f.delay!.complete();
     await t.pumpAndSettle();
   });
+
+  testWidgets(
+    'removing the last folder with saved pending tracks keeps Resume visible',
+    (t) async {
+      final uid = await f.add('webdav');
+      f.probes[''] = const ScanProbe(caps: caps);
+      f.files[''] = [
+        for (var i = 0; i < 4; i++)
+          RemoteEntry(locator: 'song$i', name: 'song$i'),
+      ];
+      final sync = CloudSyncController(
+        f.db,
+        (kind, address, user, {password, storedAuth}) => f,
+        (_) => EnrichRunner(
+          f.db,
+          (track, _) async => TagRead(path: track.locator),
+        ),
+        network: () =>
+            const CloudNetwork(metered: false, useMeteredData: false),
+        interval: () => const Duration(days: 1),
+        maintenance: () async {},
+      );
+      addTearDown(sync.dispose);
+      final realRepo = CloudAccountRepository(f.db, sync.factory, sync, f);
+      await f.repo.addLibraryFolder(uid, '');
+      await sync.pauseEnrich(uid);
+      await sync.trigger(uid);
+      expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+
+      final account = await f.repo.accounts.live(uid);
+      await f.db.customStatement(
+        "UPDATE tracks SET in_library = 1 WHERE source_id = ? AND locator IN ('song0', 'song1')",
+        [account.source.id],
+      );
+      await realRepo.removeLibraryFolder(uid, '');
+
+      final CloudAccountView view = (
+        uid: account.source.uid,
+        kind: account.source.kind,
+        name: account.source.name,
+        account: account.source.account,
+        root: account.source.root,
+        addedAt: account.source.addedAt,
+        lastScanAt: account.mount.lastScanAt,
+      );
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [cloudSyncProvider.overrideWithValue(sync)],
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('vi'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  final status =
+                      ref.watch(cloudStatusProvider(uid)).value ??
+                      sync.status(uid);
+                  return AccountStatusBand(account: view, status: status);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Đã dừng đọc tag · 0 / 2'), findsOneWidget);
+      expect(find.text('Tiếp tục'), findsOneWidget);
+    },
+  );
 }
 
 class _SlowDuplicateRepo extends CloudAccountRepository {

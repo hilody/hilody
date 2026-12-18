@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
-    show cloudServicesOverride;
+    show cloudServicesOverride, retryCloudAccount;
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/platform/data/network_cost/network_cost_holder.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -26,6 +30,8 @@ import 'package:hilody/src/storage/domain/cloud/scan_scope.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_state_reader.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
+import '../../database/support/test_db.dart' show addTrack;
+import '../../support/fake_scan_provider.dart';
 import '../../support/memory_settings_store.dart';
 import 'fixture.dart';
 
@@ -34,7 +40,23 @@ class _Cost extends NetworkCostHolder {
   Future<void> stopWatching() async {}
 }
 
+class _RetryFixture extends Fixture {
+  final started = Completer<void>();
+  final result = Completer<Result<ConnectionResult, SourceError>>();
+  @override
+  Future<Result<ConnectionResult, SourceError>> connect({
+    required CancelToken cancel,
+  }) {
+    if (restored == null || started.isCompleted) {
+      return super.connect(cancel: cancel);
+    }
+    started.complete();
+    return result.future;
+  }
+}
+
 class CountingFixture extends Fixture {
+  DateTime? fullAt;
   int listings = 0;
   @override
   Stream<ScanBatch> listAll(
@@ -49,7 +71,9 @@ class CountingFixture extends Fixture {
       completeScope: scope,
       cursor: ScanCursor(
         caps: caps,
-        folders: {'': FolderCursor(gen: listings, fullAt: DateTime.now())},
+        folders: {
+          '': FolderCursor(gen: listings, fullAt: fullAt ?? DateTime.now()),
+        },
       ),
     );
   }
@@ -68,6 +92,28 @@ class Slow extends Fixture {
     entered.complete();
     await released.future;
     yield ScanBatch(entries: files['']!);
+  }
+}
+
+class _LateProgressRunner extends EnrichRunner {
+  _LateProgressRunner(super.db, super.read, this.entered);
+  final Completer<void> entered;
+  @override
+  Future<int> run(
+    String uid,
+    CancelToken cancel, {
+    int workers = 4,
+    EnrichRetry? retry,
+    void Function(int done)? progress,
+  }) async {
+    if (!entered.isCompleted) entered.complete();
+    final cancelled = Completer<void>();
+    cancel.listen(() {
+      if (!cancelled.isCompleted) cancelled.complete();
+    });
+    await cancelled.future;
+    progress?.call(1);
+    return 1;
   }
 }
 
@@ -132,6 +178,58 @@ void main() {
     );
     repo = CloudAccountRepository(f.db, sync.factory, sync, f);
     addTearDown(sync.dispose);
+  }
+
+  for (final (scenario, lateSuccess, edit) in [
+    ('failure after a password change', false, true),
+    ('success after a password change and new denial', true, true),
+    ('failure after a newer successful retry', false, false),
+  ]) {
+    testWidgets('retry ignores stale $scenario', (t) async {
+      final fixture = (await t.runAsync(() async => _RetryFixture()))!;
+      await t.runAsync(() => setup(fixture, kind: 'subsonic'));
+      late WidgetRef ref;
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cloudSyncProvider.overrideWithValue(sync),
+            cloudAccountRepositoryProvider.overrideWithValue(f.repo),
+          ],
+          child: Consumer(
+            builder: (_, r, _) {
+              ref = r;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      await t.runAsync(() async {
+        sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+        final pending = retryCloudAccount(ref, uid);
+        await fixture.started.future;
+        if (edit) {
+          await f.repo.edit(uid, password: 'fresh');
+          sync.clearAuthFailed(uid);
+        } else {
+          await retryCloudAccount(ref, uid);
+          expect(sync.status(uid).phase, SyncPhase.idle);
+        }
+        if (lateSuccess) sync.reportAuthFailed(uid);
+        fixture.result.complete(
+          lateSuccess
+              ? const Ok(ConnectionResult(auth: {}))
+              : const Err(SourceError(SourceErrorKind.authFailed)),
+        );
+        await pending;
+        expect(
+          sync.status(uid).phase,
+          lateSuccess ? SyncPhase.needsLogin : SyncPhase.idle,
+        );
+        sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+        await retryCloudAccount(ref, uid);
+        expect(sync.status(uid).phase, SyncPhase.idle);
+      });
+    });
   }
 
   test('cloud services follow platform network cost without a UI override', () {
@@ -216,6 +314,7 @@ void main() {
       [bad],
     );
     await sync.scheduled();
+    await sync.whenIdle();
     expect(sync.status(bad).phase, SyncPhase.failed);
     expect(sync.status(uid).count, 8);
   });
@@ -235,6 +334,7 @@ void main() {
   test('Subsonic never constructs a runner', () async {
     await setup(Fixture(), kind: 'subsonic');
     await sync.scheduled();
+    await sync.whenIdle();
     await expectLater(sync.trigger(uid), throwsStateError);
     await expectLater(sync.fullRescan(uid), throwsStateError);
     await expectLater(sync.pauseEnrich(uid), throwsStateError);
@@ -270,6 +370,7 @@ void main() {
     expect(sync.status(uid).phase, SyncPhase.needsLogin);
     f.probeError = null;
     await sync.scheduled();
+    await sync.whenIdle();
     expect(created, 1);
     sync.clearAuthFailed(uid);
     await sync.trigger(uid);
@@ -298,6 +399,7 @@ void main() {
     expect(read, 4);
     expect(denied, 1);
     await sync.scheduled();
+    await sync.whenIdle();
     await sync.fullRescan(uid);
     expect(created, 1);
     expect(read, 4);
@@ -364,6 +466,9 @@ void main() {
     final slow = Slow();
     await setup(slow);
     await f.repo.addLibraryFolder(uid, '');
+    final logs = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(logs.add);
+    addTearDown(sub.cancel);
     final scan = sync.trigger(uid);
     await slow.entered.future;
     expect(sync.status(uid).phase, SyncPhase.checking);
@@ -386,6 +491,9 @@ void main() {
       ),
     );
     await scan;
+    final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
+    expect(warnings, isNotEmpty);
+    expect(warnings.any((r) => r.message.contains('reconcile')), isTrue);
   });
   test('cancelling a queued edit preserves an auth block', () async {
     final slow = Slow();
@@ -512,12 +620,15 @@ void main() {
       metered = true;
       await sync.fullRescan(uid);
       await sync.scheduled();
+      await sync.whenIdle();
       expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
       expect(fixture.listings, 1);
       metered = false;
       await sync.scheduled();
+      await sync.whenIdle();
       expect(fixture.listings, 2);
       await sync.scheduled();
+      await sync.whenIdle();
       expect(fixture.listings, 2);
     },
   );
@@ -629,6 +740,7 @@ void main() {
       await waitFor(controller, SyncPhase.idle);
       expect(fixture.listings, 2);
       await controller.scheduled();
+      await controller.whenIdle();
       expect(fixture.listings, 2);
     },
   );
@@ -690,5 +802,333 @@ void main() {
     expect(needsFullScan(cursor, ['a'], now, interval), isFalse);
     expect(needsFullScan(cursor, ['a', 'b'], now, interval), isTrue);
     expect(needsFullScan(cursor, ['a', 'c'], now, interval), isTrue);
+  });
+
+  test(
+    'pausing mid-enrichment keeps paused status when cancellation throws',
+    () async {
+      await setup(Fixture());
+      await f.repo.addLibraryFolder(uid, '');
+      final entered = Completer<void>();
+      reader = (t, c) async {
+        if (!entered.isCompleted) entered.complete();
+        final done = Completer<void>();
+        c.listen(() {
+          if (!done.isCompleted) done.complete();
+        });
+        await done.future;
+        throw const SourceError(SourceErrorKind.cancelled);
+      };
+      final scan = sync.trigger(uid);
+      await entered.future;
+      expect(sync.status(uid).phase, SyncPhase.enriching);
+      await sync.pauseEnrich(uid);
+      await scan;
+      expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+      expect(sync.status(uid).pending, 8);
+
+      final beforeResume = read;
+      reader = (t, _) async => TagRead(path: t.locator);
+      await sync.resumeEnrich(uid);
+      expect(sync.status(uid).phase, SyncPhase.idle);
+      expect(read - beforeResume, 8);
+    },
+  );
+
+  test(
+    'pausing mid-enrichment ignores late progress emitted after cancel',
+    () async {
+      await setup(Fixture());
+      await f.repo.addLibraryFolder(uid, '');
+      final entered = Completer<void>();
+      final lateSync = CloudSyncController(
+        f.db,
+        sync.factory,
+        (_) => _LateProgressRunner(f.db, reader, entered),
+        network: () =>
+            const CloudNetwork(metered: false, useMeteredData: false),
+        interval: () => const Duration(days: 1),
+        maintenance: () async {},
+      );
+      addTearDown(lateSync.dispose);
+      final scan = lateSync.trigger(uid);
+      await entered.future;
+      expect(lateSync.status(uid).phase, SyncPhase.enriching);
+      await lateSync.pauseEnrich(uid);
+      await scan;
+      expect(lateSync.status(uid).phase, SyncPhase.enrichPaused);
+    },
+  );
+
+  test(
+    'background sync logs unexpected error type without leaking message text',
+    () async {
+      await setup(Fixture());
+      await f.repo.addLibraryFolder(uid, '');
+      final logs = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
+      reader = (_, _) async =>
+          throw StateError('https://secret.example/token=abc123');
+      await sync.scheduled();
+      await sync.whenIdle();
+      expect(sync.status(uid).phase, SyncPhase.failed);
+      final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
+      expect(warnings, hasLength(1));
+      expect(warnings.single.message, contains('StateError'));
+      for (final record in logs) {
+        expect(
+          '${record.message} ${record.error} ${record.stackTrace}',
+          isNot(contains('secret.example')),
+        );
+        expect(
+          '${record.message} ${record.error} ${record.stackTrace}',
+          isNot(contains('abc123')),
+        );
+      }
+    },
+  );
+
+  test(
+    'background sync skips absent account rows without marking them failed',
+    () async {
+      await setup(Fixture());
+      sync.requestFull('absent-account-uid');
+      await pumpEventQueue();
+      expect(sync.status('absent-account-uid').phase, SyncPhase.idle);
+    },
+  );
+
+  test('pausing mid-enrichment keeps a queued full rescan', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    await f.repo.addLibraryFolder(uid, '');
+    final entered = Completer<void>();
+    reader = (t, c) async {
+      if (!entered.isCompleted) entered.complete();
+      final done = Completer<void>();
+      c.listen(() {
+        if (!done.isCompleted) done.complete();
+      });
+      await done.future;
+      throw const SourceError(SourceErrorKind.cancelled);
+    };
+    final scan = sync.trigger(uid);
+    await entered.future;
+    expect(fixture.listings, 1);
+    expect(sync.status(uid).phase, SyncPhase.enriching);
+
+    final rescan = sync.fullRescan(uid);
+    await sync.pauseEnrich(uid);
+    await Future.wait([scan, rescan]);
+    expect(fixture.listings, 2);
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 8);
+  });
+
+  test('scheduled passes start other accounts while one is busy and never queue the same account twice', () async {
+    final slow = Slow();
+    await setup(slow);
+    await f.repo.addLibraryFolder(uid, '');
+    final fast = await f.add('webdav', 'https://fast');
+    await f.repo.addLibraryFolder(fast, '');
+    // Put slow first in newest-first order so the pass reaches slow before fast.
+    await f.db.customStatement(
+      'UPDATE sources SET added_at = added_at + 1000 WHERE uid = ?',
+      [uid],
+    );
+    var slowScans = 0;
+    var fastScans = 0;
+    final serialSync = CloudSyncController(
+      f.db,
+      (kind, address, user, {password, storedAuth}) {
+        if (address.toString().contains('fast')) {
+          fastScans++;
+          return FakeScanProvider(
+            files: {'': const []},
+            probes: {'': const ScanProbe(caps: caps)},
+          );
+        }
+        slowScans++;
+        return slow;
+      },
+      (p) => EnrichRunner(f.db, reader),
+      network: () => const CloudNetwork(metered: false, useMeteredData: false),
+      interval: () => const Duration(days: 1),
+      maintenance: () async {},
+    );
+    addTearDown(serialSync.dispose);
+
+    await serialSync.scheduled();
+    await slow.entered.future;
+    await serialSync.whenIdle(fast);
+    expect(fastScans, 1);
+
+    // A second pass while slow still runs scans fast again without re-queueing slow.
+    await serialSync.scheduled();
+    await serialSync.whenIdle(fast);
+    expect(fastScans, 2);
+
+    slow.released.complete();
+    await serialSync.whenIdle(uid);
+    expect(slowScans, 1);
+  });
+
+  test(
+    'scheduled passes do not queue an account that already has a pending start',
+    () async {
+      final fixture = CountingFixture();
+      await setup(fixture);
+      await f.repo.addLibraryFolder(uid, '');
+
+      // Hold the account queue in exclusive so running stays null while starts queue.
+      final gate = Completer<void>();
+      final hold = sync.exclusive<void>(uid, () => gate.future);
+      await sync.scheduled();
+      await sync.scheduled();
+      gate.complete();
+      await hold;
+      await sync.whenIdle(uid);
+      expect(created, 1);
+      expect(fixture.listings, 1);
+    },
+  );
+
+  test('scheduled pass handles account stream errors cleanly', () async {
+    await setup(Fixture());
+    final logs = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(logs.add);
+    addTearDown(sub.cancel);
+    await f.db.close();
+    await expectLater(sync.scheduled(), completes);
+    final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
+    expect(warnings, isNotEmpty);
+  });
+
+  test('full rescan requested during rate-limit backoff runs after backoff expires', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    await f.repo.addLibraryFolder(uid, '');
+    var clock = DateTime.utc(2026, 12, 18, 10);
+    fixture.fullAt = clock;
+    final timedSync = CloudSyncController(
+      f.db,
+      sync.factory,
+      (p) => EnrichRunner(f.db, reader),
+      network: () => const CloudNetwork(metered: false, useMeteredData: false),
+      interval: () => const Duration(days: 1),
+      maintenance: () async {},
+      now: () => clock,
+    );
+    addTearDown(timedSync.dispose);
+
+    await timedSync.trigger(uid);
+    expect(fixture.listings, 1);
+
+    timedSync.reportError(
+      uid,
+      SourceError.fromStatus(503, retryAfter: const Duration(minutes: 1)),
+    );
+    expect(timedSync.status(uid).phase, SyncPhase.rateLimited);
+
+    clock = clock.add(const Duration(seconds: 10));
+    await timedSync.fullRescan(uid);
+    expect(timedSync.status(uid).phase, SyncPhase.rateLimited);
+    expect(fixture.listings, 1);
+
+    clock = clock.add(const Duration(minutes: 2));
+    await timedSync.scheduled();
+    await timedSync.whenIdle();
+    expect(fixture.listings, 2);
+    expect(timedSync.status(uid).phase, SyncPhase.idle);
+
+    // Next scheduled pass does not repeat the full rescan.
+    clock = clock.add(const Duration(minutes: 5));
+    await timedSync.scheduled();
+    await timedSync.whenIdle();
+    expect(fixture.listings, 2);
+  });
+
+  test('successful edit while waiting for Wi-Fi keeps waiting state and resumes on Wi-Fi', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    f.files[''] = [];
+    await f.repo.addLibraryFolder(uid, '');
+    final cost = _Cost();
+    final controller = startProvider(cost);
+    await waitFor(controller, SyncPhase.waitingUnmetered);
+    expect(fixture.listings, 0);
+
+    final realRepo = CloudAccountRepository(
+      f.db,
+      controller.factory,
+      controller,
+      f,
+    );
+    await realRepo.edit(uid, username: 'renamed');
+    expect(controller.status(uid).phase, SyncPhase.waitingUnmetered);
+
+    cost.update(NetworkCostLevel.unmetered);
+    await waitFor(controller, SyncPhase.checking);
+    await waitFor(controller, SyncPhase.idle);
+    expect(fixture.listings, 1);
+  });
+
+  test('stored sync count uses visible library tracks excluding hidden and including saved remote', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    await sync.trigger(uid);
+    final sourceId = (await f.repo.accounts.live(uid)).source.id;
+    await f.db.customStatement(
+      "UPDATE tracks SET excluded_at = 1 WHERE source_id = ? AND locator IN ('song0', 'song1')",
+      [sourceId],
+    );
+    await f.db.customStatement(
+      "UPDATE tracks SET dup_hidden = 1 WHERE source_id = ? AND locator = 'song2'",
+      [sourceId],
+    );
+    await addTrack(f.db, sourceId, locator: 'saved-1', status: 'remote');
+    await addTrack(f.db, sourceId, locator: 'saved-2', status: 'remote');
+    await f.db.customStatement(
+      "UPDATE tracks SET in_library = 1 WHERE source_id = ? AND locator IN ('saved-1', 'saved-2')",
+      [sourceId],
+    );
+    await addTrack(f.db, sourceId, locator: 'unsaved-1', status: 'remote');
+
+    await sync.exclusive<void>(uid, () async {});
+    // 8 present - 2 excluded - 1 duplicate-hidden + 2 saved remote = 7.
+    expect(sync.status(uid).count, 7);
+  });
+
+  test('removing the last folder with saved pending tracks keeps enrichPaused with recomputed progress', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    await sync.pauseEnrich(uid);
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 8);
+
+    final sourceId = (await f.repo.accounts.live(uid)).source.id;
+    await f.db.customStatement(
+      "UPDATE tracks SET in_library = 1 WHERE source_id = ? AND locator IN ('song0', 'song1', 'song2', 'song3', 'song4')",
+      [sourceId],
+    );
+
+    await repo.removeLibraryFolder(uid, '');
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 5);
+    expect(sync.status(uid).done, 0);
+    expect(sync.status(uid).count, 5);
+
+    // Waiting for Wi-Fi and login failure still take precedence over pause.
+    metered = true;
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+    await sync.exclusive<void>(uid, () async {});
+    expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+
+    sync.reportAuthFailed(uid);
+    await sync.exclusive<void>(uid, () async {});
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
   });
 }

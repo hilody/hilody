@@ -8,6 +8,7 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_exchange.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 import 'package:hilody/src/storage/domain/net/source_net_error.dart';
 import 'package:hilody/src/storage/domain/net/source_priority.dart';
@@ -45,6 +46,33 @@ void main() {
     hanging.add(c);
     server.handler = (request, _) => c.future;
   }
+
+  test(
+    'close cancels a queued scan while another client holds the slot',
+    () async {
+      final limiter = HostLimiter(scanSlots: 1);
+      addTearDown(limiter.dispose);
+      final limited = SourceHttpClient(limiter: limiter);
+      addTearDown(limited.close);
+      final url = server.url('/scan');
+      final key = sourceHostKey(url);
+      final held = await limiter.acquire(key, SourcePriority.scan);
+      addTearDown(held.release);
+      SourceNetErrorKind? failure;
+      final pending = limited
+          .send(SourceRequest(url: url, priority: SourcePriority.scan))
+          .then((r) => failure = errOf(r).kind);
+      await pumpEventQueue();
+      expect(failure, isNull);
+      limited.close();
+      await pumpEventQueue();
+      expect(failure, SourceNetErrorKind.cancelled);
+      await pending;
+      held.release();
+      final next = await limiter.acquire(key, SourcePriority.scan);
+      next.release();
+    },
+  );
 
   group('answers', () {
     test('returns status, headers and body; any status is an answer', () async {

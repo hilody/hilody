@@ -243,7 +243,10 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
           state = CloudSearchLibraryResults(
             query: query,
             result: result,
-            loadMoreError: _safeError(error),
+            loadMoreError: browseOperationError(
+              error,
+              'search library next page',
+            ),
           );
         } finally {
           _clearToken(token);
@@ -312,7 +315,10 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             files: files,
             isLocalFilter: false,
             nextPageToken: nextPageToken,
-            loadMoreError: _safeError(error),
+            loadMoreError: browseOperationError(
+              error,
+              'search folder next page',
+            ),
           );
         } finally {
           _clearToken(token);
@@ -393,7 +399,10 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
       }
     } catch (error) {
       if (_disposed || gen != _requestGen) return;
-      state = CloudSearchFailure(query, _safeError(error));
+      state = CloudSearchFailure(
+        query,
+        browseOperationError(error, 'search first page'),
+      );
     } finally {
       _clearToken(token);
     }
@@ -432,6 +441,3 @@ final cloudFolderSearchProvider = NotifierProvider.autoDispose
     .family<CloudSearchController, CloudSearchState, String>(
       (kind) => CloudSearchController(kind, CloudSearchSurface.folder),
     );
-
-SourceError _safeError(Object error) =>
-    error is SourceError ? error : const SourceError(SourceErrorKind.protocol);

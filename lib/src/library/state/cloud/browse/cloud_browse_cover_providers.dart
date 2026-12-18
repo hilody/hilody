@@ -192,11 +192,7 @@ final cloudLocalCoverKeyProvider = FutureProvider.autoDispose
 /// Session-scoped LRU cache for interactive browse cover thumbnails.
 final browseCoverCacheProvider = Provider<BrowseCoverCache>((ref) {
   final cache = BrowseCoverCache();
-  ref.listen(cloudAccountsProvider, (_, next) {
-    final accounts = next.value;
-    if (accounts == null) return;
-    cache.retainAccounts({for (final a in accounts) a.uid});
-  });
+  retainBrowseAccounts(ref, cache.retainAccounts);
   ref.onDispose(cache.clear);
   return cache;
 });

@@ -42,6 +42,7 @@ class TrackBlock {
     required this.line,
     required this.broken,
     required this.message,
+    this.blocksPlayback = true,
     this.actionLabel,
     this.action,
   });
@@ -56,6 +57,9 @@ class TrackBlock {
 
   /// What a tap says, in place of playing.
   final String message;
+
+  /// A previous connection failure is advisory. A tap can retry the stream.
+  final bool blocksPlayback;
   final String? actionLabel;
   final void Function(BuildContext)? action;
 }
@@ -156,6 +160,7 @@ TrackBlock? _cloudBlock(
   final login = availability == CloudAvailability.needsLogin;
   return TrackBlock(
     line: line,
+    blocksPlayback: availability != CloudAvailability.unreachable,
     broken: login || availability == CloudAvailability.gone,
     message: removed ? l.cloudRemovedTap(name) : line,
     actionLabel: removed && reAdd != null

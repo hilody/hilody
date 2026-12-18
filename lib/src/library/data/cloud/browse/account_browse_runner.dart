@@ -14,6 +14,7 @@ final class AccountBrowseRunner {
     required this._networkCost,
     required this._isNeedsLogin,
     required this._reportAuthFailed,
+    this._reportReachable,
     this.timeout = defaultTimeout,
     this._createTimer = Timer.new,
   });
@@ -23,6 +24,7 @@ final class AccountBrowseRunner {
   final NetworkCostLevel Function() _networkCost;
   final bool Function(String uid) _isNeedsLogin;
   final void Function(String uid) _reportAuthFailed;
+  final void Function(String uid)? _reportReachable;
   final Duration timeout;
   final Timer Function(Duration duration, void Function() callback)
   _createTimer;
@@ -101,13 +103,15 @@ final class AccountBrowseRunner {
   /// Rejects mismatched accounts, null selection, disposed runners, and stale
   /// [expectedGeneration] values before invoking [call]. Set [requireOnline] to
   /// false only for operations that can complete locally without network
-  /// access after bounded adapter resolution.
+  /// access after bounded adapter resolution. For mixed local and remote
+  /// operations, [reachedServer] identifies successful network responses.
   Future<BrowseResult<T>> run<T>(
     String uid,
     Future<Result<T, SourceError>> Function(CancelToken cancel) call, {
     required CancelToken cancel,
     int? expectedGeneration,
     bool requireOnline = true,
+    bool Function(T value)? reachedServer,
   }) async {
     if (cancel.isCancelled || _disposed || _viewedUid != uid) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
@@ -183,6 +187,9 @@ final class AccountBrowseRunner {
           }
           switch (result) {
             case Ok(:final value):
+              if (reachedServer?.call(value) ?? requireOnline) {
+                _reportReachable?.call(uid);
+              }
               done.complete(BrowseItems(value));
             case Err(:final error):
               handleError(error);
