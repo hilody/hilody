@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../domain/playback_views.dart';
 import '../domain/repeat_mode.dart';
@@ -17,6 +18,8 @@ import 'queue_view_provider.dart';
 import 'seek_bar_style_provider.dart';
 import 'seek_skin_providers.dart';
 import 'waveform_providers.dart';
+
+final _log = Logger('seek_skin_random');
 
 /// Random index generator used by [seekRandomStateProvider]; tests override it
 /// for deterministic picks.
@@ -76,17 +79,24 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
   int? _lastShownEntryId;
   String? _lastShownSkinId;
   ({int? entryId, String skinId})? _undoSnapshot;
+  ({int? entryId, String skinId, bool hadCurrentEntry})? _pendingNext;
+  int? _pendingEntryId;
   Set<String>? _knownInstalledIds;
+  int _changeVersion = 0;
+  bool _mutatingSettings = false;
 
   @override
   SeekRandomState build() {
     ref.listen(seekSkinRandomProvider, _onRandomFlagChanged);
+    ref.listen(seekStyleChoiceProvider, (_, _) {
+      if (!_mutatingSettings) _changeVersion++;
+    });
     ref.listen(installedSkinSeekStylesProvider, _onInstalledChanged);
     ref.listen(skinDecodeFailuresProvider, (_, _) => _reconcile());
     ref.listen(seekRandomQueuePairProvider, (_, next) => _onQueueChanged(next));
 
     final installedAsync = ref.read(installedSkinSeekStylesProvider);
-    if (installedAsync.hasValue) {
+    if (installedAsync.hasValue && !installedAsync.hasError) {
       _knownInstalledIds = installedAsync.requireValue.byId.keys.toSet();
     }
     return _initialState(
@@ -97,13 +107,32 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
     );
   }
 
+  InstalledSkinSeekStyles? _confirmedInstalled(
+    AsyncValue<InstalledSkinSeekStyles> async,
+  ) => async.hasValue && !async.hasError && !async.isLoading
+      ? async.requireValue
+      : null;
+
+  Future<void> _runSettingsWrites(List<Future<void>> Function() start) {
+    _mutatingSettings = true;
+    final List<Future<void>> writes;
+    try {
+      writes = start();
+    } finally {
+      _mutatingSettings = false;
+    }
+    return writes.isEmpty ? Future.value() : Future.wait(writes).then((_) {});
+  }
+
   SeekRandomState _initialState({
     required bool enabled,
     required AsyncValue<InstalledSkinSeekStyles> installedAsync,
     required SkinDecodeFailures failures,
     required SeekRandomQueuePair pair,
   }) {
-    if (!enabled || !installedAsync.hasValue) return SeekRandomState.off;
+    if (!enabled || !installedAsync.hasValue || installedAsync.hasError) {
+      return SeekRandomState.off;
+    }
     final installed = installedAsync.requireValue;
     final readable = readableRandomSkins(
       installed,
@@ -142,7 +171,10 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
   /// before random (falling back to default Bars if that skin was removed).
   Future<bool> setEnabled(bool enabled) {
     if (enabled) {
-      final installed = ref.read(installedSkinSeekStylesProvider).value;
+      final installedAsync = ref.read(installedSkinSeekStylesProvider);
+      final installed = installedAsync.hasValue && !installedAsync.hasError
+          ? installedAsync.requireValue
+          : null;
       if (installed == null) return Future.value(false);
       final failures = ref
           .read(skinDecodeFailuresProvider)
@@ -156,26 +188,36 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
         _lastShownSkinId = installId;
       }
       _undoSnapshot = null;
-      final writes = <Future<void>>[
-        ref.read(seekSkinBeforeRandomProvider.notifier).set(currentChoice),
-        ref.read(seekSkinRandomProvider.notifier).set(true),
-      ];
-      return Future.wait(writes).then((_) => true);
+      _pendingNext = null;
+      _pendingEntryId = null;
+      _changeVersion++;
+      return _runSettingsWrites(
+        () => [
+          ref.read(seekSkinBeforeRandomProvider.notifier).set(currentChoice),
+          ref.read(seekSkinRandomProvider.notifier).set(true),
+        ],
+      ).then((_) => true);
     }
     _undoSnapshot = null;
-    final installed = ref.read(installedSkinSeekStylesProvider).value;
+    _pendingNext = null;
+    _pendingEntryId = null;
+    _changeVersion++;
+    final confirmedById = _confirmedInstalled(
+      ref.read(installedSkinSeekStylesProvider),
+    )?.byId;
     final restored = resolveStyleBeforeRandom(
       ref.read(seekSkinBeforeRandomProvider),
       ref.read(seekStyleChoiceProvider),
-      installed?.byId,
+      confirmedById,
     );
-    final writes = <Future<void>>[
-      if (ref.read(seekStyleChoiceProvider) != restored)
-        ref.read(seekStyleChoiceProvider.notifier).set(restored),
-      ref.read(seekSkinBeforeRandomProvider.notifier).set(null),
-      ref.read(seekSkinRandomProvider.notifier).set(false),
-    ];
-    return Future.wait(writes).then((_) => true);
+    return _runSettingsWrites(
+      () => [
+        if (ref.read(seekStyleChoiceProvider) != restored)
+          ref.read(seekStyleChoiceProvider.notifier).set(restored),
+        ref.read(seekSkinBeforeRandomProvider.notifier).set(null),
+        ref.read(seekSkinRandomProvider.notifier).set(false),
+      ],
+    ).then((_) => true);
   }
 
   /// Applies a manual style choice (tapping a card or pressing "Use" in
@@ -185,7 +227,7 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
   SeekStyleSelectionResult chooseStyle(SeekStyleChoice next) {
     final wasRandomStored = ref.read(seekSkinRandomProvider);
     final installedAsync = ref.read(installedSkinSeekStylesProvider);
-    final readableCount = installedAsync.hasValue
+    final readableCount = installedAsync.hasValue && !installedAsync.hasError
         ? readableRandomSkins(
             installedAsync.requireValue,
             ref
@@ -201,8 +243,10 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
       return SeekStyleSelectionResult(
         changed: false,
         turnedOffRandom: false,
+        previousRandomStored: false,
         previousChoice: previousChoice,
         previousBeforeRandom: previousBeforeRandom,
+        changeVersion: _changeVersion,
         persisted: Future.value(),
       );
     }
@@ -214,20 +258,27 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
     } else {
       _undoSnapshot = null;
     }
-    final writes = <Future<void>>[
-      if (wasRandomStored) ...[
-        ref.read(seekSkinRandomProvider.notifier).set(false),
-        ref.read(seekSkinBeforeRandomProvider.notifier).set(null),
+    _pendingNext = null;
+    _pendingEntryId = null;
+    final version = ++_changeVersion;
+    final persisted = _runSettingsWrites(
+      () => [
+        if (wasRandomStored) ...[
+          ref.read(seekSkinRandomProvider.notifier).set(false),
+          ref.read(seekSkinBeforeRandomProvider.notifier).set(null),
+        ],
+        if (previousChoice != next)
+          ref.read(seekStyleChoiceProvider.notifier).set(next),
       ],
-      if (previousChoice != next)
-        ref.read(seekStyleChoiceProvider.notifier).set(next),
-    ];
+    );
     return SeekStyleSelectionResult(
       changed: true,
       turnedOffRandom: turnedOffRandom,
+      previousRandomStored: wasRandomStored,
       previousChoice: previousChoice,
       previousBeforeRandom: previousBeforeRandom,
-      persisted: writes.isEmpty ? Future.value() : Future.wait(writes),
+      changeVersion: version,
+      persisted: persisted,
     );
   }
 
@@ -237,42 +288,66 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
     SeekStyleSelectionResult result, {
     required SeekStyleChoice applied,
   }) {
-    if (!result.changed) return Future.value();
+    if (!result.changed || result.changeVersion != _changeVersion) {
+      return Future.value();
+    }
     if (ref.read(seekStyleChoiceProvider) != applied ||
         ref.read(seekSkinRandomProvider)) {
       return Future.value();
     }
-    final installed = ref.read(installedSkinSeekStylesProvider).value;
-    final canRestoreRandom =
-        result.turnedOffRandom &&
-        (installed == null ||
-            readableRandomSkins(
-                  installed,
-                  ref
-                      .read(skinDecodeFailuresProvider)
-                      .reconciled(installed.byId),
-                ).length >=
-                minReadableSkinsForRandom);
-    final writes = <Future<void>>[
-      if (ref.read(seekStyleChoiceProvider) != result.previousChoice)
-        ref.read(seekStyleChoiceProvider.notifier).set(result.previousChoice),
-      if (canRestoreRandom) ...[
-        ref
-            .read(seekSkinBeforeRandomProvider.notifier)
-            .set(result.previousBeforeRandom),
-        ref.read(seekSkinRandomProvider.notifier).set(true),
+    _changeVersion++;
+    final confirmedInstalled = _confirmedInstalled(
+      ref.read(installedSkinSeekStylesProvider),
+    );
+    final confirmedById = confirmedInstalled?.byId;
+    final restoredChoice = resolveStyleBeforeRandom(
+      result.previousChoice,
+      result.previousChoice,
+      confirmedById,
+    );
+    final restoredBeforeRandom = result.previousBeforeRandom == null
+        ? null
+        : resolveStyleBeforeRandom(
+            result.previousBeforeRandom,
+            restoredChoice,
+            confirmedById,
+          );
+    final hasEnoughReadable =
+        confirmedInstalled == null ||
+        readableRandomSkins(
+              confirmedInstalled,
+              ref
+                  .read(skinDecodeFailuresProvider)
+                  .reconciled(confirmedInstalled.byId),
+            ).length >=
+            minReadableSkinsForRandom;
+    final canRestoreRandom = result.turnedOffRandom
+        ? hasEnoughReadable
+        : result.previousRandomStored;
+    return _runSettingsWrites(
+      () => [
+        if (ref.read(seekStyleChoiceProvider) != restoredChoice)
+          ref.read(seekStyleChoiceProvider.notifier).set(restoredChoice),
+        if (canRestoreRandom) ...[
+          ref
+              .read(seekSkinBeforeRandomProvider.notifier)
+              .set(restoredBeforeRandom),
+          ref.read(seekSkinRandomProvider.notifier).set(true),
+        ],
       ],
-    ];
-    return writes.isEmpty ? Future.value() : Future.wait(writes);
+    );
   }
 
   void _onRandomFlagChanged(bool? previous, bool next) {
+    if (!_mutatingSettings) _changeVersion++;
+    _pendingNext = null;
+    _pendingEntryId = null;
     if (!next) {
       state = SeekRandomState.off;
       return;
     }
     final installedAsync = ref.read(installedSkinSeekStylesProvider);
-    if (!installedAsync.hasValue) {
+    if (!installedAsync.hasValue || installedAsync.hasError) {
       state = SeekRandomState.off;
       return;
     }
@@ -337,10 +412,15 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
     AsyncValue<InstalledSkinSeekStyles> next,
   ) {
     if (next.hasError) {
+      _pendingNext = null;
+      _pendingEntryId = null;
       state = SeekRandomState.off;
       return;
     }
-    if (!next.hasValue) return;
+    if (!next.hasValue) {
+      _deferIfEntryChanged(ref.read(seekRandomQueuePairProvider));
+      return;
+    }
     final installed = next.requireValue;
     final nextIds = installed.byId.keys.toSet();
     final prevIds = _knownInstalledIds;
@@ -358,71 +438,172 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
       _turnOffOnRemoval(installed.byId);
       return;
     }
-    _reconcile(installedOverride: installed, failuresOverride: failures);
+    _resolve(installedOverride: installed, failuresOverride: failures);
   }
 
   void _turnOffOnRemoval(Map<String, InstalledSkinSeekStyle> installedById) {
     _undoSnapshot = null;
+    _pendingNext = null;
+    _pendingEntryId = null;
+    _changeVersion++;
     final restored = resolveStyleBeforeRandom(
       ref.read(seekSkinBeforeRandomProvider),
       ref.read(seekStyleChoiceProvider),
       installedById,
     );
-    if (ref.read(seekStyleChoiceProvider) != restored) {
-      unawaited(ref.read(seekStyleChoiceProvider.notifier).set(restored));
-    }
-    unawaited(ref.read(seekSkinBeforeRandomProvider.notifier).set(null));
-    unawaited(ref.read(seekSkinRandomProvider.notifier).set(false));
+    unawaited(
+      _runSettingsWrites(
+        () => [
+          if (ref.read(seekStyleChoiceProvider) != restored)
+            ref.read(seekStyleChoiceProvider.notifier).set(restored),
+          ref.read(seekSkinBeforeRandomProvider.notifier).set(null),
+          ref.read(seekSkinRandomProvider.notifier).set(false),
+        ],
+      ).catchError((Object e, StackTrace st) {
+        _log.warning('turning off random skin after removal failed: $e', e, st);
+      }),
+    );
     state = SeekRandomState.off;
   }
 
   void _onQueueChanged(SeekRandomQueuePair pair) {
     if (!ref.read(seekSkinRandomProvider)) return;
     final installedAsync = ref.read(installedSkinSeekStylesProvider);
-    if (!installedAsync.hasValue) return;
-    final installed = installedAsync.requireValue;
-    final failures = ref
-        .read(skinDecodeFailuresProvider)
-        .reconciled(installed.byId);
-    final readable = readableRandomSkins(installed, failures);
+    if (installedAsync.hasError) {
+      _pendingNext = null;
+      _pendingEntryId = null;
+      if (state != SeekRandomState.off) state = SeekRandomState.off;
+      return;
+    }
+    if (!installedAsync.hasValue) {
+      _deferIfEntryChanged(pair);
+      return;
+    }
+    _resolve(
+      pairOverride: pair,
+      installedOverride: installedAsync.requireValue,
+    );
+  }
+
+  void _reconcile() {
+    if (!ref.read(seekSkinRandomProvider)) {
+      _pendingNext = null;
+      _pendingEntryId = null;
+      if (state != SeekRandomState.off) state = SeekRandomState.off;
+      return;
+    }
+    final installedAsync = ref.read(installedSkinSeekStylesProvider);
+    if (installedAsync.hasError) {
+      _pendingNext = null;
+      _pendingEntryId = null;
+      if (state != SeekRandomState.off) state = SeekRandomState.off;
+      return;
+    }
+    if (!installedAsync.hasValue) {
+      _deferIfEntryChanged(ref.read(seekRandomQueuePairProvider));
+      return;
+    }
+    _resolve(installedOverride: installedAsync.requireValue);
+  }
+
+  /// While the installed skin list is reloading without a value, keep the old
+  /// skin only for the same entry (or adopt the cold-start idle pick once).
+  /// Any entry change stashes the pre-picked next skin and drops to pending so
+  /// the new track never shows the previous track's skin.
+  void _deferIfEntryChanged(SeekRandomQueuePair pair) {
+    if (!ref.read(seekSkinRandomProvider)) return;
+    if (pair.currentEntry == null) {
+      if (state.current != null &&
+          (state.currentEntryId != null || state.next != null)) {
+        state = SeekRandomState(
+          current: state.current,
+          next: null,
+          currentEntryId: null,
+          nextEntryId: null,
+        );
+      }
+      _pendingNext = null;
+      _pendingEntryId = null;
+      return;
+    }
+    if (state.current != null) {
+      if (pair.currentEntry == state.currentEntryId) return;
+      if (state.currentEntryId == null && _lastShownEntryId == null) {
+        _lastShownEntryId = pair.currentEntry;
+        state = SeekRandomState(
+          current: state.current,
+          next: null,
+          currentEntryId: pair.currentEntry,
+          nextEntryId: null,
+        );
+        return;
+      }
+      _pendingNext = state.next == null
+          ? null
+          : (
+              entryId: state.nextEntryId,
+              skinId: state.next!.installId,
+              hadCurrentEntry: state.currentEntryId != null,
+            );
+      _pendingEntryId = pair.currentEntry;
+      state = SeekRandomState.off;
+      return;
+    }
+    if (_pendingNext != null && pair.currentEntry != _pendingEntryId) {
+      _pendingNext = null;
+      _pendingEntryId = pair.currentEntry;
+    }
+  }
+
+  void _resolve({
+    SeekRandomQueuePair? pairOverride,
+    required InstalledSkinSeekStyles installedOverride,
+    SkinDecodeFailures? failuresOverride,
+  }) {
+    if (!ref.read(seekSkinRandomProvider)) {
+      _pendingNext = null;
+      _pendingEntryId = null;
+      if (state != SeekRandomState.off) state = SeekRandomState.off;
+      return;
+    }
+    final failures =
+        failuresOverride ??
+        ref.read(skinDecodeFailuresProvider).reconciled(installedOverride.byId);
+    final readable = readableRandomSkins(installedOverride, failures);
     if (readable.length < minReadableSkinsForRandom) {
+      _pendingNext = null;
+      _pendingEntryId = null;
       if (state != SeekRandomState.off) state = SeekRandomState.off;
       return;
     }
     final readableById = {for (final s in readable) s.installId: s};
+    final SeekRandomQueuePair pair =
+        pairOverride ?? ref.read(seekRandomQueuePairProvider);
     final pickFn = ref.read(seekSkinRandomPickProvider);
+    final pendingNext = _pendingNext;
+    _pendingNext = null;
+    _pendingEntryId = null;
 
-    // Not yet picked (e.g. just recovered): pick fresh.
-    if (state.current == null) {
-      final cur = pickRandomSkin(
-        readable,
-        excludeInstallId: _lastShownSkinId,
-        nextInt: pickFn,
-      );
-      if (cur == null) return;
-      _lastShownSkinId = cur.installId;
-      if (pair.currentEntry != null) _lastShownEntryId = pair.currentEntry;
-      final nxt = pair.wantsNext
-          ? pickRandomSkin(
-              readable,
-              excludeInstallId: cur.installId,
-              nextInt: pickFn,
-            )
-          : null;
-      state = SeekRandomState(
-        current: cur,
-        next: nxt,
-        currentEntryId: pair.currentEntry,
-        nextEntryId: pair.nextEntry,
-      );
-      return;
-    }
-
-    // Queue became empty: keep the current skin shown (so idle surfaces stay
+    // Queue empty / idle: keep the current skin shown (so idle surfaces stay
     // stable), drop any next preload, and preserve `_lastShownEntryId` so the
     // next track loaded later still gets a fresh pick.
     if (pair.currentEntry == null) {
-      final cur = readableById[state.current!.installId] ?? state.current;
+      final InstalledSkinSeekStyle cur;
+      if (state.current != null &&
+          readableById.containsKey(state.current!.installId)) {
+        cur = readableById[state.current!.installId]!;
+      } else if (state.next != null &&
+          readableById.containsKey(state.next!.installId) &&
+          state.next!.installId != _lastShownSkinId) {
+        cur = readableById[state.next!.installId]!;
+      } else {
+        cur = pickRandomSkin(
+          readable,
+          excludeInstallId: _lastShownSkinId,
+          nextInt: pickFn,
+        )!;
+      }
+      _lastShownSkinId = cur.installId;
       state = SeekRandomState(
         current: cur,
         next: null,
@@ -432,33 +613,42 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
       return;
     }
 
-    // Same queue entry (pause, seek, repeat-one, counted repeat, or queue
-    // edit behind current): keep current skin, only update preloaded next.
-    if (pair.currentEntry == state.currentEntryId) {
-      final cur = readableById[state.current!.installId] ?? state.current!;
-      if (!pair.wantsNext) {
-        state = SeekRandomState(
-          current: cur,
-          next: null,
-          currentEntryId: pair.currentEntry,
-          nextEntryId: null,
-        );
-        return;
+    // Same queue entry (pause, seek, repeat-one, counted repeat, queue edit
+    // behind current, or skin list refresh on the same song): keep current skin
+    // if still readable, replace if unreadable, and keep an existing readable
+    // next pick across queue edits when it differs from current.
+    if (state.current != null && pair.currentEntry == state.currentEntryId) {
+      final InstalledSkinSeekStyle cur;
+      if (readableById.containsKey(state.current!.installId)) {
+        cur = readableById[state.current!.installId]!;
+      } else if (state.next != null &&
+          readableById.containsKey(state.next!.installId) &&
+          state.next!.installId != _lastShownSkinId) {
+        cur = readableById[state.next!.installId]!;
+      } else {
+        cur = pickRandomSkin(
+          readable,
+          excludeInstallId: _lastShownSkinId,
+          nextInt: pickFn,
+        )!;
       }
-      final existingNext = state.next == null
-          ? null
-          : readableById[state.next!.installId];
-      final keepNext =
-          existingNext != null &&
-          existingNext.installId != cur.installId &&
-          pair.nextEntry == state.nextEntryId;
-      final nxt = keepNext
-          ? existingNext
-          : pickRandomSkin(
-              readable,
-              excludeInstallId: cur.installId,
-              nextInt: pickFn,
-            );
+      _lastShownEntryId = pair.currentEntry;
+      _lastShownSkinId = cur.installId;
+      final InstalledSkinSeekStyle? nxt;
+      if (!pair.wantsNext) {
+        nxt = null;
+      } else {
+        final existingNext = state.next == null
+            ? null
+            : readableById[state.next!.installId];
+        nxt = existingNext != null && existingNext.installId != cur.installId
+            ? existingNext
+            : pickRandomSkin(
+                readable,
+                excludeInstallId: cur.installId,
+                nextInt: pickFn,
+              );
+      }
       state = SeekRandomState(
         current: cur,
         next: nxt,
@@ -470,7 +660,9 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
 
     // Cold start / session restore: first non-null entry adopts the idle pick
     // without flashing a second skin.
-    if (state.currentEntryId == null && _lastShownEntryId == null) {
+    if (state.current != null &&
+        state.currentEntryId == null &&
+        _lastShownEntryId == null) {
       final cur =
           readableById[state.current!.installId] ??
           pickRandomSkin(
@@ -496,20 +688,36 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
       return;
     }
 
-    // Queue entry changed (next / previous / jump / repeat-all wrap / shuffle):
-    // promote preloaded next skin when it matches the entry we switched to (or
-    // was a standby pick for RepeatMode.allShuffled end-of-pass); otherwise
+    // Queue entry changed (next / previous / jump / repeat-all wrap / shuffle /
+    // entry change across skin-list reload): promote the preloaded next skin
+    // (live or stashed across reload) when it matches the entry we switched to
+    // (or was a standby pick for RepeatMode.allShuffled end-of-pass); otherwise
     // pick a fresh skin excluding the one just shown.
-    final preloaded = state.next == null
-        ? null
-        : readableById[state.next!.installId];
+    final InstalledSkinSeekStyle? preloaded;
+    final int? expectedNextEntryId;
+    final bool hadCurrentEntry;
+    if (state.current != null) {
+      preloaded = state.next == null
+          ? null
+          : readableById[state.next!.installId];
+      expectedNextEntryId = state.nextEntryId;
+      hadCurrentEntry = state.currentEntryId != null;
+    } else if (pendingNext != null) {
+      preloaded = readableById[pendingNext.skinId];
+      expectedNextEntryId = pendingNext.entryId;
+      hadCurrentEntry = pendingNext.hadCurrentEntry;
+    } else {
+      preloaded = null;
+      expectedNextEntryId = null;
+      hadCurrentEntry = false;
+    }
     final previousId = _lastShownSkinId ?? state.current?.installId;
     final matchesNext =
         preloaded != null &&
         preloaded.installId != previousId &&
-        ((state.nextEntryId != null &&
-                pair.currentEntry == state.nextEntryId) ||
-            (state.nextEntryId == null && state.currentEntryId != null));
+        ((expectedNextEntryId != null &&
+                pair.currentEntry == expectedNextEntryId) ||
+            (expectedNextEntryId == null && hadCurrentEntry));
     final cur = matchesNext
         ? preloaded
         : pickRandomSkin(
@@ -526,75 +734,6 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
             nextInt: pickFn,
           )
         : null;
-    state = SeekRandomState(
-      current: cur,
-      next: nxt,
-      currentEntryId: pair.currentEntry,
-      nextEntryId: pair.nextEntry,
-    );
-  }
-
-  void _reconcile({
-    InstalledSkinSeekStyles? installedOverride,
-    SkinDecodeFailures? failuresOverride,
-  }) {
-    if (!ref.read(seekSkinRandomProvider)) {
-      if (state != SeekRandomState.off) state = SeekRandomState.off;
-      return;
-    }
-    final installed =
-        installedOverride ?? ref.read(installedSkinSeekStylesProvider).value;
-    if (installed == null) {
-      if (state != SeekRandomState.off) state = SeekRandomState.off;
-      return;
-    }
-    final failures =
-        failuresOverride ??
-        ref.read(skinDecodeFailuresProvider).reconciled(installed.byId);
-    final readable = readableRandomSkins(installed, failures);
-    if (readable.length < minReadableSkinsForRandom) {
-      if (state != SeekRandomState.off) state = SeekRandomState.off;
-      return;
-    }
-    final readableById = {for (final s in readable) s.installId: s};
-    final pair = ref.read(seekRandomQueuePairProvider);
-    final pickFn = ref.read(seekSkinRandomPickProvider);
-
-    InstalledSkinSeekStyle cur;
-    if (state.current != null &&
-        readableById.containsKey(state.current!.installId)) {
-      cur = readableById[state.current!.installId]!;
-    } else if (state.next != null &&
-        readableById.containsKey(state.next!.installId) &&
-        state.next!.installId != _lastShownSkinId) {
-      cur = readableById[state.next!.installId]!;
-    } else {
-      cur = pickRandomSkin(
-        readable,
-        excludeInstallId: _lastShownSkinId,
-        nextInt: pickFn,
-      )!;
-    }
-    _lastShownSkinId = cur.installId;
-    if (pair.currentEntry != null) _lastShownEntryId = pair.currentEntry;
-
-    final InstalledSkinSeekStyle? nxt;
-    if (!pair.wantsNext) {
-      nxt = null;
-    } else if (state.next != null &&
-        readableById.containsKey(state.next!.installId) &&
-        state.next!.installId != cur.installId &&
-        pair.nextEntry == state.nextEntryId) {
-      nxt = readableById[state.next!.installId]!;
-    } else {
-      // Broken, removed, or missing next pick -> pick another immediately.
-      nxt = pickRandomSkin(
-        readable,
-        excludeInstallId: cur.installId,
-        nextInt: pickFn,
-      );
-    }
-
     state = SeekRandomState(
       current: cur,
       next: nxt,
@@ -693,8 +832,31 @@ final seekRandomMainDrawProvider = Provider<SeekStyleDraw?>((ref) {
 final seekRandomSkinPreloadProvider = Provider.autoDispose.family<void, double>(
   (ref, rawDpr) {
     final dpr = normalizeSkinDpr(rawDpr);
+    var disposed = false;
     final held =
-        <SeekSkinStyleKey, ProviderSubscription<AsyncValue<DecodedSkin>>>{};
+        <
+          SeekSkinStyleKey,
+          ({
+            ProviderSubscription<AsyncValue<DecodedSkin>> sub,
+            void Function() cancel,
+          })
+        >{};
+
+    void handleError(
+      SeekSkinStyleKey key,
+      AsyncValue<DecodedSkin> value,
+      bool Function() isCancelled,
+    ) {
+      if (disposed || !ref.mounted || isCancelled() || value.isLoading) return;
+      if (value case AsyncError(:final error, :final stackTrace)) {
+        _log.warning(
+          'preloading random skin failed: ${error.runtimeType}',
+          error,
+          stackTrace,
+        );
+        ref.read(skinDecodeFailuresProvider.notifier).markFailed(key.style);
+      }
+    }
 
     void sync(SeekRandomState random) {
       final wanted = <SeekSkinStyleKey>{
@@ -702,23 +864,36 @@ final seekRandomSkinPreloadProvider = Provider.autoDispose.family<void, double>(
         if (random.next case final nxt?) seekSkinStyleKey(nxt, dpr),
       };
       for (final key in wanted) {
-        held.putIfAbsent(
-          key,
-          () => ref.listen(seekSkinStyleProvider(key), (_, _) {}),
+        if (held.containsKey(key)) continue;
+        var cancelled = false;
+        final sub = ref.listen(
+          seekSkinStyleProvider(key),
+          (_, next) => handleError(key, next, () => cancelled),
         );
+        held[key] = (sub: sub, cancel: () => cancelled = true);
+        final current = sub.read();
+        if (current.hasError && !current.isLoading) {
+          unawaited(
+            Future.microtask(() => handleError(key, current, () => cancelled)),
+          );
+        }
       }
       final stale = [
         for (final key in held.keys)
           if (!wanted.contains(key)) key,
       ];
       for (final key in stale) {
-        held.remove(key)?.close();
+        final entry = held.remove(key);
+        entry?.cancel();
+        entry?.sub.close();
       }
     }
 
     ref.onDispose(() {
-      for (final sub in held.values) {
-        sub.close();
+      disposed = true;
+      for (final entry in held.values) {
+        entry.cancel();
+        entry.sub.close();
       }
       held.clear();
     });

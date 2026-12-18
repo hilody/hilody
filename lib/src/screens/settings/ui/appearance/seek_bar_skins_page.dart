@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -27,6 +28,8 @@ import 'seek_bar_skin_preview_tile.dart';
 import 'seek_bar_skin_sheet.dart';
 import 'seek_bar_style_labels.dart';
 import 'seek_bar_style_sheet.dart';
+
+final _log = Logger('seek_bar_skins_page');
 
 /// Skins-backed Seek bar sub-page of Appearance (hidden until phase 6 swaps
 /// routes): live preview, one unified grid of built-ins followed by all
@@ -84,6 +87,16 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     }
   }
 
+  void _logWriteFailure(String action, Future<Object?> future) {
+    unawaited(() async {
+      try {
+        await future;
+      } on Object catch (e, st) {
+        _log.warning('$action failed: $e', e, st);
+      }
+    }());
+  }
+
   void _selectChoice(
     SeekStyleChoice next,
     AppLocalizations l10n,
@@ -93,6 +106,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final randomNotifier = ref.read(seekRandomStateProvider.notifier);
     final result = randomNotifier.chooseStyle(next);
     if (!result.changed) return;
+    _logWriteFailure('choosing seek bar style', result.persisted);
     final name = switch (next) {
       BuiltinSeekStyle(:final style) => seekBarStyleTitle(l10n, style),
       SkinSeekStyle(:final installId) => skinsById[installId]?.name ?? '',
@@ -104,7 +118,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           ? l10n.skinsSeekBarUsingRandomOff(name)
           : l10n.skinsSeekBarUsing(name),
       actionLabel: l10n.settingsSeekBarColourUndo,
-      onAction: () => unawaited(
+      onAction: () => _logWriteFailure(
+        'undoing seek bar style choice',
         container
             .read(seekRandomStateProvider.notifier)
             .undoChooseStyle(result, applied: next),
@@ -395,7 +410,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       lockedLabel: canEnable ? null : l10n.skinsRandomSwitchNeedTwo,
       value: canEnable && randomActive,
       onChanged: canEnable
-          ? (v) => unawaited(
+          ? (v) => _logWriteFailure(
+              'toggling random seek bar skin',
               ref.read(seekRandomStateProvider.notifier).setEnabled(v),
             )
           : null,

@@ -139,8 +139,10 @@ class SeekStyleSelectionResult {
   const SeekStyleSelectionResult({
     required this.changed,
     required this.turnedOffRandom,
+    required this.previousRandomStored,
     required this.previousChoice,
     required this.previousBeforeRandom,
+    required this.changeVersion,
     required this.persisted,
   });
 
@@ -150,11 +152,20 @@ class SeekStyleSelectionResult {
   /// True when random-per-song was active and this choice turned it off.
   final bool turnedOffRandom;
 
+  /// True when `playback.seek_skin_random` was stored as true before this
+  /// selection (including when it was acting as off with fewer than two
+  /// readable skins).
+  final bool previousRandomStored;
+
   /// The stored `playback.seek_bar_style` value before this selection.
   final SeekStyleChoice previousChoice;
 
   /// The stored `playback.seek_skin_before_random` value before this selection.
   final SeekStyleChoice? previousBeforeRandom;
+
+  /// Change version stamped when this selection was applied; any later style
+  /// or random mutation invalidates Undo for this result.
+  final int changeVersion;
 
   /// Completes when the settings store writes finish.
   final Future<void> persisted;

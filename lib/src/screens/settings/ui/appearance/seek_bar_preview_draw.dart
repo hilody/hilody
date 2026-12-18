@@ -6,6 +6,7 @@ import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_style_draw.dart';
 import '../../../../playback/domain/waveform.dart';
 import '../../../../playback/state/playback_providers.dart';
+import '../../../../playback/state/player_ready.dart';
 import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../../playback/state/seek_style_draw_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
@@ -38,10 +39,15 @@ class SeekPreviewDraw {
   int get hashCode => Object.hash(draw, levels, fallbackShown);
 }
 
-SeekPreviewDraw _previewDrawFor(Ref ref, SeekStyleDraw? main) {
+SeekPreviewDraw _previewDrawFor(
+  Ref ref,
+  SeekStyleDraw? main, {
+  bool waitForPlayer = false,
+}) {
   if (main == null) return const SeekPreviewDraw();
   final plain = SeekPreviewDraw(draw: main);
   if (!main.needsWaveform) return plain;
+  if (waitForPlayer && !ref.watch(playerCreatedProvider)) return plain;
   final entry = ref.watch(nowPlayingProvider.select((n) => n.value?.entryId));
   if (entry == null) return plain;
   final view = ref.watch(waveformProvider).value;
@@ -75,5 +81,9 @@ final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>(
 /// 5a) that follows random-per-song picks while leaving the live page and Now
 /// Playing untouched until phase 6.
 final seekSkinsPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>(
-  (ref) => _previewDrawFor(ref, ref.watch(seekRandomMainDrawProvider)),
+  (ref) => _previewDrawFor(
+    ref,
+    ref.watch(seekRandomMainDrawProvider),
+    waitForPlayer: true,
+  ),
 );

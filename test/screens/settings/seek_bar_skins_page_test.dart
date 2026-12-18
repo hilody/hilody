@@ -12,6 +12,7 @@ import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
 import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/player_ready.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
@@ -23,6 +24,7 @@ import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_preview_
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
     show Brightness, Icon, SnackBar, TextButton;
 
@@ -72,6 +74,16 @@ class _FakeInstalledSkins extends InstalledSkinSeekStylesNotifier {
 
   Override get asOverride =>
       installedSkinSeekStylesProvider.overrideWith(() => this);
+}
+
+class _ThrowingStore extends MemorySettingsStore {
+  bool failWrites = false;
+
+  @override
+  Future<void> write(String key, Object? value) {
+    if (failWrites) return Future.error(StateError('write failed for $key'));
+    return super.write(key, value);
+  }
 }
 
 InstalledSkinSeekStyle _skin(
@@ -390,6 +402,7 @@ void main() {
                 ]),
               ),
             ).asOverride,
+            playerCreatedProvider.overrideWithValue(true),
             nowPlayingProvider.overrideWith(
               (ref) => Stream.value(const NowPlaying(entryId: 9)),
             ),
@@ -1405,6 +1418,101 @@ void main() {
           find.text('Đang dùng Chấm. Đã tắt đổi ngẫu nhiên.'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'stored random flag acting as off (< 2 readable): card tap uses plain SnackBar and Undo restores stored random flag',
+      (tester) async {
+        final s1 = _skin(1, name: 'Alpha', readAsset: validReader);
+        final s2 = _skin(2, name: 'Beta', readAsset: validReader);
+        final store = MemorySettingsStore();
+        await store.write('playback.seek_bar_style', 'dots');
+        await store.write('playback.seek_skin_random', true);
+        await store.write('playback.seek_skin_before_random', 'dots');
+
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBarSkins,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          store: store,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1, s2])))
+                .asOverride,
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+
+        // Drop readable to 1 via decode failure -> random stays stored true
+        // while acting as off.
+        h.container.read(skinDecodeFailuresProvider.notifier).markFailed(s2);
+        await tester.pumpAndSettle();
+        expect(store.read('playback.seek_skin_random'), isTrue);
+
+        // Tap Line -> plain SnackBar ("Using Line."), clears stored flag.
+        await tester.ensureVisible(_cardByTitle('Line'));
+        await tester.tap(_cardByTitle('Line'));
+        await tester.pumpAndSettle();
+        expect(find.text('Using Line.'), findsOneWidget);
+        expect(find.text('Using Line. Random skin turned off.'), findsNothing);
+        expect(store.read('playback.seek_skin_random'), isFalse);
+
+        // Tap Undo -> restores stored random flag back to true.
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(store.read('playback.seek_skin_random'), isTrue);
+        expect(store.read('playback.seek_bar_style'), 'dots');
+      },
+    );
+
+    testWidgets(
+      'throwing settings store on switch, card tap, and Undo logs warnings instead of escaping zone',
+      (tester) async {
+        final s1 = _skin(1, name: 'Alpha', readAsset: validReader);
+        final s2 = _skin(2, name: 'Beta', readAsset: validReader);
+        final store = _ThrowingStore();
+        final logs = <LogRecord>[];
+        final logSub = Logger('seek_bar_skins_page').onRecord.listen(logs.add);
+        addTearDown(logSub.cancel);
+
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBarSkins,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          store: store,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1, s2])))
+                .asOverride,
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+
+        store.failWrites = true;
+
+        // Toggle switch ON with throwing store.
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap a card (Line) with throwing store.
+        await tester.ensureVisible(_cardByTitle('Line'));
+        await tester.tap(_cardByTitle('Line'));
+        await tester.pumpAndSettle();
+
+        // Tap Undo with throwing store.
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(logs.length, greaterThanOrEqualTo(3));
       },
     );
   });
