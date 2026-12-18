@@ -5,6 +5,8 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart'
+    show purgeRemovedPlaylistEntries, removedEntryGraceMs;
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
@@ -12,10 +14,12 @@ import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:hilody/src/library/state/track_search_provider.dart';
 import 'package:hilody/src/library/ui/membership/remove_from_library_flow.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KDestructiveButton;
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -65,6 +69,13 @@ class _FakeMembership implements LibraryMembership {
   }
 
   @override
+  Future<ConfirmedRemoval<RemoteRemoval>> removeRemoteConfirmed(
+    Iterable<TrackId> ids,
+    int now, {
+    required MembershipImpact confirmed,
+  }) async => RemovalApplied(await removeRemote(ids, now));
+
+  @override
   Future<void> undoRemoteRemoval(RemoteRemoval receipt, int now) async {
     undoCalls++;
     if (failUndo) throw StateError('undo boom');
@@ -85,6 +96,13 @@ class _FakeMembership implements LibraryMembership {
       remote: RemoteRemoval({list.last: 1000}, const []),
     );
   }
+
+  @override
+  Future<ConfirmedRemoval<MembershipRemoval>> excludeOrRemoveConfirmed(
+    Iterable<TrackId> ids,
+    int now, {
+    required MembershipImpact confirmed,
+  }) async => RemovalApplied(await excludeOrRemove(ids, now));
 
   @override
   Future<void> undoExcludeOrRemove(MembershipRemoval receipt, int now) async {
@@ -132,13 +150,30 @@ Future<BuildContext> _pumpHost(
 Future<List<TrackId>> _visibleIds(AppDatabase db) =>
     songIds(db, const SongScope.all(), SortOrder.by(SortCriterion.title), '');
 
-Future<List<({String uid, String sortKey, int? deletedAt})>> _playlistEntries(
-  AppDatabase db,
-  int playlistId,
-) async {
+class _StubTrackLookup implements TrackLookup {
+  const _StubTrackLookup({this.error});
+
+  final Object? error;
+
+  @override
+  Future<({List<TrackHit> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  ) async {
+    if (error != null) throw error!;
+    return (visible: const <TrackHit>[], absent: ids);
+  }
+
+  @override
+  Future<({List<TrackHit> visible, List<int> absent})> visibleOf(
+    List<int> ids,
+  ) => playableOf(ids);
+}
+
+Future<List<({String uid, String sortKey, int addedAt, int? deletedAt})>>
+_playlistEntries(AppDatabase db, int playlistId) async {
   final rows = await db
       .customSelect(
-        'SELECT uid, sort_key, deleted_at FROM playlist_entries '
+        'SELECT uid, sort_key, added_at, deleted_at FROM playlist_entries '
         'WHERE playlist_id = ? ORDER BY sort_key, uid',
         variables: [Variable.withInt(playlistId)],
       )
@@ -148,6 +183,7 @@ Future<List<({String uid, String sortKey, int? deletedAt})>> _playlistEntries(
       (
         uid: r.read<String>('uid'),
         sortKey: r.read<String>('sort_key'),
+        addedAt: r.read<int>('added_at'),
         deletedAt: r.readNullable<int>('deleted_at'),
       ),
   ];
@@ -227,7 +263,7 @@ void main() {
           ctx,
           [r1],
           singleTitle: 'Blinding Lights',
-          now: 3000,
+          now: () => 3000,
         );
         await tester.pumpAndSettle();
         expect(find.text('Remove from library?'), findsOneWidget);
@@ -246,7 +282,7 @@ void main() {
           ctx,
           [r1],
           singleTitle: 'Blinding Lights',
-          now: 3000,
+          now: () => 3000,
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remove from library'));
@@ -283,9 +319,16 @@ void main() {
           r1,
         ], true);
         final pl = await addPlaylist(db, uid: 'pl-1', name: 'Chill');
-        await addEntry(db, pl, local1.value, sortKey: 'a0', uid: 'e-local');
-        await addEntry(db, pl, r1.value, sortKey: 'a1', uid: 'e-r1');
-        await addEntry(db, pl, r2.value, sortKey: 'a2', uid: 'e-r2');
+        await addEntry(
+          db,
+          pl,
+          local1.value,
+          sortKey: 'a0',
+          uid: 'e-local',
+          now: 1100,
+        );
+        await addEntry(db, pl, r1.value, sortKey: 'a1', uid: 'e-r1', now: 1200);
+        await addEntry(db, pl, r2.value, sortKey: 'a2', uid: 'e-r2', now: 1300);
         final queuePl = await addPlaylist(
           db,
           uid: 'q-1',
@@ -298,7 +341,7 @@ void main() {
           ctx,
           [r1],
           singleTitle: 'Blinding Lights',
-          now: 4000,
+          now: () => 4000,
         );
         await tester.pumpAndSettle();
         expect(find.byType(KDestructiveButton), findsOneWidget);
@@ -331,15 +374,14 @@ void main() {
         );
         await expectLibraryMembershipInvariant(db);
 
-        // Undo brings back favorite and exact sort_key order.
+        // Undo brings back favorite and exact sort_key order and added_at.
         await tester.tap(find.text('Undo'));
         await tester.pumpAndSettle();
         expect(
-          (await _playlistEntries(
-            db,
-            pl,
-          )).where((e) => e.deletedAt == null).map((e) => (e.uid, e.sortKey)),
-          [('e-local', 'a0'), ('e-r1', 'a1'), ('e-r2', 'a2')],
+          (await _playlistEntries(db, pl))
+              .where((e) => e.deletedAt == null)
+              .map((e) => (e.uid, e.sortKey, e.addedAt)),
+          [('e-local', 'a0', 1100), ('e-r1', 'a1', 1200), ('e-r2', 'a2', 1300)],
         );
         final hold = container.listen(favoriteTrackIdsProvider, (_, _) {});
         addTearDown(hold.close);
@@ -369,7 +411,7 @@ void main() {
           ctx,
           [r1],
           singleTitle: 'Blinding Lights',
-          now: 4000,
+          now: () => 4000,
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remove from library'));
@@ -399,7 +441,7 @@ void main() {
           ctx,
           [r1],
           groupName: 'After Hours',
-          now: 4000,
+          now: () => 4000,
         );
         await tester.pumpAndSettle();
         expect(find.text('Remove from library?'), findsOneWidget);
@@ -421,7 +463,7 @@ void main() {
         ctx,
         [r1, r2],
         groupName: 'After Hours',
-        now: 4000,
+        now: () => 4000,
       );
       await tester.pumpAndSettle();
       expect(find.text('Remove 2 songs from library?'), findsOneWidget);
@@ -448,7 +490,7 @@ void main() {
           r1,
         ], true);
         final pl = await addPlaylist(db, uid: 'pl-1', name: 'Chill');
-        await addEntry(db, pl, r1.value, sortKey: 'a0', uid: 'e-r1');
+        await addEntry(db, pl, r1.value, sortKey: 'a0', uid: 'e-r1', now: 1250);
 
         final ctx = await _pumpHost(tester, container);
         container.read(librarySelectionProvider.notifier).selectAll([
@@ -456,7 +498,7 @@ void main() {
           r1,
         ]);
 
-        final flow = excludeOrRemoveAndSay(ctx, [local1, r1], now: 5000);
+        final flow = excludeOrRemoveAndSay(ctx, [local1, r1], now: () => 5000);
         await tester.pumpAndSettle();
         expect(find.text('Remove 2 songs from library?'), findsOneWidget);
         expect(find.byType(KDestructiveButton), findsOneWidget);
@@ -469,21 +511,23 @@ void main() {
         expect(find.text('Removed 2 songs from the library'), findsOneWidget);
         await expectLibraryMembershipInvariant(db);
 
-        // Undo brings back both local and remote + playlist entry.
+        // Undo brings back both local and remote + playlist entry and added_at.
         await tester.tap(find.text('Undo'));
         await tester.pumpAndSettle();
         expect(await _visibleIds(db), containsAll([local1, r1, r2]));
         expect(
-          (await _playlistEntries(
-            db,
-            pl,
-          )).where((e) => e.deletedAt == null).map((e) => e.uid),
-          ['e-r1'],
+          (await _playlistEntries(db, pl))
+              .where((e) => e.deletedAt == null)
+              .map((e) => (e.uid, e.sortKey, e.addedAt)),
+          [('e-r1', 'a0', 1250)],
         );
         await expectLibraryMembershipInvariant(db);
 
         // Run again and let the SnackBar time out to verify commit.
-        final second = excludeOrRemoveAndSay(ctx, [local1, r1], now: 6000);
+        final second = excludeOrRemoveAndSay(ctx, [
+          local1,
+          r1,
+        ], now: () => 6000);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remove 2 songs'));
         await tester.pumpAndSettle();
@@ -519,7 +563,210 @@ void main() {
       expect(find.text('Added to library'), findsOneWidget);
       expect(find.text('Undo'), findsNothing);
       await expectLibraryMembershipInvariant(db);
+
+      // Adding a track that is already in the library shows no toast.
+      ScaffoldMessenger.of(ctx).clearSnackBars();
+      await tester.pumpAndSettle();
+      await addToLibraryAndSay(ctx, [r3], now: 7500);
+      await tester.pumpAndSettle();
+      expect(find.text('Added to library'), findsNothing);
     });
+
+    testWidgets(
+      'single remove re-asks without writing when a favorite arrives while dialog is open',
+      (tester) async {
+        final ctx = await _pumpHost(tester, container);
+        final flow = removeFromLibraryAndSay(
+          ctx,
+          [r1],
+          singleTitle: 'Blinding Lights',
+          now: () => 4000,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(KDestructiveButton), findsNothing);
+
+        // Favorite arrives while the non-destructive dialog is open.
+        await container.read(favoritesControllerProvider).setFavorite([
+          r1,
+        ], true);
+        final hold = container.listen(favoriteTrackIdsProvider, (_, _) {});
+        addTearDown(hold.close);
+        expect(
+          await container.read(favoriteTrackIdsProvider.future),
+          contains(r1),
+        );
+
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+
+        // Must NOT have removed r1 or its favorite; must re-ask destructively.
+        expect(await _visibleIds(db), contains(r1));
+        expect(
+          await container.read(favoriteTrackIdsProvider.future),
+          contains(r1),
+        );
+        expect(find.byType(KDestructiveButton), findsOneWidget);
+        expect(
+          find.text(
+            'It will also be removed from Favorites, but stays in History.',
+          ),
+          findsOneWidget,
+        );
+
+        // Cancelling the second dialog preserves everything.
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await flow;
+        expect(await _visibleIds(db), contains(r1));
+        expect(
+          await container.read(favoriteTrackIdsProvider.future),
+          contains(r1),
+        );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'mixed remove re-asks without excluding local or removing remote when playlist loss arrives mid-dialog',
+      (tester) async {
+        final pl = await addPlaylist(db, uid: 'pl-late', name: 'Late');
+        final ctx = await _pumpHost(tester, container);
+        final flow = excludeOrRemoveAndSay(ctx, [local1, r1], now: () => 5000);
+        await tester.pumpAndSettle();
+        expect(find.byType(KDestructiveButton), findsNothing);
+
+        // Playlist entry arrives while the non-destructive mixed dialog is open.
+        await addEntry(db, pl, r1.value, sortKey: 'a0', uid: 'e-late');
+        await tester.tap(find.text('Remove 2 songs'));
+        await tester.pumpAndSettle();
+
+        // Neither local1 nor r1 nor its playlist entry was touched.
+        expect(await _visibleIds(db), containsAll([local1, r1]));
+        expect(
+          (await _playlistEntries(
+            db,
+            pl,
+          )).where((e) => e.deletedAt == null).map((e) => e.uid),
+          ['e-late'],
+        );
+        expect(find.byType(KDestructiveButton), findsOneWidget);
+
+        // Confirming the second (destructive) dialog applies both and Undo restores.
+        await tester.tap(find.text('Remove 2 songs'));
+        await tester.pumpAndSettle();
+        await flow;
+        expect(await _visibleIds(db), [r2]);
+        await expectLibraryMembershipInvariant(db);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(await _visibleIds(db), containsAll([local1, r1, r2]));
+        expect(
+          (await _playlistEntries(
+            db,
+            pl,
+          )).where((e) => e.deletedAt == null).map((e) => e.uid),
+          ['e-late'],
+        );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'single remove takes tombstone timestamp after confirm so GC after a long dialog does not break Undo',
+      (tester) async {
+        await container.read(favoritesControllerProvider).setFavorite([
+          r1,
+        ], true);
+        final pl = await addPlaylist(db, uid: 'pl-long', name: 'Long');
+        await addEntry(
+          db,
+          pl,
+          r1.value,
+          sortKey: 'a0',
+          uid: 'e-long',
+          now: 1400,
+        );
+
+        var clock = 4000;
+        final ctx = await _pumpHost(tester, container);
+        final flow = removeFromLibraryAndSay(
+          ctx,
+          [r1],
+          singleTitle: 'Blinding Lights',
+          now: () => clock,
+        );
+        await tester.pumpAndSettle();
+
+        // Dialog stays open for 2 hours before the user confirms.
+        clock += 2 * removedEntryGraceMs;
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        await flow;
+
+        // GC runs right after confirm with the 1-hour grace cutoff.
+        final purged = await purgeRemovedPlaylistEntries(
+          db,
+          before: clock - removedEntryGraceMs,
+        );
+        expect(purged, 0);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(await _visibleIds(db), contains(r1));
+        expect(
+          (await _playlistEntries(
+            db,
+            pl,
+          )).where((e) => e.deletedAt == null).map((e) => (e.uid, e.addedAt)),
+          [('e-long', 1400)],
+        );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'mixed remove takes tombstone timestamp after confirm so GC after a long dialog does not break Undo',
+      (tester) async {
+        final pl = await addPlaylist(db, uid: 'pl-mlong', name: 'Mixed Long');
+        await addEntry(
+          db,
+          pl,
+          r1.value,
+          sortKey: 'a0',
+          uid: 'e-mlong',
+          now: 1450,
+        );
+
+        var clock = 4000;
+        final ctx = await _pumpHost(tester, container);
+        final flow = excludeOrRemoveAndSay(ctx, [local1, r1], now: () => clock);
+        await tester.pumpAndSettle();
+
+        clock += 2 * removedEntryGraceMs;
+        await tester.tap(find.text('Remove 2 songs'));
+        await tester.pumpAndSettle();
+        await flow;
+
+        final purged = await purgeRemovedPlaylistEntries(
+          db,
+          before: clock - removedEntryGraceMs,
+        );
+        expect(purged, 0);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(await _visibleIds(db), containsAll([local1, r1]));
+        expect(
+          (await _playlistEntries(
+            db,
+            pl,
+          )).where((e) => e.deletedAt == null).map((e) => (e.uid, e.addedAt)),
+          [('e-mlong', 1450)],
+        );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
 
     testWidgets(
       'dialog at text scale 2.0 stacks buttons vertically without overflow',
@@ -541,7 +788,7 @@ void main() {
           ctx,
           [r1],
           singleTitle: 'Blinding Lights',
-          now: 8000,
+          now: () => 8000,
         );
         await tester.pumpAndSettle();
 
@@ -681,5 +928,61 @@ void main() {
 
       expect(find.text('Could not remove from the library'), findsOneWidget);
     });
+
+    testWidgets(
+      'title lookup error logs warning with type only and falls back; empty result logs no warning',
+      (tester) async {
+        final records = <LogRecord>[];
+        final sub = Logger.root.onRecord.listen((r) {
+          if (r.loggerName == 'library.membership') records.add(r);
+        });
+        addTearDown(sub.cancel);
+
+        // Throwing lookup logs WARNING with type only, no sensitive message.
+        final throwingContainer = ProviderContainer(
+          overrides: [
+            libraryMembershipProvider.overrideWithValue(_FakeMembership()),
+            trackLookupProvider.overrideWithValue(
+              _StubTrackLookup(
+                error: StateError('secret-title /music/private.flac'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(throwingContainer.dispose);
+        final ctx1 = await _pumpHost(tester, throwingContainer);
+        final flow1 = removeFromLibraryAndSay(ctx1, const [TrackId(1)]);
+        await tester.pumpAndSettle();
+        expect(find.text('Remove 1 song from library?'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await flow1;
+
+        final warnings = records.where((r) => r.level == Level.WARNING);
+        expect(warnings, hasLength(1));
+        expect(warnings.single.message, contains('StateError'));
+        expect(warnings.single.message, isNot(contains('secret-title')));
+        expect(warnings.single.message, isNot(contains('/music/private.flac')));
+
+        // Empty result logs no warning.
+        records.clear();
+        final emptyContainer = ProviderContainer(
+          overrides: [
+            libraryMembershipProvider.overrideWithValue(_FakeMembership()),
+            trackLookupProvider.overrideWithValue(const _StubTrackLookup()),
+          ],
+        );
+        addTearDown(emptyContainer.dispose);
+        final ctx2 = await _pumpHost(tester, emptyContainer);
+        final flow2 = removeFromLibraryAndSay(ctx2, const [TrackId(1)]);
+        await tester.pumpAndSettle();
+        expect(find.text('Remove 1 song from library?'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await flow2;
+
+        expect(records.where((r) => r.level == Level.WARNING), isEmpty);
+      },
+    );
   });
 }

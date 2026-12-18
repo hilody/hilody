@@ -18,6 +18,15 @@ class MembershipRepository implements LibraryMembership {
       _db.transaction(() => removeRemoteWrite(_db, ids, now));
 
   @override
+  Future<ConfirmedRemoval<RemoteRemoval>> removeRemoteConfirmed(
+    Iterable<TrackId> ids,
+    int now, {
+    required MembershipImpact confirmed,
+  }) => _db.transaction(
+    () => removeRemoteConfirmedWrite(_db, ids, now, confirmed: confirmed),
+  );
+
+  @override
   Future<void> undoRemoteRemoval(RemoteRemoval receipt, int now) =>
       _db.transaction(() => undoRemoteWrite(_db, receipt, now));
 
@@ -49,6 +58,23 @@ class MembershipRepository implements LibraryMembership {
           remote: await removeRemoteWrite(_db, selected, now),
         );
       });
+
+  @override
+  Future<ConfirmedRemoval<MembershipRemoval>> excludeOrRemoveConfirmed(
+    Iterable<TrackId> ids,
+    int now, {
+    required MembershipImpact confirmed,
+  }) => _db.transaction(() async {
+    final selected = ids.toSet();
+    final current = await impactQuery(_db, selected);
+    if (hasUnconfirmedLoss(current, confirmed)) {
+      return RemovalImpactChanged(current);
+    }
+    return RemovalApplied((
+      local: await excludeWrite(_db, selected, now),
+      remote: await removeRemoteWrite(_db, selected, now),
+    ));
+  });
 
   @override
   Future<void> undoExcludeOrRemove(MembershipRemoval receipt, int now) =>

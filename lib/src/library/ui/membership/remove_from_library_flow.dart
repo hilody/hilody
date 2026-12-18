@@ -47,7 +47,7 @@ Future<void> addToLibraryAndSay(
     return;
   }
 
-  if (result.added == 0 && result.already == 0) return;
+  if (result.added == 0) return;
   if (messenger != null && messenger.mounted) {
     showAppSnackBarOn(messenger, addedMessage);
   }
@@ -62,7 +62,7 @@ Future<void> removeFromLibraryAndSay(
   List<TrackId> ids, {
   String? singleTitle,
   String? groupName,
-  int? now,
+  int Function()? now,
 }) async {
   final l10n = AppLocalizations.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -74,9 +74,9 @@ Future<void> removeFromLibraryAndSay(
   final undoLabel = l10n.libraryMenuUndo;
   final failedMessage = l10n.libraryRemoveFailed;
   final undoFailedMessage = l10n.libraryMenuUndoFailed;
-  final timestamp = now ?? DateTime.now().millisecondsSinceEpoch;
+  int readNow() => now?.call() ?? DateTime.now().millisecondsSinceEpoch;
 
-  final MembershipImpact impact;
+  MembershipImpact impact;
   try {
     impact = await membership.impactOf(ids);
   } on Object catch (e) {
@@ -87,73 +87,88 @@ Future<void> removeFromLibraryAndSay(
     return;
   }
 
-  final targets = impact.remoteInLibrary;
-  if (targets.isEmpty) return;
-
   var resolvedTitle = singleTitle;
-  if (resolvedTitle == null && targets.length == 1) {
-    resolvedTitle = await _lookupTitle(container, targets.single);
-  }
+  while (true) {
+    final targets = impact.remoteInLibrary;
+    if (targets.isEmpty) return;
 
-  if (!root.mounted) return;
-  final dialogText = removeFromLibraryDialogText(
-    l10n,
-    count: targets.length,
-    favorites: impact.favoriteRemote.length,
-    inPlaylists: impact.tracksInPlaylists,
-    singleTitle: resolvedTitle,
-    groupName: groupName,
-  );
-  final confirmed = await confirmAction(
-    root,
-    title: dialogText.title,
-    message: dialogText.body,
-    details: dialogText.loss == null ? null : Text(dialogText.loss!),
-    confirmLabel: dialogText.confirmLabel,
-    destructive: dialogText.hasLoss,
-  );
-  if (!confirmed) return;
-
-  final RemoteRemoval receipt;
-  try {
-    receipt = await membership.removeRemote(targets, timestamp);
-  } on Object catch (e) {
-    _log.warning(
-      'removing online tracks from library failed: ${e.runtimeType}',
-    );
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, failedMessage);
+    if (resolvedTitle == null && targets.length == 1) {
+      resolvedTitle = await _lookupTitle(container, targets.single);
     }
-    return;
-  }
 
-  if (receipt.oldAddedAt.isEmpty) return;
-  selection.removeAll(receipt.oldAddedAt.keys);
+    if (!root.mounted) return;
+    final dialogText = removeFromLibraryDialogText(
+      l10n,
+      count: targets.length,
+      favorites: impact.favoriteRemote.length,
+      inPlaylists: impact.tracksInPlaylists,
+      singleTitle: resolvedTitle,
+      groupName: groupName,
+    );
+    final confirmed = await confirmAction(
+      root,
+      title: dialogText.title,
+      message: dialogText.body,
+      details: dialogText.loss == null ? null : Text(dialogText.loss!),
+      confirmLabel: dialogText.confirmLabel,
+      destructive: dialogText.hasLoss,
+    );
+    if (!confirmed) return;
 
-  if (messenger == null || !messenger.mounted) {
-    unawaited(_commitRemote(membership, receipt));
-    return;
+    final timestamp = readNow();
+    final ConfirmedRemoval<RemoteRemoval> outcome;
+    try {
+      outcome = await membership.removeRemoteConfirmed(
+        targets,
+        timestamp,
+        confirmed: impact,
+      );
+    } on Object catch (e) {
+      _log.warning(
+        'removing online tracks from library failed: ${e.runtimeType}',
+      );
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, failedMessage);
+      }
+      return;
+    }
+
+    switch (outcome) {
+      case RemovalImpactChanged(impact: final fresh):
+        impact = fresh;
+        continue;
+      case RemovalApplied(:final receipt):
+        if (receipt.oldAddedAt.isEmpty) return;
+        selection.removeAll(receipt.oldAddedAt.keys);
+
+        if (messenger == null || !messenger.mounted) {
+          unawaited(_commitRemote(membership, receipt));
+          return;
+        }
+        final message = removeFromLibraryDoneText(
+          l10n,
+          count: receipt.oldAddedAt.length,
+          singleTitle: resolvedTitle,
+        );
+        showAppSnackBarOn(
+          messenger,
+          message,
+          actionLabel: undoLabel,
+          onAction: () => unawaited(
+            _undoRemote(
+              membership,
+              receipt,
+              readNow(),
+              messenger,
+              undoFailedMessage,
+            ),
+          ),
+          onClosedWithoutAction: () =>
+              unawaited(_commitRemote(membership, receipt)),
+        );
+        return;
+    }
   }
-  final message = removeFromLibraryDoneText(
-    l10n,
-    count: receipt.oldAddedAt.length,
-    singleTitle: resolvedTitle,
-  );
-  showAppSnackBarOn(
-    messenger,
-    message,
-    actionLabel: undoLabel,
-    onAction: () => unawaited(
-      _undoRemote(
-        membership,
-        receipt,
-        now ?? DateTime.now().millisecondsSinceEpoch,
-        messenger,
-        undoFailedMessage,
-      ),
-    ),
-    onClosedWithoutAction: () => unawaited(_commitRemote(membership, receipt)),
-  );
 }
 
 /// Confirms and applies a mixed removal: local songs move to Removed
@@ -163,7 +178,7 @@ Future<void> removeFromLibraryAndSay(
 Future<void> excludeOrRemoveAndSay(
   BuildContext context,
   Iterable<TrackId> ids, {
-  int? now,
+  int Function()? now,
 }) async {
   final l10n = AppLocalizations.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -175,9 +190,9 @@ Future<void> excludeOrRemoveAndSay(
   final undoLabel = l10n.libraryMenuUndo;
   final failedMessage = l10n.libraryHideFailed;
   final undoFailedMessage = l10n.libraryMenuUndoFailed;
-  final timestamp = now ?? DateTime.now().millisecondsSinceEpoch;
+  int readNow() => now?.call() ?? DateTime.now().millisecondsSinceEpoch;
 
-  final MembershipImpact impact;
+  MembershipImpact impact;
   try {
     impact = await membership.impactOf(ids);
   } on Object catch (e) {
@@ -188,84 +203,95 @@ Future<void> excludeOrRemoveAndSay(
     return;
   }
 
-  final localCount = impact.localIds.length;
-  final remoteCount = impact.remoteInLibrary.length;
-  if (localCount == 0 && remoteCount == 0) return;
-  if (!root.mounted) return;
-  if (remoteCount == 0) {
-    await excludeAndSay(root, impact.localIds, now: now);
-    return;
-  }
-  if (localCount == 0) {
-    await removeFromLibraryAndSay(
-      root,
-      impact.remoteInLibrary.toList(),
-      now: now,
+  while (true) {
+    final localCount = impact.localIds.length;
+    final remoteCount = impact.remoteInLibrary.length;
+    if (localCount == 0 && remoteCount == 0) return;
+    if (!root.mounted) return;
+    if (remoteCount == 0) {
+      await excludeAndSay(root, impact.localIds, now: readNow());
+      return;
+    }
+    if (localCount == 0) {
+      await removeFromLibraryAndSay(
+        root,
+        impact.remoteInLibrary.toList(),
+        now: now,
+      );
+      return;
+    }
+
+    final dialogText = mixedHideDialogText(
+      l10n,
+      local: localCount,
+      remote: remoteCount,
+      favorites: impact.favoriteRemote.length,
+      inPlaylists: impact.tracksInPlaylists,
     );
-    return;
-  }
+    final confirmed = await confirmAction(
+      root,
+      title: dialogText.title,
+      message: dialogText.localBody,
+      details: Text(dialogText.remoteBody),
+      confirmLabel: dialogText.confirmLabel,
+      destructive: dialogText.hasLoss,
+    );
+    if (!confirmed) return;
 
-  final dialogText = mixedHideDialogText(
-    l10n,
-    local: localCount,
-    remote: remoteCount,
-    favorites: impact.favoriteRemote.length,
-    inPlaylists: impact.tracksInPlaylists,
-  );
-  final confirmed = await confirmAction(
-    root,
-    title: dialogText.title,
-    message: dialogText.localBody,
-    details: Text(dialogText.remoteBody),
-    confirmLabel: dialogText.confirmLabel,
-    destructive: dialogText.hasLoss,
-  );
-  if (!confirmed) return;
-
-  final MembershipRemoval receipt;
-  try {
-    receipt = await membership.excludeOrRemove([
-      ...impact.localIds,
-      ...impact.remoteInLibrary,
-    ], timestamp);
-  } on Object catch (e) {
-    _log.warning('mixed library removal failed: ${e.runtimeType}');
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, failedMessage);
+    final timestamp = readNow();
+    final ConfirmedRemoval<MembershipRemoval> outcome;
+    try {
+      outcome = await membership.excludeOrRemoveConfirmed(
+        [...impact.localIds, ...impact.remoteInLibrary],
+        timestamp,
+        confirmed: impact,
+      );
+    } on Object catch (e) {
+      _log.warning('mixed library removal failed: ${e.runtimeType}');
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, failedMessage);
+      }
+      return;
     }
-    return;
-  }
 
-  final changed = <TrackId>{
-    ...receipt.local.ids,
-    ...receipt.remote.oldAddedAt.keys,
-  };
-  if (changed.isEmpty) return;
-  selection.removeAll(changed);
+    switch (outcome) {
+      case RemovalImpactChanged(impact: final fresh):
+        impact = fresh;
+        continue;
+      case RemovalApplied(:final receipt):
+        final changed = <TrackId>{
+          ...receipt.local.ids,
+          ...receipt.remote.oldAddedAt.keys,
+        };
+        if (changed.isEmpty) return;
+        selection.removeAll(changed);
 
-  if (messenger == null || !messenger.mounted) {
-    if (receipt.remote.oldAddedAt.isNotEmpty) {
-      unawaited(_commitRemote(membership, receipt.remote));
+        if (messenger == null || !messenger.mounted) {
+          if (receipt.remote.oldAddedAt.isNotEmpty) {
+            unawaited(_commitRemote(membership, receipt.remote));
+          }
+          return;
+        }
+        showAppSnackBarOn(
+          messenger,
+          l10n.libraryHideMany(changed.length),
+          actionLabel: undoLabel,
+          onAction: () => unawaited(
+            _undoMixed(
+              membership,
+              receipt,
+              readNow(),
+              messenger,
+              undoFailedMessage,
+            ),
+          ),
+          onClosedWithoutAction: receipt.remote.oldAddedAt.isEmpty
+              ? null
+              : () => unawaited(_commitRemote(membership, receipt.remote)),
+        );
+        return;
     }
-    return;
   }
-  showAppSnackBarOn(
-    messenger,
-    l10n.libraryHideMany(changed.length),
-    actionLabel: undoLabel,
-    onAction: () => unawaited(
-      _undoMixed(
-        membership,
-        receipt,
-        now ?? DateTime.now().millisecondsSinceEpoch,
-        messenger,
-        undoFailedMessage,
-      ),
-    ),
-    onClosedWithoutAction: receipt.remote.oldAddedAt.isEmpty
-        ? null
-        : () => unawaited(_commitRemote(membership, receipt.remote)),
-  );
 }
 
 Future<String?> _lookupTitle(ProviderContainer container, TrackId id) async {
@@ -274,7 +300,8 @@ Future<String?> _lookupTitle(ProviderContainer container, TrackId id) async {
       id.value,
     ]);
     return result.visible.firstOrNull?.title;
-  } on Object {
+  } on Object catch (e) {
+    _log.warning('looking up track title failed: ${e.runtimeType}');
     return null;
   }
 }
