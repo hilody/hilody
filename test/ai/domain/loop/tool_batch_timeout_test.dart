@@ -328,27 +328,97 @@ void main() {
     rig.env.toolEnv = fakeEnv(playbackWrite: pw);
     rig.driver = rig.newDriver(
       toolTimeout: const Duration(milliseconds: 50),
-      writeGrace: const Duration(milliseconds: 100),
+      writeGrace: const Duration(milliseconds: 400),
     );
 
     final started = await rig.driver.send([const TextPart('go')]);
+    final flight = (started as DriverStarted).done;
+    var flightDone = false;
+    unawaited(flight.whenComplete(() => flightDone = true));
+
     await executeStarted.future;
     await until(() => cancelled!(), what: 'tool timeout fires');
 
-    final sw = Stopwatch()..start();
-    await rig.driver.stop();
-    sw.stop();
-    await (started as DriverStarted).done;
+    // Prove the original flight is still active in grace before Stop runs.
+    expect(flightDone, isFalse);
+    expect(rig.driver.inFlight, isNotNull);
+    expect(rig.driver.turnState, TurnState.runningTools);
+    expect(rig.runner.cancels, 0);
 
-    expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+    await rig.driver.stop();
+
+    // Check terminal state immediately when stop() returns, without awaiting
+    // the flight separately.
+    expect(rig.runner.cancels, greaterThan(0));
+    expect(flightDone, isTrue);
+    expect(rig.driver.inFlight, isNull);
+    expect(rig.driver.turnState, TurnState.idle);
     expect(pw.queueAttempts, 1);
     expect(pw.queued, isEmpty);
     final cards = await rig.cards();
     expect(cardStates(cards), ['queue_tracks:unknown', 'queue_tracks:skipped']);
+    expect(resultText(cards[0]), writeTimedOutText);
+    expect(resultText(cards[1]), writeStillRunningText);
     expect(rig.runner.runs, 1);
-    expect(rig.driver.turnState, TurnState.idle);
     expect(rig.errors, isEmpty);
   });
+
+  test(
+    'releasing an old hung plan after a new send resets the shared stop flag '
+    'never mutates',
+    () async {
+      final oldPlanStarted = Completer<void>();
+      final oldPlanGate = Completer<void>();
+      final pw = FakePlaybackWrite();
+
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: const [QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('queue_tracks', {
+                'trackIds': [1],
+              }),
+            ],
+          ),
+          replies('second turn ok'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        library: _DelayedLibrary(
+          playableGate: oldPlanGate,
+          onPlayableEnter: () {
+            if (!oldPlanStarted.isCompleted) oldPlanStarted.complete();
+          },
+        ),
+        playbackWrite: pw,
+      );
+      rig.driver = rig.newDriver(
+        toolTimeout: const Duration(milliseconds: 50),
+        writeGrace: const Duration(milliseconds: 50),
+      );
+
+      await rig.send('first turn');
+      expect(oldPlanStarted.isCompleted, isTrue);
+      expect(cardStates(await rig.cards()), ['queue_tracks:unknown']);
+      expect(pw.queued, isEmpty);
+
+      // A new send reserves the gate and resets ctx.stopRequested = false.
+      await rig.send('second turn');
+      expect(rig.runner.runs, 2);
+      expect(rig.driver.turnState, TurnState.idle);
+
+      // Now release the old turn's hung plan: its own latched timeout flag
+      // must still block execute().
+      oldPlanGate.complete();
+      await pumpEventQueue();
+
+      expect(pw.queued, isEmpty);
+      expect(rig.errors, isEmpty);
+    },
+  );
 
   test('Stop while a write is still checking never mutates', () async {
     final planStarted = Completer<void>();

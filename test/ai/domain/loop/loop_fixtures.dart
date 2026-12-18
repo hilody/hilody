@@ -64,6 +64,7 @@ class FakeRunner implements ModelRoundRunner {
 
   /// The reason of every output the loop reported as refused.
   final List<String> rejected = [];
+  int cancels = 0;
   Completer<void> _cancelled = Completer<void>();
 
   int get runs => requests.length;
@@ -81,6 +82,7 @@ class FakeRunner implements ModelRoundRunner {
 
   @override
   void cancel() {
+    cancels++;
     if (!_cancelled.isCompleted) _cancelled.complete();
   }
 
