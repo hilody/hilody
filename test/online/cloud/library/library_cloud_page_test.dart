@@ -14,8 +14,14 @@ import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.da
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart'
+    show cloudLibraryLocatorsProvider;
 import 'package:hilody/src/online/ui/cloud/page/cloud_page.dart';
+import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart'
+    show menuLoadLimit;
+import 'package:logging/logging.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -69,6 +75,21 @@ CloudSongItem _song(
     coverRef: coverRef,
   ),
 );
+
+// reuse-ok: test-fake: forces a specific read failure or timeout for Subsonic menu tests
+class _StubLibraryLocators implements OnlineLibraryLocators {
+  _StubLibraryLocators(this._onRead);
+
+  final Future<Set<String>> Function(
+    String sourceUid,
+    Iterable<String> locators,
+  )
+  _onRead;
+
+  @override
+  Future<Set<String>> read(String sourceUid, Iterable<String> locators) =>
+      _onRead(sourceUid, locators);
+}
 
 class _FakePluginRows extends Fake implements PluginRows {}
 
@@ -223,6 +244,7 @@ Future<_Env> _pumpSubsonic(
   List<CloudAccountView>? accounts,
   Stream<List<CloudAccountView>>? accountsStream,
   required Map<String, _FakeLibraryBrowse> adapters,
+  OnlineLibraryLocators? libraryLocators,
   double width = 412,
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -258,6 +280,8 @@ Future<_Env> _pumpSubsonic(
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
+      if (libraryLocators != null)
+        cloudLibraryLocatorsProvider.overrideWithValue(libraryLocators),
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
       cloudSyncProvider.overrideWithValue(sync),
@@ -805,6 +829,119 @@ void main() {
       await tester.tap(find.text('Thêm vào Yêu thích'));
       await tester.pumpAndSettle();
       expect(find.text('Đã thêm vào Yêu thích'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Subsonic library lookup error hides Thêm/Bỏ row for an in-library song and logs only the error type',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-in-lib',
+        'Blinding Lights',
+        'The Weeknd',
+        durationMs: 200000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+      final records = <LogRecord>[];
+      final sub = Logger('cloud.menus').onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+
+      final env = await _pumpSubsonic(
+        tester,
+        adapters: {'sub-1': browse},
+        libraryLocators: _StubLibraryLocators(
+          (_, _) => Future.error(StateError('secret-db-detail')),
+        ),
+      );
+      await env.container.read(browseTrackWriterProvider).addToLibrary(
+        'sub-1',
+        [song],
+      );
+
+      await tester.enterText(find.byType(TextField), 'Blinding');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
+      expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+      expect(
+        records.any(
+          (r) =>
+              r.message.contains('StateError') &&
+              !r.message.contains('secret-db-detail') &&
+              r.error == null,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'Subsonic library lookup timeout hides Thêm/Bỏ row for an in-library song and logs only TimeoutException',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-timeout',
+        'Blinding Lights',
+        'The Weeknd',
+        durationMs: 200000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+      final records = <LogRecord>[];
+      final sub = Logger('cloud.menus').onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+
+      final env = await _pumpSubsonic(
+        tester,
+        adapters: {'sub-1': browse},
+        libraryLocators: _StubLibraryLocators(
+          (_, _) => Completer<Set<String>>().future,
+        ),
+      );
+      await env.container.read(browseTrackWriterProvider).addToLibrary(
+        'sub-1',
+        [song],
+      );
+
+      await tester.enterText(find.byType(TextField), 'Blinding');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pump();
+      await tester.pump(menuLoadLimit + const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
+      expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+      expect(
+        records.any(
+          (r) => r.message.contains('TimeoutException') && r.error == null,
+        ),
+        isTrue,
+      );
     },
   );
 

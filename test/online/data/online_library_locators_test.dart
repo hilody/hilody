@@ -35,12 +35,17 @@ void main() {
       final unasked = TrackId(
         await addTrack(db, sub, locator: 's-other', status: TrackStatus.remote),
       );
-      // Non-remote track must not match even if it is in the same source.
-      await addTrack(
+      // Non-remote track must not match even if it is in the same source and
+      // has in_library = 1.
+      final present = await addTrack(
         db,
         sub,
         locator: 's-present',
         status: TrackStatus.present,
+      );
+      await db.customStatement(
+        'UPDATE tracks SET in_library = 1 WHERE id = ?',
+        [present],
       );
       await membership.addRemote([inLib, unasked], 1000);
 

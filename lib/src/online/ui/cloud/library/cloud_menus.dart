@@ -56,7 +56,7 @@ Future<String?> _tryResolveLocalCoverKey(
   }
 }
 
-Future<bool> _tryReadInLibrary(
+Future<bool?> _tryReadInLibrary(
   ProviderContainer container,
   String accountUid,
   String locator,
@@ -65,11 +65,11 @@ Future<bool> _tryReadInLibrary(
     final locators = await container
         .read(cloudLibraryLocatorsProvider)
         .read(accountUid, [locator])
-        .timeout(menuLoadLimit, onTimeout: () => const {});
+        .timeout(menuLoadLimit);
     return locators.contains(locator);
   } on Object catch (e) {
     _log.warning('cloud library membership check failed: ${e.runtimeType}');
-    return false;
+    return null;
   }
 }
 
@@ -97,10 +97,9 @@ Future<void> openCloudSongMenu(
           .value
           ?.contains(song.locator) ??
       false;
-  final showLibraryRow = kind == CloudKind.subsonic;
-  final inLibrary =
-      showLibraryRow &&
-      await _tryReadInLibrary(container, accountUid, song.locator);
+  final bool? inLibrary = kind == CloudKind.subsonic
+      ? await _tryReadInLibrary(container, accountUid, song.locator)
+      : null;
   final title = cloudSongTitle(song);
   final tags = song.serverTags;
   final artistName = cloudSongArtist(song);
@@ -165,8 +164,8 @@ Future<void> openCloudSongMenu(
             ),
           ),
         ),
-        if (showLibraryRow)
-          inLibrary
+        if (inLibrary case final isInLibrary?)
+          isInLibrary
               ? MenuItemSpec(
                   MenuItemId.library,
                   icon: KIcons.removeFromLibrary,
