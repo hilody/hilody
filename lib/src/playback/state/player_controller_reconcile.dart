@@ -89,7 +89,8 @@ extension _Reconcile on PlayerController {
           // Ticks of a file that is about to be replaced do not count.
           // Only a playing file moves the position: a paused open reports a
           // stray 0.
-          if (_loaded == null ||
+          if (_disposed ||
+              _loaded == null ||
               _atEnd ||
               !_loadedOk ||
               _forceReload ||

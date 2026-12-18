@@ -16,7 +16,7 @@ extension _Events on PlayerController {
         _trackFails = null;
         _reresolveEntry = null;
         // The restored file opened: the saved session is real.
-        restoring = false;
+        _thaw();
         _resetProgress();
         _startStallWatch();
       case EngineAdvanced(:final token):
@@ -53,10 +53,12 @@ extension _Events on PlayerController {
       _endPlayFadeDeferred();
     } else {
       await _settlePlayFade();
+      if (_abandoned) return;
     }
     final c = _loaded;
     if (c != null) {
       final f = await _cutOf(c);
+      if (_abandoned) return;
       if (f != null) return _actOnCut(c, f, advancedTo: token);
     }
     final follows = nextIndex(_queue, auto: true, loops: _repeatTimes);
@@ -73,12 +75,14 @@ extension _Events on PlayerController {
     if (go == null && _endsPass(auto: true)) {
       // C ended a reshuffled pass: the next pass starts with its first entry.
       await _newPass();
+      if (_abandoned) return;
       go = 0;
     }
     if (go == null) {
       // C was the last entry and what the engine plays is gone: stop it.
       _loaded = null;
       await _engine?.stop();
+      if (_abandoned) return;
       _finishQueue();
       // Stay at the end: a reload of C (paused) must not start at 0.
       _startAt = _position;
@@ -110,6 +114,7 @@ extension _Events on PlayerController {
     required bool natural,
     bool rest = false,
   }) async {
+    if (_abandoned) return;
     final index = _queue.indexOfEntry(token.entryId);
     final skip = token == _handedNext ? _handedSkip : null;
     final endedId = _loaded?.entryId;
@@ -154,21 +159,21 @@ extension _Events on PlayerController {
     await _sendSpeed(
       following: following == null ? null : _queue.items[following].trackId,
     );
+    if (_abandoned) return;
     if (natural) {
       // The sleep bookkeeping comes first: the title lookup below reads the
       // database and must not be able to lose the stop.
       _naturalEnd(endedId, sleep: sleep, queueEnded: false);
       // The engine already started the next entry: rest at its start.
-      if (sleep || rest) await _restAtStart();
+      if (sleep || rest) {
+        await _restAtStart();
+        if (_abandoned) return;
+      }
     }
     if (skip != null) {
-      _notice(
-        TrackSkipped(
-          await _titles.titleOf(skip.track),
-          skip.reason,
-          skip.count,
-        ),
-      );
+      final title = await _titles.titleOf(skip.track);
+      if (_abandoned) return;
+      _notice(TrackSkipped(title, skip.reason, skip.count));
     }
     if (!handed) await _publishRowLength(token);
   }
@@ -187,7 +192,13 @@ extension _Events on PlayerController {
       _log.fine('row length not resolved: ${e.runtimeType}');
       return;
     }
-    if (_loaded != token || _loadedOk || _heldDurationMs != null) return;
+    if (_abandoned ||
+        _disposed ||
+        _loaded != token ||
+        _loadedOk ||
+        _heldDurationMs != null) {
+      return;
+    }
     _heldDurationMs = length;
     _pos.add(_positionView());
   }
@@ -204,6 +215,7 @@ extension _Events on PlayerController {
     if (_forceReload && !paired) return;
     _pairedFailureToken = null;
     await _settlePlayFade();
+    if (_abandoned) return;
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
       // library lists it. It stays current; nothing is said, skipped or
@@ -225,6 +237,7 @@ extension _Events on PlayerController {
     if (current != null && token == _handedNext) {
       // mpv went idle: the opened current may have been cut short.
       final f = await _cutOf(current);
+      if (_abandoned) return;
       if (f != null) return _actOnCut(current, f);
     }
     final remote = _remoteUri[token];
@@ -240,6 +253,7 @@ extension _Events on PlayerController {
   }) async {
     final item = _queue.items.where((i) => i.entryId == token.entryId);
     final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
+    if (_abandoned) return;
     _notice(notice(title));
     _failuresInRow++;
     _bad.add(token.entryId);
@@ -256,6 +270,7 @@ extension _Events on PlayerController {
     }
     if (token == _loaded) {
       final i = await _stepIndex(auto: false);
+      if (_abandoned) return;
       if (i == null) {
         _intent = PlayIntent.stopped;
         _notice(const QueueEnd());
@@ -275,15 +290,18 @@ extension _Events on PlayerController {
     // newly armed fade-in.
     if (_forceReload || _atEnd) return;
     await _settlePlayFade();
+    if (_abandoned) return;
     final c = _loaded;
     if (c != null) {
       final f = await _cutOf(c);
+      if (_abandoned) return;
       if (f != null) return _actOnCut(c, f);
     }
     final endedId = _loaded?.entryId;
     final currentBefore = _queue.current;
     final sleep = _sleepEndsNow(endedId);
     final i = await _stepIndex(auto: true);
+    if (_abandoned) return;
     _naturalEnd(endedId, sleep: sleep, queueEnded: i == null);
     if (i == null) {
       // Paused at the end: a song added later waits, paused. The engine is
@@ -291,8 +309,10 @@ extension _Events on PlayerController {
       try {
         await _engine?.pause();
       } on Object catch (e, st) {
+        if (_abandoned) return;
         _log.warning('pause at queue end failed: ${e.runtimeType}', null, st);
       }
+      if (_abandoned) return;
       _finishQueue();
       return;
     }

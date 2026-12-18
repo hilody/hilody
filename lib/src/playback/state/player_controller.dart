@@ -123,7 +123,7 @@ class PlayerController implements PlaybackCommands {
             (_) {},
             onError: (Object e, StackTrace st) {
               _log.warning('restore failed: $e', e, st);
-              restoring = false;
+              _thaw();
             },
           ),
     );
@@ -526,18 +526,22 @@ class PlayerController implements PlaybackCommands {
     () => _task(body, reconcile: reconcile, keepsSleepFade: keepsSleepFade),
   );
 
+  void _throwIfAbandoned() {
+    if (_abandoned) throw StateError('the serial chain is closed');
+  }
+
   /// The body of one chain task: see [_cmd].
   Future<T> _task<T>(
     Future<T> Function() body, {
     bool reconcile = true,
     bool keepsSleepFade = false,
   }) async {
-    if (_abandoned) throw StateError('the serial chain is closed');
+    _throwIfAbandoned();
     if (!keepsSleepFade) _endFadeDeferred();
     if (reconcile) _dirty = true;
     try {
       final result = await body();
-      if (_abandoned) throw StateError('the serial chain is closed');
+      _throwIfAbandoned();
       if (!reconcile) await _restoreVolumeUnlessDirty();
       return result;
     } finally {
@@ -556,7 +560,7 @@ class PlayerController implements PlaybackCommands {
     Future<T> Function() body, {
     required T Function() onRefused,
   }) => _chain.run(() async {
-    if (_abandoned) throw StateError('the serial chain is closed');
+    _throwIfAbandoned();
     if (await _refused(tracks, startIndex)) return onRefused();
     return _task(body);
   });
@@ -644,7 +648,8 @@ class PlayerController implements PlaybackCommands {
   int _nowMs() => _clock();
 
   void _notice(PlaybackNotice n) {
-    if (!_noticeCtrl.isClosed) _noticeCtrl.add(n);
+    if (_abandoned || _noticeCtrl.isClosed) return;
+    _noticeCtrl.add(n);
   }
 
   void _publish() {
@@ -742,6 +747,7 @@ class PlayerController implements PlaybackCommands {
   /// Writes [edit] to the database; memory changes only when that worked.
   Future<QueueEdit> _applyEdit(QueueEdit edit) async {
     final applied = await _repo.apply(edit, _nowMs());
+    if (_abandoned) return applied;
     _queue = applied.next;
     return applied;
   }
@@ -787,6 +793,7 @@ class PlayerController implements PlaybackCommands {
     // Captured before the queue is reassigned, so the event carries the old one.
     final replaced = _queue.items.isEmpty ? null : _replacedNow(tracks);
     final items = await _repo.replace(tracks, _nowMs(), shuffleOrder: order);
+    if (_abandoned) return;
     _queue = QueueState(
       items: items,
       current: shuffled ? 0 : startIndex,
@@ -840,7 +847,7 @@ class PlayerController implements PlaybackCommands {
   Future<void> playNext(List<TrackId> tracks) {
     if (tracks.isEmpty) return Future.value();
     return _chain.run(() async {
-      if (_abandoned) throw StateError('the serial chain is closed');
+      _throwIfAbandoned();
       if (_queue.items.isEmpty && await _refused(tracks, 0)) return;
       return _task(() async {
         if (_queue.items.isEmpty) {
@@ -860,7 +867,7 @@ class PlayerController implements PlaybackCommands {
   Future<void> enqueue(List<TrackId> tracks) {
     if (tracks.isEmpty) return Future.value();
     return _chain.run(() async {
-      if (_abandoned) throw StateError('the serial chain is closed');
+      _throwIfAbandoned();
       if (_queue.items.isEmpty && await _refused(tracks, 0)) return;
       return _task(() async {
         if (_queue.items.isEmpty) {
@@ -955,6 +962,7 @@ class PlayerController implements PlaybackCommands {
   Future<void> next() => _cmd(() async {
     if (_queue.items.isEmpty) return;
     final i = await _stepIndex(auto: false);
+    if (_abandoned) return;
     if (i == null) {
       _notice(const QueueEnd());
       return;
@@ -1056,6 +1064,7 @@ class PlayerController implements PlaybackCommands {
   Future<void> _seekTo(Duration target) async {
     if (_queue.currentItem == null) return;
     await _settlePlayFade();
+    if (_abandoned) return;
     var p = target < Duration.zero ? Duration.zero : target;
     final d = _duration;
     if (d != null && p > d) p = d;
@@ -1369,6 +1378,7 @@ class PlayerController implements PlaybackCommands {
     );
     if (edit.isNoop) return null;
     await _applyEdit(edit);
+    if (_abandoned) return null;
     if (_pairedFailureToken != null &&
         entryIds.contains(_pairedFailureToken!.entryId)) {
       _pairedFailureToken = null;
@@ -1461,6 +1471,7 @@ class PlayerController implements PlaybackCommands {
     if (_queue.items.isEmpty) return;
     final cleared = _replacedNow(null);
     await _repo.replace(const [], _nowMs());
+    if (_abandoned) return;
     _queue = QueueState(shuffled: _queue.shuffled, repeat: _queue.repeat);
     _context = null;
     _policy = null;
@@ -1490,6 +1501,7 @@ class PlayerController implements PlaybackCommands {
       playing: _intent == PlayIntent.playing,
     );
     await _applyEdit(edit);
+    if (_abandoned) return null;
     return _remember(edit.undo);
   });
 
@@ -1508,6 +1520,7 @@ class PlayerController implements PlaybackCommands {
     }
     final before = _queue.currentItem?.entryId;
     await _applyEdit(q.undo(_queue, token, _keys));
+    if (_abandoned) return;
     _thaw();
     _undo = null;
     final now = _queue.currentItem?.entryId;

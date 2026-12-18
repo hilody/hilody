@@ -17,8 +17,9 @@ UI imports `state/`, never `data/`.
   list or bad `startIndex`). On an empty queue, `playNext`/`enqueue` act like
   `playTracks` (`PlayContextKind.queue`).
 - **Start guard (`lib/src/playback/data/start_guard.dart`):** guards
-  `playTracks`, `playTracksForTool`, and empty-queue `playNext`/`enqueue`. Scans `trackInfoChunkSize` chunks from
-  `startIndex`, passing on the first row that is not online or may play. All-online lists wait <=
+  `playTracks`, `playTracksForTool`, and empty-queue `playNext`/`enqueue`.
+  Scans `trackInfoChunkSize` chunks from `startIndex`, passing on the first row
+  that is not online or may play. All-online lists wait <=
   `startGuardWaitProvider` (2 s) for `streamingPluginRowsProvider` and
   `startLockedIdsProvider` (`StreamingGate.lockedIds`). Locks **never** come
   from `RemoteSources` (removed status only). Refusal leaves state untouched and
@@ -262,6 +263,12 @@ stale events and repeat-one loops.
   load change, flush). `playback.history_enabled` off stops new inserts only.
   `listenRecorderProvider` (keepAlive) outlives controller rebuilds;
   `clearHistory` parks the open listen and drops it on `clearTouches`.
+- **Dispose bound (`player_controller.dart`):** `dispose()` waits up to 5 s
+  (`_disposeBound`) for the command chain to drain. On timeout the controller
+  becomes abandoned: persistence freezes (`restoring = true`), queued and
+  in-flight commands fail with `StateError`, and late continuations touch no
+  settings, engine, notices, or published state while engine and stream
+  cleanup proceeds immediately.
 - **Hooks (`now_playing_registration.dart`, `playback_flush.dart`):**
   `addBeforeExitHook(pausePlaybackOnExitHook)` pauses immediately;
   `addFlushHook(playbackFlushHook)` is a no-op if controller does not exist

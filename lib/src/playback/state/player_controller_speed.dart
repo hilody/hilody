@@ -59,6 +59,7 @@ extension _Speeds on PlayerController {
   }
 
   Future<void> _sendSpeed({TrackId? following}) async {
+    if (_abandoned) return;
     final next = _handedNext == null ? following : _handedTrack;
     try {
       await _engine?.setSpeed(
@@ -85,6 +86,7 @@ extension _Speeds on PlayerController {
   Future<void> _drainSpeeds() async {
     try {
       while (_pendingSpeeds.isNotEmpty) {
+        if (_abandoned) break;
         final id = _pendingSpeeds.keys.first;
         final value = _pendingSpeeds.remove(id);
         try {

@@ -67,6 +67,7 @@ extension _SleepStop on PlayerController {
   /// Pauses at the start of the entry that is playing: the sleep stop of an
   /// advance the engine already made.
   Future<void> _restAtStart() async {
+    if (_abandoned) return;
     _intent = PlayIntent.paused;
     _position = Duration.zero;
     _startAt = Duration.zero;
@@ -79,12 +80,14 @@ extension _SleepStop on PlayerController {
     try {
       await _engine?.pause();
     } on Object catch (e, st) {
+      if (_abandoned) return;
       // Not rethrown: the callers still have bookkeeping, notices and the
       // publish to do. The engine counts as playing, so the next reconcile
       // pauses it again and only then gives the level back.
       _log.warning('rest pause failed: ${e.runtimeType}', null, st);
       _enginePlaying = true;
     }
+    if (_abandoned) return;
     await _engine?.seek(Duration.zero);
   }
 }

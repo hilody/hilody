@@ -25,7 +25,7 @@ extension _Session on PlayerController {
       if (readSetting(_settings, repeatCountSetting) != 0) {
         _writeSetting(repeatCountSetting, 0);
       }
-      restoring = false;
+      _thaw();
       _publish();
       return;
     }
@@ -45,7 +45,9 @@ extension _Session on PlayerController {
 
   /// The user did something that makes the session theirs: persistence and
   /// skipping of unplayable entries may start.
-  void _thaw() => restoring = false;
+  void _thaw() {
+    if (!_abandoned) restoring = false;
+  }
 
   /// Position write right away (pause, seek, track change, stop).
   void _saveNow() => _saver.save(_position);
@@ -53,6 +55,7 @@ extension _Session on PlayerController {
   /// Tells the listen recorder what is playing. Called on every tick and
   /// every published change; synchronous and cheap.
   void _observeListen() {
+    if (_disposed) return;
     final token = _loaded;
     final cur = _queue.currentItem;
     final held = _listenAs;

@@ -155,6 +155,7 @@ extension _Stall on PlayerController {
     _position = _startAt;
     _furthest = _startAt;
     await _pauseAt(token, f);
+    if (_abandoned) return;
     _saveNow();
     _publish();
     _flushTrackEnds();
@@ -203,6 +204,7 @@ extension _Stall on PlayerController {
     _position = _startAt;
     _furthest = _startAt;
     await _pauseAt(token, f);
+    if (_abandoned) return;
     _saveNow();
     _publish();
     _flushTrackEnds();
@@ -234,6 +236,7 @@ extension _Stall on PlayerController {
           sourceName: info.sourceName,
         ),
       );
+      if (_abandoned) return;
       _saveNow();
       return;
     }

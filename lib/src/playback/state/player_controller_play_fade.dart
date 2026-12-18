@@ -258,6 +258,7 @@ extension _PlayFadeOps on PlayerController {
     try {
       await _engine?.pause();
     } on Object catch (e, st) {
+      if (_abandoned) return;
       // Still playing as far as the engine is concerned: the next reconcile
       // pauses again, and only then the level comes back. Until then the
       // engine stays silent, as after a plain pause that failed.
@@ -267,8 +268,10 @@ extension _PlayFadeOps on PlayerController {
       _dirty = true;
       return;
     }
+    if (_abandoned) return;
     _restoreVolumePending = true;
     await _restoreVolume();
+    if (_abandoned) return;
     _saveNow();
     if (!_seekCtrl.isClosed) _seekCtrl.add(_position);
     _publish();
@@ -354,12 +357,14 @@ extension _PlayFadeOps on PlayerController {
       try {
         await _engine?.pause();
       } on Object catch (e, st) {
+        if (_abandoned) return;
         _log.warning('pause on settle failed: ${e.runtimeType}', null, st);
         _enginePlaying = true;
         _restoreVolumePending = true;
         _dirty = true;
         return;
       }
+      if (_abandoned) return;
     }
     if (lowered) {
       _restoreVolumePending = true;

@@ -116,12 +116,14 @@ extension _Remote on PlayerController {
     if (block != null) {
       _heldDurationMs = playable.durationMs;
       await _settleForStop();
+      if (_abandoned) return true;
       await _holdBlocked(block);
       return true;
     }
     if (_intent != PlayIntent.playing) {
       _heldDurationMs = playable.durationMs;
       await _settleForStop();
+      if (_abandoned) return true;
       if (_loaded != null) await _halt();
       return true;
     }
@@ -137,6 +139,7 @@ extension _Remote on PlayerController {
     final wasPlaying = _intent == PlayIntent.playing;
     _intent = PlayIntent.paused;
     if (_loaded != null) await _halt();
+    if (_abandoned) return;
     final key = (b.episode, _queue.currentItem!.entryId);
     if (wasPlaying || key != _lastBlockNotice) {
       _lastBlockNotice = key;
@@ -152,6 +155,7 @@ extension _Remote on PlayerController {
     String? code,
   ) async {
     var f = await _failureWithin(info.uri);
+    if (_abandoned) return;
     if (f == null && code == 'options-timeout') {
       f = RemoteFailure(
         RemoteFailureKind.busy,
@@ -258,6 +262,7 @@ extension _Remote on PlayerController {
     }
     _intent = PlayIntent.paused;
     await _halt();
+    if (_abandoned) return;
     final now = _nowMs();
     final episode = ++_blockEpisode;
     final _Block block;
