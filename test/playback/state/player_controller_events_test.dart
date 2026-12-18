@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/queue_logic.dart';
 
 import '../support/controller_harness.dart';
@@ -185,27 +188,29 @@ void main() {
     },
   );
 
-  test('play after the end starts again from the first entry in play order',
-      () async {
-    await h.play(start: 3, shuffle: true);
-    await h.settle();
-    final first = h.c.queueState.items.first.entryId;
-    // Walk to the last entry of the shuffled order, then let it end.
-    final last = h.c.queueState.length - 1;
-    await h.c.playEntry(h.c.queueState.items[last].entryId);
-    await h.settle();
-    h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
-    h.engine.emit(EngineEnded(h.loadedToken));
-    await h.settle();
-    expect(h.c.queueState.current, last);
-    await h.c.play();
-    await h.settle();
-    expect(h.c.queueState.current, 0);
-    expect(h.c.queueState.currentItem!.entryId, first);
-    expect(h.c.intent, PlayIntent.playing);
-    expect(h.engine.loads.last.token.entryId, first);
-    expect(h.engine.lastStart, Duration.zero);
-  });
+  test(
+    'play after the end starts again from the first entry in play order',
+    () async {
+      await h.play(start: 3, shuffle: true);
+      await h.settle();
+      final first = h.c.queueState.items.first.entryId;
+      // Walk to the last entry of the shuffled order, then let it end.
+      final last = h.c.queueState.length - 1;
+      await h.c.playEntry(h.c.queueState.items[last].entryId);
+      await h.settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+      h.engine.emit(EngineEnded(h.loadedToken));
+      await h.settle();
+      expect(h.c.queueState.current, last);
+      await h.c.play();
+      await h.settle();
+      expect(h.c.queueState.current, 0);
+      expect(h.c.queueState.currentItem!.entryId, first);
+      expect(h.c.intent, PlayIntent.playing);
+      expect(h.engine.loads.last.token.entryId, first);
+      expect(h.engine.lastStart, Duration.zero);
+    },
+  );
 
   test('a missing entry is skipped with one notice for the run', () async {
     await h.markMissing(h.tracks[0]);
@@ -442,4 +447,73 @@ void main() {
     expect(h.c.intent, PlayIntent.playing);
     expect(h.notices.whereType<TrackFailed>(), isEmpty);
   });
+
+  test(
+    'a late failure of a displaced current load does not skip the picked entry',
+    () async {
+      await h.play();
+      await h.settle();
+      final displaced = h.loadedToken;
+      final gate = Completer<void>();
+      h.engine.seekGate = gate.future;
+      final hold = h.c.seek(Duration.zero);
+      final pick = h.c.playEntry(entryAt(3));
+      h.engine.emit(EngineFailed(displaced, 'late error'));
+      await pumpEventQueue();
+      gate.complete();
+      await hold;
+      await pick;
+      await h.settle();
+      expect(h.c.queueState.current, 3);
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+      expect(h.engine.loads.last.path, '/music/t3.mp3');
+    },
+  );
+
+  test('a late failure of a displaced handed next does not displace the picked entry', () async {
+    await h.play();
+    await h.settle();
+    final displacedNext = nextToken();
+    final gate = Completer<void>();
+    h.engine.seekGate = gate.future;
+    final hold = h.c.seek(Duration.zero);
+    final pick = h.c.playEntry(entryAt(3));
+    h.engine.emit(EngineFailed(displacedNext, 'late error'));
+    await pumpEventQueue();
+    gate.complete();
+    await hold;
+    await pick;
+    await h.settle();
+    expect(h.c.queueState.current, 3);
+    expect(h.notices.whereType<TrackFailed>(), isEmpty);
+    expect(h.engine.loads.last.path, '/music/t3.mp3');
+  });
+
+  test(
+    'a late failure during a stop and play burst keeps an armed fade-in',
+    () async {
+      await h.settings.write(fadeInMsSetting.key, 300);
+      await h.play();
+      await h.settle();
+      final displaced = h.loadedToken;
+      final gate = Completer<void>();
+      h.engine.seekGate = gate.future;
+      final hold = h.c.seek(Duration.zero);
+      final stopped = h.c.stop();
+      final played = h.c.play();
+      h.engine.emit(EngineFailed(displaced, 'late error'));
+      await pumpEventQueue();
+      h.engine.commands.clear();
+      h.engine.holdSound = true;
+      gate.complete();
+      await hold;
+      await stopped;
+      await played;
+      await h.settle();
+      expect(h.c.queueState.current, 0);
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+      expect(h.engine.loads, hasLength(2));
+      expect(h.engine.commands, containsAllInOrder(['volume:0', 'load']));
+    },
+  );
 }

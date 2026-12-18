@@ -183,6 +183,8 @@ extension _Events on PlayerController {
   }
 
   Future<void> _onFailed(EngineToken token, String? code) async {
+    // A reload is already decided (a jump, a removal of C): it wins.
+    if (_forceReload) return;
     await _settlePlayFade();
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the

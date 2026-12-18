@@ -900,6 +900,7 @@ class PlayerController implements PlaybackCommands {
     _disarmPlayFade();
     _intent = PlayIntent.stopped;
     _rewind();
+    _forceReload = true;
     _saveNow();
   });
 
