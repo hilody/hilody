@@ -537,13 +537,18 @@ void main() {
         AsyncData(InstalledSkinSeekStyles([s1, s2, s3])),
       );
 
+      var pickLast = false;
+      var pickCalls = 0;
       final container = ProviderContainer(
         overrides: [
           settingsStoreProvider.overrideWithValue(store),
           installedSkinSeekStylesProvider.overrideWith(() => fakeSkins),
           playerCreatedProvider.overrideWithValue(true),
           queueViewProvider.overrideWith((ref) => queueController.stream),
-          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          seekSkinRandomPickProvider.overrideWithValue((max) {
+            pickCalls++;
+            return pickLast ? max - 1 : 0;
+          }),
         ],
       );
       addTearDown(container.dispose);
@@ -560,6 +565,8 @@ void main() {
       expect(container.read(seekRandomStateProvider).nextEntryId, 20);
 
       // Case 1: data -> loading (no value) -> 10 -> 20 (matches next B) -> data.
+      // Flip picker to last candidate so a fresh pick excluding s1 would choose
+      // s3 instead of promoting the stashed s2.
       fakeSkins.emitLoading();
       // Same entry 10 while loading still holds s1.
       expect(container.read(seekRandomStyleProvider), s1);
@@ -570,10 +577,14 @@ void main() {
       expect(container.read(seekRandomStyleProvider), isNull);
       expect(container.read(seekRandomResolvedStyleProvider).shownMain, isNull);
 
+      pickLast = true;
+      final picksBeforeReturn = pickCalls;
       fakeSkins.emit([s1, s2, s3]);
-      // Data back with s2 still readable -> promotes pre-picked s2 (not s1!).
+      // Data back with s2 still readable -> promotes pre-picked s2 (not fresh s3!).
       expect(container.read(seekRandomStyleProvider), s2);
       expect(container.read(seekRandomStateProvider).currentEntryId, 20);
+      // Only entry 30's next was picked; entry 20's current came from promotion.
+      expect(pickCalls - picksBeforeReturn, 1);
 
       // Case 2: multi-jump during reload (20 -> 30 -> 40) -> pending -> never keeps s2.
       final on20 = container.read(seekRandomStyleProvider)!;
@@ -620,6 +631,128 @@ void main() {
       expect(on200.installId, isNot(on100.installId));
       expect(on200.installId, isNot(prePickedFor200.installId));
       expect(container.read(seekRandomStateProvider).currentEntryId, 200);
+    });
+
+    test('queue edit during skin list reload updates next entry link so advancing promotes the pre-picked skin', () async {
+      final store = MemorySettingsStore();
+      final queueController = StreamController<QueueView>.broadcast();
+      addTearDown(queueController.close);
+
+      final s1 = _skin(1, name: 'Alpha');
+      final s2 = _skin(2, name: 'Beta');
+      final s3 = _skin(3, name: 'Gamma');
+      final fakeSkins = _FakeInstalledSkins(
+        AsyncData(InstalledSkinSeekStyles([s1, s2, s3])),
+      );
+
+      var pickLast = false;
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(() => fakeSkins),
+          playerCreatedProvider.overrideWithValue(true),
+          queueViewProvider.overrideWith((ref) => queueController.stream),
+          seekSkinRandomPickProvider.overrideWithValue(
+            (max) => pickLast ? max - 1 : 0,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      queueController.add(_queue([10, 20, 30], 0));
+      await pumpEventQueue();
+      await container.read(seekRandomStateProvider.notifier).setEnabled(true);
+      expect(container.read(seekRandomStyleProvider), s1);
+      expect(container.read(seekRandomStateProvider).next, s2);
+      expect(container.read(seekRandomStateProvider).nextEntryId, 20);
+
+      // List starts reloading; user inserts entry 99 next, then advances 10 -> 99
+      // before data returns.
+      fakeSkins.emitLoading();
+      queueController.add(_queue([10, 99, 20, 30], 0));
+      await pumpEventQueue();
+      expect(container.read(seekRandomStateProvider).next, s2);
+      expect(container.read(seekRandomStateProvider).nextEntryId, 99);
+
+      queueController.add(_queue([10, 99, 20, 30], 1));
+      await pumpEventQueue();
+      expect(container.read(seekRandomStyleProvider), isNull);
+
+      // Fresh pick would choose s3; promotion must keep s2 for entry 99.
+      pickLast = true;
+      fakeSkins.emit([s1, s2, s3]);
+      expect(container.read(seekRandomStyleProvider), s2);
+      expect(container.read(seekRandomStateProvider).currentEntryId, 99);
+    });
+
+    test('same entry drops to pending during reload when current skin fails decode by stamp', () async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', 'dots');
+      final queueController = StreamController<QueueView>.broadcast();
+      addTearDown(queueController.close);
+
+      final sA = _skin(1, name: 'Alpha');
+      final sB = _skin(2, name: 'Beta');
+      final fakeSkins = _FakeInstalledSkins(
+        AsyncData(InstalledSkinSeekStyles([sA, sB])),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(() => fakeSkins),
+          playerCreatedProvider.overrideWithValue(true),
+          queueViewProvider.overrideWith((ref) => queueController.stream),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      container.listen(seekRandomResolvedStyleProvider, (_, _) {});
+      queueController.add(_queue([10, 20], 0));
+      await pumpEventQueue();
+      await container.read(seekRandomStateProvider.notifier).setEnabled(true);
+
+      expect(container.read(seekRandomStyleProvider), sA);
+      expect(
+        container.read(seekRandomResolvedStyleProvider).shownMain,
+        DrawnSkin(sA),
+      );
+
+      // List reloads without a value; same entry keeps sA while healthy.
+      fakeSkins.emitLoading();
+      expect(container.read(seekRandomStyleProvider), sA);
+      expect(
+        container.read(seekRandomResolvedStyleProvider).shownMain,
+        DrawnSkin(sA),
+      );
+
+      // Failure for a stale stamp is ignored.
+      container
+          .read(skinDecodeFailuresProvider.notifier)
+          .markFailed(_skin(1, name: 'Alpha', version: 99));
+      expect(container.read(seekRandomStyleProvider), sA);
+      expect(
+        container.read(seekRandomResolvedStyleProvider).shownMain,
+        DrawnSkin(sA),
+      );
+
+      // Marking current sA failed at its active stamp immediately drops to
+      // pending BEFORE data returns.
+      container.read(skinDecodeFailuresProvider.notifier).markFailed(sA);
+      expect(container.read(seekRandomStyleProvider), isNull);
+      expect(container.read(seekRandomStateProvider).active, isFalse);
+      expect(container.read(seekRandomResolvedStyleProvider).shownMain, isNull);
+
+      // Once data returns with only 1 readable skin left, falls back to Dots.
+      fakeSkins.emit([sA, sB]);
+      expect(container.read(seekRandomStyleProvider), isNull);
+      expect(
+        container.read(seekRandomResolvedStyleProvider).shownMain,
+        const DrawnBuiltin(SeekBarStyle.dots),
+      );
     });
 
     test('queue edits (Play next / remove upcoming) keep the decoded next skin without re-decoding', () async {
@@ -805,6 +938,185 @@ void main() {
       expect(decoded2.isDisposed, isTrue);
     });
 
+    test('pending switch to preloaded next during reload keeps its image alive past autoDispose and drops on further change, off, removal, failure, or stamp change', () async {
+      final validPng = pngBytes(16, 16);
+
+      Future<
+        ({
+          ProviderContainer container,
+          StreamController<QueueView> queue,
+          _FakeInstalledSkins fakeSkins,
+          _TrackingLoader loader,
+          InstalledSkinSeekStyle s1,
+          InstalledSkinSeekStyle s2,
+          InstalledSkinSeekStyle s3,
+          SeekSkinStyleKey key2,
+          DecodedSkin decoded1,
+          DecodedSkin decoded2,
+          int callsBeforeReload,
+        })
+      >
+      setupPendingSwitch({List<int> entries = const [10, 20]}) async {
+        final store = MemorySettingsStore();
+        final queue = StreamController<QueueView>.broadcast();
+        addTearDown(queue.close);
+
+        final codecFactory = FakeCodecFactory();
+        final loader = _TrackingLoader(codecFactory: codecFactory.call);
+        final s1 = _skin(1, name: 'Alpha', readAsset: (_) async => validPng);
+        final s2 = _skin(2, name: 'Beta', readAsset: (_) async => validPng);
+        final s3 = _skin(3, name: 'Gamma', readAsset: (_) async => validPng);
+        final fakeSkins = _FakeInstalledSkins(
+          AsyncData(InstalledSkinSeekStyles([s1, s2])),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(store),
+            installedSkinSeekStylesProvider.overrideWith(() => fakeSkins),
+            seekSkinLoaderProvider.overrideWithValue(loader),
+            playerCreatedProvider.overrideWithValue(true),
+            queueViewProvider.overrideWith((ref) => queue.stream),
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.listen(seekRandomStateProvider, (_, _) {});
+        container.listen(seekRandomResolvedStyleProvider, (_, _) {});
+        queue.add(_queue(entries, 0));
+        await pumpEventQueue();
+        await container.read(seekRandomStateProvider.notifier).setEnabled(true);
+
+        // Exactly one preload subscription keeps decoded skins alive.
+        final preloadSub = container.listen(
+          seekRandomSkinPreloadProvider(1.0),
+          (_, _) {},
+        );
+        addTearDown(preloadSub.close);
+
+        final key1 = seekSkinStyleKey(s1, 1.0);
+        final key2 = seekSkinStyleKey(s2, 1.0);
+        await until(
+          () =>
+              container.read(seekSkinStyleProvider(key1)).hasValue &&
+              container.read(seekSkinStyleProvider(key2)).hasValue,
+          what: 'initial current s1 and next s2 decoded',
+        );
+        final decoded1 = container
+            .read(seekSkinStyleProvider(key1))
+            .requireValue;
+        final decoded2 = container
+            .read(seekSkinStyleProvider(key2))
+            .requireValue;
+        final callsBeforeReload = loader.calls.length;
+
+        // List reloads without value, then playback switches 10 -> 20.
+        fakeSkins.emitLoading();
+        queue.add(_queue(entries, 1));
+        await pumpEventQueue();
+
+        // Surface stays pending (null / sample) while waiting for data.
+        expect(container.read(seekRandomStyleProvider), isNull);
+        expect(container.read(seekRandomStateProvider).active, isFalse);
+        expect(
+          container.read(seekRandomResolvedStyleProvider).shownMain,
+          isNull,
+        );
+
+        // Pump past autoDispose: s1 is released & disposed, proving autoDispose
+        // ran, while pending s2 stays alive.
+        await until(() => decoded1.isDisposed, what: 'old skin s1 disposed');
+        await pumpEventQueue();
+        expect(decoded1.isDisposed, isTrue);
+        expect(decoded2.isDisposed, isFalse);
+
+        return (
+          container: container,
+          queue: queue,
+          fakeSkins: fakeSkins,
+          loader: loader,
+          s1: s1,
+          s2: s2,
+          s3: s3,
+          key2: key2,
+          decoded1: decoded1,
+          decoded2: decoded2,
+          callsBeforeReload: callsBeforeReload,
+        );
+      }
+
+      // Main case: data returns with same s2 -> exact same DecodedSkin instance
+      // and zero extra decodes.
+      final kept = await setupPendingSwitch();
+      kept.fakeSkins.emit([kept.s1, kept.s2]);
+      expect(kept.container.read(seekRandomStyleProvider), kept.s2);
+      expect(kept.decoded2.isDisposed, isFalse);
+      expect(
+        identical(
+          kept.container.read(seekSkinStyleProvider(kept.key2)).requireValue,
+          kept.decoded2,
+        ),
+        isTrue,
+      );
+      expect(kept.loader.calls.length, kept.callsBeforeReload);
+
+      // Drop on further entry change (20 -> 30 while still loading).
+      final jumped = await setupPendingSwitch(entries: const [10, 20, 30]);
+      jumped.queue.add(_queue([10, 20, 30], 2));
+      await pumpEventQueue();
+      await until(
+        () => jumped.decoded2.isDisposed,
+        what: 'pending s2 disposed on further entry change',
+      );
+      expect(jumped.decoded2.isDisposed, isTrue);
+
+      // Drop on random turned off while pending.
+      final turnedOff = await setupPendingSwitch();
+      await turnedOff.container
+          .read(seekRandomStateProvider.notifier)
+          .setEnabled(false);
+      await until(
+        () => turnedOff.decoded2.isDisposed,
+        what: 'pending s2 disposed on random off',
+      );
+      expect(turnedOff.decoded2.isDisposed, isTrue);
+
+      // Drop on removal (data returns without s2).
+      final removed = await setupPendingSwitch();
+      removed.fakeSkins.emit([removed.s1, removed.s3]);
+      await until(
+        () => removed.decoded2.isDisposed,
+        what: 'pending s2 disposed on removal',
+      );
+      expect(removed.decoded2.isDisposed, isTrue);
+
+      // Drop on failure while still loading.
+      final failed = await setupPendingSwitch();
+      failed.container
+          .read(skinDecodeFailuresProvider.notifier)
+          .markFailed(failed.s2);
+      await until(
+        () => failed.decoded2.isDisposed,
+        what: 'pending s2 disposed on failure',
+      );
+      expect(failed.decoded2.isDisposed, isTrue);
+
+      // Drop on stamp change (data returns with s2 at new version).
+      final stamped = await setupPendingSwitch();
+      final s2v2 = _skin(
+        2,
+        name: 'Beta',
+        version: 2,
+        readAsset: (_) async => validPng,
+      );
+      stamped.fakeSkins.emit([stamped.s1, s2v2]);
+      await until(
+        () => stamped.decoded2.isDisposed,
+        what: 'pending s2 disposed on stamp change',
+      );
+      expect(stamped.decoded2.isDisposed, isTrue);
+    });
+
     test('broken pick for next entry fails preload decode -> immediately picks and preloads another skin', () async {
       final store = MemorySettingsStore();
       final queueController = StreamController<QueueView>.broadcast();
@@ -919,7 +1231,9 @@ void main() {
       final s3 = _skin(3, name: 'GammaGood', readAsset: (_) async => validPng);
 
       final logs = <LogRecord>[];
-      final logSub = Logger('seek_skin_random').onRecord.listen(logs.add);
+      final logSub = Logger('seek_skin_random').onRecord.listen((record) {
+        if (record.loggerName == 'seek_skin_random') logs.add(record);
+      });
       addTearDown(logSub.cancel);
 
       final container = ProviderContainer(
@@ -1008,13 +1322,92 @@ void main() {
       );
       addTearDown(cancelSub.close);
       await pumpEventQueue();
-      // Drop next preload (repeat-one cancels s4Slow) before its read resolves.
+      // Drop next preload (repeat-one cancels s4Slow) before its read fails.
       cancelQueue.add(_queue([10, 20], 0, repeat: RepeatMode.one));
       await pumpEventQueue();
-      pending.complete(validPng);
+      pending.completeError(StateError('late read failure after cancel'));
       await pumpEventQueue();
       expect(
         cancelContainer.read(skinDecodeFailuresProvider).isFailed(s4Slow),
+        isFalse,
+      );
+      expect(logs, isEmpty);
+
+      // Preloader's own isCancelled() guard: when a subscribed key is already
+      // in AsyncError (scheduling the microtask error handler) and the key is
+      // dropped before that microtask executes while the preloader itself stays
+      // mounted, the cancelled error must be ignored.
+      final s5PreFailed = _skin(
+        5,
+        name: 'EchoPreFailed',
+        spec: const SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/crash.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        ),
+        readAsset: (_) async => validPng,
+      );
+      final microQueue = StreamController<QueueView>.broadcast();
+      addTearDown(microQueue.close);
+      final microContainer = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles([s1, s5PreFailed])),
+            ),
+          ),
+          seekSkinLoaderProvider.overrideWithValue(loader),
+          playerCreatedProvider.overrideWithValue(true),
+          queueViewProvider.overrideWith((ref) => microQueue.stream),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(microContainer.dispose);
+      microContainer.listen(seekRandomStateProvider, (_, _) {});
+      microQueue.add(_queue([10, 20], 0));
+      await pumpEventQueue();
+      await microContainer
+          .read(seekRandomStateProvider.notifier)
+          .setEnabled(true);
+      expect(microContainer.read(seekRandomStateProvider).next, s5PreFailed);
+
+      // Settle s5PreFailed's decode provider into AsyncError before preloader
+      // attaches to it.
+      final key5 = seekSkinStyleKey(s5PreFailed, 1.0);
+      final keepErr = microContainer.listen(
+        seekSkinStyleProvider(key5),
+        (_, _) {},
+      );
+      addTearDown(keepErr.close);
+      await until(
+        () => microContainer.read(seekSkinStyleProvider(key5)).hasError,
+        what: 's5PreFailed decode settled to AsyncError',
+      );
+      expect(
+        microContainer.read(skinDecodeFailuresProvider).isFailed(s5PreFailed),
+        isFalse,
+      );
+
+      // Subscribing schedules the microtask error handler for key5; turning
+      // random off synchronously cancels key5 before that microtask runs while
+      // microPreloadSub itself remains mounted.
+      final microPreloadSub = microContainer.listen(
+        seekRandomSkinPreloadProvider(1.0),
+        (_, _) {},
+      );
+      addTearDown(microPreloadSub.close);
+      unawaited(
+        microContainer.read(seekRandomStateProvider.notifier).setEnabled(false),
+      );
+      await pumpEventQueue();
+      expect(
+        microContainer.read(skinDecodeFailuresProvider).isFailed(s5PreFailed),
         isFalse,
       );
       expect(logs, isEmpty);
@@ -1565,7 +1958,9 @@ void main() {
         AsyncData(InstalledSkinSeekStyles([s1, s2])),
       );
       final logs = <LogRecord>[];
-      final logSub = Logger('seek_skin_random').onRecord.listen(logs.add);
+      final logSub = Logger('seek_skin_random').onRecord.listen((record) {
+        if (record.loggerName == 'seek_skin_random') logs.add(record);
+      });
       addTearDown(logSub.cancel);
 
       final container = ProviderContainer(

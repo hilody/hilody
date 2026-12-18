@@ -96,6 +96,7 @@ class SeekRandomState {
   const SeekRandomState({
     this.current,
     this.next,
+    this.pendingPreload,
     this.currentEntryId,
     this.nextEntryId,
   });
@@ -109,6 +110,11 @@ class SeekRandomState {
   /// Skin pre-picked (and pre-decoded while watched) for the next entry; null
   /// when random is off or no next entry is pending (e.g. repeat-one).
   final InstalledSkinSeekStyle? next;
+
+  /// Pre-picked next skin kept alive in the preloader while the installed skin
+  /// list is reloading without a value and playback just switched to its
+  /// target entry. Never exposed as [current] or counted as [active].
+  final InstalledSkinSeekStyle? pendingPreload;
 
   /// Queue entry id [current] is bound to; null while idle or off.
   final int? currentEntryId;
@@ -125,11 +131,13 @@ class SeekRandomState {
       other is SeekRandomState &&
       other.current == current &&
       other.next == next &&
+      other.pendingPreload == pendingPreload &&
       other.currentEntryId == currentEntryId &&
       other.nextEntryId == nextEntryId;
 
   @override
-  int get hashCode => Object.hash(current, next, currentEntryId, nextEntryId);
+  int get hashCode =>
+      Object.hash(current, next, pendingPreload, currentEntryId, nextEntryId);
 }
 
 /// Result of a manual style choice (tapping a card or pressing "Use" in

@@ -507,28 +507,69 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
   }
 
   /// While the installed skin list is reloading without a value, keep the old
-  /// skin only for the same entry (or adopt the cold-start idle pick once).
-  /// Any entry change stashes the pre-picked next skin and drops to pending so
-  /// the new track never shows the previous track's skin.
+  /// skin only for the same entry (or adopt the cold-start idle pick once) if
+  /// it has not failed decode. Any entry change stashes a matching, healthy
+  /// pre-picked next skin (keeping its preload key alive while pending) and
+  /// drops `current` to null so the new track never shows the previous track's
+  /// skin.
   void _deferIfEntryChanged(SeekRandomQueuePair pair) {
     if (!ref.read(seekSkinRandomProvider)) return;
+    final failures = ref.read(skinDecodeFailuresProvider);
     if (pair.currentEntry == null) {
-      if (state.current != null &&
-          (state.currentEntryId != null || state.next != null)) {
-        state = SeekRandomState(
-          current: state.current,
-          next: null,
-          currentEntryId: null,
-          nextEntryId: null,
-        );
+      if (state.current != null) {
+        if (failures.isFailed(state.current!)) {
+          state = SeekRandomState.off;
+        } else if (state.currentEntryId != null ||
+            state.next != null ||
+            state.pendingPreload != null) {
+          state = SeekRandomState(
+            current: state.current,
+            next: null,
+            currentEntryId: null,
+            nextEntryId: null,
+          );
+        }
+      } else if (state != SeekRandomState.off) {
+        state = SeekRandomState.off;
       }
       _pendingNext = null;
       _pendingEntryId = null;
       return;
     }
     if (state.current != null) {
-      if (pair.currentEntry == state.currentEntryId) return;
+      if (pair.currentEntry == state.currentEntryId) {
+        if (failures.isFailed(state.current!)) {
+          _pendingNext = null;
+          _pendingEntryId = pair.currentEntry;
+          state = SeekRandomState.off;
+          return;
+        }
+        final existingNext = state.next;
+        final keepNext =
+            pair.wantsNext &&
+            existingNext != null &&
+            !failures.isFailed(existingNext);
+        final nextSkin = keepNext ? existingNext : null;
+        final nextEntryId = keepNext ? pair.nextEntry : null;
+        if (nextSkin != state.next ||
+            nextEntryId != state.nextEntryId ||
+            state.pendingPreload != null) {
+          state = SeekRandomState(
+            current: state.current,
+            next: nextSkin,
+            currentEntryId: state.currentEntryId,
+            nextEntryId: nextEntryId,
+          );
+        }
+        return;
+      }
       if (state.currentEntryId == null && _lastShownEntryId == null) {
+        if (failures.isFailed(state.current!)) {
+          _pendingNext = null;
+          _pendingEntryId = pair.currentEntry;
+          state = SeekRandomState.off;
+          return;
+        }
         _lastShownEntryId = pair.currentEntry;
         state = SeekRandomState(
           current: state.current,
@@ -538,20 +579,42 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
         );
         return;
       }
-      _pendingNext = state.next == null
-          ? null
-          : (
-              entryId: state.nextEntryId,
-              skinId: state.next!.installId,
-              hadCurrentEntry: state.currentEntryId != null,
-            );
-      _pendingEntryId = pair.currentEntry;
-      state = SeekRandomState.off;
+      final nextSkin = state.next;
+      final previousId = _lastShownSkinId ?? state.current?.installId;
+      final matchesNext =
+          nextSkin != null &&
+          nextSkin.installId != previousId &&
+          !failures.isFailed(nextSkin) &&
+          ((state.nextEntryId != null &&
+                  pair.currentEntry == state.nextEntryId) ||
+              (state.nextEntryId == null && state.currentEntryId != null));
+      if (matchesNext) {
+        _pendingNext = (
+          entryId: state.nextEntryId,
+          skinId: nextSkin.installId,
+          hadCurrentEntry: state.currentEntryId != null,
+        );
+        _pendingEntryId = pair.currentEntry;
+        state = SeekRandomState(pendingPreload: nextSkin);
+      } else {
+        _pendingNext = null;
+        _pendingEntryId = pair.currentEntry;
+        state = SeekRandomState.off;
+      }
       return;
     }
-    if (_pendingNext != null && pair.currentEntry != _pendingEntryId) {
-      _pendingNext = null;
-      _pendingEntryId = pair.currentEntry;
+    if (_pendingNext != null) {
+      if (pair.currentEntry != _pendingEntryId) {
+        _pendingNext = null;
+        _pendingEntryId = pair.currentEntry;
+        if (state != SeekRandomState.off) state = SeekRandomState.off;
+      } else if (state.pendingPreload != null &&
+          failures.isFailed(state.pendingPreload!)) {
+        _pendingNext = null;
+        state = SeekRandomState.off;
+      }
+    } else if (state != SeekRandomState.off) {
+      state = SeekRandomState.off;
     }
   }
 
@@ -862,6 +925,8 @@ final seekRandomSkinPreloadProvider = Provider.autoDispose.family<void, double>(
       final wanted = <SeekSkinStyleKey>{
         if (random.current case final cur?) seekSkinStyleKey(cur, dpr),
         if (random.next case final nxt?) seekSkinStyleKey(nxt, dpr),
+        if (random.pendingPreload case final pending?)
+          seekSkinStyleKey(pending, dpr),
       };
       for (final key in wanted) {
         if (held.containsKey(key)) continue;
