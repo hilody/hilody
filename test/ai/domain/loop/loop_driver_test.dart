@@ -436,11 +436,15 @@ void main() {
         replies('ok'),
       ],
     );
-    rig.driver = rig.newDriver(toolTimeout: const Duration(milliseconds: 50));
+    rig.driver = rig.newDriver(
+      toolTimeout: const Duration(milliseconds: 50),
+      writeGrace: const Duration(milliseconds: 50),
+    );
     await rig.send('go');
     final card = (await rig.cards()).single;
     expect(card.state, AiMessageState.unknown);
     expect(resultText(card), writeTimedOutText);
+    expect(rig.runner.runs, 1);
   });
 
   test('item usage of the turn reaches the next tool', () async {

@@ -23,6 +23,10 @@ const limitSkippedText = 'not run: the limit for this turn was reached';
 const toolTimedOutText = 'the tool took too long and was stopped';
 const writeTimedOutText =
     'the tool took too long; it is not known whether it changed anything';
+const writeTimedOutBeforeChangeText = 'not run: timed out before the change';
+const writeStoppedBeforeChangeText = 'not run: stopped before the change';
+const writeStillRunningText =
+    'not run: an earlier action timed out and may still be running';
 
 /// The stored error code of a turn that hit the item or call limit.
 const limitReachedCode = 'limit_reached';

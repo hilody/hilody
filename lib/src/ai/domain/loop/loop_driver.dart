@@ -38,6 +38,7 @@ class LoopDriver {
     required LoopEnvironment env,
     DateTime Function()? now,
     Duration toolTimeout = const Duration(seconds: 30),
+    Duration writeGrace = const Duration(seconds: 5),
     Duration liveFlushInterval = const Duration(seconds: 1),
     String Function()? newBoundary,
     this.onInternalError,
@@ -52,6 +53,7 @@ class LoopDriver {
       env: env,
       now: now ?? DateTime.now,
       toolTimeout: toolTimeout,
+      writeGrace: writeGrace,
       newBoundary: newBoundary ?? newChatBoundary,
       report: _report,
       emitLive: (id, text) {
@@ -199,11 +201,14 @@ class LoopDriver {
     return CardAnswer.accepted;
   }
 
-  /// Stops the turn: the text streamed so far stays, the call being run
-  /// finishes, later calls are `skipped`, no next round starts. Completes
-  /// when the turn future has ended. While a switch ([runExclusive]) holds
-  /// the gate, it may also wait for the short switch body queued before it.
-  /// Must not be awaited from inside a [runExclusive] body.
+  /// Stops the turn: the text streamed so far stays, a write that has not
+  /// started writing is cancelled before it mutates, a write already writing
+  /// finishes (up to the tool timeout plus the write grace; a hung write past
+  /// the grace cannot be killed in Dart, only kept from running anything after
+  /// it), later calls are `skipped`, and no next round starts. Completes when
+  /// the turn future has ended. While a switch ([runExclusive]) holds the
+  /// gate, it may also wait for the short switch body queued before it. Must
+  /// not be awaited from inside a [runExclusive] body.
   Future<void> stop() async {
     if (_disposed) return;
     if (_gate.busy) {
@@ -437,18 +442,28 @@ class LoopDriver {
           }
         case RunTools(:final cards):
           _setState(TurnState.runningTools);
-          final limit = await _tools.run(cards);
-          if (limit) {
-            _lastView = const ChatOutcomeView(
-              end: ChatMessageEnd.error,
-              card: ChatCardKind.limitReached,
-            );
-            await _finish(
-              TurnState.error,
-              endTurn: true,
-              turnId: transcript.turnId,
-            );
-            return;
+          switch (await _tools.run(cards)) {
+            case BatchEnd.done:
+              break;
+            case BatchEnd.limit:
+              _lastView = const ChatOutcomeView(
+                end: ChatMessageEnd.error,
+                card: ChatCardKind.limitReached,
+              );
+              await _finish(
+                TurnState.error,
+                endTurn: true,
+                turnId: transcript.turnId,
+              );
+              return;
+            case BatchEnd.halt:
+              _lastView = null;
+              await _finish(
+                TurnState.idle,
+                endTurn: true,
+                turnId: transcript.turnId,
+              );
+              return;
           }
         case RunModel():
           _setState(TurnState.streaming);

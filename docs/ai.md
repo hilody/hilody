@@ -127,7 +127,26 @@ refuse them.
     (`chat_output_parser.dart`).
   - All confirmation cards of a round must resolve before any call in that round
     runs; `ToolBatch` executes allowed calls serially in model order. Hitting a
-    turn item cap skips all remaining calls in the batch and ends the turn.
+    turn item cap skips all remaining calls in the batch and ends the turn
+    (`BatchEnd.limit`).
+  - **Tool timeouts and cooperative write cancellation (`tool_batch.dart`, `write_tool_base.dart`, `tool_env.dart`):**
+    Each tool run gets a cooperative `ToolEnv.cancelled` flag (`timedOut ||
+    stopRequested`) checked by `WriteTool.call` after `plan()` and before
+    `execute()`. Pressing Stop cancels a write that has not started writing
+    (`error`, `"not run: stopped before the change"`), while a write already in
+    `execute()` finishes (up to `toolTimeout + writeGrace`). On a read timeout
+    (`toolTimeout`, default 30 s), the call becomes `error` (`toolTimedOutText`)
+    and any late failure is reported via `ctx.report`. On a write timeout,
+    `ToolBatch` sets the cancel flag and waits up to `writeGrace` (default 5 s)
+    for the call to settle: if it settles in time, the real outcome (`done` +
+    `DonePart`, `error`, or `limit`) is stored so `TurnItemUsage` counts what
+    changed; if still running, it becomes `unknown` (`writeTimedOutText`) and
+    any late failure is reported. Either way, every later call in the batch is
+    `skipped` (`writeStillRunningText`) and the turn ends `idle` with no limit
+    card (`BatchEnd.halt`). A hung `execute()` past the grace cannot be killed
+    in Dart — only kept from running anything after it in the turn — and
+    `stop()` / `dispose()` / `runExclusive` remain bounded by `toolTimeout +
+    writeGrace` (35 s).
 - **Single flight and concurrency (`loop_driver.dart`, `flight_gate.dart`, `model_round.dart`):**
   at most one in-flight turn; `send` / `retry` while it runs return `DriverBusy`
   (dropped, never queued). Allow and Deny are compare-and-set answers on the

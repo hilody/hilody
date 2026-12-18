@@ -4,10 +4,24 @@ import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../output/chat_output_parser.dart';
 import '../tools/ai_tool.dart';
+import '../tools/write_tool_base.dart';
 import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
 import 'may_execute.dart';
+
+/// How a [ToolBatch] run ended.
+enum BatchEnd {
+  /// Every call ran or was skipped without halting the turn.
+  done,
+
+  /// A call hit the turn's item limit: remaining calls were skipped and the
+  /// turn ends with the limit card.
+  limit,
+
+  /// A write timed out: remaining calls were skipped and the turn ends idle.
+  halt,
+}
 
 /// Runs the allowed calls of one round in the model's order, one at a time.
 class ToolBatch {
@@ -15,22 +29,28 @@ class ToolBatch {
 
   final LoopContext ctx;
 
-  /// Runs [cards]. Returns true when a call hit the turn's item limit: the
-  /// rest of the batch is skipped and the turn ends with the limit card.
-  /// After a stop request the call being run finishes and every later call
-  /// is skipped with the fixed text.
-  Future<bool> run(List<AiMessage> cards) async {
-    var limitHit = false;
+  /// Runs [cards]. Returns [BatchEnd.limit] when a call hit the turn's item
+  /// limit, [BatchEnd.halt] when a write timed out (remaining calls are skipped
+  /// and the turn ends idle), or [BatchEnd.done] otherwise. After a stop
+  /// request a write still checking is cancelled before mutating, one already
+  /// writing finishes, and every later call is skipped with the fixed text.
+  Future<BatchEnd> run(List<AiMessage> cards) async {
+    var end = BatchEnd.done;
     for (final card in cards) {
-      if (limitHit) {
-        await _skip(card, limitSkippedText);
-      } else if (ctx.stopRequested) {
-        await _skip(card, stoppedByUserText, reason: 'stopped');
-      } else if (await _runOne(card)) {
-        limitHit = true;
+      switch (end) {
+        case BatchEnd.limit:
+          await _skip(card, limitSkippedText);
+        case BatchEnd.halt:
+          await _skip(card, writeStillRunningText);
+        case BatchEnd.done:
+          if (ctx.stopRequested) {
+            await _skip(card, stoppedByUserText, reason: 'stopped');
+          } else {
+            end = await _runOne(card);
+          }
       }
     }
-    return limitHit;
+    return end;
   }
 
   /// Marks calls left `running` by a run that never stored its result as
@@ -78,22 +98,24 @@ class ToolBatch {
     }
   }
 
-  /// Returns true when the call hit the item limit.
-  Future<bool> _runOne(AiMessage listed) async {
+  /// Runs one allowed call and returns how the batch should proceed.
+  Future<BatchEnd> _runOne(AiMessage listed) async {
     final snap = await ctx.snapshot();
-    if (snap == null) return false;
+    if (snap == null) return BatchEnd.done;
     final card = ctx.cardById(snap, listed.id);
     // Another caller moved it (a permission switch denied it, say).
-    if (card == null || card.state != AiMessageState.allowed) return false;
+    if (card == null || card.state != AiMessageState.allowed) {
+      return BatchEnd.done;
+    }
     final call = callOf(card);
-    if (call == null) return false;
+    if (call == null) return BatchEnd.done;
     final settings = await ctx.env.settings();
     final tool = ctx.env.registry.byName(call.name);
 
     final refusal = _storedRefusal(call, tool, settings.maxRounds);
     if (refusal != null) {
       await _skip(card, refusalText(refusal));
-      return false;
+      return BatchEnd.done;
     }
 
     final conversation = snap.conversation;
@@ -132,7 +154,7 @@ class ToolBatch {
         notAllowedNowText(decision.reason),
         reason: decision.reason.code,
       );
-      return false;
+      return BatchEnd.done;
     }
 
     // The permission is checked again in the step that starts the call, so a
@@ -143,37 +165,58 @@ class ToolBatch {
     );
     switch (started) {
       case CallStart.moved:
-        return false;
+        return BatchEnd.done;
       case CallStart.readOnly:
         await _skip(
           card,
           notAllowedNowText(ExecRefusal.readOnly),
           reason: ExecRefusal.readOnly.code,
         );
-        return false;
+        return BatchEnd.done;
       case CallStart.notApproved:
         await _skip(
           card,
           notAllowedNowText(ExecRefusal.notApproved),
           reason: ExecRefusal.notApproved.code,
         );
-        return false;
+        return BatchEnd.done;
       case CallStart.started:
         return _execute(card, call, tool);
     }
   }
 
-  Future<bool> _execute(AiMessage card, ToolCallPart call, AiTool tool) async {
-    final env = ctx.env.toolEnv.copyWith(turnUsage: ctx.turnUsage);
-    final isWrite = tool.risk == ToolRisk.write;
-    ToolOutcome? outcome;
+  Future<BatchEnd> _execute(
+    AiMessage card,
+    ToolCallPart call,
+    AiTool tool,
+  ) async {
     var timedOut = false;
+    final env = ctx.env.toolEnv.copyWith(
+      turnUsage: ctx.turnUsage,
+      cancelled: () => timedOut || ctx.stopRequested,
+    );
+    final isWrite = tool.risk == ToolRisk.write;
+    final pending = Future.sync(() => tool.run(call.args ?? const {}, env));
+    ToolOutcome? outcome;
+    var stillRunning = false;
     try {
-      outcome = await tool
-          .run(call.args ?? const {}, env)
-          .timeout(ctx.toolTimeout);
+      outcome = await pending.timeout(ctx.toolTimeout);
     } on TimeoutException {
       timedOut = true;
+      if (isWrite) {
+        try {
+          outcome = await pending.timeout(ctx.writeGrace);
+        } on TimeoutException {
+          stillRunning = true;
+          unawaited(pending.then<void>((_) {}, onError: ctx.report));
+        } on Object catch (e, s) {
+          ctx.report(e, s);
+          outcome = const ToolOutcome.error('tool failed');
+        }
+      } else {
+        stillRunning = true;
+        unawaited(pending.then<void>((_) {}, onError: ctx.report));
+      }
     } on Object catch (e, s) {
       ctx.report(e, s);
       outcome = const ToolOutcome.error('tool failed');
@@ -183,7 +226,7 @@ class ToolBatch {
     final List<AiPart> parts;
     LoopError? error;
     var limit = false;
-    if (timedOut) {
+    if (stillRunning) {
       // A write that was cut off may still have happened.
       to = isWrite ? AiMessageState.unknown : AiMessageState.error;
       parts = finishedParts(
@@ -200,8 +243,15 @@ class ToolBatch {
         const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
       ];
     } else if (outcome.isError) {
+      final text = isWrite && outcome.text == writeCancelledText
+          ? (timedOut
+                ? writeTimedOutBeforeChangeText
+                : ctx.stopRequested
+                ? writeStoppedBeforeChangeText
+                : outcome.text)
+          : outcome.text;
       to = AiMessageState.error;
-      parts = finishedParts(card, call, errorResult(call, outcome.text));
+      parts = finishedParts(card, call, errorResult(call, text));
     } else {
       to = AiMessageState.done;
       parts = finishedParts(
@@ -225,7 +275,8 @@ class ToolBatch {
         error: error,
       ),
     );
-    return limit;
+    if (isWrite && timedOut) return BatchEnd.halt;
+    return limit ? BatchEnd.limit : BatchEnd.done;
   }
 }
 

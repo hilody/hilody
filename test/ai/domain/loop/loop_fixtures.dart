@@ -217,17 +217,20 @@ class Rig {
   FakeTool tool(String name) => env.registry.byName(name)! as FakeTool;
 
   /// A fresh driver on the same data, like the app after a restart.
-  LoopDriver newDriver({Duration toolTimeout = const Duration(seconds: 30)}) =>
-      LoopDriver(
-        conversationId: conv.id,
-        store: LoopStoreAdapter(store),
-        runner: runner,
-        env: env,
-        now: () => clock(),
-        toolTimeout: toolTimeout,
-        newBoundary: () => 'kfixedbound',
-        onInternalError: (e, s) => errors.add(e),
-      );
+  LoopDriver newDriver({
+    Duration toolTimeout = const Duration(seconds: 30),
+    Duration writeGrace = const Duration(seconds: 5),
+  }) => LoopDriver(
+    conversationId: conv.id,
+    store: LoopStoreAdapter(store),
+    runner: runner,
+    env: env,
+    now: () => clock(),
+    toolTimeout: toolTimeout,
+    writeGrace: writeGrace,
+    newBoundary: () => 'kfixedbound',
+    onInternalError: (e, s) => errors.add(e),
+  );
 
   Future<List<AiMessage>> rows() async => [
     for (final m in await store.messages(conv.id, limit: 1000)) m.message,

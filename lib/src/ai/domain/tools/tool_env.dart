@@ -256,6 +256,7 @@ class ToolEnv {
     required this.playlistsWrite,
     this.playContextLabel = 'AI assistant',
     this.turnUsage = _noUsage,
+    this.cancelled = _notCancelled,
   });
 
   final LibraryPort library;
@@ -275,9 +276,14 @@ class ToolEnv {
   /// default says nothing was changed.
   final Future<TurnItemUsage> Function() turnUsage;
 
+  /// Whether this tool run was cancelled (timed out or stopped). Write tools
+  /// check it right before mutating.
+  final bool Function() cancelled;
+
   ToolEnv copyWith({
     String? playContextLabel,
     Future<TurnItemUsage> Function()? turnUsage,
+    bool Function()? cancelled,
   }) => ToolEnv(
     library: library,
     playback: playback,
@@ -288,7 +294,10 @@ class ToolEnv {
     playlistsWrite: playlistsWrite,
     playContextLabel: playContextLabel ?? this.playContextLabel,
     turnUsage: turnUsage ?? this.turnUsage,
+    cancelled: cancelled ?? this.cancelled,
   );
 }
 
 Future<TurnItemUsage> _noUsage() async => TurnItemUsage.none;
+
+bool _notCancelled() => false;

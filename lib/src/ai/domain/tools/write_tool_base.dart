@@ -9,6 +9,10 @@ import 'tool_env.dart';
 /// Most ids one write call takes.
 const int writeIdsMax = 200;
 
+/// Error text [WriteTool.call] returns when `env.cancelled()` is true before
+/// `execute` runs. `ToolBatch` replaces it with timeout or stop wording.
+const writeCancelledText = 'not run: cancelled before the change';
+
 /// A write that was checked against the library as it is now: the card to
 /// show and the action to run, or the reason it cannot run.
 class WritePlan {
@@ -57,6 +61,13 @@ abstract class WriteTool extends AiTool {
       return p.limitReached
           ? ToolOutcome.limit(p.refusal!)
           : ToolOutcome.error(p.refusal!);
+    }
+    // shortcut: checked only between plan and execute; an execute already
+    // started (PlaylistsWritePortImpl.add / removeEntries do 2–3 reads before
+    // their transaction, data/tool_env_write.dart:124-184) is not interrupted.
+    // Thread the flag into the port if that window matters.
+    if (env.cancelled()) {
+      return const ToolOutcome.error(writeCancelledText);
     }
     return p.execute!();
   }

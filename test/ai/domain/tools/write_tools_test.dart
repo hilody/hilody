@@ -47,6 +47,21 @@ void main() {
     expect(tools.every((t) => t.risk == ToolRisk.write), isTrue);
   });
 
+  test(
+    'WriteTool.call returns an error without executing when cancelled',
+    () async {
+      final pw = FakePlaybackWrite();
+      final env = fakeEnv(playbackWrite: pw).copyWith(cancelled: () => true);
+      final o = await tool('queue_tracks').call({
+        'trackIds': [1, 2],
+      }, env);
+      expect(o.isError, isTrue);
+      expect(o.limitReached, isFalse);
+      expect(o.text, writeCancelledText);
+      expect(pw.queued, isEmpty);
+    },
+  );
+
   group('play_tracks', () {
     test('done part holds the replaced queue', () async {
       final pw = FakePlaybackWrite()
