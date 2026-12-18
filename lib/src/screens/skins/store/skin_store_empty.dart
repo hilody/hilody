@@ -39,7 +39,7 @@ class SkinNoRepositoryCard extends StatelessWidget {
           const KGap(KSpace.x2),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: KLayout.dialog),
               child: Text(
                 l10n.skinsNoRepoBody,
                 style: text.bodyMedium?.copyWith(

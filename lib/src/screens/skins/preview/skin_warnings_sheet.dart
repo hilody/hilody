@@ -7,6 +7,11 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/package/skin_warning.dart';
 import '../../../plugins/domain/skins/skin_limits.dart';
 
+/// Width bounds of the desktop anchored warnings panel, reusing existing
+/// dropdown (`KLayout.dropdownMaxWidth`) and modal (`KLayout.dialogModal`) caps.
+const double _desktopPanelMinWidth = KLayout.dropdownMaxWidth;
+const double _desktopPanelMaxWidth = KLayout.dialogModal;
+
 /// Localized single-line text for one structured [SkinWarning]. Never echoes
 /// untrusted string text from the manifest file.
 String formatSkinWarning(AppLocalizations l10n, SkinWarning warning) {
@@ -164,9 +169,11 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
         stayBelow: true,
         insetRows: false,
         builder: (_) => SizedBox(
-          width: rect.width.clamp(280.0, 420.0),
+          width: rect.width.clamp(_desktopPanelMinWidth, _desktopPanelMaxWidth),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 360),
+            constraints: const BoxConstraints(
+              maxHeight: KLayout.dropdownMaxHeight,
+            ),
             child: _SkinWarningsContent(
               warnings: widget.warnings,
               inSheet: false,

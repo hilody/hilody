@@ -15,6 +15,31 @@ import '../../plugins/common/plugin_labels.dart';
 /// Height-to-width ratio of a seek bar preview image (800 × 320 = 5:2).
 const double skinPreviewTileAspect = 2 / 5;
 
+/// Selected card border width, matching `KSeekStyleCard`.
+const double _inUseBorderWidth = 2;
+
+/// Diameter of the in-use check badge, matching `KSeekStyleCard`'s corner mark.
+const double _inUseBadgeSize = 22;
+
+/// Estimated unscaled line heights of `titleSmall` and `bodySmall` with Nunito
+/// metrics, used so 200 % text never overflows the grid tile.
+const double _cardTitleLineHeight = 22;
+const double _cardBodyLineHeight = 18;
+
+/// Fallback font sizes for skeleton bars when a theme omits `textTheme` sizes.
+const double _placeholderTitleFontSize = 14;
+const double _placeholderBodyFontSize = 12;
+
+/// Padding that expands a `KIconSize.md` `KIconButton` to [KLayout.minTarget].
+const EdgeInsets _mobileActionPadding = EdgeInsets.all(
+  (KLayout.minTarget - KIconSize.md) / 2,
+);
+
+/// Default horizontal-only padding kept on desktop so card size does not jump.
+const EdgeInsets _desktopActionPadding = EdgeInsets.symmetric(
+  horizontal: KSpace.x2,
+);
+
 /// Vertical space below the 5:2 preview tile in a [SkinStoreCard], scaled with
 /// the user's text scale so 200 % text never overflows.
 double skinStoreCardFooterExtent(BuildContext context) {
@@ -23,7 +48,7 @@ double skinStoreCardFooterExtent(BuildContext context) {
   return KSpace.x2 +
       KSpace.x3 +
       KSpace.x2 +
-      scaler.scale(22 + 18 + 18) +
+      scaler.scale(_cardTitleLineHeight + 2 * _cardBodyLineHeight) +
       KSpace.x3;
 }
 
@@ -121,12 +146,14 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
           child: DecoratedBox(
             decoration: ShapeDecoration(
               color: bg,
-              shape: RoundedRectangleBorder(
-                borderRadius: KRadius.lg,
-                side: BorderSide(
-                  color: inUse ? scheme.primary : const Color(0x00000000),
-                  width: 2,
-                ),
+              shape: KShape.of(
+                KRadius.lg,
+                side: inUse
+                    ? BorderSide(
+                        color: scheme.primary,
+                        width: _inUseBorderWidth,
+                      )
+                    : BorderSide.none,
               ),
             ),
             child: ClipRRect(
@@ -219,7 +246,7 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
                                           ),
                                         ),
                                       ),
-                                      _actionButton(l10n, scheme),
+                                      _actionButton(context, l10n, scheme),
                                     ],
                                   ),
                                 ),
@@ -247,7 +274,7 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox.square(
-                    dimension: 22,
+                    dimension: _inUseBadgeSize,
                     child: Icon(
                       KIcons.check,
                       size: KIconSize.xs,
@@ -271,11 +298,16 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
     );
   }
 
-  Widget _actionButton(AppLocalizations l10n, ColorScheme scheme) {
+  Widget _actionButton(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+  ) {
+    final desktop = FormFactor.of(context) == FormFactor.desktop;
     if (widget.updating) {
-      return const SizedBox.square(
-        dimension: KLayout.minTarget,
-        child: Center(
+      return SizedBox.square(
+        dimension: desktop ? KLayout.minTargetDesktop : KLayout.minTarget,
+        child: const Center(
           child: SizedBox.square(
             dimension: KIconSize.sm,
             child: CircularProgressIndicator(strokeWidth: 2),
@@ -283,17 +315,20 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
         ),
       );
     }
+    final padding = desktop ? _desktopActionPadding : _mobileActionPadding;
     return switch (widget.item.state) {
       SkinStoreItemState.updateAvailable => KIconButton(
         icon: KIcons.upload,
         tooltip: l10n.skinsCardUpdateTooltip(widget.item.name),
         color: scheme.primary,
+        padding: padding,
         onPressed: widget.onAction,
       ),
       SkinStoreItemState.installed => KIconButton(
         icon: KIcons.delete,
         tooltip: l10n.skinsCardRemoveTooltip(widget.item.name),
         color: scheme.error,
+        padding: padding,
         onPressed: widget.onAction,
       ),
       SkinStoreItemState.notInstalled ||
@@ -301,6 +336,7 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
         icon: KIcons.download,
         tooltip: l10n.skinsCardInstallTooltip(widget.item.name),
         color: scheme.primary,
+        padding: padding,
         onPressed: widget.onAction,
       ),
     };
@@ -344,8 +380,8 @@ class _SkinStorePreviewPicture extends ConsumerWidget {
         skinCatalogPreviewProvider((
           repoId: item.sourceRepoId!,
           url: catalogUrl,
-          sha256: null,
-          size: null,
+          sha256: item.catalogEntry?.sha256,
+          size: item.catalogEntry?.size ?? item.size,
         )),
       );
       if (remote.isLoading) {
@@ -411,6 +447,7 @@ class SkinStorePlaceholderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     return ExcludeSemantics(
       child: DecoratedBox(
         decoration: ShapeDecoration(
@@ -437,9 +474,16 @@ class SkinStorePlaceholderCard extends StatelessWidget {
                 ),
               ),
               const KGap(KSpace.x3),
-              const KSkeletonLine(fontSize: 14, widthFactor: 0.65),
+              KSkeletonLine(
+                fontSize:
+                    text.titleSmall?.fontSize ?? _placeholderTitleFontSize,
+                widthFactor: 0.65,
+              ),
               const KGap(KSpace.x2),
-              const KSkeletonLine(fontSize: 12, widthFactor: 0.4),
+              KSkeletonLine(
+                fontSize: text.bodySmall?.fontSize ?? _placeholderBodyFontSize,
+                widthFactor: 0.4,
+              ),
             ],
           ),
         ),

@@ -67,7 +67,9 @@ Future<bool> _removeFlow(
 
   final result = await ops.remove(installId);
   final gone =
-      result == RemoveResult.removed || result == RemoveResult.alreadyRemoved;
+      result == RemoveResult.removed ||
+      result == RemoveResult.alreadyRemoved ||
+      result == RemoveResult.missing;
   if (!gone) {
     showAppSnackBarOn(messenger, l10n.skinsRemoveFailed(name));
     return false;

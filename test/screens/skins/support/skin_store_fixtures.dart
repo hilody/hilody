@@ -356,6 +356,7 @@ class SkinStoreFixture {
     this.loading = false,
     this.error,
     this.previewBytes,
+    this.onCatalogPreviewKey,
     this.activity = const SkinActivitySnapshot(),
     FakeSkinOps? skinOps,
     FakeStoreOps? storeOps,
@@ -368,6 +369,8 @@ class SkinStoreFixture {
   final bool loading;
   final Object? error;
   final Map<String, Uint8List?>? previewBytes;
+  final void Function(({int repoId, Uri url, String? sha256, int? size}))?
+  onCatalogPreviewKey;
   final SkinActivitySnapshot activity;
   final FakeSkinOps skinOps;
   final FakeStoreOps storeOps;
@@ -399,6 +402,7 @@ class SkinStoreFixture {
         return map[key.installId];
       }),
       skinCatalogPreviewProvider.overrideWith((ref, key) async {
+        onCatalogPreviewKey?.call(key);
         final map = previewBytes;
         if (map == null) return null;
         return map[key.url.toString()];

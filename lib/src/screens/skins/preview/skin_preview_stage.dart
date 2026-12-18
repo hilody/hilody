@@ -22,6 +22,18 @@ const List<({String title, String artist})> samplePreviewTracks = [
   (title: 'As It Was', artist: 'Harry Styles'),
 ];
 
+/// Max width of the sample Now Playing column in Xem thử (no 460 token).
+const double _stageColumnMaxWidth = 460;
+
+/// Max sample cover side on desktop or fullscreen Xem thử (no cover token).
+const double _coverMaxDesktop = 280;
+
+/// Max sample cover side in the mobile split Xem thử (no cover token).
+const double _coverMaxMobile = 220;
+
+/// Diameter of the filled Play/Pause disc in Xem thử (no 56 dp token).
+const double _playDiscSize = 56;
+
 /// Sample Now Playing stage inside Xem thử: sample cover (shrinks when vertical
 /// room is tight so the seek bar and buttons always keep their size), song
 /// title/artist, the live seek bar drawn through the same 4a render path on a
@@ -104,7 +116,7 @@ class _SkinPreviewStageState extends ConsumerState<SkinPreviewStage> {
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: const BoxConstraints(maxWidth: _stageColumnMaxWidth),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: KSpace.x6,
@@ -117,7 +129,9 @@ class _SkinPreviewStageState extends ConsumerState<SkinPreviewStage> {
                     Flexible(
                       child: KShrinkingCover(
                         placeholderSeed: track.title,
-                        maxSide: desktop || widget.fullscreen ? 280.0 : 220.0,
+                        maxSide: desktop || widget.fullscreen
+                            ? _coverMaxDesktop
+                            : _coverMaxMobile,
                         radius: KRadius.lg,
                       ),
                     ),
@@ -209,7 +223,7 @@ class _SkinPreviewStageState extends ConsumerState<SkinPreviewStage> {
                                     playing ? KIcons.pause : KIcons.play,
                                   ),
                                   style: IconButton.styleFrom(
-                                    fixedSize: const Size.square(56),
+                                    fixedSize: const Size.square(_playDiscSize),
                                   ),
                                   tooltip: playing
                                       ? l10n.playbackPause

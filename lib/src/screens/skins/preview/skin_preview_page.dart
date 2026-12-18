@@ -21,6 +21,7 @@ import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/package/skin_warning.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/domain/skins/skin_manifest.dart';
+import '../../../plugins/domain/skins/skin_package.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../../plugins/state/skins/skin_views_provider.dart';
@@ -34,7 +35,15 @@ import 'skin_preview_stage.dart';
 import 'skin_preview_target.dart';
 import 'skin_warnings_sheet.dart';
 
-const double _desktopPanelWidth = 340;
+/// Padding that expands a `KIconSize.md` `KIconButton` to [KLayout.minTarget].
+const EdgeInsets _mobileHeaderActionPadding = EdgeInsets.all(
+  (KLayout.minTarget - KIconSize.md) / 2,
+);
+
+/// Default horizontal-only padding kept on desktop header actions.
+const EdgeInsets _desktopHeaderActionPadding = EdgeInsets.symmetric(
+  horizontal: KSpace.x2,
+);
 
 /// Xem thử: live preview of one seek bar skin (installed, catalog entry, or
 /// local `.zip` file) on a sample Now Playing frame driven by
@@ -65,13 +74,15 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
 
   SkinPrepareOperation? _prepareOp;
   HeldSkinPackage? _held;
+  SkinPackage? _previewPackage;
+  String? _previewInstallId;
   String? _consumedToken;
   bool _preparing = false;
   bool _downloadFailed = false;
   bool _busyAction = false;
 
   playback_skin.HeldSkinPackage? _decodedHeldKey;
-  String? _decodedHeldToken;
+  Object? _decodedSource;
   double _decodedHeldDpr = 1;
 
   bool get _needsPrepare {
@@ -122,15 +133,20 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     super.dispose();
   }
 
-  void _startPrepare({SkinPrepareOperation? overrideOp}) {
+  void _startPrepare({
+    SkinPrepareOperation? overrideOp,
+    bool installWhenReady = false,
+  }) {
     _prepareOp?.cancel.cancel();
     final previous = _held;
     if (previous != null && previous.token != _consumedToken) {
       _ops.discard(previous.token);
     }
     _held = null;
+    _previewPackage = null;
+    _previewInstallId = null;
     _decodedHeldKey = null;
-    _decodedHeldToken = null;
+    _decodedSource = null;
 
     final SkinPrepareOperation? op;
     if (overrideOp != null) {
@@ -155,10 +171,13 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
       _preparing = true;
       _downloadFailed = false;
     });
-    unawaited(_awaitPrepare(op));
+    unawaited(_awaitPrepare(op, installWhenReady: installWhenReady));
   }
 
-  Future<void> _awaitPrepare(SkinPrepareOperation op) async {
+  Future<void> _awaitPrepare(
+    SkinPrepareOperation op, {
+    bool installWhenReady = false,
+  }) async {
     final result = await op.result;
     if (!mounted || !identical(_prepareOp, op)) return;
     switch (result) {
@@ -203,9 +222,14 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         }
         setState(() {
           _held = value;
+          _previewPackage = value.package;
+          _previewInstallId = value.installId;
           _preparing = false;
           _downloadFailed = false;
         });
+        if (installWhenReady) {
+          unawaited(_installAndUse());
+        }
     }
   }
 
@@ -257,8 +281,12 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   }
 
   Future<void> _installAndUse() async {
+    if (_busyAction || _preparing) return;
     final held = _held;
-    if (held == null || _busyAction) return;
+    if (held == null) {
+      _startPrepare(installWhenReady: true);
+      return;
+    }
     setState(() => _busyAction = true);
     _consumedToken = held.token;
     final result = await _ops.install(held.token);
@@ -270,6 +298,13 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         setState(() => _installedIdAfterInstall = installId);
         _useInstalled(installId, name);
       case SkinInstallRefused():
+        // The installer spends the token on refusal too; clear `_held` so a
+        // second tap prepares a fresh package instead of hitting tokenExpired.
+        setState(() {
+          _held = null;
+          _decodedHeldKey = null;
+          _decodedSource = null;
+        });
         final l10n = AppLocalizations.of(context);
         final (subject, isFile) = _targetSubject();
         final repoLabel = switch (widget.target) {
@@ -287,7 +322,12 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
           ),
         );
       case SkinInstallPrepareFailed():
-        setState(() => _downloadFailed = true);
+        setState(() {
+          _held = null;
+          _decodedHeldKey = null;
+          _decodedSource = null;
+          _downloadFailed = true;
+        });
     }
   }
 
@@ -308,21 +348,22 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     if (removed && mounted) _pop();
   }
 
-  playback_skin.HeldSkinPackage _heldDecodeKeyFor(
-    HeldSkinPackage held,
+  playback_skin.HeldSkinPackage _packageDecodeKeyFor(
+    SkinPackage package,
+    Object sourceKey,
     double dpr,
   ) {
     final norm = playback_skin.normalizeSkinDpr(dpr);
     if (_decodedHeldKey != null &&
-        _decodedHeldToken == held.token &&
+        _decodedSource == sourceKey &&
         _decodedHeldDpr == norm) {
       return _decodedHeldKey!;
     }
-    _decodedHeldToken = held.token;
+    _decodedSource = sourceKey;
     _decodedHeldDpr = norm;
     return _decodedHeldKey = playback_skin.HeldSkinPackage(
-      spec: held.package.manifest.seekbar,
-      assets: held.package.assets,
+      spec: package.manifest.seekbar,
+      assets: package.assets,
       dpr: norm,
     );
   }
@@ -353,6 +394,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                       KIconButton(
                         icon: KIcons.delete,
                         tooltip: l10n.skinsSeekBarRemove,
+                        padding: desktop
+                            ? _desktopHeaderActionPadding
+                            : _mobileHeaderActionPadding,
                         onPressed: _busyAction
                             ? null
                             : () => unawaited(
@@ -364,7 +408,6 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
               ),
               Expanded(
                 child: KPreviewSplitLayout(
-                  desktopPanelWidth: _desktopPanelWidth,
                   stage: _buildStageArea(context, l10n, data, desktop: desktop),
                   panel: _buildPanel(context, l10n, data, desktop: desktop),
                 ),
@@ -566,7 +609,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     if (desktop) return content;
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.vertical(top: KRadius.xl.topLeft),
       clipBehavior: Clip.antiAlias,
       child: content,
     );
@@ -628,10 +671,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
       );
     }
     if (!data.isInstalled) {
+      final canInstall = !waiting && (_held != null || _previewPackage != null);
       return FilledButton(
-        onPressed: waiting || _held == null
-            ? null
-            : () => unawaited(_installAndUse()),
+        onPressed: canInstall ? () => unawaited(_installAndUse()) : null,
         child: Text(l10n.skinsPreviewInstallAndUse),
       );
     }
@@ -695,7 +737,8 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         ),
       );
 
-      final manifest = installedView?.manifest ?? _held?.package.manifest;
+      final heldPackage = _held?.package ?? _previewPackage;
+      final manifest = installedView?.manifest ?? heldPackage?.manifest;
       final style =
           runtimeStyle ??
           (installedView != null && installedView.isDrawable && manifest != null
@@ -716,12 +759,12 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                           name,
                         ),
                 )
-              : _held != null && manifest != null
+              : heldPackage != null && manifest != null
               ? InstalledSkinSeekStyle(
                   installId: installedId,
                   name: manifest.name,
                   version: manifest.version,
-                  sha256: _held!.package.sha256,
+                  sha256: heldPackage.sha256,
                   revision: 0,
                   author: manifest.author,
                   description: manifest.description,
@@ -739,10 +782,14 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                       playback_skin.seekSkinStyleKey(style, dpr),
                     ),
                   )
-                : _held != null
+                : heldPackage != null
                 ? ref.watch(
                     playback_skin.packageSkinProvider(
-                      _heldDecodeKeyFor(_held!, dpr),
+                      _packageDecodeKeyFor(
+                        heldPackage,
+                        _held?.token ?? heldPackage,
+                        dpr,
+                      ),
                     ),
                   )
                 : null)
@@ -787,11 +834,11 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
             storeItem?.installedVersion ??
             runtimeStyle?.version ??
             manifest?.version,
-        size: installedView?.size ?? storeItem?.size ?? _held?.package.size,
+        size: installedView?.size ?? storeItem?.size ?? heldPackage?.size,
         externalRepoName: externalRepo,
         warnings:
             installedView?.warnings ??
-            _held?.package.warnings ??
+            heldPackage?.warnings ??
             SkinWarnings.empty,
         draw: draw,
         decoded: decoded,
@@ -800,15 +847,17 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
 
     // Uninstalled catalog skin or local .zip file.
     final held = _held;
-    final SkinManifest? manifest = held?.package.manifest;
+    final previewPackage = held?.package ?? _previewPackage;
+    final previewInstallId = held?.installId ?? _previewInstallId;
+    final SkinManifest? manifest = previewPackage?.manifest;
     SeekStyleDraw? draw;
     AsyncValue<playback_skin.DecodedSkin>? decoded;
-    if (held != null && manifest != null) {
+    if (previewPackage != null && manifest != null) {
       final tempStyle = InstalledSkinSeekStyle(
-        installId: held.installId,
+        installId: previewInstallId ?? '',
         name: manifest.name,
         version: manifest.version,
-        sha256: held.package.sha256,
+        sha256: previewPackage.sha256,
         revision: 0,
         author: manifest.author,
         description: manifest.description,
@@ -816,14 +865,20 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
       );
       draw = seekStyleDrawOf(DrawnSkin(tempStyle), SeekStyleTuning.empty);
       decoded = ref.watch(
-        playback_skin.packageSkinProvider(_heldDecodeKeyFor(held, dpr)),
+        playback_skin.packageSkinProvider(
+          _packageDecodeKeyFor(
+            previewPackage,
+            held?.token ?? previewPackage,
+            dpr,
+          ),
+        ),
       );
     }
 
     switch (widget.target) {
       case FileSkinPreviewTarget(:final document):
         return _PreviewViewData(
-          installId: held?.installId,
+          installId: previewInstallId,
           isInstalled: false,
           inUse: false,
           hasUpdate: false,
@@ -831,9 +886,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
           author: manifest?.author ?? '',
           description: manifest?.description ?? '',
           version: manifest?.version,
-          size: held?.package.size,
+          size: previewPackage?.size,
           fileName: document.name,
-          warnings: held?.package.warnings ?? SkinWarnings.empty,
+          warnings: previewPackage?.warnings ?? SkinWarnings.empty,
           draw: draw,
           decoded: decoded,
         );
@@ -843,7 +898,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
             ? item.sourceRepoName
             : null;
         return _PreviewViewData(
-          installId: held?.installId ?? item.installId,
+          installId: previewInstallId ?? item.installId,
           isInstalled: false,
           inUse: false,
           hasUpdate: false,
@@ -851,9 +906,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
           author: manifest?.author ?? item.author,
           description: manifest?.description ?? item.description,
           version: manifest?.version ?? item.version,
-          size: held?.package.size ?? item.size,
+          size: previewPackage?.size ?? item.size,
           externalRepoName: externalRepo,
-          warnings: held?.package.warnings ?? SkinWarnings.empty,
+          warnings: previewPackage?.warnings ?? SkinWarnings.empty,
           draw: draw,
           decoded: decoded,
         );

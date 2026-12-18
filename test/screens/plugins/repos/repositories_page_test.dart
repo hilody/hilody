@@ -3,24 +3,43 @@ import 'dart:async';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncData, ProviderContainer, UncontrolledProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/repos/add_repository_dialog.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
+import 'package:hilody/src/screens/plugins/store/store_page.dart';
 import 'package:hilody/src/screens/skins/common/hilody_skin_suggestion_row.dart';
 import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, ListView, TextButton, TextField;
+    show
+        AlertDialog,
+        Brightness,
+        FilledButton,
+        ListView,
+        Locale,
+        MaterialApp,
+        Scaffold,
+        TextButton,
+        TextField;
 
 import '../../../support/icon_button_finders.dart';
+import '../../../support/memory_settings_store.dart';
 import '../../skins/support/skin_store_fixtures.dart' show FakeSkinOps;
 import '../support/plugin_fixtures.dart';
 
@@ -472,7 +491,15 @@ void main() {
 
         // Add repository dialog has no suggestion inside it.
         await _openAdd(tester);
+        expect(find.byType(AlertDialog), findsOneWidget);
         expect(find.byType(TextField), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(HilodySkinSuggestionRow),
+          ),
+          findsNothing,
+        );
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
 
@@ -486,6 +513,70 @@ void main() {
         await tester.tap(byIconButton('Back'));
         await tester.pumpAndSettle();
         expect(find.byType(SkinStorePage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'deep-linked Repositories from skin store (canPop false) navigates Back to SkinStorePage',
+      (tester) async {
+        final fixture = StoreFixture(repos: const []);
+        addTearDown(fixture.close);
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            nativeVersionsProvider.overrideWithValue('bridge 0.1.0'),
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+            ...fixture.overrides,
+            skinOpsProvider.overrideWithValue(FakeSkinOps()),
+            skinStoreItemsProvider.overrideWithValue(const AsyncData([])),
+            installedSkinsProvider.overrideWithValue(const AsyncData([])),
+            skinActivityProvider.overrideWith(
+              (_) => Stream.value(const SkinActivitySnapshot()),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final router = GoRouter(
+          initialLocation: SkinPaths.repositories,
+          routes: [
+            GoRoute(
+              path: SkinPaths.repositories,
+              builder: (_, _) => const RepositoriesPage(fromSkins: true),
+            ),
+            GoRoute(
+              path: SkinPaths.store,
+              builder: (_, _) => const SkinStorePage(),
+            ),
+            GoRoute(
+              path: PluginPaths.store,
+              builder: (_, _) => const StorePage(),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (_, child) => Scaffold(body: child),
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(router.canPop(), isFalse);
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SkinStorePage), findsOneWidget);
+        expect(find.byType(StorePage), findsNothing);
       },
     );
   });

@@ -6,6 +6,7 @@ import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/skins/catalog_skin_entry.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
@@ -497,6 +498,88 @@ void main() {
         expect(find.bySemanticsLabel('Update Vinyl'), findsOneWidget);
         expect(find.bySemanticsLabel('Install Aurora'), findsOneWidget);
         handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'mobile card action buttons meet 48x48 touch target on 412x915 screen',
+      (tester) async {
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo, _communityRepo],
+          items: _sampleItems(),
+        );
+        await pumpSkinStore(tester, fixture, size: const Size(412, 915));
+
+        for (final tooltip in [
+          'Remove Neon',
+          'Update Vinyl',
+          'Install Aurora',
+        ]) {
+          final size = tester.getSize(byIconButton(tooltip));
+          expect(size.width, greaterThanOrEqualTo(KLayout.minTarget));
+          expect(size.height, greaterThanOrEqualTo(KLayout.minTarget));
+        }
+      },
+    );
+
+    testWidgets(
+      'desktop card action button keeps compact default size without jumping',
+      (tester) async {
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo, _communityRepo],
+          items: _sampleItems(),
+        );
+        await pumpSkinStore(tester, fixture, size: const Size(1400, 900));
+
+        final desktopSize = tester.getSize(byIconButton('Remove Neon'));
+        expect(desktopSize, const Size(KIconButton.defaultWidth, KIconSize.md));
+      },
+    );
+
+    testWidgets(
+      'catalog preview request passes catalog size and sha256 to bust cache on updates',
+      (tester) async {
+        const expectedSha =
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        final previewUrl = Uri.parse('https://skins.example/aurora-light.png');
+        final entry = CatalogSkinEntry(
+          id: 'aurora',
+          name: 'Aurora',
+          version: 2,
+          schema: 1,
+          parts: const ['seekbar'],
+          path: Uri.parse('https://skins.example/aurora.zip'),
+          size: 9876,
+          sha256: expectedSha,
+          preview: {'seekbar': CatalogSkinPreview(light: previewUrl)},
+        );
+        final item = SkinStoreItem(
+          installId: skinInstallIdOf(3),
+          id: 'aurora',
+          name: 'Aurora',
+          author: 'maya',
+          description: 'Desc',
+          version: 2,
+          parts: const ['seekbar'],
+          state: SkinStoreItemState.notInstalled,
+          size: 9876,
+          sourceRepoId: 2,
+          sourceRepoName: 'Community Skins',
+          sourceRepoUrl: 'https://skins.example.org/skins.json',
+          catalogEntry: entry,
+          preview: CatalogSkinPreview(light: previewUrl),
+        );
+        final keys = <({int repoId, Uri url, String? sha256, int? size})>[];
+        final fixture = SkinStoreFixture(
+          repos: const [_communityRepo],
+          items: [item],
+          onCatalogPreviewKey: keys.add,
+        );
+        await pumpSkinStore(tester, fixture);
+
+        expect(keys, hasLength(1));
+        expect(keys.single.size, 9876);
+        expect(keys.single.sha256, expectedSha);
       },
     );
   });

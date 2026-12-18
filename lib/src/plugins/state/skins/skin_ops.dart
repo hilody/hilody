@@ -12,6 +12,8 @@ import '../../data/skins/skin_actions.dart';
 import '../../data/skins/skin_activity.dart';
 import '../../data/skins/skin_held_packages.dart';
 import '../../domain/install/prepare_result.dart';
+import '../../domain/install/repo_results.dart';
+import '../../domain/net/address_rules.dart';
 import '../../domain/net/fetch_failure.dart';
 import '../../domain/skins/skin_install_result.dart';
 import '../../domain/skins/skin_install_rules.dart';
@@ -36,6 +38,39 @@ const String hilodySkinsRepoUrl =
 /// cards and Preview panel omit the "Từ {repo}" attribution).
 bool isHilodySkinRepo(String? repoUrl) =>
     repoUrl != null && repoUrl.trim().toLowerCase() == hilodySkinsRepoUrl;
+
+/// Maps a repository refresh [RepoError] to the matching [PrepareFailure] kind
+/// (mirroring `catalog_fetch.dart`'s `FetchFailure -> RepoError` mapping).
+PrepareFailure prepareFailureOfRepoError(RepoError error) => switch (error) {
+  RepoError.cancelled => const PrepareCancelled(),
+  RepoError.timeout => const DownloadFailed(
+    FetchFailure(FetchFailureKind.timeout),
+  ),
+  RepoError.tooLarge => const DownloadFailed(
+    FetchFailure(FetchFailureKind.tooLarge),
+  ),
+  RepoError.badStatus => const DownloadFailed(
+    FetchFailure(FetchFailureKind.badStatus),
+  ),
+  RepoError.invalidUrl => const DownloadFailed(
+    FetchFailure(FetchFailureKind.invalidUrl),
+  ),
+  RepoError.needsHttps => const DownloadFailed(
+    FetchFailure(
+      FetchFailureKind.blockedAddress,
+      reason: AddressProblem.publicNeedsHttps,
+    ),
+  ),
+  RepoError.blocked => const DownloadFailed(
+    FetchFailure(FetchFailureKind.blockedAddress),
+  ),
+  RepoError.network => const DownloadFailed(
+    FetchFailure(FetchFailureKind.network),
+  ),
+  RepoError.notACatalog ||
+  RepoError.duplicate ||
+  RepoError.storageFailed => const PrepareUnexpected(),
+};
 
 /// What the skin store and Xem thử screens do to packages and installed skins.
 /// Screens depend on this interface only; tests replace it. No method throws.
@@ -125,9 +160,9 @@ class _ServiceSkinOps implements SkinOps {
         if (refreshed == null) {
           return const Err<HeldSkinPackage, PrepareFailure>(EntryGone());
         }
-        if (refreshed.error != null) {
-          return const Err<HeldSkinPackage, PrepareFailure>(
-            DownloadFailed(FetchFailure(FetchFailureKind.network)),
+        if (refreshed.error case final error?) {
+          return Err<HeldSkinPackage, PrepareFailure>(
+            prepareFailureOfRepoError(error),
           );
         }
         final op = _held.prepareFromRepo(repoId, skinId);
