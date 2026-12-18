@@ -177,6 +177,7 @@ class SkinHeldPackages {
       skinId: entry.id,
       version: entry.version,
       schema: entry.schema,
+      parts: entry.parts,
       path: entry.path,
       size: entry.size,
       sha256: entry.sha256,

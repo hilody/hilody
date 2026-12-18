@@ -1,6 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart'
+    show
+        ApplyInterceptor,
+        OpeningDetails,
+        QueryExecutor,
+        QueryExecutorUser,
+        QueryInterceptor,
+        driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/old_database_file.dart';
@@ -274,8 +283,7 @@ void main() {
       }
     });
 
-    test('downgrade from a newer schema version is refused without modifying '
-        'data or version', () async {
+    test('downgrade from a closed DELETE-mode v3 fixture is refused without modifying rows, version, or journal mode', () async {
       final seed = AppDatabase.file(file);
       final source = await addSource(seed);
       await addTrack(seed, source, locator: 'keep.flac');
@@ -287,10 +295,17 @@ void main() {
         stamp
           ..execute('CREATE TABLE future_v3 (id INTEGER PRIMARY KEY)')
           ..execute('INSERT INTO future_v3 (id) VALUES (42)')
-          ..execute('PRAGMA user_version = 3');
+          ..execute('PRAGMA user_version = 3')
+          ..execute('PRAGMA journal_mode = DELETE');
+        expect(
+          (stamp.select('PRAGMA journal_mode').first['journal_mode']! as String)
+              .toLowerCase(),
+          'delete',
+        );
       } finally {
         stamp.close();
       }
+      expect(File('${file.path}-wal').existsSync(), isFalse);
 
       final olderBuild = AppDatabase.file(file);
       addTearDown(olderBuild.close);
@@ -304,8 +319,14 @@ void main() {
         ),
       );
 
+      expect(File('${file.path}-wal').existsSync(), isFalse);
       final check = sqlite.sqlite3.open(file.path);
       try {
+        expect(
+          (check.select('PRAGMA journal_mode').first['journal_mode']! as String)
+              .toLowerCase(),
+          'delete',
+        );
         expect(check.select('PRAGMA user_version').first['user_version'], 3);
         expect(check.select('SELECT id FROM future_v3').first['id'], 42);
         expect(check.select('SELECT COUNT(*) AS n FROM tracks').first['n'], 1);
@@ -315,19 +336,171 @@ void main() {
       }
     });
 
-    test('schema guard skips opens where a migration ran', () async {
+    test('dropped v1 index is repaired during v1 -> v2 upgrade and passes reopen guard', () async {
       seedFrozenV1(
         file,
         mutate: (raw) {
-          // Introduce schema drift on a v1 index: a migration open must not
-          // trip the dev schema guard, whereas a same-version open would.
           raw.execute('DROP INDEX tracks_language');
         },
       );
 
       final upgraded = AppDatabase.file(file);
-      addTearDown(upgraded.close);
       await expectV1DataIntact(upgraded);
+      await upgraded.verifySchemaMatchesReference();
+      await upgraded.close();
+
+      final reopened = AppDatabase.file(file);
+      addTearDown(reopened.close);
+      await expectV1DataIntact(reopened);
+    });
+
+    test(
+      'incompatible v1 baseline refuses before stamping v2 and writes nothing',
+      () async {
+        seedFrozenV1(
+          file,
+          mutate: (raw) {
+            raw
+              ..execute('DROP TABLE play_stats_ctl')
+              ..execute('PRAGMA user_version = 1');
+          },
+        );
+
+        final failing = AppDatabase.file(file);
+        addTearDown(failing.close);
+        await expectLater(
+          failing.openedConnection(),
+          throwsA(
+            allOf(
+              predicate(
+                isIncompatibleMigrationError,
+                'isIncompatibleMigrationError',
+              ),
+              predicate(
+                (Object e) => !isOldSchemaError(e),
+                '!isOldSchemaError',
+              ),
+            ),
+          ),
+        );
+
+        final check = sqlite.sqlite3.open(file.path);
+        try {
+          expect(check.select('PRAGMA user_version').first['user_version'], 1);
+          expect(
+            check.select(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'skins'",
+            ),
+            isEmpty,
+          );
+          expect(
+            check.select('SELECT COUNT(*) AS n FROM tracks').first['n'],
+            1,
+          );
+        } finally {
+          check.close();
+        }
+      },
+    );
+
+    test(
+      'two simultaneous opens of one populated v1 file both upgrade cleanly',
+      () async {
+        seedFrozenV1(file);
+
+        final first = AppDatabase.file(file);
+        final second = AppDatabase.file(file);
+        addTearDown(first.close);
+        addTearDown(second.close);
+
+        await Future.wait([
+          first.openedConnection(),
+          second.openedConnection(),
+        ]);
+
+        await expectV1DataIntact(first);
+        await expectV1DataIntact(second);
+        await first.verifySchemaMatchesReference();
+      },
+    );
+
+    test('concurrent index creation uses atomic IF NOT EXISTS when two upgraders overlap', () async {
+      seedFrozenV1(file);
+
+      // Synchronize both connections right after the index-shape SELECT for
+      // skins_repo_entry: atomic IF NOT EXISTS creates the index before that
+      // SELECT so both succeed; a non-atomic SELECT-then-CREATE lets both see
+      // an absent index and causes the loser to fail with "index already exists".
+      final barrier = Completer<void>();
+      var arrived = 0;
+      final interceptor = _IndexSelectBarrier(
+        onIndexSelect: () {
+          arrived++;
+          if (arrived == 2 && !barrier.isCompleted) {
+            barrier.complete();
+          }
+          return barrier.future;
+        },
+      );
+
+      final first = AppDatabase(
+        NativeDatabase(
+          file,
+          setup: configureConnection,
+        ).interceptWith(interceptor),
+      );
+      final second = AppDatabase(
+        NativeDatabase(
+          file,
+          setup: configureConnection,
+        ).interceptWith(interceptor),
+      );
+      addTearDown(first.close);
+      addTearDown(second.close);
+
+      await Future.wait([first.openedConnection(), second.openedConnection()]);
+
+      expect(arrived, 2);
+      await expectV1DataIntact(first);
+      await first.verifySchemaMatchesReference();
     });
   });
+}
+
+class _IndexSelectBarrier extends QueryInterceptor {
+  _IndexSelectBarrier({required this.onIndexSelect});
+
+  final Future<void> Function() onIndexSelect;
+
+  @override
+  Future<bool> ensureOpen(QueryExecutor executor, QueryExecutorUser user) =>
+      executor.ensureOpen(_InterceptedUser(user, this));
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    final result = await executor.runSelect(statement, args);
+    if (statement.contains("type = 'index'") &&
+        args.contains('skins_repo_entry')) {
+      await onIndexSelect();
+    }
+    return result;
+  }
+}
+
+class _InterceptedUser implements QueryExecutorUser {
+  _InterceptedUser(this._inner, this._interceptor);
+
+  final QueryExecutorUser _inner;
+  final QueryInterceptor _interceptor;
+
+  @override
+  int get schemaVersion => _inner.schemaVersion;
+
+  @override
+  Future<void> beforeOpen(QueryExecutor executor, OpeningDetails details) =>
+      _inner.beforeOpen(executor.interceptWith(_interceptor), details);
 }

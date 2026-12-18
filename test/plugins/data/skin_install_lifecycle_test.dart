@@ -22,6 +22,7 @@ import 'package:hilody/src/plugins/data/skins/skin_installer.dart';
 import 'package:hilody/src/plugins/data/skins/skin_rows.dart';
 import 'package:hilody/src/plugins/data/skins/skin_sweeper.dart';
 import 'package:hilody/src/plugins/data/skins/skin_update_candidates.dart';
+import 'package:hilody/src/plugins/data/skins/skin_writer.dart';
 import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -1082,5 +1083,248 @@ void main() {
       expect(tokens.length, 0);
       expect(actions.activity.snapshot.missing.keys, [fileRow.installId]);
     });
+
+    test('in-transaction check refuses and cleans folder when repo is removed during folder write', () async {
+      final v1 = _skinZip(id: 'txrepo', version: 1, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'txrepo', version: 1, zip: v1),
+      ]);
+      final prep =
+          (await held.prepareFromRepo(repoId, 'txrepo').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+
+      final writeEntered = Completer<void>();
+      final writeGate = Completer<void>();
+      final gatedFiles = SkinFiles(
+        dir,
+        clock: () => ++now,
+        writeFile: (file, bytes) async {
+          if (!writeEntered.isCompleted) writeEntered.complete();
+          await writeGate.future;
+          await file.writeAsBytes(bytes, flush: true);
+        },
+      );
+      final gatedInstaller = SkinInstaller(
+        queue: queue,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        held: held,
+        writer: SkinWriter(rows: rows, files: gatedFiles),
+        activity: actions.activity,
+      );
+
+      final installFuture = gatedInstaller.install(prep.token);
+      await writeEntered.future;
+
+      // Pre-check has already passed; remove the repo while disk write is paused.
+      await repoRows.remove(repoId);
+      writeGate.complete();
+
+      expect(
+        await installFuture,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.repoRemoved,
+        ),
+      );
+      expect(await gatedFiles.listFolders(), isEmpty);
+      expect(await rows.byId(prep.installId), isNull);
+    });
+
+    test('in-transaction check refuses and cleans staged folder when row is removed and revived during folder write', () async {
+      final v1 = _skinZip(id: 'txrow', version: 1, thumbPng: _realPng1x1);
+      final v2 = _skinZip(id: 'txrow', version: 2, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'txrow', version: 1, zip: v1),
+      ]);
+      final prep1 =
+          (await held.prepareFromRepo(repoId, 'txrow').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(
+        await actions.installer.install(prep1.token),
+        isA<SkinInstalled>(),
+      );
+      final original = (await rows.liveById(prep1.installId))!;
+
+      await saveRepo([skinEntry(id: 'txrow', version: 2, zip: v2)]);
+      final prep2 =
+          (await held.prepareFromRepo(repoId, 'txrow').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+
+      final writeEntered = Completer<void>();
+      final writeGate = Completer<void>();
+      final gatedFiles = SkinFiles(
+        dir,
+        clock: () => ++now,
+        writeFile: (file, bytes) async {
+          if (!writeEntered.isCompleted) writeEntered.complete();
+          await writeGate.future;
+          await file.writeAsBytes(bytes, flush: true);
+        },
+      );
+      final gatedInstaller = SkinInstaller(
+        queue: queue,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        held: held,
+        writer: SkinWriter(rows: rows, files: gatedFiles),
+        activity: actions.activity,
+      );
+
+      final installFuture = gatedInstaller.install(prep2.token);
+      await writeEntered.future;
+
+      // Remove and revive the v1 row while v2 folder write is paused.
+      await rows.remove(prep1.installId);
+      await rows.installOrRevive(
+        prep1.installId,
+        SkinDraft.fromPackage(prep1.package, packageDir: original.packageDir!),
+        const SkinSource.repo(repoUrl: repoUrl),
+      );
+      final revived = (await rows.liveById(prep1.installId))!;
+      expect(revived.updatedAt, greaterThan(original.updatedAt));
+      writeGate.complete();
+
+      expect(
+        await installFuture,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.reviewStale,
+        ),
+      );
+      // Only the original v1 folder remains; the staged v2 folder is deleted.
+      final folders = await gatedFiles.listFolders();
+      expect(folders.map((f) => f.key), [
+        '${prep1.installId}/${original.packageDir}',
+      ]);
+      final after = (await rows.liveById(prep1.installId))!;
+      expect(after.version, 1);
+      expect(after.updatedAt, revived.updatedAt);
+    });
+
+    test('catalog refreshed to cover-only with identical id/version/size/hash during folder write is refused, consumes token, cleans folder, and keeps original row', () async {
+      final v1 = _skinZip(id: 'coverflip', version: 1, thumbPng: _realPng1x1);
+      final v2 = _skinZip(id: 'coverflip', version: 2, thumbPng: _realPng1x1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'coverflip', version: 1, zip: v1),
+      ]);
+      final prep1 =
+          (await held.prepareFromRepo(repoId, 'coverflip').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(
+        await actions.installer.install(prep1.token),
+        isA<SkinInstalled>(),
+      );
+      final original = (await rows.liveById(prep1.installId))!;
+
+      await saveRepo([skinEntry(id: 'coverflip', version: 2, zip: v2)]);
+      final prep2 =
+          (await held.prepareFromRepo(repoId, 'coverflip').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+
+      final writeEntered = Completer<void>();
+      final writeGate = Completer<void>();
+      final gatedFiles = SkinFiles(
+        dir,
+        clock: () => ++now,
+        writeFile: (file, bytes) async {
+          if (!writeEntered.isCompleted) writeEntered.complete();
+          await writeGate.future;
+          await file.writeAsBytes(bytes, flush: true);
+        },
+      );
+      final gatedInstaller = SkinInstaller(
+        queue: queue,
+        rows: rows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        held: held,
+        writer: SkinWriter(rows: rows, files: gatedFiles),
+        activity: actions.activity,
+      );
+
+      final installFuture = gatedInstaller.install(prep2.token);
+      await writeEntered.future;
+
+      // Refresh catalog to cover-only with identical id, version, schema,
+      // path, size, and sha256 while the folder write is paused.
+      await saveRepo([
+        skinEntry(id: 'coverflip', version: 2, parts: const ['cover'], zip: v2),
+      ]);
+      writeGate.complete();
+
+      expect(
+        await installFuture,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.needsNewerApp,
+        ),
+      );
+      // Token is consumed.
+      expect(tokens.peek(prep2.token), isNull);
+      expect(
+        await gatedInstaller.install(prep2.token),
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.tokenExpired,
+        ),
+      );
+      // Staged v2 folder is cleaned; only original v1 folder remains.
+      final folders = await gatedFiles.listFolders();
+      expect(folders.map((f) => f.key), [
+        '${prep1.installId}/${original.packageDir}',
+      ]);
+      // Original v1 row is untouched.
+      final after = (await rows.liveById(prep1.installId))!;
+      expect(after.version, 1);
+      expect(after.packageDir, original.packageDir);
+      expect(after.updatedAt, original.updatedAt);
+    });
+
+    test(
+      'pre-check refuses cover-only catalog refresh before writing any folder',
+      () async {
+        final v1 = _skinZip(id: 'coverpre', version: 1, thumbPng: _realPng1x1);
+        final repoId = await saveRepo([
+          skinEntry(id: 'coverpre', version: 1, zip: v1),
+        ]);
+        final prep =
+            (await held.prepareFromRepo(repoId, 'coverpre').result
+                    as Ok<HeldSkinPackage, dynamic>)
+                .value;
+
+        await saveRepo([
+          skinEntry(
+            id: 'coverpre',
+            version: 1,
+            parts: const ['cover'],
+            zip: v1,
+          ),
+        ]);
+
+        expect(
+          await actions.installer.install(prep.token),
+          isA<SkinInstallRefused>().having(
+            (r) => r.failure,
+            'failure',
+            InstallFailure.needsNewerApp,
+          ),
+        );
+        expect(tokens.peek(prep.token), isNull);
+        expect(await files.listFolders(), isEmpty);
+        expect(await rows.byId(prep.installId), isNull);
+      },
+    );
   });
 }

@@ -101,41 +101,62 @@ class SkinRowGeneration {
 
 /// Source generation captured before downloading a repository skin. Re-checked
 /// inside the final write transaction so repository removal, same-URL re-add,
-/// or catalog entry changes invalidate pending installs and updates.
+/// or catalog entry changes (including supported parts) invalidate pending
+/// installs and updates.
 class RepoSourceGeneration {
-  const RepoSourceGeneration({
+  RepoSourceGeneration({
     required this.repoId,
     required this.repoUrl,
     required this.skinId,
     required this.version,
     required this.schema,
+    required List<String> parts,
     required this.path,
     required this.size,
     required this.sha256,
-  });
+  }) : parts = normalizeSkinParts(parts);
 
   final int repoId;
   final String repoUrl;
   final String skinId;
   final int version;
   final int schema;
+  final List<String> parts;
   final Uri path;
   final int size;
   final String sha256;
+
+  /// Canonical deduplicated, sorted list of declared skin parts for stable
+  /// equality checks across catalog refreshes.
+  static List<String> normalizeSkinParts(List<String> raw) {
+    final normalized = raw.toSet().toList()..sort();
+    return List.unmodifiable(normalized);
+  }
 
   bool matches({
     required int repoId,
     required String repoUrl,
     required CatalogSkinEntry entry,
-  }) =>
-      this.repoId == repoId &&
-      this.repoUrl == repoUrl &&
-      entry.id == skinId &&
-      entry.version == version &&
-      entry.schema == schema &&
-      entry.path == path &&
-      entry.size == size &&
-      entry.sha256 == sha256;
+  }) {
+    if (this.repoId != repoId ||
+        this.repoUrl != repoUrl ||
+        entry.id != skinId ||
+        entry.version != version ||
+        entry.schema != schema ||
+        entry.path != path ||
+        entry.size != size ||
+        entry.sha256 != sha256 ||
+        entry.needsNewerApp ||
+        !entry.hasSeekbar) {
+      return false;
+    }
+    final currentParts = normalizeSkinParts(entry.parts);
+    if (currentParts.length != parts.length) return false;
+    for (var i = 0; i < parts.length; i++) {
+      if (currentParts[i] != parts[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// Snapshot of the live skin row taken when a package was prepared. Checked

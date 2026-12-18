@@ -9,6 +9,17 @@ const String oldSchemaMessage = 'hilody.db schema does not match this build';
 const String newerSchemaMessage =
     'database from a newer Hilody build cannot be opened by this version';
 
+/// Start of the message thrown when a database fails migration baseline
+/// preflight (incompatible schema shape before migrating). Must not match
+/// [oldSchemaMessage] so old-schema recovery never moves the database aside.
+const String incompatibleMigrationBaselineMessage =
+    'database schema does not match the supported migration baseline';
+
+/// Objects introduced in schema v2; allowed to be absent or already present
+/// with the exact reference shape when resuming an interrupted v1 -> v2
+/// upgrade.
+const Set<String> _v2SchemaObjects = {'table:skins', 'index:skins_repo_entry'};
+
 /// One schema object: its normalized SQL and the table it belongs to.
 typedef SchemaObject = ({String sql, String table});
 
@@ -86,6 +97,65 @@ Future<void> verifyDevSchema(
     '(hilody.db, hilody.db-wal and hilody.db-shm together): $path. '
     'Differing schema objects: ${differing.join(', ')}',
   );
+}
+
+/// Checks a v1 database against the supported v1 baseline before migrating to
+/// v2. Returns missing additive v1 indexes `(name, sql)` that can be repaired
+/// with `IF NOT EXISTS`. Known partial v2 skin objects from an interrupted
+/// upgrade are permitted when their SQL matches the reference schema. Any other
+/// difference throws [StateError] with [incompatibleMigrationBaselineMessage]
+/// before any DDL runs or v2 is stamped.
+Future<List<({String name, String sql})>> preflightV1Baseline(
+  DatabaseConnectionUser db, {
+  required GeneratedDatabase Function() openReference,
+}) async {
+  final reference = openReference();
+  final Map<String, SchemaObject> expected;
+  try {
+    expected = await dumpSchema(reference);
+  } finally {
+    await reference.close();
+  }
+  final actual = await dumpSchema(db);
+  final missingIndexes = <({String name, String sql})>[];
+  final incompatible = <String>[];
+
+  for (final e in expected.entries) {
+    if (_v2SchemaObjects.contains(e.key)) {
+      if (actual.containsKey(e.key) && actual[e.key] != e.value) {
+        incompatible.add(e.key);
+      }
+      continue;
+    }
+    if (actual[e.key] == e.value) continue;
+    if (e.key.startsWith('index:') && !actual.containsKey(e.key)) {
+      missingIndexes.add((
+        name: e.key.substring('index:'.length),
+        sql: e.value.sql,
+      ));
+    } else {
+      incompatible.add(e.key);
+    }
+  }
+  for (final e in actual.entries) {
+    if (!e.key.startsWith('table:') &&
+        !expected.containsKey(e.key) &&
+        expected.containsKey('table:${e.value.table}')) {
+      incompatible.add('extra ${e.key}');
+    }
+  }
+  if (actual.containsKey('table:play_stats_ctl') && !await _hasStatsSeed(db)) {
+    incompatible.add('missing seed row of play_stats_ctl');
+  }
+  if (incompatible.isNotEmpty) {
+    incompatible.sort();
+    throw StateError(
+      '$incompatibleMigrationBaselineMessage (v1 -> v2). '
+      'Incompatible schema objects: ${incompatible.join(', ')}',
+    );
+  }
+  missingIndexes.sort((a, b) => a.name.compareTo(b.name));
+  return missingIndexes;
 }
 
 /// The stats triggers only run while `play_stats_ctl` has its row 1.

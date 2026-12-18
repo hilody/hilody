@@ -1,9 +1,10 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:sqlite3/common.dart' show CommonDatabase;
+import 'package:sqlite3/common.dart' show CommonDatabase, SqliteException;
 
 import 'app_database.drift.dart';
 import 'schema_guard.dart';
@@ -16,18 +17,37 @@ import 'tables.dart';
 /// opens, but WAL itself comes only from here, so every production connection
 /// must pass it.
 ///
-/// Order matters: `busy_timeout` comes first because switching to WAL needs a
-/// lock another process (a second desktop instance) may hold. WAL with
-/// `synchronous = NORMAL` makes a commit cost a log append instead of two
-/// fsyncs. Trade-off: after a power loss or OS crash the last commits may be
+/// Order matters: `busy_timeout` comes first because reading `user_version`
+/// and switching to WAL may wait on a lock another process holds. `user_version`
+/// is checked BEFORE any persistent pragma (`journal_mode = WAL`) so a database
+/// from a newer Hilody build is refused before anything is written to the file.
+/// WAL with `synchronous = NORMAL` makes a commit cost a log append instead of
+/// two fsyncs. Trade-off: after a power loss or OS crash the last commits may be
 /// lost (the file stays consistent); an app crash or kill loses nothing.
 /// `journal_mode` is persistent in the file and reports `memory` for in-memory
 /// databases. `journal_size_limit` shrinks the `-wal` file back to 8 MiB after
 /// a big transaction.
 void configureConnection(CommonDatabase db) {
+  db.execute('PRAGMA busy_timeout = 5000');
+  final versionRows = db.select('PRAGMA user_version');
+  final userVersion = versionRows.isEmpty
+      ? 0
+      : (versionRows.first.values.first as int? ?? 0);
+  if (userVersion > AppDatabase.currentSchemaVersion) {
+    throw StateError(
+      '$newerSchemaMessage '
+      '(database is v$userVersion, this build supports up to '
+      'v${AppDatabase.currentSchemaVersion})',
+    );
+  }
+  final modeRows = db.select('PRAGMA journal_mode');
+  final mode = modeRows.isEmpty
+      ? ''
+      : ((modeRows.first.values.first as String?) ?? '').toLowerCase();
+  if (mode != 'wal' && mode != 'memory') {
+    db.execute('PRAGMA journal_mode = WAL');
+  }
   db
-    ..execute('PRAGMA busy_timeout = 5000')
-    ..execute('PRAGMA journal_mode = WAL')
     ..execute('PRAGMA synchronous = NORMAL')
     ..execute('PRAGMA journal_size_limit = 8388608')
     ..execute('PRAGMA foreign_keys = ON')
@@ -84,6 +104,11 @@ class AppDatabase extends $AppDatabase {
 
   AppDatabase._(super.executor, {required bool isReference})
     : _isReferenceDatabase = isReference;
+
+  /// Current schema version supported by this build; shared with
+  /// [configureConnection] so newer databases are refused before persistent
+  /// pragmas run.
+  static const int currentSchemaVersion = 2;
 
   final bool _isReferenceDatabase;
 
@@ -174,32 +199,74 @@ class AppDatabase extends $AppDatabase {
   Future<void> verifySchemaMatchesReference() =>
       verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
 
-  Future<void> _createIndexIfMissing(Migrator m, Index index) async {
+  static String _indexIfNotExistsSql(String createSql) {
+    final normalized = createSql.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (RegExp(
+      r'^CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\b',
+      caseSensitive: false,
+    ).hasMatch(normalized)) {
+      return normalized;
+    }
+    return normalized.replaceFirstMapped(
+      RegExp(r'^(CREATE\s+(?:UNIQUE\s+)?INDEX)\s+', caseSensitive: false),
+      (m) => '${m[1]} IF NOT EXISTS ',
+    );
+  }
+
+  static bool _isSqliteBusy(Object error) {
+    Object? current = error;
+    for (var i = 0; i < 4 && current != null; i++) {
+      if (current is SqliteException && current.resultCode == 5) return true;
+      if (current is DriftRemoteException) {
+        current = current.remoteCause;
+      } else {
+        break;
+      }
+    }
+    return false;
+  }
+
+  /// Retries transient `SQLITE_BUSY` (code 5) errors during concurrent DDL
+  /// migration when two connections open and upgrade the same file together.
+  /// Never retries schema errors (`SQLITE_ERROR`), shape mismatches, or other
+  /// failures.
+  static Future<T> _retryOnBusy<T>(Future<T> Function() action) async {
+    const maxAttempts = 6;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await action();
+      } on Object catch (error) {
+        if (!_isSqliteBusy(error) || attempt + 1 >= maxAttempts) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 20 << attempt));
+      }
+    }
+  }
+
+  /// Atomically creates [name] with `IF NOT EXISTS` and verifies the resulting
+  /// `sqlite_master` SQL matches [createSql]. Safe across concurrent upgrades.
+  Future<void> _ensureIndex(String name, String createSql) async {
+    final expectedSql = createSql.replaceAll(RegExp(r'\s+'), ' ').trim();
+    await _retryOnBusy(
+      () => customStatement(_indexIfNotExistsSql(expectedSql)),
+    );
     final existing = await customSelect(
       "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
-      variables: [Variable.withString(index.entityName)],
+      variables: [Variable.withString(name)],
     ).getSingleOrNull();
-    if (existing == null) {
-      await m.createIndex(index);
-      return;
-    }
     final actualSql = existing
-        .read<String?>('sql')
+        ?.read<String?>('sql')
         ?.replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    final expectedSql = index.createStatementsByDialect[SqlDialect.sqlite]!
-        .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (actualSql != expectedSql) {
       throw StateError(
-        '$oldSchemaMessage: '
-        'index ${index.entityName} does not match expected shape',
+        '$incompatibleMigrationBaselineMessage: '
+        'index $name does not match expected shape',
       );
     }
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => currentSchemaVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -212,8 +279,18 @@ class AppDatabase extends $AppDatabase {
         );
       }
       if (from < 2) {
-        await m.createTable(skins);
-        await _createIndexIfMissing(m, skinsRepoEntry);
+        final missingIndexes = await preflightV1Baseline(
+          this,
+          openReference: _ReferenceAppDatabase.new,
+        );
+        for (final index in missingIndexes) {
+          await _ensureIndex(index.name, index.sql);
+        }
+        await _retryOnBusy(() => m.createTable(skins));
+        await _ensureIndex(
+          skinsRepoEntry.entityName,
+          skinsRepoEntry.createStatementsByDialect[SqlDialect.sqlite]!,
+        );
       }
     },
     beforeOpen: (details) async {

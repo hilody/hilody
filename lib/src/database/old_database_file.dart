@@ -17,6 +17,11 @@ bool isOldSchemaError(Object error) => '$error'.contains(oldSchemaMessage);
 /// file (`user_version > schemaVersion`). Never triggers old-schema recovery.
 bool isNewerSchemaError(Object error) => '$error'.contains(newerSchemaMessage);
 
+/// Whether opening the database failed because a pre-migration file did not
+/// match the supported migration baseline. Never triggers old-schema recovery.
+bool isIncompatibleMigrationError(Object error) =>
+    '$error'.contains(incompatibleMigrationBaselineMessage);
+
 /// Moves the database [file] with its `-wal` and `-shm` files, and the folders
 /// [companions] next to it, into a new folder `old-<time>`, so the next open
 /// makes a new database. Nothing is deleted. The database must be closed.
