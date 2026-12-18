@@ -27,6 +27,8 @@ const writeTimedOutBeforeChangeText = 'not run: timed out before the change';
 const writeStoppedBeforeChangeText = 'not run: stopped before the change';
 const writeStillRunningText =
     'not run: an earlier action timed out and may still be running';
+const interruptedSkippedText =
+    'not run: an earlier action of this turn was interrupted';
 
 /// The card of a turn that hit the item limit.
 const limitReachedView = ChatOutcomeView(
@@ -45,13 +47,14 @@ const tooLargeView = ChatOutcomeView(
 /// The stored error code of a turn that hit the item or call limit.
 const limitReachedCode = 'limit_reached';
 
-/// Stored on a `done` write row that settled during grace after a timeout so a
-/// retry after a failed sibling skip still knows the round halted.
+/// Stored on a write row that settled during grace after a timeout (done or
+/// plain error) so a retry after a failed sibling skip still knows the round
+/// halted.
 const batchHaltedCode = 'batch_halted';
 
-/// Stored on a `done` write row that finished after a Stop, or on a
-/// ToolBatch stop-skipped row, so a retry after a failed sibling skip still
-/// knows the round was stopped.
+/// Stored on a row that finished after a Stop (done, error, or read timeout),
+/// or on a ToolBatch stop-skipped row, so a retry after a failed sibling skip
+/// still knows the round was stopped.
 const batchStoppedCode = 'batch_stopped';
 
 /// Whether [m] is a tool row that ended its turn by hitting the item limit.
@@ -84,6 +87,13 @@ String? resultTextOf(AiMessage card) {
   for (final c in cards) {
     if (isLimitToolRow(c) || resultTextOf(c) == limitSkippedText) {
       return (text: limitSkippedText, reason: null);
+    }
+  }
+  for (final c in cards) {
+    if ((c.state == AiMessageState.unknown ||
+            c.state == AiMessageState.error) &&
+        resultTextOf(c) == null) {
+      return (text: interruptedSkippedText, reason: 'interrupted');
     }
   }
   for (final c in cards) {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
+import '../../domain/loop/card_results.dart' show isLimitToolRow;
 import '../../domain/tools/tool_rows.dart';
 
 /// One thing the message list draws, derived from the stored rows. Cards for
@@ -126,7 +127,7 @@ bool _isToolCard(AiMessage m) {
   // A call that failed stays a tool card (its error text is the result); the
   // call that hit the item limit is the limit card.
   if (m.state == AiMessageState.error) {
-    return !m.parts.any((p) => p is ErrorPart);
+    return !isLimitToolRow(m);
   }
   if (m.state != AiMessageState.done) return false;
   return !m.parts.any((p) => p is ConfirmPart || p is DonePart);

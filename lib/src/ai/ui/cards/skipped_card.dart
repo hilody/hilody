@@ -15,6 +15,7 @@ enum SkipReason {
   declinedByNewMessage,
   expired,
   stopped,
+  interrupted,
   refusedNow,
   itemLimit,
   tooLarge,
@@ -41,6 +42,7 @@ class SkippedCard extends StatelessWidget {
       icon: switch (why) {
         SkipReason.expired => KIcons.duration,
         SkipReason.stopped ||
+        SkipReason.interrupted ||
         SkipReason.itemLimit ||
         SkipReason.tooLarge ||
         SkipReason.other => KIcons.skipNext,
@@ -52,6 +54,7 @@ class SkippedCard extends StatelessWidget {
         SkipReason.refusedNow => l10n.aiChatCardDeniedNotAllowed,
         SkipReason.expired => l10n.aiChatCardExpired,
         SkipReason.stopped => l10n.aiChatCardSkippedStopped,
+        SkipReason.interrupted ||
         SkipReason.itemLimit ||
         SkipReason.tooLarge ||
         SkipReason.other => l10n.aiChatCardSkipped,
@@ -99,6 +102,7 @@ String? _resultText(AiMessage m) {
     expiredText => SkipReason.expired,
     newMessageText => SkipReason.declinedByNewMessage,
     stoppedByUserText => SkipReason.stopped,
+    interruptedSkippedText => SkipReason.interrupted,
     tooLargeSkippedText => SkipReason.tooLarge,
     limitSkippedText => SkipReason.itemLimit,
     deniedByUserText => SkipReason.declined,
@@ -131,6 +135,9 @@ SkipReason skipReasonOf(AiMessage m) {
   }
   if (confirm?.reason == 'stopped' || text == SkipReason.stopped) {
     return SkipReason.stopped;
+  }
+  if (confirm?.reason == 'interrupted' || text == SkipReason.interrupted) {
+    return SkipReason.interrupted;
   }
   if (confirm?.reason == AiErrorCode.tooLarge.wire ||
       text == SkipReason.tooLarge) {

@@ -173,6 +173,23 @@ void main() {
           why: 'Cuộc này quá dài để gửi.',
         ),
         (
+          name: 'skipped because an earlier action was interrupted (Auto)',
+          message: _skipped(interruptedSkippedText),
+          reason: SkipReason.interrupted,
+          title: 'Không chạy',
+          why: null,
+        ),
+        (
+          name: 'skipped because an earlier action was interrupted (Ask)',
+          message: _skipped(
+            interruptedSkippedText,
+            confirm: _confirm(ConfirmStatus.denied, reason: 'interrupted'),
+          ),
+          reason: SkipReason.interrupted,
+          title: 'Không chạy',
+          why: null,
+        ),
+        (
           name: 'skipped for a reason this build does not know',
           message: _skipped('not run: something new'),
           reason: SkipReason.other,
@@ -196,6 +213,10 @@ void main() {
     expect(skipFromResultText(expiredText).reason, SkipReason.expired);
     expect(skipFromResultText(limitSkippedText).reason, SkipReason.itemLimit);
     expect(skipFromResultText(deniedByUserText).reason, SkipReason.declined);
+    expect(
+      skipFromResultText(interruptedSkippedText).reason,
+      SkipReason.interrupted,
+    );
     expect(skipFromResultText('not run: something new').reason, isNull);
     expect(skipFromResultText(null).reason, isNull);
     final refused = skipFromResultText(notAllowedNowText(ExecRefusal.groupOff));
@@ -217,4 +238,22 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'interrupted confirm card keeps Không chạy (never Đã từ chối) after flatten',
+    (tester) async {
+      // After flattening, ToolCallPart and ToolResultPart are stripped and only
+      // the ConfirmPart remains.
+      final flattened = toolRow(
+        2,
+        state: AiMessageState.skipped,
+        parts: [_confirm(ConfirmStatus.denied, reason: 'interrupted')],
+      );
+      expect(skipReasonOf(flattened), SkipReason.interrupted);
+      await pumpCard(tester, flattened);
+      expect(find.text('Không chạy'), findsOneWidget);
+      expect(find.text('Đã từ chối'), findsNothing);
+      expectNoButtons();
+    },
+  );
 }

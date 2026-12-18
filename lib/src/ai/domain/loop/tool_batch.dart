@@ -230,11 +230,17 @@ class ToolBatch {
           : BatchEnd.failed;
     }
 
+    if (tool!.risk == ToolRisk.write && ctx.detachedWrites > 0) {
+      return await _skip(card, writeStillRunningText)
+          ? BatchEnd.halt
+          : BatchEnd.failed;
+    }
+
     // The permission is checked again in the step that starts the call, so a
     // switch to read-only or ask that committed after the snapshot still wins.
     final started = await ctx.store.startCall(
       card.id,
-      write: tool!.risk == ToolRisk.write,
+      write: tool.risk == ToolRisk.write,
     );
     switch (started) {
       case CallStart.moved:
@@ -293,7 +299,7 @@ class ToolBatch {
           outcome = await pending.timeout(ctx.writeGrace);
         } on TimeoutException {
           stillRunning = true;
-          unawaited(pending.then<void>((_) {}, onError: ctx.report));
+          ctx.trackDetachedWrite(pending);
         } on Object catch (e, s) {
           ctx.report(e, s);
           outcome = const ToolOutcome.error('tool failed');
@@ -314,11 +320,15 @@ class ToolBatch {
     if (stillRunning) {
       // A write that was cut off may still have happened.
       to = isWrite ? AiMessageState.unknown : AiMessageState.error;
-      parts = finishedParts(
-        card,
-        call,
-        errorResult(call, isWrite ? writeTimedOutText : toolTimedOutText),
-      );
+      parts = [
+        ...finishedParts(
+          card,
+          call,
+          errorResult(call, isWrite ? writeTimedOutText : toolTimedOutText),
+        ),
+        if (!isWrite && ctx.stopRequested)
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ];
     } else if (outcome!.limitReached) {
       limit = true;
       to = AiMessageState.error;
@@ -337,8 +347,17 @@ class ToolBatch {
                 ? writeStoppedBeforeChangeText
                 : outcome.text)
           : outcome.text;
+      final beforeChange =
+          text == writeTimedOutBeforeChangeText ||
+          text == writeStoppedBeforeChangeText;
       to = AiMessageState.error;
-      parts = finishedParts(card, call, errorResult(call, text));
+      parts = [
+        ...finishedParts(card, call, errorResult(call, text)),
+        if (!beforeChange && isWrite && timedOut)
+          const ErrorPart(code: batchHaltedCode, kind: 'halted')
+        else if (!beforeChange && ctx.stopRequested)
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ];
     } else {
       to = AiMessageState.done;
       parts = [
@@ -355,7 +374,7 @@ class ToolBatch {
         ),
         if (isWrite && timedOut)
           const ErrorPart(code: batchHaltedCode, kind: 'halted')
-        else if (isWrite && ctx.stopRequested)
+        else if (ctx.stopRequested)
           const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
       ];
     }

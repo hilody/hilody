@@ -644,4 +644,66 @@ void main() {
       expect(rig.errors, isEmpty);
     },
   );
+
+  test('detached timed-out write blocks new writes on retry (reads still run) '
+      'until the old write settles', () async {
+    final pending = Completer<ToolOutcome>();
+    final secondWrite = FakeTool(
+      'write_b',
+      risk: ToolRisk.write,
+      group: AiToolGroup.queueEdit,
+    );
+    final readTool = FakeTool('read_a');
+
+    rig = await Rig.create(
+      permission: AiPermission.auto,
+      tools: [_LateErrorWriteTool(pending), secondWrite, readTool],
+      script: [
+        // Turn 1 round 1: queue_tracks times out past grace and stays pending.
+        replies('', calls: [toolCall('queue_tracks')]),
+        // Retry round 2: read still runs, new write is blocked by D4 guard.
+        replies('', calls: [toolCall('read_a'), toolCall('write_b')]),
+        // Retry round 3 after old future settles: new write now runs.
+        replies('', calls: [toolCall('write_b')]),
+        replies('all done'),
+      ],
+    );
+    rig.driver = rig.newDriver(
+      toolTimeout: const Duration(milliseconds: 50),
+      writeGrace: const Duration(milliseconds: 50),
+    );
+
+    await rig.send('go');
+    expect(cardStates(await rig.cards()), ['queue_tracks:unknown']);
+    expect(rig.driver.turnState, TurnState.idle);
+
+    // Retry while the detached write future is still pending: read_a runs,
+    // write_b is skipped with writeStillRunningText and halts.
+    await ((await rig.driver.retry()) as DriverStarted).done;
+    expect(readTool.runs, hasLength(1));
+    expect(secondWrite.runs, isEmpty);
+    final mid = await rig.cards();
+    expect(cardStates(mid), [
+      'queue_tracks:unknown',
+      'read_a:done',
+      'write_b:skipped',
+    ]);
+    expect(resultText(mid[2]), writeStillRunningText);
+    expect(rig.driver.turnState, TurnState.idle);
+
+    // Once the old future settles, the counter drops to 0 and a new write runs.
+    pending.complete(const ToolOutcome.ok('{}'));
+    await pumpEventQueue();
+
+    await ((await rig.driver.retry()) as DriverStarted).done;
+    expect(secondWrite.runs, hasLength(1));
+    expect(cardStates(await rig.cards()), [
+      'queue_tracks:unknown',
+      'read_a:done',
+      'write_b:skipped',
+      'write_b:done',
+    ]);
+    expect(rig.runner.runs, 4);
+    expect(rig.errors, isEmpty);
+  });
 }

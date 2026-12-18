@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
@@ -36,19 +37,57 @@ void main() {
       expect(await restarted.inspect(), isA<NeedsUserTap>());
       expect(rig.tool('write_a').runs, isEmpty);
 
-      // Continuing runs the untouched call and never the unknown one.
+      // Retrying skips the untouched sibling as interrupted, never runs either
+      // call, and asks the model again with what happened.
       rig.runner.script.add(replies('done'));
       await ((await restarted.retry()) as DriverStarted).done;
       expect(rig.tool('write_a').runs, isEmpty);
-      expect(rig.tool('write_b').runs, hasLength(1));
+      expect(rig.tool('write_b').runs, isEmpty);
+      final after = await rig.cards();
+      expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+      expect(resultText(after[1]), interruptedSkippedText);
+      expect(rig.runner.requests, hasLength(1));
+      // The model reads that the first result is unknown and the sibling did
+      // not run.
+      final input = rig.runner.requests.single.input.toString();
+      expect(input, contains('The result is unknown'));
+      expect(input, contains(interruptedSkippedText));
+      await restarted.dispose();
+    },
+  );
+
+  test(
+    'allowed cards that never started before restart are skipped interrupted, '
+    'and retry asks the model again',
+    () async {
+      rig = await Rig.create(permission: AiPermission.auto);
+      await rig.seedRound(['write_a', 'write_b']);
       expect(cardStates(await rig.cards()), [
-        'write_a:unknown',
-        'write_b:done',
+        'write_a:allowed',
+        'write_b:allowed',
       ]);
-      // The model reads that the first result is unknown.
+
+      final restarted = rig.newDriver();
+      expect(await restarted.recoverAfterRestart(), isTrue);
+      expect(rig.tool('write_a').runs, isEmpty);
+      expect(rig.tool('write_b').runs, isEmpty);
+      final skipped = await rig.cards();
+      expect(cardStates(skipped), ['write_a:skipped', 'write_b:skipped']);
+      expect(resultText(skipped[0]), interruptedSkippedText);
+      expect(resultText(skipped[1]), interruptedSkippedText);
+
+      // Nothing runs on inspect; retry asks the model again with what happened.
+      expect(await restarted.inspect(), isA<NeedsUserTap>());
+      expect(rig.runner.runs, 0);
+
+      rig.runner.script.add(replies('done'));
+      await ((await restarted.retry()) as DriverStarted).done;
+      expect(rig.tool('write_a').runs, isEmpty);
+      expect(rig.tool('write_b').runs, isEmpty);
+      expect(rig.runner.runs, 1);
       expect(
         rig.runner.requests.single.input.toString(),
-        contains('The result is unknown'),
+        contains(interruptedSkippedText),
       );
       await restarted.dispose();
     },

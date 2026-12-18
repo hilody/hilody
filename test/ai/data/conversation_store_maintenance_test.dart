@@ -4,6 +4,7 @@ import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/database/database.dart';
 
@@ -231,6 +232,93 @@ void main() {
         expect((await usage()).removed, 40);
         expect((await usage()).canRemove(11), isFalse);
         expect((await usage()).canRemove(10), isTrue);
+      },
+    );
+
+    test(
+      'flattening strips batch_halted and batch_stopped error parts',
+      () async {
+        final u = await addUser(store, chat);
+        final a = await addStreaming(store, chat);
+        final c1 = call('c1');
+        final c2 = call('c2');
+        final c3 = call('c3');
+        final commit = await store.completeRound(
+          messageId: a,
+          finalParts: [const TextPart('x'), c1, c2, c3],
+          blob: '{"b":1}',
+          calls: [
+            ToolCardDraft(call: c1, needsConfirm: false),
+            ToolCardDraft(call: c2, needsConfirm: false),
+            ToolCardDraft(call: c3, needsConfirm: false),
+          ],
+        );
+        // c1: done + DonePart + batch_halted -> keeps DonePart only.
+        await store.transition(
+          commit.cardIds[0],
+          from: AiMessageState.allowed,
+          to: AiMessageState.running,
+        );
+        await store.transition(
+          commit.cardIds[0],
+          from: AiMessageState.running,
+          to: AiMessageState.done,
+          parts: [
+            c1,
+            ToolResultPart(
+              id: 'c1',
+              name: 'search_library',
+              content: const [TextPart('ok')],
+            ),
+            const DonePart(
+              callId: 'c1',
+              added: [TrackRefSnapshot(trackId: 1, title: 't1')],
+            ),
+            const ErrorPart(code: batchHaltedCode, kind: 'halted'),
+          ],
+        );
+        // c2: skipped + batch_stopped only -> nothing left -> deleted.
+        await store.transition(
+          commit.cardIds[1],
+          from: AiMessageState.allowed,
+          to: AiMessageState.skipped,
+          parts: [
+            c2,
+            errorResult(c2, stoppedByUserText),
+            const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+          ],
+        );
+        // c3: error + limit_reached -> limit_reached stays.
+        await store.transition(
+          commit.cardIds[2],
+          from: AiMessageState.allowed,
+          to: AiMessageState.running,
+        );
+        await store.transition(
+          commit.cardIds[2],
+          from: AiMessageState.running,
+          to: AiMessageState.error,
+          parts: [
+            c3,
+            errorResult(c3, 'limit'),
+            const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
+          ],
+        );
+
+        expect(await store.flattenTurn(u), isTrue);
+        final tools = (await all())
+            .where((m) => m.message.role == AiMessageRole.tool)
+            .toList();
+        expect(tools.map((m) => m.message.id), [
+          commit.cardIds[0],
+          commit.cardIds[2],
+        ]);
+        expect(tools[0].message.parts.whereType<DonePart>(), hasLength(1));
+        expect(tools[0].message.parts.whereType<ErrorPart>(), isEmpty);
+        expect(
+          tools[1].message.parts.whereType<ErrorPart>().single.code,
+          limitReachedCode,
+        );
       },
     );
 

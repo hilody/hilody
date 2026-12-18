@@ -43,13 +43,25 @@ void main() {
       final failed = _tool(2, AiMessageState.error, call, [
         errorResult(call, 'tool failed'),
       ]);
-      final limit = _tool(3, AiMessageState.error, call, [
+      final halted = _tool(3, AiMessageState.error, call, [
+        errorResult(call, 'tool failed'),
+        const ErrorPart(code: batchHaltedCode, kind: 'halted'),
+      ]);
+      final stopped = _tool(4, AiMessageState.error, call, [
+        errorResult(call, 'tool failed'),
+        const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ]);
+      final limit = _tool(5, AiMessageState.error, call, [
         errorResult(call, 'limit reached'),
         const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
       ]);
-      final items = chatItemsOf([failed, limit]);
-      expect(items.whereType<ChatToolItem>().map((i) => i.message.id), [2]);
-      expect(items.whereType<ChatCardItem>().map((i) => i.message.id), [3]);
+      final items = chatItemsOf([failed, halted, stopped, limit]);
+      expect(items.whereType<ChatToolItem>().map((i) => i.message.id), [
+        2,
+        3,
+        4,
+      ]);
+      expect(items.whereType<ChatCardItem>().map((i) => i.message.id), [5]);
     });
 
     test('the edges of a conversation: newest user message and newest row', () {

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/driver_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
@@ -463,6 +464,101 @@ void main() {
       return rows.every((m) => m.providerJson == null);
     });
   });
+
+  test(
+    'startup recovery skips unstarted allowed cards of latest turn as '
+    'interrupted once per conversation and leaves pending cards alone',
+    () async {
+      await start();
+      // Seed an unopened conversation (as if committed right before app close)
+      // with two allowed calls that never started.
+      final conv = await t.store.create(
+        title: 'Interrupted',
+        permission: AiPermission.auto,
+        installId: t.installId,
+        installGeneration: (await t.h.rows.liveById(t.installId))!.installedAt,
+        model: 'gpt-test',
+      );
+      await addUser(t.store, conv.id, 'go');
+      final a = await addStreaming(t.store, conv.id, install: t.installId);
+      final c1 = call('t1-r1-0');
+      final c2 = call('t1-r1-1');
+      await t.store.completeRound(
+        messageId: a,
+        finalParts: [const TextPart('x'), c1, c2],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: c1, needsConfirm: false),
+          ToolCardDraft(call: c2, needsConfirm: false),
+        ],
+      );
+
+      // Opening the conversation in this run runs D5 recovery before any armed
+      // action: both allowed cards become skipped(interrupted), nothing runs.
+      expect(await t.session.open(conv.id), isTrue);
+      final afterOpen = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(afterOpen.map((m) => m.state), [
+        AiMessageState.skipped,
+        AiMessageState.skipped,
+      ]);
+      expect(resultTextOf(afterOpen[0]), interruptedSkippedText);
+      expect(resultTextOf(afterOpen[1]), interruptedSkippedText);
+      expect(t.engine.streamRequests, isEmpty);
+
+      // Retry now asks the model again with what happened.
+      t.engine.rounds.add(ScriptedRound.reply('recovered'));
+      final started = await t.session.retry();
+      await (started as DriverStarted).done;
+      expect(t.engine.streamRequests, hasLength(1));
+
+      // A second conversation with a pending card keeps it pending on open.
+      final pendingConv = await t.store.create(
+        title: 'Pending',
+        permission: AiPermission.ask,
+        installId: t.installId,
+        installGeneration: (await t.h.rows.liveById(t.installId))!.installedAt,
+        model: 'gpt-test',
+      );
+      await addUser(t.store, pendingConv.id, 'go');
+      final pa = await addStreaming(
+        t.store,
+        pendingConv.id,
+        install: t.installId,
+      );
+      final pc = call('t2-r1-0');
+      await t.store.completeRound(
+        messageId: pa,
+        finalParts: [const TextPart('x'), pc],
+        blob: '{"b":1}',
+        calls: [ToolCardDraft(call: pc, needsConfirm: true)],
+      );
+
+      expect(await t.session.open(pendingConv.id), isTrue);
+      final pendingRows = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(pendingRows.single.state, AiMessageState.pending);
+
+      // Re-opening an already-recovered conversation in the same app run does
+      // not skip allowed cards again (once per app run per conversation).
+      await addUser(t.store, conv.id, 'second');
+      final a2 = await addStreaming(t.store, conv.id, install: t.installId);
+      final c3 = call('t3-r1-0');
+      await t.store.completeRound(
+        messageId: a2,
+        finalParts: [const TextPart('y'), c3],
+        blob: '{"b":2}',
+        calls: [ToolCardDraft(call: c3, needsConfirm: false)],
+      );
+      expect(await t.session.open(conv.id), isTrue);
+      final afterReopen = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .last;
+      expect(afterReopen.state, AiMessageState.allowed);
+    },
+  );
 
   test(
     'a version change keeps blobs; the next send flattens older turns',

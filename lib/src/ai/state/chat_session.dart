@@ -51,6 +51,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   final SerialChain _queue = SerialChain();
   Map<String, int>? _knownInstalls;
   bool _swept = false;
+  final Set<int> _recoveredConversations = {};
 
   @override
   ChatSessionState build() {
@@ -139,6 +140,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> delete(int id) => _exclusive(() async {
     final wasOpen = state.conversationId == id;
     if (wasOpen) await _closeDriver();
+    _recoveredConversations.remove(id);
     await _store.delete(id);
     if (wasOpen) await _openNew();
   });
@@ -147,6 +149,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   /// installed chat plugin.
   Future<void> deleteAll() => _exclusive(() async {
     await _closeDriver();
+    _recoveredConversations.clear();
     await _store.deleteAll();
     for (final row in await installedChatRows(ref)) {
       try {
@@ -360,6 +363,19 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       onInternalError: (e, s) =>
           _log.warning('chat loop failure: ${e.runtimeType}', e, s),
     );
+    if (!_recoveredConversations.contains(id)) {
+      try {
+        if (await driver.recoverAfterRestart()) {
+          _recoveredConversations.add(id);
+        }
+      } on Object catch (e, s) {
+        _log.warning('startup recovery failed: ${e.runtimeType}', e, s);
+      }
+    }
+    if (!ref.mounted) {
+      await driver.dispose();
+      return;
+    }
     _driver = driver;
     _stateSub = driver.states.listen(_onTurnState);
     _liveSub = driver.liveText.listen((e) {

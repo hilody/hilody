@@ -161,7 +161,7 @@ String _missingResultText(HistoryRow? row) {
     return 'The user declined this action.';
   }
   return switch (row?.message.state) {
-    AiMessageState.unknown =>
+    AiMessageState.unknown || AiMessageState.running =>
       'The result is unknown: the app was closed while this ran.',
     AiMessageState.error => 'The tool failed.',
     _ => 'This call did not run.',

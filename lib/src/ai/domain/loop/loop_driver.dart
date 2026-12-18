@@ -6,6 +6,7 @@ import '../../../plugins/domain/package/chat_spec.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../input/system_prompt.dart';
+import '../output/ai_error_code.dart';
 import '../output/chat_outcome.dart';
 import '../permission.dart';
 import '../tools/ai_tool.dart';
@@ -149,7 +150,7 @@ class LoopDriver {
     } on Object catch (e, s) {
       _report(e, s);
     }
-    unawaited(_fly(flight));
+    unawaited(_fly(flight, body: () => _pump(fromRetry: true)));
     return DriverStarted(flight.future);
   }
 
@@ -300,6 +301,47 @@ class LoopDriver {
     await inspect();
   }
 
+  /// Skips any `allowed` cards left unstarted in the latest turn from an
+  /// earlier app run as interrupted. Pending cards stay unchanged. Call once
+  /// per conversation per app run before its first armed action.
+  Future<bool> recoverAfterRestart() async {
+    if (_disposed) return false;
+    final flight = _reserve();
+    if (flight == null) return false;
+    try {
+      final snap = await _ctx.snapshot();
+      final transcript = snap?.transcript;
+      if (snap == null || transcript == null) return true;
+      final allowed = [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool && r.state == AiMessageState.allowed)
+            r,
+      ];
+      if (allowed.isEmpty) return true;
+      final String text;
+      final String? reason;
+      if (transcript.hitLimit) {
+        text = limitSkippedText;
+        reason = null;
+      } else if (transcript.hitTooLarge) {
+        text = tooLargeSkippedText;
+        reason = AiErrorCode.tooLarge.wire;
+      } else {
+        final last = transcript.assistants.lastOrNull;
+        final cards = last == null ? transcript.rows : transcript.cardsOf(last);
+        final halt = haltedRoundSkip(cards);
+        text = halt?.text ?? interruptedSkippedText;
+        reason = halt != null ? halt.reason : 'interrupted';
+      }
+      return await _tools.skipCards(allowed, text: text, reason: reason);
+    } on Object catch (e, s) {
+      _report(e, s);
+      return false;
+    } finally {
+      _release(flight);
+    }
+  }
+
   /// Reads the stored turn and sets [turnState] without running anything
   /// (call it when a conversation opens). Cards past 24 hours are marked
   /// expired. Returns what a tap could do next; null while a turn runs.
@@ -316,6 +358,7 @@ class LoopDriver {
     if (_disposed) return;
     _disposed = true;
     await _stopActive();
+    _ctx.detachedWrites = 0;
     await _states.close();
     await _live.close();
   }
@@ -368,7 +411,8 @@ class LoopDriver {
     }
   }
 
-  Future<void> _pump() async {
+  Future<void> _pump({bool fromRetry = false}) async {
+    var continueInterrupted = fromRetry;
     while (true) {
       final snap = await _ctx.snapshot();
       final transcript = snap?.transcript;
@@ -419,6 +463,7 @@ class LoopDriver {
         plugin?.capabilities ?? const ChatCapabilities(),
         armed: true,
         now: _ctx.now(),
+        continueInterrupted: continueInterrupted,
       );
       switch (action) {
         case Done(:final limitReached, :final tooLarge):
@@ -438,14 +483,18 @@ class LoopDriver {
         case AwaitConfirms():
           // An answer that came in meanwhile is picked up here (the flight
           // is released in the same step); a stop is handled at the top.
-          if (_ctx.stopRequested || _gate.takeWake()) continue;
+          if (_ctx.stopRequested || _gate.takeWake()) {
+            continueInterrupted = false;
+            continue;
+          }
           _setState(TurnState.awaitingConfirm);
           _release(_gate.current!);
           return;
         case HealRunning(:final cards):
           // Never loop on a row that cannot be moved.
           if (!await _tools.healRunning(cards)) {
-            _setState(TurnState.error);
+            _lastView = internalErrorView;
+            await _finish(TurnState.error);
             return;
           }
         case SkipCards(
@@ -495,6 +544,7 @@ class LoopDriver {
               return;
           }
         case RunModel():
+          continueInterrupted = false;
           _setState(TurnState.streaming);
           final result = await _round.run(snap, action);
           if (!result.goOn) {

@@ -30,6 +30,7 @@ class ChatLoop {
     ChatCapabilities capabilities, {
     required bool armed,
     required DateTime now,
+    bool continueInterrupted = false,
   }) {
     // A turn that ended with the item limit stays ended (including after
     // flattening, when a calls-only assistant row may have been deleted).
@@ -133,12 +134,13 @@ class ChatLoop {
     if (allowed.isNotEmpty) {
       final halt = haltedRoundSkip(cards);
       if (halt != null) {
+        final haltTurn = !(continueInterrupted && halt.reason == 'interrupted');
         return armed
             ? SkipCards(
                 allowed,
                 text: halt.text,
                 reason: halt.reason,
-                haltTurn: true,
+                haltTurn: haltTurn,
               )
             : const NeedsUserTap(TapReason.toolsWaiting);
       }

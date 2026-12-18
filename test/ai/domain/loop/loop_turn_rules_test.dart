@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_rows.dart';
+import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/data/loop_store_adapter.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -24,9 +25,11 @@ import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/ai/domain/tools/queue_write_tools.dart';
 import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/domain/tools/write_tool_base.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
+import '../../../support/async_settle.dart';
 import '../tools/fake_tool_env.dart';
 import 'loop_fixtures.dart';
 
@@ -75,12 +78,14 @@ class _FailTransitionStore extends LoopStoreAdapter {
     required this.failTo,
     this.skipFirst = 0,
     this.failAll = false,
+    this.alsoFailSkip = false,
   });
 
   final AiMessageState failFrom;
   final AiMessageState failTo;
   final int skipFirst;
   final bool failAll;
+  final bool alsoFailSkip;
   int seen = 0;
   int thrown = 0;
 
@@ -92,6 +97,12 @@ class _FailTransitionStore extends LoopStoreAdapter {
     List<AiPart>? parts,
     LoopError? error,
   }) {
+    if (alsoFailSkip &&
+        from == AiMessageState.allowed &&
+        to == AiMessageState.skipped) {
+      thrown++;
+      throw StateError('injected skip failure');
+    }
     if (from == failFrom && to == failTo) {
       seen++;
       if (seen > skipFirst && (failAll || thrown == 0)) {
@@ -106,6 +117,35 @@ class _FailTransitionStore extends LoopStoreAdapter {
       parts: parts,
       error: error,
     );
+  }
+}
+
+class _LateErrorWriteTool extends WriteTool {
+  const _LateErrorWriteTool(this.pending, {this.onStart});
+
+  final Completer<ToolOutcome> pending;
+  final void Function(bool Function() cancelled)? onStart;
+
+  @override
+  String get name => 'late_write';
+
+  @override
+  String get description => 'late error write';
+
+  @override
+  AiToolGroup get group => AiToolGroup.queueEdit;
+
+  @override
+  Map<String, Object?> get parameters => const {'type': 'object'};
+
+  @override
+  Future<WritePlan> plan(Map<String, Object?> args, ToolEnv env) async =>
+      const WritePlan.refuse('unused');
+
+  @override
+  Future<ToolOutcome> run(Map<String, Object?> args, ToolEnv env) {
+    onStart?.call(env.cancelled);
+    return pending.future;
   }
 }
 
@@ -1511,6 +1551,650 @@ void main() {
         expect(rig.runner.runs, 1);
         expect(second.turnState, TurnState.idle);
         await second.dispose();
+      },
+    );
+
+    for (final sweepFirst in [false, true]) {
+      test('CX-1a: failing running->error on runtime limit skips sibling as '
+          'interrupted on retry and asks model (sweep=$sweepFirst)', () async {
+        final pw = FakePlaybackWrite();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [RemoveFromQueueTool(), QueueTracksTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+              ],
+            ),
+            replies('recovered'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.running,
+          failTo: AiMessageState.error,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        await rig.send('go');
+        expect(failStore.thrown, 1);
+        expect(cardStates(await rig.cards()), [
+          'remove_from_queue:running',
+          'queue_tracks:allowed',
+        ]);
+
+        if (sweepFirst) {
+          expect((await rig.store.sweepAfterCrash()).unknown, 1);
+        }
+
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(pw.queued, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), [
+          'remove_from_queue:unknown',
+          'queue_tracks:skipped',
+        ]);
+        expect(resultText(after[1]), interruptedSkippedText);
+        expect(rig.runner.runs, 2);
+        final input = rig.runner.requests.last.input.toString();
+        expect(input, contains('The result is unknown'));
+        expect(input, contains(interruptedSkippedText));
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      });
+
+      test(
+        'CX-1b: failing running->unknown on still-running timeout skips '
+        'sibling as interrupted on retry and asks model (sweep=$sweepFirst)',
+        () async {
+          final pw = FakePlaybackWrite();
+          final gate = Completer<void>();
+          rig = await Rig.create(
+            permission: AiPermission.auto,
+            tools: const [QueueTracksTool()],
+            script: [
+              replies(
+                '',
+                calls: [
+                  toolCall('queue_tracks', {
+                    'trackIds': [1],
+                  }),
+                  toolCall('queue_tracks', {
+                    'trackIds': [2],
+                  }),
+                ],
+              ),
+              replies('recovered'),
+            ],
+          );
+          rig.env.toolEnv = fakeEnv(
+            library: _HangingPlayableLibrary(gate),
+            playbackWrite: pw,
+          );
+          final failStore = _FailTransitionStore(
+            rig.store,
+            failFrom: AiMessageState.running,
+            failTo: AiMessageState.unknown,
+          );
+          await rig.driver.dispose();
+          rig.driver = LoopDriver(
+            conversationId: rig.conv.id,
+            store: failStore,
+            runner: rig.runner,
+            env: rig.env,
+            now: () => rig.clock(),
+            toolTimeout: const Duration(milliseconds: 50),
+            writeGrace: const Duration(milliseconds: 50),
+            newBoundary: () => 'kfixedbound',
+            onInternalError: (e, s) => rig.errors.add(e),
+          );
+
+          await rig.send('go');
+          expect(failStore.thrown, 1);
+          expect(cardStates(await rig.cards()), [
+            'queue_tracks:running',
+            'queue_tracks:allowed',
+          ]);
+
+          if (sweepFirst) {
+            expect((await rig.store.sweepAfterCrash()).unknown, 1);
+          }
+
+          rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+          final second = rig.newDriver();
+          await ((await second.retry()) as DriverStarted).done;
+
+          expect(pw.queued, isEmpty);
+          final after = await rig.cards();
+          expect(cardStates(after), [
+            'queue_tracks:unknown',
+            'queue_tracks:skipped',
+          ]);
+          expect(resultText(after[1]), interruptedSkippedText);
+          expect(rig.runner.runs, 2);
+          await second.dispose();
+        },
+      );
+    }
+
+    test('CX-1c: failing running->done after grace OK skips sibling as '
+        'interrupted on retry and asks model', () async {
+      final pending = Completer<ToolOutcome>();
+      bool Function()? cancelled;
+      final sibling = _write('write_b');
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: [
+          _LateErrorWriteTool(pending, onStart: (c) => cancelled = c),
+          sibling,
+        ],
+        script: [
+          replies('', calls: [toolCall('late_write'), toolCall('write_b')]),
+          replies('recovered'),
+        ],
+      );
+      final failStore = _FailTransitionStore(
+        rig.store,
+        failFrom: AiMessageState.running,
+        failTo: AiMessageState.done,
+      );
+      await rig.driver.dispose();
+      rig.driver = LoopDriver(
+        conversationId: rig.conv.id,
+        store: failStore,
+        runner: rig.runner,
+        env: rig.env,
+        now: () => rig.clock(),
+        toolTimeout: const Duration(milliseconds: 50),
+        writeGrace: const Duration(seconds: 2),
+        newBoundary: () => 'kfixedbound',
+        onInternalError: (e, s) => rig.errors.add(e),
+      );
+
+      final started = await rig.driver.send([const TextPart('go')]);
+      await until(() => cancelled != null && cancelled!(), what: 'timeout');
+      pending.complete(const ToolOutcome.ok('{}'));
+      await (started as DriverStarted).done;
+
+      expect(failStore.thrown, 1);
+      expect(cardStates(await rig.cards()), [
+        'late_write:running',
+        'write_b:allowed',
+      ]);
+
+      final second = rig.newDriver();
+      await ((await second.retry()) as DriverStarted).done;
+
+      expect(sibling.runs, isEmpty);
+      final after = await rig.cards();
+      expect(cardStates(after), ['late_write:unknown', 'write_b:skipped']);
+      expect(resultText(after[1]), interruptedSkippedText);
+      expect(rig.runner.runs, 2);
+      await second.dispose();
+    });
+
+    test('CX-1d: failing running->done after Stop skips sibling as interrupted '
+        'on retry and asks model', () async {
+      final startedGate = Completer<void>();
+      final finishGate = Completer<void>();
+      final sibling = _write('write_b');
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: [
+          _write(
+            'write_a',
+            onRun: (_, _) async {
+              startedGate.complete();
+              await finishGate.future;
+              return const ToolOutcome.ok('{}');
+            },
+          ),
+          sibling,
+        ],
+        script: [
+          replies('', calls: [toolCall('write_a'), toolCall('write_b')]),
+          replies('recovered'),
+        ],
+      );
+      final failStore = _FailTransitionStore(
+        rig.store,
+        failFrom: AiMessageState.running,
+        failTo: AiMessageState.done,
+        alsoFailSkip: true,
+      );
+      await rig.driver.dispose();
+      rig.driver = LoopDriver(
+        conversationId: rig.conv.id,
+        store: failStore,
+        runner: rig.runner,
+        env: rig.env,
+        now: () => rig.clock(),
+        newBoundary: () => 'kfixedbound',
+        onInternalError: (e, s) => rig.errors.add(e),
+      );
+
+      final started = await rig.driver.send([const TextPart('go')]);
+      await startedGate.future;
+      final stopping = rig.driver.stop();
+      finishGate.complete();
+      await stopping;
+      await (started as DriverStarted).done;
+
+      expect(cardStates(await rig.cards()), [
+        'write_a:running',
+        'write_b:allowed',
+      ]);
+
+      final second = rig.newDriver();
+      await ((await second.retry()) as DriverStarted).done;
+
+      expect(sibling.runs, isEmpty);
+      final after = await rig.cards();
+      expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+      expect(resultText(after[1]), interruptedSkippedText);
+      expect(rig.runner.runs, 2);
+      await second.dispose();
+    });
+
+    test('CX-1 barrier triggered via allow() on another pending card skips '
+        'with reason interrupted and halts without a model call', () async {
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        script: [replies('never')],
+      );
+      final cards = await rig.seedRound(['write_a', 'write_b'], confirm: true);
+      // Simulate write_a having been approved, started, and healed to
+      // result-less unknown while write_b stayed pending.
+      await rig.store.resolveConfirm(
+        cards[0].id,
+        ConfirmStatus.allowed,
+        approvalHash: callHash(callOf(cards[0])!),
+      );
+      await rig.store.transition(
+        cards[0].id,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      await rig.store.transition(
+        cards[0].id,
+        from: AiMessageState.running,
+        to: AiMessageState.unknown,
+      );
+
+      final callB = callOf(cards[1])!;
+      expect(await rig.driver.allow(callB.id), CardAnswer.accepted);
+      await rig.driver.inFlight;
+
+      expect(rig.tool('write_b').runs, isEmpty);
+      final after = await rig.cards();
+      expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+      expect(resultText(after[1]), interruptedSkippedText);
+      expect(confirmOf(after[1])?.reason, 'interrupted');
+      expect(rig.runner.runs, 0);
+      expect(rig.driver.turnState, TurnState.idle);
+    });
+
+    test('CX-1f: real oversize result transition from running leaves error '
+        'without result and retry skips sibling as interrupted', () async {
+      final sibling = _write('write_b');
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+        tools: [
+          FakeTool('read_a', onRun: (_, _) async => ToolOutcome.ok('x' * 800)),
+          sibling,
+        ],
+        script: [
+          replies('', calls: [toolCall('read_a'), toolCall('write_b')]),
+          replies('recovered'),
+        ],
+      );
+
+      await rig.send('go');
+
+      expect(rig.driver.turnState, TurnState.error);
+      expect(sibling.runs, isEmpty);
+      final before = await rig.cards();
+      expect(cardStates(before), ['read_a:error', 'write_b:allowed']);
+      expect(resultTextOf(before[0]), isNull);
+
+      final second = rig.newDriver();
+      await ((await second.retry()) as DriverStarted).done;
+
+      expect(sibling.runs, isEmpty);
+      final after = await rig.cards();
+      expect(cardStates(after), ['read_a:error', 'write_b:skipped']);
+      expect(resultText(after[1]), interruptedSkippedText);
+      expect(rig.runner.runs, 2);
+      await second.dispose();
+    });
+
+    test(
+      'CX-2: timed-out write failing in grace persists batch_halted, stays a '
+      'ChatToolItem, and retry skips sibling without running it',
+      () async {
+        final pending = Completer<ToolOutcome>();
+        bool Function()? cancelled;
+        final sibling = _write('write_b');
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [
+            _LateErrorWriteTool(pending, onStart: (c) => cancelled = c),
+            sibling,
+          ],
+          script: [
+            replies('', calls: [toolCall('late_write'), toolCall('write_b')]),
+            replies('never'),
+          ],
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          toolTimeout: const Duration(milliseconds: 50),
+          writeGrace: const Duration(seconds: 2),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        final started = await rig.driver.send([const TextPart('go')]);
+        await until(() => cancelled != null && cancelled!(), what: 'timeout');
+        pending.complete(const ToolOutcome.error('late boom'));
+        await (started as DriverStarted).done;
+
+        expect(failStore.thrown, 1);
+        final before = await rig.cards();
+        expect(cardStates(before), ['late_write:error', 'write_b:allowed']);
+        expect(
+          before[0].parts.whereType<ErrorPart>().single,
+          const ErrorPart(code: batchHaltedCode, kind: 'halted'),
+        );
+        // The error row with batch_halted must remain a ChatToolItem (visible).
+        final items = chatItemsOf([before[0]]);
+        expect(items.single, isA<ChatToolItem>());
+
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(sibling.runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['late_write:error', 'write_b:skipped']);
+        expect(resultText(after[1]), writeStillRunningText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      },
+    );
+
+    test('Stop while read finishes and first sibling skip fails persists '
+        'batch_stopped on the read so retry never runs the sibling', () async {
+      final readStarted = Completer<void>();
+      final readGate = Completer<void>();
+      final sibling = _write('write_b');
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: [
+          FakeTool(
+            'read_a',
+            onRun: (_, _) async {
+              readStarted.complete();
+              await readGate.future;
+              return const ToolOutcome.ok('ok');
+            },
+          ),
+          sibling,
+        ],
+        script: [
+          replies('', calls: [toolCall('read_a'), toolCall('write_b')]),
+          replies('never'),
+        ],
+      );
+      final failStore = _FailTransitionStore(
+        rig.store,
+        failFrom: AiMessageState.allowed,
+        failTo: AiMessageState.skipped,
+        skipFirst: 0,
+        failAll: true,
+      );
+      await rig.driver.dispose();
+      rig.driver = LoopDriver(
+        conversationId: rig.conv.id,
+        store: failStore,
+        runner: rig.runner,
+        env: rig.env,
+        now: () => rig.clock(),
+        newBoundary: () => 'kfixedbound',
+        onInternalError: (e, s) => rig.errors.add(e),
+      );
+
+      final started = await rig.driver.send([const TextPart('go')]);
+      await readStarted.future;
+      final stopping = rig.driver.stop();
+      readGate.complete();
+      await stopping;
+      await (started as DriverStarted).done;
+
+      final before = await rig.cards();
+      expect(cardStates(before), ['read_a:done', 'write_b:allowed']);
+      expect(
+        before[0].parts.whereType<ErrorPart>().single,
+        const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      );
+
+      final second = rig.newDriver();
+      await ((await second.retry()) as DriverStarted).done;
+
+      expect(sibling.runs, isEmpty);
+      final after = await rig.cards();
+      expect(cardStates(after), ['read_a:done', 'write_b:skipped']);
+      expect(resultText(after[1]), stoppedByUserText);
+      expect(rig.runner.runs, 1);
+      expect(second.turnState, TurnState.idle);
+      await second.dispose();
+    });
+
+    test(
+      'Stop while erroring write finishes and first sibling skip fails '
+      'persists batch_stopped and stays a ChatToolItem so retry skips sibling',
+      () async {
+        final writeStarted = Completer<void>();
+        final writeGate = Completer<void>();
+        final sibling = _write('write_b');
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [
+            _write(
+              'write_a',
+              onRun: (_, _) async {
+                writeStarted.complete();
+                await writeGate.future;
+                return const ToolOutcome.error('write failed');
+              },
+            ),
+            sibling,
+          ],
+          script: [
+            replies('', calls: [toolCall('write_a'), toolCall('write_b')]),
+            replies('never'),
+          ],
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+          skipFirst: 0,
+          failAll: true,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        final started = await rig.driver.send([const TextPart('go')]);
+        await writeStarted.future;
+        final stopping = rig.driver.stop();
+        writeGate.complete();
+        await stopping;
+        await (started as DriverStarted).done;
+
+        final before = await rig.cards();
+        expect(cardStates(before), ['write_a:error', 'write_b:allowed']);
+        expect(
+          before[0].parts.whereType<ErrorPart>().single,
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+        );
+        expect(chatItemsOf([before[0]]).single, isA<ChatToolItem>());
+
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(sibling.runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['write_a:error', 'write_b:skipped']);
+        expect(resultText(after[1]), stoppedByUserText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      },
+    );
+
+    test(
+      'Stop while read times out (stillRunning) and first sibling skip fails '
+      'persists batch_stopped on the read so retry never runs the sibling',
+      () async {
+        final readStarted = Completer<void>();
+        final readGate = Completer<void>();
+        final sibling = _write('write_b');
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [
+            FakeTool(
+              'read_a',
+              onRun: (_, _) async {
+                readStarted.complete();
+                await readGate.future;
+                return const ToolOutcome.ok('late');
+              },
+            ),
+            sibling,
+          ],
+          script: [
+            replies('', calls: [toolCall('read_a'), toolCall('write_b')]),
+            replies('never'),
+          ],
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+          skipFirst: 0,
+          failAll: true,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          toolTimeout: const Duration(milliseconds: 50),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        final started = await rig.driver.send([const TextPart('go')]);
+        await readStarted.future;
+        final stopping = rig.driver.stop();
+        await stopping;
+        await (started as DriverStarted).done;
+
+        final before = await rig.cards();
+        expect(cardStates(before), ['read_a:error', 'write_b:allowed']);
+        expect(resultText(before[0]), toolTimedOutText);
+        expect(
+          before[0].parts.whereType<ErrorPart>().single,
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+        );
+        expect(chatItemsOf([before[0]]).single, isA<ChatToolItem>());
+
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(sibling.runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['read_a:error', 'write_b:skipped']);
+        expect(resultText(after[1]), stoppedByUserText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      },
+    );
+
+    test(
+      'HealRunning failure sets internalErrorView and finishes in error',
+      () async {
+        rig = await Rig.create(permission: AiPermission.auto);
+        final cards = await rig.seedRound(['write_a', 'write_b']);
+        await rig.store.transition(
+          cards[0].id,
+          from: AiMessageState.allowed,
+          to: AiMessageState.running,
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.running,
+          failTo: AiMessageState.unknown,
+        );
+        final failing = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        await ((await failing.retry()) as DriverStarted).done;
+
+        expect(failStore.thrown, 1);
+        expect(failing.turnState, TurnState.error);
+        expect(failing.lastView, internalErrorView);
+        expect(rig.tool('write_b').runs, isEmpty);
+        await failing.dispose();
       },
     );
   });
