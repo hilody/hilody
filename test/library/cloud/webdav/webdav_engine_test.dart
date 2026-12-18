@@ -255,6 +255,26 @@ void main() {
       {for (final t in await rows()) t.locator: t.tagsVersion},
       {'a/song.flac': 0, 'a/song2.flac': 0, 'b/song.flac': cloudTagsVersion},
     );
+    expect(calls.where((c) => c == 'cover a/cover.jpg'), hasLength(1));
+  });
+
+  test('a failing folder sidecar is fetched once and does not trip batch rate limit', () async {
+    await fixture.repo.addLibraryFolder(uid, 'b');
+    for (var i = 0; i < 16; i++) {
+      files['a/song$i.flac'] = '$i';
+    }
+    files['a/cover.jpg'] = 'bad';
+    files['b/song.flac'] = 'ok';
+    failures.add('a/cover.jpg');
+    await list();
+    calls.clear();
+    expect(await enrich().run(uid, CancelToken()), 1);
+    expect(calls.where((c) => c == 'cover a/cover.jpg'), hasLength(1));
+    final byLocator = {for (final t in await rows()) t.locator: t};
+    expect(byLocator['b/song.flac']!.tagsVersion, cloudTagsVersion);
+    for (var i = 0; i < 16; i++) {
+      expect(byLocator['a/song$i.flac']!.tagsVersion, 0);
+    }
   });
 
   test(

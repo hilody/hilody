@@ -201,9 +201,15 @@ final class RangeTagReader<T> {
               (r) => _read(item.entry, r, cancel),
               cancel,
             );
+          } on FolderCoverSkipped {
+            failures[key] = RangeTagFailure.source;
           } on SourceError catch (e) {
             if (!fileScoped(e)) rethrow;
             recordFailure(key, e);
+          } on FormatException {
+            failures[key] = RangeTagFailure.malformed;
+          } on RangeTagFailure catch (e) {
+            failures[key] = e;
           }
           check();
         }
