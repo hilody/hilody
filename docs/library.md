@@ -87,6 +87,11 @@ trio). Readers always use stored columns and never recompute keys. Changing
     playlists/Favorites, sets `in_library = 0`, bumps `updated_at` (GC grace),
     returning `RemoteRemoval` (`undoRemoteWrite` restores `added_at` before
     reviving entries; `commitRemoteWrite` finalises tombstones).
+    `removeRemoteConfirmedWrite` and `excludeOrRemoveConfirmed` verify
+    `hasUnconfirmedLoss` (comparing `remoteInLibrary`, `favoriteRemote`,
+    `playlistsByTrack`, and per-entry `writableEntryUids`) inside the
+    transaction so nothing unwarned is removed if loss grew while a dialog was
+    open.
   - Local exclusions: `excludeWrite` sets `excluded_at` on non-remote rows,
     returning `Exclusion` (changed ids + timestamp checked by `restoreWrite`).
     `excludeAndSay` (`exclude_flow.dart`) hides immediately (no confirm), clears
@@ -94,14 +99,34 @@ trio). Readers always use stored columns and never recompute keys. Changing
   - Online & mixed UI flows (`lib/src/library/ui/membership/`):
     `membership_texts.dart` holds pure text builders
     (`removeFromLibraryDialogText`, `mixedHideDialogText`,
-    `removeFromLibraryDoneText`, `onlineSongsSubtitle`, `mixedHideSubtitle`).
+    `removeFromLibraryDoneText`, `onlineSongsSubtitle`, `mixedHideSubtitle`,
+    `unfavoriteDialogText`, `unfavoritedToastText`,
+    `unfavoritedAndRemovedToastText`).
     `addToLibraryAndSay` (`remove_from_library_flow.dart`) adds online rows with
     a plain toast; `removeFromLibraryAndSay` confirms through `confirmAction`
-    (destructive only when Favorites or playlists lose entries), drops removed
-    ids from `librarySelectionProvider`, shows SnackBar Undo, and commits
-    tombstones via `onClosedWithoutAction`; `excludeOrRemoveAndSay` confirms and
-    applies mixed local+online removal with one Undo SnackBar and commits remote
-    tombstones on close.
+    (destructive only when Favorites or playlists lose entries), takes the
+    timestamp after confirm, drops removed ids from `librarySelectionProvider`,
+    shows SnackBar Undo, and commits tombstones via `onClosedWithoutAction`;
+    `excludeOrRemoveAndSay` confirms and applies mixed local+online removal with
+    one Undo SnackBar and commits remote tombstones on close.
+  - Favorite flows (`favorite_flows.dart`): `favoriteAndSay` announces "Added to
+    Favorites and library" when any online song was newly added to the library
+    (optional `fallbackToast` otherwise); `unfavoriteAndSay` asks via
+    `confirmWithCheck` (unchecked by default) whenever targets include favorited
+    online songs in the library — off un-favorites with a plain toast, on runs
+    `removeRemoteConfirmed` (re-asking on expanded impact, timestamp after
+    confirm) before un-favoriting remaining songs (with rollback on error) and
+    offers Undo restoring both. `confirmAndRemoveRemoteFavorite` backs
+    `removeEntryOnPage` (`playlist_page_actions.dart`) on the Favorites page
+    (Cancel restores edit-mode focus; off keeps the page removal with Undo; on
+    removes directly via `removeRemoteConfirmed`). `MenuActionRunner`
+    (`FavoriteAction`), `FavoriteToggle` (`favorite_toggle.dart` ->
+    `SongFavoriteButton` / `FavoriteButton`), and `clearFavoritesFlow`
+    (`playlist_confirm_flows.dart`, checking online rows via `confirmWithCheck`
+    and undoing remote removal before Favorites entries) route through these
+    flows. `runAddToPlaylist` (`add_to_playlist.dart` /
+    `add_to_playlist_message.dart`) appends "and library" for a single target
+    playlist when an online song newly enters the library.
   - **Removed songs:** `excludedSongsProvider`/`excludedCountProvider`
     (`membership_providers.dart`) list `present` excluded rows via
     `tracks_excluded`. Settings -> Library mounts `RemovedBlock` ->
