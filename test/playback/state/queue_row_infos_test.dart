@@ -194,7 +194,9 @@ void main() {
     c.dispose();
 
     pending.removeAt(0).complete([_info(a, 'A2')]);
-    await tester.pump(queueRowInfoReloadDelay * 2);
+    // Flush the completion only: a timer armed after dispose stays pending
+    // and fails the test at teardown.
+    await tester.pump();
     expect(requested, [
       const [a],
       const [a],
