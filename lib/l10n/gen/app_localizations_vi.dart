@@ -12453,11 +12453,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsStateHasUpdate => 'Có bản mới';
 
   @override
+  String get skinsStateShowingOnTrack => 'Đang hiện ở bài này';
+
+  @override
   String get skinsStateUnreadable => 'Không đọc được';
+
+  @override
+  String get skinsRandomSwitchTitle => 'Đổi ngẫu nhiên theo từng bài';
+
+  @override
+  String skinsRandomSwitchSubtitle(int count) {
+    return 'Mỗi bài một skin trong $count skin đã cài.';
+  }
+
+  @override
+  String get skinsRandomSwitchNeedTwo => 'Cần ít nhất 2 skin đã cài.';
 
   @override
   String skinsSeekBarUsing(String style) {
     return 'Đang dùng $style.';
+  }
+
+  @override
+  String skinsSeekBarUsingRandomOff(String style) {
+    return 'Đang dùng $style. Đã tắt đổi ngẫu nhiên.';
   }
 
   @override

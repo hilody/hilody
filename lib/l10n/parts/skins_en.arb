@@ -15,13 +15,43 @@
   "@skinsStateHasUpdate": {
     "description": "Second line on an installed skin card when a newer version is available."
   },
+  "skinsStateShowingOnTrack": "Showing on this track",
+  "@skinsStateShowingOnTrack": {
+    "description": "Second line on the skin card currently picked while random skin per track is on."
+  },
   "skinsStateUnreadable": "Cannot be read",
   "@skinsStateUnreadable": {
     "description": "Second line on an installed skin card when its package or assets cannot be read."
   },
+  "skinsRandomSwitchTitle": "Random skin per track",
+  "@skinsRandomSwitchTitle": {
+    "description": "Title of the random skin per track switch on the seek bar skins page."
+  },
+  "skinsRandomSwitchSubtitle": "One skin per track from {count} installed skins.",
+  "@skinsRandomSwitchSubtitle": {
+    "description": "Subtitle of the random skin per track switch when at least 2 readable skins are installed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsRandomSwitchNeedTwo": "Needs at least 2 installed skins.",
+  "@skinsRandomSwitchNeedTwo": {
+    "description": "Subtitle of the disabled random skin per track switch when fewer than 2 readable skins are installed."
+  },
   "skinsSeekBarUsing": "Using {style}.",
   "@skinsSeekBarUsing": {
     "description": "Snack bar after choosing a seek bar style or skin.",
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUsingRandomOff": "Using {style}. Random skin turned off.",
+  "@skinsSeekBarUsingRandomOff": {
+    "description": "Snack bar after choosing a seek bar style or skin while random skin per track was on.",
     "placeholders": {
       "style": {
         "type": "String"

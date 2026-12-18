@@ -6,6 +6,7 @@ import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_style_draw.dart';
 import '../../../../playback/domain/waveform.dart';
 import '../../../../playback/state/playback_providers.dart';
+import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../../playback/state/seek_style_draw_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
 
@@ -37,13 +38,7 @@ class SeekPreviewDraw {
   int get hashCode => Object.hash(draw, levels, fallbackShown);
 }
 
-/// Follows the current track: nothing playing, or a track whose waveform is
-/// still being decided, draws the sample; a track with a waveform draws it; a
-/// track with a **settled** "no waveform" draws the ★ style when the style in
-/// use is on a wave base. Only a style that needs a waveform watches it, so
-/// the decoder never runs for a flat bar.
-final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>((ref) {
-  final main = ref.watch(seekMainDrawProvider);
+SeekPreviewDraw _previewDrawFor(Ref ref, SeekStyleDraw? main) {
   if (main == null) return const SeekPreviewDraw();
   final plain = SeekPreviewDraw(draw: main);
   if (!main.needsWaveform) return plain;
@@ -65,4 +60,20 @@ final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>((ref) {
     }(),
     WaveformStatus.none => plain,
   };
-});
+}
+
+/// Follows the current track: nothing playing, or a track whose waveform is
+/// still being decided, draws the sample; a track with a waveform draws it; a
+/// track with a **settled** "no waveform" draws the ★ style when the style in
+/// use is on a wave base. Only a style that needs a waveform watches it, so
+/// the decoder never runs for a flat bar.
+final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>(
+  (ref) => _previewDrawFor(ref, ref.watch(seekMainDrawProvider)),
+);
+
+/// Variant of [seekPreviewDrawProvider] for the hidden skins page (phase 4b /
+/// 5a) that follows random-per-song picks while leaving the live page and Now
+/// Playing untouched until phase 6.
+final seekSkinsPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>(
+  (ref) => _previewDrawFor(ref, ref.watch(seekRandomMainDrawProvider)),
+);
