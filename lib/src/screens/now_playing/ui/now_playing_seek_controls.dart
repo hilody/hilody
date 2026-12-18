@@ -32,7 +32,8 @@ class NowPlayingSeekControls extends ConsumerWidget {
     required this.discSize,
     this.onFormat,
     this.panelProgress,
-  });
+    this.skinBleed = 0,
+  }) : assert(skinBleed >= 0);
 
   /// Key of the strip, for tests.
   @visibleForTesting
@@ -52,6 +53,11 @@ class NowPlayingSeekControls extends ConsumerWidget {
   /// Panel progress (0 = mini, 1 = Now Playing, 2 = queue) for staggered fades.
   final ValueListenable<double>? panelProgress;
 
+  /// Horizontal room each side for the plugin skin layer to bleed outside the
+  /// band; widens the frame above [KPanelFade] so no layer is narrower than
+  /// the painted skin area.
+  final double skinBleed;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final timeRow = onFormat == null
@@ -68,10 +74,17 @@ class NowPlayingSeekControls extends ConsumerWidget {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            KPanelFade(
-              progress: panelProgress,
-              fadeInStart: KPanelFeel.seekFadeInStart,
-              child: const NowPlayingSeekSlot(),
+            SizedBox(
+              width: double.infinity,
+              height: nowPlayingSeekSlotHeight,
+              child: KSeekBleedFrame(
+                bleed: skinBleed,
+                child: KPanelFade(
+                  progress: panelProgress,
+                  fadeInStart: KPanelFeel.seekFadeInStart,
+                  child: NowPlayingSeekSlot(skinBleed: skinBleed, widen: false),
+                ),
+              ),
             ),
             KPanelFade(
               progress: panelProgress,

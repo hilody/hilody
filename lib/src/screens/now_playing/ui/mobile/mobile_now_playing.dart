@@ -311,6 +311,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
                             child: NowPlayingSeekControls(
                               discSize: nowPlayingControlsHeight,
                               panelProgress: widget.panelProgress,
+                              skinBleed: seekSkinBleedPage,
                               // Always given: this page has no play strip,
                               // not even while a new song's info loads.
                               onFormat: () {

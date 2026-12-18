@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody_ui/src/widgets/media/k_strip_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';

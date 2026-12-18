@@ -90,7 +90,7 @@ class DesktopTrackColumn extends ConsumerWidget {
               width: metrics.seekWidth,
               child: Column(
                 children: [
-                  const NowPlayingSeekSlot(),
+                  NowPlayingSeekSlot(skinBleed: splitColumnPadding.left),
                   // Its own layer: the times repaint every second, not the
                   // cover and the title above.
                   const RepaintBoundary(child: PlaybackTimeRow()),

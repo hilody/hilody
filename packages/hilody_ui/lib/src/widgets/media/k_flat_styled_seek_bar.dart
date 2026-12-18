@@ -34,6 +34,7 @@ class KFlatStyledSeekBar extends StatelessWidget {
     this.onScrub,
     this.skin,
     this.animateSkin = true,
+    this.skinBleed = 0,
   });
 
   final Duration position;
@@ -58,6 +59,9 @@ class KFlatStyledSeekBar extends StatelessWidget {
   final KSeekSkinStyle? skin;
   final bool animateSkin;
 
+  /// See [KSeekBand.skinBleed].
+  final double skinBleed;
+
   @override
   Widget build(BuildContext context) {
     return KSeekBand(
@@ -76,6 +80,7 @@ class KFlatStyledSeekBar extends StatelessWidget {
       skin: skin,
       playing: playing,
       animateSkin: animateSkin,
+      skinBleed: skinBleed,
       track: (context, inner) =>
           KFlatSeekTrack(state: inner, look: look, playing: playing),
     );

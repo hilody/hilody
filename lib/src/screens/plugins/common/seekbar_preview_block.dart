@@ -119,7 +119,13 @@ class _PreviewCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         height: seekBandHeight,
-        child: child ?? const SizedBox.shrink(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+          child: KSeekBleedFrame(
+            bleed: seekSkinBleedCard,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        ),
       ),
     );
   }
@@ -190,6 +196,7 @@ class _PreviewBandState extends ConsumerState<_PreviewBand>
       kind: kind,
       look: render.wave(draw),
       skin: render.skin,
+      skinBleed: seekSkinBleedCard,
       playing: playing,
     );
     return switch (draw.base) {
@@ -203,6 +210,7 @@ class _PreviewBandState extends ConsumerState<_PreviewBand>
         onSeek: noSeek,
         look: render.squiggle(draw),
         skin: render.skin,
+        skinBleed: seekSkinBleedCard,
         playing: playing,
         levels: sampleSeekLevels,
       ),
@@ -212,6 +220,7 @@ class _PreviewBandState extends ConsumerState<_PreviewBand>
         onSeek: noSeek,
         look: render.strands(draw),
         skin: render.skin,
+        skinBleed: seekSkinBleedCard,
         playing: playing,
         levels: sampleSeekLevels,
       ),
@@ -221,6 +230,7 @@ class _PreviewBandState extends ConsumerState<_PreviewBand>
         onSeek: noSeek,
         look: render.flat(draw),
         skin: render.skin,
+        skinBleed: seekSkinBleedCard,
         playing: playing,
       ),
     };

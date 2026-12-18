@@ -72,7 +72,8 @@ class KWaveformSeekBar extends StatefulWidget {
     this.fallbackSkin,
     this.playing = false,
     this.animateSkin = true,
-  });
+    this.skinBleed = 0,
+  }) : assert(skinBleed >= 0);
 
   /// The shape drawn from the levels.
   final KSeekKind kind;
@@ -95,6 +96,12 @@ class KWaveformSeekBar extends StatefulWidget {
 
   /// False: a skin shows its paused frame and schedules no frame.
   final bool animateSkin;
+
+  /// Horizontal room already included at each side of this box for a plugin
+  /// skin layer (main or ★ fallback) to paint outside the inner band. The time
+  /// axis, gesture area, focus ring, time bubble and built-in tracks stay
+  /// inside the inner band.
+  final double skinBleed;
 
   final Duration position;
   final Duration? duration;
@@ -269,26 +276,46 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
   /// Every fallback sits inside the insets, so its box is as wide as the
   /// state it gets and `state.progress * state.width` lands on the time axis.
   /// When [KWaveformSeekBar.fallbackSkin] is given, its skin layer covers the
-  /// whole band with [seekInset] so thumb and particles are not clipped at the
-  /// inner horizontal edges.
-  Widget _fallback(BuildContext context, KSeekState state) {
+  /// outer band with `outerBleed + seekInset` so thumb and particles are not
+  /// clipped at the inner horizontal edges. A built-in fallback stays clipped
+  /// to the inner band even when the outer layer is widened for a plugin main
+  /// skin.
+  Widget _fallback(
+    BuildContext context,
+    KSeekState state, {
+    required double outerBleed,
+  }) {
     final inner = insetSeekState(state, seekInset);
     final build = widget.fallback;
-    final track = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: seekInset),
-      child: build != null
-          ? build(context, inner)
-          : KFlatSeekTrack(state: inner),
-    );
+    final content = build != null
+        ? build(context, inner)
+        : KFlatSeekTrack(state: inner);
     final fallbackSkin = widget.fallbackSkin;
-    if (fallbackSkin == null) return track;
+    if (fallbackSkin == null) {
+      final track = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: seekInset),
+        child: content,
+      );
+      if (outerBleed <= 0) return track;
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: outerBleed),
+        child: ClipRect(child: track),
+      );
+    }
+    final outerInset = outerBleed + seekInset;
+    final outerState = outerBleed <= 0
+        ? state
+        : insetSeekState(state, -outerBleed);
     return KSeekSkinLayer(
       style: fallbackSkin,
-      state: state,
-      inset: seekInset,
+      state: outerState,
+      inset: outerInset,
       playing: widget.playing,
       animate: widget.animateSkin,
-      track: track,
+      track: Padding(
+        padding: EdgeInsets.symmetric(horizontal: outerInset),
+        child: content,
+      ),
     );
   }
 
@@ -345,55 +372,77 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
       factorsRevision: _feedback.revision,
     );
     final style = widget.skin;
+    final hasAnySkin = style != null || widget.fallbackSkin != null;
+    final bleed = hasAnySkin ? widget.skinBleed : 0.0;
+    final outerState = bleed <= 0 ? state : insetSeekState(state, -bleed);
+    Widget wavePaint({required bool clipInner}) {
+      final paint = CustomPaint(key: waveformBandKey, painter: painter);
+      if (bleed <= 0) return paint;
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: bleed),
+        child: clipInner ? ClipRect(child: paint) : paint,
+      );
+    }
+
+    final Widget content;
     if (style != null) {
-      return ClipRect(
+      content = ClipRect(
         child: RepaintBoundary(
           child: Stack(
             fit: StackFit.expand,
             children: [
               KSeekSkinLayer(
                 style: style,
-                state: state,
-                inset: seekInset,
+                state: outerState,
+                inset: bleed + seekInset,
                 playing: widget.playing,
                 animate: widget.animateSkin,
                 underlay: fade > 0
                     ? Opacity(
                         key: waveformFallbackKey,
                         opacity: fade,
-                        child: _fallback(context, state),
+                        child: _fallback(context, state, outerBleed: bleed),
                       )
                     : null,
                 track: fade < 1
-                    ? CustomPaint(key: waveformBandKey, painter: painter)
+                    ? wavePaint(clipInner: false)
                     : const SizedBox.shrink(),
               ),
             ],
           ),
         ),
       );
-    }
-    return ClipRect(
-      child: RepaintBoundary(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (fade > 0)
-              Opacity(
-                key: waveformFallbackKey,
-                opacity: fade,
-                child: _fallback(context, state),
-              ),
-            if (fade < 1) CustomPaint(key: waveformBandKey, painter: painter),
-          ],
+    } else {
+      content = ClipRect(
+        child: RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (fade > 0)
+                Opacity(
+                  key: waveformFallbackKey,
+                  opacity: fade,
+                  child: _fallback(context, state, outerBleed: bleed),
+                ),
+              if (fade < 1) wavePaint(clipInner: true),
+            ],
+          ),
         ),
-      ),
+      );
+    }
+    if (bleed <= 0) return content;
+    return OverflowBox(
+      minWidth: outerState.width,
+      maxWidth: outerState.width,
+      minHeight: seekBandHeight,
+      maxHeight: seekBandHeight,
+      child: content,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return KSeekGestureArea(
+    final area = KSeekGestureArea(
       position: widget.position,
       duration: widget.duration,
       track: widget.track,
@@ -418,6 +467,11 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
       onScrub: widget.onScrub,
       focusRing: true,
       builder: _withBubble,
+    );
+    if (widget.skinBleed <= 0) return area;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: widget.skinBleed),
+      child: area,
     );
   }
 }
