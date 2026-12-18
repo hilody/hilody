@@ -28,10 +28,14 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/cover_providers.dart';
+import 'package:hilody/src/storage/data/net/source_http_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
+import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';
 import '../../storage/subsonic/server.dart' as subsonic_server;
@@ -798,6 +802,228 @@ void main() {
     )..where((r) => r.id.equals(trackId))).getSingle();
     expect(recovered.coverKey, newKey);
     expect(recovered.coverScanVersion, cloudCoverVersion);
+  });
+  test('EnrichRunner logs and survives Exception in runLibraryPasses while rethrowing Errors', () async {
+    final logs = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(logs.add);
+    addTearDown(sub.cancel);
+
+    final excRunner = EnrichRunner(
+      f.db,
+      (track, _) async => TagRead(
+        path: track.locator,
+        fields: const TagFields(
+          title: 'Tagged',
+          artists: ['Artist'],
+          album: 'Broken Pass',
+        ),
+      ),
+      runLibraryPasses: (_) async {
+        throw const FileSystemException('disk full');
+      },
+    );
+    expect(await excRunner.run(uid, CancelToken()), 1);
+    expect((await row()).title, 'Tagged');
+    expect((await row()).tagsVersion, cloudTagsVersion);
+    expect(
+      logs.any(
+        (r) =>
+            r.level == Level.WARNING &&
+            r.message.contains('FileSystemException'),
+      ),
+      isTrue,
+    );
+
+    // Reset tags_version and verify programming Errors still propagate.
+    await f.db.customStatement('UPDATE tracks SET tags_version=0');
+    final errRunner = EnrichRunner(
+      f.db,
+      (track, _) async => TagRead(
+        path: track.locator,
+        fields: const TagFields(
+          title: 'Tagged Again',
+          artists: ['Artist'],
+          album: 'Broken Pass',
+        ),
+      ),
+      runLibraryPasses: (_) async => throw StateError('grouping bug'),
+    );
+    await expectLater(
+      errRunner.run(uid, CancelToken()),
+      throwsA(isA<StateError>()),
+    );
+  });
+  test('cloudSyncProvider skips Subsonic cover recovery while account is needsLogin and resumes after clearAuthFailed', () async {
+    const subKey = 'ab/0123456789abcdef0123456789abcdef';
+    const subKeyAfter = 'bc/0123456789abcdef0123456789abcdef';
+    final cacheDir = await Directory.systemTemp.createTemp('sub-login-');
+    addTearDown(() => cacheDir.delete(recursive: true));
+
+    final subCalls = <String>[];
+    final server = subsonic_server.Server();
+    await server.start((r) {
+      subCalls.add(r.uri.queryParameters['id'] ?? '');
+      r.response.statusCode = 200;
+      r.response.headers.set('content-type', 'text/plain');
+      r.response.write('not-an-image');
+    });
+
+    final subUid = await f.add('subsonic', 'https://sub-login.example');
+    final subSrc = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(subUid))).getSingle()).id;
+    Future<int> seedSub(String loc, String key, String ref) async {
+      final id = await addTrack(
+        f.db,
+        subSrc,
+        locator: loc,
+        status: TrackStatus.remote,
+      );
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? WHERE id=?',
+        [key, cloudCoverVersion, id],
+      );
+      await upsertTrackDetails(
+        f.db,
+        TrackDetailsCompanion(trackId: Value(id), coverSrc: Value(ref)),
+      );
+      return id;
+    }
+
+    final subTrack = await seedSub('sub-1', subKey, 'ref-login');
+    await seedSub('sub-2', subKeyAfter, 'ref-after-login');
+
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) =>
+              kind == SourceKind.subsonic ? SubsonicProvider(server.client) : f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => subKey,
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(cloudSyncProvider);
+    controller.reportAuthFailed(subUid);
+    expect(controller.status(subUid).phase, SyncPhase.needsLogin);
+
+    container.read(coverMissesProvider).report(subKey);
+    await until(() async {
+      final t = await (f.db.select(
+        f.db.tracks,
+      )..where((r) => r.id.equals(subTrack))).getSingle();
+      return t.coverScanVersion == 0;
+    });
+    await pumpEventQueue(times: 50);
+    expect(subCalls, isEmpty);
+
+    // Clearing auth block allows subsequent cover miss recovery.
+    controller.clearAuthFailed(subUid);
+    container.read(coverMissesProvider).report(subKeyAfter);
+    await until(() async => subCalls.contains('ref-after-login'));
+  });
+  test('disposing cloudSyncProvider cancels an in-flight Subsonic cover recovery batch', () async {
+    const subKey1 = 'cd/0123456789abcdef0123456789abcdef';
+    const subKey2 = 'de/0123456789abcdef0123456789abcdef';
+    final cacheDir = await Directory.systemTemp.createTemp('sub-disp-');
+    addTearDown(() => cacheDir.delete(recursive: true));
+
+    final logs = <LogRecord>[];
+    final logSub = Logger.root.onRecord.listen(logs.add);
+    addTearDown(logSub.cancel);
+
+    final hitServer = Completer<void>();
+    final release = Completer<void>();
+    final seenRefs = <String>[];
+    final httpServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final httpClient = SourceHttpClient();
+    addTearDown(() async {
+      if (!release.isCompleted) release.complete();
+      httpClient.close();
+      await httpServer.close(force: true);
+    });
+    httpServer.listen((r) async {
+      if (r.uri.path.endsWith('getCoverArt.view')) {
+        seenRefs.add(r.uri.queryParameters['id'] ?? '');
+        if (!hitServer.isCompleted) hitServer.complete();
+        await release.future;
+        try {
+          r.response.statusCode = 200;
+          r.response.headers.set('content-type', 'text/plain');
+          r.response.write('late');
+          await r.response.close();
+        } catch (_) {}
+      } else {
+        subsonic_server.respond(r, data: {});
+        await r.response.close();
+      }
+    });
+    final address = (SourceAddress.parse(
+      'http://127.0.0.1:${httpServer.port}/music',
+    ) as Ok<SourceAddress, SourceAddressError>).value;
+    final subClient = SubsonicClient.login(httpClient, address, 'u', 'p');
+
+    final subUid = await f.add('subsonic', 'https://sub-dispose.example');
+    final subSrc = (await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(subUid))).getSingle()).id;
+    Future<void> seedSub(String loc, String key, String ref) async {
+      final id = await addTrack(
+        f.db,
+        subSrc,
+        locator: loc,
+        status: TrackStatus.remote,
+      );
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? WHERE id=?',
+        [key, cloudCoverVersion, id],
+      );
+      await upsertTrackDetails(
+        f.db,
+        TrackDetailsCompanion(trackId: Value(id), coverSrc: Value(ref)),
+      );
+    }
+
+    await seedSub('sub-hang-1', subKey1, 'ref-hang-1');
+    await seedSub('sub-hang-2', subKey2, 'ref-hang-2');
+
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) =>
+              kind == SourceKind.subsonic ? SubsonicProvider(subClient) : f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => subKey1,
+          metered: () => false,
+        )),
+      ],
+    );
+    container.read(cloudSyncProvider);
+    container.read(coverMissesProvider).report(subKey1);
+    container.read(coverMissesProvider).report(subKey2);
+    await hitServer.future.timeout(const Duration(seconds: 5));
+
+    // Disposing the container cancels batchCancel, immediately aborting the
+    // hung HTTP request and preventing the next ref in the batch from starting.
+    container.dispose();
+    await until(
+      () async => logs.any(
+        (r) => r.message.contains('subsonic cover import failed (SourceError)'),
+      ),
+    );
+    release.complete();
+    await pumpEventQueue(times: 50);
+    expect(seenRefs, hasLength(1));
   });
 }
 

@@ -864,6 +864,68 @@ void main() {
     expect(remaining.containsKey(savedAbsent), isFalse);
     expect(remaining.containsKey(savedMp3), isFalse);
   });
+  test('complete listing retires already-missing saved policy-excluded rows while keeping unsaved and non-excluded rows missing', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+
+    Future<int> seedMissing(String uidStr, String locator, int inLib) =>
+        f.db.customInsert(
+          "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+          "VALUES(?,?,?,?,'Song','missing',?,0,5,1,1)",
+          variables: [
+            Variable(uidStr),
+            Variable(source.id),
+            Variable(locator),
+            Variable(locator),
+            Variable(inLib),
+          ],
+        );
+
+    final savedMp4 = await seedMissing('m-s-mp4', 'a/saved.mp4', 1);
+    final unsavedMp4 = await seedMissing('m-u-mp4', 'a/unsaved.mp4', 0);
+    final savedMp3 = await seedMissing('m-s-mp3', 'a/gone.mp3', 1);
+
+    await runner.run(uid, CancelToken());
+    final byId = {for (final t in await tracks()) t.id: t};
+    expect(byId[savedMp4]!.status, TrackStatus.remote);
+    expect(byId[savedMp4]!.inLibrary, 1);
+    expect(byId[savedMp4]!.lib, 1);
+    expect(byId[savedMp4]!.missingSince, isNull);
+    expect(byId[unsavedMp4]!.status, TrackStatus.missing);
+    expect(byId[unsavedMp4]!.missingSince, 5);
+    expect(byId[savedMp3]!.status, TrackStatus.missing);
+    expect(byId[savedMp3]!.missingSince, 5);
+  });
+  test('confirmed 404 library folder marks saved policy-excluded rows missing instead of remote', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    final mp4Id = await f.db.customInsert(
+      "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,added_at,updated_at) "
+      "VALUES('gone-mp4',?,'a/saved.mp4','a/saved.mp4','Video','present',1,1,1,1)",
+      variables: [Variable(source.id)],
+    );
+    final mp3Id = await f.db.customInsert(
+      "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,added_at,updated_at) "
+      "VALUES('gone-mp3',?,'a/song.mp3','a/song.mp3','Audio','present',1,1,1,1)",
+      variables: [Variable(source.id)],
+    );
+    final missingRoot = ListingRunner(f.db, Rejected(404));
+    // First 404 records absence only; second 404 confirms the folder is gone.
+    await missingRoot.run(uid, CancelToken());
+    expect(
+      {for (final t in await tracks()) t.id: t.status},
+      {mp4Id: TrackStatus.present, mp3Id: TrackStatus.present},
+    );
+    await missingRoot.run(uid, CancelToken());
+    expect(
+      {for (final t in await tracks()) t.id: t.status},
+      {mp4Id: TrackStatus.missing, mp3Id: TrackStatus.missing},
+    );
+  });
 }
 
 class Rejected extends FakeScanProvider {
