@@ -309,6 +309,36 @@ void main() {
       expect(h.c.intent, PlayIntent.playing);
       expect(now().kind, LoadingKind.none);
     });
+
+    test('stop after pausing a shown load releases kept focus', () async {
+      await make();
+      await openShown();
+      await h.c.pause();
+      await pump();
+      expect(h.focus.deactivations, 0);
+
+      await h.c.stop();
+      await pump();
+      expect(h.c.intent, PlayIntent.stopped);
+      expect(h.focus.deactivations, 1);
+    });
+
+    test('play after pausing a shown load releases kept focus when all entries are unplayable', () async {
+      await make(remote: 2);
+      await openShown();
+      await h.c.pause();
+      await pump();
+      expect(h.focus.deactivations, 0);
+
+      for (final id in h.tracks) {
+        await h.markMissing(id);
+      }
+      await h.c.play();
+      await pump();
+      expect(h.notices.whereType<QueueEnd>(), hasLength(1));
+      expect(h.c.intent, PlayIntent.stopped);
+      expect(h.focus.deactivations, 1);
+    });
   });
 
   group('seek while opening', () {

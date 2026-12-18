@@ -270,6 +270,9 @@ class PlayerController implements PlaybackCommands {
   /// for it. Null = nothing to stop.
   EngineToken? _stopLoadOf;
 
+  /// Audio focus was kept when the engine was emptied (pause while loading).
+  bool _focusKept = false;
+
   /// The listen of a stopped load, kept so Play goes on with it instead of
   /// starting a second one; see [_observeListen].
   ({EngineToken token, int entryId, Duration length})? _listenAs;

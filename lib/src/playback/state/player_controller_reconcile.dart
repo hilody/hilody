@@ -36,7 +36,11 @@ extension _Reconcile on PlayerController {
     _remoteUri.clear();
     if (engine != null) await engine.stop();
     _enginePlaying = false;
-    if (!releaseFocus) return;
+    if (!releaseFocus) {
+      _focusKept = true;
+      return;
+    }
+    _focusKept = false;
     try {
       await _focus.deactivate();
     } on Object catch (e) {
@@ -46,7 +50,9 @@ extension _Reconcile on PlayerController {
 
   Future<bool> _activateFocus() async {
     try {
-      return await _focus.activate().timeout(_focusTimeout);
+      final granted = await _focus.activate().timeout(_focusTimeout);
+      if (granted) _focusKept = false;
+      return granted;
     } on Object {
       return false;
     }
@@ -141,7 +147,7 @@ extension _Reconcile on PlayerController {
     }
     if (_intent == PlayIntent.stopped) {
       await _settleForStop();
-      if (_loaded != null) await _halt();
+      if (_loaded != null || _focusKept) await _halt();
       return;
     }
 
@@ -191,7 +197,7 @@ extension _Reconcile on PlayerController {
       );
     }
     if (playable is! LocalFile && playable is! RemoteStream) {
-      if (_loaded != null) await _halt();
+      if (_loaded != null || _focusKept) await _halt();
       return;
     }
 
