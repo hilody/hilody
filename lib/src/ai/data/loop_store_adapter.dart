@@ -147,12 +147,16 @@ class LoopStoreAdapter implements LoopStore {
   }
 
   @override
-  Future<bool> approve(int messageId, {required String approvalHash}) =>
-      store.resolveConfirm(
-        messageId,
-        ConfirmStatus.allowed,
-        approvalHash: approvalHash,
-      );
+  Future<bool> approve(
+    int messageId, {
+    required String approvalHash,
+    List<int>? approvedTrackIds,
+  }) => store.resolveConfirm(
+    messageId,
+    ConfirmStatus.allowed,
+    approvalHash: approvalHash,
+    approvedTrackIds: approvedTrackIds,
+  );
 
   @override
   Future<void> endTurn(int turnId) async {

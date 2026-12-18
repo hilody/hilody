@@ -216,10 +216,15 @@ abstract interface class LoopStore {
     LoopError? error,
   });
 
-  /// `pending -> allowed` (the confirm part takes the status and the
-  /// [approvalHash] of the call the user saw); false when the card was not
+  /// `pending -> allowed` (the confirm part takes the status, the
+  /// [approvalHash] of the call the user saw, and optionally the
+  /// [approvedTrackIds] shown on the card); false when the card was not
   /// pending.
-  Future<bool> approve(int messageId, {required String approvalHash});
+  Future<bool> approve(
+    int messageId, {
+    required String approvalHash,
+    List<int>? approvedTrackIds,
+  });
 
   /// Call when a turn ends (flattens it when a blob was too large).
   Future<void> endTurn(int turnId);

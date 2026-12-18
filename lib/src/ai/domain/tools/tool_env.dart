@@ -257,6 +257,7 @@ class ToolEnv {
     this.playContextLabel = 'AI assistant',
     this.turnUsage = _noUsage,
     this.cancelled = _notCancelled,
+    this.approvedTrackIds,
   });
 
   final LibraryPort library;
@@ -280,10 +281,16 @@ class ToolEnv {
   /// check it right before mutating.
   final bool Function() cancelled;
 
+  /// Song ids shown on the confirmation card the user allowed; null when no
+  /// preview restricted the call (auto mode, older card, or card without
+  /// preview). Write tools act only on items whose song id is in this set.
+  final Set<int>? approvedTrackIds;
+
   ToolEnv copyWith({
     String? playContextLabel,
     Future<TurnItemUsage> Function()? turnUsage,
     bool Function()? cancelled,
+    Set<int>? approvedTrackIds,
   }) => ToolEnv(
     library: library,
     playback: playback,
@@ -295,6 +302,7 @@ class ToolEnv {
     playContextLabel: playContextLabel ?? this.playContextLabel,
     turnUsage: turnUsage ?? this.turnUsage,
     cancelled: cancelled ?? this.cancelled,
+    approvedTrackIds: approvedTrackIds ?? this.approvedTrackIds,
   );
 }
 

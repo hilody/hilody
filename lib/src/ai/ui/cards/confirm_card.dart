@@ -83,6 +83,9 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
       );
     }
     final id = call?.id;
+    final shownTrackIds = preview == null
+        ? null
+        : {for (final t in preview.tracks) t.trackId}.toList();
     final controller = ref.read(chatSessionProvider.notifier);
     final tool = toolDisplayName(l10n, request.tool);
     return KActionCard(
@@ -112,7 +115,14 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
                 primary: true,
                 onPressed: _answering
                     ? null
-                    : () => unawaited(_answer(() => controller.allow(id))),
+                    : () => unawaited(
+                        _answer(
+                          () => controller.allow(
+                            id,
+                            shownTrackIds: shownTrackIds,
+                          ),
+                        ),
+                      ),
               ),
             ],
     );

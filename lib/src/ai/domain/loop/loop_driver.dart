@@ -154,9 +154,10 @@ class LoopDriver {
   }
 
   /// The user allows the pending call [callId]. The Allow is bound to the
-  /// call as stored now: its name and arguments, in this conversation; the
-  /// tool does not run if they differ at execution.
-  Future<CardAnswer> allow(String callId) async {
+  /// call as stored now (its name and arguments, in this conversation; the
+  /// tool does not run if they differ at execution) and, when [shownTrackIds]
+  /// is passed from a previewed card, restricts writes to those songs.
+  Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async {
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (snap, card, call) = found;
@@ -179,7 +180,11 @@ class LoopDriver {
       );
       return CardAnswer.refused;
     }
-    final won = await _store.approve(card.id, approvalHash: callHash(call));
+    final won = await _store.approve(
+      card.id,
+      approvalHash: callHash(call),
+      approvedTrackIds: shownTrackIds?.toSet().toList(),
+    );
     if (!won) return CardAnswer.notPending;
     _kick(callId);
     return CardAnswer.accepted;

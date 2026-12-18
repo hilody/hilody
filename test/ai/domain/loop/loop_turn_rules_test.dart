@@ -1155,4 +1155,148 @@ void main() {
     });
   });
 
+  group('approval scope covers only the songs shown on the card', () {
+    test('ask mode queue_tracks [1,2] with only 1 shown runs only 1 even after '
+        '2 becomes visible', () async {
+      final remoteIds = <int>{};
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('queue_tracks', {
+                'trackIds': [1, 2],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: remoteIds),
+        playbackWrite: pw,
+      );
+
+      await rig.send('queue both');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+      final pending = (await rig.cards()).single;
+
+      // Preview showed only song 1; user allows with shownTrackIds: [1].
+      expect(
+        await rig.driver.allow(callOf(pending)!.id, shownTrackIds: const [1]),
+        CardAnswer.accepted,
+      );
+      // Song 2 becomes visible before or as the call executes.
+      remoteIds.add(2);
+      await rig.driver.inFlight;
+
+      expect(pw.queued, hasLength(1));
+      expect(pw.queued.single.ids, [1]);
+      final done = (await rig.cards()).single;
+      expect(done.state, AiMessageState.done);
+      expect(confirmOf(done)!.approvedTrackIds, [1]);
+      final res = jsonDecode(resultText(done)) as Map<String, Object?>;
+      expect(res['queued'], 1);
+      expect(res['notApproved'], [2]);
+      expect(res['notApprovedReason'], 'not on the approved card');
+      expect(rig.errors, isEmpty);
+    });
+
+    test('ask mode remove_from_queue removes only entries whose track id was '
+        'shown on the card', () async {
+      final queueItems = <QueueEntryRef>[
+        const QueueEntryRef(entryId: 101, trackId: 1),
+      ];
+      final pw = FakePlaybackWrite()..entries = queueItems;
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [RemoveFromQueueTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('remove_from_queue', {
+                'entryIds': [101, 102],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        playback: FakePlayback(q: QueueSnapshot(items: queueItems)),
+        playbackWrite: pw,
+      );
+
+      await rig.send('remove both');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+      final pending = (await rig.cards()).single;
+
+      // Entry 102 (track 2) appears in the queue after preview; user allowed
+      // with only track 1 shown.
+      queueItems.add(const QueueEntryRef(entryId: 102, trackId: 2));
+      expect(
+        await rig.driver.allow(callOf(pending)!.id, shownTrackIds: const [1]),
+        CardAnswer.accepted,
+      );
+      await rig.driver.inFlight;
+
+      expect(pw.removals, [
+        [101],
+      ]);
+      final done = (await rig.cards()).single;
+      expect(done.state, AiMessageState.done);
+      final res = jsonDecode(resultText(done)) as Map<String, Object?>;
+      expect(res['removed'], 1);
+      expect(res['removedEntryIds'], [101]);
+      expect(res['notApproved'], [102]);
+      expect(res['notApprovedReason'], 'not on the approved card');
+      expect(rig.errors, isEmpty);
+    });
+
+    test('old card without approvedTrackIds keeps existing behaviour', () async {
+      final remoteIds = <int>{};
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('queue_tracks', {
+                'trackIds': [1, 2],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: remoteIds),
+        playbackWrite: pw,
+      );
+
+      await rig.send('queue both');
+      final pending = (await rig.cards()).single;
+      // Legacy approval (or card without preview): no approvedTrackIds stored.
+      await rig.store.resolveConfirm(
+        pending.id,
+        ConfirmStatus.allowed,
+        approvalHash: callHash(callOf(pending)!),
+      );
+      remoteIds.add(2);
+
+      final restarted = rig.newDriver();
+      await ((await restarted.retry()) as DriverStarted).done;
+
+      expect(pw.queued, hasLength(1));
+      expect(pw.queued.single.ids, [1, 2]);
+      expect(confirmOf((await rig.cards()).single)!.approvedTrackIds, isNull);
+      await restarted.dispose();
+    });
+  });
 }

@@ -263,9 +263,16 @@ class ToolBatch {
     var timedOut = false;
     // A Stop that came before the timeout keeps its own wording.
     var stoppedFirst = false;
+    final confirm = confirmOf(card);
+    final approvedTrackIds =
+        confirm?.status == ConfirmStatus.allowed &&
+            confirm?.approvedTrackIds != null
+        ? confirm!.approvedTrackIds!.toSet()
+        : null;
     final env = ctx.env.toolEnv.copyWith(
       turnUsage: ctx.turnUsage,
       cancelled: () => timedOut || ctx.stopRequested,
+      approvedTrackIds: approvedTrackIds,
     );
     final isWrite = tool.risk == ToolRisk.write;
     final pending = Future.sync(() => tool.run(call.args ?? const {}, env));

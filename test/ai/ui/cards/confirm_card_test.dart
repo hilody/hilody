@@ -71,6 +71,17 @@ void main() {
     setup.session.cardAnswerGate!.complete();
     await settle(tester);
     expect(_answers(setup), ['allow t1-r1-1']);
+    expect(setup.session.lastShownTrackIds, [100, 101, 102, 103, 104, 105]);
+  });
+
+  testWidgets('Allow without a preview passes null shownTrackIds', (
+    tester,
+  ) async {
+    final setup = await pumpCard(tester, _row());
+    await tester.tap(find.text('Cho phép'));
+    await settle(tester);
+    expect(_answers(setup), ['allow t1-r1-1']);
+    expect(setup.session.lastShownTrackIds, isNull);
   });
 
   testWidgets('both answers are disabled while one is on its way', (

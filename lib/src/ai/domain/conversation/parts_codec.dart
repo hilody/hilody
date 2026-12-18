@@ -95,6 +95,8 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
     'status': part.status.name,
     if (part.reason != null) 'reason': part.reason,
     if (part.approvalHash != null) 'approvalHash': part.approvalHash,
+    if (part.approvedTrackIds != null)
+      'approvedTrackIds': part.approvedTrackIds,
   },
   DonePart() => {
     't': 'done',
@@ -199,6 +201,7 @@ AiPart? _known(Map<String, Object?> j) {
         status: status,
         reason: _optStr(j, 'reason'),
         approvalHash: _optStr(j, 'approvalHash'),
+        approvedTrackIds: _optInts(j['approvedTrackIds']),
       );
     case 'done':
       return DonePart(
@@ -261,6 +264,8 @@ List<TrackRefSnapshot> _snapshots(Object? raw) {
   if (raw is! List<Object?>) throw const FormatException('not a list');
   return [for (final e in raw) TrackRefSnapshot.fromJson(e)];
 }
+
+List<int>? _optInts(Object? raw) => raw == null ? null : _ints(raw);
 
 List<int> _ints(Object? raw) {
   if (raw == null) return const [];

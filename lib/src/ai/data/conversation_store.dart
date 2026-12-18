@@ -617,6 +617,7 @@ class ConversationStore {
     ConfirmStatus status, {
     String? reason,
     String? approvalHash,
+    List<int>? approvedTrackIds,
   }) async {
     if (status == ConfirmStatus.pending) {
       throw ArgumentError('pending is not an answer');
@@ -635,6 +636,9 @@ class ConversationStore {
                   reason: reason,
                   approvalHash: status == ConfirmStatus.allowed
                       ? approvalHash
+                      : null,
+                  approvedTrackIds: status == ConfirmStatus.allowed
+                      ? approvedTrackIds
                       : null,
                 )
               : p,

@@ -98,13 +98,21 @@ TrackRefSnapshot unknownSnapshot(int id) =>
 typedef ResolvedTracks = ({
   List<TrackRow> visible,
   List<int> absent,
+  List<int> notApproved,
   String? refusal,
 });
 
+/// Reason attached when items are dropped because they were not on the
+/// confirmation card the user approved.
+const notOnApprovedCardText = 'not on the approved card';
+
 /// Looks every id up through `visibleOf` (`playableOf` with [forPlay], for the
-/// tools that queue songs) and checks the turn's add limit.
-/// Absent ids are reported, never sent on. No visible track at all is a
-/// refusal (the model most likely invented the ids) unless [allowEmpty].
+/// tools that queue songs) and checks the turn's add limit. When
+/// [ToolEnv.approvedTrackIds] is set, ids outside it are filtered out before
+/// the library lookup and returned in `notApproved`.
+/// Absent and unapproved ids are reported, never sent on. No visible track at
+/// all is a refusal (the model most likely invented the ids) unless
+/// [allowEmpty].
 Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
   ToolEnv env,
   List<int> ids, {
@@ -112,19 +120,46 @@ Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
   bool forPlay = false,
 }) async {
   final unique = ids.toSet().toList();
-  final found = unique.isEmpty
+  final approved = env.approvedTrackIds;
+  final allowedIds = approved == null
+      ? unique
+      : [
+          for (final id in unique)
+            if (approved.contains(id)) id,
+        ];
+  final notApproved = approved == null
+      ? const <int>[]
+      : [
+          for (final id in unique)
+            if (!approved.contains(id)) id,
+        ];
+  final found = allowedIds.isEmpty
       ? (visible: <TrackRow>[], absent: <int>[])
       : await (forPlay
-            ? env.library.playableOf(unique)
-            : env.library.visibleOf(unique));
+            ? env.library.playableOf(allowedIds)
+            : env.library.visibleOf(allowedIds));
   if (found.visible.isEmpty && !allowEmpty) {
+    final String refusal;
+    if (ids.isEmpty) {
+      refusal = 'trackIds is empty';
+    } else if (found.absent.isEmpty && notApproved.isNotEmpty) {
+      refusal =
+          'none of the ids was $notOnApprovedCardText: ${notApproved.join(', ')}';
+    } else if (notApproved.isNotEmpty) {
+      refusal =
+          'none of the ids could be used (not in library: '
+          '${found.absent.join(', ')}; $notOnApprovedCardText: '
+          '${notApproved.join(', ')})';
+    } else {
+      refusal =
+          'none of the ids is a song in the library: ${found.absent.join(', ')}';
+    }
     return (
       tracks: (
         visible: found.visible,
         absent: found.absent,
-        refusal: ids.isEmpty
-            ? 'trackIds is empty'
-            : 'none of the ids is a song in the library: ${found.absent.join(', ')}',
+        notApproved: notApproved,
+        refusal: refusal,
       ),
       limit: false,
     );
@@ -135,13 +170,19 @@ Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
       tracks: (
         visible: found.visible,
         absent: found.absent,
+        notApproved: notApproved,
         refusal: addLimitText(usage),
       ),
       limit: true,
     );
   }
   return (
-    tracks: (visible: found.visible, absent: found.absent, refusal: null),
+    tracks: (
+      visible: found.visible,
+      absent: found.absent,
+      notApproved: notApproved,
+      refusal: null,
+    ),
     limit: false,
   );
 }

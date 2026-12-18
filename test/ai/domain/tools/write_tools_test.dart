@@ -473,4 +473,121 @@ void main() {
       },
     );
   });
+
+  group('approval scope (approvedTrackIds)', () {
+    test('queue_tracks and play_tracks run only approved track ids', () async {
+      final pw = FakePlaybackWrite();
+      final env = fakeEnv(playbackWrite: pw).copyWith(approvedTrackIds: {1});
+
+      final q = await tool('queue_tracks').run({
+        'trackIds': [1, 2],
+      }, env);
+      expect(q.isError, isFalse);
+      expect(pw.queued.single.ids, [1]);
+      expect(json(q)['notApproved'], [2]);
+      expect(json(q)['notApprovedReason'], notOnApprovedCardText);
+
+      final p = await tool('play_tracks').run({
+        'trackIds': [1, 2],
+      }, env);
+      expect(p.isError, isFalse);
+      expect(pw.plays.single.ids, [1]);
+      expect(json(p)['notApproved'], [2]);
+
+      final badStart = await tool('play_tracks').run({
+        'trackIds': [2, 1],
+        'startIndex': 0,
+      }, env);
+      expect(badStart.isError, isTrue);
+      expect(badStart.text, contains(notOnApprovedCardText));
+    });
+
+    test(
+      'create_playlist and add_to_playlist run only approved track ids',
+      () async {
+        final pw = FakePlaylistsWrite();
+        final env = fakeEnv(
+          playlists: FakePlaylists(
+            rows: const [PlaylistRow(id: 7, name: 'Mine', trackCount: 0)],
+          ),
+          playlistsWrite: pw,
+        ).copyWith(approvedTrackIds: {1});
+
+        final created = await tool('create_playlist').run({
+          'name': 'Mix',
+          'trackIds': [1, 2],
+        }, env);
+        expect(created.isError, isFalse);
+        expect(pw.created.single.ids, [1]);
+        expect(json(created)['notApproved'], [2]);
+
+        final added = await tool('add_to_playlist').run({
+          'playlistId': 7,
+          'trackIds': [1, 2],
+        }, env);
+        expect(added.isError, isFalse);
+        expect(pw.adds.single.ids, [1]);
+        expect(json(added)['notApproved'], [2]);
+
+        final noneApproved = await tool('create_playlist').run({
+          'name': 'Empty?',
+          'trackIds': [2],
+        }, env);
+        expect(noneApproved.isError, isTrue);
+        expect(noneApproved.text, contains(notOnApprovedCardText));
+        expect(pw.created, hasLength(1));
+      },
+    );
+
+    test('remove_from_queue and remove_from_playlist remove only entries whose '
+        'track id was approved', () async {
+      final entries = const [
+        QueueEntryRef(entryId: 101, trackId: 1),
+        QueueEntryRef(entryId: 102, trackId: 2),
+      ];
+      final pw = FakePlaybackWrite()..entries = entries;
+      final plw = FakePlaylistsWrite()
+        ..held = const [
+          QueueEntryRef(entryId: 5, trackId: 1),
+          QueueEntryRef(entryId: 6, trackId: 2),
+        ];
+      final env = fakeEnv(
+        playback: FakePlayback(q: QueueSnapshot(items: entries)),
+        playbackWrite: pw,
+        playlists: FakePlaylists(
+          entriesById: {
+            7: (
+              name: 'Mine',
+              entries: [
+                PlaylistEntryRow(entryId: 5, track: fakeTrack(1)),
+                PlaylistEntryRow(entryId: 6, track: fakeTrack(2)),
+              ],
+            ),
+          },
+        ),
+        playlistsWrite: plw,
+      ).copyWith(approvedTrackIds: {1});
+
+      final rq = await tool('remove_from_queue').run({
+        'entryIds': [101, 102],
+      }, env);
+      expect(rq.isError, isFalse);
+      expect(pw.removals.single, [101]);
+      expect(json(rq)['removed'], 1);
+      expect(json(rq)['notInQueue'], isEmpty);
+      expect(json(rq)['notApproved'], [102]);
+      expect(json(rq)['notApprovedReason'], notOnApprovedCardText);
+
+      final rp = await tool('remove_from_playlist').run({
+        'playlistId': 7,
+        'entryIds': [5, 6],
+      }, env);
+      expect(rp.isError, isFalse);
+      expect(plw.removals.single.ids, [5]);
+      expect(json(rp)['removed'], 1);
+      expect(json(rp)['notInPlaylist'], isEmpty);
+      expect(json(rp)['notApproved'], [6]);
+      expect(json(rp)['notApprovedReason'], notOnApprovedCardText);
+    });
+  });
 }
