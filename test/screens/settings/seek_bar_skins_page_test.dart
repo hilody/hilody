@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -16,12 +16,15 @@ import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart'
+    show seekPreviewHeight;
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_actions.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_preview_tile.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show Brightness, Icon, TextButton;
+import 'package:material_ui/material_ui.dart'
+    show Brightness, Icon, SnackBar, TextButton;
 
 import '../../playback/support/fake_skin_codec.dart';
 import '../../plugins/fixtures/image_bytes.dart';
@@ -314,7 +317,7 @@ void main() {
 
   group('second-line states and semantics', () {
     testWidgets(
-      'second line shows only for active states: Showing on this track, Update available, Cannot be read (package & decode failure)',
+      'second line shows only for Update available and Cannot be read (package & decode failure); never Showing on this track on built-in or fallback skin',
       (tester) async {
         final semantics = tester.ensureSemantics();
         final sUpdate = _skin(
@@ -386,11 +389,15 @@ void main() {
 
         expect(card('Bars').status, isNull);
         expect(card('Bars').caption, isNull);
+        expect(card('Flat bar').status, isNull);
         expect(card('Neon').status, isNull);
         expect(card('Neon').caption, isNull);
         expect(card('Vinyl').status, 'Update available');
-        expect(card('Snail').status, 'Showing on this track');
+        // Phase 5a has no random-per-song switch, so ★ fallback never shows a
+        // "Showing on this track" second line.
+        expect(card('Snail').status, isNull);
         expect(card('Snail').fallback, isTrue);
+        expect(find.text('Showing on this track'), findsNothing);
         expect(card('BrokenPkg').status, 'Cannot be read');
         expect(card('BrokenPkg').unreadable, isTrue);
         expect(card('FailDecode').status, 'Cannot be read');
@@ -409,7 +416,10 @@ void main() {
         );
         expect(
           tester.getSemantics(_cardByTitle('Snail')).hint,
-          allOf(contains('Fallback style'), contains('Showing on this track')),
+          allOf(
+            contains('Fallback style'),
+            isNot(contains('Showing on this track')),
+          ),
         );
         expect(
           tester.getSemantics(_cardByTitle('FailDecode')).hint,
@@ -801,6 +811,51 @@ void main() {
       expect(requested, isNot(contains('light.png')));
       expect(find.byType(SkinSeekPreviewTile), findsOneWidget);
     });
+
+    testWidgets(
+      'preview image provider is resized to display size times devicePixelRatio',
+      (tester) async {
+        final good = _skin(1, name: 'Good', readAsset: validReader);
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBarSkins,
+          size: const Size(400, 1400),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([good])))
+                .asOverride,
+          ],
+        );
+
+        final tileFinder = find.descendant(
+          of: _cardByTitle('Good'),
+          matching: find.byType(SkinSeekPreviewTile),
+        );
+        final imageFinder = find.descendant(
+          of: tileFinder,
+          matching: find.byType(Image),
+        );
+        expect(imageFinder, findsOneWidget);
+        final tileSize = tester.getSize(tileFinder);
+
+        void expectResizedFor(double dpr) {
+          final image = tester.widget<Image>(imageFinder);
+          expect(image.image, isA<ResizeImage>());
+          final resized = image.image as ResizeImage;
+          expect(resized.policy, ResizeImagePolicy.fit);
+          expect(resized.width, (tileSize.width * dpr).ceil());
+          expect(resized.height, (seekPreviewHeight * dpr).ceil());
+        }
+
+        expectResizedFor(1.0);
+
+        tester.view.devicePixelRatio = 2.0;
+        tester.view.physicalSize = const Size(400 * 2.0, 1400 * 2.0);
+        await tester.pump();
+        expectResizedFor(2.0);
+      },
+    );
   });
 
   group('skin sheet tuning, reset, ★ switch and a11y', () {
@@ -893,6 +948,105 @@ void main() {
         expect(byIconButton('Back'), findsOneWidget);
         expect(byIconButton('About Seek bar style'), findsOneWidget);
       },
+    );
+
+    testWidgets(
+      'desktop arrow keys show one choice SnackBar replacing the previous without queueing',
+      (tester) async {
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBarSkins,
+          size: const Size(1400, 1000),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles.empty))
+                .asOverride,
+          ],
+        );
+
+        // Focus first card (Bars), then move across 3 cards rapidly while the
+        // first SnackBar is mid-entrance/exit (the real rapid-arrow case).
+        final firstCard = tester.widget<KSeekStyleCard>(_cardByTitle('Bars'));
+        firstCard.focusNode!.requestFocus();
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        // Pump to flush stale-toast skip, then let Mirror's entrance finish.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+
+        expect(h.store.read('playback.seek_bar_style'), 'mirror');
+        expect(find.text('Using Mirror.'), findsOneWidget);
+        expect(find.text('Using Dots.'), findsNothing);
+        expect(find.text('Using Line.'), findsNothing);
+
+        // Once the single SnackBar times out, no older choice SnackBar pops up.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.text('Using Dots.'), findsNothing);
+        expect(find.text('Using Line.'), findsNothing);
+      },
+    );
+
+    Future<void> expectBoldStoreAndHeadingGap(
+      WidgetTester tester,
+      Size size,
+    ) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBarSkins,
+        size: size,
+        reduceMotion: true,
+        scaffold: true,
+        overrides: [
+          _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles.empty))
+              .asOverride,
+          seekBarSkinActionsProvider.overrideWithValue(
+            SeekBarSkinActions(onOpenStore: (_) {}),
+          ),
+        ],
+      );
+
+      final storeTextFinder = find.descendant(
+        of: find.widgetWithText(TextButton, 'Store'),
+        matching: find.text('Store'),
+      );
+      final storeText = tester.widget<Text>(storeTextFinder);
+      final effectiveStyle = DefaultTextStyle.of(
+        tester.element(storeTextFinder),
+      ).style.merge(storeText.style);
+      expect(effectiveStyle.fontWeight, FontWeight.w700);
+
+      final headingBottom = tester
+          .getBottomLeft(find.text('Seek bar style'))
+          .dy;
+      final gridTop = tester
+          .getTopLeft(find.byType(KPreviewCardGroup<SeekStyleChoice?>))
+          .dy;
+      final gap = gridTop - headingBottom;
+      expect(
+        gap,
+        inInclusiveRange(KSpace.x2, KSpace.x4),
+        reason: 'heading-to-grid gap ($gap dp) should stay near 12 dp',
+      );
+    }
+
+    testWidgets(
+      'mobile Store button is bold (w700) and heading-to-grid gap matches mockup (~12 dp)',
+      (tester) => expectBoldStoreAndHeadingGap(tester, const Size(400, 1200)),
+    );
+
+    testWidgets(
+      'desktop Store button is bold (w700) and heading-to-grid gap matches mockup (~12 dp)',
+      (tester) => expectBoldStoreAndHeadingGap(tester, const Size(1400, 1000)),
     );
   });
 

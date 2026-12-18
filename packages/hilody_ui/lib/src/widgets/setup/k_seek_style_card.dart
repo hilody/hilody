@@ -73,8 +73,8 @@ class KSeekStyleCard extends StatefulWidget {
   final Widget preview;
   final String title;
 
-  /// Optional one-line semantic state under the title (e.g. "Đang hiện ở bài
-  /// này", "Có bản mới", "Không đọc được"); omitted when null.
+  /// Optional one-line semantic state under the title (e.g. "Có bản mới",
+  /// "Không đọc được"); omitted when null.
   final String? status;
   final String? caption;
   final bool selected;
@@ -172,6 +172,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
       // The ring is a sibling, not a wrapper: it appears and disappears with
       // focus without rebuilding the card body.
       child: Stack(
+        fit: StackFit.passthrough,
         clipBehavior: Clip.none,
         children: [
           MouseRegion(

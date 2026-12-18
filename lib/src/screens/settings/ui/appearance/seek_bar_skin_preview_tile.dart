@@ -40,18 +40,11 @@ class SkinSeekPreviewTile extends ConsumerWidget {
           error: (_, _) => _emptyTile(context),
           data: (bytes) {
             if (bytes == null) return _emptyTile(context);
-            return ClipRRect(
+            return KPreviewImage(
+              bytes: bytes,
+              height: height,
               borderRadius: borderRadius,
-              // reuse-ok: plugin-image: rectangular 5:2 skin preview (PNG or WebP), not a square plugin icon
-              child: Image.memory(
-                bytes,
-                width: double.infinity,
-                height: height,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                filterQuality: FilterQuality.medium,
-                errorBuilder: (_, _, _) => _emptyTile(context),
-              ),
+              errorBuilder: (_, _, _) => _emptyTile(context),
             );
           },
         ),

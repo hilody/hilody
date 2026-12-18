@@ -10153,10 +10153,6 @@
   "@skinsAddCardSemantics": {
     "description": "Accessible label for the dashed Add card that opens the skin store."
   },
-  "skinsStateShowingHere": "Showing on this track",
-  "@skinsStateShowingHere": {
-    "description": "Second line on a style card when the fallback style is currently shown for this track."
-  },
   "skinsStateHasUpdate": "Update available",
   "@skinsStateHasUpdate": {
     "description": "Second line on an installed skin card when a newer version is available."

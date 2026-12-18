@@ -1,19 +1,24 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart'
+    show
+        BoxHitTestResult,
+        ContainerBoxParentData,
+        ContainerRenderObjectMixin,
+        RenderBoxContainerDefaultsMixin;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_icon_size.dart';
+import '../../tokens/k_layout.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
 import '../k_press_surface.dart';
 import 'dashed_outline.dart';
 import 'k_seek_style_card.dart';
-import 'k_seek_style_card_body.dart' show seekStyleCardHeight;
-import 'k_seek_style_card_parts.dart' show SeekCardRowMetrics;
 
 /// One card of a [KPreviewCardGroup]: a [preview] picture of the choice, its
 /// [title] and a one-line [caption].
@@ -75,6 +80,22 @@ class KPreviewOption<T> {
   final bool unreadable;
 }
 
+/// A trailing dashed "+ Add" card placed at the end of a [KPreviewCardGroup]
+/// when the list has nothing to add from yet.
+class KPreviewAddAction {
+  const KPreviewAddAction({
+    required this.label,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  final String label;
+  final String semanticLabel;
+
+  /// Null disables the tile (e.g. when the destination is not wired yet).
+  final VoidCallback? onTap;
+}
+
 /// A single choice made by how it looks (progress bar style, layout): cards
 /// in a grid whose column count the group picks itself: 2 on the mobile
 /// shell, 3 on the desktop shell, 1 from 200 % text ([columnsFor]); a group of
@@ -86,22 +107,6 @@ class KPreviewOption<T> {
 /// [chooseOnArrows] false) while a card itself (not its ★ or action) has focus.
 /// [compact] tightens the gap between cards (a picker panel). Needs at least
 /// one option.
-/// A trailing dashed "+ Add" card placed at the end of a [KPreviewCardGroup]
-/// when no external skins are installed yet.
-class KPreviewAddAction {
-  const KPreviewAddAction({
-    required this.label,
-    required this.semanticLabel,
-    required this.onTap,
-  });
-
-  final String label;
-  final String semanticLabel;
-
-  /// Null disables the tile (e.g. when the store route is not wired yet).
-  final VoidCallback? onTap;
-}
-
 class KPreviewCardGroup<T> extends StatefulWidget {
   const KPreviewCardGroup({
     super.key,
@@ -253,17 +258,9 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     );
   }
 
-  Widget _addTile(
-    BuildContext context,
-    KPreviewAddAction action,
-    bool hasStatus,
-  ) {
+  Widget _addTile(BuildContext context, KPreviewAddAction action) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final minHeight = math.max(
-      104.0,
-      seekStyleCardHeight(context, hasStatus: hasStatus),
-    );
     final enabled = action.onTap != null;
     final ink = enabled
         ? scheme.onSurfaceVariant
@@ -284,7 +281,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
             borderRadius: KRadius.lg,
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: minHeight),
+            constraints: const BoxConstraints(minHeight: KLayout.minTarget),
             child: Padding(
               padding: const EdgeInsets.all(KSpace.x3),
               child: Column(
@@ -313,53 +310,187 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final gap = widget.compact ? KSpace.x2 : KSpace.x3;
+    final hasAddTile = widget.addAction != null;
+    final total = widget.options.length + (hasAddTile ? 1 : 0);
+    // Plain cards carry a picture as wide as the card and a full name:
+    // they are always one per row.
+    final columns = widget.options.every((o) => !o.customisable)
+        ? 1
+        : KPreviewCardGroup.columnsFor(
+            FormFactor.of(context),
+            MediaQuery.textScalerOf(context).scale(1),
+          ).clamp(1, total);
+
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _onKey,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final gap = widget.compact ? KSpace.x2 : KSpace.x3;
-          final total =
-              widget.options.length + (widget.addAction == null ? 0 : 1);
-          // Plain cards carry a picture as wide as the card and a full name:
-          // they are always one per row.
-          final columns = widget.options.every((o) => !o.customisable)
-              ? 1
-              : KPreviewCardGroup.columnsFor(
-                  FormFactor.of(context),
-                  MediaQuery.textScalerOf(context).scale(1),
-                ).clamp(1, total);
-          // Floored so rounding never pushes the last card of a row to the next.
-          final width = ((box.maxWidth - gap * (columns - 1)) / columns)
-              .floorToDouble();
-          bool rowHasStatus(int index) {
-            final rowStart = (index ~/ columns) * columns;
-            final rowEnd = math.min(rowStart + columns, widget.options.length);
-            for (var i = rowStart; i < rowEnd; i++) {
-              if (widget.options[i].status != null) return true;
-            }
-            return false;
-          }
-
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (var i = 0; i < total; i++)
-                SeekCardRowMetrics(
-                  reserveStatusLine: rowHasStatus(i),
-                  child: SizedBox(
-                    width: width,
-                    child: i < widget.options.length
-                        ? _card(i)
-                        : _addTile(context, widget.addAction!, rowHasStatus(i)),
-                  ),
-                ),
-            ],
-          );
-        },
+      child: _PreviewCardGrid(
+        columns: columns,
+        gap: gap,
+        textDirection: Directionality.of(context),
+        hasAddTile: hasAddTile,
+        children: [
+          for (var i = 0; i < widget.options.length; i++) _card(i),
+          if (hasAddTile) _addTile(context, widget.addAction!),
+        ],
       ),
     );
   }
+}
+
+/// Multi-column card grid that measures each row's cards directly and stretches
+/// shorter siblings (and a trailing add tile, whether beside a card or alone on
+/// its row) to the measured card height, without requiring intrinsic heights
+/// from children that use [LayoutBuilder].
+class _PreviewCardGrid extends MultiChildRenderObjectWidget {
+  const _PreviewCardGrid({
+    required this.columns,
+    required this.gap,
+    required this.textDirection,
+    required this.hasAddTile,
+    required super.children,
+  });
+
+  final int columns;
+  final double gap;
+  final TextDirection textDirection;
+  final bool hasAddTile;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPreviewCardGrid(columns, gap, textDirection, hasAddTile);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPreviewCardGrid renderObject,
+  ) {
+    renderObject
+      ..columns = columns
+      ..gap = gap
+      ..textDirection = textDirection
+      ..hasAddTile = hasAddTile;
+  }
+}
+
+class _PreviewGridParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderPreviewCardGrid extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _PreviewGridParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _PreviewGridParentData> {
+  _RenderPreviewCardGrid(
+    this._columns,
+    this._gap,
+    this._textDirection,
+    this._hasAddTile,
+  );
+
+  int _columns;
+  int get columns => _columns;
+  set columns(int value) {
+    if (_columns == value) return;
+    _columns = value;
+    markNeedsLayout();
+  }
+
+  double _gap;
+  double get gap => _gap;
+  set gap(double value) {
+    if (_gap == value) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  TextDirection _textDirection;
+  TextDirection get textDirection => _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  bool _hasAddTile;
+  bool get hasAddTile => _hasAddTile;
+  set hasAddTile(bool value) {
+    if (_hasAddTile == value) return;
+    _hasAddTile = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _PreviewGridParentData) {
+      child.parentData = _PreviewGridParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final maxWidth = constraints.maxWidth;
+    final tileWidth = ((maxWidth - _gap * (_columns - 1)) / _columns)
+        .floorToDouble();
+    final looseTile = BoxConstraints(minWidth: tileWidth, maxWidth: tileWidth);
+
+    final children = <RenderBox>[];
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      children.add(child);
+    }
+
+    var y = 0.0;
+    var lastCardHeight = 0.0;
+    for (var start = 0; start < children.length; start += _columns) {
+      final end = math.min(start + _columns, children.length);
+      final isLastRow = end == children.length;
+      final loneAddTile = _hasAddTile && isLastRow && end - start == 1;
+
+      var rowHeight = 0.0;
+      for (var i = start; i < end; i++) {
+        final child = children[i];
+        child.layout(looseTile, parentUsesSize: true);
+        rowHeight = math.max(rowHeight, child.size.height);
+        if (!(_hasAddTile && i == children.length - 1)) {
+          lastCardHeight = child.size.height;
+        }
+      }
+      if (loneAddTile && lastCardHeight > rowHeight) {
+        rowHeight = lastCardHeight;
+      }
+
+      final tightTile = BoxConstraints.tightFor(
+        width: tileWidth,
+        height: rowHeight,
+      );
+      for (var i = start; i < end; i++) {
+        final child = children[i];
+        if (child.size.height != rowHeight) {
+          child.layout(tightTile, parentUsesSize: true);
+        }
+        final col = i - start;
+        final dx = _textDirection == TextDirection.rtl
+            ? maxWidth - (col + 1) * tileWidth - col * _gap
+            : col * (tileWidth + _gap);
+        (child.parentData! as _PreviewGridParentData).offset = Offset(dx, y);
+      }
+
+      y += rowHeight;
+      if (!isLastRow) y += _gap;
+    }
+
+    size = constraints.constrain(Size(maxWidth, y));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      defaultComputeDistanceToFirstActualBaseline(baseline);
 }

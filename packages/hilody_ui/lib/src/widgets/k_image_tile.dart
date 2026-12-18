@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,58 @@ class KImageTile extends StatelessWidget {
         dimension: size,
         child: ClipRRect(borderRadius: radiusOf(size), child: face),
       ),
+    );
+  }
+}
+
+/// A rectangular memory-backed preview picture decoded at its laid-out display
+/// size (`layoutSize * devicePixelRatio`) using [ResizeImagePolicy.fit], so
+/// large encoded previews never allocate full-resolution RGBA buffers.
+class KPreviewImage extends StatelessWidget {
+  const KPreviewImage({
+    super.key,
+    required this.bytes,
+    required this.height,
+    required this.borderRadius,
+    required this.errorBuilder,
+    this.fit = BoxFit.cover,
+    this.filterQuality = FilterQuality.medium,
+  });
+
+  final Uint8List bytes;
+  final double height;
+  final BorderRadius borderRadius;
+  final ImageErrorWidgetBuilder errorBuilder;
+  final BoxFit fit;
+  final FilterQuality filterQuality;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final cacheHeight = math.max(1, (height * dpr).ceil());
+        final cacheWidth = box.hasBoundedWidth && box.maxWidth > 0
+            ? math.max(1, (box.maxWidth * dpr).ceil())
+            : null;
+        return ClipRRect(
+          borderRadius: borderRadius,
+          child: Image(
+            image: ResizeImage(
+              MemoryImage(bytes),
+              width: cacheWidth,
+              height: cacheHeight,
+              policy: ResizeImagePolicy.fit,
+            ),
+            width: double.infinity,
+            height: height,
+            fit: fit,
+            gaplessPlayback: true,
+            filterQuality: filterQuality,
+            errorBuilder: errorBuilder,
+          ),
+        );
+      },
     );
   }
 }

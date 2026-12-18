@@ -14,33 +14,6 @@ import 'k_seek_style_card_parts.dart';
 /// Gap under the preview well (the mockup's 6 px; the scale has no 6).
 const double _wellGap = 6;
 
-/// Height of one customisable [KSeekStyleCard] without a two-line caption at
-/// the current text scale, matching [SeekStyleCardBody] so a sibling add tile
-/// shares the exact same height.
-double seekStyleCardHeight(BuildContext context, {required bool hasStatus}) {
-  final text = Theme.of(context).textTheme;
-  final scaler = MediaQuery.textScalerOf(context);
-  final titleStyle = text.bodyLarge!;
-  final titleHeight = math.max(
-    seekStyleTitleLineHeight,
-    (scaler.scale(titleStyle.fontSize!) * (titleStyle.height ?? 1))
-            .ceilToDouble() +
-        2 * KSpace.x1,
-  );
-  final statusStyle = text.bodySmall!;
-  final statusHeight = hasStatus
-      ? (scaler.scale(statusStyle.fontSize!) * (statusStyle.height ?? 1))
-            .ceilToDouble()
-      : 0.0;
-  return KSpace.x3 +
-      seekStylePreviewSlot +
-      2 * KSpace.x1 +
-      _wellGap +
-      titleHeight +
-      statusHeight +
-      (KSpace.x3 + 2);
-}
-
 /// What a [KSeekStyleCard] shows inside its frame: the preview well, the title
 /// and either a one-line [status] or a two-line [caption]. Seek style look: the
 /// title line is [★] title [⚙], one line with an ellipsis, and the chosen card
@@ -97,9 +70,7 @@ class SeekStyleCardBody extends StatelessWidget {
     // Height of two caption lines at the current text scale.
     // (a laid-out line is a whole number of logical pixels tall).
     final captionLines = caption == null ? 0.0 : 2 * oneSmallLine;
-    final reserveStatus =
-        caption == null &&
-        (status != null || SeekCardRowMetrics.reserveStatusLineOf(context));
+    final showStatus = caption == null && status != null;
     final column = Padding(
       // The mockup's 10 / 10 / 12 inside its 2 px border: the border here
       // is paint only, so it is part of the padding. The plain look is 10 / 10
@@ -192,27 +163,25 @@ class SeekStyleCardBody extends StatelessWidget {
             )
           else
             _PlainName(title: title, selected: selected, animate: animate),
-          if (reserveStatus)
+          if (showStatus)
             Row(
               children: [
                 Expanded(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: oneSmallLine),
-                    child: status == null
-                        ? const SizedBox.shrink()
-                        : ExcludeSemantics(
-                            child: Text(
-                              status!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              softWrap: false,
-                              style: statusStyle,
-                              strutStyle: StrutStyle.fromTextStyle(
-                                statusStyle,
-                                forceStrutHeight: true,
-                              ),
-                            ),
-                          ),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        status!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: statusStyle,
+                        strutStyle: StrutStyle.fromTextStyle(
+                          statusStyle,
+                          forceStrutHeight: true,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],

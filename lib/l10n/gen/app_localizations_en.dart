@@ -13328,9 +13328,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsAddCardSemantics => 'Add skins from the store';
 
   @override
-  String get skinsStateShowingHere => 'Showing on this track';
-
-  @override
   String get skinsStateHasUpdate => 'Update available';
 
   @override

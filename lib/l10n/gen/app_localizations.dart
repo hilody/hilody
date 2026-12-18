@@ -18842,12 +18842,6 @@ abstract class AppLocalizations {
   /// **'Add skins from the store'**
   String get skinsAddCardSemantics;
 
-  /// Second line on a style card when the fallback style is currently shown for this track.
-  ///
-  /// In en, this message translates to:
-  /// **'Showing on this track'**
-  String get skinsStateShowingHere;
-
   /// Second line on an installed skin card when a newer version is available.
   ///
   /// In en, this message translates to:

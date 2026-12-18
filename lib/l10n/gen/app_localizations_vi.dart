@@ -12440,9 +12440,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsAddCardSemantics => 'Thêm skin từ Cửa hàng';
 
   @override
-  String get skinsStateShowingHere => 'Đang hiện ở bài này';
-
-  @override
   String get skinsStateHasUpdate => 'Có bản mới';
 
   @override

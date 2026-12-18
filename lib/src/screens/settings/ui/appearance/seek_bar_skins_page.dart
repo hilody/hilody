@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +19,6 @@ import '../settings_scaffold.dart';
 import 'seek_bar_colour_section.dart';
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
-import 'seek_bar_preview_draw.dart';
 import 'seek_bar_previews.dart';
 import 'seek_bar_skin_actions.dart';
 import 'seek_bar_skin_fallback_picker.dart';
@@ -39,6 +41,8 @@ class SeekBarSkinsPage extends ConsumerStatefulWidget {
 class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     with TickerProviderStateMixin {
   late final SeekPreviewClock _clock = SeekPreviewClock(vsync: this);
+  _ChoiceToast? _newestToast;
+  bool _newestToastOnScreen = false;
 
   @override
   void didChangeDependencies() {
@@ -95,15 +99,59 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       PluginSeekStyle() => '',
     };
     if (name.isEmpty) return;
-    showAppSnackBar(
-      context,
-      l10n.skinsSeekBarUsing(name),
+    _showReplacingChoiceSnackBar(
+      message: l10n.skinsSeekBarUsing(name),
       actionLabel: l10n.settingsSeekBarColourUndo,
       onAction: () {
         if (container.read(seekStyleChoiceProvider) == next) {
           notifier.set(previous);
         }
       },
+    );
+  }
+
+  /// Replaces any previous style-choice toast from this page immediately so
+  /// rapid desktop arrow presses never stack a queue of SnackBars, while still
+  /// letting unrelated toasts complete their `closed` future normally.
+  void _showReplacingChoiceSnackBar({
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    final toast = _ChoiceToast();
+    _newestToast = toast;
+    if (_newestToastOnScreen) {
+      messenger.removeCurrentSnackBar();
+    } else {
+      messenger.hideCurrentSnackBar();
+    }
+    _newestToastOnScreen = false;
+    final shown = showAppSnackBarOn(
+      messenger,
+      message,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      hideCurrent: false,
+      wrapContent: (child) => _ChoiceToastProbe(
+        stale: () => !identical(toast, _newestToast),
+        onMounted: () {
+          if (toast.handled) return;
+          toast.handled = true;
+          if (identical(toast, _newestToast)) {
+            _newestToastOnScreen = true;
+          } else {
+            messenger.removeCurrentSnackBar();
+          }
+        },
+        child: child,
+      ),
+    );
+    unawaited(
+      shown.closed.then((_) {
+        toast.handled = true;
+        if (identical(_newestToast, toast)) _newestToastOnScreen = false;
+      }),
     );
   }
 
@@ -114,6 +162,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final actions = ref.watch(seekBarSkinActionsProvider);
     final resolved = ref.watch(resolvedSeekStyleProvider);
     final description = _activeDescription(l10n, resolved);
+    final desktop = FormFactor.of(context) == FormFactor.desktop;
     return SettingsScaffold(
       title: l10n.settingsAppearanceSeekBar,
       parentPath: SettingsPaths.appearance,
@@ -126,11 +175,24 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           hint: l10n.settingsSeekBarStylesHint,
           hintTooltip: l10n.settingsSectionHintTooltip(title),
           hintTitle: title,
+          // Mobile keeps the 48 dp TextButton tap target (which already puts
+          // ~14 dp under the heading line); desktop shrinks the TextButton to
+          // match the 32 dp help icon, so KSpace.x1 (~10-12 dp total) matches
+          // the mockup's ~12 px heading-to-grid gap on both shells.
+          headingGap: desktop ? KSpace.x1 : 0,
           action: TextButton(
             onPressed: actions.onOpenStore == null
                 ? null
                 : () => actions.onOpenStore!(context),
-            child: Text(l10n.skinsStoreButton),
+            style: TextButton.styleFrom(
+              tapTargetSize: desktop
+                  ? MaterialTapTargetSize.shrinkWrap
+                  : MaterialTapTargetSize.padded,
+            ),
+            child: Text(
+              l10n.skinsStoreButton,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
           children: [
             _grid(l10n, resolved, actions),
@@ -174,7 +236,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
     final installedAsync = ref.watch(installedSkinSeekStylesProvider);
     final failures = ref.watch(skinDecodeFailuresProvider);
-    final previewDraw = ref.watch(seekPreviewDrawProvider);
 
     final installed = installedAsync.value;
     final skins = installed?.list ?? const <InstalledSkinSeekStyle>[];
@@ -190,8 +251,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       DrawnPlugin() || null => null,
     };
     final star = resolved.shownFallback;
-    final fallbackShown = previewDraw.fallbackShown;
-    final fallbackDrawn = previewDraw.draw?.drawn;
 
     return ValueListenableBuilder<bool>(
       valueListenable: _clock.playingListenable,
@@ -225,9 +284,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
                 animate: kind == shownBuiltin,
               ),
               title: seekBarStyleTitle(l10n, kind),
-              status: fallbackShown && fallbackDrawn == DrawnBuiltin(kind)
-                  ? l10n.skinsStateShowingHere
-                  : null,
               fallback: star == DrawnBuiltin(kind),
               fallbackLabel: l10n.settingsSeekBarFallbackMark,
               selectedHint: l10n.settingsSeekBarCardSelectedHint(
@@ -245,8 +301,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
               l10n: l10n,
               skin: raw.applyingFailures(failures),
               star: star,
-              fallbackShown: fallbackShown,
-              fallbackDrawn: fallbackDrawn,
             ),
         ],
       ),
@@ -257,21 +311,13 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     required AppLocalizations l10n,
     required InstalledSkinSeekStyle skin,
     required DrawnSeekStyle? star,
-    required bool fallbackShown,
-    required DrawnSeekStyle? fallbackDrawn,
   }) {
     final id = skin.installId;
     final unreadable = !skin.isReadable;
     final starred = star is DrawnSkin && star.skin.installId == id;
-    final showingHere =
-        fallbackShown &&
-        fallbackDrawn is DrawnSkin &&
-        fallbackDrawn.skin.installId == id;
     final String? status;
     if (unreadable) {
       status = l10n.skinsStateUnreadable;
-    } else if (showingHere) {
-      status = l10n.skinsStateShowingHere;
     } else if (skin.hasUpdate) {
       status = l10n.skinsStateHasUpdate;
     } else {
@@ -312,4 +358,37 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       ),
     );
   }
+}
+
+class _ChoiceToast {
+  bool handled = false;
+}
+
+class _ChoiceToastProbe extends StatefulWidget {
+  const _ChoiceToastProbe({
+    required this.stale,
+    required this.onMounted,
+    required this.child,
+  });
+
+  final bool Function() stale;
+  final VoidCallback onMounted;
+  final Widget child;
+
+  @override
+  State<_ChoiceToastProbe> createState() => _ChoiceToastProbeState();
+}
+
+class _ChoiceToastProbeState extends State<_ChoiceToastProbe> {
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onMounted();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.stale() ? const SizedBox.shrink() : widget.child;
 }
