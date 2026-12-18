@@ -36,7 +36,7 @@ class _Policy implements SleepStopPolicy {
   int ended = 0;
 
   @override
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes) => false;
+  bool stopsAfterCurrent(QueueState queue) => false;
 
   @override
   void trackEnded() => ended++;

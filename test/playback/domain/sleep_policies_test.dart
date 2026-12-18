@@ -10,8 +10,8 @@ void main() {
   group('end of track', () {
     test('always stops', () {
       final p = EndOfTrackPolicy();
-      expect(p.stopsAfterCurrent(makeQueue(3, current: 0), 0), isTrue);
-      expect(p.stopsAfterCurrent(makeQueue(3, current: 2), 2), isTrue);
+      expect(p.stopsAfterCurrent(makeQueue(3, current: 0)), isTrue);
+      expect(p.stopsAfterCurrent(makeQueue(3, current: 2)), isTrue);
     });
   });
 
@@ -19,19 +19,19 @@ void main() {
     final p = EndOfQueuePolicy();
 
     test('stops on the last entry only', () {
-      expect(p.stopsAfterCurrent(makeQueue(3, current: 1), 0), isFalse);
-      expect(p.stopsAfterCurrent(makeQueue(3, current: 2), 0), isTrue);
+      expect(p.stopsAfterCurrent(makeQueue(3, current: 1)), isFalse);
+      expect(p.stopsAfterCurrent(makeQueue(3, current: 2)), isTrue);
     });
 
     test('whatever repeat says', () {
       for (final repeat in RepeatMode.values) {
         expect(
-          p.stopsAfterCurrent(makeQueue(3, current: 2, repeat: repeat), 0),
+          p.stopsAfterCurrent(makeQueue(3, current: 2, repeat: repeat)),
           isTrue,
           reason: '$repeat',
         );
         expect(
-          p.stopsAfterCurrent(makeQueue(3, current: 0, repeat: repeat), 0),
+          p.stopsAfterCurrent(makeQueue(3, current: 0, repeat: repeat)),
           isFalse,
           reason: '$repeat',
         );
@@ -40,22 +40,22 @@ void main() {
 
     test('follows the play order of a shuffled queue', () {
       final q = makeQueue(3, current: 2, shuffled: true);
-      expect(p.stopsAfterCurrent(q, 0), isTrue);
+      expect(p.stopsAfterCurrent(q), isTrue);
     });
 
     test('nothing current never stops', () {
-      expect(p.stopsAfterCurrent(makeQueue(3), 0), isFalse);
+      expect(p.stopsAfterCurrent(makeQueue(3)), isFalse);
     });
   });
 
   group('tracks', () {
     test('stops when one is left', () {
       expect(
-        TracksPolicy(1).stopsAfterCurrent(makeQueue(3, current: 0), 0),
+        TracksPolicy(1).stopsAfterCurrent(makeQueue(3, current: 0)),
         isTrue,
       );
       expect(
-        TracksPolicy(2).stopsAfterCurrent(makeQueue(3, current: 0), 0),
+        TracksPolicy(2).stopsAfterCurrent(makeQueue(3, current: 0)),
         isFalse,
       );
     });
@@ -99,7 +99,7 @@ void main() {
       want: wanted.add,
     );
 
-    bool stops(QueueState q) => policy().stopsAfterCurrent(q, 0);
+    bool stops(QueueState q) => policy().stopsAfterCurrent(q);
 
     test('same album as the next goes on', () {
       setAlbums(['x', 'x', 'y']);
@@ -133,9 +133,9 @@ void main() {
     test('after the answer the decision is the real one', () {
       final p = policy();
       final q = makeQueue(3, current: 0);
-      expect(p.stopsAfterCurrent(q, 0), isTrue);
+      expect(p.stopsAfterCurrent(q), isTrue);
       setAlbums(['x', 'x', 'x']);
-      expect(p.stopsAfterCurrent(q, 0), isFalse);
+      expect(p.stopsAfterCurrent(q), isFalse);
       expect(wanted, hasLength(1));
     });
 

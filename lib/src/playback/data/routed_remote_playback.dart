@@ -1,15 +1,6 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../domain/playable.dart';
 import '../domain/remote_origin.dart';
 import '../domain/remote_playback.dart';
-
-final pluginRemotePlaybackProvider = Provider<RemotePlayback>(
-  (ref) => const NoRemotePlayback(),
-);
-final cloudRemotePlaybackProvider = Provider<RemotePlayback>(
-  (ref) => const NoRemotePlayback(),
-);
 
 /// The engine holds one port. After resolution only the tokenized URI remains.
 class RoutedRemotePlayback implements RemotePlayback {

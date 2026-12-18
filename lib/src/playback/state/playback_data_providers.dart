@@ -29,6 +29,14 @@ final queueRepositoryProvider = Provider<QueueRepository>(
   (ref) => QueueRepository(ref.watch(appDatabaseProvider)),
 );
 
+final pluginRemotePlaybackProvider = Provider<RemotePlayback>(
+  (ref) => const NoRemotePlayback(),
+);
+
+final cloudRemotePlaybackProvider = Provider<RemotePlayback>(
+  (ref) => const NoRemotePlayback(),
+);
+
 /// The online module overrides it (lib/hilody.dart); default: remote rows
 /// cannot play. App-lifetime: never autoDispose, watches nothing, never
 /// rebuilt; every reader uses `ref.read` (controller and engine keep the

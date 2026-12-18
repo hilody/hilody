@@ -100,7 +100,8 @@ class PlayerController implements PlaybackCommands {
 
     /// The platform has a system volume (Android): the engine level is then
     /// 100, and the user's level only counts while the own-volume setting is
-    /// on. Nothing turns it on yet.
+    /// on. Wired from `systemAudioProvider.available` by
+    /// `playerControllerProvider`.
     this._systemVolume = false,
   }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
        _oneShot = oneShot ?? Timer.new,

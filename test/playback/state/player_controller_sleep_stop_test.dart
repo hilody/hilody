@@ -20,7 +20,7 @@ class _Policy implements SleepStopPolicy {
   int? stopWhenEndedIs;
 
   @override
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes) {
+  bool stopsAfterCurrent(QueueState queue) {
     if (error != null) throw error!;
     return stopWhenEndedIs != null ? ended == stopWhenEndedIs : stop;
   }

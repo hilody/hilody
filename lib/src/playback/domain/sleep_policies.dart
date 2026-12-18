@@ -30,7 +30,7 @@ class EndOfTrackPolicy implements SleepStopPolicy {
   EndOfTrackPolicy();
 
   @override
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes) => true;
+  bool stopsAfterCurrent(QueueState queue) => true;
 
   @override
   void trackEnded() {}
@@ -42,7 +42,7 @@ class EndOfQueuePolicy implements SleepStopPolicy {
   EndOfQueuePolicy();
 
   @override
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes) {
+  bool stopsAfterCurrent(QueueState queue) {
     final current = queue.current;
     return current != null && current == queue.items.length - 1;
   }
@@ -60,7 +60,7 @@ class TracksPolicy implements SleepStopPolicy {
   int left;
 
   @override
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes) => left <= 1;
+  bool stopsAfterCurrent(QueueState queue) => left <= 1;
 
   @override
   void trackEnded() {
@@ -83,7 +83,7 @@ class EndOfAlbumPolicy implements SleepStopPolicy {
   final void Function(List<TrackId> ids) want;
 
   @override
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes) {
+  bool stopsAfterCurrent(QueueState queue) {
     final current = queue.current;
     if (current == null || current >= queue.items.length) return true;
     if (queue.repeat == RepeatMode.one) return true;

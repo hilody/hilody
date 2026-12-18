@@ -46,16 +46,17 @@ class QueueRowSelection {
   final void Function(QueueItem item, {bool range}) onSelect;
 }
 
-/// Which shell the row is for (handle size, haptics, Delete, what a long press
-/// does without a selection hook); chosen by the host, not by the window
-/// width. The row height comes from `KMediaCard.extentOf`, not from this.
+/// Which shell the row is for (haptics, Delete, what a long press does
+/// without a selection hook); chosen by the host, not by the window width.
+/// Both shells share one 36 dp drag handle (`queue_row.dart`), and the row
+/// height comes from `KMediaCard.extentOf`, not from this.
 enum QueueRowSize {
-  /// Handle 48 dp, haptic tick on long press; without a selection hook a long
-  /// press opens the menu.
+  /// Haptic tick on long press; without a selection hook a long press opens
+  /// the menu.
   mobile,
 
-  /// Handle 40 dp, Delete removes the row; without a selection hook a long
-  /// press does nothing.
+  /// Delete removes the row; without a selection hook a long press does
+  /// nothing.
   desktop,
 }
 

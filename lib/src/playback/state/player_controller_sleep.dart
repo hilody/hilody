@@ -9,7 +9,7 @@ extension _SleepStop on PlayerController {
     final policy = _policy;
     if (policy == null) return false;
     try {
-      return policy.stopsAfterCurrent(queue, _repeatTimes);
+      return policy.stopsAfterCurrent(queue);
     } catch (e, st) {
       _log.warning('sleep stop policy failed: ${e.runtimeType}', null, st);
       return true;
