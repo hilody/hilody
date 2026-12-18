@@ -130,6 +130,7 @@ extension _Cut on PlayerController {
     _startAt = _furthest;
     if (f.failureClass != RemoteFailureClass.track) {
       await _pauseAt(c, f);
+      if (_abandoned) return;
       _saveNow();
       return;
     }
@@ -150,6 +151,7 @@ extension _Cut on PlayerController {
           sourceName: info.sourceName,
         ),
       );
+      if (_abandoned) return;
       _saveNow();
       return;
     }
@@ -176,6 +178,7 @@ extension _Cut on PlayerController {
       } finally {
         _cutChecking = false;
       }
+      if (_abandoned) return;
       _bad.add(c.entryId);
       _notice(notice(title));
       await _promote(next, natural: false);

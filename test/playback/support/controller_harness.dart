@@ -45,12 +45,16 @@ class FakeFocus implements PlaybackFocus {
 
   /// When set, `activate` never completes (a hung platform call).
   bool hang = false;
+
+  /// When set, `activate` awaits and returns this future.
+  Future<bool>? gate;
   int activations = 0;
   int deactivations = 0;
 
   @override
   Future<bool> activate() async {
     activations++;
+    if (gate != null) return gate!;
     if (hang) return Completer<bool>().future;
     return grant;
   }
@@ -126,6 +130,12 @@ class Harness {
     /// The platform has a system volume (Android): the engine level is 100
     /// unless the own-volume setting is on.
     bool systemVolume = false,
+
+    /// Replaces the listen recorder (tests spy on `observe` with it).
+    ListenRecorder Function(Harness h)? makeListens,
+
+    /// Replaces the queue repository (tests hold DB writes open with it).
+    QueueRepository Function(AppDatabase db)? makeRepo,
   }) async {
     final db = openTestDb();
     final ids = <TrackId>[];
@@ -174,6 +184,8 @@ class Harness {
     h._durations = durations;
     h._startGuard = startGuard?.call(h);
     h._systemVolume = systemVolume;
+    h._makeListens = makeListens;
+    h._makeRepo = makeRepo;
     await prepare?.call(h);
     h._makeController();
     return h;
@@ -186,6 +198,8 @@ class Harness {
   RemoteDurationStore? _durations;
   StartGuard? _startGuard;
   bool _systemVolume = false;
+  ListenRecorder Function(Harness h)? _makeListens;
+  QueueRepository Function(AppDatabase db)? _makeRepo;
 
   late final SongSpeedStore _songSpeeds;
   AudioEngine? _playbackEngine;
@@ -195,7 +209,7 @@ class Harness {
         ? LocalPlayableResolver(db)
         : LocalPlayableResolver(db, remote: _remote!);
     c = PlayerController(
-      repo: QueueRepository(db),
+      repo: _makeRepo?.call(db) ?? QueueRepository(db),
       resolver: _wrapResolver == null ? real : _wrapResolver!(real),
       settings: settings,
       songSpeeds: _songSpeeds,
@@ -207,12 +221,14 @@ class Harness {
       titles: _wrapTitles == null
           ? DbTrackTitleLookup(db)
           : _wrapTitles!(DbTrackTitleLookup(db)),
-      listens: ListenRecorder(
-        writer: PlayLogWriter(db),
-        deviceId: () => 'test-device',
-        wallClock: () => now,
-        monotonic: () => mono,
-      ),
+      listens:
+          _makeListens?.call(this) ??
+          ListenRecorder(
+            writer: PlayLogWriter(db),
+            deviceId: () => 'test-device',
+            wallClock: () => now,
+            monotonic: () => mono,
+          ),
       clock: () => now,
       periodic: ticker.call,
       random: Random(7),
@@ -281,6 +297,26 @@ class Harness {
   /// Stream URI of plugin row [i] (`r$i`).
   Uri remoteUri(int i, {String installId = 'inst-1'}) =>
       fakeRemoteUri(installId, 'r$i');
+}
+
+/// Counts and records every `observe` call on a [ListenRecorder].
+class SpyListenRecorder extends ListenRecorder {
+  SpyListenRecorder({
+    required super.writer,
+    required super.deviceId,
+    super.wallClock,
+    super.monotonic,
+  });
+
+  int observeCalls = 0;
+  final List<ListenObservation?> observed = [];
+
+  @override
+  void observe(ListenObservation? o) {
+    observeCalls++;
+    observed.add(o);
+    super.observe(o);
+  }
 }
 
 /// Counts `resolve` calls.

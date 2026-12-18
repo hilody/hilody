@@ -20,8 +20,8 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
-import 'package:hilody/src/playback/data/routed_remote_playback.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/shell/ui/playback_notice_listener.dart'
     as notice_listener;

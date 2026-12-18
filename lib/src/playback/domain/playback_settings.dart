@@ -7,15 +7,6 @@ import 'repeat_mode.dart';
 import 'replay_gain.dart';
 import 'silence_resume_limits.dart';
 
-T _enumByName<T extends Enum>(List<T> values, Object? json) {
-  if (json is String) {
-    for (final v in values) {
-      if (v.name == json) return v;
-    }
-  }
-  throw FormatException('Unknown value: $json');
-}
-
 int _int(Object? json) {
   if (json is int) return json;
   if (json is double && json.isFinite && json == json.roundToDouble()) {
@@ -69,7 +60,7 @@ final Setting<bool> shuffleSetting = Setting<bool>(
 final Setting<RepeatMode> repeatSetting = Setting<RepeatMode>(
   'playback.repeat',
   RepeatMode.off,
-  decode: (json) => _enumByName(RepeatMode.values, json),
+  decode: (json) => enumByName(RepeatMode.values, json),
   encode: (v) => v.name,
 );
 

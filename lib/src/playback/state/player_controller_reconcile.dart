@@ -3,11 +3,13 @@ part of 'player_controller.dart';
 /// Making the engine match the desired state.
 extension _Reconcile on PlayerController {
   Future<void> _reconcileIfDirty() async {
-    if (!_dirty || _disposed) return;
+    if (!_dirty || _disposed || _abandoned) return;
     _dirty = false;
     try {
       await _reconcile();
+      if (_abandoned) return;
       await _restoreVolume();
+      if (_abandoned) return;
       // A fade-out the reconcile did not need (nothing played) is not kept
       // for a later, unrelated pause.
       _fadeOutAsked = false;
@@ -26,7 +28,9 @@ extension _Reconcile on PlayerController {
   /// [releaseFocus] false keeps the audio focus (a pause that stopped a
   /// load): releasing it would drop the resume after a phone call.
   Future<void> _halt({bool releaseFocus = true}) async {
+    if (_abandoned) return;
     await _settleForStop();
+    if (_abandoned) return;
     _stopLoadOf = null;
     final engine = _engine;
     _startAt = _position;
@@ -35,6 +39,7 @@ extension _Reconcile on PlayerController {
     _loadedOk = false;
     _remoteUri.clear();
     if (engine != null) await engine.stop();
+    if (_abandoned) return;
     _enginePlaying = false;
     if (!releaseFocus) {
       _focusKept = true;
@@ -44,7 +49,7 @@ extension _Reconcile on PlayerController {
     try {
       await _focus.deactivate();
     } on Object catch (e) {
-      _log.fine('deactivate failed: $e');
+      _log.fine('deactivate failed: ${e.runtimeType}');
     }
   }
 
@@ -84,7 +89,8 @@ extension _Reconcile on PlayerController {
           // Ticks of a file that is about to be replaced do not count.
           // Only a playing file moves the position: a paused open reports a
           // stray 0.
-          if (_loaded == null ||
+          if (_disposed ||
+              _loaded == null ||
               _atEnd ||
               !_loadedOk ||
               _forceReload ||
@@ -140,14 +146,17 @@ extension _Reconcile on PlayerController {
   }
 
   Future<void> _reconcile() async {
+    if (_abandoned) return;
     _pairedFailureToken = null;
     if (_queue.current == null || _queue.items.isEmpty) {
       await _settleForStop();
+      if (_abandoned) return;
       if (_loaded != null || _engine != null) await _halt();
       return;
     }
     if (_intent == PlayIntent.stopped) {
       await _settleForStop();
+      if (_abandoned) return;
       if (_loaded != null || _focusKept) await _halt();
       return;
     }
@@ -162,6 +171,7 @@ extension _Reconcile on PlayerController {
     while (true) {
       final item = _queue.currentItem!;
       final resolved = await _playableAt(_queue.current!, cache);
+      if (_abandoned) return;
       final bad = _bad.contains(item.entryId);
       if ((resolved is LocalFile || resolved is RemoteStream) && !bad) {
         playable = resolved;
@@ -190,13 +200,9 @@ extension _Reconcile on PlayerController {
       _forceReload = true;
     }
     if (firstSkipped != null) {
-      _notice(
-        TrackSkipped(
-          await _titles.titleOf(firstSkipped),
-          firstReason!,
-          skipped,
-        ),
-      );
+      final title = await _titles.titleOf(firstSkipped);
+      if (_abandoned) return;
+      _notice(TrackSkipped(title, firstReason!, skipped));
     }
     if (playable is! LocalFile && playable is! RemoteStream) {
       if (_loaded != null || _focusKept) await _halt();
@@ -204,16 +210,17 @@ extension _Reconcile on PlayerController {
     }
 
     final current = _queue.currentItem!;
-    if (await _stopPausedLoad(playable!, current.entryId)) return;
+    if (await _stopPausedLoad(playable!, current.entryId) || _abandoned) return;
     final needsLoad =
         _forceReload || _loaded == null || _loaded!.entryId != current.entryId;
     if (needsLoad) {
       // A remote entry is opened only on a play intent and never while its
       // install is paused; an entry that is held keeps its row duration.
       final held = await _holdRemote(playable, current.entryId);
-      if (held) return;
+      if (held || _abandoned) return;
     }
     final nextEntry = await _nextCandidate(cache);
+    if (_abandoned) return;
     final engine = _ensureEngine();
 
     if (_forceReload ||
@@ -221,18 +228,23 @@ extension _Reconcile on PlayerController {
         _loaded!.entryId != current.entryId) {
       _forceReload = false;
       var play = _intent == PlayIntent.playing;
-      if (play && !await _activateFocus()) {
-        _intent = PlayIntent.paused;
-        _notice(const FocusDenied());
-        // The old song stays at its level until it is stopped or replaced.
-        await _settleForStop();
-        play = false;
-        if (playable is RemoteStream) {
-          // A remote entry opens only on a play intent: keep it unopened.
-          _forceReload = true;
-          _heldDurationMs = playable.durationMs;
-          if (_loaded != null) await _halt();
-          return;
+      if (play) {
+        final granted = await _activateFocus();
+        if (_abandoned) return;
+        if (!granted) {
+          _intent = PlayIntent.paused;
+          _notice(const FocusDenied());
+          // The old song stays at its level until it is stopped or replaced.
+          await _settleForStop();
+          if (_abandoned) return;
+          play = false;
+          if (playable is RemoteStream) {
+            // A remote entry opens only on a play intent: keep it unopened.
+            _forceReload = true;
+            _heldDurationMs = playable.durationMs;
+            if (_loaded != null) await _halt();
+            return;
+          }
         }
       }
       // The new load ends only the fade of the old file (the fade-in this
@@ -240,6 +252,7 @@ extension _Reconcile on PlayerController {
       // song goes on at its own level.
       if (_playFade != _PlayFade.off && _playFade != _PlayFade.armed) {
         await _settlePlayFade();
+        if (_abandoned) return;
       }
       _generation++;
       _handoff++;
@@ -285,6 +298,7 @@ extension _Reconcile on PlayerController {
       // level 0 and the ramp follows the first sound.
       if (play && _playFade == _PlayFade.armed) {
         await _enterWaiting(engine);
+        if (_abandoned) return;
       } else {
         _disarmPlayFade();
       }
@@ -306,6 +320,7 @@ extension _Reconcile on PlayerController {
     bool? granted;
     if (wantPlay && !_enginePlaying && nextEntry?.media is RemoteStream) {
       granted = await _activateFocus();
+      if (_abandoned) return;
     }
     final handed = granted == false && nextEntry?.media is RemoteStream
         ? null
@@ -329,13 +344,19 @@ extension _Reconcile on PlayerController {
       _handedSkip = handed?.skip;
       _pruneRemote();
       await engine.setNext(media);
+      if (_abandoned) return;
     }
     if (wantPlay && !_enginePlaying) {
-      if (granted ?? await _activateFocus()) {
+      final ok = granted ?? await _activateFocus();
+      if (_abandoned) return;
+      if (ok) {
         _enginePlaying = true;
         _resetProgress();
         _startStallWatch();
-        if (_playFade == _PlayFade.armed) await _enterWaiting(engine);
+        if (_playFade == _PlayFade.armed) {
+          await _enterWaiting(engine);
+          if (_abandoned) return;
+        }
         await engine.play();
       } else {
         _intent = PlayIntent.paused;
@@ -393,6 +414,7 @@ extension _Reconcile on PlayerController {
       final item = _queue.items[i!];
       final bad = _bad.contains(item.entryId);
       final p = bad ? null : await _playableAt(i, cache);
+      if (_abandoned) return null;
       if (p is RemoteStream &&
           (_blockFor(p.origin) != null ||
               (_intent != PlayIntent.playing &&

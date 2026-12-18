@@ -52,14 +52,19 @@ void main() {
   });
 
   test('value equality and hash', () {
-    const x = SeekPaint(a: SeekBoxCustom(0x112233));
+    final color = 0x112233;
+    final x = SeekPaint(a: SeekBoxCustom(color));
     const same = SeekPaint(a: SeekBoxCustom(0x112233));
+    expect(identical(x, same), isFalse);
     expect(x, same);
     expect(x.hashCode, same.hashCode);
     expect(x, isNot(SeekPaint.defaults));
     expect(x, isNot(const SeekPaint(a: SeekBoxCustom(0x112234))));
     expect(const SeekBoxApp(), isNot(const SeekBoxCustom(0x000000)));
-    expect(const SeekBoxApp().hashCode, const SeekBoxApp().hashCode);
+    final app = (SeekBoxApp.new)();
+    expect(identical(app, const SeekBoxApp()), isFalse);
+    expect(app, const SeekBoxApp());
+    expect(app.hashCode, const SeekBoxApp().hashCode);
   });
 
   test('copyWith changes only what is named', () {

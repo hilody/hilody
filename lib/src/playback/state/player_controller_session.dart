@@ -8,21 +8,24 @@ extension _Session on PlayerController {
   /// written; the restored state stays frozen until the file loads or the
   /// user acts.
   Future<void> _restore() async {
+    if (_abandoned) return;
     _volume = readSetting(_settings, volumeSetting);
     _ownVolume = readSetting(_settings, ownVolumeSetting);
     _speed = readSetting(_settings, speedSetting);
     await _restoreSpeeds();
+    if (_abandoned) return;
     _volumeBeforeMute = _volume == 0
         ? readSetting(_settings, volumeBeforeMuteSetting)
         : null;
     final session = await loadSession(repo: _repo, settings: _settings);
+    if (_abandoned) return;
     if (session == null) {
       // Nothing to put back, but shuffle and repeat are the user's modes.
       _queue = emptyQueueWithModes(_settings);
       if (readSetting(_settings, repeatCountSetting) != 0) {
         _writeSetting(repeatCountSetting, 0);
       }
-      restoring = false;
+      _thaw();
       _publish();
       return;
     }
@@ -42,7 +45,9 @@ extension _Session on PlayerController {
 
   /// The user did something that makes the session theirs: persistence and
   /// skipping of unplayable entries may start.
-  void _thaw() => restoring = false;
+  void _thaw() {
+    if (!_abandoned) restoring = false;
+  }
 
   /// Position write right away (pause, seek, track change, stop).
   void _saveNow() => _saver.save(_position);
@@ -50,6 +55,7 @@ extension _Session on PlayerController {
   /// Tells the listen recorder what is playing. Called on every tick and
   /// every published change; synchronous and cheap.
   void _observeListen() {
+    if (_disposed) return;
     final token = _loaded;
     final cur = _queue.currentItem;
     final held = _listenAs;

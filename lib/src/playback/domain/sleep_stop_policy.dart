@@ -6,9 +6,8 @@ import 'queue_state.dart';
 /// queue, repeat and shuffle as they are at that moment.
 abstract interface class SleepStopPolicy {
   /// Whether the entry that is current in [queue] must be the last one before
-  /// playback rests. [repeatTimes] is the extra plays of it still to come
-  /// under a counted repeat. Called often: keep it cheap and free of effects.
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes);
+  /// playback rests. Called often: keep it cheap and free of effects.
+  bool stopsAfterCurrent(QueueState queue);
 
   /// An entry ended by itself and did not stop playback (once per natural
   /// end), before the player decides what to hand over next.

@@ -100,7 +100,10 @@ void main() {
     expect(make(endsAt: at.add(const Duration(seconds: 1))), isNot(base));
     expect(make(endsAt: at, held: true), isNot(base));
     expect(make(endsAt: at, tracks: 2), isNot(base));
-    expect(const SleepTimerState.off(), const SleepTimerState.off());
+    final off = (SleepTimerState.off)();
+    expect(identical(off, const SleepTimerState.off()), isFalse);
+    expect(off, const SleepTimerState.off());
+    expect(off.hashCode, const SleepTimerState.off().hashCode);
   });
 
   test('ranges are the documented ones', () {

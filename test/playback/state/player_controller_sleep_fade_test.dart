@@ -394,6 +394,21 @@ void main() {
       expect(h.engine.commands.length, after);
     });
 
+    test(
+      'a fade queued in the same burst as dispose creates no live timer',
+      () async {
+        await playing();
+        final fade = h.c.fadeOutForSleep(ten);
+        final dispose = h.c.dispose();
+        await Future.wait([fade, dispose]);
+        expect(h.ticker.active, 0);
+        h.now += 2000;
+        h.ticker.fire();
+        await spin();
+        expect(volumes(), isEmpty);
+      },
+    );
+
     test('sleep methods after it complete without error', () async {
       await playing();
       await h.c.dispose();

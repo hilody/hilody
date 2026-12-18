@@ -13,7 +13,7 @@ import '../support/fake_remote_playback.dart';
 
 class _StopAfterCurrent implements SleepStopPolicy {
   @override
-  bool stopsAfterCurrent(QueueState queue, int repeatTimes) => true;
+  bool stopsAfterCurrent(QueueState queue) => true;
 
   @override
   void trackEnded() {}

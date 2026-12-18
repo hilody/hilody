@@ -39,7 +39,7 @@ extension _SleepFade on PlayerController {
 
   /// Starts (or restarts, from the current level) the ramp to silence.
   Future<void> _startFade(Duration length) async {
-    if (_intent != PlayIntent.playing) return;
+    if (_disposed || _intent != PlayIntent.playing) return;
     _cancelRamp();
     _fadeStartGain = _gain;
     _fadeFromMs = nowMs;
@@ -101,17 +101,19 @@ extension _SleepFade on PlayerController {
   /// yet. A failure is logged; the restore stays pending and the next
   /// reconcile tries again (the engine stays silent meanwhile).
   Future<void> _restoreVolume() async {
-    if (!_restoreVolumePending) return;
+    if (_abandoned || !_restoreVolumePending) return;
     final engine = _engine;
     if (engine != null) {
       try {
         await engine.setVolume(_outVolume);
       } on Object catch (e, st) {
+        if (_abandoned) return;
         _log.warning('volume restore failed: ${e.runtimeType}', null, st);
         _dirty = true;
         return;
       }
     }
+    if (_abandoned) return;
     _restoreVolumePending = false;
     _sleepGainEnded = 1;
   }

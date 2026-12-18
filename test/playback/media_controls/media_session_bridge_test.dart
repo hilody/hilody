@@ -23,6 +23,7 @@ import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/state/media_session_bridge.dart';
+import 'package:logging/logging.dart';
 
 import '../../support/async_settle.dart';
 import '../../support/fake_remote_covers.dart';
@@ -813,11 +814,38 @@ void main() {
       await make();
       await h.play();
       await settleAll();
+      final logs = <LogRecord>[];
+      final prevLevel = Logger.root.level;
+      Logger.root.level = Level.ALL;
+      final sub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(() async {
+        await sub.cancel();
+        Logger.root.level = prevLevel;
+      });
+
       await h.c.dispose(); // commands now fail with a closed chain
       controls.commandCtrl.add(const Next());
       await pumpEventQueue();
+      expect(
+        logs.where(
+          (r) =>
+              r.loggerName == 'MediaSessionBridge' &&
+              r.level == Level.WARNING &&
+              r.message.contains('media command'),
+        ),
+        hasLength(1),
+      );
+
+      final live = await Harness.create();
+      addTearDown(live.close);
+      await live.play();
+      await live.settle();
+      bridge.attach(live.c);
+      await pumpEventQueue();
       controls.commandCtrl.add(const Pause());
       await pumpEventQueue();
+      await live.settle();
+      expect(live.c.intent, PlayIntent.paused);
     });
 
     test(

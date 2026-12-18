@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/data/play_log_writer.dart';
 import 'package:hilody/src/playback/data/start_guard.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
@@ -11,6 +12,7 @@ import 'package:hilody/src/playback/domain/playback_commands.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/queue_logic.dart';
 import 'package:hilody/src/playback/domain/replaced_queue.dart';
+import 'package:hilody/src/playback/state/listen_recorder.dart';
 
 import '../support/controller_harness.dart';
 import '../support/fake_remote_playback.dart';
@@ -47,12 +49,14 @@ void main() {
     int remoteTracks = 6,
     StartGuard Function(Harness h)? guard,
     bool withoutGuard = false,
+    ListenRecorder Function(Harness h)? makeListens,
   }) async {
     remote = FakeRemotePlayback()..removed.add('inst-1');
     h = await Harness.create(
       tracks: 6,
       remoteTracks: remoteTracks,
       remote: remote,
+      makeListens: makeListens,
       startGuard: withoutGuard
           ? null
           : guard ??
@@ -175,6 +179,106 @@ void main() {
       expect(h.c.queueState.items, isEmpty);
       expect(h.engine.loads, isEmpty);
     });
+
+    test('empty-queue enqueue and playNext refuse locked online lists without publishing or reconciling', () async {
+      sources = () => StartSources(
+        sources: RemoteSources({'inst-1': _live}),
+        locked: const {'inst-1'},
+      );
+      late SpyListenRecorder spyListens;
+      await start(
+        makeListens: (h) => spyListens = SpyListenRecorder(
+          writer: PlayLogWriter(h.db),
+          deviceId: () => 'test-device',
+          wallClock: () => h.now,
+          monotonic: () => h.mono,
+        ),
+      );
+      await h.settle();
+      final beforeObserve = spyListens.observeCalls;
+
+      await h.c.enqueue(online(2));
+      await h.settle();
+      expect(h.c.queueState.items, isEmpty);
+      expect(h.engine.loads, isEmpty);
+      expect(h.notices, hasLength(1));
+      expect(
+        (h.notices.single as TrackSkipped).reason,
+        UnplayableReason.proLocked,
+      );
+      expect((h.notices.single as TrackSkipped).count, 2);
+      expect(
+        spyListens.observeCalls,
+        beforeObserve,
+        reason: 'refused enqueue does not publish',
+      );
+
+      h.notices.clear();
+      await h.c.playNext(online(3));
+      await h.settle();
+      expect(h.c.queueState.items, isEmpty);
+      expect(h.engine.loads, isEmpty);
+      expect(h.notices, hasLength(1));
+      expect(
+        (h.notices.single as TrackSkipped).reason,
+        UnplayableReason.proLocked,
+      );
+      expect((h.notices.single as TrackSkipped).count, 3);
+      expect(
+        spyListens.observeCalls,
+        beforeObserve,
+        reason: 'refused playNext does not publish',
+      );
+
+      // On an empty queue with an existing engine, a refused start must not
+      // mark the controller dirty or trigger a reconcile halt.
+      await running();
+      await h.c.clearQueue();
+      await h.settle();
+      h.notices.clear();
+      h.engine.commands.clear();
+      final deactivationsBefore = h.focus.deactivations;
+      final observeAfterClear = spyListens.observeCalls;
+
+      await h.c.enqueue(online(2));
+      await h.settle();
+      expect(h.c.queueState.items, isEmpty);
+      expect(
+        h.engine.commands,
+        isEmpty,
+        reason: 'refused enqueue does not reconcile or halt the engine',
+      );
+      expect(h.focus.deactivations, deactivationsBefore);
+      expect(spyListens.observeCalls, observeAfterClear);
+
+      h.notices.clear();
+      await h.c.playNext(online(3));
+      await h.settle();
+      expect(h.c.queueState.items, isEmpty);
+      expect(
+        h.engine.commands,
+        isEmpty,
+        reason: 'refused playNext does not reconcile or halt the engine',
+      );
+      expect(h.focus.deactivations, deactivationsBefore);
+      expect(spyListens.observeCalls, observeAfterClear);
+    });
+
+    test(
+      'non-empty queue enqueue and playNext bypass the start guard',
+      () async {
+        await start();
+        await running();
+        h.notices.clear();
+        final before = h.c.queueState.items.length;
+
+        await h.c.enqueue(online(1));
+        await h.c.playNext(online(1));
+        await h.settle();
+        expect(h.c.queueState.items, hasLength(before + 2));
+        expect(h.notices.whereType<TrackSkipped>(), isEmpty);
+      },
+    );
 
     test('a running sleep fade goes on, an accepted play ends it', () async {
       await start();

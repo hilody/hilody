@@ -6,6 +6,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/queue_logic.dart';
 
 import '../support/controller_harness.dart';
@@ -293,6 +294,19 @@ void main() {
         'seek:30000',
         'seek:40000',
       ]);
+    });
+
+    test('seek and seekRelative on an empty queue do nothing', () async {
+      await h.settle();
+      final seeks = <Duration>[];
+      final sub = h.c.seeks.listen(seeks.add);
+      addTearDown(sub.cancel);
+      await h.c.seek(const Duration(seconds: 10));
+      await h.c.seekRelative(const Duration(seconds: 5));
+      await h.settle();
+      expect(seeks, isEmpty);
+      expect(h.settings.read(positionMsSetting.key), isNull);
+      expect((await h.c.position.first).position, Duration.zero);
     });
 
     group('position ticks around a seek', () {

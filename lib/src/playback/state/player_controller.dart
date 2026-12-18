@@ -77,6 +77,7 @@ class PlayerController implements PlaybackCommands {
     this._keys = const KeyGen(),
     this._undoWindow = const Duration(seconds: 4),
     this._focusTimeout = const Duration(seconds: 2),
+    this._disposeBound = const Duration(seconds: 5),
     this._remote = const NoRemotePlayback(),
     this._durations = const NoRemoteDurationStore(),
     this._songSpeeds = const NoSongSpeedStore(),
@@ -99,7 +100,8 @@ class PlayerController implements PlaybackCommands {
 
     /// The platform has a system volume (Android): the engine level is then
     /// 100, and the user's level only counts while the own-volume setting is
-    /// on. Nothing turns it on yet.
+    /// on. Wired from `systemAudioProvider.available` by
+    /// `playerControllerProvider`.
     this._systemVolume = false,
   }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
        _oneShot = oneShot ?? Timer.new,
@@ -121,7 +123,7 @@ class PlayerController implements PlaybackCommands {
             (_) {},
             onError: (Object e, StackTrace st) {
               _log.warning('restore failed: $e', e, st);
-              restoring = false;
+              _thaw();
             },
           ),
     );
@@ -141,6 +143,7 @@ class PlayerController implements PlaybackCommands {
   final KeyGen _keys;
   final Duration _undoWindow;
   final Duration _focusTimeout;
+  final Duration _disposeBound;
   final RemotePlayback _remote;
   final RemoteDurationStore _durations;
   final StartGuard? _startGuard;
@@ -289,6 +292,7 @@ class PlayerController implements PlaybackCommands {
   ({EngineToken token, int entryId, Duration length})? _listenAs;
   bool _dirty = false;
   bool _disposed = false;
+  bool _abandoned = false;
 
   /// Tracks whose measured length was handed to [_durations] in this session.
   final Set<TrackId> _durationOffered = {};
@@ -522,16 +526,22 @@ class PlayerController implements PlaybackCommands {
     () => _task(body, reconcile: reconcile, keepsSleepFade: keepsSleepFade),
   );
 
+  void _throwIfAbandoned() {
+    if (_abandoned) throw StateError('the serial chain is closed');
+  }
+
   /// The body of one chain task: see [_cmd].
   Future<T> _task<T>(
     Future<T> Function() body, {
     bool reconcile = true,
     bool keepsSleepFade = false,
   }) async {
+    _throwIfAbandoned();
     if (!keepsSleepFade) _endFadeDeferred();
     if (reconcile) _dirty = true;
     try {
       final result = await body();
+      _throwIfAbandoned();
       if (!reconcile) await _restoreVolumeUnlessDirty();
       return result;
     } finally {
@@ -550,10 +560,19 @@ class PlayerController implements PlaybackCommands {
     Future<T> Function() body, {
     required T Function() onRefused,
   }) => _chain.run(() async {
+    _throwIfAbandoned();
+    if (await _refused(tracks, startIndex)) return onRefused();
+    return _task(body);
+  });
+
+  /// Runs the start guard on [tracks] at [startIndex]. Returns true when
+  /// refused (after emitting one [TrackSkipped] notice) or when the controller
+  /// was disposed while the guard waited.
+  Future<bool> _refused(List<TrackId> tracks, int startIndex) async {
     final refusal = await _refusalOf(tracks, startIndex);
     // Closed while the guard waited: replace nothing, say nothing.
-    if (_disposed) return onRefused();
-    if (refusal == null) return _task(body);
+    if (_disposed) return true;
+    if (refusal == null) return false;
     String title;
     try {
       title = await _titles.titleOf(refusal.first);
@@ -561,9 +580,10 @@ class PlayerController implements PlaybackCommands {
       _log.warning('title of a refused play failed: ${e.runtimeType}');
       title = '';
     }
+    if (_disposed) return true;
     _notice(TrackSkipped(title, refusal.reason, refusal.count));
-    return onRefused();
-  });
+    return true;
+  }
 
   /// The guard's answer; a failing guard lets the play through (the player
   /// still skips what cannot play), logged by type only.
@@ -587,6 +607,7 @@ class PlayerController implements PlaybackCommands {
   /// stuck on the engine cannot hold it up. Does not flush the settings
   /// store itself.
   Future<void> flushPlayback({bool listens = true}) async {
+    if (_abandoned) return;
     final saved = _saver.snapshot();
     if (saved != null) {
       for (final (key, write) in <(String, Future<void> Function())>[
@@ -607,14 +628,17 @@ class PlayerController implements PlaybackCommands {
           () => writeSetting(_settings, contextSetting, saved.context),
         ),
       ]) {
+        if (_abandoned) return;
         try {
           await write();
         } on Object catch (e) {
-          _log.warning('could not save $key on flush: $e');
+          _log.warning('could not save $key on flush: ${e.runtimeType}');
         }
       }
     }
+    if (_abandoned) return;
     if (listens) await _listens.flush();
+    if (_abandoned) return;
     await _writingSpeeds;
   }
 
@@ -624,10 +648,12 @@ class PlayerController implements PlaybackCommands {
   int _nowMs() => _clock();
 
   void _notice(PlaybackNotice n) {
-    if (!_noticeCtrl.isClosed) _noticeCtrl.add(n);
+    if (_abandoned || _noticeCtrl.isClosed) return;
+    _noticeCtrl.add(n);
   }
 
   void _publish() {
+    if (_abandoned) return;
     _updateLoading();
     _checkSilenceHold();
     // Keep repeat-count ownership in sync (also drops the count on stop/end).
@@ -712,14 +738,16 @@ class PlayerController implements PlaybackCommands {
   }
 
   void _writeSetting<T>(Setting<T> setting, T value) {
+    if (_abandoned) return;
     writeSetting(_settings, setting, value).catchError((Object e) {
-      _log.warning('could not save ${setting.key}: $e');
+      _log.warning('could not save ${setting.key}: ${e.runtimeType}');
     });
   }
 
   /// Writes [edit] to the database; memory changes only when that worked.
   Future<QueueEdit> _applyEdit(QueueEdit edit) async {
     final applied = await _repo.apply(edit, _nowMs());
+    if (_abandoned) return applied;
     _queue = applied.next;
     return applied;
   }
@@ -765,6 +793,7 @@ class PlayerController implements PlaybackCommands {
     // Captured before the queue is reassigned, so the event carries the old one.
     final replaced = _queue.items.isEmpty ? null : _replacedNow(tracks);
     final items = await _repo.replace(tracks, _nowMs(), shuffleOrder: order);
+    if (_abandoned) return;
     _queue = QueueState(
       items: items,
       current: shuffled ? 0 : startIndex,
@@ -780,7 +809,9 @@ class PlayerController implements PlaybackCommands {
     _writeSetting(shuffleSetting, shuffled);
     _writeSetting(contextSetting, context);
     _saver.writeNow(Duration.zero);
-    if (replaced != null) _replacedCtrl.add(replaced);
+    if (replaced != null && !_replacedCtrl.isClosed) {
+      _replacedCtrl.add(replaced);
+    }
   }
 
   /// The next load starts at 0 and ticks of the old file are ignored until
@@ -815,32 +846,40 @@ class PlayerController implements PlaybackCommands {
   @override
   Future<void> playNext(List<TrackId> tracks) {
     if (tracks.isEmpty) return Future.value();
-    return _cmd(() async {
-      if (_queue.items.isEmpty) {
-        return _replaceQueue(
-          tracks,
-          0,
-          false,
-          const PlayContext(PlayContextKind.queue),
-        );
-      }
-      await _applyEdit(insertPlayNext(_queue, tracks, _keys));
+    return _chain.run(() async {
+      _throwIfAbandoned();
+      if (_queue.items.isEmpty && await _refused(tracks, 0)) return;
+      return _task(() async {
+        if (_queue.items.isEmpty) {
+          return _replaceQueue(
+            tracks,
+            0,
+            false,
+            const PlayContext(PlayContextKind.queue),
+          );
+        }
+        await _applyEdit(insertPlayNext(_queue, tracks, _keys));
+      });
     });
   }
 
   @override
   Future<void> enqueue(List<TrackId> tracks) {
     if (tracks.isEmpty) return Future.value();
-    return _cmd(() async {
-      if (_queue.items.isEmpty) {
-        return _replaceQueue(
-          tracks,
-          0,
-          false,
-          const PlayContext(PlayContextKind.queue),
-        );
-      }
-      await _applyEdit(q.enqueue(_queue, tracks, _keys));
+    return _chain.run(() async {
+      _throwIfAbandoned();
+      if (_queue.items.isEmpty && await _refused(tracks, 0)) return;
+      return _task(() async {
+        if (_queue.items.isEmpty) {
+          return _replaceQueue(
+            tracks,
+            0,
+            false,
+            const PlayContext(PlayContextKind.queue),
+          );
+        }
+        await _applyEdit(q.enqueue(_queue, tracks, _keys));
+      });
     });
   }
 
@@ -923,6 +962,7 @@ class PlayerController implements PlaybackCommands {
   Future<void> next() => _cmd(() async {
     if (_queue.items.isEmpty) return;
     final i = await _stepIndex(auto: false);
+    if (_abandoned) return;
     if (i == null) {
       _notice(const QueueEnd());
       return;
@@ -1022,7 +1062,9 @@ class PlayerController implements PlaybackCommands {
   );
 
   Future<void> _seekTo(Duration target) async {
+    if (_queue.currentItem == null) return;
     await _settlePlayFade();
+    if (_abandoned) return;
     var p = target < Duration.zero ? Duration.zero : target;
     final d = _duration;
     if (d != null && p > d) p = d;
@@ -1336,6 +1378,7 @@ class PlayerController implements PlaybackCommands {
     );
     if (edit.isNoop) return null;
     await _applyEdit(edit);
+    if (_abandoned) return null;
     if (_pairedFailureToken != null &&
         entryIds.contains(_pairedFailureToken!.entryId)) {
       _pairedFailureToken = null;
@@ -1373,8 +1416,8 @@ class PlayerController implements PlaybackCommands {
 
   /// Replaces the queue with [visible] for an AI tool and starts playing at
   /// [startIndex], with the queue context labelled
-  /// [contextLabel] (the caller passes its localized text). Shuffle is turned
-  /// off, as for any new queue.
+  /// [contextLabel] (the caller passes its localized text). Keeps the current
+  /// shuffle mode, as for any new queue.
   ///
   /// Returns what the tool needs to offer a restore:
   /// - `previous`: the queue it replaced, null when the queue was empty.
@@ -1428,6 +1471,7 @@ class PlayerController implements PlaybackCommands {
     if (_queue.items.isEmpty) return;
     final cleared = _replacedNow(null);
     await _repo.replace(const [], _nowMs());
+    if (_abandoned) return;
     _queue = QueueState(shuffled: _queue.shuffled, repeat: _queue.repeat);
     _context = null;
     _policy = null;
@@ -1438,7 +1482,7 @@ class PlayerController implements PlaybackCommands {
     _thaw();
     _saver.writeNow(Duration.zero);
     _writeSetting(contextSetting, null);
-    _replacedCtrl.add(cleared);
+    if (!_replacedCtrl.isClosed) _replacedCtrl.add(cleared);
   });
 
   Future<UndoToken?> cleanup(CleanupKind kind) => _cmd(() async {
@@ -1457,6 +1501,7 @@ class PlayerController implements PlaybackCommands {
       playing: _intent == PlayIntent.playing,
     );
     await _applyEdit(edit);
+    if (_abandoned) return null;
     return _remember(edit.undo);
   });
 
@@ -1475,6 +1520,7 @@ class PlayerController implements PlaybackCommands {
     }
     final before = _queue.currentItem?.entryId;
     await _applyEdit(q.undo(_queue, token, _keys));
+    if (_abandoned) return;
     _thaw();
     _undo = null;
     final now = _queue.currentItem?.entryId;
@@ -1508,7 +1554,10 @@ class PlayerController implements PlaybackCommands {
     _cancelPlayTimers();
     _stopStallWatch();
     _endLoading();
-    await _chain.close();
+    await _closeChainBounded();
+    _cancelRamp();
+    _cancelPlayTimers();
+    _stopStallWatch();
     for (final s in _subs) {
       await s.cancel();
     }
@@ -1524,5 +1573,37 @@ class PlayerController implements PlaybackCommands {
     await _noticeCtrl.close();
     await _replacedCtrl.close();
     await _trackEndsCtrl.close();
+  }
+
+  /// Waits for the chain to drain, bounded by [_disposeBound] so a hung engine
+  /// call cannot block [dispose] forever. On timeout, marks the controller
+  /// abandoned and freezes persistence so late continuations write nothing.
+  Future<void> _closeChainBounded() async {
+    final done = Completer<void>();
+    final closed = _chain.close();
+    unawaited(
+      closed.then<void>(
+        (_) {
+          if (!done.isCompleted) done.complete();
+        },
+        onError: (Object _, StackTrace _) {
+          if (!done.isCompleted) done.complete();
+        },
+      ),
+    );
+    final timer = _homeZone.run(
+      () => _oneShot(_disposeBound, () {
+        if (done.isCompleted) return;
+        _log.warning('dispose timed out waiting for the command chain');
+        _abandoned = true;
+        restoring = true;
+        done.complete();
+      }),
+    );
+    try {
+      await done.future;
+    } finally {
+      timer.cancel();
+    }
   }
 }
