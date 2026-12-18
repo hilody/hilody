@@ -1249,6 +1249,7 @@ class PlayerController implements PlaybackCommands {
     if (currentId != null && entryIds.contains(currentId)) {
       _thaw();
       _resetPlayback();
+      _writeSetting(positionMsSetting, 0);
       if (_queue.current == null) _intent = PlayIntent.stopped;
     }
     return edit;
@@ -1388,6 +1389,7 @@ class PlayerController implements PlaybackCommands {
       if (now == token.previousCurrentEntryId) {
         _position = Duration(milliseconds: token.positionMs);
         _startAt = _position;
+        _writeSetting(positionMsSetting, token.positionMs);
       }
       if (_intent == PlayIntent.stopped) {
         _intent = token.wasPlaying ? PlayIntent.playing : PlayIntent.paused;

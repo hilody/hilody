@@ -205,4 +205,74 @@ void main() {
     expect(t, isA<EngineToken>());
     expect(t.entryId, entryAt(0));
   });
+
+  test('removing a paused current entry persists zero for the replacement without a flush', () async {
+    await h.play();
+    await h.settle();
+    await h.c.seek(const Duration(seconds: 42));
+    await h.c.pause();
+    await h.settle();
+    final entryA = entryAt(0);
+    final entryB = entryAt(1);
+
+    await h.c.remove({entryA});
+    await h.settle();
+
+    expect(h.settings.read('playback.position_ms'), 0);
+    expect(h.settings.read('playback.queue.current_entry'), entryB);
+
+    await h.restart();
+    await h.settle();
+    expect(h.c.queueState.currentItem?.entryId, entryB);
+    expect(h.engine.lastStart, Duration.zero);
+  });
+
+  test('undo after removing a paused current entry persists the saved position without a flush', () async {
+    await h.play();
+    await h.settle();
+    await h.c.seek(const Duration(seconds: 42));
+    await h.c.pause();
+    await h.settle();
+    final entryA = entryAt(0);
+
+    final token = await h.c.remove({entryA});
+    await h.settle();
+    await h.c.undo(token!);
+    await h.settle();
+
+    expect(h.settings.read('playback.position_ms'), 42000);
+    expect(h.settings.read('playback.queue.current_entry'), entryA);
+
+    await h.restart();
+    await h.settle();
+    expect(h.c.queueState.currentItem?.entryId, entryA);
+    expect(h.engine.lastStart, const Duration(seconds: 42));
+  });
+
+  test(
+    'undo after removing the only paused entry persists the saved position',
+    () async {
+      final one = await Harness.create(tracks: 1);
+      addTearDown(one.close);
+      await one.play();
+      await one.settle();
+      await one.c.seek(const Duration(seconds: 42));
+      await one.c.pause();
+      await one.settle();
+      final entryA = one.c.queueState.items.single.entryId;
+
+      final token = await one.c.remove({entryA});
+      await one.settle();
+      expect(one.settings.read('playback.position_ms'), 0);
+
+      await one.c.undo(token!);
+      await one.settle();
+      expect(one.settings.read('playback.position_ms'), 42000);
+
+      await one.restart();
+      await one.settle();
+      expect(one.c.queueState.currentItem?.entryId, entryA);
+      expect(one.engine.lastStart, const Duration(seconds: 42));
+    },
+  );
 }
