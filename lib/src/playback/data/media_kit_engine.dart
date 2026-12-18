@@ -182,7 +182,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       try {
         c.complete(await task());
       } on Object catch (e, st) {
-        _log.warning('engine command failed: $e', e, st);
+        _log.warning('engine command failed: ${e.runtimeType}', e, st);
         if (rethrows) {
           c.completeError(e, st);
         } else {

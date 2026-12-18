@@ -2,8 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/media_kit_engine.dart';
 import 'package:hilody/src/playback/data/mpv_options.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:logging/logging.dart';
 
 import '../support/fake_mpv_console.dart';
+
+class _ThrowingSetMpv extends FakeMpvConsole {
+  _ThrowingSetMpv(this.name, this.error);
+  final String name;
+  final Object error;
+
+  @override
+  Future<void> set(String name, String value) async {
+    sets.add((name, value));
+    if (name == this.name) throw error;
+    return super.set(name, value);
+  }
+}
 
 class _ScriptedMpv implements MpvConsole {
   final commands = <List<String>>[];
@@ -349,4 +363,28 @@ void main() {
       );
     },
   );
+
+  test('failing engine command logs only the error type without leaking paths or credentials', () async {
+    final records = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(records.add);
+    addTearDown(sub.cancel);
+
+    final err = Exception(
+      'open /storage/emulated/0/Music/a.mp3 via '
+      'https://music.example/rest/stream?u=x&t=SECRET',
+    );
+    final failing = MediaKitEngine(mpv: _ThrowingSetMpv('volume', err));
+    addTearDown(failing.dispose);
+
+    await expectLater(failing.setVolume(50), throwsA(same(err)));
+
+    final engineLogs = records
+        .where((r) => r.loggerName == 'MediaKitEngine')
+        .toList();
+    expect(engineLogs, hasLength(1));
+    expect(engineLogs.single.message, isNot(contains('/storage/emulated')));
+    expect(engineLogs.single.message, isNot(contains('SECRET')));
+    expect(engineLogs.single.message, contains('${err.runtimeType}'));
+    expect(engineLogs.single.error, same(err));
+  });
 }
