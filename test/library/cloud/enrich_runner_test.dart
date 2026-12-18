@@ -632,7 +632,10 @@ void main() {
       return r.coverScanVersion == 0 || r.coverKey == newKey;
     });
     await pumpEventQueue(times: 50);
+    await controller.whenIdle();
 
+    // requestEnrich returns early while paused without overwriting failed phase.
+    expect(controller.status(uid).phase, SyncPhase.failed);
     expect((await row()).coverKey, oldKey);
     expect(f.fetched, isEmpty);
 
@@ -1024,6 +1027,65 @@ void main() {
     release.complete();
     await pumpEventQueue(times: 50);
     expect(seenRefs, hasLength(1));
+  });
+  test('cloudSyncProvider maintenance repairs legacy missing saved policy-excluded rows before GC on enrich-only sync', () async {
+    final existing = await row();
+    await f.db.customStatement(
+      'UPDATE tracks SET tags_version=?, cover_scan_version=? WHERE id=?',
+      [cloudTagsVersion, cloudCoverVersion, existing.id],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(f.db),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) => f,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => 'aa/0123456789abcdef0123456789abcdef',
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(cloudSyncProvider);
+    await controller.whenIdle();
+
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    final savedMp4 = await addTrack(
+      f.db,
+      source.id,
+      locator: 'legacy.mp4',
+      status: TrackStatus.missing,
+    );
+    final unsavedMp4 = await addTrack(
+      f.db,
+      source.id,
+      locator: 'unsaved.mp4',
+      status: TrackStatus.missing,
+    );
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=1, missing_since=1 WHERE id=?',
+      [savedMp4],
+    );
+    await f.db.customStatement(
+      'UPDATE tracks SET in_library=0, missing_since=1 WHERE id=?',
+      [unsavedMp4],
+    );
+
+    // Enrich-only sync skips listing and relies on maintenance() to repair before GC.
+    await controller.resumeEnrich(uid);
+
+    final byId = {
+      for (final t in await f.db.select(f.db.tracks).get()) t.id: t,
+    };
+    expect(byId[savedMp4], isNotNull);
+    expect(byId[savedMp4]!.status, TrackStatus.remote);
+    expect(byId[savedMp4]!.inLibrary, 1);
+    expect(byId[savedMp4]!.missingSince, isNull);
+    expect(byId.containsKey(unsavedMp4), isFalse);
   });
 }
 
