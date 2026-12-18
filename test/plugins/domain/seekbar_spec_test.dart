@@ -167,7 +167,15 @@ void main() {
       'thumb wide': (
         block(
           (b) => b['thumb'] = thumb({
-            'size': [65, 16],
+            'size': [33, 16],
+          }),
+        ),
+        'seekbar.thumb.size',
+      ),
+      'thumb 36 wide': (
+        block(
+          (b) => b['thumb'] = thumb({
+            'size': [36, 22],
           }),
         ),
         'seekbar.thumb.size',
@@ -175,7 +183,7 @@ void main() {
       'thumb tall': (
         block(
           (b) => b['thumb'] = thumb({
-            'size': [16, 73],
+            'size': [16, 33],
           }),
         ),
         'seekbar.thumb.size',
@@ -244,6 +252,14 @@ void main() {
       'emitter bad image': (
         block((b) => b['emitter'] = emitter({'image': 'p.png'})),
         'seekbar.emitter.image',
+      ),
+      'emitter wide': (
+        block(
+          (b) => b['emitter'] = emitter({
+            'size': [65, 8],
+          }),
+        ),
+        'seekbar.emitter.size',
       ),
       'emitter size': (
         block(
@@ -394,13 +410,14 @@ void main() {
             ..['baseline'] = 0.2
             ..['glow'] = 16
             ..['thumb'] = thumb({
-              'size': [64, 4],
+              'size': [32, 4],
               'anchor': [0, 1],
               'frames': 64,
               'fps': 30,
               'paused': 63,
             })
             ..['emitter'] = emitter({
+              'size': [64, 72],
               'rate': 20,
               'life': [0.01, 3],
               'velocity': {
@@ -417,8 +434,9 @@ void main() {
       final t = spec.thumb! as SpriteThumb;
       expect(
         (t.width, t.height, t.frames, t.fps, t.paused),
-        (64, 4, 64, 30, 63),
+        (32, 4, 64, 30, 63),
       );
+      expect((spec.emitter!.width, spec.emitter!.height), (64, 72));
       expect(spec.emitter!.fade, isTrue);
       expect(spec.emitter!.velocityXMin, -200);
       expect(strictOk(block((b) => b['baseline'] = 0.9)).baseline, 0.9);

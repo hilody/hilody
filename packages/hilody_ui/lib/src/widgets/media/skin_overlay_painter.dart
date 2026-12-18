@@ -59,7 +59,7 @@ class SkinOverlayPainter extends CustomPainter {
   Rect? thumbRect(Size size) {
     final thumb = skin.thumb;
     if (thumb == null) return null;
-    final capped = capSkinSize(thumb.size);
+    final capped = capSkinThumbSize(thumb.size);
     final ax = thumb.anchor.dx.clamp(0.0, 1.0);
     final ay = thumb.anchor.dy.clamp(0.0, 1.0);
     final x = inset + (size.width - 2 * inset) * progress.clamp(0.0, 1.0);

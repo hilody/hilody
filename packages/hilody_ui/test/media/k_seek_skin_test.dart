@@ -192,9 +192,22 @@ void main() {
       expect(const KSeekSkin().glowSigma, 0);
     });
 
-    test('sizes are capped to 64 x band height and at least 4', () {
+    test('particle sizes are capped to 64 x band height and at least 4', () {
       expect(capSkinSize(const Size(200, 200)), const Size(64, 72));
+      expect(capSkinSize(const Size(64, 72)), const Size(64, 72));
       expect(capSkinSize(const Size(1, 1)), const Size(4, 4));
+    });
+
+    test('thumb sizes are capped to 32 x 32 keeping aspect and at least 4', () {
+      expect(capSkinThumbSize(const Size(200, 200)), const Size(32, 32));
+      expect(capSkinThumbSize(const Size(36, 18)), const Size(32, 16));
+      expect(capSkinThumbSize(const Size(18, 36)), const Size(16, 32));
+      final car = capSkinThumbSize(const Size(36, 22));
+      expect(car.width, 32);
+      expect(car.height, closeTo(22 * 32 / 36, 1e-9));
+      expect(capSkinThumbSize(const Size(32, 24)), const Size(32, 24));
+      expect(capSkinThumbSize(const Size(1, 500)), const Size(4, 32));
+      expect(capSkinThumbSize(const Size(1, 1)), const Size(4, 4));
     });
 
     test(

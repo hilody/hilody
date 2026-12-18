@@ -10,9 +10,12 @@ const seekbarGlowRange = (min: 0.0, max: 16.0);
 /// is a share of it: `translateY = (baseline - 0.5) * seekbarBandHeight`.
 const double seekbarBandHeight = 72;
 
-/// Draw box of a thumb or particle, in dp: at most the band high.
-const seekbarSizeWidthRange = (min: 4.0, max: 64.0);
-const seekbarSizeHeightRange = (min: 4.0, max: seekbarBandHeight);
+/// Draw box of a thumb, in dp: at most 32 x 32.
+const seekbarThumbSizeRange = (min: 4.0, max: 32.0);
+
+/// Draw box of a particle, in dp: at most 64 wide and the band high.
+const seekbarEmitterSizeWidthRange = (min: 4.0, max: 64.0);
+const seekbarEmitterSizeHeightRange = (min: 4.0, max: seekbarBandHeight);
 const seekbarAnchorRange = (min: 0.0, max: 1.0);
 const seekbarDefaultAnchor = [0.5, 0.5];
 
