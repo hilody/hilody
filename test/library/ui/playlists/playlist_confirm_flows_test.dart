@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
@@ -10,10 +11,14 @@ import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
 import 'package:hilody/src/library/state/playlists/playlist_prefs_providers.dart';
 import 'package:hilody/src/library/ui/playlists/dialogs/playlist_confirm_flows.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/domain/settings_store.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KDestructiveButton, SelectionRow;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../support/memory_settings_store.dart';
+import '../membership/membership_invariant.dart';
 import 'support/playlist_ui_harness.dart';
 
 /// A page stand-in: shows "not found" when its playlist is gone (what a real
@@ -490,5 +495,157 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
     });
+
+    uiTest(
+      'mixed Favorites with online song: check off keeps library; check on removes & Undo restores remote first preserving added_at and order; second copy re-asks',
+      (t) async {
+        final h = await PlaylistUiHarness.pump(t);
+        final l10n = h.l10n(t);
+        late TrackId localId;
+        late TrackId remoteId;
+        late int userPlaylist;
+        await t.runAsync(() async {
+          localId = (await h.fixture.tracks(1)).single;
+          final remoteSrc = await addSource(
+            h.fixture.db,
+            kind: SourceKind.plugin,
+            name: 'Audius',
+            root: 'audius',
+          );
+          remoteId = TrackId(
+            await addTrack(
+              h.fixture.db,
+              remoteSrc,
+              locator: 'clr-r1',
+              title: 'Blinding Lights',
+              status: TrackStatus.remote,
+            ),
+          );
+          await h.fixture.db.customStatement(
+            'UPDATE tracks SET in_library = 1, added_at = 777 WHERE id = ?',
+            [remoteId.value],
+          );
+          await h.fixture.repo.addToPlaylists(
+            tracks: [localId, remoteId],
+            playlistUids: [PlaylistUids.favorites],
+          );
+          userPlaylist = await addPlaylist(
+            h.fixture.db,
+            uid: 'pl-clr',
+            name: 'Chill',
+          );
+          await addEntry(
+            h.fixture.db,
+            userPlaylist,
+            remoteId.value,
+            sortKey: 'a0',
+            uid: 'e-clr-1',
+          );
+        });
+        final detail = (await t.runAsync(
+          () => h.fixture.repo.loadPlaylist(PlaylistUids.favorites),
+        ))!;
+
+        // 1) Open dialog: shows confirmWithCheck with playlist subtitle and destructive button.
+        unawaited(h.launch(t, (c) => clearFavoritesFlow(c, detail)));
+        await t.pumpAndSettle();
+        expect(find.text(l10n.playlistClearFavoritesTitle), findsOneWidget);
+        expect(
+          find.text(l10n.libraryUnfavoriteAlsoRemoveMany(1)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.libraryRemoveLossManyPlaylist(1)),
+          findsOneWidget,
+        );
+        expect(find.byType(KDestructiveButton), findsOneWidget);
+
+        // 2) Add a second copy to Chill while dialog is open -> check ON re-asks without writing!
+        await t.runAsync(
+          () => addEntry(
+            h.fixture.db,
+            userPlaylist,
+            remoteId.value,
+            sortKey: 'a1',
+            uid: 'e-clr-2',
+          ),
+        );
+        await t.tap(find.byType(SelectionRow));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(KDestructiveButton));
+        await t.pumpAndSettle();
+        // Dialog re-opened; nothing removed yet!
+        expect(find.text(l10n.playlistClearFavoritesTitle), findsOneWidget);
+        expect(
+          await t.runAsync(() => h.fixture.liveTracks(PlaylistUids.favorites)),
+          [localId.value, remoteId.value],
+        );
+
+        // 3) Confirm again with check ON -> removes Favorites + remote from library & Chill.
+        await t.tap(find.byType(SelectionRow));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(KDestructiveButton));
+        await pumpLiveUntil(
+          t,
+          () => find.text(l10n.playlistClearedFavorites).evaluate().isNotEmpty,
+          what: 'cleared toast',
+        );
+        await eventuallyLive(
+          t,
+          h,
+          PlaylistUids.favorites,
+          (tracks) => tracks.isEmpty,
+          what: 'Favorites cleared',
+        );
+        var trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId.value))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 0);
+        await t.runAsync(() => expectLibraryMembershipInvariant(h.fixture.db));
+
+        // 4) Undo restores remote FIRST (keeping added_at = 777) and local in exact order.
+        await tapUndo(t, l10n);
+        final restored = await eventuallyLive(
+          t,
+          h,
+          PlaylistUids.favorites,
+          (tracks) => tracks.length == 2,
+          what: 'Favorites restored',
+        );
+        expect(restored, [localId.value, remoteId.value]);
+        trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId.value))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 1);
+        expect(trackRow.addedAt, 777);
+        await t.runAsync(() => expectLibraryMembershipInvariant(h.fixture.db));
+
+        // 5) Check OFF -> clears Favorites only, keeps remote in library & Chill.
+        final freshDetail = (await t.runAsync(
+          () => h.fixture.repo.loadPlaylist(PlaylistUids.favorites),
+        ))!;
+        unawaited(h.launch(t, (c) => clearFavoritesFlow(c, freshDetail)));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(KDestructiveButton));
+        await eventuallyLive(
+          t,
+          h,
+          PlaylistUids.favorites,
+          (tracks) => tracks.isEmpty,
+          what: 'Favorites cleared with check off',
+        );
+        trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId.value))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 1);
+        await t.runAsync(() => expectLibraryMembershipInvariant(h.fixture.db));
+      },
+    );
   });
 }

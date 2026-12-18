@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -12,6 +14,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/fake_favorites.dart';
 
 const _track = TrackId(7);
+
+class _LocalMembership implements LibraryMembership {
+  @override
+  Future<MembershipImpact> impactOf(Iterable<TrackId> ids) async =>
+      MembershipImpact(
+        localIds: ids.toSet(),
+        remoteIds: const {},
+        remoteInLibrary: const {},
+        favoriteRemote: const {},
+        playlistsByTrack: const {},
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 Future<StreamController<Set<TrackId>>> _pump(
   WidgetTester tester,
@@ -28,6 +45,7 @@ Future<StreamController<Set<TrackId>>> _pump(
     ProviderScope(
       overrides: [
         favoritesControllerProvider.overrideWithValue(controller),
+        libraryMembershipProvider.overrideWithValue(_LocalMembership()),
         favoriteTrackIdsProvider.overrideWith((ref) => ids.stream),
       ],
       child: MaterialApp(
@@ -60,14 +78,17 @@ void main() {
   testWidgets('a press toggles through the controller; tooltip, icon and '
       'toggled state follow the favourite', (tester) async {
     final handle = tester.ensureSemantics();
-    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
+    final controller = FakeFavorites(set: true)..gate = Completer<void>();
     final ids = await _pump(tester, controller);
     expect(_heart('Add to favorites'), findsOneWidget);
 
     await tester.tap(find.byType(KIconButton));
-    expect(controller.toggles, [_track]);
+    await tester.pump();
+    expect(controller.calls.single.$1, [_track]);
+    expect(controller.calls.single.$2, isTrue);
     controller.gate!.complete();
     ids.add({_track});
+    await tester.pump();
     await tester.pump();
 
     expect(_heart('Remove from favorites'), findsOneWidget);
@@ -89,9 +110,10 @@ void main() {
   });
 
   testWidgets('a failed write shows the error snack bar', (tester) async {
-    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
+    final controller = FakeFavorites(set: true)..gate = Completer<void>();
     await _pump(tester, controller);
     await tester.tap(find.byType(KIconButton));
+    await tester.pump();
     controller.gate!.completeError(StateError('disk'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -100,10 +122,11 @@ void main() {
 
   testWidgets('a failure still shows its snack bar when the row was rebuilt '
       'with another key during the write', (tester) async {
-    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
+    final controller = FakeFavorites(set: true)..gate = Completer<void>();
     final keys = ValueNotifier<Key>(const ValueKey('a'));
     await _pump(tester, controller, keys: keys);
     await tester.tap(find.byType(KIconButton));
+    await tester.pump();
     // The row is replaced: its old state is disposed while the write runs.
     keys.value = const ValueKey('b');
     await tester.pump();
@@ -116,23 +139,25 @@ void main() {
   testWidgets('a press while a write runs is ignored; the next one works', (
     tester,
   ) async {
-    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
+    final controller = FakeFavorites(set: true)..gate = Completer<void>();
     await _pump(tester, controller);
     await tester.tap(find.byType(KIconButton));
     await tester.tap(find.byType(KIconButton));
     await tester.tap(find.byType(KIconButton));
-    expect(controller.toggles, hasLength(1));
+    await tester.pump();
+    expect(controller.calls, hasLength(1));
     controller.gate!.complete();
     await tester.pump();
     controller.gate = Completer<void>();
     await tester.tap(find.byType(KIconButton));
-    expect(controller.toggles, hasLength(2));
+    await tester.pump();
+    expect(controller.calls, hasLength(2));
     controller.gate!.complete();
   });
 
   testWidgets('a failure after the whole page is gone shows nothing and '
       'throws nothing', (tester) async {
-    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
+    final controller = FakeFavorites(set: true)..gate = Completer<void>();
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -143,6 +168,7 @@ void main() {
       ProviderScope(
         overrides: [
           favoritesControllerProvider.overrideWithValue(controller),
+          libraryMembershipProvider.overrideWithValue(_LocalMembership()),
           favoriteTrackIdsProvider.overrideWith((ref) => ids.stream),
         ],
         child: ValueListenableBuilder<bool>(
@@ -164,6 +190,7 @@ void main() {
     ids.add(const {});
     await tester.pump();
     await tester.tap(find.byType(KIconButton));
+    await tester.pump();
     // The app (and its messenger) is replaced while the write runs.
     show.value = false;
     await tester.pump();

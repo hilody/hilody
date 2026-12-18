@@ -3046,6 +3046,101 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get libraryUnfavoriteTitleOne => 'Remove from Favorites?';
+
+  @override
+  String libraryUnfavoriteTitleMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs from Favorites?',
+      one: 'Remove 1 song from Favorites?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryUnfavoriteBodyOne(String title) {
+    return '“$title” will no longer be in Favorites.';
+  }
+
+  @override
+  String libraryUnfavoriteBodyMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString songs will no longer be in Favorites.',
+      one: '1 song will no longer be in Favorites.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnfavoriteAlsoRemoveOne => 'Also remove from library';
+
+  @override
+  String libraryUnfavoriteAlsoRemoveMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Also remove $countString online songs from library',
+      one: 'Also remove 1 online song from library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryUnfavoritedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed $countString songs from Favorites',
+      one: 'Removed 1 song from Favorites',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryUnfavoritedAndRemovedOne(String title) {
+    return 'Removed “$title” from Favorites and library';
+  }
+
+  @override
+  String libraryUnfavoritedAndRemovedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed $countString songs from Favorites and library',
+      one: 'Removed 1 song from Favorites and library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryFavoriteAddedWithLibrary =>
+      'Added to Favorites and library';
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -3924,6 +4019,21 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 song',
     );
     return 'Added $_temp0 to “$name”';
+  }
+
+  @override
+  String plAddAddedToOneWithLibrary(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $countString songs to “$name” and library',
+      one: 'Added to “$name” and library',
+    );
+    return '$_temp0';
   }
 
   @override

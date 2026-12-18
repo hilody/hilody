@@ -11,9 +11,9 @@ import '../../../media/domain/track_id.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../state/browse/selection_providers.dart';
-import '../../state/favorites_providers.dart';
 import '../../state/folder_exclusion_providers.dart';
 import '../browse/library_navigation.dart';
+import '../membership/favorite_flows.dart';
 import '../router_top_location.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/play_actions.dart';
@@ -81,11 +81,9 @@ class MenuActionRunner {
         }
       case FavoriteAction(:final ids, :final on):
         await _track(
-          _guard('setting favorites', _l10n.libraryFavoriteFailed, () {
-            return _container
-                .read(favoritesControllerProvider)
-                .setFavorite(ids, on);
-          }),
+          on
+              ? favoriteAndSay(_context, ids, container: _container)
+              : unfavoriteAndSay(_context, ids, container: _container),
         );
       case ExcludeAction(:final folder, :final folderKey, :final displayPath):
         final exclusions = _container.read(folderExclusionsProvider);

@@ -8,7 +8,9 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/library/ui/info/open_song_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -125,6 +127,7 @@ Future<InfoHarness> pumpInfo(
         songDetailsProvider.overrideWith((ref, id) => h.details.stream),
         favoriteTrackIdsProvider.overrideWith((ref) => h.favoriteIds.stream),
         favoritesControllerProvider.overrideWithValue(h.favorites),
+        libraryMembershipProvider.overrideWithValue(_LocalMembership()),
         settingsStoreProvider.overrideWithValue(h.settings),
         extensionRegistryProvider.overrideWithValue(h.registry),
         fileManagerProvider.overrideWithValue(
@@ -158,6 +161,22 @@ Future<InfoHarness> pumpInfo(
 }
 
 /// Finder of a [KTextLink] by its text.
+
+class _LocalMembership implements LibraryMembership {
+  @override
+  Future<MembershipImpact> impactOf(Iterable<TrackId> ids) async =>
+      MembershipImpact(
+        localIds: ids.toSet(),
+        remoteIds: const {},
+        remoteInLibrary: const {},
+        favoriteRemote: const {},
+        playlistsByTrack: const {},
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Finder link(String text) => find.byWidgetPredicate(
   (w) => w is KTextLink && w.text == text,
   description: 'link "$text"',

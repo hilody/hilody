@@ -156,3 +156,81 @@ String? _mixedLossSentence(
   if (hasFav) return l10n.libraryMixedLossFavorite(favorites);
   return l10n.libraryMixedLossPlaylist(inPlaylists);
 }
+
+/// Text of the confirmation dialog when un-hearting one or more songs that
+/// include online songs in the library.
+class UnfavoriteDialogText {
+  const UnfavoriteDialogText({
+    required this.title,
+    required this.body,
+    required this.checkLabel,
+    required this.checkSubtitle,
+    required this.confirmLabel,
+    required this.confirmLabelChecked,
+    required this.destructiveWhenChecked,
+  });
+
+  final String title;
+  final String body;
+  final String checkLabel;
+  final String? checkSubtitle;
+  final String confirmLabel;
+  final String confirmLabelChecked;
+  final bool destructiveWhenChecked;
+}
+
+/// Builds the un-heart confirmation dialog text for [total] songs, of which
+/// [remoteCount] are online songs in the library and [inPlaylists] of those
+/// belong to at least one writable playlist.
+UnfavoriteDialogText unfavoriteDialogText(
+  AppLocalizations l10n, {
+  required int total,
+  required int remoteCount,
+  required int inPlaylists,
+  String? singleTitle,
+}) {
+  final single = total == 1 && singleTitle != null;
+  final title = single
+      ? l10n.libraryUnfavoriteTitleOne
+      : l10n.libraryUnfavoriteTitleMany(total);
+  final body = single
+      ? l10n.libraryUnfavoriteBodyOne(singleTitle)
+      : l10n.libraryUnfavoriteBodyMany(total);
+  final checkLabel = single
+      ? l10n.libraryUnfavoriteAlsoRemoveOne
+      : l10n.libraryUnfavoriteAlsoRemoveMany(remoteCount);
+  final checkSubtitle = inPlaylists <= 0
+      ? null
+      : single
+      ? l10n.libraryRemoveLossOnePlaylist
+      : l10n.libraryRemoveLossManyPlaylist(inPlaylists);
+  final confirmLabel = single
+      ? l10n.libraryFavoriteRemove
+      : l10n.libraryRemoveConfirmMany(total);
+  return UnfavoriteDialogText(
+    title: title,
+    body: body,
+    checkLabel: checkLabel,
+    checkSubtitle: checkSubtitle,
+    confirmLabel: confirmLabel,
+    confirmLabelChecked: l10n.libraryMenuRemoveFromLibrary,
+    destructiveWhenChecked: inPlaylists > 0,
+  );
+}
+
+/// Plain toast shown after un-hearting [count] songs through the confirmation
+/// dialog with "Also remove from library" left unchecked (no Undo).
+String unfavoritedToastText(AppLocalizations l10n, {required int count}) =>
+    count == 1
+    ? l10n.onlineFavoriteRemoved
+    : l10n.libraryUnfavoritedMany(count);
+
+/// SnackBar text shown after un-hearting [count] songs with "Also remove from
+/// library" checked (with Undo).
+String unfavoritedAndRemovedToastText(
+  AppLocalizations l10n, {
+  required int count,
+  String? singleTitle,
+}) => count == 1 && singleTitle != null
+    ? l10n.libraryUnfavoritedAndRemovedOne(singleTitle)
+    : l10n.libraryUnfavoritedAndRemovedMany(count);

@@ -2036,6 +2036,70 @@
       }
     }
   },
+  "libraryUnfavoriteTitleOne": "Remove from Favorites?",
+  "libraryUnfavoriteTitleMany": "{count, plural, =1{Remove 1 song from Favorites?} other{Remove {count} songs from Favorites?}}",
+  "@libraryUnfavoriteTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyOne": "“{title}” will no longer be in Favorites.",
+  "@libraryUnfavoriteBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyMany": "{count, plural, =1{1 song will no longer be in Favorites.} other{{count} songs will no longer be in Favorites.}}",
+  "@libraryUnfavoriteBodyMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteAlsoRemoveOne": "Also remove from library",
+  "libraryUnfavoriteAlsoRemoveMany": "{count, plural, =1{Also remove 1 online song from library} other{Also remove {count} online songs from library}}",
+  "@libraryUnfavoriteAlsoRemoveMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedMany": "{count, plural, =1{Removed 1 song from Favorites} other{Removed {count} songs from Favorites}}",
+  "@libraryUnfavoritedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedOne": "Removed “{title}” from Favorites and library",
+  "@libraryUnfavoritedAndRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedMany": "{count, plural, =1{Removed 1 song from Favorites and library} other{Removed {count} songs from Favorites and library}}",
+  "@libraryUnfavoritedAndRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",
@@ -2585,6 +2649,19 @@
   "plAddAddedToOne": "Added {count, plural, =1{1 song} other{{count} songs}} to “{name}”",
   "@plAddAddedToOne": {
     "description": "Toast: songs added to one playlist.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plAddAddedToOneWithLibrary": "{count, plural, =1{Added to “{name}” and library} other{Added {count} songs to “{name}” and library}}",
+  "@plAddAddedToOneWithLibrary": {
+    "description": "Toast: songs added to one playlist, with at least one online song also added to the library.",
     "placeholders": {
       "count": {
         "type": "int",
