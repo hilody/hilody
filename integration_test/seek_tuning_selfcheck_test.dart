@@ -506,7 +506,11 @@ void main() {
       );
       await settle();
       final rows = find.byType(SelectionRow);
-      check(rows.evaluate().length == 2, '$prefix: picker rows != 2');
+      // No plugins in this test: one row per built-in ★ style.
+      check(
+        rows.evaluate().length == SeekBarFallback.values.length,
+        '$prefix: picker rows != ${SeekBarFallback.values.length}',
+      );
       check(
         find
             .descendant(of: rows, matching: find.byType(KCheckMark))
