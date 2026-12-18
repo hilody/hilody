@@ -175,9 +175,10 @@ class Rig {
     AiPermission permission = AiPermission.ask,
     List<AiTool>? tools,
     List<Step> script = const [],
+    ConversationStoreLimits limits = const ConversationStoreLimits(),
   }) async {
     final db = openDb();
-    final store = ConversationStore(db);
+    final store = ConversationStore(db, limits: limits);
     final conv = await store.create(
       title: 'Chat',
       permission: permission,

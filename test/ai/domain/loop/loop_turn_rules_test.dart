@@ -489,6 +489,145 @@ void main() {
         await reloaded.dispose();
       },
     );
+
+    test('reply exceeding both parts cap and blob cap with a call ends as '
+        'too_large, blocks retry, and allows a new user message', () async {
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: const [QueueTracksTool()],
+        script: [
+          (ctl) async => RunOk(
+            jsonEncode({
+              'finish': 'tool_calls',
+              'text': 'a' * 1100000,
+              'toolCalls': [
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+              ],
+              'provider': {'blob': 'x' * (300 * 1024)},
+            }),
+            pluginVersion: '3',
+          ),
+          replies('recovered'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+
+      await rig.send('go');
+      expect(rig.runner.runs, 1);
+      expect(pw.queued, isEmpty);
+      expect(await rig.cards(), isEmpty);
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView?.card, ChatCardKind.tooLarge);
+      expect(rig.driver.lastView?.action, ChatCardAction.newConversation);
+
+      // Stored assistant row carries the standalone too_large ErrorPart and
+      // maps directly to the too-large card (New conversation, no Retry).
+      final stored = await rig.store.messages(rig.conv.id, limit: 100);
+      expect(stored.map((m) => m.message.role).toList(), [
+        AiMessageRole.user,
+        AiMessageRole.assistant,
+      ]);
+      expect(stored[1].message.state, AiMessageState.error);
+      expect(stored[1].error, const AiStoredError.local('too_large'));
+      expect(stored[1].message.parts, const [
+        ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+      ]);
+      final items = chatItemsOf([for (final m in stored) m.message]);
+      final cardRow = items.whereType<ChatCardItem>().single.message;
+      final errPart = cardRow.parts.whereType<ErrorPart>().single;
+      final card = cardOfStoredError(code: errPart.code, kind: errPart.kind);
+      expect(card.card, ChatCardKind.tooLarge);
+      expect(card.action, ChatCardAction.newConversation);
+
+      // Fresh driver inspection sees error + too-large card; retry starts no
+      // model round.
+      final reloaded = rig.newDriver();
+      await reloaded.inspect();
+      expect(reloaded.turnState, TurnState.error);
+      expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+      expect(reloaded.lastView?.action, ChatCardAction.newConversation);
+
+      await ((await reloaded.retry()) as DriverStarted).done;
+      expect(rig.runner.runs, 1);
+      expect(pw.queued, isEmpty);
+      expect(reloaded.turnState, TurnState.error);
+      expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+
+      // A new user message starts a fresh turn and succeeds.
+      await ((await reloaded.send([
+        const TextPart('next'),
+      ])) as DriverStarted).done;
+      expect(rig.runner.runs, 2);
+      expect(reloaded.turnState, TurnState.idle);
+      final rows = await rig.rows();
+      expect(rows.last.role, AiMessageRole.assistant);
+      expect(rows.last.state, AiMessageState.complete);
+      expect(rows.last.parts, const [TextPart('recovered')]);
+      expect(rig.errors, isEmpty);
+      await reloaded.dispose();
+    });
+
+    test(
+      'conversation blob cap rollback ends as too_large and blocks retry',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [FakeTool('read_a')],
+          limits: const ConversationStoreLimits(
+            blobBytes: 100,
+            conversationBlobBytes: 150,
+          ),
+          script: [
+            (ctl) async => RunOk(
+              jsonEncode({
+                'finish': 'tool_calls',
+                'text': 'r1',
+                'toolCalls': [toolCall('read_a')],
+                'provider': {'b': 'a' * 70},
+              }),
+              pluginVersion: '3',
+            ),
+            (ctl) async => RunOk(
+              jsonEncode({
+                'finish': 'stop',
+                'text': 'r2',
+                'toolCalls': const <Object>[],
+                'provider': {'b': 'b' * 70},
+              }),
+              pluginVersion: '3',
+            ),
+            replies('after'),
+          ],
+        );
+
+        await rig.send('go');
+        expect(rig.runner.runs, 2);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.tooLarge);
+        expect(rig.driver.lastView?.action, ChatCardAction.newConversation);
+
+        final reloaded = rig.newDriver();
+        await reloaded.inspect();
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+
+        await ((await reloaded.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 2);
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+
+        await ((await reloaded.send([
+          const TextPart('next'),
+        ])) as DriverStarted).done;
+        expect(rig.runner.runs, 3);
+        expect(reloaded.turnState, TurnState.idle);
+        expect(rig.errors, isEmpty);
+        await reloaded.dispose();
+      },
+    );
   });
 
   group('a new message', () {

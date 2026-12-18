@@ -601,7 +601,19 @@ class ConversationStore {
       from: from,
       companion: AiMessagesCompanion(
         state: const Value('error'),
-        errorJson: Value(const AiStoredError.local('too_large').toJsonText()),
+        partsJson: from == AiMessageState.streaming
+            ? Value(
+                encodeParts([
+                  ErrorPart(
+                    code: AiErrorCode.tooLarge.wire,
+                    kind: 'invalidResponse',
+                  ),
+                ]),
+              )
+            : const Value.absent(),
+        errorJson: Value(
+          AiStoredError.local(AiErrorCode.tooLarge.wire).toJsonText(),
+        ),
       ),
     );
     if (n > 0) _notify();
@@ -680,8 +692,9 @@ class ConversationStore {
   /// `skipped` with [limitSkippedText] in the same transaction. Past the
   /// per-conversation blob cap the oldest turns are flattened in the same
   /// transaction. Parts over the row cap, or blobs that still do not fit, mark
-  /// a still-streaming message `error(too_large)` and throw [AiStoreTooLarge]
-  /// with nothing else written.
+  /// a still-streaming message `error(too_large)` with a standalone
+  /// `ErrorPart(too_large)` and throw [AiStoreTooLarge] with nothing else
+  /// written.
   Future<CompleteRoundResult> completeRound({
     required int messageId,
     required List<AiPart> finalParts,

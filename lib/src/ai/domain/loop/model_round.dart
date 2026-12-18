@@ -262,7 +262,10 @@ class ModelRound {
       return (result: const RoundResult.next(), committed: true);
     } on LoopStoreTooLarge {
       // The store marked the message `error(too_large)`.
-      return (result: const RoundResult.end(TurnState.error), committed: false);
+      return (
+        result: const RoundResult.end(TurnState.error, tooLargeView),
+        committed: false,
+      );
     }
   }
 

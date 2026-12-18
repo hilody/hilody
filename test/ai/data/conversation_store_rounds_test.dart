@@ -123,7 +123,36 @@ void main() {
         final m = (await store.message(a))!;
         expect(m.message.state, AiMessageState.error);
         expect(m.error?.code, 'too_large');
+        expect(m.message.parts, const [
+          ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+        ]);
         expect(await store.messages(chat), hasLength(2), reason: 'no card');
+      },
+    );
+
+    test(
+      'lost completeRound over parts cap returns lost without overwriting row',
+      () async {
+        await addUser(store, chat);
+        final a = await addStreaming(store, chat, live: 'partial');
+        await store.transition(
+          a,
+          from: AiMessageState.streaming,
+          to: AiMessageState.stopped,
+        );
+        final lost = await store.completeRound(
+          messageId: a,
+          finalParts: [TextPart('x' * (1024 * 1024 + 10))],
+          blob: 'b' * (300 * 1024),
+          calls: [ToolCardDraft(call: call('c'), needsConfirm: false)],
+        );
+        expect(lost.won, isFalse);
+        expect(lost.cardIds, isEmpty);
+        final m = (await store.message(a))!;
+        expect(m.message.state, AiMessageState.stopped);
+        expect(m.error, isNull);
+        expect(m.message.parts, isEmpty);
+        expect(await store.messages(chat), hasLength(2));
       },
     );
 
@@ -154,7 +183,12 @@ void main() {
         ),
         throwsA(isA<AiStoreTooLarge>()),
       );
-      expect((await tiny.message(a))!.message.state, AiMessageState.error);
+      final marked = (await tiny.message(a))!;
+      expect(marked.message.state, AiMessageState.error);
+      expect(marked.error?.code, 'too_large');
+      expect(marked.message.parts, const [
+        ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+      ]);
       expect(
         (await tiny.messages(chat))
             .where((m) => m.message.role == AiMessageRole.tool),
