@@ -70,6 +70,7 @@ class LoopDriver {
       cards: _cards,
       busy: () => _gate.busy,
       setState: _setState,
+      setView: (v) => _lastView = v,
       report: _report,
     );
   }
@@ -415,9 +416,10 @@ class LoopDriver {
         now: _ctx.now(),
       );
       switch (action) {
-        case Done():
+        case Done(:final limitReached):
+          if (limitReached) _lastView = limitReachedView;
           await _finish(
-            TurnState.idle,
+            limitReached ? TurnState.error : TurnState.idle,
             endTurn: true,
             turnId: transcript.turnId,
           );
@@ -440,16 +442,33 @@ class LoopDriver {
             _setState(TurnState.error);
             return;
           }
+        case SkipCards(
+          :final cards,
+          :final text,
+          :final reason,
+          :final haltTurn,
+        ):
+          if (!await _tools.skipCards(cards, text: text, reason: reason)) {
+            _lastView = internalErrorView;
+            await _finish(TurnState.error);
+            return;
+          }
+          if (haltTurn) {
+            _lastView = null;
+            await _finish(
+              TurnState.idle,
+              endTurn: true,
+              turnId: transcript.turnId,
+            );
+            return;
+          }
         case RunTools(:final cards):
           _setState(TurnState.runningTools);
           switch (await _tools.run(cards)) {
             case BatchEnd.done:
               break;
             case BatchEnd.limit:
-              _lastView = const ChatOutcomeView(
-                end: ChatMessageEnd.error,
-                card: ChatCardKind.limitReached,
-              );
+              _lastView = limitReachedView;
               await _finish(
                 TurnState.error,
                 endTurn: true,
@@ -463,6 +482,10 @@ class LoopDriver {
                 endTurn: true,
                 turnId: transcript.turnId,
               );
+              return;
+            case BatchEnd.failed:
+              _lastView = internalErrorView;
+              await _finish(TurnState.error);
               return;
           }
         case RunModel():

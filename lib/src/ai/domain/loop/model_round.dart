@@ -23,11 +23,6 @@ const _tooLargeView = ChatOutcomeView(
   errorCode: AiErrorCode.tooLarge,
 );
 
-const _limitReachedView = ChatOutcomeView(
-  end: ChatMessageEnd.error,
-  card: ChatCardKind.limitReached,
-);
-
 /// How a model round ended, for the pump.
 class RoundResult {
   const RoundResult.next() : goOn = true, state = TurnState.idle, view = null;
@@ -202,16 +197,10 @@ class ModelRound {
     final drafts = <CardDraft>[];
     for (final c in output.calls) {
       if (limitHit) {
-        drafts.add(
-          CardDraft(
-            call: c.part,
-            terminal: (
-              state: AiMessageState.skipped,
-              text: limitSkippedText,
-              limit: false,
-            ),
-          ),
-        );
+        // Left non-terminal so the store skips it atomically with
+        // limitSkippedText, or with tooLargeSkippedText when the blob is over
+        // its cap.
+        drafts.add(CardDraft(call: c.part));
         continue;
       }
       if (c.refusal != null) {
@@ -229,21 +218,7 @@ class ModelRound {
       }
       final check = await _previewCall(c.part, permission);
       if (check.refusal != null) {
-        if (check.limit) {
-          limitHit = true;
-          for (var i = 0; i < drafts.length; i++) {
-            if (drafts[i].terminal == null) {
-              drafts[i] = CardDraft(
-                call: drafts[i].call,
-                terminal: (
-                  state: AiMessageState.skipped,
-                  text: limitSkippedText,
-                  limit: false,
-                ),
-              );
-            }
-          }
-        }
+        if (check.limit) limitHit = true;
         drafts.add(
           CardDraft(
             call: c.part,
@@ -276,11 +251,11 @@ class ModelRound {
         );
       }
       // The blob did not fit, so this turn can never be sent whole again and
-      // a running turn is never flattened: the turn ends here. Calls of the
-      // round do not run (a reply without calls ends the turn on its own and
-      // is flattened when it does).
+      // a running turn is never flattened: the turn ends here. The store
+      // already inserted runnable (and limit) drafts as skipped in the same
+      // transaction (a reply without calls ends the turn on its own and is
+      // flattened when it does).
       if (commit.blobTooLarge && drafts.isNotEmpty) {
-        await _skipDrafts(commit.cardIds, drafts);
         return (
           result: const RoundResult.end(TurnState.error, _tooLargeView),
           committed: true,
@@ -288,7 +263,7 @@ class ModelRound {
       }
       if (limitHit) {
         return (
-          result: const RoundResult.end(TurnState.error, _limitReachedView),
+          result: const RoundResult.end(TurnState.error, limitReachedView),
           committed: true,
         );
       }
@@ -296,37 +271,6 @@ class ModelRound {
     } on LoopStoreTooLarge {
       // The store marked the message `error(too_large)`.
       return (result: const RoundResult.end(TurnState.error), committed: false);
-    }
-  }
-
-  /// Moves the cards stored for [drafts] (`pending` or `allowed`) to `skipped`
-  /// with the too-large text; drafts already stored in a terminal state or
-  /// moved by someone else are left alone.
-  Future<void> _skipDrafts(List<int> ids, List<CardDraft> drafts) async {
-    for (var i = 0; i < ids.length && i < drafts.length; i++) {
-      final draft = drafts[i];
-      if (draft.terminal != null) continue;
-      try {
-        await ctx.store.transition(
-          ids[i],
-          from: draft.needsConfirm
-              ? AiMessageState.pending
-              : AiMessageState.allowed,
-          to: AiMessageState.skipped,
-          parts: [
-            draft.call,
-            if (draft.needsConfirm)
-              ConfirmPart(
-                callId: draft.call.id,
-                status: ConfirmStatus.denied,
-                reason: AiErrorCode.tooLarge.wire,
-              ),
-            errorResult(draft.call, tooLargeSkippedText),
-          ],
-        );
-      } on Object catch (e, s) {
-        ctx.report(e, s);
-      }
     }
   }
 

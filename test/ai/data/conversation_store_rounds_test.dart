@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/database/database.dart';
 
 import 'conversation_store_fixtures.dart';
@@ -281,6 +282,144 @@ void main() {
       expect((await store.message(a))!.message.state, AiMessageState.stopped);
       expect(await store.messages(chat), hasLength(1));
     });
+
+    test(
+      'blob over cap skips runnable and limit drafts atomically and preserves '
+      'non-limit terminal refusals',
+      () async {
+        await addUser(store, chat);
+        final a = await addStreaming(store, chat, live: 'partial');
+        final r = await store.completeRound(
+          messageId: a,
+          finalParts: [
+            const TextPart('looking'),
+            call('c1'),
+            call('c2'),
+            call('c3'),
+            call('c4'),
+            call('c5'),
+          ],
+          blob: 'b' * (256 * 1024 + 1),
+          calls: [
+            ToolCardDraft(call: call('c1'), needsConfirm: false),
+            ToolCardDraft(call: call('c2'), needsConfirm: true),
+            ToolCardDraft(
+              call: call('c3'),
+              terminal: (
+                state: AiMessageState.error,
+                text: 'limit reached',
+                limit: true,
+              ),
+            ),
+            ToolCardDraft(
+              call: call('c4'),
+              terminal: (
+                state: AiMessageState.skipped,
+                text: 'not run: unknown tool',
+                limit: false,
+              ),
+            ),
+            ToolCardDraft(
+              call: call('c5'),
+              terminal: (
+                state: AiMessageState.error,
+                text: 'none of the ids is a song in the library: 99',
+                limit: false,
+              ),
+            ),
+          ],
+        );
+
+        expect(r.won, isTrue);
+        expect(r.blobTooLarge, isTrue);
+        expect(r.cardIds, hasLength(5));
+        expect(await store.openToolCards(chat), isEmpty);
+
+        final readCard = (await store.message(r.cardIds[0]))!;
+        expect(readCard.message.state, AiMessageState.skipped);
+        expect(readCard.error, isNull);
+        expect(readCard.message.parts, [
+          call('c1'),
+          errorResult(call('c1'), tooLargeSkippedText),
+        ]);
+
+        final askCard = (await store.message(r.cardIds[1]))!;
+        expect(askCard.message.state, AiMessageState.skipped);
+        expect(askCard.error, isNull);
+        expect(askCard.message.parts, [
+          call('c2'),
+          const ConfirmPart(
+            callId: 'c2',
+            status: ConfirmStatus.denied,
+            reason: 'too_large',
+          ),
+          errorResult(call('c2'), tooLargeSkippedText),
+        ]);
+
+        // Too-large wins over preview limit: no ErrorPart(limit_reached).
+        final limitCard = (await store.message(r.cardIds[2]))!;
+        expect(limitCard.message.state, AiMessageState.skipped);
+        expect(limitCard.error, isNull);
+        expect(limitCard.message.parts.whereType<ErrorPart>(), isEmpty);
+        expect(limitCard.message.parts, [
+          call('c3'),
+          errorResult(call('c3'), tooLargeSkippedText),
+        ]);
+
+        // Non-limit terminal refusals keep their own state and text (OP-2).
+        final parserRefusal = (await store.message(r.cardIds[3]))!;
+        expect(parserRefusal.message.state, AiMessageState.skipped);
+        expect(parserRefusal.message.parts, [
+          call('c4'),
+          errorResult(call('c4'), 'not run: unknown tool'),
+        ]);
+
+        final previewRefusal = (await store.message(r.cardIds[4]))!;
+        expect(previewRefusal.message.state, AiMessageState.error);
+        expect(previewRefusal.message.parts, [
+          call('c5'),
+          errorResult(
+            call('c5'),
+            'none of the ids is a song in the library: 99',
+          ),
+        ]);
+      },
+    );
+
+    test(
+      'stopped assistant with oversized terminal result returns lost without '
+      'throwing or writing',
+      () async {
+        final a = await addStreaming(store, chat);
+        await store.transition(
+          a,
+          from: AiMessageState.streaming,
+          to: AiMessageState.stopped,
+        );
+
+        final lost = await store.completeRound(
+          messageId: a,
+          finalParts: [call('c1')],
+          calls: [
+            ToolCardDraft(
+              call: call('c1'),
+              terminal: (
+                state: AiMessageState.error,
+                text: 'x' * (1024 * 1024 + 10),
+                limit: false,
+              ),
+            ),
+          ],
+        );
+
+        expect(lost.won, isFalse);
+        expect(lost.cardIds, isEmpty);
+        final msg = (await store.message(a))!;
+        expect(msg.message.state, AiMessageState.stopped);
+        expect(msg.error, isNull);
+        expect(await store.messages(chat), hasLength(1));
+      },
+    );
 
     test(
       'rollback on transaction failure with mixed drafts inserts nothing',

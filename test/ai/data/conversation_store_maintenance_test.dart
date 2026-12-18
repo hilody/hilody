@@ -148,7 +148,7 @@ void main() {
           store,
           chat,
           callId: 'c',
-          blob: 'b' * (256 * 1024 + 1),
+          blob: '{"b":1}',
         );
         await store.transition(
           round.card,
@@ -174,6 +174,14 @@ void main() {
               ],
             ),
           ],
+        );
+        // The follow-up reply carries a blob over its cap so endTurn flattens
+        // the turn.
+        final reply = await addStreaming(store, chat);
+        await store.completeRound(
+          messageId: reply,
+          finalParts: const [TextPart('done')],
+          blob: 'b' * (256 * 1024 + 1),
         );
 
         Future<TurnItemUsage> usage() async => TurnItemUsage.fromParts([

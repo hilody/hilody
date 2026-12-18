@@ -28,8 +28,77 @@ const writeStoppedBeforeChangeText = 'not run: stopped before the change';
 const writeStillRunningText =
     'not run: an earlier action timed out and may still be running';
 
+/// The card of a turn that hit the item limit.
+const limitReachedView = ChatOutcomeView(
+  end: ChatMessageEnd.error,
+  card: ChatCardKind.limitReached,
+);
+
 /// The stored error code of a turn that hit the item or call limit.
 const limitReachedCode = 'limit_reached';
+
+/// Stored on a `done` write row that settled during grace after a timeout so a
+/// retry after a failed sibling skip still knows the round halted.
+const batchHaltedCode = 'batch_halted';
+
+/// Stored on a `done` write row that finished after a Stop so a retry after a
+/// failed sibling skip still knows the round was stopped.
+const batchStoppedCode = 'batch_stopped';
+
+/// Whether [m] is a tool row that ended its turn by hitting the item limit.
+bool isLimitToolRow(AiMessage m) =>
+    m.role == AiMessageRole.tool &&
+    m.parts.any((p) => p is ErrorPart && p.code == limitReachedCode);
+
+/// Plain text of the [ToolResultPart] on [card], or null when it has none.
+String? resultTextOf(AiMessage card) {
+  for (final p in card.parts) {
+    if (p is ToolResultPart) {
+      return p.content.whereType<TextPart>().map((t) => t.text).join();
+    }
+  }
+  return null;
+}
+
+/// When a round already ended by item limit, write timeout, user stop or
+/// oversize blob (for instance after a sibling skip threw and left a later
+/// row `allowed`), returns the skip wording those open rows must receive
+/// instead of running. Null for a normal round.
+({String text, String? reason})? haltedRoundSkip(List<AiMessage> cards) {
+  for (final c in cards) {
+    if (isLimitToolRow(c) || resultTextOf(c) == limitSkippedText) {
+      return (text: limitSkippedText, reason: null);
+    }
+  }
+  for (final c in cards) {
+    final text = resultTextOf(c);
+    if (text == writeTimedOutText ||
+        text == writeTimedOutBeforeChangeText ||
+        text == writeStillRunningText ||
+        c.parts.any((p) => p is ErrorPart && p.code == batchHaltedCode)) {
+      return (text: writeStillRunningText, reason: null);
+    }
+  }
+  for (final c in cards) {
+    final text = resultTextOf(c);
+    // Match only a ToolBatch stop (`writeStoppedBeforeChangeText`,
+    // `confirm.reason == 'stopped'`, or `batchStoppedCode`), not a bare
+    // `stoppedByUserText` from a switch's `skipOpen(onlyAllowed: true)`,
+    // which leaves pending cards open for the user to allow afterwards.
+    if (text == writeStoppedBeforeChangeText ||
+        confirmOf(c)?.reason == 'stopped' ||
+        c.parts.any((p) => p is ErrorPart && p.code == batchStoppedCode)) {
+      return (text: stoppedByUserText, reason: 'stopped');
+    }
+  }
+  for (final c in cards) {
+    if (resultTextOf(c) == tooLargeSkippedText ||
+        confirmOf(c)?.reason == AiErrorCode.tooLarge.wire) {
+      return (text: tooLargeSkippedText, reason: AiErrorCode.tooLarge.wire);
+    }
+  }
+  return null;
+}
 
 ToolCallPart? callOf(AiMessage card) {
   for (final p in card.parts) {

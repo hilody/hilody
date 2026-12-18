@@ -1,4 +1,5 @@
 import '../conversation/ai_message.dart';
+import 'card_results.dart';
 
 /// What the chat is doing right now, for the screen.
 enum TurnState { idle, streaming, runningTools, awaitingConfirm, error }
@@ -40,6 +41,10 @@ class LoopTranscript {
     for (final r in rows)
       if (r.role == AiMessageRole.tool && r.seq > assistant.seq) r,
   ];
+
+  /// Whether any tool row of this turn hit the item limit (also after
+  /// flattening, when a calls-only assistant row may have been deleted).
+  bool get hitLimit => rows.any(isLimitToolRow);
 }
 
 /// The next step of a turn, decided by `ChatLoop.next`.
@@ -86,9 +91,30 @@ final class HealRunning extends LoopAction {
   final List<AiMessage> cards;
 }
 
-/// The turn is over.
+/// Open cards left behind by a failed skip in a halted, limited, stopped or
+/// too-large turn: skip them first, never run them.
+final class SkipCards extends LoopAction {
+  const SkipCards(
+    this.cards, {
+    required this.text,
+    this.reason,
+    this.haltTurn = false,
+  });
+
+  final List<AiMessage> cards;
+  final String text;
+  final String? reason;
+
+  /// Whether skipping these cards ends the turn immediately (halted / stopped
+  /// round) instead of continuing.
+  final bool haltTurn;
+}
+
+/// The turn is over. [limitReached] is true when it ended with the item limit.
 final class Done extends LoopAction {
-  const Done();
+  const Done({this.limitReached = false});
+
+  final bool limitReached;
 }
 
 /// Something could run but nothing the user did asks for it.

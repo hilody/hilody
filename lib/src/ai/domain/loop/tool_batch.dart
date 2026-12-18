@@ -21,6 +21,10 @@ enum BatchEnd {
 
   /// A write timed out: remaining calls were skipped and the turn ends idle.
   halt,
+
+  /// A store transition failed (skip or result write threw): the batch stopped
+  /// early and the turn ends in error.
+  failed,
 }
 
 /// Runs the allowed calls of one round in the model's order, one at a time.
@@ -39,18 +43,63 @@ class ToolBatch {
     for (final card in cards) {
       switch (end) {
         case BatchEnd.limit:
-          await _skip(card, limitSkippedText);
+          if (!await _skip(
+            card,
+            limitSkippedText,
+            from: AiMessageState.allowed,
+          )) {
+            return BatchEnd.failed;
+          }
         case BatchEnd.halt:
-          await _skip(card, writeStillRunningText);
+          if (!await _skip(
+            card,
+            writeStillRunningText,
+            from: AiMessageState.allowed,
+          )) {
+            return BatchEnd.failed;
+          }
+        case BatchEnd.failed:
+          return BatchEnd.failed;
         case BatchEnd.done:
           if (ctx.stopRequested) {
-            await _skip(card, stoppedByUserText, reason: 'stopped');
+            if (!await _skip(
+              card,
+              stoppedByUserText,
+              reason: 'stopped',
+              from: AiMessageState.allowed,
+            )) {
+              return BatchEnd.failed;
+            }
           } else {
             end = await _runOne(card);
+            if (end == BatchEnd.failed) return BatchEnd.failed;
           }
       }
     }
     return end;
+  }
+
+  /// Skips open [cards] (left behind after a failed skip in a halted, limited,
+  /// stopped or too-large turn). Re-reads each row from the store first; false
+  /// when a transition throws.
+  Future<bool> skipCards(
+    List<AiMessage> cards, {
+    required String text,
+    String? reason,
+  }) async {
+    for (final card in cards) {
+      final snap = await ctx.snapshot();
+      final fresh = snap == null ? null : ctx.cardById(snap, card.id);
+      if (fresh == null ||
+          (fresh.state != AiMessageState.allowed &&
+              fresh.state != AiMessageState.pending)) {
+        continue;
+      }
+      if (!await _skip(fresh, text, reason: reason, from: fresh.state)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Marks calls left `running` by a run that never stored its result as
@@ -72,15 +121,15 @@ class ToolBatch {
     return true;
   }
 
-  Future<void> _skip(
+  Future<bool> _skip(
     AiMessage card,
     String text, {
     String? reason,
     AiMessageState from = AiMessageState.allowed,
   }) async {
     final call = callOf(card);
-    if (call == null) return;
-    await _guard(
+    if (call == null) return true;
+    return _guard(
       () => ctx.store.transition(
         card.id,
         from: from,
@@ -90,11 +139,13 @@ class ToolBatch {
     );
   }
 
-  Future<void> _guard(Future<Object?> Function() body) async {
+  Future<bool> _guard(Future<Object?> Function() body) async {
     try {
       await body();
+      return true;
     } on Object catch (e, s) {
       ctx.report(e, s);
+      return false;
     }
   }
 
@@ -109,18 +160,34 @@ class ToolBatch {
     }
     final call = callOf(card);
     if (call == null) return BatchEnd.done;
+    final round = ctx.roundOf(snap, card);
+    if (snap.transcript != null) {
+      if (snap.transcript!.hitLimit) {
+        return await _skip(card, limitSkippedText)
+            ? BatchEnd.limit
+            : BatchEnd.failed;
+      }
+      if (round != null) {
+        final halt = haltedRoundSkip(snap.transcript!.cardsOf(round));
+        if (halt != null) {
+          return await _skip(card, halt.text, reason: halt.reason)
+              ? BatchEnd.halt
+              : BatchEnd.failed;
+        }
+      }
+    }
     final settings = await ctx.env.settings();
     final tool = ctx.env.registry.byName(call.name);
 
     final refusal = _storedRefusal(call, tool, settings.maxRounds);
     if (refusal != null) {
-      await _skip(card, refusalText(refusal));
-      return BatchEnd.done;
+      return await _skip(card, refusalText(refusal))
+          ? BatchEnd.done
+          : BatchEnd.failed;
     }
 
     final conversation = snap.conversation;
     final plugin = await ctx.env.plugin(conversation);
-    final round = ctx.roundOf(snap, card);
     // The Allow is bound to the call the user saw: its hash is stored with
     // the card, so the check holds after a restart too. A card that needed no
     // confirmation has none.
@@ -149,12 +216,13 @@ class ToolBatch {
       approvedHash: approvedHash,
     );
     if (decision is ExecRefused) {
-      await _skip(
-        card,
-        notAllowedNowText(decision.reason),
-        reason: decision.reason.code,
-      );
-      return BatchEnd.done;
+      return await _skip(
+            card,
+            notAllowedNowText(decision.reason),
+            reason: decision.reason.code,
+          )
+          ? BatchEnd.done
+          : BatchEnd.failed;
     }
 
     // The permission is checked again in the step that starts the call, so a
@@ -167,19 +235,21 @@ class ToolBatch {
       case CallStart.moved:
         return BatchEnd.done;
       case CallStart.readOnly:
-        await _skip(
-          card,
-          notAllowedNowText(ExecRefusal.readOnly),
-          reason: ExecRefusal.readOnly.code,
-        );
-        return BatchEnd.done;
+        return await _skip(
+              card,
+              notAllowedNowText(ExecRefusal.readOnly),
+              reason: ExecRefusal.readOnly.code,
+            )
+            ? BatchEnd.done
+            : BatchEnd.failed;
       case CallStart.notApproved:
-        await _skip(
-          card,
-          notAllowedNowText(ExecRefusal.notApproved),
-          reason: ExecRefusal.notApproved.code,
-        );
-        return BatchEnd.done;
+        return await _skip(
+              card,
+              notAllowedNowText(ExecRefusal.notApproved),
+              reason: ExecRefusal.notApproved.code,
+            )
+            ? BatchEnd.done
+            : BatchEnd.failed;
       case CallStart.started:
         return _execute(card, call, tool);
     }
@@ -259,19 +329,25 @@ class ToolBatch {
       parts = finishedParts(card, call, errorResult(call, text));
     } else {
       to = AiMessageState.done;
-      parts = finishedParts(
-        card,
-        call,
-        ToolResultPart(
-          id: call.id,
-          providerId: call.providerId,
-          name: call.name,
-          content: [TextPart(outcome.text)],
+      parts = [
+        ...finishedParts(
+          card,
+          call,
+          ToolResultPart(
+            id: call.id,
+            providerId: call.providerId,
+            name: call.name,
+            content: [TextPart(outcome.text)],
+          ),
+          done: outcome.done?.toPart(call.id),
         ),
-        done: outcome.done?.toPart(call.id),
-      );
+        if (isWrite && timedOut)
+          const ErrorPart(code: batchHaltedCode, kind: 'halted')
+        else if (isWrite && ctx.stopRequested)
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ];
     }
-    await _guard(
+    if (!await _guard(
       () => ctx.store.transition(
         card.id,
         from: AiMessageState.running,
@@ -279,7 +355,9 @@ class ToolBatch {
         parts: parts,
         error: error,
       ),
-    );
+    )) {
+      return BatchEnd.failed;
+    }
     // A write that settled in the grace with the item limit ends the turn as
     // a limit, so the live card matches the stored `limit_reached` row.
     if (limit) return BatchEnd.limit;

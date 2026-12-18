@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_rows.dart';
+import 'package:hilody/src/ai/data/loop_store_adapter.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
@@ -34,6 +36,81 @@ class _CountingPlayback extends FakePlayback {
   Future<NowPlayingSnapshot> nowPlaying() {
     nowPlayingCalls++;
     return super.nowPlaying();
+  }
+}
+
+class _CrashAfterCommitStore extends LoopStoreAdapter {
+  _CrashAfterCommitStore(super.store, this.onAfterCommit);
+
+  final Future<void> Function() onAfterCommit;
+  bool _fired = false;
+
+  @override
+  Future<RoundCommit?> completeRound(
+    int messageId, {
+    required List<AiPart> parts,
+    String? blob,
+    List<CardDraft> calls = const [],
+  }) async {
+    final res = await super.completeRound(
+      messageId,
+      parts: parts,
+      blob: blob,
+      calls: calls,
+    );
+    if (!_fired && res != null) {
+      _fired = true;
+      await onAfterCommit();
+      throw StateError('crash right after commit');
+    }
+    return res;
+  }
+}
+
+class _FailTransitionStore extends LoopStoreAdapter {
+  _FailTransitionStore(
+    super.store, {
+    required this.failFrom,
+    required this.failTo,
+  });
+
+  final AiMessageState failFrom;
+  final AiMessageState failTo;
+  int thrown = 0;
+
+  @override
+  Future<bool> transition(
+    int messageId, {
+    required AiMessageState from,
+    required AiMessageState to,
+    List<AiPart>? parts,
+    LoopError? error,
+  }) {
+    if (from == failFrom && to == failTo && thrown == 0) {
+      thrown++;
+      throw StateError('injected transition failure');
+    }
+    return super.transition(
+      messageId,
+      from: from,
+      to: to,
+      parts: parts,
+      error: error,
+    );
+  }
+}
+
+class _HangingPlayableLibrary extends FakeLibrary {
+  _HangingPlayableLibrary(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<({List<TrackRow> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  ) async {
+    await gate.future;
+    return super.playableOf(ids);
   }
 }
 
@@ -164,6 +241,127 @@ void main() {
       final confirm = confirmOf(card)!;
       expect(confirm.status, ConfirmStatus.denied);
       expect(confirm.reason, 'too_large');
+    });
+
+    test('blob over cap with read, ask write and limit write stores all three '
+        'skipped too-large atomically; crash after commit leaves nothing '
+        'runnable and live + reloaded views are too-large', () async {
+      final playbackWrite = FakePlaybackWrite();
+      Step bigComboReply() =>
+          (ctl) async => RunOk(
+            jsonEncode({
+              'finish': 'tool_calls',
+              'text': 'looking',
+              'toolCalls': [
+                toolCall('read_a'),
+                toolCall('write_a'),
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+              ],
+              'provider': {'blob': 'x' * (300 * 1024)},
+            }),
+            pluginVersion: '3',
+          );
+
+      // 1. Crash right after completeRound commits (before endTurn flattens).
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: [
+          FakeTool('read_a'),
+          _write('write_a'),
+          const RemoveFromQueueTool(),
+        ],
+        script: [bigComboReply(), replies('never')],
+      );
+      rig.env.toolEnv = fakeEnv(playbackWrite: playbackWrite);
+      var hookFired = 0;
+      final crashStore = _CrashAfterCommitStore(rig.store, () async {
+        hookFired++;
+        // Immediately after commit, before any driver follow-up write,
+        // every draft is already skipped too-large with no open cards and
+        // no limit error part.
+        final cardsAtCommit = await rig.cards();
+        expect(cardStates(cardsAtCommit), [
+          'read_a:skipped',
+          'write_a:skipped',
+          'remove_from_queue:skipped',
+        ]);
+        for (final c in cardsAtCommit) {
+          expect(resultText(c), tooLargeSkippedText);
+          expect(c.parts.whereType<ErrorPart>(), isEmpty);
+        }
+        expect(confirmOf(cardsAtCommit[1])!.status, ConfirmStatus.denied);
+        expect(confirmOf(cardsAtCommit[1])!.reason, 'too_large');
+        expect(await rig.store.openToolCards(rig.conv.id), isEmpty);
+      });
+      await rig.driver.dispose();
+      rig.driver = LoopDriver(
+        conversationId: rig.conv.id,
+        store: crashStore,
+        runner: rig.runner,
+        env: rig.env,
+        now: () => rig.clock(),
+        newBoundary: () => 'kfixedbound',
+        onInternalError: (e, s) => rig.errors.add(e),
+      );
+
+      await rig.send('go');
+      expect(hookFired, 1);
+      expect(await rig.store.openToolCards(rig.conv.id), isEmpty);
+
+      // Reload and retry on a fresh driver: nothing runnable, no model call,
+      // ends with too-large card and flattens.
+      final restarted = rig.newDriver();
+      await restarted.inspect();
+      await ((await restarted.retry()) as DriverStarted).done;
+      expect(rig.runner.runs, 1);
+      expect(rig.tool('read_a').runs, isEmpty);
+      expect(rig.tool('write_a').runs, isEmpty);
+      expect(playbackWrite.removals, isEmpty);
+      expect(restarted.turnState, TurnState.error);
+      expect(restarted.lastView?.card, ChatCardKind.tooLarge);
+      final afterReload = await rig.rows();
+      expect(
+        afterReload
+            .expand((m) => m.parts)
+            .whereType<ErrorPart>()
+            .where((p) => p.code == limitReachedCode),
+        isEmpty,
+      );
+      final errorRow = afterReload.last;
+      expect(errorRow.state, AiMessageState.error);
+      expect(errorRow.parts.whereType<ErrorPart>().single.code, 'too_large');
+      await restarted.dispose();
+
+      // 2. Normal completion (no crash): live view is too-large, and after
+      // flattening no limit card survives on reload.
+      await rig.dispose();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: [
+          FakeTool('read_a'),
+          _write('write_a'),
+          const RemoveFromQueueTool(),
+        ],
+        script: [bigComboReply(), replies('never')],
+      );
+      await rig.send('go');
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView?.card, ChatCardKind.tooLarge);
+      final rows = await rig.rows();
+      expect(
+        rows
+            .expand((m) => m.parts)
+            .whereType<ErrorPart>()
+            .where((p) => p.code == limitReachedCode),
+        isEmpty,
+      );
+      final surviving = await rig.cards();
+      expect(surviving, hasLength(1));
+      expect(surviving.single.state, AiMessageState.skipped);
+      expect(confirmOf(surviving.single)!.reason, 'too_large');
+      expect(rig.errors, isEmpty);
     });
   });
 
@@ -638,5 +836,323 @@ void main() {
         expect(rig.errors, isEmpty);
       },
     );
+
+    test(
+      'a turn ended by a preview limit stays ended on reload, flattening and '
+      'retry; a new user message runs normally',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: [const RemoveFromQueueTool(), FakeTool('read_a')],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+                toolCall('read_a'),
+              ],
+            ),
+            replies('next turn ok'),
+          ],
+        );
+
+        await rig.send('clear queue');
+        expect(rig.runner.runs, 1);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+
+        // Fresh driver inspects and retries: stays error + limit card, zero
+        // model rounds and zero tool calls.
+        final reloaded = rig.newDriver();
+        expect(
+          await reloaded.inspect(),
+          isA<Done>().having((d) => d.limitReached, 'limitReached', isTrue),
+        );
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+        await ((await reloaded.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+        await reloaded.dispose();
+
+        // Also after flattening (the calls-only assistant row is deleted).
+        final turnId = (await rig.rows()).first.id;
+        expect(await rig.store.flattenTurn(turnId), isTrue);
+        expect(
+          (await rig.rows()).where((m) => m.role == AiMessageRole.assistant),
+          isEmpty,
+        );
+
+        final afterFlatten = rig.newDriver();
+        expect(
+          await afterFlatten.inspect(),
+          isA<Done>().having((d) => d.limitReached, 'limitReached', isTrue),
+        );
+        expect(afterFlatten.turnState, TurnState.error);
+        expect(afterFlatten.lastView?.card, ChatCardKind.limitReached);
+        await ((await afterFlatten.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+
+        // A new user message starts a new turn normally.
+        final next = await afterFlatten.send([const TextPart('try again')]);
+        await (next as DriverStarted).done;
+        expect(rig.runner.runs, 2);
+        expect(afterFlatten.turnState, TurnState.idle);
+        expect(rig.errors, isEmpty);
+        await afterFlatten.dispose();
+      },
+    );
+
+    test(
+      'a turn ended by a runtime limit stays ended on reload and retry; a new '
+      'user message runs normally',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [const RemoveFromQueueTool(), FakeTool('read_a')],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+                toolCall('read_a'),
+              ],
+            ),
+            replies('next turn ok'),
+          ],
+        );
+
+        await rig.send('clear queue');
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+
+        final reloaded = rig.newDriver();
+        expect(
+          await reloaded.inspect(),
+          isA<Done>().having((d) => d.limitReached, 'limitReached', isTrue),
+        );
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+        await ((await reloaded.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+
+        final next = await reloaded.send([const TextPart('another')]);
+        await (next as DriverStarted).done;
+        expect(rig.runner.runs, 2);
+        expect(reloaded.turnState, TurnState.idle);
+        expect(rig.errors, isEmpty);
+        await reloaded.dispose();
+      },
+    );
   });
+
+  group('failed skip and failed transition safety (09-R12)', () {
+    test(
+      'store throwing on first sibling skip after write timeout stops batch in '
+      'error and a second driver retry never runs the sibling',
+      () async {
+        final pw = FakePlaybackWrite();
+        final gate = Completer<void>();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [QueueTracksTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [2],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [3],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(
+          library: _HangingPlayableLibrary(gate),
+          playbackWrite: pw,
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          toolTimeout: const Duration(milliseconds: 50),
+          writeGrace: const Duration(milliseconds: 50),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        await rig.send('go');
+
+        expect(failStore.thrown, 1);
+        expect(rig.errors, hasLength(1));
+        expect(rig.driver.turnState, TurnState.error);
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'queue_tracks:unknown',
+          'queue_tracks:allowed',
+          'queue_tracks:allowed',
+        ]);
+
+        // Second driver retries with a healthy library and store: the siblings
+        // that failed to skip must be skipped first and NEVER run.
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'queue_tracks:unknown',
+          'queue_tracks:skipped',
+          'queue_tracks:skipped',
+        ]);
+        expect(resultText((await rig.cards())[1]), writeStillRunningText);
+        expect(resultText((await rig.cards())[2]), writeStillRunningText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      },
+    );
+
+    test(
+      'store throwing on sibling skip after runtime limit stops batch in error '
+      'and a second driver retry skips the sibling without running it',
+      () async {
+        final pw = FakePlaybackWrite();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [RemoveFromQueueTool(), QueueTracksTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        await rig.send('go');
+
+        expect(failStore.thrown, 1);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'remove_from_queue:error',
+          'queue_tracks:allowed',
+        ]);
+
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'remove_from_queue:error',
+          'queue_tracks:skipped',
+        ]);
+        expect(resultText((await rig.cards())[1]), limitSkippedText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.error);
+        expect(second.lastView?.card, ChatCardKind.limitReached);
+        await second.dispose();
+      },
+    );
+
+    test('store throwing on result transition stops batch in error without '
+        'running later siblings', () async {
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: [FakeTool('read_a'), const QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('read_a'),
+              toolCall('queue_tracks', {
+                'trackIds': [1],
+              }),
+            ],
+          ),
+          replies('never'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+      final failStore = _FailTransitionStore(
+        rig.store,
+        failFrom: AiMessageState.running,
+        failTo: AiMessageState.done,
+      );
+      await rig.driver.dispose();
+      rig.driver = LoopDriver(
+        conversationId: rig.conv.id,
+        store: failStore,
+        runner: rig.runner,
+        env: rig.env,
+        now: () => rig.clock(),
+        newBoundary: () => 'kfixedbound',
+        onInternalError: (e, s) => rig.errors.add(e),
+      );
+
+      await rig.send('go');
+
+      expect(failStore.thrown, 1);
+      expect(rig.driver.turnState, TurnState.error);
+      expect(pw.queued, isEmpty);
+      expect(cardStates(await rig.cards()), [
+        'read_a:running',
+        'queue_tracks:allowed',
+      ]);
+      expect(rig.runner.runs, 1);
+    });
+  });
+
 }

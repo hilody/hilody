@@ -7,7 +7,9 @@ import '../domain/conversation/ai_conversation.dart';
 import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/conversation/parts_codec.dart';
-import '../domain/loop/card_results.dart' show limitReachedCode;
+import '../domain/loop/card_results.dart'
+    show errorResult, limitReachedCode, limitSkippedText, tooLargeSkippedText;
+import '../domain/output/ai_error_code.dart';
 import '../domain/permission.dart';
 import 'conversation_maintenance.dart';
 import 'conversation_queries.dart';
@@ -660,13 +662,20 @@ class ConversationStore {
   /// writes, `allowed` for runnable calls, or directly `skipped` / `error`
   /// with its result and optional limit error when [ToolCardDraft.terminal]
   /// is set). When the message is no longer streaming nothing is written and
-  /// the result is lost.
+  /// the result is lost (even if parts are over the size cap).
   ///
-  /// A [blob] over its cap is replaced by [oversizeBlobMarker]; call
-  /// [endTurn] when the turn ends. Past the per-conversation blob cap the
-  /// oldest turns are flattened in the same transaction. Parts over the row
-  /// cap, or blobs that still do not fit, mark the message `error(too_large)`
-  /// and throw [AiStoreTooLarge] with nothing else written.
+  /// A [blob] over its cap is replaced by [oversizeBlobMarker]; every
+  /// non-terminal draft (and any preview-limit draft, since too-large wins
+  /// over the item limit) is inserted directly as `skipped` with
+  /// [tooLargeSkippedText] in the same transaction (pending drafts keep a
+  /// denied `too_large` confirm part), while non-limit terminal refusals keep
+  /// their own outcome. Call [endTurn] when the turn ends. When the blob fits
+  /// and a draft carries a preview limit, non-terminal siblings are inserted as
+  /// `skipped` with [limitSkippedText] in the same transaction. Past the
+  /// per-conversation blob cap the oldest turns are flattened in the same
+  /// transaction. Parts over the row cap, or blobs that still do not fit, mark
+  /// a still-streaming message `error(too_large)` and throw [AiStoreTooLarge]
+  /// with nothing else written.
   Future<CompleteRoundResult> completeRound({
     required int messageId,
     required List<AiPart> finalParts,
@@ -674,6 +683,9 @@ class ConversationStore {
     List<ToolCardDraft> calls = const [],
   }) async {
     final partsJson = encodeParts(finalParts);
+    final tooLargeBlob = blob != null && utf8Size(blob) > limits.blobBytes;
+    final limitHit =
+        !tooLargeBlob && calls.any((c) => c.terminal?.limit == true);
     final cards = <({String state, String partsJson, String? errorJson})>[];
     for (final c in calls) {
       final terminal = c.terminal;
@@ -686,23 +698,55 @@ class ConversationStore {
             'illegal terminal tool draft state ${terminal.state.wire}',
           );
         }
+        if (tooLargeBlob && terminal.limit) {
+          cards.add((
+            state: AiMessageState.skipped.wire,
+            partsJson: encodeParts([
+              c.call,
+              errorResult(c.call, tooLargeSkippedText),
+            ]),
+            errorJson: null,
+          ));
+        } else {
+          cards.add((
+            state: terminal.state.wire,
+            partsJson: encodeParts([
+              c.call,
+              errorResult(c.call, terminal.text),
+              if (terminal.limit)
+                const ErrorPart(
+                  code: limitReachedCode,
+                  kind: 'invalidResponse',
+                ),
+            ]),
+            errorJson: terminal.limit
+                ? const AiStoredError.local(limitReachedCode).toJsonText()
+                : null,
+          ));
+        }
+      } else if (tooLargeBlob) {
         cards.add((
-          state: terminal.state.wire,
+          state: AiMessageState.skipped.wire,
           partsJson: encodeParts([
             c.call,
-            ToolResultPart(
-              id: c.call.id,
-              providerId: c.call.providerId,
-              name: c.call.name,
-              isError: true,
-              content: [TextPart(terminal.text)],
-            ),
-            if (terminal.limit)
-              const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
+            if (c.needsConfirm)
+              ConfirmPart(
+                callId: c.call.id,
+                status: ConfirmStatus.denied,
+                reason: AiErrorCode.tooLarge.wire,
+              ),
+            errorResult(c.call, tooLargeSkippedText),
           ]),
-          errorJson: terminal.limit
-              ? const AiStoredError.local(limitReachedCode).toJsonText()
-              : null,
+          errorJson: null,
+        ));
+      } else if (limitHit) {
+        cards.add((
+          state: AiMessageState.skipped.wire,
+          partsJson: encodeParts([
+            c.call,
+            errorResult(c.call, limitSkippedText),
+          ]),
+          errorJson: null,
         ));
       } else {
         cards.add((
@@ -716,7 +760,6 @@ class ConversationStore {
         ));
       }
     }
-    final tooLargeBlob = blob != null && utf8Size(blob) > limits.blobBytes;
     try {
       _checkPartsSize(partsJson);
       for (final card in cards) {
@@ -768,7 +811,9 @@ class ConversationStore {
       if (result.won) _notify();
       return result;
     } on AiStoreTooLarge {
-      await _markTooLarge(messageId, AiMessageState.streaming);
+      if (!await _markTooLarge(messageId, AiMessageState.streaming)) {
+        return const CompleteRoundResult.lost();
+      }
       rethrow;
     }
   }
