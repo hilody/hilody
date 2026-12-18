@@ -28,6 +28,7 @@ extension _Session on PlayerController {
     }
     _queue = session.queue;
     _repeatTimes = session.repeatTimes;
+    _repeatEntry = _queue.currentItem?.entryId;
     _context = session.context;
     _position = session.position;
     _startAt = session.position;

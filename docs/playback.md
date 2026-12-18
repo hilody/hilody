@@ -197,10 +197,15 @@ stale events and repeat-one loops.
   `0..99`. Never uses `loop-file`; loops hand current as `next` with a new
   handoff. Each counted loop uses one play even when the engine reloads
   the entry without a gapless handoff. A repeat count belongs to the entry it
-  was set on: any change of the current entry drops it (persisting `0`), and
-  when dropped by an entry change rather than running out naturally,
-  `RepeatCountDropped` offers to apply the same count to the now-current
-  entry. `cycleRepeat` steps
+  was set on: restore and same-entry loops keep it, and running out naturally
+  raises no notice. Any change of the current entry drops the count (persisting
+  `0`): user navigation (Next, Previous, picking another row), queue replace,
+  removing the current entry, undo that changes the current entry, and an
+  automatic hand-over race emit `RepeatCountDropped` to offer applying the same
+  count to the now-current entry; failure, unplayable-skip, cut-short, and
+  sleep-stop paths still drop the count but emit no `RepeatCountDropped` so
+  their failure or skip notice (and Retry action) stays on screen.
+  `cycleRepeat` steps
   `off -> all -> one -> off` (revision-guarded
   undo from `allShuffled`/count). `previousPressed` obeys
   `playback.previous_button`; swipes call `previous()`.

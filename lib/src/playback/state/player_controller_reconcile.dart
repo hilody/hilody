@@ -159,7 +159,6 @@ extension _Reconcile on PlayerController {
     TrackId? firstSkipped;
     UnplayableReason? firstReason;
     var skipped = 0;
-    var droppedRepeat = 0;
     while (true) {
       final item = _queue.currentItem!;
       final resolved = await _playableAt(_queue.current!, cache);
@@ -186,10 +185,7 @@ extension _Reconcile on PlayerController {
         break;
       }
       _queue = _queue.withCurrent(i, _queue.playNextRunIds);
-      if (_repeatTimes > 0) {
-        droppedRepeat = _repeatTimes;
-        _dropRepeatTimes();
-      }
+      _syncRepeatOwner(notify: false);
       _rewind();
       _forceReload = true;
     }
@@ -206,7 +202,6 @@ extension _Reconcile on PlayerController {
       if (_loaded != null || _focusKept) await _halt();
       return;
     }
-    if (droppedRepeat > 0) _notifyRepeatDropped(droppedRepeat);
 
     final current = _queue.currentItem!;
     if (await _stopPausedLoad(playable!, current.entryId)) return;

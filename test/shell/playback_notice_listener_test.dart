@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_loading.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -854,5 +855,32 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'failure skip with a repeat count keeps the failure text on screen',
+      (tester) async {
+        final host = await pumpWithPlayer(
+          tester,
+          const PlaybackNoticeListener(child: Text('page')),
+        );
+        await tester.pump();
+        await host.run(tester, () => host.h.c.setRepeatTimes(2));
+        await host.run(
+          tester,
+          () async =>
+              host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file')),
+        );
+        await settleIo(tester);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Could not play “T0”'), findsOneWidget);
+        expect(find.text('Song changed, repeat not set'), findsNothing);
+        expect(find.text('Repeat this song'), findsNothing);
+        final repeatTimes = await tester.runAsync(
+          () async => (await host.h.c.queueView.first).repeatTimes,
+        );
+        expect(repeatTimes, 0);
+      },
+    );
   });
 }

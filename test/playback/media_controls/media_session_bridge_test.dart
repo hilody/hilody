@@ -987,6 +987,67 @@ void main() {
       expect(recording.commandsSeen.whereType<Play>(), hasLength(1));
       expect(h.c.intent, PlayIntent.playing);
     });
+
+    for (final (label, send, expectedIntent)
+        in <(String, Future<void> Function(AndroidMediaHandler), PlayIntent)>[
+          ('Pause', (handler) => handler.pause(), PlayIntent.paused),
+          ('PlayPause', (handler) => handler.click(), PlayIntent.paused),
+          ('Stop', (handler) => handler.stop(), PlayIntent.stopped),
+        ]) {
+      test(
+        'synchronous $label updates playing state before the controller settles across an interruption',
+        () async {
+          await make();
+          final handler = AndroidMediaHandler();
+          final session = _FakeAudioSession();
+          final recording = _RecordingControls(handler, session);
+          final androidBridge = MediaSessionBridge(
+            controls: recording,
+            infoOf: (id) async =>
+                (await loadTrackInfos(h.db, [id])).firstOrNull,
+            artPathOf: (_) => null,
+          );
+          addTearDown(() async {
+            androidBridge.dispose();
+            await recording.dispose();
+            await session.close();
+          });
+          androidBridge.attach(h.c);
+
+          await h.play();
+          await h.settle();
+          await androidBridge.flush();
+
+          // Hold the controller chain so the queued command has not run or
+          // published playing=false when the interruption arrives and ends.
+          final gate = Completer<void>();
+          h.engine.seekGate = gate.future;
+          final hold = h.c.seek(Duration.zero);
+          await pumpEventQueue();
+
+          await send(handler);
+          await pumpEventQueue();
+          expect(h.c.intent, PlayIntent.playing);
+
+          session.interruption.add(
+            AudioInterruptionEvent(true, AudioInterruptionType.pause),
+          );
+          await pumpEventQueue();
+          session.interruption.add(
+            AudioInterruptionEvent(false, AudioInterruptionType.pause),
+          );
+          await pumpEventQueue();
+
+          gate.complete();
+          await hold;
+          await h.settle();
+          await androidBridge.flush();
+
+          expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+          expect(h.c.intent, expectedIntent);
+        },
+      );
+    }
   });
 
   group('focus gate', () {

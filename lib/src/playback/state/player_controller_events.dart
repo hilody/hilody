@@ -115,11 +115,7 @@ extension _Events on PlayerController {
     // Decided with the queue and count before this move.
     final sleep = natural && _sleepStopNow(_queue);
     final changed = index != _queue.current;
-    var droppedRepeat = 0;
     if (sleep) {
-      _dropRepeatTimes();
-    } else if (changed && _repeatTimes > 0) {
-      droppedRepeat = _repeatTimes;
       _dropRepeatTimes();
     } else if (natural && !changed && _repeatTimes > 0) {
       // The same entry again: a loop of a counted repeat uses one play up.
@@ -127,7 +123,7 @@ extension _Events on PlayerController {
       _writeSetting(repeatCountSetting, _repeatTimes);
     }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
-    if (droppedRepeat > 0) _notifyRepeatDropped(droppedRepeat);
+    _syncRepeatOwner(notify: natural && !sleep && skip == null);
     final handed = token == _handedNext;
     final handedLength = handed ? _handedDurationMs : null;
     _loaded = token;
@@ -264,7 +260,7 @@ extension _Events on PlayerController {
         _notice(const QueueEnd());
         return;
       }
-      _jump(i, user: false);
+      _jump(i, user: false, notifyRepeatDrop: false);
       final next = _handedNext;
       if (next != null && next.entryId == _queue.currentItem?.entryId) {
         _pairedFailureToken = next;

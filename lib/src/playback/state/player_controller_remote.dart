@@ -101,7 +101,7 @@ extension _Remote on PlayerController {
     _loaded = null;
     // Both tokens are null now: this drops every stream URI, as _halt does.
     _pruneRemote();
-    if (index >= 0) _jump(index, user: false);
+    if (index >= 0) _jump(index, user: false, notifyRepeatDrop: false);
   }
 
   /// A remote current is opened only when the user wants playback and its
@@ -253,7 +253,9 @@ extension _Remote on PlayerController {
     // Retry after a failure starts a listen of its own.
     _listenAs = null;
     final index = _queue.indexOfEntry(token.entryId);
-    if (index >= 0 && index != _queue.current) _jump(index, user: false);
+    if (index >= 0 && index != _queue.current) {
+      _jump(index, user: false, notifyRepeatDrop: false);
+    }
     _intent = PlayIntent.paused;
     await _halt();
     final now = _nowMs();
