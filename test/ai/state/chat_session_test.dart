@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -132,6 +133,8 @@ class _FlakySkipConversationStore extends ConversationStore {
   bool failAppendUser = false;
   Completer<void>? holdAppendUser;
   Completer<void>? reachedAppendUser;
+  Completer<void>? holdClose;
+  Completer<void>? reachedClose;
   int skipsSeen = 0;
   int? pauseTransitionMessageId;
   Completer<void>? transitionPaused;
@@ -172,6 +175,13 @@ class _FlakySkipConversationStore extends ConversationStore {
       }
       if (failAppendUser) {
         throw StateError('injected session appendUser failure');
+      }
+    } else {
+      final hold = holdClose;
+      if (hold != null) {
+        holdClose = null;
+        reachedClose?.complete();
+        await hold.future;
       }
     }
     var txSkips = 0;
@@ -1729,6 +1739,196 @@ void main() {
       expect(resultTextOf(after), stoppedByUserText);
     },
   );
+
+  test('P1: invalidating chatSessionProvider during a held failing Stop close '
+      'preserves the latch across reopen before and after releasing old flight', () async {
+    final records = <LogRecord>[];
+    final logSub = Logger('ai.chat').onRecord.listen(records.add);
+    addTearDown(logSub.cancel);
+
+    void expectOnlyInjectedCloseErrors() {
+      for (final r in records) {
+        if (r.error == null) continue;
+        expect(
+          r.error.toString(),
+          contains('injected session close failure'),
+          reason: 'unexpected logged error: ${r.error}',
+        );
+      }
+    }
+
+    // 1) Reopen BEFORE releasing the old failing flight (while storage still
+    // fails), then release the old flight, then restore storage and commit.
+    {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) =>
+            flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+              ..healthy = true,
+      );
+      final convId = await t.session.newConversation();
+      t.engine.rounds.add(
+        ScriptedRound.calls([
+          {'name': 'write_probe', 'args': <String, Object?>{}},
+        ]),
+      );
+      await t.sendAndWait('run write');
+      final card = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      final callId = callOf(card)!.id;
+
+      final holdClose = Completer<void>();
+      final reachedClose = Completer<void>();
+      flakyStore
+        ..healthy = false
+        ..holdClose = holdClose
+        ..reachedClose = reachedClose;
+
+      final stopFuture = t.session.stop();
+      await reachedClose.future;
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Invalidate chatSessionProvider while the failing close is held.
+      t.container.invalidate(chatSessionProvider);
+
+      // Reopen BEFORE releasing the old flight while storage still fails.
+      expect(await t.session.open(convId), isTrue);
+      expect(t.session.state.turnState, TurnState.error);
+      expect(t.session.state.lastView, internalErrorView);
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+      expect(await t.session.allow(callId), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+
+      // Release the old failing flight: no disposed-Ref exception, debt stays.
+      holdClose.complete();
+      await stopFuture;
+      expectOnlyInjectedCloseErrors();
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Restore storage and reopen: close commits, debt clears, zero runs.
+      await t.session.newConversation();
+      flakyStore.healthy = true;
+      expect(await t.session.open(convId), isTrue);
+      expect(t.session.state.turnState, TurnState.idle);
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isFalse);
+      expect(await t.session.allow(callId), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+      final after = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      expect(after.state, AiMessageState.skipped);
+      expect(resultTextOf(after), stoppedByUserText);
+      await t.dispose();
+      records.clear();
+    }
+
+    // 2) Reopen AFTER releasing the old failing flight (storage healthy on
+    // reopen): old flight fails without disposed-Ref exception and leaves
+    // debt set; reopen closes the pending-only round and never executes it.
+    {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) =>
+            flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+              ..healthy = true,
+      );
+      final convId = await t.session.newConversation();
+      t.engine.rounds.add(
+        ScriptedRound.calls([
+          {'name': 'write_probe', 'args': <String, Object?>{}},
+        ]),
+      );
+      await t.sendAndWait('run write');
+      final card = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      final callId = callOf(card)!.id;
+
+      final holdClose = Completer<void>();
+      final reachedClose = Completer<void>();
+      flakyStore
+        ..healthy = false
+        ..holdClose = holdClose
+        ..reachedClose = reachedClose;
+
+      final stopFuture = t.session.stop();
+      await reachedClose.future;
+      t.container.invalidate(chatSessionProvider);
+
+      // Release old failing flight before reopening.
+      holdClose.complete();
+      await stopFuture;
+      expectOnlyInjectedCloseErrors();
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Reopen healthy: Stop debt closes pending-only card; Allow never runs.
+      flakyStore.healthy = true;
+      expect(await t.session.open(convId), isTrue);
+      expect(t.session.state.turnState, TurnState.idle);
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isFalse);
+      expect(await t.session.allow(callId), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+      final after = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      expect(after.state, AiMessageState.skipped);
+      expect(resultTextOf(after), stoppedByUserText);
+      await t.dispose();
+      records.clear();
+    }
+
+    // 3) Token ownership: a stale succeeding close from an invalidated
+    // driver cannot clear newer Stop debt registered by a replacement driver.
+    {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) =>
+            flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+              ..healthy = true,
+      );
+      final convId = await t.session.newConversation();
+      t.engine.rounds.add(
+        ScriptedRound.calls([
+          {'name': 'write_probe', 'args': <String, Object?>{}},
+        ]),
+      );
+      await t.sendAndWait('run write');
+
+      final holdOldClose = Completer<void>();
+      final reachedOldClose = Completer<void>();
+      flakyStore
+        ..healthy = true
+        ..holdClose = holdOldClose
+        ..reachedClose = reachedOldClose;
+
+      final oldStop = t.session.stop();
+      await reachedOldClose.future;
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Invalidate and reopen while storage fails: replacement registers a
+      // newer token and fails.
+      t.container.invalidate(chatSessionProvider);
+      flakyStore.healthy = false;
+      expect(await t.session.open(convId), isTrue);
+      expect(t.session.state.turnState, TurnState.error);
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Now release the old driver's close (which succeeds on healthy store):
+      // its stale token must not clear the newer debt.
+      flakyStore.healthy = true;
+      holdOldClose.complete();
+      await oldStop;
+      expectOnlyInjectedCloseErrors();
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+    }
+  });
 }
 
 /// A library whose `playableOf` waits for the test once [hold] is set.

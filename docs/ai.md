@@ -231,17 +231,35 @@ refuse them.
   `ErrorPart(batchStoppedCode)`. A queued Stop (`_endPendingUserStop`) preserves
   the finished flight's `TurnState.error` + view when that flight ended in
   error, while a parked Stop after an older error ends `idle` when it succeeds.
-  **Session-scoped Stop latch (`StopDebtTracker` / `aiStopDebtProvider`):** if a
-  user Stop cannot commit (including Stop arriving during a paused unmarked
-  result write or a failed prerequisite recovery read / `send` early return),
-  the latch stays set across driver replacement: `allow`, `deny`, `retry`, and
-  `applyPermission` retry the Stop close first and end in `TurnState.error`
-  (`internalErrorView`) while it still fails without reaching `RunTools`,
-  clearing only when the Stop close or a new `send` commits (restart gap:
-  in-memory only; D5 restart recovery closes `allowed` cards after a restart
-  anyway). Switching to `readOnly` denies pending or allowed write calls at once
-  (`applyPermission`). A call in the final round, an unknown tool, or unparsed
-  arguments gets an error result and never runs.
+  **Session-scoped Stop latch (`StopDebtTracker` / `aiStopDebtProvider`):**
+  captured while `Ref` is valid (so provider invalidation during an in-flight
+  Stop never reads a disposed `Ref`) and registered synchronously with an
+  ownership token when a Stop close begins (a successful close clears only its
+  own token, so a stale completion cannot clear newer debt or resurrect settled
+  debt). If a user Stop cannot commit (including Stop arriving during a paused
+  unmarked result write or a failed prerequisite recovery read / `send` early
+  return), the latch stays set across driver replacement and is enforced both
+  at the top of `_pump` (every flight/kick route) and at entry points (`allow`,
+  `deny`, `retry`, `applyPermission`): they retry the Stop close first and end
+  in `TurnState.error` (`internalErrorView`) while it still fails without
+  reaching `RunTools` or `RunModel`. Opening a conversation settles pending
+  Stop debt (`recoverAfterRestart` / `settlePendingStop`) before publishing or
+  inspecting the driver, and `TurnInspector` discards stale publications or
+  card expiries if a flight, Stop, recovery, or Stop debt superseded its
+  snapshot. `allow` / `deny` observe active and queued user Stops
+  (`_stopEpoch`, `_stopClosing`, `userStopPending`) so an answer racing a
+  queued or in-flight Stop never kicks a model round after a clean Stop (and
+  still routes through `_pump` while debt remains). `retry` with Stop debt
+  commits the Stop close; when an interrupted barrier is present it closes open
+  siblings as `interrupted` and asks the model once (D4), while a Stop-only
+  round ends `idle` with no model round. A failed `send` without a queued Stop
+  preserves/re-kicks a queued Allow waiting on a switch. Debt clears only when
+  the matching Stop close, a new `send`, or a conversation `delete` /
+  `deleteAll` commits (after the store delete, before plugin log cleanup;
+  restart gap: in-memory only; D5 restart recovery closes `allowed` cards after
+  a restart anyway). Switching to `readOnly` denies pending or allowed write
+  calls at once (`applyPermission`). A call in the final round, an unknown
+  tool, or unparsed arguments gets an error result and never runs.
 - **Streaming runner (`lib/src/ai/data/chat_turn_runner.dart`):**
   Runs one `PluginKind.aiChat` streaming script per round with
   `chatRunTimeout = 300 s` and manifest `chat.idleTimeoutSec`. A monotonic

@@ -79,6 +79,18 @@ String? resultTextOf(AiMessage card) {
   return null;
 }
 
+/// Whether [card] is a persisted interruption barrier: an `unknown` or `error`
+/// tool row with no recorded result text, or a tool row already skipped as
+/// `interrupted`.
+bool isInterruptedBarrier(AiMessage card) =>
+    card.role == AiMessageRole.tool &&
+    (((card.state == AiMessageState.unknown ||
+                card.state == AiMessageState.error) &&
+            resultTextOf(card) == null) ||
+        (card.state == AiMessageState.skipped &&
+            (confirmOf(card)?.reason == 'interrupted' ||
+                resultTextOf(card) == interruptedSkippedText)));
+
 /// When a round already ended by item limit, write timeout, user stop or
 /// oversize blob (for instance after a sibling skip threw and left a later
 /// row `allowed`), returns the skip wording those open rows must receive
@@ -90,12 +102,7 @@ String? resultTextOf(AiMessage card) {
     }
   }
   for (final c in cards) {
-    if (((c.state == AiMessageState.unknown ||
-                c.state == AiMessageState.error) &&
-            resultTextOf(c) == null) ||
-        (c.state == AiMessageState.skipped &&
-            (confirmOf(c)?.reason == 'interrupted' ||
-                resultTextOf(c) == interruptedSkippedText))) {
+    if (isInterruptedBarrier(c)) {
       return (text: interruptedSkippedText, reason: 'interrupted');
     }
   }

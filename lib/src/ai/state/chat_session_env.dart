@@ -22,11 +22,15 @@ ToolEnv sessionToolEnv(Ref ref) => ref
     .read(toolEnvFactoryProvider)(ref)
     .copyWith(playContextLabel: ref.read(aiPlayContextLabelProvider));
 
-/// [LoopEnvironment] on the app state. Every getter reads the providers when
-/// it is called, so a provider that rebuilt meanwhile (a settings change, a
-/// plugin update) is seen and no stale value is kept.
+/// [LoopEnvironment] on the app state. Mutable providers are read when called
+/// so a provider that rebuilt meanwhile (a settings change, a plugin update) is
+/// seen; app-scoped trackers ([detachedWrites], [stopDebt]) are captured while
+/// [_ref] is valid so in-flight cleanup after `chatSessionProvider`
+/// invalidation never reads through a disposed [Ref].
 class SessionEnvironment implements LoopEnvironment {
-  SessionEnvironment(this._ref);
+  SessionEnvironment(this._ref)
+    : detachedWrites = _ref.read(aiDetachedWritesProvider),
+      stopDebt = _ref.read(aiStopDebtProvider);
 
   final Ref _ref;
 
@@ -37,11 +41,10 @@ class SessionEnvironment implements LoopEnvironment {
   ToolEnv get toolEnv => sessionToolEnv(_ref);
 
   @override
-  DetachedWriteTracker get detachedWrites =>
-      _ref.read(aiDetachedWritesProvider);
+  final DetachedWriteTracker detachedWrites;
 
   @override
-  StopDebtTracker get stopDebt => _ref.read(aiStopDebtProvider);
+  final StopDebtTracker stopDebt;
 
   @override
   Future<LoopSettings> settings() async {

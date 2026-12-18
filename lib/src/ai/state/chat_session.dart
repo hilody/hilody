@@ -17,6 +17,7 @@ import '../data/conversation_store.dart';
 import '../data/loop_store_adapter.dart';
 import '../domain/loop/loop_driver.dart';
 import '../domain/loop/loop_state.dart';
+import '../domain/loop/stop_debt.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/permission.dart';
 import '../domain/variables/title_rule.dart';
@@ -52,9 +53,11 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Map<String, int>? _knownInstalls;
   bool _swept = false;
   final Set<int> _recoveredConversations = {};
+  late StopDebtTracker _stopDebt;
 
   @override
   ChatSessionState build() {
+    _stopDebt = ref.read(aiStopDebtProvider);
     ref.onDispose(() {
       unawaited(_closeDriver(notify: false));
       unawaited(_live.close());
@@ -142,7 +145,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     if (wasOpen) await _closeDriver();
     await _store.delete(id);
     _recoveredConversations.remove(id);
-    _env.stopDebt.clear(id);
+    _stopDebt.clear(id);
     if (wasOpen) await _openNew();
   });
 
@@ -152,7 +155,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     await _closeDriver();
     await _store.deleteAll();
     _recoveredConversations.clear();
-    _env.stopDebt.clearAll();
+    _stopDebt.clearAll();
     for (final row in await installedChatRows(ref)) {
       try {
         await ref.read(pluginLogOpsProvider).clear(row.installId);
@@ -312,6 +315,8 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   ConversationStore get _store => ref.read(aiConversationStoreProvider);
 
+  /// Built per call so each driver binds to the current [ref] and captures
+  /// app-scoped trackers while [ref] is valid.
   SessionEnvironment get _env => SessionEnvironment(ref);
 
   /// Runs [op] while the driver runs no turn step and starts none; without a
@@ -360,7 +365,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       runner: ChatTurnRunner(
         runner: ref.read(pluginRunnerProvider),
         idleTimeout: _idleTimeout,
-        onStatus: (s) => ref.read(chatStreamStatusProvider.notifier).set(s),
+        onStatus: (s) {
+          if (ref.mounted) ref.read(chatStreamStatusProvider.notifier).set(s);
+        },
       ),
       env: _env,
       recoveryPending: needsRecovery,
@@ -372,7 +379,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     );
     if (needsRecovery) {
       await driver.recoverAfterRestart();
-    } else if (_env.stopDebt.hasDebt(id)) {
+    } else if (_stopDebt.hasDebt(id)) {
       await driver.settlePendingStop();
     }
     if (!ref.mounted) {
