@@ -101,7 +101,6 @@ class LoopDriver {
   final _gate = FlightGate();
   bool _disposed = false;
   bool _recoveryPending;
-  bool _permissionCleanupPending = false;
 
   /// The stop comes from the user's Stop (not a switch, open or dispose).
   bool _userStop = false;
@@ -330,12 +329,7 @@ class LoopDriver {
   /// is still outstanding, cleanup waits behind recovery so original cards are
   /// never overwritten before the pre-restart round is closed.
   Future<void> applyPermission() async {
-    if (_recoveryPending) {
-      _permissionCleanupPending = true;
-      if (!await _ensureRecovered()) return;
-      await inspect();
-      return;
-    }
+    if (_recoveryPending && !await _ensureRecovered()) return;
     await _cards.denyOpenWrites();
     await inspect();
   }
@@ -395,7 +389,6 @@ class LoopDriver {
       final snap = await _ctx.snapshot();
       final transcript = snap?.transcript;
       if (snap == null || transcript == null) {
-        _permissionCleanupPending = false;
         _recoveryPending = false;
         _onRecovered?.call();
         return true;
@@ -428,15 +421,14 @@ class LoopDriver {
           },
         );
       }
-      final runReadOnlyCleanup =
-          _permissionCleanupPending ||
-          snap.conversation.permission == AiPermission.readOnly;
-      _permissionCleanupPending = false;
-      _recoveryPending = false;
-      _onRecovered?.call();
-      if (runReadOnlyCleanup) {
+      if (targets.isEmpty &&
+          snap.conversation.permission == AiPermission.readOnly) {
         await _cards.denyOpenWrites();
       }
+      // Keep answers gated until deferred read-only cleanup finishes; the
+      // recovery flight does not pump wakes recorded while it holds the gate.
+      _recoveryPending = false;
+      _onRecovered?.call();
       return true;
     } on Object catch (e, s) {
       _report(e, s);

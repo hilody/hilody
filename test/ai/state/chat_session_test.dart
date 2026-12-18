@@ -126,6 +126,9 @@ class _FlakySkipConversationStore extends ConversationStore {
   bool failLatestTurn;
   bool healthy = false;
   int skipsSeen = 0;
+  int? pauseTransitionMessageId;
+  Completer<void>? transitionPaused;
+  Completer<void>? resumeTransition;
 
   @override
   Future<List<StoredMessage>> latestTurn(int conversationId) {
@@ -166,6 +169,11 @@ class _FlakySkipConversationStore extends ConversationStore {
     List<AiPart>? parts,
     AiStoredError? error,
   }) async {
+    if (pauseTransitionMessageId == messageId && to == AiMessageState.skipped) {
+      pauseTransitionMessageId = null;
+      transitionPaused?.complete();
+      await resumeTransition?.future;
+    }
     if (!healthy && to == AiMessageState.skipped) {
       final index = skipsSeen++;
       if (index >= failSkipAt) {
@@ -953,6 +961,195 @@ void main() {
         resultTextOf(afterTools[1]),
         notAllowedNowText(ExecRefusal.readOnly),
       );
+    },
+  );
+
+  test('deferred read-only cleanup keeps Allow B gated while A transition is '
+      'paused so B is never left allowed without a flight', () async {
+    late _FlakySkipConversationStore flakyStore;
+    final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+    t = await ChatHarness.create(
+      tools: [writeProbe],
+      makeStore: (db) => flakyStore = _FlakySkipConversationStore(
+        db,
+        failSkipAt: 99,
+        failLatestTurn: true,
+      ),
+    );
+    final gen = (await t.h.rows.liveById(t.installId))!.installedAt;
+
+    final conv = await t.store.create(
+      title: 'Deferred cleanup race',
+      permission: AiPermission.ask,
+      installId: t.installId,
+      installGeneration: gen,
+      model: 'gemini-2.5-flash',
+    );
+    await addUser(t.store, conv.id, 'go');
+    final a = await addStreaming(t.store, conv.id, install: t.installId);
+    final cA = ToolCallPart.parsed(
+      id: 't1-r1-0',
+      name: 'write_probe',
+      args: const {},
+    );
+    final cB = ToolCallPart.parsed(
+      id: 't1-r1-1',
+      name: 'write_probe',
+      args: const {},
+    );
+    final committed = await t.store.completeRound(
+      messageId: a,
+      finalParts: [const TextPart('x'), cA, cB],
+      blob: '{"b":1}',
+      calls: [
+        ToolCardDraft(call: cA, needsConfirm: true),
+        ToolCardDraft(call: cB, needsConfirm: true),
+      ],
+    );
+
+    // Opening snapshot fails so recovery stays pending.
+    expect(await t.session.open(conv.id), isTrue);
+    expect(t.session.state.turnState, TurnState.error);
+
+    // Restore storage, switch to read-only, and pause just before denying A.
+    flakyStore.healthy = true;
+    final paused = Completer<void>();
+    final release = Completer<void>();
+    flakyStore
+      ..pauseTransitionMessageId = committed.cardIds[0]
+      ..transitionPaused = paused
+      ..resumeTransition = release;
+
+    final readOnlyFuture = t.session.setPermission(AiPermission.readOnly);
+    await paused.future;
+
+    // Permission is already persisted while cleanup holds the recovery gate.
+    expect(
+      (await t.store.conversation(conv.id))!.permission,
+      AiPermission.readOnly,
+    );
+
+    // Switch back to ask and issue Allow B without awaiting it while A is paused.
+    await t.session.setPermission(AiPermission.ask);
+    final allowB = t.session.allow(cB.id);
+    await pumpEventQueue();
+
+    // Release A: cleanup must win and close B (never leave B allowed idle).
+    release.complete();
+    await readOnlyFuture;
+    final answerB = await allowB;
+    await pumpEventQueue();
+
+    final afterTools = (await transcript())
+        .where((m) => m.role == AiMessageRole.tool)
+        .toList();
+    expect(afterTools[0].state, AiMessageState.skipped);
+    expect(afterTools[1].state, isNot(AiMessageState.allowed));
+    expect(answerB, CardAnswer.notPending);
+    expect(afterTools[1].state, AiMessageState.skipped);
+    expect(
+      resultTextOf(afterTools[0]),
+      notAllowedNowText(ExecRefusal.readOnly),
+    );
+    expect(
+      resultTextOf(afterTools[1]),
+      notAllowedNowText(ExecRefusal.readOnly),
+    );
+    expect(writeProbe.runs, 0);
+    expect(t.engine.streamRequests, isEmpty);
+    expect(t.session.state.turnState, TurnState.idle);
+  });
+
+  test(
+    'Stop keeps priority over gated answers during deferred read-only cleanup',
+    () async {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      final readProbe = _ProbeTool('read_probe', risk: ToolRisk.read);
+      t = await ChatHarness.create(
+        tools: [writeProbe, readProbe],
+        makeStore: (db) => flakyStore = _FlakySkipConversationStore(
+          db,
+          failSkipAt: 99,
+          failLatestTurn: true,
+        ),
+      );
+      final gen = (await t.h.rows.liveById(t.installId))!.installedAt;
+
+      final conv = await t.store.create(
+        title: 'Deferred cleanup stop priority',
+        permission: AiPermission.ask,
+        installId: t.installId,
+        installGeneration: gen,
+        model: 'gemini-2.5-flash',
+      );
+      await addUser(t.store, conv.id, 'go');
+      final a = await addStreaming(t.store, conv.id, install: t.installId);
+      final cA = ToolCallPart.parsed(
+        id: 't1-r1-0',
+        name: 'write_probe',
+        args: const {},
+      );
+      final cB = ToolCallPart.parsed(
+        id: 't1-r1-1',
+        name: 'write_probe',
+        args: const {},
+      );
+      final cC = ToolCallPart.parsed(
+        id: 't1-r1-2',
+        name: 'read_probe',
+        args: const {},
+      );
+      final committed = await t.store.completeRound(
+        messageId: a,
+        finalParts: [const TextPart('x'), cA, cB, cC],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: cA, needsConfirm: true),
+          ToolCardDraft(call: cB, needsConfirm: true),
+          ToolCardDraft(call: cC, needsConfirm: true),
+        ],
+      );
+
+      expect(await t.session.open(conv.id), isTrue);
+      expect(t.session.state.turnState, TurnState.error);
+
+      flakyStore.healthy = true;
+      final paused = Completer<void>();
+      final release = Completer<void>();
+      flakyStore
+        ..pauseTransitionMessageId = committed.cardIds[0]
+        ..transitionPaused = paused
+        ..resumeTransition = release;
+
+      final readOnlyFuture = t.session.setPermission(AiPermission.readOnly);
+      await paused.future;
+
+      await t.session.setPermission(AiPermission.ask);
+      final allowB = t.session.allow(cB.id);
+      final allowC = t.session.allow(cC.id);
+      final stopFuture = t.session.stop();
+      await pumpEventQueue();
+
+      release.complete();
+      await Future.wait([readOnlyFuture, stopFuture]);
+      expect(await allowB, CardAnswer.notPending);
+      expect(await allowC, CardAnswer.notPending);
+      await pumpEventQueue();
+
+      final afterTools = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(afterTools.map((m) => m.state), [
+        AiMessageState.skipped,
+        AiMessageState.skipped,
+        AiMessageState.skipped,
+      ]);
+      expect(resultTextOf(afterTools[2]), stoppedByUserText);
+      expect(writeProbe.runs, 0);
+      expect(readProbe.runs, 0);
+      expect(t.engine.streamRequests, isEmpty);
+      expect(t.session.state.turnState, TurnState.idle);
     },
   );
 
