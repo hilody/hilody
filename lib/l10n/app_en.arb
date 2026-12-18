@@ -10318,5 +10318,831 @@
   "skinsSeekBarUnreadableNotUsable": "This skin cannot be used until it can be read again.",
   "@skinsSeekBarUnreadableNotUsable": {
     "description": "Body paragraph in an unreadable skin's sheet while another style is chosen."
+  },
+  "skinsStoreTitle": "Skin store",
+  "@skinsStoreTitle": {
+    "description": "Page title of the skin store."
+  },
+  "skinsSearchHint": "Search by name, author, repository",
+  "@skinsSearchHint": {
+    "description": "Placeholder text of the pinned search field in the skin store."
+  },
+  "skinsSearchClear": "Clear",
+  "@skinsSearchClear": {
+    "description": "Tooltip of the clear button in the skin store search field."
+  },
+  "skinsFilterTooltip": "Filter",
+  "@skinsFilterTooltip": {
+    "description": "Tooltip of the filter icon button in the skin store header."
+  },
+  "skinsFilterDiffersLabel": "Filter, active",
+  "@skinsFilterDiffersLabel": {
+    "description": "Accessible label when the skin store filter differs from default."
+  },
+  "skinsMenuTooltip": "More options",
+  "@skinsMenuTooltip": {
+    "description": "Tooltip of the overflow menu button in the skin store header."
+  },
+  "skinsMenuInstallFile": "Install from .zip file…",
+  "@skinsMenuInstallFile": {
+    "description": "Overflow menu item in the skin store to pick and preview a local .zip skin."
+  },
+  "skinsSectionUpdates": "Updates ({count})",
+  "@skinsSectionUpdates": {
+    "description": "Heading for the Updates section of the skin store.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsSectionInstalled": "Installed ({count})",
+  "@skinsSectionInstalled": {
+    "description": "Heading for the Installed section of the skin store.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsSectionNotInstalled": "Available ({count})",
+  "@skinsSectionNotInstalled": {
+    "description": "Heading for the Not installed section of the skin store.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsUpdateAll": "Update all ({count})",
+  "@skinsUpdateAll": {
+    "description": "Action button on the Updates section of the skin store.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsFooterNote": "Skins are data only (skin.json and images), with no code. List previews come from the package; the app does not render them.",
+  "@skinsFooterNote": {
+    "description": "Footer explanation at the bottom of the skin store."
+  },
+  "skinsFooterNewer": "{count, plural, =1{1 skin needs a newer Hilody} other{{count} skins need a newer Hilody}}",
+  "@skinsFooterNewer": {
+    "description": "Footer line counting catalog skins that require a newer version of Hilody.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsNoMatch": "No matching skins.",
+  "@skinsNoMatch": {
+    "description": "Empty message when search or filter matches no skins."
+  },
+  "skinsLoadFailed": "Couldn't load the skin list.",
+  "@skinsLoadFailed": {
+    "description": "Error notice when reading the skin store fails."
+  },
+  "skinsOfflineBanner": "No network connection. Showing installed skins only.",
+  "@skinsOfflineBanner": {
+    "description": "Offline notice in the skin store when repositories cannot be reached."
+  },
+  "skinsInUse": "In use",
+  "@skinsInUse": {
+    "description": "Status line on a skin store card when that skin is currently selected."
+  },
+  "skinsFromRepo": "From {repo}",
+  "@skinsFromRepo": {
+    "description": "Attribution shown on a skin card and in Preview for non-Hilody repositories.",
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardUpdateTooltip": "Update {name}",
+  "@skinsCardUpdateTooltip": {
+    "description": "Tooltip of the update icon button on a skin store card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardRemoveTooltip": "Remove {name}",
+  "@skinsCardRemoveTooltip": {
+    "description": "Tooltip of the delete icon button on a skin store card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardInstallTooltip": "Install {name}",
+  "@skinsCardInstallTooltip": {
+    "description": "Tooltip of the install icon button on a skin store card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardSemantics": "{name}, {state}. Preview",
+  "@skinsCardSemantics": {
+    "description": "Accessible label for a skin store card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsStateInstalled": "Installed",
+  "@skinsStateInstalled": {
+    "description": "Filter chip and state label for installed skins."
+  },
+  "skinsStateNotInstalled": "Not installed",
+  "@skinsStateNotInstalled": {
+    "description": "Filter chip and state label for not-installed skins."
+  },
+  "skinsStateUpdatable": "Update available",
+  "@skinsStateUpdatable": {
+    "description": "Filter chip and state label for skins with an update available."
+  },
+  "skinsFilterGroupKind": "Skin type",
+  "@skinsFilterGroupKind": {
+    "description": "Group heading in the skin store filter modal."
+  },
+  "skinsFilterKindSeekbar": "Seek bar",
+  "@skinsFilterKindSeekbar": {
+    "description": "Skin type filter chip for seek bar skins."
+  },
+  "skinsFilterShowing": "{count, plural, =1{Showing 1 skin} other{Showing {count} skins}}",
+  "@skinsFilterShowing": {
+    "description": "Footer count in the skin store filter modal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsFilterReset": "Reset",
+  "@skinsFilterReset": {
+    "description": "Reset button in the skin store filter modal."
+  },
+  "skinsNoRepoBody": "Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.",
+  "@skinsNoRepoBody": {
+    "description": "Explanation shown when the skin store has no skin repositories."
+  },
+  "skinsSuggestHilodyTitle": "Hilody skin",
+  "@skinsSuggestHilodyTitle": {
+    "description": "Title of the dashed suggestion row to add the official Hilody skin repository."
+  },
+  "skinsSuggestHilodySubtitle": "Suggestion · skins made by Hilody",
+  "@skinsSuggestHilodySubtitle": {
+    "description": "Subtitle of the dashed Hilody skin repository suggestion row."
+  },
+  "skinsSuggestHilodySemantics": "Add Hilody skin repository",
+  "@skinsSuggestHilodySemantics": {
+    "description": "Accessible label of the dashed Hilody skin repository suggestion row."
+  },
+  "skinsAddedHilodyRepo": "Added Hilody repository.",
+  "@skinsAddedHilodyRepo": {
+    "description": "SnackBar after adding the Hilody skin repository from the suggestion row."
+  },
+  "skinsPreviewTitle": "Preview",
+  "@skinsPreviewTitle": {
+    "description": "Page title of the skin preview screen."
+  },
+  "skinsPreviewLoading": "Loading skin · {size}",
+  "@skinsPreviewLoading": {
+    "description": "Loading caption in Preview while downloading an uninstalled catalog skin.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsPreviewLoadingFile": "Reading skin file…",
+  "@skinsPreviewLoadingFile": {
+    "description": "Loading caption in Preview while reading a picked .zip skin file."
+  },
+  "skinsPreviewLoadFailed": "Couldn't load the skin to preview.",
+  "@skinsPreviewLoadFailed": {
+    "description": "Error caption in Preview when an uninstalled skin fails to download."
+  },
+  "skinsPreviewFromFile": "From file {file}",
+  "@skinsPreviewFromFile": {
+    "description": "Source metadata line in Preview when opened from a local .zip file.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsPreviewMetaVersion": "v{version}",
+  "@skinsPreviewMetaVersion": {
+    "description": "Version segment in Preview metadata line.",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsPreviewInstallAndUse": "Install and use",
+  "@skinsPreviewInstallAndUse": {
+    "description": "Primary action button in Preview for an uninstalled skin."
+  },
+  "skinsPreviewInstalling": "Installing…",
+  "@skinsPreviewInstalling": {
+    "description": "Primary action button label while installing a skin from Preview."
+  },
+  "skinsPreviewUse": "Use",
+  "@skinsPreviewUse": {
+    "description": "Primary action button in Preview for an installed skin that is not in use."
+  },
+  "skinsPreviewUpdateTo": "Update to v{version}",
+  "@skinsPreviewUpdateTo": {
+    "description": "Primary action button in Preview when an installed skin has a newer catalog version.",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsPreviewUpdating": "Updating…",
+  "@skinsPreviewUpdating": {
+    "description": "Action button label while updating a skin from Preview."
+  },
+  "skinsPreviewInUse": "In use",
+  "@skinsPreviewInUse": {
+    "description": "Disabled primary button in Preview when the skin is already in use."
+  },
+  "skinsPreviewThemeLabel": "Preview theme",
+  "@skinsPreviewThemeLabel": {
+    "description": "Accessible group label for the Light / Dark segmented control in Preview."
+  },
+  "skinsPreviewThemeLight": "Light",
+  "@skinsPreviewThemeLight": {
+    "description": "Light theme segment in Preview."
+  },
+  "skinsPreviewThemeDark": "Dark",
+  "@skinsPreviewThemeDark": {
+    "description": "Dark theme segment in Preview."
+  },
+  "skinsPreviewWaveLabel": "Waveform",
+  "@skinsPreviewWaveLabel": {
+    "description": "Accessible group label for the waveform availability segmented control in Preview."
+  },
+  "skinsPreviewWaveYes": "With waveform",
+  "@skinsPreviewWaveYes": {
+    "description": "Segment showing the sample waveform in Preview."
+  },
+  "skinsPreviewWaveNo": "None yet",
+  "@skinsPreviewWaveNo": {
+    "description": "Segment simulating a track with no waveform in Preview."
+  },
+  "skinsPreviewFullscreen": "Full screen",
+  "@skinsPreviewFullscreen": {
+    "description": "Tooltip of the button that expands the Preview stage to full screen."
+  },
+  "skinsPreviewExitFullscreen": "Exit full screen",
+  "@skinsPreviewExitFullscreen": {
+    "description": "Tooltip of the button that restores the Preview panel from full screen."
+  },
+  "skinsPreviewPrevTrack": "Previous sample track",
+  "@skinsPreviewPrevTrack": {
+    "description": "Tooltip of the previous track button in the sample Now Playing preview."
+  },
+  "skinsPreviewNextTrack": "Next sample track",
+  "@skinsPreviewNextTrack": {
+    "description": "Tooltip of the next track button in the sample Now Playing preview."
+  },
+  "skinsWarningsLine": "{count, plural, =1{1 invalid value in skin.json} other{{count} invalid values in skin.json}}",
+  "@skinsWarningsLine": {
+    "description": "Warning summary row and sheet title in Preview.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsWarningsView": "View",
+  "@skinsWarningsView": {
+    "description": "Action word at the end of the warnings row in Preview."
+  },
+  "skinsWarningsIntro": "The app uses a fallback for each line; the skin can still be previewed and installed.",
+  "@skinsWarningsIntro": {
+    "description": "Introductory paragraph inside the warnings sheet/panel."
+  },
+  "skinsWarningsMore": "{count, plural, =1{and 1 more} other{and {count} more}}",
+  "@skinsWarningsMore": {
+    "description": "Overflow line when there are more than 20 skin.json warnings.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsWarnMissing": "{path}: missing value, {fallback}",
+  "@skinsWarnMissing": {
+    "description": "Localized skin.json warning for a missing key.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnEmpty": "{path}: empty value, {fallback}",
+  "@skinsWarnEmpty": {
+    "description": "Localized skin.json warning for an empty string.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnTruncated": "{path}: {length} characters long, trimmed to {limit}",
+  "@skinsWarnTruncated": {
+    "description": "Localized skin.json warning when a text field exceeded its rune cap.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "length": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsWarnWrongType": "{path}: wrong type (expected {expected}), {fallback}",
+  "@skinsWarnWrongType": {
+    "description": "Localized skin.json warning for a JSON value of the wrong type.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "expected": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnOutOfRange": "{path}: out of range ({min}–{max}), {fallback}",
+  "@skinsWarnOutOfRange": {
+    "description": "Localized skin.json warning for a number outside its valid bounds.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnReversedRange": "{path}: reversed range, {fallback}",
+  "@skinsWarnReversedRange": {
+    "description": "Localized skin.json warning when a min/max pair has min > max.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnUnknownValue": "{path}: unknown value, {fallback}",
+  "@skinsWarnUnknownValue": {
+    "description": "Localized skin.json warning for an unrecognized enum value.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnInvalidColor": "{path}: not a valid colour, {fallback}",
+  "@skinsWarnInvalidColor": {
+    "description": "Localized skin.json warning for an invalid hex/role colour value.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnInvalidPath": "{path}: invalid path, {fallback}",
+  "@skinsWarnInvalidPath": {
+    "description": "Localized skin.json warning for an invalid preview or asset path.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnDroppedPart": "{path}: invalid, dropped {part}",
+  "@skinsWarnDroppedPart": {
+    "description": "Localized skin.json warning when an optional seekbar part (thumb or emitter) was dropped.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewNotFound": "{path}: preview image not found in package, {fallback}",
+  "@skinsWarnPreviewNotFound": {
+    "description": "Localized warning when a declared preview image is missing from the zip.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewTooLarge": "{path}: image exceeds {limit} KB, {fallback}",
+  "@skinsWarnPreviewTooLarge": {
+    "description": "Localized warning when a preview image exceeds the byte limit.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewUnreadable": "{path}: preview image unreadable, {fallback}",
+  "@skinsWarnPreviewUnreadable": {
+    "description": "Localized warning when a preview image entry cannot be inflated.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewInvalidFormat": "{path}: not a valid PNG/WebP image, {fallback}",
+  "@skinsWarnPreviewInvalidFormat": {
+    "description": "Localized warning when a preview image header is invalid.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewAnimated": "{path}: animated preview image is not supported, {fallback}",
+  "@skinsWarnPreviewAnimated": {
+    "description": "Localized warning when a preview image is animated.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewWrongExtension": "{path}: file extension does not match image format, {fallback}",
+  "@skinsWarnPreviewWrongExtension": {
+    "description": "Localized warning when a preview image extension mismatches its format.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewDimTooLarge": "{path}: image size {width}×{height} exceeds {limit} px, {fallback}",
+  "@skinsWarnPreviewDimTooLarge": {
+    "description": "Localized warning when a preview image side exceeds the maximum pixel limit.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewDimUnexpected": "{path}: image size {width}×{height} (expected {expectedWidth}×{expectedHeight}), {fallback}",
+  "@skinsWarnPreviewDimUnexpected": {
+    "description": "Localized warning when a preview image has non-standard dimensions.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "expectedWidth": {
+        "type": "int"
+      },
+      "expectedHeight": {
+        "type": "int"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnTypeString": "text",
+  "@skinsWarnTypeString": {
+    "description": "Expected type name for a JSON string in skin.json warnings."
+  },
+  "skinsWarnTypeNumber": "number",
+  "@skinsWarnTypeNumber": {
+    "description": "Expected type name for a JSON number in skin.json warnings."
+  },
+  "skinsWarnTypeInteger": "integer",
+  "@skinsWarnTypeInteger": {
+    "description": "Expected type name for a JSON integer in skin.json warnings."
+  },
+  "skinsWarnTypeBoolean": "boolean",
+  "@skinsWarnTypeBoolean": {
+    "description": "Expected type name for a JSON boolean in skin.json warnings."
+  },
+  "skinsWarnTypeObject": "object",
+  "@skinsWarnTypeObject": {
+    "description": "Expected type name for a JSON object in skin.json warnings."
+  },
+  "skinsWarnTypeNumberPair": "number pair",
+  "@skinsWarnTypeNumberPair": {
+    "description": "Expected type name for a 2-number array in skin.json warnings."
+  },
+  "skinsWarnTypePreviewSpec": "preview image",
+  "@skinsWarnTypePreviewSpec": {
+    "description": "Expected type name for a preview spec in skin.json warnings."
+  },
+  "skinsWarnTypePausedFrame": "paused frame",
+  "@skinsWarnTypePausedFrame": {
+    "description": "Expected type name for a paused frame value in skin.json warnings."
+  },
+  "skinsWarnFallbackValue": "using {value}",
+  "@skinsWarnFallbackValue": {
+    "description": "Fallback phrase naming a concrete safe replacement value.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnFallbackEmpty": "left empty",
+  "@skinsWarnFallbackEmpty": {
+    "description": "Fallback phrase when an optional text field is left empty."
+  },
+  "skinsWarnFallbackEmptyPreview": "showing empty tile",
+  "@skinsWarnFallbackEmptyPreview": {
+    "description": "Fallback phrase when a preview image is replaced by an empty tile."
+  },
+  "skinsWarnFallbackCenterCrop": "centre-cropped to fit",
+  "@skinsWarnFallbackCenterCrop": {
+    "description": "Fallback phrase when a preview image is centre-cropped."
+  },
+  "skinsWarnFallbackDefault": "using default",
+  "@skinsWarnFallbackDefault": {
+    "description": "Fallback phrase when the default value is used."
+  },
+  "skinsWarnFallbackDropped": "dropped",
+  "@skinsWarnFallbackDropped": {
+    "description": "Fallback phrase when an optional part is dropped."
+  },
+  "skinsProblemTitle": "Can't install skin",
+  "@skinsProblemTitle": {
+    "description": "Title of the problem dialog when a skin package cannot be installed."
+  },
+  "skinsProblemFileBody": "{file} is not a valid skin package.",
+  "@skinsProblemFileBody": {
+    "description": "Introductory line in the problem dialog for an invalid local skin .zip file.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsProblemSkinBody": "{skin} can't be installed.",
+  "@skinsProblemSkinBody": {
+    "description": "Introductory line in the problem dialog for a catalog skin that cannot be installed.",
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsProblemNewerBody": "{skin} requires a newer version of Hilody.",
+  "@skinsProblemNewerBody": {
+    "description": "Body of the dialog when a skin requires a newer app version or schema.",
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsReasonMissingManifest": "The package has no skin.json.",
+  "@skinsReasonMissingManifest": {
+    "description": "Reason line when a skin zip is missing skin.json."
+  },
+  "skinsReasonDecodeFailed": "Couldn't decode {asset} ({reason}).",
+  "@skinsReasonDecodeFailed": {
+    "description": "Reason line when SKINDEC failed to decode an image or Lottie asset.",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsReasonOtherOrigin": "This skin is already installed from another source. Remove it first.",
+  "@skinsReasonOtherOrigin": {
+    "description": "Reason line when installing a skin that is already installed from a different origin."
+  },
+  "skinsReasonSameVersion": "This skin is already installed at the same version.",
+  "@skinsReasonSameVersion": {
+    "description": "Reason line when a skin package has the same version as the installed one."
+  },
+  "skinsReasonOlderVersion": "This package is older than the installed version.",
+  "@skinsReasonOlderVersion": {
+    "description": "Reason line when a skin package is older than the installed version."
+  },
+  "skinsReasonFileReadFailed": "Couldn't read the skin package file.",
+  "@skinsReasonFileReadFailed": {
+    "description": "Reason line when reading a local skin file fails."
+  },
+  "skinsReasonFileTooLarge": "The skin package file is too large (max 1 MB).",
+  "@skinsReasonFileTooLarge": {
+    "description": "Reason line when a local skin zip exceeds 1 MB."
+  },
+  "skinsReasonFileTimedOut": "Reading the skin package file timed out.",
+  "@skinsReasonFileTimedOut": {
+    "description": "Reason line when reading a local skin file times out."
+  },
+  "skinsMismatchBody": "The package for {skin} downloaded from {repo} does not match the repository catalog.",
+  "@skinsMismatchBody": {
+    "description": "Body of the mismatch dialog when a downloaded skin zip differs from its catalog entry.",
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      },
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsMismatchFieldId": "Skin id",
+  "@skinsMismatchFieldId": {
+    "description": "Mismatch field label for skin id."
+  },
+  "skinsMismatchFieldSchema": "Schema version",
+  "@skinsMismatchFieldSchema": {
+    "description": "Mismatch field label for skin schema version."
+  },
+  "skinsMismatchFieldParts": "Skin parts",
+  "@skinsMismatchFieldParts": {
+    "description": "Mismatch field label for skin parts."
+  },
+  "skinsUpdated": "Updated {name}.",
+  "@skinsUpdated": {
+    "description": "SnackBar after updating a skin.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUpdateFailed": "Couldn't update {name}: {reason}",
+  "@skinsUpdateFailed": {
+    "description": "SnackBar when updating a skin fails.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUpdateAllDone": "{count, plural, =1{Updated 1 skin.} other{Updated {count} skins.}}",
+  "@skinsUpdateAllDone": {
+    "description": "SnackBar summary for updated skins in Update all.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsUpdateAllFailed": "{count, plural, =1{1 skin failed} other{{count} skins failed}}",
+  "@skinsUpdateAllFailed": {
+    "description": "SnackBar summary segment for failed skin updates in Update all.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsRemoveTitle": "Remove {name}?",
+  "@skinsRemoveTitle": {
+    "description": "Title of the confirmation dialog to remove an installed skin.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsRemoveBody": "The skin will be removed from this device.",
+  "@skinsRemoveBody": {
+    "description": "Body of the confirmation dialog to remove an installed skin."
+  },
+  "skinsRemoveConfirm": "Remove",
+  "@skinsRemoveConfirm": {
+    "description": "Confirm button label in the remove skin dialog."
+  },
+  "skinsRemoved": "Removed {name}.",
+  "@skinsRemoved": {
+    "description": "SnackBar after removing a skin.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsRemovedNote": "Removed {name}. {note}",
+  "@skinsRemovedNote": {
+    "description": "SnackBar after removing a skin that was in use or fallback.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsRemoveFailed": "Couldn't remove {name}.",
+  "@skinsRemoveFailed": {
+    "description": "SnackBar when removing a skin fails.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsReposFooter": "Shared with the plugin store. Removing a repository keeps plugins and skins installed from it, but they no longer get updates.",
+  "@skinsReposFooter": {
+    "description": "Footer note on the shared Repositories page when opened from the skin store."
   }
 }
