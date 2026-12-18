@@ -108,12 +108,10 @@ CatalogSkinEntry? _skinEntry(
   if (path == null) return null;
   final sha256 = json['sha256'];
   final size = json['size'];
-  if (sha256 != null &&
-      (sha256 is! String || !catalogSha256Pattern.hasMatch(sha256))) {
+  if (sha256 is! String || !catalogSha256Pattern.hasMatch(sha256)) {
     return null;
   }
-  if (size != null &&
-      (size is! int || size < 1 || size > maxSkinPackageBytes)) {
+  if (size is! int || size < 1 || size > maxSkinPackageBytes) {
     return null;
   }
   final preview = _skinPreview(json['preview'], parts, resolveReference);
@@ -127,8 +125,8 @@ CatalogSkinEntry? _skinEntry(
     license: license,
     parts: parts,
     path: path,
-    size: size as int?,
-    sha256: (sha256 as String?)?.toLowerCase(),
+    size: size,
+    sha256: sha256.toLowerCase(),
     preview: preview,
   );
 }

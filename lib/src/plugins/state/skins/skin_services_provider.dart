@@ -55,6 +55,12 @@ final skinServicesProvider = Provider<SkinServices>((ref) {
   final decoder = ref.read(skinAssetDecoderProvider);
   final pluginServices = ref.read(pluginServicesProvider);
   final sweeper = SkinSweeper(rows, files);
+  final previews = SkinPreviewCache(
+    fetcher: fetcher,
+    guard: pluginServices.guard,
+    files: files,
+    cacheDir: ref.read(appPathsProvider).cacheDir,
+  );
   final restore = Completer<List<SkinRestoreCandidate>>();
   final queue = PluginWriteQueue(
     firstJob: () async {
@@ -68,18 +74,16 @@ final skinServicesProvider = Provider<SkinServices>((ref) {
       } on Object catch (error) {
         _log.warning('Skin sweep failed: ${error.runtimeType}');
       }
+      try {
+        await previews.pruneStaleTempFiles();
+      } on Object catch (error) {
+        _log.warning('Skin preview temp prune failed: ${error.runtimeType}');
+      }
     },
   );
-  final previews = SkinPreviewCache(
-    fetcher: fetcher,
-    guard: pluginServices.guard,
-    files: files,
-    cacheDir: ref.read(appPathsProvider).cacheDir,
-  );
-  void onRefreshAll() => unawaited(previews.onRefreshAll());
-  pluginServices.refresher.addOnRefreshedAll(onRefreshAll);
+  pluginServices.refresher.addOnRefreshedAll(previews.onRefreshAll);
   ref.onDispose(() {
-    pluginServices.refresher.removeOnRefreshedAll(onRefreshAll);
+    pluginServices.refresher.removeOnRefreshedAll(previews.onRefreshAll);
     queue.close();
   });
 

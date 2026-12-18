@@ -56,6 +56,88 @@ class InstalledSkinInfo {
   final List<String> parts;
 }
 
+/// Generation of a skin row captured before downloading or reading a package.
+/// Distinguishes absent rows, tombstoned rows, and live rows so removals,
+/// revivals, or concurrent writes during prepare are caught inside the final
+/// transaction.
+class SkinRowGeneration {
+  const SkinRowGeneration.absent()
+    : isLive = false,
+      version = null,
+      packageSha256 = null,
+      updatedAt = null,
+      removedAt = null;
+
+  const SkinRowGeneration.row({
+    required this.isLive,
+    required this.version,
+    required this.packageSha256,
+    required this.updatedAt,
+    required this.removedAt,
+  });
+
+  final bool isLive;
+  final int? version;
+  final String? packageSha256;
+  final int? updatedAt;
+  final int? removedAt;
+
+  SkinInstallSnapshot? get liveSnapshot =>
+      isLive && version != null && packageSha256 != null && updatedAt != null
+      ? SkinInstallSnapshot(
+          version: version!,
+          packageSha256: packageSha256!,
+          updatedAt: updatedAt!,
+        )
+      : null;
+
+  bool sameAs(SkinRowGeneration other) =>
+      isLive == other.isLive &&
+      version == other.version &&
+      packageSha256 == other.packageSha256 &&
+      updatedAt == other.updatedAt &&
+      removedAt == other.removedAt;
+}
+
+/// Source generation captured before downloading a repository skin. Re-checked
+/// inside the final write transaction so repository removal, same-URL re-add,
+/// or catalog entry changes invalidate pending installs and updates.
+class RepoSourceGeneration {
+  const RepoSourceGeneration({
+    required this.repoId,
+    required this.repoUrl,
+    required this.skinId,
+    required this.version,
+    required this.schema,
+    required this.path,
+    required this.size,
+    required this.sha256,
+  });
+
+  final int repoId;
+  final String repoUrl;
+  final String skinId;
+  final int version;
+  final int schema;
+  final Uri path;
+  final int size;
+  final String sha256;
+
+  bool matches({
+    required int repoId,
+    required String repoUrl,
+    required CatalogSkinEntry entry,
+  }) =>
+      this.repoId == repoId &&
+      this.repoUrl == repoUrl &&
+      entry.id == skinId &&
+      entry.version == version &&
+      entry.schema == schema &&
+      entry.path == path &&
+      entry.size == size &&
+      entry.sha256 == sha256;
+}
+
 /// Snapshot of the live skin row taken when a package was prepared. Checked
 /// again inside the write queue before writing so concurrent changes never
 /// silently overwrite newer state.
@@ -118,20 +200,16 @@ InstallDecision decideSkinInstall({
 }
 
 /// Differences between a catalog skin [entry] and the downloaded [package].
-/// Empty when the zip matches what the catalog advertised (including declared
-/// `size` and `sha256` when given).
+/// Empty when the zip matches what the catalog advertised (including required
+/// `size` and `sha256`).
 List<String> skinCatalogMatches(CatalogSkinEntry entry, SkinPackage package) {
   final mismatches = <String>[];
   if (entry.id != package.manifest.id) mismatches.add('id');
   if (entry.version != package.manifest.version) mismatches.add('version');
   if (entry.schema != package.manifest.schema) mismatches.add('schema');
   if (!entry.hasSeekbar) mismatches.add('parts');
-  if (entry.size != null && entry.size != package.size) {
-    mismatches.add('size');
-  }
-  if (entry.sha256 != null && entry.sha256 != package.sha256) {
-    mismatches.add('sha256');
-  }
+  if (entry.size != package.size) mismatches.add('size');
+  if (entry.sha256 != package.sha256) mismatches.add('sha256');
   return mismatches;
 }
 

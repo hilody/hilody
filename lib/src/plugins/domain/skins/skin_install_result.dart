@@ -37,7 +37,8 @@ class HeldSkinPackage {
     required this.package,
     required this.installId,
     required this.source,
-    required this.snapshot,
+    required this.rowGeneration,
+    this.repoGeneration,
     this.problems = const [],
   });
 
@@ -46,8 +47,14 @@ class HeldSkinPackage {
   final String installId;
   final SkinHeldSource source;
 
+  /// Full row generation captured before downloading/reading.
+  final SkinRowGeneration rowGeneration;
+
+  /// Source repository and catalog entry generation captured before download.
+  final RepoSourceGeneration? repoGeneration;
+
   /// Live row snapshot when prepared; null when not currently installed.
-  final SkinInstallSnapshot? snapshot;
+  SkinInstallSnapshot? get snapshot => rowGeneration.liveSnapshot;
 
   /// Non-empty when the package cannot be installed.
   final List<SkinHeldProblem> problems;

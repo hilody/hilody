@@ -23,11 +23,16 @@ class SkinWriter {
   /// Runs [action] while holding the cross-process skin storage lock.
   Future<T> withLock<T>(Future<T> Function() action) => _files.withLock(action);
 
+  /// Writes [package] to disk and commits the row change in one transaction.
+  /// When [verifyInTransaction] is given, it runs inside the same database
+  /// transaction before mutating the `skins` table; returning a failure aborts
+  /// the write and deletes the newly written folder.
   Future<SkinInstallResult> write({
     required String installId,
     required SkinPackage package,
     required SkinSource source,
     required InstallMode mode,
+    Future<InstallFailure?> Function()? verifyInTransaction,
   }) => _files.withLock(() async {
     final String dir;
     try {
@@ -38,36 +43,48 @@ class SkinWriter {
     }
     final draft = SkinDraft.fromPackage(package, packageDir: dir);
     try {
-      if (mode == InstallMode.install) {
-        final (write, _) = await _rows.installOrRevive(
-          installId,
-          draft,
-          source,
-        );
-        if (write == SkinInstallWrite.alreadyLive) {
-          await _files.deleteFolder(installId, dir);
-          return const SkinInstallRefused(InstallFailure.reviewStale);
+      String? oldDirToDelete;
+      final result = await _rows.transaction<SkinInstallResult>(() async {
+        if (verifyInTransaction != null) {
+          final failure = await verifyInTransaction();
+          if (failure != null) return SkinInstallRefused(failure);
         }
+        if (mode == InstallMode.install) {
+          final (write, _) = await _rows.installOrRevive(
+            installId,
+            draft,
+            source,
+          );
+          if (write == SkinInstallWrite.alreadyLive) {
+            return const SkinInstallRefused(InstallFailure.reviewStale);
+          }
+          return SkinInstalled(
+            installId,
+            write == SkinInstallWrite.revived
+                ? InstallOutcome.revived
+                : InstallOutcome.installed,
+          );
+        }
+        final switched = await _rows.switchPackage(installId, draft);
+        if (switched == null) {
+          return const SkinInstallRefused(InstallFailure.pluginGone);
+        }
+        oldDirToDelete = switched.old.packageDir;
         return SkinInstalled(
           installId,
-          write == SkinInstallWrite.revived
-              ? InstallOutcome.revived
-              : InstallOutcome.installed,
+          mode == InstallMode.update
+              ? InstallOutcome.updated
+              : InstallOutcome.repaired,
         );
-      }
-      final switched = await _rows.switchPackage(installId, draft);
-      if (switched == null) {
+      });
+      if (result is! SkinInstalled) {
         await _files.deleteFolder(installId, dir);
-        return const SkinInstallRefused(InstallFailure.pluginGone);
+        return result;
       }
-      final old = switched.old.packageDir;
-      if (old != null && old != dir) await _files.deleteFolder(installId, old);
-      return SkinInstalled(
-        installId,
-        mode == InstallMode.update
-            ? InstallOutcome.updated
-            : InstallOutcome.repaired,
-      );
+      if (oldDirToDelete != null && oldDirToDelete != dir) {
+        await _files.deleteFolder(installId, oldDirToDelete!);
+      }
+      return result;
     } on Object catch (error) {
       _log.warning('Recording a skin failed: ${error.runtimeType}');
       await _files.deleteFolder(installId, dir);

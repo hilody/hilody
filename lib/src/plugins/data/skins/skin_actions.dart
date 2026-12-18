@@ -31,6 +31,8 @@ class SkinActions {
     installer = SkinInstaller(
       queue: queue,
       rows: rows,
+      repoRows: repoRows,
+      catalogs: catalogs,
       held: held,
       writer: writer,
       activity: activity,

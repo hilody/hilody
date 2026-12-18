@@ -55,8 +55,13 @@ class SkinUpdater {
       final update = found.update;
       if (update == null) return SkinInstallRefused(found.failure!);
 
+      final generation = skinRowGenerationOf(row);
       final prepared = await _held
-          .prepareFromRepo(update.repo.id, update.entry.id)
+          .prepareFromRepo(
+            update.repo.id,
+            update.entry.id,
+            expectedGeneration: generation,
+          )
           .result;
       final HeldSkinPackage held;
       switch (prepared) {

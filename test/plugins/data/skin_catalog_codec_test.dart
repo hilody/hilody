@@ -201,6 +201,8 @@ void main() {
             'schema': 1,
             'parts': ['seekbar'],
             'path': 's$i.zip',
+            'size': 2048,
+            'sha256': 'a' * 64,
             'preview': {
               'seekbar': {'light': 'l$i.webp', 'dark': 'd$i.webp'},
             },

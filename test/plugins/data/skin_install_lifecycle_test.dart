@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/plugins/data/install/remover.dart';
@@ -24,6 +25,7 @@ import 'package:hilody/src/plugins/data/skins/skin_update_candidates.dart';
 import 'package:hilody/src/plugins/data/store/plugin_repo_rows.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_id.dart';
@@ -105,6 +107,24 @@ class _PassDecoder implements SkinAssetDecoder {
   Future<SkinDecodeProblem?> checkPackage(SkinPackage package) async {
     calls++;
     return nextProblem;
+  }
+}
+
+class _DelayedLookupSkinRows extends SkinRows {
+  _DelayedLookupSkinRows(super.db, {super.clock});
+
+  Completer<void>? lookupEntered;
+  Completer<void>? lookupGate;
+
+  @override
+  Future<SkinRow?> byId(String installId) async {
+    if (lookupEntered != null && !lookupEntered!.isCompleted) {
+      lookupEntered!.complete();
+    }
+    if (lookupGate != null) {
+      await lookupGate!.future;
+    }
+    return super.byId(installId);
   }
 }
 
@@ -337,15 +357,17 @@ void main() {
       );
     });
 
-    test('catalog size or sha256 mismatch refuses install', () async {
-      final v1 = _skinZip(id: 'neon', version: 1);
+    test('catalog size or sha256 mismatch refuses install before invoking asset decode', () async {
+      final v1 = _skinZip(id: 'neon', version: 1, thumbPng: _realPng1x1);
       final repoId = await saveRepo([
         skinEntry(id: 'neon', version: 1, zip: v1, overrideSha: 'f' * 64),
       ]);
+      decoder.calls = 0;
       final prep =
           (await held.prepareFromRepo(repoId, 'neon').result
                   as Ok<HeldSkinPackage, dynamic>)
               .value;
+      expect(decoder.calls, 0);
       expect(prep.hasProblems, isTrue);
       final res = await actions.installer.install(prep.token);
       expect(
@@ -363,10 +385,12 @@ void main() {
           overrideSize: v1.length + 10,
         ),
       ]);
+      decoder.calls = 0;
       final prepSize =
           (await held.prepareFromRepo(repoId, 'neon').result
                   as Ok<HeldSkinPackage, dynamic>)
               .value;
+      expect(decoder.calls, 0);
       final resSize = await actions.installer.install(prepSize.token);
       expect(
         resSize,
@@ -501,37 +525,97 @@ void main() {
     );
   });
 
-  group('audit guards (10-03, 10-04, 10-14, 10-09 / 10-R01)', () {
-    test('10-03: incompatible / newer-schema catalog entries excluded from findSkinUpdates and updateAll', () async {
-      final v1 = _skinZip(id: 'neon', version: 1);
-      final v2 = _skinZip(id: 'neon', version: 2);
+  group('lifecycle invariants and batch safety', () {
+    test('newer-schema with seekbar and cover-only entries are excluded while eligible updates run', () async {
+      final newerV1 = _skinZip(id: 'newer', version: 1);
+      final newerV2 = _skinZip(id: 'newer', version: 2);
+      final coverV1 = _skinZip(id: 'coveronly', version: 1);
+      final coverV2 = _skinZip(id: 'coveronly', version: 2);
+      final okV1 = _skinZip(id: 'eligible', version: 1);
+      final okV2 = _skinZip(id: 'eligible', version: 2);
       final repoId = await saveRepo([
-        skinEntry(id: 'neon', version: 1, zip: v1),
+        skinEntry(id: 'newer', version: 1, zip: newerV1),
+        skinEntry(id: 'coveronly', version: 1, zip: coverV1),
+        skinEntry(id: 'eligible', version: 1, zip: okV1),
       ]);
-      final prep =
-          (await held.prepareFromRepo(repoId, 'neon').result
-                  as Ok<HeldSkinPackage, dynamic>)
-              .value;
-      await actions.installer.install(prep.token);
+      for (final skinId in ['newer', 'coveronly', 'eligible']) {
+        final prep =
+            (await held.prepareFromRepo(repoId, skinId).result
+                    as Ok<HeldSkinPackage, dynamic>)
+                .value;
+        expect(
+          await actions.installer.install(prep.token),
+          isA<SkinInstalled>(),
+        );
+      }
 
-      // Catalog advertises v2 with unsupported parts (`cover` only) and newer schema.
+      // Catalog offers v2 for all three: schema 2 + seekbar (must fail schema
+      // check alone), schema 1 + cover-only (must fail parts check alone), and
+      // schema 1 + seekbar (must update).
       await saveRepo([
-        skinEntry(id: 'neon', version: 2, parts: const ['cover'], zip: v2),
-      ]);
-      expect(
-        findSkinUpdates(
-          live: await rows.live(),
-          repos: await repoRows.all(),
-          catalogs: catalogs,
+        skinEntry(
+          id: 'newer',
+          version: 2,
+          schema: 2,
+          parts: const ['seekbar'],
+          zip: newerV2,
         ),
-        isEmpty,
+        skinEntry(
+          id: 'coveronly',
+          version: 2,
+          schema: 1,
+          parts: const ['cover'],
+          zip: coverV2,
+        ),
+        skinEntry(
+          id: 'eligible',
+          version: 2,
+          schema: 1,
+          parts: const ['seekbar'],
+          zip: okV2,
+        ),
+      ]);
+
+      final updates = findSkinUpdates(
+        live: await rows.live(),
+        repos: await repoRows.all(),
+        catalogs: catalogs,
       );
+      expect(updates.map((u) => u.row.id).toList(), ['eligible']);
+
       final state = await actions.updateAll.run();
-      expect(state.total, 0);
-      expect(state.outcomes, isEmpty);
+      expect(state.total, 1);
+      expect(state.done, 1);
+      expect(state.outcomes, hasLength(1));
+      expect(state.notUpdated, isEmpty);
+      final outcome = state.outcomes.single;
+      expect(
+        outcome.result,
+        isA<SkinInstalled>().having(
+          (r) => r.outcome,
+          'outcome',
+          InstallOutcome.updated,
+        ),
+      );
+      // Batch outcome retains no held package tokens or bytes.
+      expect(tokens.length, 0);
+      expect(actions.activity.snapshot.updateAll.outcomes, hasLength(1));
+
+      expect(
+        (await rows.liveById(repoSkinInstallId(repoUrl, 'eligible')))!.version,
+        2,
+      );
+      expect(
+        (await rows.liveById(repoSkinInstallId(repoUrl, 'newer')))!.version,
+        1,
+      );
+      expect(
+        (await rows.liveById(repoSkinInstallId(repoUrl, 'coveronly')))!.version,
+        1,
+      );
     });
 
-    test('10-04: removal during download refuses pluginGone (never fresh install) and discards token', () async {
+    test('removal during download refuses pluginGone (never fresh install) and discards token', () async {
       final v1 = _skinZip(id: 'neon', version: 1);
       final v2 = _skinZip(id: 'neon', version: 2);
       final repoId = await saveRepo([
@@ -596,7 +680,320 @@ void main() {
       expect(tokens.length, 0);
     });
 
-    test('10-14: concurrent install calls with same token share the in-flight result; post-completion call gets tokenExpired', () async {
+    test(
+      'removing a repository during a gated download invalidates the install',
+      () async {
+        final v1 = _skinZip(id: 'gone-repo', version: 1);
+        final repoId = await saveRepo([
+          skinEntry(id: 'gone-repo', version: 1, zip: v1),
+        ]);
+
+        final started = Completer<void>();
+        final gate = Completer<void>();
+        fetcher.answer = (uri) async {
+          if (!started.isCompleted) started.complete();
+          await gate.future;
+          return served(zipsByUrl[uri]!, url: uri);
+        };
+
+        final op = held.prepareFromRepo(repoId, 'gone-repo');
+        await started.future;
+        expect(await repoRows.remove(repoId), isTrue);
+        gate.complete();
+
+        final prepared =
+            (await op.result as Ok<HeldSkinPackage, dynamic>).value;
+        final res = await actions.installer.install(prepared.token);
+        expect(
+          res,
+          isA<SkinInstallRefused>().having(
+            (r) => r.failure,
+            'failure',
+            InstallFailure.repoRemoved,
+          ),
+        );
+        expect(await rows.live(), isEmpty);
+        expect(await files.listFolders(), isEmpty);
+      },
+    );
+
+    test('removing and re-adding the same repository URL during a gated download invalidates the install', () async {
+      final v1 = _skinZip(id: 'readded', version: 1);
+      final entry = skinEntry(id: 'readded', version: 1, zip: v1);
+      final oldRepoId = await saveRepo([entry]);
+
+      final started = Completer<void>();
+      final gate = Completer<void>();
+      fetcher.answer = (uri) async {
+        if (!started.isCompleted) started.complete();
+        await gate.future;
+        return served(zipsByUrl[uri]!, url: uri);
+      };
+
+      final op = held.prepareFromRepo(oldRepoId, 'readded');
+      await started.future;
+      expect(await repoRows.remove(oldRepoId), isTrue);
+      final newRepoId = await saveRepo([entry]);
+      expect(newRepoId, isNot(oldRepoId));
+      gate.complete();
+
+      final prepared = (await op.result as Ok<HeldSkinPackage, dynamic>).value;
+      final res = await actions.installer.install(prepared.token);
+      expect(
+        res,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.repoRemoved,
+        ),
+      );
+      expect(await rows.live(), isEmpty);
+      expect(await files.listFolders(), isEmpty);
+    });
+
+    test('removing and reinstalling v1 while a v2 update downloads is refused as reviewStale', () async {
+      final v1 = _skinZip(id: 'revived', version: 1);
+      final v2 = _skinZip(id: 'revived', version: 2);
+      final repoId = await saveRepo([
+        skinEntry(id: 'revived', version: 1, zip: v1),
+      ]);
+      final prep1 =
+          (await held.prepareFromRepo(repoId, 'revived').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      final installId = prep1.installId;
+      expect(
+        await actions.installer.install(prep1.token),
+        isA<SkinInstalled>(),
+      );
+
+      await saveRepo([skinEntry(id: 'revived', version: 2, zip: v2)]);
+      final v2Url = Uri.parse('https://skins.example.com/dist/revived-v2.zip');
+      final started = Completer<void>();
+      final gate = Completer<void>();
+      fetcher.answer = (uri) async {
+        if (uri == v2Url) {
+          if (!started.isCompleted) started.complete();
+          await gate.future;
+        }
+        return served(zipsByUrl[uri]!, url: uri);
+      };
+
+      final updateFuture = actions.updater.update(installId);
+      await started.future;
+
+      // Remove v1, switch catalog back to v1, and reinstall v1 before v2 arrives.
+      expect(await actions.remover.remove(installId), RemoveResult.removed);
+      await saveRepo([skinEntry(id: 'revived', version: 1, zip: v1)]);
+      final revivePrep =
+          (await held.prepareFromRepo(repoId, 'revived').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(
+        await actions.installer.install(revivePrep.token),
+        isA<SkinInstalled>().having(
+          (r) => r.outcome,
+          'outcome',
+          InstallOutcome.revived,
+        ),
+      );
+      // Restore v2 entry so the repo check passes and the row generation check
+      // alone decides the outcome.
+      await saveRepo([skinEntry(id: 'revived', version: 2, zip: v2)]);
+      gate.complete();
+
+      final result = await updateFuture;
+      expect(
+        result,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.reviewStale,
+        ),
+      );
+      final live = await rows.liveById(installId);
+      expect(live, isNotNull);
+      expect(live!.version, 1);
+      expect(tokens.length, 0);
+    });
+
+    test('removing and reinstalling v1 while a repair downloads is refused as reviewStale', () async {
+      final v1 = _skinZip(id: 'repaired', version: 1);
+      final entry = skinEntry(id: 'repaired', version: 1, zip: v1);
+      final repoId = await saveRepo([entry]);
+      final prep1 =
+          (await held.prepareFromRepo(repoId, 'repaired').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      final installId = prep1.installId;
+      expect(
+        await actions.installer.install(prep1.token),
+        isA<SkinInstalled>(),
+      );
+
+      var gateFirst = true;
+      final started = Completer<void>();
+      final gate = Completer<void>();
+      fetcher.answer = (uri) async {
+        if (gateFirst) {
+          gateFirst = false;
+          started.complete();
+          await gate.future;
+        }
+        return served(zipsByUrl[uri]!, url: uri);
+      };
+
+      final repairFuture = actions.repairer.repair(installId);
+      await started.future;
+
+      expect(await actions.remover.remove(installId), RemoveResult.removed);
+      final revivePrep =
+          (await held.prepareFromRepo(repoId, 'repaired').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(
+        await actions.installer.install(revivePrep.token),
+        isA<SkinInstalled>().having(
+          (r) => r.outcome,
+          'outcome',
+          InstallOutcome.revived,
+        ),
+      );
+      final revivedUpdatedAt = (await rows.liveById(installId))!.updatedAt;
+      gate.complete();
+
+      final result = await repairFuture;
+      expect(
+        result,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.reviewStale,
+        ),
+      );
+      expect((await rows.liveById(installId))!.updatedAt, revivedUpdatedAt);
+    });
+
+    test('removing a live skin during interactive prepare refuses reviewStale instead of reviving', () async {
+      final v1 = _skinZip(id: 'intrm', version: 1);
+      final v2 = _skinZip(id: 'intrm', version: 2);
+      final repoId = await saveRepo([
+        skinEntry(id: 'intrm', version: 1, zip: v1),
+      ]);
+      final prep1 =
+          (await held.prepareFromRepo(repoId, 'intrm').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      final installId = prep1.installId;
+      expect(
+        await actions.installer.install(prep1.token),
+        isA<SkinInstalled>(),
+      );
+
+      await saveRepo([skinEntry(id: 'intrm', version: 2, zip: v2)]);
+      final started = Completer<void>();
+      final gate = Completer<void>();
+      fetcher.answer = (uri) async {
+        if (!started.isCompleted) started.complete();
+        await gate.future;
+        return served(zipsByUrl[uri]!, url: uri);
+      };
+
+      final op = held.prepareFromRepo(repoId, 'intrm');
+      await started.future;
+      expect(await actions.remover.remove(installId), RemoveResult.removed);
+      gate.complete();
+
+      final prepared = (await op.result as Ok<HeldSkinPackage, dynamic>).value;
+      final res = await actions.installer.install(prepared.token);
+      expect(
+        res,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.reviewStale,
+        ),
+      );
+      expect(await rows.liveById(installId), isNull);
+
+      // A fresh intentional prepare over the existing tombstone revives cleanly.
+      fetcher.answer = (uri) async => served(zipsByUrl[uri]!, url: uri);
+      final freshPrep =
+          (await held.prepareFromRepo(repoId, 'intrm').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(
+        await actions.installer.install(freshPrep.token),
+        isA<SkinInstalled>().having(
+          (r) => r.outcome,
+          'outcome',
+          InstallOutcome.revived,
+        ),
+      );
+    });
+
+    test('cancelling during the final row lookup does not publish a token or evict existing tokens', () async {
+      final delayedRows = _DelayedLookupSkinRows(db, clock: () => ++now);
+      final delayedHeld = SkinHeldPackages(
+        fetcher: fetcher,
+        guard: RepoAddressGuard(resolver: (_) async => [publicIp()]),
+        picker: picker,
+        decoder: decoder,
+        rows: delayedRows,
+        repoRows: repoRows,
+        catalogs: catalogs,
+        tokens: tokens,
+        reader: (b) async => readSkinPackage(b),
+      );
+
+      // Fill both held token slots first.
+      picker.files['t1'] = _skinZip(id: 'one', name: 'One', author: 'a');
+      picker.files['t2'] = _skinZip(id: 'two', name: 'Two', author: 'a');
+      picker.files['t3'] = _skinZip(id: 'three', name: 'Three', author: 'a');
+      final first =
+          (await delayedHeld
+                      .prepareFromFile(
+                        const PickedDocument(name: 'one.zip', handle: 't1'),
+                      )
+                      .result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      final second =
+          (await delayedHeld
+                      .prepareFromFile(
+                        const PickedDocument(name: 'two.zip', handle: 't2'),
+                      )
+                      .result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(tokens.length, 2);
+
+      // Gate the final row lookup of a 3rd prepare, cancel while awaited.
+      delayedRows
+        ..lookupEntered = Completer<void>()
+        ..lookupGate = Completer<void>();
+      final op = delayedHeld.prepareFromFile(
+        const PickedDocument(name: 'three.zip', handle: 't3'),
+      );
+      await delayedRows.lookupEntered!.future;
+      op.cancel.cancel();
+      delayedRows.lookupGate!.complete();
+
+      final result = await op.result;
+      expect(
+        result,
+        isA<Err<HeldSkinPackage, PrepareFailure>>().having(
+          (e) => e.error,
+          'error',
+          isA<PrepareCancelled>(),
+        ),
+      );
+      expect(tokens.length, 2);
+      expect(tokens.peek(first.token), isNotNull);
+      expect(tokens.peek(second.token), isNotNull);
+    });
+
+    test('concurrent install calls with same token share the in-flight result; post-completion call gets tokenExpired', () async {
       final v1 = _skinZip(id: 'neon', version: 1);
       final repoId = await saveRepo([
         skinEntry(id: 'neon', version: 1, zip: v1),
@@ -629,7 +1026,7 @@ void main() {
       );
     });
 
-    test('10-09 / 10-R01: restorer re-downloads missing repo skins and flags file skins without retaining package bytes', () async {
+    test('restorer re-downloads missing repo skins and flags file skins with lightweight outcomes', () async {
       final v1Repo = _skinZip(id: 'neon', version: 1);
       final v1File = _skinZip(id: 'local1', name: 'Local One', author: 'me');
       final repoId = await saveRepo([
@@ -659,16 +1056,14 @@ void main() {
       await files.deleteFolder(repoRow.installId, repoRow.packageDir!);
       await files.deleteFolder(fileRow.installId, fileRow.packageDir!);
 
-      final outcomes = await actions.restorer.restoreMissing();
+      final outcomes = await actions.restorer.restoreAtStartup();
       expect(outcomes, hasLength(2));
       final byId = {for (final o in outcomes) o.installId: o.result};
       expect(
         byId[repoRow.installId],
-        isA<SkinInstalled>().having(
-          (r) => r.outcome,
-          'outcome',
-          InstallOutcome.repaired,
-        ),
+        isA<SkinInstalled>()
+            .having((r) => r.installId, 'installId', repoRow.installId)
+            .having((r) => r.outcome, 'outcome', InstallOutcome.repaired),
       );
       expect(
         byId[fileRow.installId],
@@ -678,12 +1073,14 @@ void main() {
           InstallFailure.needsFile,
         ),
       );
-      // Repo skin is back on disk; token store holds nothing.
+      // Repo skin is back on disk; token store holds nothing; retained activity
+      // tracks only the remaining missing file skin (no package bytes).
       expect(
         await files.exists((await rows.liveById(repoRow.installId))!),
         isTrue,
       );
       expect(tokens.length, 0);
+      expect(actions.activity.snapshot.missing.keys, [fileRow.installId]);
     });
   });
 }

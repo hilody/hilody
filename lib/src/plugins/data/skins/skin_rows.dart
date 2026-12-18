@@ -110,7 +110,20 @@ extension SkinRowView on SkinRow {
     packageSha256: packageSha256,
     updatedAt: updatedAt,
   );
+
+  SkinRowGeneration get rowGeneration => SkinRowGeneration.row(
+    isLive: isLive,
+    version: version,
+    packageSha256: packageSha256,
+    updatedAt: updatedAt,
+    removedAt: removedAt,
+  );
 }
+
+/// Captures the full generation of [row], or [SkinRowGeneration.absent] when
+/// no row exists for the install id.
+SkinRowGeneration skinRowGenerationOf(SkinRow? row) =>
+    row?.rowGeneration ?? const SkinRowGeneration.absent();
 
 /// Typed reads and writes of the `skins` table. A skin is live while
 /// `removed_at` is null; removing keeps the row as a tombstone.

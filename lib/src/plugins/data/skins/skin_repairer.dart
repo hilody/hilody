@@ -56,7 +56,15 @@ class SkinRepairer {
       if (entry.needsNewerApp || !entry.hasSeekbar) {
         return const SkinInstallRefused(InstallFailure.needsNewerApp);
       }
-      return await _finish(_held.prepareFromRepo(repo.id, entry.id), installId);
+      final generation = skinRowGenerationOf(row);
+      return await _finish(
+        _held.prepareFromRepo(
+          repo.id,
+          entry.id,
+          expectedGeneration: generation,
+        ),
+        installId,
+      );
     } on Object catch (error) {
       _log.warning('Skin repair failed: ${error.runtimeType}');
       return const SkinInstallRefused(InstallFailure.unexpected);
@@ -73,7 +81,15 @@ class SkinRepairer {
       if (row == null) {
         return const SkinInstallRefused(InstallFailure.pluginGone);
       }
-      return await _finish(_held.prepareFromFile(doc), installId);
+      final generation = skinRowGenerationOf(row);
+      return await _finish(
+        _held.prepareFromFile(
+          doc,
+          expectedInstallId: installId,
+          expectedGeneration: generation,
+        ),
+        installId,
+      );
     } on Object catch (error) {
       _log.warning('Skin repair from file failed: ${error.runtimeType}');
       return const SkinInstallRefused(InstallFailure.unexpected);

@@ -117,21 +117,49 @@ class SkinHeldPackages {
   HeldSkinPackage? peek(String token) => _tokens.peek(token);
   void discard(String token) => _tokens.discard(token);
 
-  SkinPrepareOperation prepareFromRepo(int repoId, String skinId) =>
-      _operation((cancel, emit) => _fromRepo(repoId, skinId, cancel, emit));
+  SkinPrepareOperation prepareFromRepo(
+    int repoId,
+    String skinId, {
+    SkinRowGeneration? expectedGeneration,
+  }) => _operation(
+    (cancel, emit) => _fromRepo(
+      repoId,
+      skinId,
+      cancel,
+      emit,
+      expectedGeneration: expectedGeneration,
+    ),
+  );
 
-  SkinPrepareOperation prepareFromFile(PickedDocument doc) =>
-      _operation((cancel, emit) async {
-        final bytes = await _readFile(doc);
-        return _build(bytes, FileSkinSource(doc.name), null, cancel, emit);
-      });
+  SkinPrepareOperation prepareFromFile(
+    PickedDocument doc, {
+    String? expectedInstallId,
+    SkinRowGeneration? expectedGeneration,
+  }) => _operation((cancel, emit) async {
+    var capturedGen = expectedGeneration;
+    if (expectedInstallId != null && capturedGen == null) {
+      capturedGen = skinRowGenerationOf(await _rows.byId(expectedInstallId));
+    }
+    if (cancel.isCancelled) return const Err(PrepareCancelled());
+    final bytes = await _readFile(doc);
+    return _build(
+      bytes,
+      FileSkinSource(doc.name),
+      null,
+      cancel,
+      emit,
+      expectedInstallId: expectedInstallId,
+      capturedGeneration: capturedGen,
+    );
+  });
 
   Future<Result<HeldSkinPackage, PrepareFailure>> _fromRepo(
     int repoId,
     String skinId,
     CancelToken cancel,
-    _Emit emit,
-  ) async {
+    _Emit emit, {
+    SkinRowGeneration? expectedGeneration,
+  }) async {
     final repo = await _repoRows.byId(repoId);
     if (repo == null) return const Err(EntryGone());
     final entry = _catalogs.skinEntryOf(repo, skinId);
@@ -139,6 +167,24 @@ class SkinHeldPackages {
     if (entry.needsNewerApp || !entry.hasSeekbar) {
       return const Err(EntryNeedsNewerApp());
     }
+    final installId = repoSkinInstallId(repo.url, skinId);
+    // Capture source and row generation BEFORE downloading so removal,
+    // same-URL re-add, catalog changes, or row removal/revival during download
+    // are caught atomically inside the final write transaction.
+    final repoGen = RepoSourceGeneration(
+      repoId: repo.id,
+      repoUrl: repo.url,
+      skinId: entry.id,
+      version: entry.version,
+      schema: entry.schema,
+      path: entry.path,
+      size: entry.size,
+      sha256: entry.sha256,
+    );
+    final beforeRow = await _rows.byId(installId);
+    final capturedGen = expectedGeneration ?? skinRowGenerationOf(beforeRow);
+    if (cancel.isCancelled) return const Err(PrepareCancelled());
+
     final kindResult = await _guard.kindFor(repo);
     if (kindResult case Err(:final error)) {
       return Err(_fetchFailed(error));
@@ -162,6 +208,12 @@ class SkinHeldPackages {
       entry,
       cancel,
       emit,
+      expectedInstallId: installId,
+      capturedGeneration: capturedGen,
+      capturedOrigin: beforeRow != null && beforeRow.isLive
+          ? beforeRow.heldSource
+          : null,
+      repoGeneration: repoGen,
     );
   }
 
@@ -204,8 +256,12 @@ class SkinHeldPackages {
     SkinHeldSource source,
     CatalogSkinEntry? entry,
     CancelToken cancel,
-    _Emit emit,
-  ) async {
+    _Emit emit, {
+    String? expectedInstallId,
+    SkinRowGeneration? capturedGeneration,
+    SkinHeldSource? capturedOrigin,
+    RepoSourceGeneration? repoGeneration,
+  }) async {
     if (got case Err(:final error)) return Err(error);
     final bytes = (got as Ok<Uint8List, PrepareFailure>).value;
     emit(const PrepareProgress(PrepareStage.reading));
@@ -219,9 +275,13 @@ class SkinHeldPackages {
       final diffs = skinCatalogMatches(entry, package);
       if (diffs.isNotEmpty) problems.add(SkinCatalogDiffers(diffs));
     }
-    final decodeProblem = await _decoder.checkPackage(package);
-    if (decodeProblem != null) {
-      problems.add(SkinDecodeFailed(decodeProblem));
+    // Refuse catalog size/sha256 (or other catalog) mismatches before running
+    // native asset decoding.
+    if (problems.isEmpty) {
+      final decodeProblem = await _decoder.checkPackage(package);
+      if (decodeProblem != null) {
+        problems.add(SkinDecodeFailed(decodeProblem));
+      }
     }
     if (cancel.isCancelled) return const Err(PrepareCancelled());
 
@@ -235,16 +295,33 @@ class SkinHeldPackages {
         package.manifest.author.isEmpty ? null : package.manifest.author,
       ),
     };
-    final row = await _rows.liveById(installId);
-    if (row != null && !sameSkinOrigin(row.heldSource, source)) {
+    final SkinRowGeneration rowGen;
+    final SkinHeldSource? existingOrigin;
+    if (capturedGeneration != null &&
+        (expectedInstallId == null || expectedInstallId == installId)) {
+      rowGen = capturedGeneration;
+      existingOrigin = capturedOrigin;
+    } else {
+      final row = await _rows.byId(installId);
+      // Re-check cancellation immediately after the final lookup so a
+      // cancelled prepare never publishes or evicts a held token.
+      if (cancel.isCancelled) return const Err(PrepareCancelled());
+      rowGen = skinRowGenerationOf(row);
+      existingOrigin = row != null && row.isLive ? row.heldSource : null;
+    }
+    if (rowGen.isLive &&
+        existingOrigin != null &&
+        !sameSkinOrigin(existingOrigin, source)) {
       problems.add(const SkinOtherOrigin());
     }
+    if (cancel.isCancelled) return const Err(PrepareCancelled());
     final held = HeldSkinPackage(
       token: _tokens.newToken(),
       package: package,
       installId: installId,
       source: source,
-      snapshot: row?.installSnapshot,
+      rowGeneration: rowGen,
+      repoGeneration: repoGeneration,
       problems: List.unmodifiable(problems),
     );
     _tokens.put(held);
