@@ -3744,6 +3744,174 @@ abstract class AppLocalizations {
   /// **'Could not remove from the library'**
   String get libraryHideFailed;
 
+  /// No description provided for @libraryMenuAddToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get libraryMenuAddToLibrary;
+
+  /// No description provided for @libraryMenuRemoveFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get libraryMenuRemoveFromLibrary;
+
+  /// No description provided for @libraryMenuOnlineSongsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 online song} other{{count} online songs}}'**
+  String libraryMenuOnlineSongsNote(int count);
+
+  /// No description provided for @libraryMenuMixedHideNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{local, plural, =1{1 local song} other{{local} local songs}}: keep files · {remote, plural, =1{1 online song} other{{remote} online songs}}: remove'**
+  String libraryMenuMixedHideNote(int local, int remote);
+
+  /// No description provided for @libraryRemoveTitleOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library?'**
+  String get libraryRemoveTitleOne;
+
+  /// No description provided for @libraryRemoveTitleMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song from library?} other{Remove {count} songs from library?}}'**
+  String libraryRemoveTitleMany(int count);
+
+  /// No description provided for @libraryRemoveBodyOne.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” will no longer be in your library.'**
+  String libraryRemoveBodyOne(String title);
+
+  /// No description provided for @libraryRemoveBodyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song from “{name}” will no longer be in your library.} other{{count} songs from “{name}” will no longer be in your library.}}'**
+  String libraryRemoveBodyGroup(int count, String name);
+
+  /// No description provided for @libraryRemoveBodySelection.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song will no longer be in your library.} other{{count} songs will no longer be in your library.}}'**
+  String libraryRemoveBodySelection(int count);
+
+  /// No description provided for @libraryRemoveLossOneBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from Favorites and playlists, but stays in History.'**
+  String get libraryRemoveLossOneBoth;
+
+  /// No description provided for @libraryRemoveLossOnePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from playlists, but stays in History.'**
+  String get libraryRemoveLossOnePlaylist;
+
+  /// No description provided for @libraryRemoveLossOneFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from Favorites, but stays in History.'**
+  String get libraryRemoveLossOneFavorite;
+
+  /// No description provided for @libraryRemoveLossManyBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}; they stay in History.'**
+  String libraryRemoveLossManyBoth(int favorites, int playlists);
+
+  /// No description provided for @libraryRemoveLossManyFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites; it stays in History.} other{{favorites} songs will also be removed from Favorites; they stay in History.}}'**
+  String libraryRemoveLossManyFavorite(int favorites);
+
+  /// No description provided for @libraryRemoveLossManyPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'{playlists, plural, =1{1 song will also be removed from playlists; it stays in History.} other{{playlists} songs will also be removed from playlists; they stay in History.}}'**
+  String libraryRemoveLossManyPlaylist(int playlists);
+
+  /// No description provided for @libraryRemoveConfirmMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song} other{Remove {count} songs}}'**
+  String libraryRemoveConfirmMany(int count);
+
+  /// No description provided for @libraryAddedToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to library'**
+  String get libraryAddedToLibrary;
+
+  /// No description provided for @libraryAddToLibraryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add to library'**
+  String get libraryAddToLibraryFailed;
+
+  /// No description provided for @libraryRemovedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{title}” from library'**
+  String libraryRemovedOne(String title);
+
+  /// No description provided for @libraryRemovedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed 1 song from library} other{Removed {count} songs from library}}'**
+  String libraryRemovedMany(int count);
+
+  /// No description provided for @libraryRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove from library'**
+  String get libraryRemoveFailed;
+
+  /// No description provided for @libraryMixedHideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song from library?} other{Remove {count} songs from library?}}'**
+  String libraryMixedHideTitle(int count);
+
+  /// No description provided for @libraryMixedHideLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 local song moves to Removed; the file stays on your device and can be restored in Settings › Library › Removed.} other{{count} local songs move to Removed; files stay on your device and can be restored in Settings › Library › Removed.}}'**
+  String libraryMixedHideLocal(int count);
+
+  /// No description provided for @libraryMixedHideRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 online song will be removed from your library.} other{{count} online songs will be removed from your library.}}'**
+  String libraryMixedHideRemote(int count);
+
+  /// No description provided for @libraryMixedLossBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}.'**
+  String libraryMixedLossBoth(int favorites, int playlists);
+
+  /// No description provided for @libraryMixedLossFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'{favorites, plural, =1{1 song will also be removed from Favorites.} other{{favorites} songs will also be removed from Favorites.}}'**
+  String libraryMixedLossFavorite(int favorites);
+
+  /// No description provided for @libraryMixedLossPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'{playlists, plural, =1{1 song will also be removed from playlists.} other{{playlists} songs will also be removed from playlists.}}'**
+  String libraryMixedLossPlaylist(int playlists);
+
+  /// No description provided for @libraryMixedHideConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 song} other{Remove {count} songs}}'**
+  String libraryMixedHideConfirm(int count);
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -19039,6 +19207,738 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This skin cannot be used until it can be read again.'**
   String get skinsSeekBarUnreadableNotUsable;
+
+  /// Page title of the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin store'**
+  String get skinsStoreTitle;
+
+  /// Placeholder text of the pinned search field in the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, author, repository'**
+  String get skinsSearchHint;
+
+  /// Tooltip of the clear button in the skin store search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get skinsSearchClear;
+
+  /// Tooltip of the filter icon button in the skin store header.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get skinsFilterTooltip;
+
+  /// Accessible label when the skin store filter differs from default.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter, active'**
+  String get skinsFilterDiffersLabel;
+
+  /// Tooltip of the overflow menu button in the skin store header.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get skinsMenuTooltip;
+
+  /// Overflow menu item in the skin store to pick and preview a local .zip skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Install from .zip file…'**
+  String get skinsMenuInstallFile;
+
+  /// Heading for the Updates section of the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates ({count})'**
+  String skinsSectionUpdates(int count);
+
+  /// Heading for the Installed section of the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed ({count})'**
+  String skinsSectionInstalled(int count);
+
+  /// Heading for the Not installed section of the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Available ({count})'**
+  String skinsSectionNotInstalled(int count);
+
+  /// Action button on the Updates section of the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Update all ({count})'**
+  String skinsUpdateAll(int count);
+
+  /// Footer explanation at the bottom of the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins are data only (skin.json and images), with no code. List previews come from the package; the app does not render them.'**
+  String get skinsFooterNote;
+
+  /// Footer line counting catalog skins that require a newer version of Hilody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 skin needs a newer Hilody} other{{count} skins need a newer Hilody}}'**
+  String skinsFooterNewer(int count);
+
+  /// Empty message when search or filter matches no skins.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching skins.'**
+  String get skinsNoMatch;
+
+  /// Error notice when reading the skin store fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the skin list.'**
+  String get skinsLoadFailed;
+
+  /// Offline notice in the skin store when repositories cannot be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'No network connection. Showing installed skins only.'**
+  String get skinsOfflineBanner;
+
+  /// Status line on a skin store card when that skin is currently selected.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get skinsInUse;
+
+  /// Attribution shown on a skin card and in Preview for non-Hilody repositories.
+  ///
+  /// In en, this message translates to:
+  /// **'From {repo}'**
+  String skinsFromRepo(String repo);
+
+  /// Tooltip of the update icon button on a skin store card.
+  ///
+  /// In en, this message translates to:
+  /// **'Update {name}'**
+  String skinsCardUpdateTooltip(String name);
+
+  /// Tooltip of the delete icon button on a skin store card.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String skinsCardRemoveTooltip(String name);
+
+  /// Tooltip of the install icon button on a skin store card.
+  ///
+  /// In en, this message translates to:
+  /// **'Install {name}'**
+  String skinsCardInstallTooltip(String name);
+
+  /// Accessible label for a skin store card.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {state}. Preview'**
+  String skinsCardSemantics(String name, String state);
+
+  /// Filter chip and state label for installed skins.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get skinsStateInstalled;
+
+  /// Filter chip and state label for not-installed skins.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get skinsStateNotInstalled;
+
+  /// Filter chip and state label for skins with an update available.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get skinsStateUpdatable;
+
+  /// Group heading in the skin store filter modal.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin type'**
+  String get skinsFilterGroupKind;
+
+  /// Skin type filter chip for seek bar skins.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek bar'**
+  String get skinsFilterKindSeekbar;
+
+  /// Footer count in the skin store filter modal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Showing 1 skin} other{Showing {count} skins}}'**
+  String skinsFilterShowing(int count);
+
+  /// Reset button in the skin store filter modal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get skinsFilterReset;
+
+  /// Explanation shown when the skin store has no skin repositories.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.'**
+  String get skinsNoRepoBody;
+
+  /// Title of the dashed suggestion row to add the official Hilody skin repository.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody skin'**
+  String get skinsSuggestHilodyTitle;
+
+  /// Subtitle of the dashed Hilody skin repository suggestion row.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion · skins made by Hilody'**
+  String get skinsSuggestHilodySubtitle;
+
+  /// Accessible label of the dashed Hilody skin repository suggestion row.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Hilody skin repository'**
+  String get skinsSuggestHilodySemantics;
+
+  /// SnackBar after adding the Hilody skin repository from the suggestion row.
+  ///
+  /// In en, this message translates to:
+  /// **'Added Hilody repository.'**
+  String get skinsAddedHilodyRepo;
+
+  /// Page title of the skin preview screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get skinsPreviewTitle;
+
+  /// Loading caption in Preview while downloading an uninstalled catalog skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading skin · {size}'**
+  String skinsPreviewLoading(String size);
+
+  /// Loading caption in Preview while reading a picked .zip skin file.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading skin file…'**
+  String get skinsPreviewLoadingFile;
+
+  /// Error caption in Preview when an uninstalled skin fails to download.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the skin to preview.'**
+  String get skinsPreviewLoadFailed;
+
+  /// Source metadata line in Preview when opened from a local .zip file.
+  ///
+  /// In en, this message translates to:
+  /// **'From file {file}'**
+  String skinsPreviewFromFile(String file);
+
+  /// Version segment in Preview metadata line.
+  ///
+  /// In en, this message translates to:
+  /// **'v{version}'**
+  String skinsPreviewMetaVersion(int version);
+
+  /// Primary action button in Preview for an uninstalled skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and use'**
+  String get skinsPreviewInstallAndUse;
+
+  /// Primary action button label while installing a skin from Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing…'**
+  String get skinsPreviewInstalling;
+
+  /// Primary action button in Preview for an installed skin that is not in use.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get skinsPreviewUse;
+
+  /// Primary action button in Preview when an installed skin has a newer catalog version.
+  ///
+  /// In en, this message translates to:
+  /// **'Update to v{version}'**
+  String skinsPreviewUpdateTo(int version);
+
+  /// Action button label while updating a skin from Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating…'**
+  String get skinsPreviewUpdating;
+
+  /// Disabled primary button in Preview when the skin is already in use.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get skinsPreviewInUse;
+
+  /// Accessible group label for the Light / Dark segmented control in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview theme'**
+  String get skinsPreviewThemeLabel;
+
+  /// Light theme segment in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get skinsPreviewThemeLight;
+
+  /// Dark theme segment in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get skinsPreviewThemeDark;
+
+  /// Accessible group label for the waveform availability segmented control in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Waveform'**
+  String get skinsPreviewWaveLabel;
+
+  /// Segment showing the sample waveform in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'With waveform'**
+  String get skinsPreviewWaveYes;
+
+  /// Segment simulating a track with no waveform in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'None yet'**
+  String get skinsPreviewWaveNo;
+
+  /// Tooltip of the button that expands the Preview stage to full screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get skinsPreviewFullscreen;
+
+  /// Tooltip of the button that restores the Preview panel from full screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit full screen'**
+  String get skinsPreviewExitFullscreen;
+
+  /// Tooltip of the previous track button in the sample Now Playing preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous sample track'**
+  String get skinsPreviewPrevTrack;
+
+  /// Tooltip of the next track button in the sample Now Playing preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Next sample track'**
+  String get skinsPreviewNextTrack;
+
+  /// Warning summary row and sheet title in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 invalid value in skin.json} other{{count} invalid values in skin.json}}'**
+  String skinsWarningsLine(int count);
+
+  /// Action word at the end of the warnings row in Preview.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get skinsWarningsView;
+
+  /// Introductory paragraph inside the warnings sheet/panel.
+  ///
+  /// In en, this message translates to:
+  /// **'The app uses a fallback for each line; the skin can still be previewed and installed.'**
+  String get skinsWarningsIntro;
+
+  /// Overflow line when there are more than 20 skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{and 1 more} other{and {count} more}}'**
+  String skinsWarningsMore(int count);
+
+  /// Localized skin.json warning for a missing key.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: missing value, {fallback}'**
+  String skinsWarnMissing(String path, String fallback);
+
+  /// Localized skin.json warning for an empty string.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: empty value, {fallback}'**
+  String skinsWarnEmpty(String path, String fallback);
+
+  /// Localized skin.json warning when a text field exceeded its rune cap.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: {length} characters long, trimmed to {limit}'**
+  String skinsWarnTruncated(String path, int length, int limit);
+
+  /// Localized skin.json warning for a JSON value of the wrong type.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: wrong type (expected {expected}), {fallback}'**
+  String skinsWarnWrongType(String path, String expected, String fallback);
+
+  /// Localized skin.json warning for a number outside its valid bounds.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: out of range ({min}–{max}), {fallback}'**
+  String skinsWarnOutOfRange(
+    String path,
+    String min,
+    String max,
+    String fallback,
+  );
+
+  /// Localized skin.json warning when a min/max pair has min > max.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: reversed range, {fallback}'**
+  String skinsWarnReversedRange(String path, String fallback);
+
+  /// Localized skin.json warning for an unrecognized enum value.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: unknown value, {fallback}'**
+  String skinsWarnUnknownValue(String path, String fallback);
+
+  /// Localized skin.json warning for an invalid hex/role colour value.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: not a valid colour, {fallback}'**
+  String skinsWarnInvalidColor(String path, String fallback);
+
+  /// Localized skin.json warning for an invalid preview or asset path.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: invalid path, {fallback}'**
+  String skinsWarnInvalidPath(String path, String fallback);
+
+  /// Localized skin.json warning when an optional seekbar part (thumb or emitter) was dropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: invalid, dropped {part}'**
+  String skinsWarnDroppedPart(String path, String part);
+
+  /// Localized warning when a declared preview image is missing from the zip.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: preview image not found in package, {fallback}'**
+  String skinsWarnPreviewNotFound(String path, String fallback);
+
+  /// Localized warning when a preview image exceeds the byte limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: image exceeds {limit} KB, {fallback}'**
+  String skinsWarnPreviewTooLarge(String path, int limit, String fallback);
+
+  /// Localized warning when a preview image entry cannot be inflated.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: preview image unreadable, {fallback}'**
+  String skinsWarnPreviewUnreadable(String path, String fallback);
+
+  /// Localized warning when a preview image header is invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: not a valid PNG/WebP image, {fallback}'**
+  String skinsWarnPreviewInvalidFormat(String path, String fallback);
+
+  /// Localized warning when a preview image is animated.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: animated preview image is not supported, {fallback}'**
+  String skinsWarnPreviewAnimated(String path, String fallback);
+
+  /// Localized warning when a preview image extension mismatches its format.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: file extension does not match image format, {fallback}'**
+  String skinsWarnPreviewWrongExtension(String path, String fallback);
+
+  /// Localized warning when a preview image side exceeds the maximum pixel limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: image size {width}×{height} exceeds {limit} px, {fallback}'**
+  String skinsWarnPreviewDimTooLarge(
+    String path,
+    int width,
+    int height,
+    int limit,
+    String fallback,
+  );
+
+  /// Localized warning when a preview image has non-standard dimensions.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: image size {width}×{height} (expected {expectedWidth}×{expectedHeight}), {fallback}'**
+  String skinsWarnPreviewDimUnexpected(
+    String path,
+    int width,
+    int height,
+    int expectedWidth,
+    int expectedHeight,
+    String fallback,
+  );
+
+  /// Expected type name for a JSON string in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'text'**
+  String get skinsWarnTypeString;
+
+  /// Expected type name for a JSON number in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'number'**
+  String get skinsWarnTypeNumber;
+
+  /// Expected type name for a JSON integer in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'integer'**
+  String get skinsWarnTypeInteger;
+
+  /// Expected type name for a JSON boolean in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'boolean'**
+  String get skinsWarnTypeBoolean;
+
+  /// Expected type name for a JSON object in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'object'**
+  String get skinsWarnTypeObject;
+
+  /// Expected type name for a 2-number array in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'number pair'**
+  String get skinsWarnTypeNumberPair;
+
+  /// Expected type name for a preview spec in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'preview image'**
+  String get skinsWarnTypePreviewSpec;
+
+  /// Expected type name for a paused frame value in skin.json warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'paused frame'**
+  String get skinsWarnTypePausedFrame;
+
+  /// Fallback phrase naming a concrete safe replacement value.
+  ///
+  /// In en, this message translates to:
+  /// **'using {value}'**
+  String skinsWarnFallbackValue(String value);
+
+  /// Fallback phrase when an optional text field is left empty.
+  ///
+  /// In en, this message translates to:
+  /// **'left empty'**
+  String get skinsWarnFallbackEmpty;
+
+  /// Fallback phrase when a preview image is replaced by an empty tile.
+  ///
+  /// In en, this message translates to:
+  /// **'showing empty tile'**
+  String get skinsWarnFallbackEmptyPreview;
+
+  /// Fallback phrase when a preview image is centre-cropped.
+  ///
+  /// In en, this message translates to:
+  /// **'centre-cropped to fit'**
+  String get skinsWarnFallbackCenterCrop;
+
+  /// Fallback phrase when the default value is used.
+  ///
+  /// In en, this message translates to:
+  /// **'using default'**
+  String get skinsWarnFallbackDefault;
+
+  /// Fallback phrase when an optional part is dropped.
+  ///
+  /// In en, this message translates to:
+  /// **'dropped'**
+  String get skinsWarnFallbackDropped;
+
+  /// Title of the problem dialog when a skin package cannot be installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t install skin'**
+  String get skinsProblemTitle;
+
+  /// Introductory line in the problem dialog for an invalid local skin .zip file.
+  ///
+  /// In en, this message translates to:
+  /// **'{file} is not a valid skin package.'**
+  String skinsProblemFileBody(String file);
+
+  /// Introductory line in the problem dialog for a catalog skin that cannot be installed.
+  ///
+  /// In en, this message translates to:
+  /// **'{skin} can\'t be installed.'**
+  String skinsProblemSkinBody(String skin);
+
+  /// Body of the dialog when a skin requires a newer app version or schema.
+  ///
+  /// In en, this message translates to:
+  /// **'{skin} requires a newer version of Hilody.'**
+  String skinsProblemNewerBody(String skin);
+
+  /// Reason line when a skin zip is missing skin.json.
+  ///
+  /// In en, this message translates to:
+  /// **'The package has no skin.json.'**
+  String get skinsReasonMissingManifest;
+
+  /// Reason line when SKINDEC failed to decode an image or Lottie asset.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t decode {asset} ({reason}).'**
+  String skinsReasonDecodeFailed(String asset, String reason);
+
+  /// Reason line when installing a skin that is already installed from a different origin.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin is already installed from another source. Remove it first.'**
+  String get skinsReasonOtherOrigin;
+
+  /// Reason line when a skin package has the same version as the installed one.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin is already installed at the same version.'**
+  String get skinsReasonSameVersion;
+
+  /// Reason line when a skin package is older than the installed version.
+  ///
+  /// In en, this message translates to:
+  /// **'This package is older than the installed version.'**
+  String get skinsReasonOlderVersion;
+
+  /// Reason line when reading a local skin file fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the skin package file.'**
+  String get skinsReasonFileReadFailed;
+
+  /// Reason line when a local skin zip exceeds 1 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin package file is too large (max 1 MB).'**
+  String get skinsReasonFileTooLarge;
+
+  /// Reason line when reading a local skin file times out.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the skin package file timed out.'**
+  String get skinsReasonFileTimedOut;
+
+  /// Body of the mismatch dialog when a downloaded skin zip differs from its catalog entry.
+  ///
+  /// In en, this message translates to:
+  /// **'The package for {skin} downloaded from {repo} does not match the repository catalog.'**
+  String skinsMismatchBody(String skin, String repo);
+
+  /// Mismatch field label for skin id.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin id'**
+  String get skinsMismatchFieldId;
+
+  /// Mismatch field label for skin schema version.
+  ///
+  /// In en, this message translates to:
+  /// **'Schema version'**
+  String get skinsMismatchFieldSchema;
+
+  /// Mismatch field label for skin parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin parts'**
+  String get skinsMismatchFieldParts;
+
+  /// SnackBar after updating a skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {name}.'**
+  String skinsUpdated(String name);
+
+  /// SnackBar when updating a skin fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update {name}: {reason}'**
+  String skinsUpdateFailed(String name, String reason);
+
+  /// SnackBar summary for updated skins in Update all.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Updated 1 skin.} other{Updated {count} skins.}}'**
+  String skinsUpdateAllDone(int count);
+
+  /// SnackBar summary segment for failed skin updates in Update all.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 skin failed} other{{count} skins failed}}'**
+  String skinsUpdateAllFailed(int count);
+
+  /// Title of the confirmation dialog to remove an installed skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String skinsRemoveTitle(String name);
+
+  /// Body of the confirmation dialog to remove an installed skin.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin will be removed from this device.'**
+  String get skinsRemoveBody;
+
+  /// Confirm button label in the remove skin dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get skinsRemoveConfirm;
+
+  /// SnackBar after removing a skin.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {name}.'**
+  String skinsRemoved(String name);
+
+  /// SnackBar after removing a skin that was in use or fallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {name}. {note}'**
+  String skinsRemovedNote(String name, String note);
+
+  /// SnackBar when removing a skin fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t remove {name}.'**
+  String skinsRemoveFailed(String name);
+
+  /// Footer note on the shared Repositories page when opened from the skin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with the plugin store. Removing a repository keeps plugins and skins installed from it, but they no longer get updates.'**
+  String get skinsReposFooter;
 }
 
 class _AppLocalizationsDelegate

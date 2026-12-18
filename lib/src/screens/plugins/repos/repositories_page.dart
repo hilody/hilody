@@ -8,15 +8,21 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../settings/ui/settings_scaffold.dart';
+import '../../skins/common/hilody_skin_suggestion_row.dart';
+import '../../skins/skin_paths.dart';
 import '../plugin_paths.dart';
 import 'add_repository_dialog.dart';
 import 'remove_repository_dialog.dart';
 import 'repository_row.dart';
 
 /// Repository: the repositories the user added, a refresh button in the
-/// header and a floating button to add one.
+/// header and a floating button to add one. Shared by Kho plugin and Cửa hàng
+/// skin; when [fromSkins] is true, ← returns to Cửa hàng skin and the empty
+/// list offers the dashed "Hilody skin" suggestion row below the empty card.
 class RepositoriesPage extends ConsumerWidget {
-  const RepositoriesPage({super.key});
+  const RepositoriesPage({super.key, this.fromSkins = false});
+
+  final bool fromSkins;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,7 +37,7 @@ class RepositoriesPage extends ConsumerWidget {
       children: [
         SettingsScaffold(
           title: l10n.pluginsReposTitle,
-          parentPath: PluginPaths.store,
+          parentPath: fromSkins ? SkinPaths.store : PluginPaths.store,
           actions: [
             KIconButton(
               icon: KIcons.refresh,
@@ -69,6 +75,8 @@ class RepositoriesPage extends ConsumerWidget {
                     ),
                 ],
               ),
+            if (fromSkins && rows.isEmpty && repos.hasValue)
+              const HilodySkinSuggestionRow(),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -80,7 +88,7 @@ class RepositoriesPage extends ConsumerWidget {
                 const KGap(KSpace.x2),
                 Expanded(
                   child: Text(
-                    l10n.pluginsReposFooter,
+                    fromSkins ? l10n.skinsReposFooter : l10n.pluginsReposFooter,
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),

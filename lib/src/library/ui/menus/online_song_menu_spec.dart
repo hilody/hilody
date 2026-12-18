@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/browse/menu_targets.dart';
-import 'link_rows.dart' show linkPageFrom;
+import '../membership/remove_from_library_flow.dart';
+import 'link_rows.dart' show linkPageFrom, songAlbumRow, songArtistRow;
 import 'menu_items.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
@@ -43,17 +45,15 @@ class OnlineMenuFacts {
 }
 
 /// The menu of an online song outside the Online tab: the library's song menu
-/// without file rows, with the groups of the song's source.
+/// without file rows, in four groups:
 ///
-/// 1. Favourite · Add to playlist · Select
+/// 1. Go to album · Go to artist (Library pages when [inLibrary]; plugin pages
+///    when not in Library for a plugin row; omitted for a non-plugin cloud row
+///    outside the Library)
 /// 2. Lyrics source
-/// 3. Go to artist · Go to album (the plugin's pages)
-/// 4. Copy link · Open on the source
-///
-/// Group 3 holds only pages that can be opened (source available, an id
-/// stored, the plugin has the page); group 4 only a link that may be shown
-/// (it stays for a removed plugin). Both are left out when the facts are
-/// missing.
+/// 3. Add to playlist… · Favourite · Add / Remove from library · Select
+/// 4. Copy link · Open on the source (plugin rows only; disabled when the
+///    plugin was removed and a link is still known)
 MenuSpec buildOnlineSongMenuSpec({
   required TrackInfo info,
   required TrackLinks trackLinks,
@@ -62,21 +62,56 @@ MenuSpec buildOnlineSongMenuSpec({
   required OnlineMenuFacts? facts,
   required MenuOrigin origin,
   required MenuEnv env,
+  bool inLibrary = false,
   String? lyricsLabel,
   Future<void> Function(BuildContext context)? openLyrics,
 }) {
   final l10n = env.l10n;
   final id = info.id;
-  final links = facts?.links;
-  final sourceName = facts?.sourceName ?? trackLinks.sourceName;
+  final isCloudOnly = info.remote == null && info.cloudSourceUid != null;
+  final pluginFacts = isCloudOnly ? null : facts;
+  final links = pluginFacts?.links;
+  final sourceName = pluginFacts?.sourceName ?? trackLinks.sourceName;
+
+  final goToGroups = <List<MenuItemSpec>>[
+    if (inLibrary)
+      [
+        ?songAlbumRow(trackLinks, origin, env, showWhenMissing: false),
+        songArtistRow(trackLinks.artists, l10n),
+      ]
+    else if (links != null)
+      ..._pageGroups(env, links),
+  ];
+
+  final libraryRow = inLibrary
+      ? MenuItemSpec(
+          MenuItemId.library,
+          icon: KIcons.removeFromLibrary,
+          title: l10n.libraryMenuRemoveFromLibrary,
+          action: MenuAction.run(
+            (ctx) =>
+                removeFromLibraryAndSay(ctx, [id], singleTitle: info.title),
+          ),
+        )
+      : MenuItemSpec(
+          MenuItemId.library,
+          icon: KIcons.addToLibrary,
+          title: l10n.libraryMenuAddToLibrary,
+          action: MenuAction.run((ctx) => addToLibraryAndSay(ctx, [id])),
+        );
+
+  final linkRows = _webLinkGroup(
+    l10n,
+    info: info,
+    facts: pluginFacts,
+    links: links,
+    sourceName: sourceName,
+  );
+
   final groups = <List<MenuItemSpec>>[
+    ...goToGroups,
+    [lyricsSourceRow(l10n, lyricsLabel, openLyrics)],
     [
-      MenuItemSpec(
-        MenuItemId.favorite,
-        icon: favorite ? KIcons.heartFilled : KIcons.heart,
-        title: favorite ? l10n.libraryFavoriteRemove : l10n.libraryFavoriteAdd,
-        action: MenuAction.favorite([id], on: !favorite),
-      ),
       addToPlaylistRow(
         l10n,
         [id],
@@ -84,21 +119,20 @@ MenuSpec buildOnlineSongMenuSpec({
         excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
       ),
       MenuItemSpec(
+        MenuItemId.favorite,
+        icon: favorite ? KIcons.heartFilled : KIcons.heart,
+        title: favorite ? l10n.libraryFavoriteRemove : l10n.libraryFavoriteAdd,
+        action: MenuAction.favorite([id], on: !favorite),
+      ),
+      libraryRow,
+      MenuItemSpec(
         MenuItemId.select,
         icon: selected ? KIcons.deselect : KIcons.select,
         title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
         action: MenuAction.select(id, on: !selected),
       ),
     ],
-    [lyricsSourceRow(l10n, lyricsLabel, openLyrics)],
-    if (links != null) ..._pageGroups(env, links),
-    if (facts != null && links?.webLink != null && sourceName != null)
-      webLinkRows(
-        l10n,
-        sourceName: sourceName,
-        copy: (ctx) => facts.copyLink(ctx, links!.webLink!),
-        open: (ctx) => facts.openLink(ctx, links!.webLink!),
-      ),
+    if (linkRows.isNotEmpty) linkRows,
   ];
   return MenuSpec(
     header: songMenuHeader(
@@ -114,19 +148,57 @@ MenuSpec buildOnlineSongMenuSpec({
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
-      pluginGone: facts?.state == TrackSourceState.removed,
+      pluginGone: pluginFacts?.state == TrackSourceState.removed,
     ),
     groups: [
       for (final g in groups)
         if (g.isNotEmpty) g,
     ],
     // A song that cannot play has no footer: the queue would skip it.
-    queueIds: facts == null || facts.queueable ? [id] : const [],
+    queueIds: pluginFacts == null || pluginFacts.queueable ? [id] : const [],
     origin: origin,
+    // Tapping ♥ on a song outside the Library adds it to the Library via the
+    // trigger, making "Add to library" and the plugin go-to rows stale.
+    favoriteClosesMenu: !inLibrary,
   );
 }
 
-/// "Go to artist" and "Go to album" of the pages the plugin can open: one row
+List<MenuItemSpec> _webLinkGroup(
+  AppLocalizations l10n, {
+  required TrackInfo info,
+  required OnlineMenuFacts? facts,
+  required OnlineSongLinks? links,
+  required String? sourceName,
+}) {
+  if (facts == null || sourceName == null) return const [];
+  final removed = facts.state == TrackSourceState.removed;
+  if (removed) {
+    final storedUrl = info.remote?.webUrl;
+    final knownLink =
+        links?.webLink ??
+        (storedUrl != null && storedUrl.isNotEmpty ? storedUrl : null);
+    if (knownLink == null) return const [];
+    return [
+      for (final row in webLinkRows(
+        l10n,
+        sourceName: sourceName,
+        copy: (_) async {},
+        open: (_) async {},
+      ))
+        MenuItemSpec(row.id, icon: row.icon, title: row.title, enabled: false),
+    ];
+  }
+  final url = links?.webLink;
+  if (url == null) return const [];
+  return webLinkRows(
+    l10n,
+    sourceName: sourceName,
+    copy: (ctx) => facts.copyLink(ctx, url),
+    open: (ctx) => facts.openLink(ctx, url),
+  );
+}
+
+/// "Go to album" and "Go to artist" of the pages the plugin can open: one row
 /// per kind, the group is empty when there is none.
 List<List<MenuItemSpec>> _pageGroups(MenuEnv env, OnlineSongLinks links) {
   final l10n = env.l10n;
@@ -141,6 +213,13 @@ List<List<MenuItemSpec>> _pageGroups(MenuEnv env, OnlineSongLinks links) {
   final album = links.album?.place;
   return [
     [
+      if (album != null)
+        MenuItemSpec(
+          MenuItemId.goAlbum,
+          icon: KIcons.album,
+          title: l10n.onlineGoToAlbum(album.name),
+          action: MenuAction.go(album.location, extra: album.name),
+        ),
       if (artists.length == 1)
         MenuItemSpec(
           MenuItemId.goArtist,
@@ -162,13 +241,6 @@ List<List<MenuItemSpec>> _pageGroups(MenuEnv env, OnlineSongLinks links) {
               MenuChipSpec(p.name, MenuAction.go(p.location, extra: p.name)),
           ],
           chipsOpen: artists.length < linkPageFrom,
-        ),
-      if (album != null)
-        MenuItemSpec(
-          MenuItemId.goAlbum,
-          icon: KIcons.album,
-          title: l10n.onlineGoToAlbum(album.name),
-          action: MenuAction.go(album.location, extra: album.name),
         ),
     ],
   ];

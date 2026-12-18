@@ -2720,6 +2720,332 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryHideFailed => 'Could not remove from the library';
 
   @override
+  String get libraryMenuAddToLibrary => 'Add to library';
+
+  @override
+  String get libraryMenuRemoveFromLibrary => 'Remove from library';
+
+  @override
+  String libraryMenuOnlineSongsNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString online songs',
+      one: '1 online song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMenuMixedHideNote(int local, int remote) {
+    final intl.NumberFormat localNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String localString = localNumberFormat.format(local);
+    final intl.NumberFormat remoteNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String remoteString = remoteNumberFormat.format(remote);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      local,
+      locale: localeName,
+      other: '$localString local songs',
+      one: '1 local song',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      remote,
+      locale: localeName,
+      other: '$remoteString online songs',
+      one: '1 online song',
+    );
+    return '$_temp0: keep files · $_temp1: remove';
+  }
+
+  @override
+  String get libraryRemoveTitleOne => 'Remove from library?';
+
+  @override
+  String libraryRemoveTitleMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs from library?',
+      one: 'Remove 1 song from library?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveBodyOne(String title) {
+    return '“$title” will no longer be in your library.';
+  }
+
+  @override
+  String libraryRemoveBodyGroup(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString songs from “$name” will no longer be in your library.',
+      one: '1 song from “$name” will no longer be in your library.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveBodySelection(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString songs will no longer be in your library.',
+      one: '1 song will no longer be in your library.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveLossOneBoth =>
+      'It will also be removed from Favorites and playlists, but stays in History.';
+
+  @override
+  String get libraryRemoveLossOnePlaylist =>
+      'It will also be removed from playlists, but stays in History.';
+
+  @override
+  String get libraryRemoveLossOneFavorite =>
+      'It will also be removed from Favorites, but stays in History.';
+
+  @override
+  String libraryRemoveLossManyBoth(int favorites, int playlists) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites',
+      one: '1 song will also be removed from Favorites',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs from playlists',
+      one: '1 song from playlists',
+    );
+    return '$_temp0, $_temp1; they stay in History.';
+  }
+
+  @override
+  String libraryRemoveLossManyFavorite(int favorites) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other:
+          '$favoritesString songs will also be removed from Favorites; they stay in History.',
+      one: '1 song will also be removed from Favorites; it stays in History.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveLossManyPlaylist(int playlists) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other:
+          '$playlistsString songs will also be removed from playlists; they stay in History.',
+      one: '1 song will also be removed from playlists; it stays in History.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveConfirmMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs',
+      one: 'Remove 1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryAddedToLibrary => 'Added to library';
+
+  @override
+  String get libraryAddToLibraryFailed => 'Could not add to library';
+
+  @override
+  String libraryRemovedOne(String title) {
+    return 'Removed “$title” from library';
+  }
+
+  @override
+  String libraryRemovedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed $countString songs from library',
+      one: 'Removed 1 song from library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveFailed => 'Could not remove from library';
+
+  @override
+  String libraryMixedHideTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs from library?',
+      one: 'Remove 1 song from library?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideLocal(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString local songs move to Removed; files stay on your device and can be restored in Settings › Library › Removed.',
+      one: '1 local song moves to Removed; the file stays on your device and can be restored in Settings › Library › Removed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideRemote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString online songs will be removed from your library.',
+      one: '1 online song will be removed from your library.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossBoth(int favorites, int playlists) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites',
+      one: '1 song will also be removed from Favorites',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs from playlists',
+      one: '1 song from playlists',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String libraryMixedLossFavorite(int favorites) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites.',
+      one: '1 song will also be removed from Favorites.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossPlaylist(int playlists) {
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs will also be removed from playlists.',
+      one: '1 song will also be removed from playlists.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMixedHideConfirm(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $countString songs',
+      one: 'Remove 1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -13460,4 +13786,524 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get skinsSeekBarUnreadableNotUsable =>
       'This skin cannot be used until it can be read again.';
+
+  @override
+  String get skinsStoreTitle => 'Skin store';
+
+  @override
+  String get skinsSearchHint => 'Search by name, author, repository';
+
+  @override
+  String get skinsSearchClear => 'Clear';
+
+  @override
+  String get skinsFilterTooltip => 'Filter';
+
+  @override
+  String get skinsFilterDiffersLabel => 'Filter, active';
+
+  @override
+  String get skinsMenuTooltip => 'More options';
+
+  @override
+  String get skinsMenuInstallFile => 'Install from .zip file…';
+
+  @override
+  String skinsSectionUpdates(int count) {
+    return 'Updates ($count)';
+  }
+
+  @override
+  String skinsSectionInstalled(int count) {
+    return 'Installed ($count)';
+  }
+
+  @override
+  String skinsSectionNotInstalled(int count) {
+    return 'Available ($count)';
+  }
+
+  @override
+  String skinsUpdateAll(int count) {
+    return 'Update all ($count)';
+  }
+
+  @override
+  String get skinsFooterNote =>
+      'Skins are data only (skin.json and images), with no code. List previews come from the package; the app does not render them.';
+
+  @override
+  String skinsFooterNewer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skins need a newer Hilody',
+      one: '1 skin needs a newer Hilody',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get skinsNoMatch => 'No matching skins.';
+
+  @override
+  String get skinsLoadFailed => 'Couldn\'t load the skin list.';
+
+  @override
+  String get skinsOfflineBanner =>
+      'No network connection. Showing installed skins only.';
+
+  @override
+  String get skinsInUse => 'In use';
+
+  @override
+  String skinsFromRepo(String repo) {
+    return 'From $repo';
+  }
+
+  @override
+  String skinsCardUpdateTooltip(String name) {
+    return 'Update $name';
+  }
+
+  @override
+  String skinsCardRemoveTooltip(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String skinsCardInstallTooltip(String name) {
+    return 'Install $name';
+  }
+
+  @override
+  String skinsCardSemantics(String name, String state) {
+    return '$name, $state. Preview';
+  }
+
+  @override
+  String get skinsStateInstalled => 'Installed';
+
+  @override
+  String get skinsStateNotInstalled => 'Not installed';
+
+  @override
+  String get skinsStateUpdatable => 'Update available';
+
+  @override
+  String get skinsFilterGroupKind => 'Skin type';
+
+  @override
+  String get skinsFilterKindSeekbar => 'Seek bar';
+
+  @override
+  String skinsFilterShowing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Showing $count skins',
+      one: 'Showing 1 skin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get skinsFilterReset => 'Reset';
+
+  @override
+  String get skinsNoRepoBody =>
+      'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.';
+
+  @override
+  String get skinsSuggestHilodyTitle => 'Hilody skin';
+
+  @override
+  String get skinsSuggestHilodySubtitle => 'Suggestion · skins made by Hilody';
+
+  @override
+  String get skinsSuggestHilodySemantics => 'Add Hilody skin repository';
+
+  @override
+  String get skinsAddedHilodyRepo => 'Added Hilody repository.';
+
+  @override
+  String get skinsPreviewTitle => 'Preview';
+
+  @override
+  String skinsPreviewLoading(String size) {
+    return 'Loading skin · $size';
+  }
+
+  @override
+  String get skinsPreviewLoadingFile => 'Reading skin file…';
+
+  @override
+  String get skinsPreviewLoadFailed => 'Couldn\'t load the skin to preview.';
+
+  @override
+  String skinsPreviewFromFile(String file) {
+    return 'From file $file';
+  }
+
+  @override
+  String skinsPreviewMetaVersion(int version) {
+    return 'v$version';
+  }
+
+  @override
+  String get skinsPreviewInstallAndUse => 'Install and use';
+
+  @override
+  String get skinsPreviewInstalling => 'Installing…';
+
+  @override
+  String get skinsPreviewUse => 'Use';
+
+  @override
+  String skinsPreviewUpdateTo(int version) {
+    return 'Update to v$version';
+  }
+
+  @override
+  String get skinsPreviewUpdating => 'Updating…';
+
+  @override
+  String get skinsPreviewInUse => 'In use';
+
+  @override
+  String get skinsPreviewThemeLabel => 'Preview theme';
+
+  @override
+  String get skinsPreviewThemeLight => 'Light';
+
+  @override
+  String get skinsPreviewThemeDark => 'Dark';
+
+  @override
+  String get skinsPreviewWaveLabel => 'Waveform';
+
+  @override
+  String get skinsPreviewWaveYes => 'With waveform';
+
+  @override
+  String get skinsPreviewWaveNo => 'None yet';
+
+  @override
+  String get skinsPreviewFullscreen => 'Full screen';
+
+  @override
+  String get skinsPreviewExitFullscreen => 'Exit full screen';
+
+  @override
+  String get skinsPreviewPrevTrack => 'Previous sample track';
+
+  @override
+  String get skinsPreviewNextTrack => 'Next sample track';
+
+  @override
+  String skinsWarningsLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invalid values in skin.json',
+      one: '1 invalid value in skin.json',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get skinsWarningsView => 'View';
+
+  @override
+  String get skinsWarningsIntro =>
+      'The app uses a fallback for each line; the skin can still be previewed and installed.';
+
+  @override
+  String skinsWarningsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'and $count more',
+      one: 'and 1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String skinsWarnMissing(String path, String fallback) {
+    return '$path: missing value, $fallback';
+  }
+
+  @override
+  String skinsWarnEmpty(String path, String fallback) {
+    return '$path: empty value, $fallback';
+  }
+
+  @override
+  String skinsWarnTruncated(String path, int length, int limit) {
+    return '$path: $length characters long, trimmed to $limit';
+  }
+
+  @override
+  String skinsWarnWrongType(String path, String expected, String fallback) {
+    return '$path: wrong type (expected $expected), $fallback';
+  }
+
+  @override
+  String skinsWarnOutOfRange(
+    String path,
+    String min,
+    String max,
+    String fallback,
+  ) {
+    return '$path: out of range ($min–$max), $fallback';
+  }
+
+  @override
+  String skinsWarnReversedRange(String path, String fallback) {
+    return '$path: reversed range, $fallback';
+  }
+
+  @override
+  String skinsWarnUnknownValue(String path, String fallback) {
+    return '$path: unknown value, $fallback';
+  }
+
+  @override
+  String skinsWarnInvalidColor(String path, String fallback) {
+    return '$path: not a valid colour, $fallback';
+  }
+
+  @override
+  String skinsWarnInvalidPath(String path, String fallback) {
+    return '$path: invalid path, $fallback';
+  }
+
+  @override
+  String skinsWarnDroppedPart(String path, String part) {
+    return '$path: invalid, dropped $part';
+  }
+
+  @override
+  String skinsWarnPreviewNotFound(String path, String fallback) {
+    return '$path: preview image not found in package, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewTooLarge(String path, int limit, String fallback) {
+    return '$path: image exceeds $limit KB, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewUnreadable(String path, String fallback) {
+    return '$path: preview image unreadable, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewInvalidFormat(String path, String fallback) {
+    return '$path: not a valid PNG/WebP image, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewAnimated(String path, String fallback) {
+    return '$path: animated preview image is not supported, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewWrongExtension(String path, String fallback) {
+    return '$path: file extension does not match image format, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewDimTooLarge(
+    String path,
+    int width,
+    int height,
+    int limit,
+    String fallback,
+  ) {
+    return '$path: image size $width×$height exceeds $limit px, $fallback';
+  }
+
+  @override
+  String skinsWarnPreviewDimUnexpected(
+    String path,
+    int width,
+    int height,
+    int expectedWidth,
+    int expectedHeight,
+    String fallback,
+  ) {
+    return '$path: image size $width×$height (expected $expectedWidth×$expectedHeight), $fallback';
+  }
+
+  @override
+  String get skinsWarnTypeString => 'text';
+
+  @override
+  String get skinsWarnTypeNumber => 'number';
+
+  @override
+  String get skinsWarnTypeInteger => 'integer';
+
+  @override
+  String get skinsWarnTypeBoolean => 'boolean';
+
+  @override
+  String get skinsWarnTypeObject => 'object';
+
+  @override
+  String get skinsWarnTypeNumberPair => 'number pair';
+
+  @override
+  String get skinsWarnTypePreviewSpec => 'preview image';
+
+  @override
+  String get skinsWarnTypePausedFrame => 'paused frame';
+
+  @override
+  String skinsWarnFallbackValue(String value) {
+    return 'using $value';
+  }
+
+  @override
+  String get skinsWarnFallbackEmpty => 'left empty';
+
+  @override
+  String get skinsWarnFallbackEmptyPreview => 'showing empty tile';
+
+  @override
+  String get skinsWarnFallbackCenterCrop => 'centre-cropped to fit';
+
+  @override
+  String get skinsWarnFallbackDefault => 'using default';
+
+  @override
+  String get skinsWarnFallbackDropped => 'dropped';
+
+  @override
+  String get skinsProblemTitle => 'Can\'t install skin';
+
+  @override
+  String skinsProblemFileBody(String file) {
+    return '$file is not a valid skin package.';
+  }
+
+  @override
+  String skinsProblemSkinBody(String skin) {
+    return '$skin can\'t be installed.';
+  }
+
+  @override
+  String skinsProblemNewerBody(String skin) {
+    return '$skin requires a newer version of Hilody.';
+  }
+
+  @override
+  String get skinsReasonMissingManifest => 'The package has no skin.json.';
+
+  @override
+  String skinsReasonDecodeFailed(String asset, String reason) {
+    return 'Couldn\'t decode $asset ($reason).';
+  }
+
+  @override
+  String get skinsReasonOtherOrigin =>
+      'This skin is already installed from another source. Remove it first.';
+
+  @override
+  String get skinsReasonSameVersion =>
+      'This skin is already installed at the same version.';
+
+  @override
+  String get skinsReasonOlderVersion =>
+      'This package is older than the installed version.';
+
+  @override
+  String get skinsReasonFileReadFailed =>
+      'Couldn\'t read the skin package file.';
+
+  @override
+  String get skinsReasonFileTooLarge =>
+      'The skin package file is too large (max 1 MB).';
+
+  @override
+  String get skinsReasonFileTimedOut =>
+      'Reading the skin package file timed out.';
+
+  @override
+  String skinsMismatchBody(String skin, String repo) {
+    return 'The package for $skin downloaded from $repo does not match the repository catalog.';
+  }
+
+  @override
+  String get skinsMismatchFieldId => 'Skin id';
+
+  @override
+  String get skinsMismatchFieldSchema => 'Schema version';
+
+  @override
+  String get skinsMismatchFieldParts => 'Skin parts';
+
+  @override
+  String skinsUpdated(String name) {
+    return 'Updated $name.';
+  }
+
+  @override
+  String skinsUpdateFailed(String name, String reason) {
+    return 'Couldn\'t update $name: $reason';
+  }
+
+  @override
+  String skinsUpdateAllDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated $count skins.',
+      one: 'Updated 1 skin.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String skinsUpdateAllFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skins failed',
+      one: '1 skin failed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String skinsRemoveTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get skinsRemoveBody => 'The skin will be removed from this device.';
+
+  @override
+  String get skinsRemoveConfirm => 'Remove';
+
+  @override
+  String skinsRemoved(String name) {
+    return 'Removed $name.';
+  }
+
+  @override
+  String skinsRemovedNote(String name, String note) {
+    return 'Removed $name. $note';
+  }
+
+  @override
+  String skinsRemoveFailed(String name) {
+    return 'Couldn\'t remove $name.';
+  }
+
+  @override
+  String get skinsReposFooter =>
+      'Shared with the plugin store. Removing a repository keeps plugins and skins installed from it, but they no longer get updates.';
 }

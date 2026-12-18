@@ -1,0 +1,818 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
+import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart' show FilledButton;
+
+import '../../support/icon_button_finders.dart';
+import '../../support/memory_settings_store.dart';
+import 'support/skin_store_fixtures.dart';
+
+const _hilodyRepo = RepoView(
+  id: 1,
+  name: 'Hilody',
+  url: hilodySkinsRepoUrl,
+  pluginCount: 0,
+  skinCount: 3,
+);
+
+SkinWarnings _manyWarnings(int count) {
+  final collector = SkinWarningCollector();
+  for (var i = 0; i < count; i++) {
+    collector.add(
+      SkinWarning(
+        path: 'seekbar.field$i',
+        problem: SkinWarningProblem.outOfRange,
+        min: 0,
+        max: 16,
+        fallback: SkinWarningFallback.value,
+        replacement: 16,
+      ),
+    );
+  }
+  return collector.build();
+}
+
+void main() {
+  group('button states & Use / Undo', () {
+    testWidgets(
+      'installed not in use: Use sets skin style and Undo restores previous',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          2,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+        );
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+        );
+
+        // Sample Now Playing uses popular English sample song.
+        expect(find.text('Shape of You'), findsOneWidget);
+        expect(find.text('Ed Sheeran'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Use'), findsOneWidget);
+        expect(byIconButton('Remove skin'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Use'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(neon.installId),
+        );
+        expect(find.text('Using Neon.'), findsOneWidget);
+
+        // Undo restores Bars.
+        await tester.tap(find.text('Undo'));
+        await tester.pump();
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          const BuiltinSeekStyle(SeekBarStyle.bars),
+        );
+      },
+    );
+
+    testWidgets('seeking on the preview bar moves the pretend clock', (
+      tester,
+    ) async {
+      final neon = skinStoreItemOf(
+        2,
+        id: 'neon',
+        name: 'Neon',
+        state: SkinStoreItemState.installed,
+      );
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [neon],
+      );
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: InstalledSkinPreviewTarget(neon.installId),
+        reduceMotion: true,
+      );
+
+      // Pretend track starts at 32 % of 3:45 = 1:12.
+      expect(find.text('1:12'), findsOneWidget);
+      expect(find.text('3:45'), findsOneWidget);
+
+      // Tap near the right end of the waveform seek bar to seek forward.
+      final bar = find.byType(KWaveformSeekBar);
+      final rect = tester.getRect(bar);
+      await tester.tapAt(rect.centerRight - const Offset(16, 0));
+      await tester.pump();
+
+      expect(find.text('1:12'), findsNothing);
+    });
+
+    testWidgets(
+      'installed and in use: disabled In use button + header trash removes',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          2,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(
+          seekStyleChoiceSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: store,
+        );
+
+        final inUseBtn = find.widgetWithText(FilledButton, 'In use');
+        expect(inUseBtn, findsOneWidget);
+        expect(tester.widget<FilledButton>(inUseBtn).onPressed, isNull);
+
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(fixture.skinOps.removedIds, [neon.installId]);
+        expect(find.byType(SkinPreviewPage), findsNothing);
+      },
+    );
+
+    testWidgets('mobile header remove button meets 48x48 touch target', (
+      tester,
+    ) async {
+      final neon = skinStoreItemOf(
+        2,
+        id: 'neon',
+        name: 'Neon',
+        state: SkinStoreItemState.installed,
+      );
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [neon],
+      );
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: InstalledSkinPreviewTarget(neon.installId),
+        size: const Size(412, 915),
+        reduceMotion: true,
+      );
+
+      final size = tester.getSize(byIconButton('Remove skin'));
+      expect(size.width, greaterThanOrEqualTo(KLayout.minTarget));
+      expect(size.height, greaterThanOrEqualTo(KLayout.minTarget));
+    });
+
+    testWidgets(
+      'remove flow shows SnackBar on failure and safely finishes after preview closes (07-05 / 07-R06)',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          2,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(
+          seekStyleChoiceSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+        );
+
+        // 1. Failed removal shows failure SnackBar and keeps Preview open.
+        fixture.skinOps.onRemove = (_) async => RemoveResult.failed;
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: store,
+          reduceMotion: true,
+        );
+
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pumpAndSettle();
+
+        expect(find.text("Couldn't remove Neon."), findsOneWidget);
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+
+        // 2. Removal finishing after Preview closes does not throw and uses
+        //    the captured ScaffoldMessenger.
+        final pending = Completer<RemoveResult>();
+        fixture.skinOps.onRemove = (_) => pending.future;
+
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pump();
+
+        // Close Preview while ops.remove is still in flight.
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SkinPreviewPage), findsNothing);
+
+        pending.complete(RemoveResult.removed);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Removed Neon.'), findsOneWidget);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          const BuiltinSeekStyle(SeekBarStyle.bars),
+        );
+      },
+    );
+
+    testWidgets(
+      'RemoveResult.missing is treated as removed without a failure SnackBar',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          2,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+        );
+        fixture.skinOps.onRemove = (_) async => RemoveResult.missing;
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          reduceMotion: true,
+        );
+
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pumpAndSettle();
+
+        expect(find.text("Couldn't remove Neon."), findsNothing);
+        expect(find.text('Removed Neon.'), findsOneWidget);
+        expect(find.byType(SkinPreviewPage), findsNothing);
+      },
+    );
+
+    testWidgets('update available: Update button calls ops.update', (
+      tester,
+    ) async {
+      final vinyl = skinStoreItemOf(
+        1,
+        id: 'vinyl',
+        name: 'Vinyl',
+        state: SkinStoreItemState.updateAvailable,
+        version: 2,
+        installedVersion: 1,
+      );
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [vinyl],
+      );
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: InstalledSkinPreviewTarget(vinyl.installId),
+      );
+
+      final updBtn = find.widgetWithText(FilledButton, 'Update to v2');
+      expect(updBtn, findsOneWidget);
+      await tester.tap(updBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(fixture.skinOps.updatedIds, [vinyl.installId]);
+    });
+  });
+
+  group('not installed & file preview (in-memory held bytes)', () {
+    testWidgets(
+      'catalog skin downloads once, Install and use consumes held token without second download',
+      (tester) async {
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+          author: 'maya',
+          sourceRepoId: 2,
+          sourceRepoName: 'Community Skins',
+          sourceRepoUrl: 'https://skins.example.org/skins.json',
+        );
+        final held = sampleHeldSkin(
+          token: 'held-aurora',
+          installId: aurora.installId,
+          package: sampleSkinPackage(
+            id: 'aurora',
+            name: 'Aurora',
+            author: 'maya',
+          ),
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+        fixture.skinOps.onInstall = (_) async =>
+            SkinInstalled(aurora.installId, InstallOutcome.installed);
+
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+        );
+        await tester.pump();
+
+        // External repo attribution shown in panel.
+        expect(find.textContaining('From Community Skins'), findsOneWidget);
+        expect(fixture.skinOps.preparedRepos.length, 1);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+
+        // Exact held token installed; no second download.
+        expect(fixture.skinOps.installedTokens, ['held-aurora']);
+        expect(fixture.skinOps.preparedRepos.length, 1);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(aurora.installId),
+        );
+      },
+    );
+
+    testWidgets('leaving Preview without installing discards held token', (
+      tester,
+    ) async {
+      final aurora = skinStoreItemOf(
+        3,
+        id: 'aurora',
+        name: 'Aurora',
+        state: SkinStoreItemState.notInstalled,
+      );
+      final held = sampleHeldSkin(
+        token: 'drop-me',
+        installId: aurora.installId,
+      );
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [aurora],
+      );
+      fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: CatalogSkinPreviewTarget(aurora),
+      );
+      await tester.pump();
+
+      await tester.tap(byIconButton('Back'));
+      await tester.pumpAndSettle();
+
+      expect(fixture.skinOps.discardedTokens, contains('drop-me'));
+    });
+
+    testWidgets(
+      'file install shows From file metadata and installs held token',
+      (tester) async {
+        const doc = PickedDocument(handle: 'h-file', name: 'my-skin.zip');
+        final held = sampleHeldSkin(
+          token: 'file-tok',
+          installId: skinInstallIdOf(9),
+          package: sampleSkinPackage(id: 'custom', name: 'My Custom'),
+          source: const FileSkinSource('my-skin.zip'),
+        );
+        final fixture = SkinStoreFixture(repos: const [_hilodyRepo]);
+        fixture.skinOps.onPrepareFile = (_) async => Ok(held);
+        fixture.skinOps.onInstall = (_) async =>
+            SkinInstalled(held.installId, InstallOutcome.installed);
+
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: const FileSkinPreviewTarget(doc),
+        );
+        await tester.pump();
+
+        expect(find.text('My Custom'), findsOneWidget);
+        expect(find.textContaining('From file my-skin.zip'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+        expect(fixture.skinOps.installedTokens, ['file-tok']);
+      },
+    );
+
+    testWidgets('offline for uninstalled skin shows error + Retry', (
+      tester,
+    ) async {
+      final aurora = skinStoreItemOf(
+        3,
+        id: 'aurora',
+        name: 'Aurora',
+        state: SkinStoreItemState.notInstalled,
+      );
+      var attempts = 0;
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [aurora],
+      );
+      fixture.skinOps.onPrepareRepo = (_, _) async {
+        attempts++;
+        if (attempts == 1) {
+          return const Err(
+            DownloadFailed(FetchFailure(FetchFailureKind.network)),
+          );
+        }
+        return Ok(sampleHeldSkin(installId: aurora.installId));
+      };
+
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: CatalogSkinPreviewTarget(aurora),
+      );
+      await tester.pump();
+
+      expect(find.text("Couldn't load the skin to preview."), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Install and use'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(attempts, 2);
+      expect(find.text('Shape of You'), findsOneWidget);
+    });
+
+    testWidgets(
+      'after SkinInstallRefused, second Install and use prepares a fresh token instead of reusing spent token',
+      (tester) async {
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        var prepares = 0;
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async {
+          prepares++;
+          return Ok(
+            sampleHeldSkin(
+              token: 'tok-$prepares',
+              installId: aurora.installId,
+              package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+            ),
+          );
+        };
+        final spent = <String>{};
+        fixture.skinOps.onInstall = (token) async {
+          if (!spent.add(token)) {
+            return const SkinInstallRefused(InstallFailure.tokenExpired);
+          }
+          if (token == 'tok-1') {
+            return const SkinInstallRefused(InstallFailure.otherOrigin);
+          }
+          return SkinInstalled(aurora.installId, InstallOutcome.installed);
+        };
+
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        // First tap: refused, dialog shown, spent token cleared.
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pumpAndSettle();
+        expect(find.text("Can't install skin"), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Close'));
+        await tester.pumpAndSettle();
+
+        // Preview stays visible and second tap prepares a fresh token and installs it.
+        expect(find.text('Shape of You'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pumpAndSettle();
+
+        expect(fixture.skinOps.preparedRepos.length, 2);
+        expect(fixture.skinOps.installedTokens, ['tok-1', 'tok-2']);
+        expect(find.text("Can't install skin"), findsNothing);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(aurora.installId),
+        );
+      },
+    );
+  });
+
+  group('warnings sheet / panel (> 20 warnings)', () {
+    for (final (label, size) in [
+      ('mobile', const Size(412, 915)),
+      ('desktop', const Size(1400, 900)),
+    ]) {
+      testWidgets(
+        '$label: 25 warnings show 20 localized lines + "and 5 more", never echoing raw text',
+        (tester) async {
+          final warnings = _manyWarnings(25);
+          const doc = PickedDocument(handle: 'h-w', name: 'warn.zip');
+          final held = sampleHeldSkin(
+            token: 'warn-tok',
+            package: sampleSkinPackage(warnings: warnings),
+            source: const FileSkinSource('warn.zip'),
+          );
+          final fixture = SkinStoreFixture(repos: const [_hilodyRepo]);
+          fixture.skinOps.onPrepareFile = (_) async => Ok(held);
+
+          await pumpSkinPreview(
+            tester,
+            fixture,
+            target: const FileSkinPreviewTarget(doc),
+            size: size,
+          );
+          await tester.pump();
+
+          expect(
+            find.textContaining('25 invalid values in skin.json'),
+            findsOneWidget,
+          );
+
+          await tester.tap(
+            find.textContaining('25 invalid values in skin.json'),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+
+          expect(
+            find.text(
+              'The app uses a fallback for each line; the skin can still be previewed and installed.',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.text('seekbar.field0: out of range (0–16), using 16'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('seekbar.field19: out of range (0–16), using 16'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('seekbar.field20'), findsNothing);
+          expect(find.text('and 5 more'), findsOneWidget);
+        },
+      );
+    }
+  });
+
+  group('error dialogs', () {
+    testWidgets(
+      'missing skin.json opens invalid skin dialog and exits on Close',
+      (tester) async {
+        const doc = PickedDocument(handle: 'h-bad', name: 'nhac.zip');
+        final fixture = SkinStoreFixture(repos: const [_hilodyRepo]);
+        fixture.skinOps.onPrepareFile = (_) async =>
+            const Err(PackageUnreadable(MissingManifest()));
+
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: const FileSkinPreviewTarget(doc),
+          reduceMotion: true,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text("Can't install skin"), findsOneWidget);
+        expect(find.text('The package has no skin.json.'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Close'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(SkinPreviewPage), findsNothing);
+      },
+    );
+
+    testWidgets('needs newer app opens Newer Hilody dialog', (tester) async {
+      const doc = PickedDocument(handle: 'h-new', name: 'galaxy.zip');
+      final fixture = SkinStoreFixture(repos: const [_hilodyRepo]);
+      fixture.skinOps.onPrepareFile = (_) async =>
+          const Err(PackageUnreadable(NeedsNewerApp('2')));
+
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: const FileSkinPreviewTarget(doc),
+        reduceMotion: true,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.text('Needs a newer Hilody'), findsOneWidget);
+      expect(
+        find.text('galaxy.zip requires a newer version of Hilody.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'SKINDEC decode failure opens invalid skin dialog naming asset',
+      (tester) async {
+        const doc = PickedDocument(handle: 'h-dec', name: 'broken.zip');
+        final fixture = SkinStoreFixture(repos: const [_hilodyRepo]);
+        fixture.skinOps.onPrepareFile = (_) async => Ok(
+          sampleHeldSkin(
+            source: const FileSkinSource('broken.zip'),
+            problems: const [
+              SkinDecodeFailed(
+                SkinDecodeProblem(asset: 'assets/t.png', reason: 'decode'),
+              ),
+            ],
+          ),
+        );
+
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: const FileSkinPreviewTarget(doc),
+          reduceMotion: true,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text("Can't install skin"), findsOneWidget);
+        expect(
+          find.text("Couldn't decode assets/t.png (decode)."),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'catalog mismatch opens mismatch dialog and Retry calls prepareAfterRefresh',
+      (tester) async {
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        final badHeld = sampleHeldSkin(
+          token: 'bad-hash',
+          installId: aurora.installId,
+          problems: const [
+            SkinCatalogDiffers(['sha256']),
+          ],
+        );
+        final goodHeld = sampleHeldSkin(
+          token: 'good-hash',
+          installId: aurora.installId,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(badHeld);
+        fixture.skinOps.onPrepareAfterRefresh = (_) async => Ok(goodHeld);
+
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+          reduceMotion: true,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text('Package doesn’t match the list'), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Refresh and try again'),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(fixture.skinOps.preparedAfterRefresh.length, 1);
+        expect(find.text('Shape of You'), findsOneWidget);
+      },
+    );
+  });
+
+  group('reduced motion, desktop layout, and Esc', () {
+    testWidgets('reduced motion starts preview paused (Play icon shown)', (
+      tester,
+    ) async {
+      final neon = skinStoreItemOf(
+        2,
+        id: 'neon',
+        name: 'Neon',
+        state: SkinStoreItemState.installed,
+      );
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [neon],
+      );
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: InstalledSkinPreviewTarget(neon.installId),
+        reduceMotion: true,
+      );
+
+      expect(find.byIcon(KIcons.play), findsOneWidget);
+      expect(find.byIcon(KIcons.pause), findsNothing);
+    });
+
+    testWidgets(
+      'desktop shows side-by-side 340 dp panel and Esc exits fullscreen then page',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          2,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          size: const Size(1400, 900),
+          reduceMotion: true,
+        );
+
+        // Panel sits to the right of the sample Now Playing stage.
+        final stageX = tester.getCenter(find.text('Shape of You')).dx;
+        final panelX = tester.getCenter(find.text('Neon')).dx;
+        expect(panelX, greaterThan(stageX));
+
+        // Enter fullscreen, then Esc exits fullscreen first.
+        await tester.tap(byIconButton('Full screen'));
+        await tester.pump();
+        expect(find.text('Neon'), findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(find.text('Neon'), findsOneWidget);
+
+        // Second Esc pops Xem thử.
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(SkinPreviewPage), findsNothing);
+      },
+    );
+  });
+}

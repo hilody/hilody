@@ -6,7 +6,6 @@ import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/membership/library_membership.dart';
 import '../browse/library_labels.dart';
-import '../membership/exclude_flow.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 
@@ -34,14 +33,8 @@ class SelectionMenuData {
 MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   final l10n = env.l10n;
   final count = data.ids.length;
-  final hide =
-      data.ids.isNotEmpty &&
-          data.kinds != null &&
-          data.kinds!.remote == 0 &&
-          data.kinds!.local > 0
-      ? MenuAction.run((ctx) => excludeAndSay(ctx, data.ids))
-      : null;
-  final advanced = [removeRows(env, count, hide: hide)];
+  final remove = removeRows(env, count, kinds: data.kinds, ids: data.ids);
+  final advanced = [if (remove.isNotEmpty) remove];
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,
