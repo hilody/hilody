@@ -127,10 +127,27 @@ class _FlakySkipConversationStore extends ConversationStore {
   final int failSkipAt;
   bool failLatestTurn;
   bool healthy = false;
+  bool failDelete = false;
+  bool failDeleteAll = false;
+  bool failAppendUser = false;
+  Completer<void>? holdAppendUser;
+  Completer<void>? reachedAppendUser;
   int skipsSeen = 0;
   int? pauseTransitionMessageId;
   Completer<void>? transitionPaused;
   Completer<void>? resumeTransition;
+
+  @override
+  Future<void> delete(int id) {
+    if (failDelete) throw StateError('injected session delete failure');
+    return super.delete(id);
+  }
+
+  @override
+  Future<void> deleteAll() {
+    if (failDeleteAll) throw StateError('injected session deleteAll failure');
+    return super.deleteAll();
+  }
 
   @override
   Future<List<StoredMessage>> latestTurn(int conversationId) {
@@ -145,7 +162,18 @@ class _FlakySkipConversationStore extends ConversationStore {
     int conversationId, {
     required List<AiPart>? Function(AiMessage card) skipParts,
     List<AiPart>? appendUser,
-  }) {
+  }) async {
+    if (appendUser != null) {
+      final hold = holdAppendUser;
+      if (hold != null) {
+        holdAppendUser = null;
+        reachedAppendUser?.complete();
+        await hold.future;
+      }
+      if (failAppendUser) {
+        throw StateError('injected session appendUser failure');
+      }
+    }
     var txSkips = 0;
     return super.closeOpenCards(
       conversationId,
@@ -1450,11 +1478,11 @@ void main() {
 
   test('09-R03: composer send whose append fails leaves open cards pending and '
       'records NoticeSendFailed', () async {
-    late _FlakySkipConversationStore flakyStore;
     t = await ChatHarness.create(
-      makeStore: (db) =>
-          flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
-            ..healthy = true,
+      makeStore: (db) => ConversationStore(
+        db,
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+      ),
     );
     await t.session.newConversation();
     t.engine.rounds.add(
@@ -1468,14 +1496,15 @@ void main() {
     await t.sendAndWait('make playlist');
     expect(t.session.state.turnState, TurnState.awaitingConfirm);
 
-    // Next send fails inside closeOpenCards: cards stay pending and notice
-    // is NoticeSendFailed.
-    flakyStore.healthy = false;
+    // Oversize user text fails the append (not the skip): atomic
+    // closeOpenCards leaves the pending card untouched and records
+    // NoticeSendFailed. Two separate writes (skip then append) would skip the
+    // card before append throws.
     final notice = t.container.read(composerSendNoticeProvider.notifier);
     final result = await sendFromComposer(
       session: t.session,
       notice: notice,
-      text: 'never mind',
+      text: 'x' * 600,
     );
     expect(result, isA<SendFailed>());
     expect(
@@ -1488,8 +1517,8 @@ void main() {
     expect(cards.map((c) => c.state), [AiMessageState.pending]);
   });
 
-  test('session-scoped Stop latch survives conversation switch (driver '
-      'replacement) and is cleared on commit', () async {
+  test('K5: replacement driver with Stop debt closes cards on open when '
+      'healthy and shows error (not awaitingConfirm) when failing', () async {
     late _FlakySkipConversationStore flakyStore;
     final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
     t = await ChatHarness.create(
@@ -1516,22 +1545,190 @@ void main() {
     expect(t.session.state.turnState, TurnState.error);
     expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
 
-    // Switch away and back (replaces LoopDriver for convId).
+    // 1) Failure outcome on replacement driver: switch away and back while
+    // storage still fails -> state is error with internalErrorView (never
+    // awaitingConfirm with live Allow buttons), debt stays set.
+    await t.session.newConversation();
+    expect(await t.session.open(convId), isTrue);
+    expect(t.session.state.turnState, TurnState.error);
+    expect(t.session.state.lastView, internalErrorView);
+    expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+    // 2) Success outcome on replacement driver: switch away, restore storage,
+    // reopen -> Stop close commits before inspect(), cards already show as
+    // stopped, debt cleared, and Allow never runs write_probe.
     await t.session.newConversation();
     flakyStore.healthy = true;
     expect(await t.session.open(convId), isTrue);
-
-    // Allow on the replacement driver must honor the latched Stop instead of
-    // running write_probe.
-    expect(await t.session.allow(callId), CardAnswer.notPending);
-    expect(writeProbe.runs, 0);
+    expect(t.session.state.turnState, TurnState.idle);
     expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isFalse);
-    final after = (await transcript()).lastWhere(
+    final afterOpen = (await transcript()).lastWhere(
       (m) => m.role == AiMessageRole.tool,
     );
-    expect(after.state, AiMessageState.skipped);
-    expect(resultTextOf(after), stoppedByUserText);
+    expect(afterOpen.state, AiMessageState.skipped);
+    expect(resultTextOf(afterOpen), stoppedByUserText);
+
+    expect(await t.session.allow(callId), CardAnswer.notPending);
+    expect(writeProbe.runs, 0);
   });
+
+  test('K3: failed delete and deleteAll keep Stop debt; successful single '
+      'delete keeps other conversations debt', () async {
+    for (final deleteAllPath in [false, true]) {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) =>
+            flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+              ..healthy = true,
+      );
+      final convId = await t.session.newConversation();
+      t.engine.rounds.add(
+        ScriptedRound.calls([
+          {'name': 'write_probe', 'args': <String, Object?>{}},
+        ]),
+      );
+      await t.sendAndWait('run write');
+      final card = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      final callId = callOf(card)!.id;
+
+      // Fail parked Stop -> debt recorded.
+      flakyStore.healthy = false;
+      await t.session.stop();
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Fail delete / deleteAll -> debt must remain set.
+      if (deleteAllPath) {
+        flakyStore.failDeleteAll = true;
+        await expectLater(t.session.deleteAll(), throwsStateError);
+        flakyStore.failDeleteAll = false;
+      } else {
+        flakyStore.failDelete = true;
+        await expectLater(t.session.delete(convId), throwsStateError);
+        flakyStore.failDelete = false;
+      }
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Reopen with storage healthy: Stop commits first, Allow runs zero tools.
+      flakyStore.healthy = true;
+      expect(await t.session.open(convId), isTrue);
+      expect(await t.session.allow(callId), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isFalse);
+      final after = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      expect(after.state, AiMessageState.skipped);
+      expect(resultTextOf(after), stoppedByUserText);
+      await t.dispose();
+    }
+
+    // Successful single delete keeps another conversation's Stop debt.
+    late _FlakySkipConversationStore flakyStore;
+    final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+    t = await ChatHarness.create(
+      tools: [writeProbe],
+      makeStore: (db) =>
+          flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+            ..healthy = true,
+    );
+    final convA = await t.session.newConversation();
+    t.engine.rounds.add(
+      ScriptedRound.calls([
+        {'name': 'write_probe', 'args': <String, Object?>{}},
+      ]),
+    );
+    await t.sendAndWait('write A');
+    final cardA = (await transcript()).lastWhere(
+      (m) => m.role == AiMessageRole.tool,
+    );
+    final callIdA = callOf(cardA)!.id;
+    flakyStore.healthy = false;
+    await t.session.stop();
+    expect(t.container.read(aiStopDebtProvider).hasDebt(convA), isTrue);
+
+    flakyStore.healthy = true;
+    final convB = await t.session.newConversation();
+    t.engine.rounds.add(ScriptedRound.reply('hi'));
+    await t.sendAndWait('hello B');
+    await t.session.delete(convB);
+    expect(t.container.read(aiStopDebtProvider).hasDebt(convA), isTrue);
+
+    expect(await t.session.open(convA), isTrue);
+    expect(await t.session.allow(callIdA), CardAnswer.notPending);
+    expect(writeProbe.runs, 0);
+    final afterA = (await transcript()).lastWhere(
+      (m) => m.role == AiMessageRole.tool,
+    );
+    expect(afterA.state, AiMessageState.skipped);
+    expect(resultTextOf(afterA), stoppedByUserText);
+  });
+
+  test(
+    'K4: queued Stop during a failed composer send with a pending card '
+    'surfaces NoticeSendFailed and Stop error without running the card',
+    () async {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) =>
+            flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+              ..healthy = true,
+      );
+      final convId = await t.session.newConversation();
+      t.engine.rounds.add(
+        ScriptedRound.calls([
+          {'name': 'write_probe', 'args': <String, Object?>{}},
+        ]),
+      );
+      await t.sendAndWait('run write');
+      final card = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      final callId = callOf(card)!.id;
+      expect(t.session.state.turnState, TurnState.awaitingConfirm);
+
+      final hold = Completer<void>();
+      flakyStore
+        ..holdAppendUser = hold
+        ..reachedAppendUser = Completer<void>()
+        ..failAppendUser = true;
+
+      final notice = t.container.read(composerSendNoticeProvider.notifier);
+      final sendFuture = sendFromComposer(
+        session: t.session,
+        notice: notice,
+        text: 'never mind',
+      );
+      await flakyStore.reachedAppendUser!.future;
+      final stopFuture = t.session.stop();
+      hold.complete();
+
+      expect(await sendFuture, isA<SendFailed>());
+      await stopFuture;
+      expect(
+        t.container.read(composerSendNoticeProvider),
+        isA<NoticeSendFailed>(),
+      );
+      expect(t.session.state.turnState, TurnState.error);
+      expect(t.session.state.lastView, internalErrorView);
+      expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+      // Card never runs on subsequent Allow once storage is healthy.
+      flakyStore.failAppendUser = false;
+      expect(await t.session.allow(callId), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+      final after = (await transcript()).lastWhere(
+        (m) => m.role == AiMessageRole.tool,
+      );
+      expect(after.state, AiMessageState.skipped);
+      expect(resultTextOf(after), stoppedByUserText);
+    },
+  );
 }
 
 /// A library whose `playableOf` waits for the test once [hold] is set.

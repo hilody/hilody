@@ -113,8 +113,8 @@ void main() {
       expect(rig.errors, isEmpty);
     });
 
-    test('with a failing user-message write, stop returns and the next '
-        'send runs', () async {
+    test('with a failing user-message write, stop publishes error + debt and '
+        'the next send runs', () async {
       rig = await Rig.create(script: [replies('after')]);
       final spy = await hooked();
       final hold = Completer<void>();
@@ -130,16 +130,19 @@ void main() {
 
       expect(await start, isA<DriverFailed>());
       await stopped;
-      expect(rig.driver.turnState, TurnState.idle);
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView, internalErrorView);
+      expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
 
       spy.failAppendUser = false;
       await rig.send('two');
       expect(rig.runner.runs, 1);
       expect(rig.driver.turnState, TurnState.idle);
+      expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
     });
   });
 
-  test('Stop and dispose inside a switch body leave the cards pending and '
+  test('Stop and dispose inside a switch body record Stop debt and '
       'hang nothing', () async {
     rig = await Rig.create(
       script: [
@@ -157,6 +160,7 @@ void main() {
     await disposed;
 
     expect(cardStates(await rig.cards()), ['write_a:pending']);
+    expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
     expect(rig.runner.runs, 1);
     expect(rig.errors, isEmpty);
   });
@@ -755,6 +759,417 @@ void main() {
       expect(resultText(after.single), stoppedByUserText);
       await replacement.dispose();
     });
+
+    for (final kind in ['allow', 'deny']) {
+      for (final recoverBeforeKick in [false, true]) {
+        test('K1: $kind write held across a failing Stop never runs tools or a '
+            'model round (recoverBeforeKick=$recoverBeforeKick)', () async {
+          final writeA = FakeTool('write_a', risk: ToolRisk.write);
+          final writeC = FakeTool('write_c', risk: ToolRisk.write);
+          rig = await Rig.create(
+            tools: [writeA, writeC],
+            script: [
+              replies('', calls: [toolCall('write_a'), toolCall('write_c')]),
+              replies('never'),
+            ],
+          );
+          final raceStore = _RaceAnswerStopStore(rig.store);
+          await rig.driver.dispose();
+          rig.driver = rig.newDriver(store: raceStore);
+
+          await rig.send('go');
+          final initial = await rig.cards();
+          final callA = callOf(initial[0])!;
+          final idC = callIdOf(initial[1]);
+          if (kind == 'allow') {
+            expect(
+              await rig.store.resolveConfirm(
+                initial[0].id,
+                ConfirmStatus.allowed,
+                approvalHash: callHash(callA),
+              ),
+              isTrue,
+            );
+          } else {
+            // For deny, also test with write_a already allowed so a leaked kick
+            // would run write_a (or a model round if both skipped).
+            expect(
+              await rig.store.resolveConfirm(
+                initial[0].id,
+                ConfirmStatus.allowed,
+                approvalHash: callHash(callA),
+              ),
+              isTrue,
+            );
+          }
+
+          final holdWrite = Completer<void>();
+          final reachedWrite = Completer<void>();
+          if (kind == 'allow') {
+            raceStore
+              ..holdApprove = holdWrite
+              ..reachedApprove = reachedWrite;
+          } else {
+            raceStore
+              ..holdDeny = holdWrite
+              ..reachedDeny = reachedWrite;
+          }
+
+          final answerFuture = kind == 'allow'
+              ? rig.driver.allow(idC)
+              : rig.driver.deny(idC);
+          await reachedWrite.future;
+
+          raceStore.failClose = true;
+          await rig.driver.stop();
+          expect(rig.driver.turnState, TurnState.error);
+          expect(rig.driver.lastView, internalErrorView);
+          expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+
+          if (recoverBeforeKick) raceStore.failClose = false;
+          holdWrite.complete();
+          await answerFuture;
+          await rig.driver.inFlight;
+
+          expect(writeA.runs, isEmpty);
+          expect(writeC.runs, isEmpty);
+          expect(rig.runner.runs, 1);
+          if (recoverBeforeKick) {
+            expect(rig.driver.turnState, TurnState.idle);
+            expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+            final after = await rig.cards();
+            expect(cardStates(after), ['write_a:skipped', 'write_c:skipped']);
+            expect(resultText(after[0]), stoppedByUserText);
+            expect(
+              after[0].parts.whereType<ErrorPart>().single,
+              const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+            );
+            if (kind == 'allow') {
+              expect(resultText(after[1]), stoppedByUserText);
+              expect(
+                after[1].parts.whereType<ErrorPart>().single,
+                const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+              );
+            }
+          } else {
+            expect(rig.driver.turnState, TurnState.error);
+            expect(rig.driver.lastView, internalErrorView);
+            expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+          }
+        });
+      }
+    }
+
+    test('K1: deny held across failing Stop on a single pending card starts no '
+        'model round', () async {
+      final writeC = FakeTool('write_c', risk: ToolRisk.write);
+      rig = await Rig.create(
+        tools: [writeC],
+        script: [
+          replies('', calls: [toolCall('write_c')]),
+          replies('never'),
+        ],
+      );
+      final raceStore = _RaceAnswerStopStore(rig.store);
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(store: raceStore);
+
+      await rig.send('go');
+      final idC = callIdOf((await rig.cards()).single);
+
+      final holdDeny = Completer<void>();
+      final reachedDeny = Completer<void>();
+      raceStore
+        ..holdDeny = holdDeny
+        ..reachedDeny = reachedDeny;
+
+      final denyFuture = rig.driver.deny(idC);
+      await reachedDeny.future;
+
+      raceStore.failClose = true;
+      await rig.driver.stop();
+      expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+
+      raceStore.failClose = false;
+      holdDeny.complete();
+      await denyFuture;
+      await rig.driver.inFlight;
+
+      expect(writeC.runs, isEmpty);
+      expect(rig.runner.runs, 1);
+      expect(rig.driver.turnState, TurnState.idle);
+      expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+    });
+
+    test(
+      'K1: answer starting while Stop close is paused honours the stop on both '
+      'failure and success',
+      () async {
+        // 1) Allow starts while Stop close is paused (before failure records
+        // debt), its approve write commits after Stop fails: pump sees the debt
+        // and never runs write_a (both while failing and after recovery).
+        for (final recoverBeforeKick in [false, true]) {
+          final writeA = FakeTool('write_a', risk: ToolRisk.write);
+          rig = await Rig.create(
+            tools: [writeA],
+            script: [
+              replies('', calls: [toolCall('write_a')]),
+              replies('never'),
+            ],
+          );
+          final raceStore = _RaceAnswerStopStore(rig.store);
+          await rig.driver.dispose();
+          rig.driver = rig.newDriver(store: raceStore);
+
+          await rig.send('go');
+          final idA = callIdOf((await rig.cards()).single);
+
+          final holdClose = Completer<void>();
+          final reachedClose = Completer<void>();
+          final holdApprove = Completer<void>();
+          final reachedApprove = Completer<void>();
+          raceStore
+            ..holdClose = holdClose
+            ..reachedClose = reachedClose
+            ..holdApprove = holdApprove
+            ..reachedApprove = reachedApprove
+            ..failClose = true;
+
+          final stopFuture = rig.driver.stop();
+          await reachedClose.future;
+          expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+
+          final allowFuture = rig.driver.allow(idA);
+          await reachedApprove.future;
+
+          holdClose.complete();
+          await stopFuture;
+          expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+
+          if (recoverBeforeKick) raceStore.failClose = false;
+          holdApprove.complete();
+          await allowFuture;
+          await rig.driver.inFlight;
+
+          expect(writeA.runs, isEmpty);
+          expect(rig.runner.runs, 1);
+          if (recoverBeforeKick) {
+            expect(rig.driver.turnState, TurnState.idle);
+            expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+            final after = await rig.cards();
+            expect(cardStates(after), ['write_a:skipped']);
+            expect(resultText(after.single), stoppedByUserText);
+            expect(
+              after.single.parts.whereType<ErrorPart>().single,
+              const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+            );
+          } else {
+            expect(rig.driver.turnState, TurnState.error);
+            expect(rig.driver.lastView, internalErrorView);
+            expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+          }
+          await rig.dispose();
+        }
+
+        // 2) Deny starts while Stop close is paused and finishes its write
+        // after Stop close succeeds: stop-in-progress prevents kicking a model
+        // round.
+        final writeB = FakeTool('write_b', risk: ToolRisk.write);
+        rig = await Rig.create(
+          tools: [writeB],
+          script: [
+            replies('', calls: [toolCall('write_b')]),
+            replies('never'),
+          ],
+        );
+        final raceStore2 = _RaceAnswerStopStore(rig.store);
+        await rig.driver.dispose();
+        rig.driver = rig.newDriver(store: raceStore2);
+
+        await rig.send('go');
+        final idB = callIdOf((await rig.cards()).single);
+
+        final holdClose2 = Completer<void>();
+        final reachedClose2 = Completer<void>();
+        final holdDenyFinish = Completer<void>();
+        final denyCommitted = Completer<void>();
+        raceStore2
+          ..holdClose = holdClose2
+          ..reachedClose = reachedClose2
+          ..holdAfterDeny = holdDenyFinish
+          ..reachedAfterDeny = denyCommitted
+          ..failClose = false;
+
+        final stopFuture2 = rig.driver.stop();
+        await reachedClose2.future;
+        final denyFuture2 = rig.driver.deny(idB);
+        await denyCommitted.future;
+
+        // Stop close completes (seeing 0 open cards, no debt) and releases the
+        // gate before deny() returns from its write.
+        holdClose2.complete();
+        await stopFuture2;
+        expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+
+        holdDenyFinish.complete();
+        await denyFuture2;
+        await rig.driver.inFlight;
+
+        expect(writeB.runs, isEmpty);
+        expect(rig.runner.runs, 1);
+        expect(rig.driver.turnState, TurnState.idle);
+        expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+      },
+    );
+
+    test(
+      'K2: in-session Retry after failed Stop closes stop-only round idle and '
+      'asks model once when an interrupted barrier is present',
+      () async {
+        // 1) Stop-only round: failed Stop, storage restored, Retry -> cards
+        // stopped, zero old tools, no model request.
+        final writeA = FakeTool('write_a', risk: ToolRisk.write);
+        final writeB = FakeTool('write_b', risk: ToolRisk.write);
+        rig = await Rig.create(
+          tools: [writeA, writeB],
+          script: [
+            replies('', calls: [toolCall('write_a'), toolCall('write_b')]),
+            replies('never'),
+          ],
+        );
+        final store1 = _RaceAnswerStopStore(rig.store);
+        await rig.driver.dispose();
+        rig.driver = rig.newDriver(store: store1);
+
+        await rig.send('go');
+        store1.failClose = true;
+        await rig.driver.stop();
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+
+        store1.failClose = false;
+        await ((await rig.driver.retry()) as DriverStarted).done;
+
+        expect(writeA.runs, isEmpty);
+        expect(writeB.runs, isEmpty);
+        expect(rig.runner.runs, 1);
+        expect(rig.driver.turnState, TurnState.idle);
+        expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+        final after1 = await rig.cards();
+        expect(cardStates(after1), ['write_a:skipped', 'write_b:skipped']);
+        for (final card in after1) {
+          expect(resultText(card), stoppedByUserText);
+          expect(
+            card.parts.whereType<ErrorPart>().single,
+            const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+          );
+        }
+        await rig.dispose();
+
+        // 2) Interrupted barrier + failed Stop: storage restored, same-session
+        // Retry -> interrupted wording, zero old sibling tools, one new model
+        // request.
+        final startedGate = Completer<void>();
+        final finishGate = Completer<void>();
+        final sibling = FakeTool('write_b', risk: ToolRisk.write);
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [
+            FakeTool(
+              'write_a',
+              risk: ToolRisk.write,
+              onRun: (_, _) async {
+                startedGate.complete();
+                await finishGate.future;
+                return const ToolOutcome.ok('{}');
+              },
+            ),
+            sibling,
+          ],
+          script: [
+            replies('', calls: [toolCall('write_a'), toolCall('write_b')]),
+            replies('continued'),
+          ],
+        );
+        final store2 = _RaceAnswerStopStore(rig.store)
+          ..failRunningToDone = true
+          ..failAllowedSkip = true
+          ..failClose = true;
+        await rig.driver.dispose();
+        rig.driver = rig.newDriver(store: store2);
+
+        final started = await rig.driver.send([const TextPart('go')]);
+        await startedGate.future;
+        final stopping = rig.driver.stop();
+        finishGate.complete();
+        await stopping;
+        await (started as DriverStarted).done;
+
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+        expect(cardStates(await rig.cards()), [
+          'write_a:running',
+          'write_b:allowed',
+        ]);
+
+        // Storage recovers; same driver retries in-session.
+        store2
+          ..failRunningToDone = false
+          ..failAllowedSkip = false
+          ..failClose = false;
+        await ((await rig.driver.retry()) as DriverStarted).done;
+
+        expect(sibling.runs, isEmpty);
+        expect(rig.runner.runs, 2);
+        expect(rig.driver.turnState, TurnState.idle);
+        expect(rig.env.stopDebt.hasDebt(rig.conv.id), isFalse);
+        final after2 = await rig.cards();
+        expect(cardStates(after2), ['write_a:unknown', 'write_b:skipped']);
+        expect(resultText(after2[1]), interruptedSkippedText);
+      },
+    );
+
+    test('K4: queued Stop during a failed send append with a pending card '
+        'publishes error + debt and never runs the card', () async {
+      final writeA = FakeTool('write_a', risk: ToolRisk.write);
+      rig = await Rig.create(
+        tools: [writeA],
+        script: [
+          replies('', calls: [toolCall('write_a')]),
+          replies('never'),
+        ],
+      );
+      final spy = await hooked();
+      await rig.send('go');
+      final idA = callIdOf((await rig.cards()).single);
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+
+      final hold = Completer<void>();
+      spy
+        ..holdOpenCards = hold
+        ..reachedOpenCards = Completer<void>()
+        ..failAppendUser = true;
+
+      final sendFuture = rig.driver.send([const TextPart('next')]);
+      await spy.reachedOpenCards!.future;
+      final stopFuture = rig.driver.stop();
+      hold.complete();
+
+      expect(await sendFuture, isA<DriverFailed>());
+      await stopFuture;
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView, internalErrorView);
+      expect(rig.env.stopDebt.hasDebt(rig.conv.id), isTrue);
+
+      // Allow after storage recovers commits the Stop close; write_a never
+      // runs.
+      spy.failAppendUser = false;
+      expect(await rig.driver.allow(idA), CardAnswer.notPending);
+      expect(writeA.runs, isEmpty);
+      expect(rig.runner.runs, 1);
+      expect(cardStates(await rig.cards()), ['write_a:skipped']);
+      expect(resultText((await rig.cards()).single), stoppedByUserText);
+    });
   });
 }
 
@@ -914,5 +1329,113 @@ class _FailLatestTurnStore extends LoopStoreAdapter {
       throw StateError('injected latestTurn failure');
     }
     return super.latestTurn(conversationId);
+  }
+}
+
+class _RaceAnswerStopStore extends LoopStoreAdapter {
+  _RaceAnswerStopStore(super.store);
+
+  Completer<void>? holdApprove;
+  Completer<void>? reachedApprove;
+  Completer<void>? holdDeny;
+  Completer<void>? reachedDeny;
+  Completer<void>? holdAfterDeny;
+  Completer<void>? reachedAfterDeny;
+  Completer<void>? holdClose;
+  Completer<void>? reachedClose;
+  bool failClose = false;
+  bool failRunningToDone = false;
+  bool failAllowedSkip = false;
+
+  @override
+  Future<bool> approve(
+    int messageId, {
+    required String approvalHash,
+    List<int>? approvedTrackIds,
+  }) async {
+    final hold = holdApprove;
+    if (hold != null) {
+      holdApprove = null;
+      reachedApprove?.complete();
+      await hold.future;
+    }
+    return super.approve(
+      messageId,
+      approvalHash: approvalHash,
+      approvedTrackIds: approvedTrackIds,
+    );
+  }
+
+  @override
+  Future<bool> transition(
+    int messageId, {
+    required AiMessageState from,
+    required AiMessageState to,
+    List<AiPart>? parts,
+    LoopError? error,
+  }) async {
+    if (from == AiMessageState.pending && to == AiMessageState.skipped) {
+      final hold = holdDeny;
+      if (hold != null) {
+        holdDeny = null;
+        reachedDeny?.complete();
+        await hold.future;
+      }
+      final holdAfter = holdAfterDeny;
+      if (holdAfter != null) {
+        holdAfterDeny = null;
+        final won = await super.transition(
+          messageId,
+          from: from,
+          to: to,
+          parts: parts,
+          error: error,
+        );
+        reachedAfterDeny?.complete();
+        await holdAfter.future;
+        return won;
+      }
+    }
+    if (failRunningToDone &&
+        from == AiMessageState.running &&
+        to == AiMessageState.done) {
+      throw StateError('injected running->done failure');
+    }
+    if (failAllowedSkip &&
+        from == AiMessageState.allowed &&
+        to == AiMessageState.skipped) {
+      throw StateError('injected allowed->skipped failure');
+    }
+    return super.transition(
+      messageId,
+      from: from,
+      to: to,
+      parts: parts,
+      error: error,
+    );
+  }
+
+  @override
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) async {
+    if (appendUser == null) {
+      final hold = holdClose;
+      if (hold != null) {
+        holdClose = null;
+        reachedClose?.complete();
+        await hold.future;
+      }
+      if (failClose) {
+        throw StateError('injected closeOpenCards failure');
+      }
+    }
+    return super.closeOpenCards(
+      conversationId,
+      skipParts: skipParts,
+      appendUser: appendUser,
+    );
   }
 }

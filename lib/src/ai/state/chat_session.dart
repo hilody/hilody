@@ -140,9 +140,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> delete(int id) => _exclusive(() async {
     final wasOpen = state.conversationId == id;
     if (wasOpen) await _closeDriver();
+    await _store.delete(id);
     _recoveredConversations.remove(id);
     _env.stopDebt.clear(id);
-    await _store.delete(id);
     if (wasOpen) await _openNew();
   });
 
@@ -150,9 +150,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   /// installed chat plugin.
   Future<void> deleteAll() => _exclusive(() async {
     await _closeDriver();
+    await _store.deleteAll();
     _recoveredConversations.clear();
     _env.stopDebt.clearAll();
-    await _store.deleteAll();
     for (final row in await installedChatRows(ref)) {
       try {
         await ref.read(pluginLogOpsProvider).clear(row.installId);
@@ -312,7 +312,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   ConversationStore get _store => ref.read(aiConversationStoreProvider);
 
-  late final SessionEnvironment _env = SessionEnvironment(ref);
+  SessionEnvironment get _env => SessionEnvironment(ref);
 
   /// Runs [op] while the driver runs no turn step and starts none; without a
   /// driver, just runs it.
@@ -372,6 +372,8 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     );
     if (needsRecovery) {
       await driver.recoverAfterRestart();
+    } else if (_env.stopDebt.hasDebt(id)) {
+      await driver.settlePendingStop();
     }
     if (!ref.mounted) {
       await driver.dispose();

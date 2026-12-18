@@ -1612,10 +1612,8 @@ void main() {
           const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
         );
 
-        // Fresh driver after a restart (in-memory stop debt lost) retries with
-        // a healthy store: the durable batch_stopped marker skips the left-over
-        // allowed sibling without executing it.
-        rig.env.stopDebt.clear(rig.conv.id);
+        // Fresh driver retries with a healthy store: the left-over allowed
+        // sibling must be skipped, NEVER executed.
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1683,9 +1681,6 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
-        // Simulate restart (in-memory stop latch lost) to exercise the durable
-        // DB-only CX-1d barrier.
-        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1828,9 +1823,6 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
-        // Simulate restart (in-memory stop latch lost) to exercise the durable
-        // DB-only CX-1d barrier.
-        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1898,9 +1890,6 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
-        // Simulate restart (in-memory stop latch lost) to exercise the durable
-        // DB-only CX-1d barrier.
-        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1969,9 +1958,6 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
-        // Simulate restart (in-memory stop latch lost) to exercise the durable
-        // DB-only CX-1d barrier.
-        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         expect(await second.allow(pendingCall.id), CardAnswer.accepted);
         await second.inFlight;
@@ -2265,7 +2251,6 @@ void main() {
         const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
       );
 
-      rig.env.stopDebt.clear(rig.conv.id);
       final second = rig.newDriver();
       await ((await second.retry()) as DriverStarted).done;
 
@@ -2336,7 +2321,6 @@ void main() {
         );
         expect(chatItemsOf([before[0]]).single, isA<ChatToolItem>());
 
-        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -2409,7 +2393,6 @@ void main() {
         );
         expect(chatItemsOf([before[0]]).single, isA<ChatToolItem>());
 
-        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 

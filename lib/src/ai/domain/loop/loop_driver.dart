@@ -105,6 +105,15 @@ class LoopDriver {
   /// The stop comes from the user's Stop (not a switch, open or dispose).
   bool _userStop = false;
 
+  /// Incremented on every user Stop so an answer whose write overlapped a Stop
+  /// cannot kick a fresh flight after that Stop finishes.
+  int _stopEpoch = 0;
+
+  /// True while a user Stop close is in flight (before failure can record Stop
+  /// debt). Answers that start during this window see the stop even if their
+  /// write commits before debt is recorded.
+  bool _stopClosing = false;
+
   TurnState get turnState => _state;
 
   /// Changes of [turnState].
@@ -131,11 +140,11 @@ class LoopDriver {
     if (flight == null) return const DriverBusy();
     final int id;
     try {
-      if (_recoveryPending && !await _recoverInFlight()) {
+      if (_recoveryPending && !(await _recoverInFlight()).ok) {
         if (_gate.userStopPending || _userStop) _markStopDebt();
         _lastView = internalErrorView;
         _setState(TurnState.error);
-        _gate.clearUserStop();
+        _gate.consumeUserStop();
         _release(flight);
         return const DriverFailed();
       }
@@ -146,8 +155,12 @@ class LoopDriver {
       ))!;
     } on Object catch (e, s) {
       _report(e, s);
-      if (_gate.userStopPending || _userStop) _markStopDebt();
-      _gate.clearUserStop();
+      if (_gate.userStopPending || _userStop) {
+        _markStopDebt();
+        _lastView = internalErrorView;
+        _setState(TurnState.error);
+      }
+      _gate.consumeUserStop();
       _release(flight);
       return const DriverFailed();
     }
@@ -168,23 +181,27 @@ class LoopDriver {
         body: () async {
           final hadStopDebt = _hasStopDebt;
           if (_recoveryPending) {
-            if (!await _recoverInFlight()) {
+            final res = await _recoverInFlight();
+            if (!res.ok) {
               _lastView = internalErrorView;
               await _finish(TurnState.error);
               return;
             }
-            if (hadStopDebt) {
+            if (hadStopDebt && !res.interrupted) {
               await _finish(TurnState.idle, endTurn: true);
               return;
             }
           } else if (hadStopDebt) {
-            if (!await _closeStopped()) {
+            final outcome = await _closeStopDebt(checkInterrupted: true);
+            if (outcome == _StopCloseOutcome.failed) {
               _lastView = internalErrorView;
               await _finish(TurnState.error);
               return;
             }
-            await _finish(TurnState.idle, endTurn: true);
-            return;
+            if (outcome == _StopCloseOutcome.stopped) {
+              await _finish(TurnState.idle, endTurn: true);
+              return;
+            }
           }
           try {
             await _healStrayStreaming();
@@ -204,6 +221,8 @@ class LoopDriver {
   /// is passed from a previewed card, restricts writes to those songs.
   Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async {
     if (!await _ensureReadyForAnswer()) return CardAnswer.notPending;
+    final stopEpoch = _stopEpoch;
+    final sawStopClosing = _stopClosing;
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (snap, card, call) = found;
@@ -239,7 +258,7 @@ class LoopDriver {
         }
       }
       // The answer may have been the last one the turn waited for.
-      _kick(callId);
+      _kickAfterAnswer(callId, stopEpoch, sawStopClosing);
       return CardAnswer.expired;
     }
     final tool = _env.registry.byName(call.name);
@@ -261,13 +280,15 @@ class LoopDriver {
       approvedTrackIds: shownTrackIds?.toSet().toList(),
     );
     if (!won) return CardAnswer.notPending;
-    _kick(callId);
+    _kickAfterAnswer(callId, stopEpoch, sawStopClosing);
     return CardAnswer.accepted;
   }
 
   /// The user declines the pending call [callId]; the model is told.
   Future<CardAnswer> deny(String callId) async {
     if (!await _ensureReadyForAnswer()) return CardAnswer.notPending;
+    final stopEpoch = _stopEpoch;
+    final sawStopClosing = _stopClosing;
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (_, card, call) = found;
@@ -303,7 +324,7 @@ class LoopDriver {
         return CardAnswer.notPending;
       }
     }
-    _kick(callId);
+    _kickAfterAnswer(callId, stopEpoch, sawStopClosing);
     return CardAnswer.accepted;
   }
 
@@ -317,6 +338,7 @@ class LoopDriver {
   /// not be awaited from inside a [runExclusive] body.
   Future<void> stop() async {
     if (_disposed) return;
+    _stopEpoch++;
     if (_gate.busy) {
       _gate.userStopPending = true; // the releaser acts on it
       await _stopActive(byUser: true);
@@ -338,7 +360,7 @@ class LoopDriver {
     ChatOutcomeView? priorView,
   }) async {
     if (_recoveryPending) {
-      if (!await _recoverInFlight(forStop: true)) {
+      if (!(await _recoverInFlight(forStop: true)).ok) {
         _lastView = internalErrorView;
         await _finish(TurnState.error);
         return;
@@ -450,11 +472,43 @@ class LoopDriver {
     await _fly(
       flight,
       body: () async {
-        ok = await _recoverInFlight();
+        final hadStopDebt = _hasStopDebt;
+        ok = (await _recoverInFlight()).ok;
         if (!ok) {
           _lastView = internalErrorView;
           await _finish(TurnState.error);
+        } else if (hadStopDebt) {
+          await _finish(TurnState.idle, endTurn: true);
         }
+      },
+    );
+    return ok;
+  }
+
+  /// Attempts to commit an uncommitted session-scoped Stop once before
+  /// inspecting the conversation (for example when opening a conversation
+  /// whose previous driver failed to close its cards on Stop). On failure,
+  /// leaves the driver in [TurnState.error] with [internalErrorView] and the
+  /// Stop debt intact.
+  Future<bool> settlePendingStop() async {
+    if (_disposed || !_hasStopDebt) return true;
+    final flight = _reserve();
+    if (flight == null) return false;
+    var ok = false;
+    await _fly(
+      flight,
+      body: () async {
+        if (!_hasStopDebt) {
+          ok = true;
+          return;
+        }
+        ok = await _closeStopped();
+        if (!ok) {
+          _lastView = internalErrorView;
+          await _finish(TurnState.error);
+          return;
+        }
+        await _finish(TurnState.idle, endTurn: true);
       },
     );
     return ok;
@@ -475,7 +529,7 @@ class LoopDriver {
         body: () async {
           final hadStopDebt = _hasStopDebt;
           if (_recoveryPending) {
-            if (!await _recoverInFlight()) {
+            if (!(await _recoverInFlight()).ok) {
               _lastView = internalErrorView;
               await _finish(TurnState.error);
               return;
@@ -505,7 +559,11 @@ class LoopDriver {
     return !_disposed;
   }
 
-  Future<bool> _recoverInFlight({bool forStop = false}) async {
+  Future<({bool ok, bool interrupted})> _recoverInFlight({
+    bool forStop = false,
+  }) async {
+    final prevClosing = _stopClosing;
+    if (forStop) _stopClosing = true;
     try {
       final snap = await _ctx.snapshot();
       final transcript = snap?.transcript;
@@ -514,8 +572,9 @@ class LoopDriver {
         if (stopping) _clearStopDebt();
         _recoveryPending = false;
         _onRecovered?.call();
-        return true;
+        return (ok: true, interrupted: false);
       }
+      final interrupted = _hasInterruptedBarrier(transcript);
       final targets = _recoveryTargets(transcript);
       if (targets.isNotEmpty) {
         final String text;
@@ -557,13 +616,35 @@ class LoopDriver {
       // recovery flight does not pump wakes recorded while it holds the gate.
       _recoveryPending = false;
       _onRecovered?.call();
-      return true;
+      return (ok: true, interrupted: interrupted);
     } on Object catch (e, s) {
       _report(e, s);
       _recoveryPending = true;
       if (forStop) _markStopDebt();
-      return false;
+      return (ok: false, interrupted: false);
+    } finally {
+      _stopClosing = prevClosing;
     }
+  }
+
+  bool _hasInterruptedBarrier(LoopTranscript transcript) {
+    final last = transcript.assistants.lastOrNull;
+    final cards = last == null ? transcript.rows : transcript.cardsOf(last);
+    for (final c in cards) {
+      if (c.role != AiMessageRole.tool) continue;
+      if (c.state == AiMessageState.running) return true;
+      if ((c.state == AiMessageState.unknown ||
+              c.state == AiMessageState.error) &&
+          resultTextOf(c) == null) {
+        return true;
+      }
+      if (c.state == AiMessageState.skipped &&
+          (confirmOf(c)?.reason == 'interrupted' ||
+              resultTextOf(c) == interruptedSkippedText)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   List<AiMessage> _recoveryTargets(LoopTranscript transcript) {
@@ -600,10 +681,10 @@ class LoopDriver {
 
   /// Reads the stored turn and sets [turnState] without running anything
   /// (call it when a conversation opens). Cards past 24 hours are marked
-  /// expired. Returns what a tap could do next; null while a turn runs or
-  /// restart recovery is still pending.
+  /// expired. Returns what a tap could do next; null while a turn runs,
+  /// restart recovery is pending, or an uncommitted Stop debt stays open.
   Future<LoopAction?> inspect() {
-    if (_recoveryPending) return Future.value(null);
+    if (_recoveryPending || _hasStopDebt) return Future.value(null);
     return _inspector.inspect();
   }
 
@@ -635,9 +716,29 @@ class LoopDriver {
 
   bool get _hasStopDebt => _env.stopDebt.hasDebt(conversationId);
 
+  /// Kicks the pump after an answer write commits unless a user Stop
+  /// overlapped the answer and already finished cleanly (without debt).
+  /// When Stop debt is present, still kicks so `_pump` retries the Stop close.
+  void _kickAfterAnswer(String callId, int stopEpoch, bool sawStopClosing) {
+    final stoppedDuringWrite =
+        sawStopClosing || _stopClosing || _stopEpoch != stopEpoch;
+    if (!stoppedDuringWrite || _hasStopDebt) _kick(callId);
+  }
+
   void _markStopDebt() => _env.stopDebt.mark(conversationId);
 
   void _clearStopDebt() => _env.stopDebt.clear(conversationId);
+
+  List<AiPart>? _interruptedSkipParts(AiMessage card) {
+    final call = callOf(card);
+    if (call == null) return null;
+    return skippedParts(
+      card,
+      call,
+      interruptedSkippedText,
+      reason: 'interrupted',
+    );
+  }
 
   List<AiPart>? _stoppedSkipParts(AiMessage card) {
     final call = callOf(card);
@@ -665,15 +766,37 @@ class LoopDriver {
     );
   }
 
-  Future<bool> _closeStopped() async {
+  Future<bool> _closeStopped() async =>
+      await _closeStopDebt() != _StopCloseOutcome.failed;
+
+  Future<_StopCloseOutcome> _closeStopDebt({
+    bool checkInterrupted = false,
+  }) async {
+    final prevClosing = _stopClosing;
+    _stopClosing = true;
     try {
-      await _store.closeOpenCards(conversationId, skipParts: _stoppedSkipParts);
+      var interrupted = false;
+      if (checkInterrupted) {
+        final snap = await _ctx.snapshot();
+        final transcript = snap?.transcript;
+        if (transcript != null && _hasInterruptedBarrier(transcript)) {
+          interrupted = true;
+        }
+      }
+      await _store.closeOpenCards(
+        conversationId,
+        skipParts: interrupted ? _interruptedSkipParts : _stoppedSkipParts,
+      );
       _clearStopDebt();
-      return true;
+      return interrupted
+          ? _StopCloseOutcome.interrupted
+          : _StopCloseOutcome.stopped;
     } on Object catch (e, s) {
       _report(e, s);
       _markStopDebt();
-      return false;
+      return _StopCloseOutcome.failed;
+    } finally {
+      _stopClosing = prevClosing;
     }
   }
 
@@ -715,9 +838,26 @@ class LoopDriver {
   }
 
   Future<void> _pump({bool fromRetry = false}) async {
-    if (_recoveryPending && !await _recoverInFlight()) {
-      _lastView = internalErrorView;
-      await _finish(TurnState.error);
+    final hadStopDebt = _hasStopDebt;
+    if (_recoveryPending) {
+      final res = await _recoverInFlight();
+      if (!res.ok) {
+        _lastView = internalErrorView;
+        await _finish(TurnState.error);
+        return;
+      }
+      if (hadStopDebt) {
+        await _finish(TurnState.idle, endTurn: true);
+        return;
+      }
+    }
+    if (_hasStopDebt) {
+      if (!await _closeStopped()) {
+        _lastView = internalErrorView;
+        await _finish(TurnState.error);
+        return;
+      }
+      await _finish(TurnState.idle, endTurn: true);
       return;
     }
     var continueInterrupted = fromRetry;
@@ -943,3 +1083,5 @@ class LoopDriver {
     if (sink != null) sink(error, stack);
   }
 }
+
+enum _StopCloseOutcome { failed, stopped, interrupted }
