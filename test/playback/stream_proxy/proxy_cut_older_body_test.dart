@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/data/stream_proxy/body_pump.dart'
+    show BodyCut;
 
 import '../../support/async_settle.dart';
 import '../../online/proxy/support/pump_harness.dart';
@@ -21,6 +23,7 @@ void main() {
     ({
       Uri u,
       int Function() got,
+      bool Function() cut,
       Future<void> ended,
       StreamSubscription<List<int>> sub,
     })
@@ -28,16 +31,31 @@ void main() {
   olderAfterCut({required bool recovered}) async {
     final u = await pr.opened();
     var older = 0;
+    var cut = false;
     final ended = Completer<void>();
     final gotFirst = Completer<void>();
+    void completeEnded() {
+      if (!ended.isCompleted) ended.complete();
+    }
+
     late final StreamSubscription<List<int>> sub;
-    sub = pr.pumpOf(u).stream.listen((c) {
-      older += c.length;
-      if (!gotFirst.isCompleted) {
-        sub.pause();
-        gotFirst.complete();
-      }
-    }, onError: (Object _) {});
+    sub = pr
+        .pumpOf(u)
+        .stream
+        .listen(
+          (c) {
+            older += c.length;
+            if (!gotFirst.isCompleted) {
+              sub.pause();
+              gotFirst.complete();
+            }
+          },
+          onError: (Object e) {
+            if (e is BodyCut) cut = true;
+            completeEnded();
+          },
+          onDone: completeEnded,
+        );
     await gotFirst.future;
     expect(older, lessThan(3000), reason: 'held before the cut point');
     // A newer body from further on is cut after 200 bytes.
@@ -47,13 +65,23 @@ void main() {
     expect(pr.w.failureOf(u), isNotNull);
     if (recovered) pr.w.fixture.stallAfter = null;
     sub.resume();
-    return (u: u, got: () => older, ended: ended.future, sub: sub);
+    return (
+      u: u,
+      got: () => older,
+      cut: () => cut,
+      ended: ended.future,
+      sub: sub,
+    );
   }
 
   test('offline: an older body that cannot fetch does not clear it', () async {
     final r = await olderAfterCut(recovered: false);
-    // Its next request is stalled too: it ends, or waits, and clears nothing.
-    await r.ended.timeout(const Duration(seconds: 2), onTimeout: () {});
+    // Its next request is stalled too: BodyPump cuts it once demandBudget runs
+    // out, completing ended without clearing the recorded cut.
+    await r.ended.timeout(
+      stallLimits.demandBudget + const Duration(seconds: 3),
+    );
+    expect(r.cut(), isTrue);
     await r.sub.cancel();
     expect(pr.w.failureOf(r.u), isNotNull);
   });

@@ -59,12 +59,13 @@ void main() {
     });
 
     test('values compare and hash by content', () {
-      expect(const PluginSeekStyle(_id), const PluginSeekStyle(_id));
-      expect(
-        const PluginSeekStyle(_id).hashCode,
-        const PluginSeekStyle(_id).hashCode,
-      );
-      expect(const PluginSeekStyle(_id), isNot(const PluginFallback(_id)));
+      final id = String.fromCharCodes(_id.codeUnits);
+      final style = PluginSeekStyle(id);
+      const same = PluginSeekStyle(_id);
+      expect(identical(style, same), isFalse);
+      expect(style, same);
+      expect(style.hashCode, same.hashCode);
+      expect(style, isNot(const PluginFallback(_id)));
       expect(
         const BuiltinSeekStyle(SeekBarStyle.flat),
         isNot(const BuiltinSeekStyle(SeekBarStyle.bars)),

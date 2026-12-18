@@ -55,7 +55,7 @@ void main() {
   late DBusRemoteObject remote;
   var busName = mprisBusName;
 
-  Future<void> boot({List<DBusClient> squatters = const []}) async {
+  Future<void> boot() async {
     controls = MprisMediaControls(
       createClient: () => DBusClient(address),
       coalesce: const Duration(milliseconds: 40),
@@ -85,6 +85,7 @@ void main() {
   Future<void> matchInPlace() => all();
 
   test('takes the app name and answers GetAll', () async {
+    if (skip != null) return markTestSkipped(skip!);
     await boot();
     addTearDown(shutdown);
     expect(busName, mprisBusName);
@@ -95,9 +96,10 @@ void main() {
     final root = await remote.getAllProperties(mprisRootInterface);
     expect(root['Identity'], const DBusString('Hilody'));
     expect(root['CanRaise'], const DBusBoolean(false));
-  }, skip: skip);
+  });
 
   test('falls back to the instance name when the app name is taken', () async {
+    if (skip != null) return markTestSkipped(skip!);
     final squatter = DBusClient(address);
     addTearDown(squatter.close);
     await squatter.requestName(
@@ -108,9 +110,10 @@ void main() {
     addTearDown(shutdown);
     expect(busName, '$mprisBusName.instance4242');
     expect((await all())['PlaybackStatus'], isNotNull);
-  }, skip: skip);
+  });
 
   test('PlayPause and Seek reach commands', () async {
+    if (skip != null) return markTestSkipped(skip!);
     await boot();
     addTearDown(shutdown);
     await controls.update(_item, _playing);
@@ -129,9 +132,10 @@ void main() {
     await pumpEventQueue();
     expect(seen.first, isA<PlayPause>());
     expect((seen[1] as Seek).offset, const Duration(seconds: 2));
-  }, skip: skip);
+  });
 
   test('a bad call is refused over the wire', () async {
+    if (skip != null) return markTestSkipped(skip!);
     await boot();
     addTearDown(shutdown);
     await expectLater(
@@ -140,11 +144,12 @@ void main() {
       ], replySignature: DBusSignature('')),
       throwsA(isA<DBusInvalidArgsException>()),
     );
-  }, skip: skip);
+  });
 
   test(
     'one PropertiesChanged per coalesced change, only changed keys',
     () async {
+      if (skip != null) return markTestSkipped(skip!);
       await boot();
       addTearDown(shutdown);
       final signals = <DBusPropertiesChangedSignal>[];
@@ -196,10 +201,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(signals, isEmpty);
     },
-    skip: skip,
   );
 
   test('Seeked goes out after the pending properties', () async {
+    if (skip != null) return markTestSkipped(skip!);
     await boot();
     addTearDown(shutdown);
     final order = <String>[];
@@ -233,11 +238,12 @@ void main() {
     await until(() => order.length >= 2);
     expect(order, ['props', 'seeked']);
     expect((await all())['Position'], const DBusInt64(30000000));
-  }, skip: skip);
+  });
 
   test(
     'one Seeked when a load starts and one when it ends, none else',
     () async {
+      if (skip != null) return markTestSkipped(skip!);
       await boot();
       addTearDown(shutdown);
       var seeked = 0;
@@ -284,12 +290,12 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 150));
       expect(seeked, 2);
     },
-    skip: skip,
   );
 
   test(
     'a connect that finishes after the timeout gives the name back',
     () async {
+      if (skip != null) return markTestSkipped(skip!);
       final late = MprisMediaControls(
         createClient: () => DBusClient(address),
         connectTimeout: Duration.zero,
@@ -309,7 +315,6 @@ void main() {
       expect(got, isTrue, reason: 'the late connection released the name');
       await late.dispose();
     },
-    skip: skip,
   );
 
   test('start never throws and stays idle when the bus is gone', () async {
@@ -336,6 +341,7 @@ void main() {
   });
 
   test('dispose gives the name back', () async {
+    if (skip != null) return markTestSkipped(skip!);
     await boot();
     final other = DBusClient(address);
     addTearDown(other.close);
@@ -346,5 +352,5 @@ void main() {
     );
     expect(reply, DBusRequestNameReply.primaryOwner);
     await peer.close();
-  }, skip: skip);
+  });
 }

@@ -588,7 +588,13 @@ void main() {
   });
 
   test('start is a no-op and update never needs it', () async {
-    await controls.start();
     await controls.update(_item, state());
+    expect(handler.mediaItem.value?.id, _item.id);
+    expect(handler.playbackState.value.playing, isTrue);
+    expect(session.calls, isEmpty);
+    await controls.start();
+    expect(session.calls, isEmpty);
+    expect(handler.mediaItem.value?.id, _item.id);
+    expect(handler.playbackState.value.playing, isTrue);
   });
 }
