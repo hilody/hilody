@@ -433,5 +433,38 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'settleImmediately during a committed slide clears the pin and allows a new drag',
+      (tester) async {
+        final host = await pumpWithPlayer(tester, _player([]));
+        final g = await tester.startGesture(_grab(tester));
+        await g.moveBy(Offset(-_width(tester) * 0.5, 0));
+        await host.run(tester, g.up);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byKey(const ValueKey('next')), findsOneWidget);
+        expect(tester.hasRunningAnimations, isTrue);
+
+        final state = tester.state<MiniPlayerCarouselState>(
+          find.byType(MiniPlayerCarousel),
+        );
+        state.settleImmediately();
+        await tester.pump();
+
+        final hadPrevious = find
+            .byKey(const ValueKey('previous'))
+            .evaluate()
+            .isNotEmpty;
+        final hadNext = find
+            .byKey(const ValueKey('next'))
+            .evaluate()
+            .isNotEmpty;
+        expect(state.dragStart(), isTrue);
+        expect(hadPrevious, isFalse);
+        expect(hadNext, isFalse);
+        state.dragCancel();
+        await _settle(tester, host);
+      },
+    );
   });
 }
