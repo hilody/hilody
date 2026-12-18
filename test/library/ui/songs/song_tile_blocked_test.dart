@@ -37,6 +37,7 @@ Future<_Host> _pump(
   List<TrackInfo> songs, {
   RemoteSources? sources,
   SongTile Function(TrackInfo info, int index, List<TrackInfo> all)? tile,
+  CloudAvailability availability = CloudAvailability.removed,
   void Function(String)? reAdd,
   Locale locale = const Locale('vi'),
 }) async {
@@ -59,7 +60,7 @@ Future<_Host> _pump(
               uid: 'old',
               kind: 'webdav',
               name: 'NAS',
-              availability: CloudAvailability.removed,
+              availability: availability,
             ),
           ),
           openCloudAccountReAddProvider.overrideWithValue(
@@ -109,6 +110,20 @@ KMediaCard _cardOf(WidgetTester tester, String title) => tester
     .firstWhere((c) => c.title == title);
 
 void main() {
+  testWidgets('a dimmed unreachable account still tries playback', (t) async {
+    final song = localSong();
+    final host = await _pump(
+      t,
+      [song],
+      availability: CloudAvailability.unreachable,
+      reAdd: (_) {},
+    );
+    expect(_cardOf(t, song.title).dimmed, isTrue);
+    await t.tap(find.text(song.title).first);
+    await t.pump();
+    expect(host.playback.calls.single, isA<PlayTracksCall>());
+  });
+
   testWidgets('deleted cloud account offers re-add instead of playing', (
     t,
   ) async {

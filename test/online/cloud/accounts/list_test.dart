@@ -82,4 +82,63 @@ void main() {
       expect(find.textContaining('Server bận'), findsNothing);
     },
   );
+
+  testWidgets(
+    'WebDAV account row prefers live visible count and keeps enrich progress separate',
+    (t) async {
+      final countStream = StreamController<int>.broadcast();
+      final statusStream = StreamController<CloudSyncStatus>.broadcast();
+      addTearDown(countStream.close);
+      addTearDown(statusStream.close);
+      final settings = MemorySettingsStore();
+      await settings.write('app.language', 'vi');
+      final syncedAt = DateTime.now().millisecondsSinceEpoch;
+      await pumpFirstRun(
+        t,
+        android: true,
+        settings: settings,
+        settle: false,
+        child: const Scaffold(
+          body: CloudAccountListPage(kind: CloudKind.webdav),
+        ),
+        overrides: [
+          cloudAccountsProvider.overrideWith(
+            (_) => Stream.value([
+              (
+                uid: 'dav-1',
+                kind: 'webdav',
+                name: 'NAS',
+                root: 'https://nas.local/dav',
+                account: 'u',
+                addedAt: 0,
+                lastScanAt: syncedAt,
+              ),
+            ]),
+          ),
+          cloudStatusProvider.overrideWith((_, _) => statusStream.stream),
+          cloudSongCountProvider.overrideWith((_, _) => countStream.stream),
+        ],
+      );
+      await t.pumpAndSettle();
+      statusStream.add(
+        CloudSyncStatus(SyncPhase.idle, count: 99, lastSyncAt: syncedAt),
+      );
+      countStream.add(12);
+      await t.pumpAndSettle();
+      expect(find.textContaining('12 bài'), findsOneWidget);
+      expect(find.textContaining('99 bài'), findsNothing);
+
+      countStream.add(15);
+      await t.pump();
+      await t.pump();
+      expect(find.textContaining('15 bài'), findsOneWidget);
+
+      statusStream.add(
+        const CloudSyncStatus(SyncPhase.enriching, done: 4, pending: 5),
+      );
+      await t.pump();
+      await t.pump();
+      expect(find.text('Đang đọc tag · 4 / 9'), findsOneWidget);
+    },
+  );
 }

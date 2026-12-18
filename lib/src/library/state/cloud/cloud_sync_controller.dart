@@ -61,6 +61,7 @@ class _Session {
   bool blocked = false, paused = false;
   bool pendingFull = false;
   int epoch = 0;
+  int retryAttempt = 0;
   DateTime? retryAt;
   CloudSyncStatus status = const CloudSyncStatus(SyncPhase.idle);
 }
@@ -125,6 +126,26 @@ class CloudSyncController implements AccountSync {
     if (s.status.phase == SyncPhase.needsLogin ||
         s.status.phase == SyncPhase.failed ||
         s.status.phase == SyncPhase.rateLimited) {
+      _set(uid, const CloudSyncStatus(SyncPhase.idle));
+    }
+  }
+
+  /// Bind the connection check to the current edit and latest attempt.
+  bool Function() beginRetry(String uid) {
+    final s = _session(uid);
+    final epoch = s.epoch;
+    final attempt = ++s.retryAttempt;
+    return () =>
+        !_disposed &&
+        _sessions[uid] == s &&
+        epoch == s.epoch &&
+        attempt == s.retryAttempt;
+  }
+
+  void reportReachable(String uid) {
+    final current = status(uid);
+    if (current.phase == SyncPhase.failed &&
+        current.error?.kind != SourceErrorKind.offline) {
       _set(uid, const CloudSyncStatus(SyncPhase.idle));
     }
   }
@@ -253,9 +274,9 @@ class CloudSyncController implements AccountSync {
   Future<({int count, int pending})> _counts(int id) async {
     final row = await db
         .customSelect(
-          "SELECT count(*) FILTER (WHERE status='present') AS n, "
-          "count(*) FILTER (WHERE tags_version<? OR (status='present' AND cover_scan_version<?)) AS pending "
-          "FROM tracks WHERE source_id=? AND (status='present' OR (status='remote' AND in_library=1))",
+          "SELECT count(*) FILTER (WHERE ${visibleTrackWhere('t')}) AS n, "
+          "count(*) FILTER (WHERE t.tags_version<? OR (t.status='present' AND t.cover_scan_version<?)) AS pending "
+          "FROM tracks t WHERE t.source_id=? AND (t.status='present' OR (t.status='remote' AND t.in_library=1))",
           variables: [
             Variable(cloudTagsVersion),
             Variable(cloudCoverVersion),

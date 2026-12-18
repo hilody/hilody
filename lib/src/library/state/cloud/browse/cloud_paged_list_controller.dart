@@ -145,7 +145,7 @@ final class CloudPagedListController<T>
         accountUid: uid,
         items: current.items,
         nextPageToken: nextToken,
-        error: _safeError(error),
+        error: browseOperationError(error, 'paged list next page'),
       );
     } finally {
       _clearToken(token);
@@ -193,7 +193,10 @@ final class CloudPagedListController<T>
       }
     } catch (error) {
       if (_disposed || gen != _requestGen) return;
-      state = CloudPagedListState<T>(accountUid: uid, error: _safeError(error));
+      state = CloudPagedListState<T>(
+        accountUid: uid,
+        error: browseOperationError(error, 'paged list first page'),
+      );
     } finally {
       _clearToken(token);
     }
@@ -294,6 +297,3 @@ final cloudPlaylistsProvider = NotifierProvider.autoDispose
             ),
       ),
     );
-
-SourceError _safeError(Object error) =>
-    error is SourceError ? error : const SourceError(SourceErrorKind.protocol);

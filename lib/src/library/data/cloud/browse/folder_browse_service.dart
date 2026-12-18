@@ -291,6 +291,7 @@ final class FolderBrowseService {
           cancel: cancel,
           expectedGeneration: gen,
           requireOnline: false,
+          reachedServer: (value) => value.page != null,
         );
 
     switch (result) {

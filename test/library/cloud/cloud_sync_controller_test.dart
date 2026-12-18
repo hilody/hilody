@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
-    show cloudServicesOverride;
+    show cloudServicesOverride, retryCloudAccount;
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/platform/data/network_cost/network_cost_holder.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -27,6 +30,7 @@ import 'package:hilody/src/storage/domain/cloud/scan_scope.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_state_reader.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
+import '../../database/support/test_db.dart' show addTrack;
 import '../../support/fake_scan_provider.dart';
 import '../../support/memory_settings_store.dart';
 import 'fixture.dart';
@@ -36,7 +40,23 @@ class _Cost extends NetworkCostHolder {
   Future<void> stopWatching() async {}
 }
 
+class _RetryFixture extends Fixture {
+  final started = Completer<void>();
+  final result = Completer<Result<ConnectionResult, SourceError>>();
+  @override
+  Future<Result<ConnectionResult, SourceError>> connect({
+    required CancelToken cancel,
+  }) {
+    if (restored == null || started.isCompleted) {
+      return super.connect(cancel: cancel);
+    }
+    started.complete();
+    return result.future;
+  }
+}
+
 class CountingFixture extends Fixture {
+  DateTime? fullAt;
   int listings = 0;
   @override
   Stream<ScanBatch> listAll(
@@ -51,7 +71,9 @@ class CountingFixture extends Fixture {
       completeScope: scope,
       cursor: ScanCursor(
         caps: caps,
-        folders: {'': FolderCursor(gen: listings, fullAt: DateTime.now())},
+        folders: {
+          '': FolderCursor(gen: listings, fullAt: fullAt ?? DateTime.now()),
+        },
       ),
     );
   }
@@ -156,6 +178,58 @@ void main() {
     );
     repo = CloudAccountRepository(f.db, sync.factory, sync, f);
     addTearDown(sync.dispose);
+  }
+
+  for (final (scenario, lateSuccess, edit) in [
+    ('failure after a password change', false, true),
+    ('success after a password change and new denial', true, true),
+    ('failure after a newer successful retry', false, false),
+  ]) {
+    testWidgets('retry ignores stale $scenario', (t) async {
+      final fixture = (await t.runAsync(() async => _RetryFixture()))!;
+      await t.runAsync(() => setup(fixture, kind: 'subsonic'));
+      late WidgetRef ref;
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cloudSyncProvider.overrideWithValue(sync),
+            cloudAccountRepositoryProvider.overrideWithValue(f.repo),
+          ],
+          child: Consumer(
+            builder: (_, r, _) {
+              ref = r;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      await t.runAsync(() async {
+        sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+        final pending = retryCloudAccount(ref, uid);
+        await fixture.started.future;
+        if (edit) {
+          await f.repo.edit(uid, password: 'fresh');
+          sync.clearAuthFailed(uid);
+        } else {
+          await retryCloudAccount(ref, uid);
+          expect(sync.status(uid).phase, SyncPhase.idle);
+        }
+        if (lateSuccess) sync.reportAuthFailed(uid);
+        fixture.result.complete(
+          lateSuccess
+              ? const Ok(ConnectionResult(auth: {}))
+              : const Err(SourceError(SourceErrorKind.authFailed)),
+        );
+        await pending;
+        expect(
+          sync.status(uid).phase,
+          lateSuccess ? SyncPhase.needsLogin : SyncPhase.idle,
+        );
+        sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+        await retryCloudAccount(ref, uid);
+        expect(sync.status(uid).phase, SyncPhase.idle);
+      });
+    });
   }
 
   test('cloud services follow platform network cost without a UI override', () {
@@ -389,7 +463,6 @@ void main() {
     await setup(slow);
     await f.repo.addLibraryFolder(uid, '');
     final logs = <LogRecord>[];
-    Logger.root.level = Level.ALL;
     final sub = Logger.root.onRecord.listen(logs.add);
     addTearDown(sub.cancel);
     final scan = sync.trigger(uid);
@@ -785,7 +858,6 @@ void main() {
       await setup(Fixture());
       await f.repo.addLibraryFolder(uid, '');
       final logs = <LogRecord>[];
-      Logger.root.level = Level.ALL;
       final sub = Logger.root.onRecord.listen(logs.add);
       addTearDown(sub.cancel);
       reader = (_, _) async =>
@@ -863,7 +935,6 @@ void main() {
   test('scheduled pass handles account stream errors cleanly', () async {
     await setup(Fixture());
     final logs = <LogRecord>[];
-    Logger.root.level = Level.ALL;
     final sub = Logger.root.onRecord.listen(logs.add);
     addTearDown(sub.cancel);
     await f.db.close();
@@ -877,6 +948,7 @@ void main() {
     await setup(fixture);
     await f.repo.addLibraryFolder(uid, '');
     var clock = DateTime.utc(2026, 12, 18, 10);
+    fixture.fullAt = clock;
     final timedSync = CloudSyncController(
       f.db,
       sync.factory,
@@ -936,5 +1008,31 @@ void main() {
     await waitFor(controller, SyncPhase.checking);
     await waitFor(controller, SyncPhase.idle);
     expect(fixture.listings, 1);
+  });
+
+  test('stored sync count uses visible library tracks excluding hidden and including saved remote', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    await sync.trigger(uid);
+    final sourceId = (await f.repo.accounts.live(uid)).source.id;
+    await f.db.customStatement(
+      "UPDATE tracks SET excluded_at = 1 WHERE source_id = ? AND locator IN ('song0', 'song1')",
+      [sourceId],
+    );
+    await f.db.customStatement(
+      "UPDATE tracks SET dup_hidden = 1 WHERE source_id = ? AND locator = 'song2'",
+      [sourceId],
+    );
+    await addTrack(f.db, sourceId, locator: 'saved-1', status: 'remote');
+    await addTrack(f.db, sourceId, locator: 'saved-2', status: 'remote');
+    await f.db.customStatement(
+      "UPDATE tracks SET in_library = 1 WHERE source_id = ? AND locator IN ('saved-1', 'saved-2')",
+      [sourceId],
+    );
+    await addTrack(f.db, sourceId, locator: 'unsaved-1', status: 'remote');
+
+    await sync.exclusive<void>(uid, () async {});
+    // 8 present - 2 excluded - 1 duplicate-hidden + 2 saved remote = 7.
+    expect(sync.status(uid).count, 7);
   });
 }

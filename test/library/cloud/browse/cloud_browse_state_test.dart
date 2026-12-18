@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
+import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
@@ -16,6 +18,7 @@ import 'package:hilody/src/library/data/cloud/browse/folder_browse_service.dart'
 import 'package:hilody/src/library/data/cloud/browse/library_browse_service.dart';
 import 'package:hilody/src/library/data/cloud/cloud_accounts_query.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
+import 'package:hilody/src/library/domain/cloud/browse/browse_search_filter.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_account_prefs.dart';
 import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:hilody/src/library/domain/covers/cover_file_paths.dart';
@@ -130,12 +133,18 @@ final class _TestPrefsNotifier extends CloudAccountPrefsNotifier {
   }
 }
 
-CloudAccountView _account(String uid, String kind, {int addedAt = 1}) => (
+CloudAccountView _account(
+  String uid,
+  String kind, {
+  int addedAt = 1,
+  String user = 'user',
+  String root = 'https://example.test',
+}) => (
   uid: uid,
   kind: kind,
   name: uid,
-  account: 'user',
-  root: 'https://example.test',
+  account: user,
+  root: root,
   addedAt: addedAt,
   lastScanAt: null,
 );
@@ -213,6 +222,126 @@ void main() {
     addTearDown(container.dispose);
     return container;
   }
+
+  List<String> warnings() {
+    final messages = <String>[];
+    final sub = Logger.root.onRecord
+        .where((r) => r.level >= Level.WARNING)
+        .listen((r) {
+          messages.add('${r.message} ${r.error} ${r.stackTrace}');
+        });
+    addTearDown(sub.cancel);
+    return messages;
+  }
+
+  test(
+    'successful online browse clears only the unreachable account',
+    () async {
+      final container = createContainer(
+        accounts: [_account('sub', SourceKind.subsonic)],
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+      final sync = container.read(cloudSyncProvider);
+      const down = SourceError(SourceErrorKind.unreachable);
+      sync.reportError('sub', down);
+      sync.reportError('other', down);
+      final runner = container.read(
+        accountBrowseRunnerProvider(SourceKind.subsonic),
+      );
+      await runner.run(
+        'sub',
+        (_) async => const Ok(1),
+        cancel: CancelToken(),
+        requireOnline: false,
+      );
+      expect(sync.status('sub').phase, SyncPhase.failed);
+      await runner.run('sub', (_) async => const Ok(1), cancel: CancelToken());
+      expect(sync.status('sub').phase, SyncPhase.idle);
+      expect(sync.status('other').phase, SyncPhase.failed);
+      sync.reportAuthFailed('sub');
+      await runner.run('sub', (_) async => const Ok(1), cancel: CancelToken());
+      expect(sync.status('sub').phase, SyncPhase.needsLogin);
+    },
+  );
+
+  test('remote folder search clears stale connection failure', () async {
+    final fake = FakeCloudBrowse(
+      supportsServerSearch: true,
+      onFolderSearch: (_, _, _) async =>
+          const Ok(FolderBrowsePage(folders: [], files: [])),
+    );
+    final container = createContainer(
+      accounts: [_account('dav', SourceKind.webdav)],
+      adapters: {'dav': fake},
+    );
+    container.listen(cloudAccountsProvider, (_, _) {});
+    await pumpEventQueue();
+    final sync = container.read(cloudSyncProvider);
+    sync.reportError('dav', const SourceError(SourceErrorKind.unreachable));
+    final service = container.read(
+      folderBrowseServiceProvider(SourceKind.webdav),
+    );
+    final response = await service.search(
+      'dav',
+      'song',
+      filterLocal: () => const FolderSearchHits(folders: [], files: []),
+      cancel: CancelToken(),
+    );
+    expect(response, isA<BrowseItems<FolderBrowseSearchResult>>());
+    expect(sync.status('dav').phase, SyncPhase.idle);
+  });
+
+  test(
+    'same UID edit drops old browse data and cancels pending work',
+    () async {
+      final stream = StreamController<List<CloudAccountView>>.broadcast();
+      addTearDown(stream.close);
+      final c = createContainer(accounts: [], accountsStream: stream.stream);
+      c.listen(cloudAccountsProvider, (_, _) {});
+      stream.add([_account('sub', SourceKind.subsonic)]);
+      await pumpEventQueue();
+      final runner = c.read(accountBrowseRunnerProvider(SourceKind.subsonic));
+      final cache = c.read(browseSessionCacheProvider);
+      final covers = c.read(browseCoverCacheProvider);
+      final entries = c.read(folderSessionEntriesProvider);
+      entries.replaceLevel(
+        'sub',
+        null,
+        FolderBrowseLevel(
+          folders: const [],
+          files: [BrowsedFile(item: _song('sub', 'id', 'Old'), title: 'Old')],
+        ),
+      );
+      expect(entries.filesOf('sub'), isNotEmpty);
+      cache.put('library', 'sub', 'album', 'old');
+      covers.markNoCover('sub', 'cover');
+      final gate = Completer<Result<int, SourceError>>();
+      final request = runner.run(
+        'sub',
+        (_) => gate.future,
+        cancel: CancelToken(),
+      );
+      stream.add([_account('sub', SourceKind.subsonic, user: 'other')]);
+      await pumpEventQueue();
+      gate.complete(const Ok(1));
+      expect(await request, isA<BrowseFailure<int>>());
+      expect(cache.get<String>('library', 'sub', 'album'), isNull);
+      expect(covers.hasNoCover('sub', 'cover'), isFalse);
+      expect(entries.filesOf('sub'), isEmpty);
+      cache.put('library', 'sub', 'album', 'new');
+      stream.add([
+        _account(
+          'sub',
+          SourceKind.subsonic,
+          user: 'other',
+          root: 'https://new.test',
+        ),
+      ]);
+      await pumpEventQueue();
+      expect(cache.get<String>('library', 'sub', 'album'), isNull);
+    },
+  );
 
   group('CloudSearchController', () {
     testWidgets(
@@ -3596,6 +3725,7 @@ void main() {
     });
 
     test('thrown lookup and decoration errors before and after disposal never stick loading or throw uncaught', () async {
+      final logs = warnings();
       // 1. Paged list initial load throws, then recovers; loadMore throws.
       var failLookup = true;
       var failLoadMore = false;
@@ -3653,6 +3783,12 @@ void main() {
       expect(listState.items.map((a) => a.id), ['a1']);
       expect(listState.error?.kind, SourceErrorKind.protocol);
 
+      expect(
+        logs.where((m) => m.contains('paged') && m.contains('Exception')),
+        hasLength(2),
+      );
+      expect(logs.join(), isNot(contains('exploded')));
+      expect(logs.join(), isNot(contains('boom on')));
       // 2. Folder decoration throwing liveLibraryFolderKeys clears loading.
       final davFake = FakeCloudBrowse(
         onLevel: (_, _, _) async => const Ok(
@@ -3708,6 +3844,7 @@ void main() {
     testWidgets(
       'search initial and loadMore, folder loadMore, and detail refresh catch thrown errors without sticking loading',
       (tester) async {
+        final logs = warnings();
         var throwSearch = true;
         var throwSearchMore = false;
         final fake = FakeCloudBrowse(
@@ -3807,6 +3944,11 @@ void main() {
           isA<CloudSearchLibraryResults>(),
         );
         await searchCtrl.loadMore();
+        expect(
+          logs.where((m) => m.contains('search') && m.contains('Exception')),
+          hasLength(2),
+        );
+        expect(logs.join(), isNot(contains('exploded')));
         final sMore = container.read(
           cloudLibrarySearchProvider(SourceKind.subsonic),
         );

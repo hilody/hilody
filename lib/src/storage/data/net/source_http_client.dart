@@ -85,6 +85,7 @@ class SourceHttpClient {
   /// Largest body [send] reads into memory when the call names no limit.
   final int maxApiBytes;
 
+  final _closing = CancelToken();
   bool _closed = false;
 
   /// Sends [request] and reads the whole answer (at most [maxBytes], default
@@ -157,6 +158,7 @@ class SourceHttpClient {
   void close() {
     if (_closed) return;
     _closed = true;
+    _closing.cancel();
     _http.close(force: true);
   }
 
@@ -216,11 +218,18 @@ class SourceHttpClient {
       if (_closed) throw const SourceNetError(SourceNetErrorKind.cancelled);
       final limiter = _limiter;
       if (limiter != null) {
-        permit = await limiter.acquire(
-          sourceHostKey(request.url),
-          request.priority,
-          cancel: slotWait,
-        );
+        final detach = _closing.listen(slotWait.cancel);
+        try {
+          permit = await limiter.acquire(
+            sourceHostKey(request.url),
+            request.priority,
+            cancel: slotWait,
+          );
+        } finally {
+          detach();
+        }
+        // Close can race the grant before this continuation resumes.
+        if (_closed) throw const SourceNetError(SourceNetErrorKind.cancelled);
       }
       call.check();
       if (deadlineAfterSlot) startDeadline();

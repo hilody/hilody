@@ -370,7 +370,7 @@ class SongTile extends ConsumerWidget {
         icon: KIcons.playlistPlay,
         label: l10n.libraryMenuPlayNext,
         // A blocked song queues nothing: the swipe says why.
-        onTrigger: block == null
+        onTrigger: block == null || !block.blocksPlayback
             ? () => _playNext(context)
             : () => showTrackBlock(context, block),
       ),
@@ -394,7 +394,7 @@ class SongTile extends ConsumerWidget {
       case SongClick.toggle:
         selection.toggle(info.id);
       case SongClick.play:
-        if (block != null) {
+        if (block != null && block.blocksPlayback) {
           showTrackBlock(context, block);
           return;
         }

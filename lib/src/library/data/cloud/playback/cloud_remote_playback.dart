@@ -100,6 +100,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   CloudRemotePlayback({
     required this.db,
     required this.sessions,
+    this.onReachable,
     this.limits = const ProxyLimits(),
     this.clock = const SystemOpenClock(),
     NetworkCost? networkCost,
@@ -127,6 +128,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
 
   final AppDatabase db;
   final CloudAccountSessions sessions;
+  final void Function(String uid)? onReachable;
   final NetworkCost? _networkCost;
   final bool ownSessions;
 
@@ -428,6 +430,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     memory.clearBefore(url, call.seq);
     final opened = p;
     call.onAbandoned = () => _release(opened, call);
+    onReachable?.call(target.uid);
     return RemoteOpenOptions(opened.format!);
   }
 

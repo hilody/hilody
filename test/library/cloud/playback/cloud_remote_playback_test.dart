@@ -3,6 +3,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
+import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
@@ -328,6 +334,65 @@ void main() {
       );
       await pumpEventQueue();
       expect((await resolver.resolve([track]))[track], isA<RemoteStream>());
+    },
+  );
+
+  test(
+    'opening a stream clears stale unreachable status immediately',
+    () async {
+      final c = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(network),
+          cloudAccountSessionsProvider.overrideWithValue(sessions),
+        ],
+      );
+      addTearDown(c.dispose);
+      final account = await addCloudAccount(
+        kind: SourceKind.subsonic,
+        name: 'Radio',
+      );
+      final id = TrackId(
+        await addTrack(
+          db,
+          account.id,
+          locator: 'song',
+          status: TrackStatus.remote,
+        ),
+      );
+      final bytes = Uint8List.fromList([...text('fLaC'), ...zeros(512)]);
+      providers['subsonic:alice'] = _FakeCloudProvider(
+        (_, _, _, _) async => Ok(
+          SourceStreamResponse(
+            status: 200,
+            headers: {'content-length': '${bytes.length}'},
+            body: Stream.value(bytes),
+            close: () {},
+          ),
+        ),
+      );
+      final sync = c.read(cloudSyncProvider);
+      sync.reportError(
+        account.uid,
+        const SourceError(SourceErrorKind.unreachable),
+      );
+      final playback = c.read(cloudPlaybackProvider);
+      final local = LocalPlayableResolver(
+        db,
+        remote: RoutedRemotePlayback(
+          plugin: const NoRemotePlayback(),
+          cloud: playback,
+        ),
+      );
+      final stream = (await local.resolve([id]))[id]! as RemoteStream;
+      expect(
+        await playback.openOptionsFor(
+          stream.uri,
+          abandoned: Completer<void>().future,
+        ),
+        isNotNull,
+      );
+      expect(sync.status(account.uid).phase, SyncPhase.idle);
     },
   );
 

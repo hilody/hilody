@@ -27,6 +27,7 @@ import '../../../storage/domain/cloud/source_error.dart';
 import '../../../storage/domain/cloud/storage_provider.dart';
 import '../../../storage/domain/net/source_address.dart';
 import '../../data/cloud/cloud_account_repository.dart';
+import '../../data/cloud/cloud_accounts_query.dart' show CloudAccount;
 import '../../data/cloud/cloud_address.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
 import '../../data/cloud/cloud_credentials.dart';
@@ -158,6 +159,10 @@ Future<StorageProvider> _restore(
   String uid,
 ) async {
   final row = await repo.accounts.live(uid);
+  return _providerFor(repo, row);
+}
+
+StorageProvider _providerFor(CloudAccountRepository repo, CloudAccount row) {
   return repo.factory(
     row.source.kind,
     cloudAddressOf(row.source, row.mount),
@@ -168,19 +173,24 @@ Future<StorageProvider> _restore(
 
 Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   final sync = ref.read(cloudSyncProvider);
+  final repo = ref.read(cloudAccountRepositoryProvider);
+  final current = sync.beginRetry(uid);
+  final row = await repo.accounts.find(uid);
+  if (!current() || row == null || row.source.deletedAt != null) return;
+  SourceError? failure;
   try {
-    final provider = await _restore(
-      ref.read(cloudAccountRepositoryProvider),
-      uid,
-    );
-    switch (await provider.connect(cancel: CancelToken())) {
-      case Err(:final error):
-        sync.reportError(uid, error);
-      case Ok():
-        sync.clearAuthFailed(uid);
-    }
-  } on SourceError catch (e) {
-    sync.reportError(uid, e);
+    final result = await _providerFor(repo, row).connect(cancel: CancelToken());
+    if (result case Err(:final error)) failure = error;
+  } on SourceError catch (error) {
+    failure = error;
+  }
+  if (!current()) return;
+  final latest = await repo.accounts.find(uid);
+  if (!current() || latest?.source != row.source) return;
+  if (failure != null) {
+    sync.reportError(uid, failure);
+  } else {
+    sync.clearAuthFailed(uid);
   }
 }
 

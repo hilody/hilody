@@ -28,9 +28,9 @@ String cloudStatusText(
     return s.phase == SyncPhase.failed ? l.cloudOffline : l.cloudOnline;
   }
   final format = NumberFormat.decimalPattern(l.localeName).format;
-  final total = s.count ?? count ?? (s.done + (s.pending ?? 0));
-  final songs = l.cloudSongs(format(total));
-  final progress = '${format(s.done)} / ${format(total)}';
+  final songs = l.cloudSongs(format(count ?? s.count ?? 0));
+  final progressTotal = s.done + (s.pending ?? 0);
+  final progress = '${format(s.done)} / ${format(progressTotal)}';
   final time = s.lastSyncAt ?? a.lastScanAt;
   return switch (s.phase) {
     SyncPhase.checking => l.cloudChecking,
