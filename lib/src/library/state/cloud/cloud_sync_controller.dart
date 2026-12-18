@@ -257,6 +257,15 @@ class CloudSyncController implements AccountSync {
     unawaited(_start(uid, full: true, keys: keys, background: true));
   }
 
+  /// Queues background enrichment for [uid] inside the account queue without
+  /// clearing a user pause or bypassing login, backoff, or metered rules.
+  void requestEnrich(String uid) {
+    if (_disposed) return;
+    final s = _session(uid);
+    if (s.blocked || s.paused || s.queuedStarts > 1) return;
+    unawaited(_start(uid, background: true, enrichOnly: true));
+  }
+
   Future<void> trigger(String uid) => _start(uid);
   Future<void> fullRescan(String uid, {bool allowMetered = false}) =>
       _start(uid, full: true, allowMetered: allowMetered);
@@ -288,10 +297,13 @@ class CloudSyncController implements AccountSync {
     final row = await db
         .customSelect(
           "SELECT count(*) FILTER (WHERE ${visibleTrackWhere('t')}) AS n, "
-          "count(*) FILTER (WHERE t.tags_version<? OR (t.status='present' AND t.cover_scan_version<?)) AS pending "
+          "count(*) FILTER (WHERE t.tags_version<? "
+          "OR (t.status='present' AND t.cover_scan_version<?) "
+          "OR (t.status='remote' AND t.in_library=1 AND t.cover_key IS NOT NULL AND t.cover_scan_version<?)) AS pending "
           "FROM tracks t WHERE t.source_id=? AND (t.status='present' OR (t.status='remote' AND t.in_library=1))",
           variables: [
             Variable(cloudTagsVersion),
+            Variable(cloudCoverVersion),
             Variable(cloudCoverVersion),
             Variable(id),
           ],

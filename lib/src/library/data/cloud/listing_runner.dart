@@ -149,6 +149,7 @@ class ListingRunner {
 
     var touchedAbsence = false;
     final active = <String>{};
+    final unchanged = <String>{};
     for (final key in requested) {
       check();
       final result = await provider.probe(key, cancel: cancel);
@@ -168,12 +169,21 @@ class ListingRunner {
           if (!full &&
               before != null &&
               value.unchangedSince(before.rootEtag)) {
+            unchanged.add(key);
             continue;
           }
           active.add(key);
       }
     }
     caps ??= cursor?.caps;
+    if (unchanged.isNotEmpty) {
+      await repairLegacyMissingPolicyExcluded(
+        db,
+        now: DateTime.now().millisecondsSinceEpoch,
+        sourceId: id,
+        onlyRoots: unchanged,
+      );
+    }
     if (active.isEmpty && !touchedAbsence) return 0;
     final moveKey = caps?.moveKey ?? MoveKey.none;
     final fallback = moveKey == MoveKey.none;
@@ -370,7 +380,7 @@ class ListingRunner {
           missingIds.add(old.id);
         }
       }
-      await _retireSavedPolicyExcluded(policyExcludedIds, now);
+      await _retireSavedPolicyExcluded(db, policyExcludedIds, now);
       await markTracksMissing(db, missingIds, now);
       // A previous page may already have persisted a matching directory
       // etag. Invalidate both persisted and buffered nodes before relisting.
@@ -527,42 +537,146 @@ class ListingRunner {
       updates: {db.tracks},
     );
   }
+}
 
-  /// Retires saved tracks newly excluded by listing policy (e.g. `.mp4` or
-  /// skipped folders like `@Recycle`) to `remote` references, preserving IDs
-  /// and playlist/favorite links with the same saved-reference semantics as
-  /// `retireCloudTracks`. Unsaved excluded rows remain `present` here and are
-  /// marked `missing` by `markTracksMissing`.
-  Future<void> _retireSavedPolicyExcluded(List<int> ids, int now) async {
-    final unique = ids.toSet().toList();
-    if (unique.isEmpty) return;
-    const chunk = 500;
-    var changed = 0;
-    for (var i = 0; i < unique.length; i += chunk) {
-      final part = unique.sublist(
-        i,
-        i + chunk > unique.length ? unique.length : i + chunk,
-      );
-      changed += await db.customUpdate(
-        "UPDATE tracks SET status = '${TrackStatus.remote}', "
-        'in_library = 1, lib = (dup_hidden = 0), '
-        'missing_since = NULL, updated_at = ? '
-        'WHERE id IN (${List.filled(part.length, '?').join(', ')}) '
-        "AND +status IN ('${TrackStatus.present}', '${TrackStatus.missing}') "
-        'AND (in_library = 1 OR EXISTS ('
-        'SELECT 1 FROM playlist_entries e '
-        'JOIN playlists p ON p.id = e.playlist_id '
-        'WHERE e.track_id = tracks.id AND e.deleted_at IS NULL '
-        "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites')"
-        '))',
-        variables: [
-          Variable.withInt(now),
-          for (final id in part) Variable.withInt(id),
-        ],
-      );
-    }
-    if (changed > 0) db.notifyUpdates({const TableUpdate('tracks')});
+String _savedTrackClause(String alias) =>
+    '($alias.in_library = 1 OR EXISTS ('
+    'SELECT 1 FROM playlist_entries e '
+    'JOIN playlists p ON p.id = e.playlist_id '
+    'WHERE e.track_id = $alias.id AND e.deleted_at IS NULL '
+    "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites')"
+    '))';
+
+/// Retires saved tracks newly excluded by listing policy (e.g. `.mp4` or
+/// skipped folders like `@Recycle`) to `remote` references, preserving IDs
+/// and playlist/favorite links with the same saved-reference semantics as
+/// `retireCloudTracks`. Unsaved excluded rows remain unchanged.
+Future<int> _retireSavedPolicyExcluded(
+  AppDatabase db,
+  List<int> ids,
+  int now, {
+  bool missingOnly = false,
+}) async {
+  final unique = ids.toSet().toList();
+  if (unique.isEmpty) return 0;
+  const chunk = 500;
+  var changed = 0;
+  final statusFilter = missingOnly
+      ? "= '${TrackStatus.missing}'"
+      : "IN ('${TrackStatus.present}', '${TrackStatus.missing}')";
+  for (var i = 0; i < unique.length; i += chunk) {
+    final part = unique.sublist(
+      i,
+      i + chunk > unique.length ? unique.length : i + chunk,
+    );
+    changed += await db.customUpdate(
+      "UPDATE tracks SET status = '${TrackStatus.remote}', "
+      'in_library = 1, lib = (dup_hidden = 0), '
+      'missing_since = NULL, updated_at = ? '
+      'WHERE id IN (${List.filled(part.length, '?').join(', ')}) '
+      'AND +status $statusFilter '
+      'AND ${_savedTrackClause('tracks')}',
+      variables: [
+        Variable.withInt(now),
+        for (final id in part) Variable.withInt(id),
+      ],
+    );
   }
+  if (changed > 0) db.notifyUpdates({const TableUpdate('tracks')});
+  return changed;
+}
+
+/// Repairs legacy `missing` saved policy-excluded WebDAV rows under live,
+/// non-absent library roots so unchanged roots or offline startup GC cannot
+/// delete them before a full listing visits their folder.
+Future<int> repairLegacyMissingPolicyExcluded(
+  AppDatabase db, {
+  required int now,
+  int? sourceId,
+  Set<String>? onlyRoots,
+}) async {
+  final hasMissing = await db
+      .customSelect(
+        'SELECT 1 FROM tracks t '
+        'JOIN sources s ON s.id = t.source_id '
+        "WHERE t.status = '${TrackStatus.missing}' "
+        "AND s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}'"
+        '${sourceId == null ? '' : ' AND t.source_id = ?'} '
+        'AND ${_savedTrackClause('t')} '
+        'LIMIT 1',
+        variables: [if (sourceId != null) Variable.withInt(sourceId)],
+        readsFrom: {db.tracks, db.sources, db.playlistEntries, db.playlists},
+      )
+      .getSingleOrNull();
+  if (hasMissing == null) return 0;
+
+  return db.transaction(() async {
+    final rows = await db
+        .customSelect(
+          'SELECT t.id, t.source_id, t.locator, sm.scan_cursor '
+          'FROM tracks t '
+          'JOIN sources s ON s.id = t.source_id '
+          'JOIN source_mounts sm ON sm.source_id = s.id '
+          "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}' "
+          "AND t.status = '${TrackStatus.missing}'"
+          '${sourceId == null ? '' : ' AND t.source_id = ?'} '
+          'AND ${_savedTrackClause('t')}',
+          variables: [if (sourceId != null) Variable.withInt(sourceId)],
+          readsFrom: {
+            db.tracks,
+            db.sources,
+            db.sourceMounts,
+            db.playlistEntries,
+            db.playlists,
+          },
+        )
+        .get();
+    if (rows.isEmpty) return 0;
+
+    final bySource = <int, List<({int id, String locator})>>{};
+    final cursors = <int, String?>{};
+    for (final r in rows) {
+      final sid = r.read<int>('source_id');
+      cursors.putIfAbsent(sid, () => r.readNullable<String>('scan_cursor'));
+      (bySource[sid] ??= []).add((
+        id: r.read<int>('id'),
+        locator: r.read<String>('locator'),
+      ));
+    }
+
+    final idsToRetire = <int>[];
+    for (final entry in bySource.entries) {
+      final absent = <String>{};
+      if (cursors[entry.key] case final rawCursor?) {
+        try {
+          if (jsonDecode(rawCursor) case {'absent': final List<dynamic> list}) {
+            absent.addAll(list.whereType<String>());
+          }
+        } on FormatException {
+          // Ignore malformed cursors; treat no roots as confirmed absent.
+        }
+      }
+      final liveFolders = await liveRemoteLibraryFolders(db, entry.key);
+      final eligibleRoots = [
+        for (final folder in liveFolders)
+          if (!absent.contains(folder.folderKey) &&
+              (onlyRoots == null || onlyRoots.contains(folder.folderKey)))
+            folder.folderKey,
+      ];
+      if (eligibleRoots.isEmpty) continue;
+      for (final row in entry.value) {
+        for (final root in eligibleRoots) {
+          if (inListing(root, row.locator) &&
+              _policyExcluded(root, row.locator)) {
+            idsToRetire.add(row.id);
+            break;
+          }
+        }
+      }
+    }
+    if (idsToRetire.isEmpty) return 0;
+    return _retireSavedPolicyExcluded(db, idsToRetire, now, missingOnly: true);
+  });
 }
 
 bool _policyExcluded(String folderKey, String locator) {

@@ -9,7 +9,7 @@ void flacBlocks(TagBudget b) {
     p += 4;
     if (p + length > b.size) throw const FormatException();
     if (type == 6) {
-      b.picture ??= (start: p, length: length);
+      b.addPicture((start: p, length: length));
     } else if (type == 0 || type == 4) {
       b.ensure(p, length, readAhead: TagBudget.head);
     }

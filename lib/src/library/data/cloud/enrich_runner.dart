@@ -8,7 +8,6 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
 import '../../../media/domain/cover_colors.dart' as media;
 import '../../../storage/data/webdav/webdav_provider.dart';
@@ -454,6 +453,7 @@ class EnrichRunner {
       };
       final writes = <WriteItem>[];
       final artwork = <int, String?>{};
+      final keptCoverVersion = <int>[];
       final pageBaseTitles = <String>{};
       var count = 0;
       for (final track in page) {
@@ -467,8 +467,18 @@ class EnrichRunner {
           continue;
         }
         final failure = result.failures[path];
+        if (failure == RangeTagFailure.notFound &&
+            now.status == 'remote' &&
+            now.inLibrary == 1 &&
+            now.tagsVersion >= cloudTagsVersion &&
+            now.coverScanVersion < cloudCoverVersion) {
+          keptCoverVersion.add(track.id);
+          count++;
+          continue;
+        }
         if (failure == RangeTagFailure.source ||
-            failure == RangeTagFailure.noRange) {
+            failure == RangeTagFailure.noRange ||
+            failure == RangeTagFailure.notFound) {
           if (track.id > retry._lastFailure) retry._lastFailure = track.id;
           continue;
         }
@@ -501,7 +511,7 @@ class EnrichRunner {
           writes.add(SnapshotWrite(built));
         }
         if (now.coverScanVersion < cloudCoverVersion) {
-          artwork[track.id] = pass.keys[folderKeyOf(path)];
+          artwork[track.id] = pass.coverFor(path);
         }
         count++;
       }
@@ -517,12 +527,18 @@ class EnrichRunner {
       await db.batch((batch) {
         for (final e in artwork.entries) {
           batch.customStatement(
-            'UPDATE tracks SET cover_key=coalesce(cover_key,?),cover_scan_version=?,cover_error=NULL WHERE id=?',
+            'UPDATE tracks SET cover_key=?,cover_scan_version=?,cover_error=NULL WHERE id=?',
             [e.value, cloudCoverVersion, e.key],
           );
         }
+        for (final id in keptCoverVersion) {
+          batch.customStatement(
+            'UPDATE tracks SET cover_scan_version=?,cover_error=NULL WHERE id=?',
+            [cloudCoverVersion, id],
+          );
+        }
       });
-      if (artwork.isNotEmpty) {
+      if (artwork.isNotEmpty || keptCoverVersion.isNotEmpty) {
         db.notifyUpdates({TableUpdate.onTable(db.tracks)});
       }
       return count;

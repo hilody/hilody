@@ -15,7 +15,9 @@ final class TagBudget {
   final int size;
   final List<RangeChunk> chunks;
   static const head = 32768, maximum = 256 * 1024;
-  TagRange? picture;
+  final List<TagRange> pictures = [];
+  TagRange? get picture => pictures.isEmpty ? null : pictures.first;
+  void addPicture(TagRange range) => pictures.add(range);
 
   void ensure(
     int offset,

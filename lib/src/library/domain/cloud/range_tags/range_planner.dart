@@ -9,7 +9,7 @@ import 'tag_budget.dart';
 
 final class RangePlanner {
   const RangePlanner();
-  ({TagRange? next, TagRange? picture}) plan(
+  ({TagRange? next, TagRange? picture, List<TagRange> pictures}) plan(
     String name,
     int size,
     List<RangeChunk> chunks,
@@ -30,9 +30,13 @@ final class RangePlanner {
         default:
           headTailFallback(budget);
       }
-      return (next: null, picture: budget.picture);
+      return (
+        next: null,
+        picture: budget.picture,
+        pictures: List.unmodifiable(budget.pictures),
+      );
     } on NeedBytes catch (e) {
-      return (next: e.range, picture: null);
+      return (next: e.range, picture: null, pictures: const []);
     }
   }
 }

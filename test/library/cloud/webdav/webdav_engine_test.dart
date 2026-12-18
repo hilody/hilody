@@ -17,14 +17,17 @@ import 'package:hilody/src/library/domain/scan/cover_read.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../storage/webdav/server.dart';
+import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
 import '../fixture.dart';
 
@@ -840,7 +843,10 @@ void main() {
           }),
         );
 
-        Future<int> seedPresent(String locator, {bool inLibrary = false}) async {
+        Future<int> seedPresent(
+          String locator, {
+          bool inLibrary = false,
+        }) async {
           final id = await addTrack(
             fixture.db,
             source.id,
@@ -857,7 +863,10 @@ void main() {
           return id;
         }
 
-        final savedLibId = await seedPresent('a/saved_lib.mp4', inLibrary: true);
+        final savedLibId = await seedPresent(
+          'a/saved_lib.mp4',
+          inLibrary: true,
+        );
         final favId = await seedPresent('a/fav.mp4');
         final playlistId = await seedPresent('a/@Recycle/playlist.mp3');
         final unsavedMp4Id = await seedPresent('a/unsaved.mp4');
@@ -872,9 +881,7 @@ void main() {
           [regularPlaylist, playlistId],
         );
 
-        final originalUids = {
-          for (final t in await rows()) t.id: t.uid,
-        };
+        final originalUids = {for (final t in await rows()) t.id: t.uid};
 
         await ListingRunner(fixture.db, modeProvider).run(uid, CancelToken());
 
@@ -905,7 +912,10 @@ void main() {
         expect(afterList['a/unsaved.mp4']!.id, unsavedMp4Id);
         expect(afterList['a/unsaved.mp4']!.status, TrackStatus.missing);
         expect(afterList['a/@Recycle/unsaved.mp3']!.id, unsavedRecycleId);
-        expect(afterList['a/@Recycle/unsaved.mp3']!.status, TrackStatus.missing);
+        expect(
+          afterList['a/@Recycle/unsaved.mp3']!.status,
+          TrackStatus.missing,
+        );
 
         final dayEight =
             DateTime.now().millisecondsSinceEpoch +
@@ -940,6 +950,353 @@ void main() {
             )
             .getSingle();
         expect(regLink.read<int>('track_id'), playlistId);
+      },
+    );
+  }
+
+  test('compilation folder extracts distinct per-track embedded art while reusing matching art and folder default', () async {
+    Uint8List flacWithPicture(int picLen, int fillByte, String mime) {
+      final data = Uint8List(150000)
+        ..setAll(0, [
+          ...'fLaC'.codeUnits,
+          134, // last block + PICTURE (type 6)
+          (picLen >> 16) & 0xFF,
+          (picLen >> 8) & 0xFF,
+          picLen & 0xFF,
+          0, 0, 0, 3, // front cover
+          0, 0, 0, mime.length, ...mime.codeUnits,
+        ])
+        ..fillRange(16 + mime.length, 8 + picLen, fillByte);
+      return data;
+    }
+
+    final plainFlac = Uint8List(150000)
+      ..setAll(0, [...'fLaC'.codeUnits, 128, 0, 0, 34]);
+    final blobs = <String, Uint8List>{
+      'a/t1.flac': flacWithPicture(60000, 0x11, 'image/jpeg'),
+      'a/t2.flac': flacWithPicture(80000, 0x22, 'image/png'),
+      'a/t3.flac': flacWithPicture(80000, 0x22, 'image/png'),
+      'a/t4.flac': flacWithPicture(60000, 0x33, 'image/png'),
+      'a/t5.flac': plainFlac,
+    };
+    final gapRequests = <String>[];
+    final compProvider = WebDavProvider(
+      await serve((req) async {
+        await req.drain<void>();
+        final key = req.uri.path.substring(5);
+        final depth = req.headers.value('depth');
+        final res = req.response;
+        if (depth != null) {
+          res.statusCode = 207;
+          final prefix = key.isEmpty ? '' : '$key/';
+          final xml = StringBuffer(item(prefix, etag: 'r1'));
+          if (depth != '0') {
+            if (key == '') {
+              xml.write(item('sample.flac'));
+            } else if (key == 'a') {
+              for (final e in blobs.entries) {
+                xml.write(
+                  item(
+                    e.key,
+                    etag: 'e-${e.key}',
+                    extra:
+                        '<getcontentlength>${e.value.length}</getcontentlength>',
+                  ),
+                );
+              }
+            }
+          }
+          res.write(multi(xml.toString()));
+        } else {
+          final header = req.headers.value('range')!;
+          final ends = header.substring(6).split('-').map(int.parse).toList();
+          if (ends.first > 0) gapRequests.add('$key:$header');
+          final blob = blobs[key] ?? plainFlac;
+          res.statusCode = 206;
+          res.headers.set(
+            'content-range',
+            'bytes ${ends.first}-${ends.last}/${blob.length}',
+          );
+          res.add(blob.sublist(ends.first, ends.last + 1));
+        }
+        await res.close();
+      }),
+    );
+
+    await ListingRunner(fixture.db, compProvider).run(uid, CancelToken());
+    var extractCalls = 0;
+    final runner = EnrichRunner.webDav(
+      fixture.db,
+      compProvider,
+      cache,
+      decode: (paths) async => {
+        for (final p in paths)
+          p: TagRead(
+            path: p,
+            fields: const TagFields(title: 'Track'),
+          ),
+      },
+      extract: (path, {required sidecars}) async {
+        extractCalls++;
+        final data = await File(path).readAsBytes();
+        final marker = data[40000];
+        return 'art-${marker.toRadixString(16)}';
+      },
+    );
+    expect(await runner.run(uid, CancelToken()), 5);
+
+    final byLocator = {for (final t in await rows()) t.locator: t};
+    expect(byLocator['a/t1.flac']!.coverKey, 'art-11');
+    expect(byLocator['a/t2.flac']!.coverKey, 'art-22');
+    expect(byLocator['a/t3.flac']!.coverKey, 'art-22');
+    // Same picture length as t1 (60000) but different MIME/bytes.
+    expect(byLocator['a/t4.flac']!.coverKey, 'art-33');
+    // No embedded art inherits the folder default cover.
+    expect(byLocator['a/t5.flac']!.coverKey, 'art-11');
+    // Only 3 distinct embedded pictures fetched and extracted (t1, t2, t4);
+    // t3 reused t2's signature and t5 inherited the folder default.
+    expect(extractCalls, 3);
+    expect(gapRequests, [
+      'a/t1.flac:bytes=32768-60007',
+      'a/t2.flac:bytes=32768-80007',
+      'a/t4.flac:bytes=32768-60007',
+    ]);
+  });
+
+  test('rows with an older cloud cover version and stale key are re-extracted once and replaced', () async {
+    files.addAll({'a/song.flac': '1', 'a/cover.jpg': '2'});
+    await list();
+    final track = (await rows()).single;
+    await fixture.db.customStatement(
+      "UPDATE tracks SET tags_version=?, cover_key='old-broken-key', cover_scan_version=1 WHERE id=?",
+      [cloudTagsVersion, track.id],
+    );
+
+    artKey = 'healed-cover-key';
+    expect(await enrich().run(uid, CancelToken()), 1);
+    final healed = (await rows()).single;
+    expect(healed.coverKey, 'healed-cover-key');
+    expect(healed.coverScanVersion, cloudCoverVersion);
+    expect(cloudCoverVersion, greaterThan(1));
+
+    // Re-extracted once only.
+    expect(await enrich().run(uid, CancelToken()), 0);
+
+    // Re-extraction returning no cover also clears a stale key.
+    await fixture.db.customStatement(
+      "UPDATE tracks SET cover_key='stale-key', cover_scan_version=1 WHERE id=?",
+      [track.id],
+    );
+    final clearRunner = EnrichRunner.webDav(
+      fixture.db,
+      provider,
+      cache,
+      decode: (paths) async => {for (final p in paths) p: TagRead(path: p)},
+      extract: (_, {required sidecars}) async => null,
+    );
+    expect(await clearRunner.run(uid, CancelToken()), 1);
+    final cleared = (await rows()).single;
+    expect(cleared.coverKey, isNull);
+    expect(cleared.coverScanVersion, cloudCoverVersion);
+  });
+
+  test('gone saved remote row stamps cover version once and leaves pending at zero', () async {
+    await fixture.repo.removeLibraryFolder(uid, 'a');
+    final source = await (fixture.db.select(
+      fixture.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    final goneId = await addTrack(
+      fixture.db,
+      source.id,
+      locator: 'x/gone-song.flac',
+      status: TrackStatus.remote,
+    );
+    await fixture.db.customStatement(
+      "UPDATE tracks SET in_library=1, size_bytes=100000, tags_version=?, cover_key='old-key', cover_scan_version=1 WHERE id=?",
+      [cloudTagsVersion, goneId],
+    );
+    expect(await pendingTracks(fixture.db, source.id), hasLength(1));
+
+    calls.clear();
+    await enrich().run(uid, CancelToken());
+    await enrich().run(uid, CancelToken());
+
+    final gets = calls.where((c) => c.endsWith(' x/gone-song.flac')).toList();
+    expect(gets, hasLength(1));
+    final updated = (await rows()).singleWhere((t) => t.id == goneId);
+    expect(updated.coverKey, 'old-key');
+    expect(updated.coverScanVersion, cloudCoverVersion);
+    expect(await pendingTracks(fixture.db, source.id), isEmpty);
+
+    // Controller sees pending == 0 and reports noLibraryFolders cleanly.
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(fixture.db),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudServicesProvider.overrideWithValue((
+          factory: (kind, address, user, {password, storedAuth}) => provider,
+          decode: (locator, _) async => TagRead(path: locator),
+          saveCover: (_) async => 'unused',
+          metered: () => false,
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(cloudSyncProvider);
+    await controller.whenIdle();
+    await controller.trigger(uid);
+    expect(controller.status(uid).phase, SyncPhase.noLibraryFolders);
+    expect(controller.status(uid).pending, isNull);
+
+    // Transient server errors (502) still leave saved remote rows pending.
+    failures.add('x/retry-song.flac');
+    final retryId = await addTrack(
+      fixture.db,
+      source.id,
+      locator: 'x/retry-song.flac',
+      status: TrackStatus.remote,
+    );
+    await fixture.db.customStatement(
+      "UPDATE tracks SET in_library=1, size_bytes=100000, tags_version=?, cover_key='old-key', cover_scan_version=1 WHERE id=?",
+      [cloudTagsVersion, retryId],
+    );
+    await enrich().run(uid, CancelToken());
+    final retried = (await rows()).singleWhere((t) => t.id == retryId);
+    expect(retried.coverScanVersion, 1);
+    expect(await pendingTracks(fixture.db, source.id), hasLength(1));
+  });
+
+  for (final noArtFirst in [false, true]) {
+    test(
+      'compilation song without embedded art uses folder sidecar regardless of read order (${noArtFirst ? "no-art first" : "embedded first"})',
+      () async {
+        Uint8List flacWithPicture(int picLen, int fillByte, String mime) {
+          final data = Uint8List(150000)
+            ..setAll(0, [
+              ...'fLaC'.codeUnits,
+              134, // last block + PICTURE (type 6)
+              (picLen >> 16) & 0xFF,
+              (picLen >> 8) & 0xFF,
+              picLen & 0xFF,
+              0, 0, 0, 3, // front cover
+              0, 0, 0, mime.length, ...mime.codeUnits,
+            ])
+            ..fillRange(16 + mime.length, 8 + picLen, fillByte);
+          return data;
+        }
+
+        final plainFlac = Uint8List(150000)
+          ..setAll(0, [...'fLaC'.codeUnits, 128, 0, 0, 34]);
+        final blobs = <String, Uint8List>{
+          if (noArtFirst) 'a/t5.flac': plainFlac,
+          'a/t1.flac': flacWithPicture(60000, 0x11, 'image/jpeg'),
+          'a/t2.flac': flacWithPicture(80000, 0x22, 'image/png'),
+          'a/t3.flac': flacWithPicture(80000, 0x22, 'image/png'),
+          'a/t4.flac': flacWithPicture(60000, 0x33, 'image/png'),
+          if (!noArtFirst) 'a/t5.flac': plainFlac,
+          'a/t6.flac': plainFlac,
+        };
+        final gapRequests = <String>[];
+        var sidecarFetches = 0;
+        final compProvider = WebDavProvider(
+          await serve((req) async {
+            await req.drain<void>();
+            final key = req.uri.path.substring(5);
+            final depth = req.headers.value('depth');
+            final res = req.response;
+            if (depth != null) {
+              res.statusCode = 207;
+              final prefix = key.isEmpty ? '' : '$key/';
+              final xml = StringBuffer(item(prefix, etag: 'r1'));
+              if (depth != '0') {
+                if (key == '') {
+                  xml.write(item('sample.flac'));
+                } else if (key == 'a') {
+                  for (final e in blobs.entries) {
+                    xml.write(
+                      item(
+                        e.key,
+                        etag: 'e-${e.key}',
+                        extra:
+                            '<getcontentlength>${e.value.length}</getcontentlength>',
+                      ),
+                    );
+                  }
+                  xml.write(
+                    item(
+                      'a/cover.jpg',
+                      etag: 'e-cover',
+                      extra: '<getcontentlength>4</getcontentlength>',
+                    ),
+                  );
+                }
+              }
+              res.write(multi(xml.toString()));
+            } else if (key == 'a/cover.jpg') {
+              sidecarFetches++;
+              res.add([0xFF, 0xD8, 0xFF, 0xD9]);
+            } else {
+              final header = req.headers.value('range')!;
+              final ends = header
+                  .substring(6)
+                  .split('-')
+                  .map(int.parse)
+                  .toList();
+              if (ends.first > 0) gapRequests.add('$key:$header');
+              final blob = blobs[key] ?? plainFlac;
+              res.statusCode = 206;
+              res.headers.set(
+                'content-range',
+                'bytes ${ends.first}-${ends.last}/${blob.length}',
+              );
+              res.add(blob.sublist(ends.first, ends.last + 1));
+            }
+            await res.close();
+          }),
+        );
+
+        await ListingRunner(fixture.db, compProvider).run(uid, CancelToken());
+        var extractCalls = 0;
+        final runner = EnrichRunner.webDav(
+          fixture.db,
+          compProvider,
+          cache,
+          decode: (paths) async => {
+            for (final p in paths)
+              p: TagRead(
+                path: p,
+                fields: const TagFields(title: 'Track'),
+              ),
+          },
+          extract: (path, {required sidecars}) async {
+            extractCalls++;
+            if (sidecars) {
+              return File('${File(path).parent.path}/cover.jpg').existsSync()
+                  ? 'sidecar-art'
+                  : null;
+            }
+            final data = await File(path).readAsBytes();
+            final marker = data[40000];
+            return 'art-${marker.toRadixString(16)}';
+          },
+        );
+        expect(await runner.run(uid, CancelToken()), 6);
+
+        final byLocator = {for (final t in await rows()) t.locator: t};
+        expect(byLocator['a/t1.flac']!.coverKey, 'art-11');
+        expect(byLocator['a/t2.flac']!.coverKey, 'art-22');
+        expect(byLocator['a/t3.flac']!.coverKey, 'art-22');
+        expect(byLocator['a/t4.flac']!.coverKey, 'art-33');
+        expect(byLocator['a/t5.flac']!.coverKey, 'sidecar-art');
+        expect(byLocator['a/t6.flac']!.coverKey, 'sidecar-art');
+        expect(sidecarFetches, 1);
+        expect(extractCalls, 4);
+        expect(gapRequests, [
+          'a/t1.flac:bytes=32768-60007',
+          'a/t2.flac:bytes=32768-80007',
+          'a/t4.flac:bytes=32768-60007',
+        ]);
       },
     );
   }

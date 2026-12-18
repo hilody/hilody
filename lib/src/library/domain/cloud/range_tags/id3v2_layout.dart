@@ -33,7 +33,7 @@ void id3v2Layout(TagBudget b) {
     final length = b.number(p + 4, 4, sync: version == 4);
     if (p + 10 + length > end) throw const FormatException();
     if (b.code(p, 4) == 'APIC') {
-      b.picture ??= (start: p + 10, length: length);
+      b.addPicture((start: p + 10, length: length));
     } else {
       b.ensure(p + 10, length, readAhead: TagBudget.head);
     }
