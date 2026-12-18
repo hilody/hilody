@@ -1,0 +1,287 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
+
+Map<String, Object?> _validSkin([Map<String, Object?>? over]) => {
+  'schema': 1,
+  'id': 'neon',
+  'version': 2,
+  'name': 'Neon',
+  'author': 'hilody',
+  'license': 'CC0-1.0',
+  'description': 'A bright neon seekbar.',
+  'preview': {
+    'seekbar': {
+      'light': 'preview/seekbar-light.webp',
+      'dark': 'preview/seekbar-dark.webp',
+    },
+  },
+  'seekbar': {
+    'track': {'kind': 'bars', 'density': 'mid'},
+    'colors': {'primary': '#ff4fd8'},
+    'glow': 8,
+  },
+  ...?over,
+};
+
+ParsedSkinManifest _ok(Map<String, Object?> json) =>
+    switch (parseSkinManifest(jsonEncode(json))) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('refused: $error'),
+    };
+
+PackageProblem _err(Map<String, Object?> json) =>
+    switch (parseSkinManifest(jsonEncode(json))) {
+      Ok() => fail('accepted unexpectedly'),
+      Err(:final error) => error,
+    };
+
+void main() {
+  test('parses a valid skin.json with zero warnings', () {
+    final parsed = _ok(_validSkin());
+    expect(parsed.warnings.isEmpty, isTrue);
+    expect(parsed.warnings.lines, isEmpty);
+    final m = parsed.manifest;
+    expect(m.schema, 1);
+    expect(m.id, 'neon');
+    expect(m.version, 2);
+    expect(m.name, 'Neon');
+    expect(m.author, 'hilody');
+    expect(m.license, 'CC0-1.0');
+    expect(m.description, 'A bright neon seekbar.');
+    expect(m.seekbarPreview.light, 'preview/seekbar-light.webp');
+    expect(m.seekbarPreview.dark, 'preview/seekbar-dark.webp');
+    expect(m.seekbarPreview.isSinglePath, isFalse);
+    expect(m.seekbar.track, isA<WaveTrack>());
+    expect(m.seekbar.glow, 8);
+  });
+
+  test('accepts a UTF-8 BOM', () {
+    final text = '\uFEFF${jsonEncode(_validSkin())}';
+    final parsed = switch (parseSkinManifest(text)) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('refused: $error'),
+    };
+    expect(parsed.manifest.id, 'neon');
+    expect(parsed.warnings.isEmpty, isTrue);
+  });
+
+  test('unknown keys at every level are ignored silently', () {
+    final parsed = _ok(
+      _validSkin({
+        'futureRoot': {'nested': 123},
+        'cover': {'frame': 'rounded'},
+        'preview': {
+          'seekbar': {
+            'light': 'preview/seekbar-light.webp',
+            'dark': 'preview/seekbar-dark.webp',
+            'highContrast': 'preview/hc.webp',
+          },
+          'cover': 'preview/cover.webp',
+        },
+        'seekbar': {
+          'extraTop': true,
+          'track': {'kind': 'bars', 'density': 'loose', 'futureOpt': 'abc'},
+          'colors': {'primary': 'primary', 'accent': '#112233'},
+          'thumb': {
+            'image': 'assets/t.png',
+            'size': [16, 16],
+            'unknownThumbKey': 42,
+          },
+          'emitter': {
+            'image': 'assets/p.png',
+            'size': [8, 8],
+            'rate': 2,
+            'life': [1, 2],
+            'velocity': {
+              'x': [0, 1],
+              'y': [-5, 0],
+              'z': [0, 1],
+            },
+            'unknownEmitterKey': 'ignored',
+          },
+        },
+      }),
+    );
+    expect(parsed.warnings.isEmpty, isTrue);
+    expect(parsed.warnings.total, 0);
+  });
+
+  test('single preview string applies to both light and dark themes', () {
+    final parsed = _ok(
+      _validSkin({
+        'preview': {'seekbar': 'seekbar.webp'},
+      }),
+    );
+    expect(parsed.warnings.isEmpty, isTrue);
+    expect(parsed.manifest.seekbarPreview.light, 'seekbar.webp');
+    expect(parsed.manifest.seekbarPreview.dark, 'seekbar.webp');
+    expect(parsed.manifest.seekbarPreview.isSinglePath, isTrue);
+  });
+
+  test('wrong values produce exact warning lines and replacements without '
+      'echoing text values', () {
+    const secretText = 'INJECTED_UNTRUSTED_TEXT_PAYLOAD';
+    final parsed = _ok(
+      _validSkin({
+        'seekbar': {
+          'track': {'kind': 'bars', 'density': secretText},
+          'colors': {'primary': secretText},
+          'glow': 99,
+          'baseline': -5,
+        },
+      }),
+    );
+    expect(parsed.manifest.seekbar.glow, 16);
+    expect(parsed.manifest.seekbar.baseline, 0.2);
+    expect(
+      (parsed.manifest.seekbar.track as WaveTrack).density,
+      WaveDensity.mid,
+    );
+    expect(parsed.manifest.seekbar.primary, isNull);
+
+    expect(parsed.warnings.total, 4);
+    expect(parsed.warnings.lines, [
+      'seekbar.track.density: unknown value (using mid)',
+      'seekbar.colors.primary: invalid color (using default)',
+      'seekbar.baseline: out of range 0.2..0.9 (using 0.2)',
+      'seekbar.glow: out of range 0..16 (using 16)',
+    ]);
+    for (final line in parsed.warnings.lines) {
+      expect(line, isNot(contains(secretText)));
+    }
+  });
+
+  test('21 wrong values cap at 20 warnings plus "and 1 more"', () {
+    final badRecolor = {
+      for (var i = 0; i < 21; i++) 'group_$i': 'not-a-color-$i',
+    };
+    final parsed = _ok(
+      _validSkin({
+        'seekbar': {
+          'track': {'kind': 'flat'},
+          'thumb': {
+            'lottie': 'assets/vinyl.json',
+            'size': [24, 24],
+            'recolor': badRecolor,
+          },
+        },
+      }),
+    );
+    expect(parsed.warnings.items, hasLength(maxSkinWarnings));
+    expect(parsed.warnings.overflow, 1);
+    expect(parsed.warnings.total, 21);
+    expect(parsed.warnings.lines, hasLength(21));
+    expect(parsed.warnings.lines.last, 'and 1 more');
+  });
+
+  test('long description is normalized to one paragraph, cut to 200 runes '
+      'with ellipsis, and warns without echoing text', () {
+    final rawDesc = 'Line1\nLine2\r\n\t   ${'a' * 250}';
+    final parsed = _ok(_validSkin({'description': rawDesc}));
+    final desc = parsed.manifest.description;
+    expect(desc.runes.length, skinDescriptionMaxRunes);
+    expect(desc.startsWith('Line1 Line2 '), isTrue);
+    expect(desc.endsWith('…'), isTrue);
+    expect(desc.contains('\n'), isFalse);
+    expect(desc.contains('  '), isFalse);
+    expect(parsed.warnings.total, 1);
+    expect(
+      parsed.warnings.lines.single,
+      'description: length 262 exceeds 200 (using cut to 200)',
+    );
+    expect(parsed.warnings.lines.single, isNot(contains('Line1')));
+  });
+
+  test(
+    'name of 40 emoji (80 UTF-16 code units) is accepted without warning',
+    () {
+      final fortyEmoji = '🎵' * 40;
+      expect(fortyEmoji.length, 80);
+      expect(fortyEmoji.runes.length, 40);
+      final parsed = _ok(_validSkin({'name': fortyEmoji}));
+      expect(parsed.manifest.name, fortyEmoji);
+      expect(parsed.warnings.isEmpty, isTrue);
+
+      final fortyOneEmoji = '🎵' * 41;
+      final cut = _ok(_validSkin({'name': fortyOneEmoji}));
+      expect(cut.manifest.name.runes.length, 40);
+      expect(cut.manifest.name.endsWith('…'), isTrue);
+      expect(
+        cut.warnings.lines.single,
+        'name: length 41 exceeds 40 (using cut to 40)',
+      );
+    },
+  );
+
+  test('skin.json over 256 KiB is broken, exactly 256 KiB is accepted', () {
+    final baseJson = jsonEncode(_validSkin());
+    final padLen = maxSkinManifestBytes - utf8.encode(baseJson).length;
+    final exactBytes = Uint8List.fromList(utf8.encode(baseJson + ' ' * padLen));
+    expect(exactBytes.length, maxSkinManifestBytes);
+    expect(
+      parseSkinManifestBytes(exactBytes),
+      isA<Ok<ParsedSkinManifest, PackageProblem>>(),
+    );
+
+    final overBytes = Uint8List.fromList([...exactBytes, 0x20]);
+    expect(overBytes.length, maxSkinManifestBytes + 1);
+    final problem = switch (parseSkinManifestBytes(overBytes)) {
+      Ok() => fail('accepted over 256 KiB'),
+      Err(:final error) => error,
+    };
+    expect(problem, isA<PackageTooLarge>());
+    expect(problem.detail, 'skin.json');
+  });
+
+  test('schema > 1 returns NeedsNewerApp', () {
+    final problem = _err(_validSkin({'schema': 2}));
+    expect(problem, isA<NeedsNewerApp>());
+    expect(problem.detail, '2');
+  });
+
+  test(
+    'missing or invalid required fields (name, seekbar, id, schema, version) '
+    'are broken',
+    () {
+      expect(_err(_validSkin()..remove('name')), isA<InvalidManifest>());
+      expect(_err(_validSkin({'name': '   \n\t '})).detail, 'name');
+      expect(_err(_validSkin()..remove('seekbar')).detail, 'seekbar');
+      expect(_err(_validSkin({'seekbar': 'flat'})).detail, 'seekbar');
+      expect(_err(_validSkin()..remove('id')).detail, 'id');
+      expect(_err(_validSkin({'id': 'Bad_ID'})).detail, 'id');
+      expect(_err(_validSkin({'schema': 0})).detail, 'schema');
+      expect(_err(_validSkin({'version': 0})).detail, 'version');
+      expect(_err(_validSkin({'version': 1000001})).detail, 'version');
+      expect(_ok(_validSkin({'version': 1000000})).manifest.version, 1000000);
+    },
+  );
+
+  test('broken thumb inside seekbar is dropped with a single warning', () {
+    final parsed = _ok(
+      _validSkin({
+        'seekbar': {
+          'track': {'kind': 'flat'},
+          'thumb': {
+            'image': '../escape.png',
+            'fps': 999,
+            'size': [16, 16],
+          },
+        },
+      }),
+    );
+    expect(parsed.manifest.seekbar.thumb, isNull);
+    expect(parsed.warnings.total, 1);
+    expect(
+      parsed.warnings.lines.single,
+      'seekbar.thumb.image: invalid thumb (using thumb dropped)',
+    );
+  });
+}

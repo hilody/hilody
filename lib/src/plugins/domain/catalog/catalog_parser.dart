@@ -8,6 +8,8 @@ import '../package/manifest_rules.dart';
 import '../package/package_limits.dart';
 import '../package/package_problem.dart';
 import '../package/plugin_languages.dart';
+import '../skins/skin_limits.dart';
+import '../skins/skin_manifest_parser.dart' show cleanSkinParagraph;
 import 'catalog.dart';
 
 final _slug = RegExp(r'^[a-z0-9_-]{1,64}$');
@@ -71,14 +73,188 @@ Result<Catalog, CatalogProblem> parseCatalog(
     entries.add(entry);
   }
   if (data.isNotEmpty && entries.isEmpty) return invalidCatalog;
+  final (:skins, :droppedSkins, :skinsDropReason) = _parseSkins(
+    root!['skins'],
+    url,
+    allowed,
+  );
   return Ok(
     Catalog(
       name: name,
       author: author,
       entries: List.unmodifiable(entries),
       dropped: dropped,
+      skins: skins,
+      droppedSkins: droppedSkins,
+      skinsDropReason: skinsDropReason,
     ),
   );
+}
+
+({
+  List<CatalogSkinEntry> skins,
+  int droppedSkins,
+  CatalogSkinsDropReason? skinsDropReason,
+})
+_parseSkins(Object? rawSkins, Uri url, bool Function(Uri) allowed) {
+  if (rawSkins == null) {
+    return (skins: const [], droppedSkins: 0, skinsDropReason: null);
+  }
+  if (rawSkins is! List) {
+    return (
+      skins: const [],
+      droppedSkins: 0,
+      skinsDropReason: CatalogSkinsDropReason.invalidType,
+    );
+  }
+  if (rawSkins.length > maxCatalogEntries) {
+    return (
+      skins: const [],
+      droppedSkins: rawSkins.length,
+      skinsDropReason: CatalogSkinsDropReason.tooManyEntries,
+    );
+  }
+  final skins = <CatalogSkinEntry>[];
+  final ids = <String>{};
+  var dropped = 0;
+  for (final raw in rawSkins) {
+    final object = asObject(raw);
+    final entry = object == null ? null : _skinEntry(object, url, allowed);
+    if (entry == null || !ids.add(entry.id)) {
+      dropped++;
+      continue;
+    }
+    skins.add(entry);
+  }
+  return (
+    skins: List.unmodifiable(skins),
+    droppedSkins: dropped,
+    skinsDropReason: null,
+  );
+}
+
+CatalogSkinEntry? _skinEntry(
+  JsonObject json,
+  Uri url,
+  bool Function(Uri) allowed,
+) {
+  final id = json['id'];
+  if (id is! String || !skinIdPattern.hasMatch(id)) return null;
+  final name = _skinText(json['name'], min: 1, max: skinNameMaxRunes);
+  final version = json['version'];
+  final schema = json['schema'];
+  if (name == null) return null;
+  if (version is! int || version < 1 || version > maxPackageVersion) {
+    return null;
+  }
+  if (schema is! int || schema < 1) return null;
+  final author = _skinText(
+    json['author'],
+    max: skinAuthorMaxRunes,
+    optional: true,
+  );
+  final description = _skinText(
+    json['description'],
+    max: skinDescriptionMaxRunes,
+    optional: true,
+  );
+  final license = _skinText(
+    json['license'],
+    max: skinLicenseMaxRunes,
+    optional: true,
+  );
+  final parts = _skinParts(json['parts']);
+  if (author == null ||
+      description == null ||
+      license == null ||
+      parts == null) {
+    return null;
+  }
+  final path = _reference(json['path'], url, allowed);
+  if (path == null) return null;
+  final sha256 = json['sha256'];
+  final size = json['size'];
+  if (sha256 != null && (sha256 is! String || !_sha256.hasMatch(sha256))) {
+    return null;
+  }
+  if (size != null && (size is! int || size < 1 || size > maxPackageBytes)) {
+    return null;
+  }
+  final preview = _skinPreview(json['preview'], parts, url, allowed);
+  return CatalogSkinEntry(
+    id: id,
+    name: name,
+    version: version,
+    schema: schema,
+    author: author,
+    description: description,
+    license: license,
+    parts: parts,
+    path: path,
+    size: size as int?,
+    sha256: (sha256 as String?)?.toLowerCase(),
+    preview: preview,
+  );
+}
+
+List<String>? _skinParts(Object? value) {
+  if (value is! List || value.isEmpty || value.length > maxSkinParts) {
+    return null;
+  }
+  final seen = <String>{};
+  final parts = <String>[];
+  for (final item in value) {
+    if (item is! String || !skinPartNamePattern.hasMatch(item)) return null;
+    if (seen.add(item)) parts.add(item);
+  }
+  return List.unmodifiable(parts);
+}
+
+Map<String, CatalogSkinPreview> _skinPreview(
+  Object? value,
+  List<String> parts,
+  Uri url,
+  bool Function(Uri) allowed,
+) {
+  final raw = asObject(value);
+  if (raw == null) return const {};
+  final out = <String, CatalogSkinPreview>{};
+  for (final part in parts) {
+    final entry = raw[part];
+    if (entry is String) {
+      final ref = _reference(entry, url, allowed);
+      if (ref != null) {
+        out[part] = CatalogSkinPreview(light: ref, dark: ref);
+      }
+      continue;
+    }
+    final map = asObject(entry);
+    if (map == null) continue;
+    final light = map['light'] == null
+        ? null
+        : _reference(map['light'], url, allowed);
+    final dark = map['dark'] == null
+        ? null
+        : _reference(map['dark'], url, allowed);
+    if (light != null || dark != null) {
+      out[part] = CatalogSkinPreview(light: light, dark: dark);
+    }
+  }
+  return Map.unmodifiable(out);
+}
+
+String? _skinText(
+  Object? value, {
+  int min = 0,
+  required int max,
+  bool optional = false,
+}) {
+  if (value == null && optional) return '';
+  if (value is! String) return null;
+  final cleaned = cleanSkinParagraph(value);
+  final length = cleaned.runes.length;
+  if (length < min || length > max) return null;
+  return cleaned;
 }
 
 CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
@@ -93,7 +269,9 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
   final version = json['version'];
   final apiVersion = json['apiVersion'];
   if (name == null) return null;
-  if (version is! int || version < 1 || version > 2147483647) return null;
+  if (version is! int || version < 1 || version > maxPackageVersion) {
+    return null;
+  }
   if (apiVersion is! int || apiVersion < 1) return null;
   // A seekbar plugin runs no code and contacts nothing: no hosts at all.
   final hosts = kind == PluginKind.seekbar

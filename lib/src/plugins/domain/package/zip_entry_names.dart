@@ -37,16 +37,17 @@ void checkNoDuplicateNames(Iterable<String> names) {
 }
 
 /// The single top-level folder to strip, or null. Zipping a folder instead
-/// of its contents is the common mistake: `plugin.json` is then not at the
-/// root but at `<dir>/plugin.json`, and every entry sits under `<dir>/`.
+/// of its contents is the common mistake: [manifestName] is then not at the
+/// root but at `<dir>/<manifestName>`, and every entry sits under `<dir>/`.
 ///
 /// Finder metadata (`__MACOSX/` entries, `.DS_Store` files) is left out of
 /// the test; [isFinderMetadata] says which entries those are.
-String? topFolder(List<String> names) {
-  if (names.contains('plugin.json')) return null;
+String? topFolder(List<String> names, {String manifestName = 'plugin.json'}) {
+  if (names.contains(manifestName)) return null;
+  final suffix = '/$manifestName';
   for (final name in names) {
-    if (!name.endsWith('/plugin.json')) continue;
-    final dir = name.substring(0, name.length - '/plugin.json'.length);
+    if (!name.endsWith(suffix)) continue;
+    final dir = name.substring(0, name.length - suffix.length);
     if (dir.isEmpty || dir.contains('/')) continue;
     if (names.every((n) => isFinderMetadata(n) || n.startsWith('$dir/'))) {
       return dir;

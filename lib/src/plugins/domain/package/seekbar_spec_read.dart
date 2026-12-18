@@ -15,12 +15,18 @@ const _topKeys = {'track', 'colors', 'baseline', 'glow', 'thumb', 'emitter'};
 /// too. Not strict (load):
 /// never throws; unknown keys are ignored, numbers are clamped, a thumb or
 /// emitter that cannot be read is dropped, an unreadable track becomes a flat
-/// one.
-SeekbarSpec readSeekbarSpec(Object? value, {required bool strict}) {
-  final f = SeekbarFields(strict: strict);
+/// one. When [onWarning] is given in lenient mode, every wrong value reports
+/// its key path, problem, and replacement without echoing raw text values.
+SeekbarSpec readSeekbarSpec(
+  Object? value, {
+  required bool strict,
+  SeekbarWarningCallback? onWarning,
+}) {
+  final f = SeekbarFields(strict: strict, onWarning: onWarning);
   final raw = asObject(value);
   if (raw == null) {
     if (strict) invalid('seekbar');
+    f.warn('seekbar', value == null ? 'missing' : 'expected object', 'flat');
     return const SeekbarSpec(track: defaultSeekbarTrack);
   }
   f.noUnknownKeys(raw, _topKeys, 'seekbar');
@@ -54,7 +60,8 @@ SeekbarSpec readSeekbarSpec(Object? value, {required bool strict}) {
   );
 }
 
-/// An optional part: strict passes its problem on, lenient drops the part.
+/// An optional part: strict passes its problem on, lenient drops the part
+/// and reports a single warning instead of partial warnings for its fields.
 T? _part<T>(
   JsonObject raw,
   String key,
@@ -62,10 +69,31 @@ T? _part<T>(
   T Function(Object?, SeekbarFields) read,
 ) {
   if (!raw.containsKey(key)) return null;
+  if (f.strict || f.onWarning == null) {
+    try {
+      return read(raw[key], f);
+    } on PackageProblemError {
+      if (f.strict) rethrow;
+      return null;
+    }
+  }
+  final buffered = <(String, String, String)>[];
+  final child = SeekbarFields(
+    strict: false,
+    onWarning: (p, problem, replacement) =>
+        buffered.add((p, problem, replacement)),
+  );
   try {
-    return read(raw[key], f);
-  } on PackageProblemError {
-    if (f.strict) rethrow;
+    final result = read(raw[key], child);
+    for (final (p, problem, replacement) in buffered) {
+      f.warn(p, problem, replacement);
+    }
+    return result;
+  } on PackageProblemError catch (e) {
+    final path = e.problem.detail.isNotEmpty
+        ? e.problem.detail
+        : 'seekbar.$key';
+    f.warn(path, 'invalid $key', '$key dropped');
     return null;
   }
 }
@@ -77,7 +105,14 @@ T? _part<T>(
   const none = (primary: null, secondary: null);
   if (!block.containsKey('colors')) return none;
   final raw = asObject(block['colors']);
-  if (raw == null) return f.refuse('seekbar.colors', none);
+  if (raw == null) {
+    return f.refuse(
+      'seekbar.colors',
+      none,
+      problem: 'expected object',
+      replacement: 'theme colors',
+    );
+  }
   f.noUnknownKeys(raw, const {'primary', 'secondary'}, 'seekbar.colors');
   return (
     primary: f.optionalColour(raw, 'primary', 'seekbar.colors'),

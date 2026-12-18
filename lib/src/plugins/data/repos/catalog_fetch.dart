@@ -15,16 +15,20 @@ class FetchedCatalog {
     required this.catalog,
     required this.stored,
     required this.kind,
+    this.skinsDroppedReason,
   });
 
   final Catalog catalog;
 
-  /// `encodeCatalog(catalog)`.
+  /// `encodeCatalogChecked(catalog).json`.
   final String stored;
 
   /// The address class the fetch ended with (`public` once any hop was
   /// public).
   final AddressKind kind;
+
+  /// Non-null when `skins` was dropped while encoding to stay within 1 MiB.
+  final CatalogSkinsDropReason? skinsDroppedReason;
 }
 
 /// The error of a failed catalog fetch with its details.
@@ -59,13 +63,17 @@ Future<Result<FetchedCatalog, CatalogFetchError>> fetchCatalog(
         fetched.finalUrl,
         isReferenceAllowed: isCatalogReferenceAllowed(fetched.kind),
       )) {
-        Ok(:final value) => Ok(
-          FetchedCatalog(
-            catalog: value,
-            stored: encodeCatalog(value),
-            kind: fetched.kind,
-          ),
-        ),
+        Ok(:final value) => () {
+          final encoded = encodeCatalogChecked(value);
+          return Ok<FetchedCatalog, CatalogFetchError>(
+            FetchedCatalog(
+              catalog: value,
+              stored: encoded.json,
+              kind: fetched.kind,
+              skinsDroppedReason: encoded.skinsDroppedReason,
+            ),
+          );
+        }(),
         Err(:final error) => Err(
           CatalogFetchError(
             error == CatalogProblem.tooLarge

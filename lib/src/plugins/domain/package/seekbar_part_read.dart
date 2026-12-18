@@ -90,7 +90,11 @@ SeekbarThumb _lottie(
     final map = asObject(raw['recolor']);
     if (map == null) invalid('$path.recolor');
     for (final e in map.entries) {
-      final c = f.colour(e.value, '$path.recolor.${e.key}');
+      final c = f.colour(
+        e.value,
+        '$path.recolor.${e.key}',
+        warningPath: '$path.recolor',
+      );
       if (c != null) recolor[e.key] = c;
     }
   }
@@ -101,7 +105,12 @@ SeekbarThumb _lottie(
   } else if (raw.containsKey('paused')) {
     pausedFrame = paused is int && paused >= 0
         ? paused
-        : f.refuse('$path.paused', 0);
+        : f.refuse(
+            '$path.paused',
+            0,
+            problem: 'expected non-negative integer or freeze',
+            replacement: '0',
+          );
   }
   return LottieThumb(
     lottie: file,
@@ -126,9 +135,26 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
     if (!raw.containsKey(key)) invalid('$path.$key');
   }
   final rawRate = raw['rate'];
-  if (rawRate is! num) invalid('$path.rate');
+  if (rawRate is! num || !rawRate.isFinite) invalid('$path.rate');
   if (f.strict && (rawRate <= 0 || rawRate > emitterRateRange.max)) {
     invalid('$path.rate');
+  }
+  final double rate;
+  if (f.strict) {
+    rate = rawRate.toDouble();
+  } else {
+    final rawDouble = rawRate.toDouble();
+    final clamped = rawDouble
+        .clamp(emitterRateRange.min, emitterRateRange.max)
+        .toDouble();
+    if (clamped != rawDouble) {
+      f.warn(
+        '$path.rate',
+        'out of range ${formatSeekbarNum(emitterRateRange.min)}..${formatSeekbarNum(emitterRateRange.max)}',
+        formatSeekbarNum(clamped),
+      );
+    }
+    rate = clamped;
   }
   final life = f.range(
     raw['life'],
@@ -160,9 +186,7 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
     width: size[0],
     height: size[1],
     tint: f.optionalColour(raw, 'tint', path),
-    rate: f.strict
-        ? rawRate.toDouble()
-        : rawRate.toDouble().clamp(emitterRateRange.min, emitterRateRange.max),
+    rate: rate,
     lifeMin: life[0],
     lifeMax: life[1],
     velocityXMin: vx[0],
@@ -206,12 +230,23 @@ List<double> _thumbSize(JsonObject raw, SeekbarFields f, String path) {
     }
     return [w, h];
   }
+  final origW = w;
+  final origH = h;
   if (w > max || h > max) {
     final scale = max / (w > h ? w : h);
     w *= scale;
     h *= scale;
   }
-  return [w.clamp(min, max).toDouble(), h.clamp(min, max).toDouble()];
+  final cw = w.clamp(min, max).toDouble();
+  final ch = h.clamp(min, max).toDouble();
+  if (cw != origW || ch != origH) {
+    f.warn(
+      '$path.$at',
+      'out of range ${formatSeekbarNum(min)}..${formatSeekbarNum(max)}',
+      '[${formatSeekbarNum(cw)}, ${formatSeekbarNum(ch)}]',
+    );
+  }
+  return [cw, ch];
 }
 
 /// Particle `size` is required: `[w, h]` in dp, each with its own range.

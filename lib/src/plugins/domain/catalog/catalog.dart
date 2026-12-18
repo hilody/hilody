@@ -1,8 +1,10 @@
 import '../package/manifest_parser.dart' show supportedApiVersion;
 import '../package/package_limits.dart';
 import '../package/plugin_kind.dart';
+import '../skins/catalog_skin_entry.dart';
 
 export '../package/plugin_kind.dart';
+export '../skins/catalog_skin_entry.dart';
 
 /// Format features of a package this app can handle, as a catalog entry's
 /// `features` names them. An entry naming another one is listed as needing a
@@ -96,19 +98,31 @@ class CatalogEntry {
       features.any((f) => !supportedPluginFeatures.contains(f));
 }
 
-/// A parsed catalog: its display [name] and [author], the usable [entries]
-/// and how many entries were [dropped] (invalid, refused address or a
-/// repeated slug).
+/// A parsed catalog: its display [name] and [author], the usable plugin
+/// [entries] and skin [skins], and how many of each were dropped.
 class Catalog {
   const Catalog({
     required this.name,
     required this.author,
     required this.entries,
     required this.dropped,
+    this.skins = const [],
+    this.droppedSkins = 0,
+    this.skinsDropReason,
   });
 
   final String name;
   final String author;
   final List<CatalogEntry> entries;
   final int dropped;
+
+  /// Usable skins from the root `skins` array (empty when absent or dropped).
+  final List<CatalogSkinEntry> skins;
+
+  /// Count of invalid, duplicate, or dropped skin entries.
+  final int droppedSkins;
+
+  /// Non-null when the entire `skins` section was dropped (for example wrong
+  /// type or more than [maxCatalogEntries] entries).
+  final CatalogSkinsDropReason? skinsDropReason;
 }

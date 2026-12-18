@@ -25,7 +25,14 @@ const defaultSeekbarTrack = FlatTrack();
 /// that cannot be read is [defaultSeekbarTrack].
 SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
   final raw = asObject(value);
-  if (raw == null) return f.refuse(_path, defaultSeekbarTrack);
+  if (raw == null) {
+    return f.refuse(
+      _path,
+      defaultSeekbarTrack,
+      problem: value == null ? 'missing' : 'expected object',
+      replacement: 'flat',
+    );
+  }
   final kind = raw['kind'];
   final wave = WaveKind.values.where((k) => k.name == kind).firstOrNull;
   if (wave != null) {
@@ -119,5 +126,10 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
         ),
       );
   }
-  return f.refuse('$_path.kind', defaultSeekbarTrack);
+  return f.refuse(
+    '$_path.kind',
+    defaultSeekbarTrack,
+    problem: kind is String ? 'unknown track kind' : 'expected string',
+    replacement: 'flat',
+  );
 }
