@@ -124,6 +124,50 @@ void main() {
     expect(host.playback.calls.single, isA<PlayTracksCall>());
   });
 
+  testWidgets(
+    'left swipe on a dimmed unreachable account still queues play next',
+    (t) async {
+      final song = localSong();
+      final host = await _pump(
+        t,
+        [song],
+        availability: CloudAvailability.unreachable,
+        reAdd: (_) {},
+      );
+      expect(_cardOf(t, song.title).dimmed, isTrue);
+      await t.fling(find.text(song.title).first, const Offset(-400, 0), 1200);
+      await t.pumpAndSettle();
+      expect(host.playback.calls.whereType<PlayNextCall>(), hasLength(1));
+    },
+  );
+
+  testWidgets('an offline cloud row stays dimmed and blocks tap and swipe', (
+    t,
+  ) async {
+    final song = localSong();
+    final host = await _pump(
+      t,
+      [song],
+      availability: CloudAvailability.offline,
+      reAdd: (_) {},
+    );
+    expect(_cardOf(t, song.title).dimmed, isTrue);
+    await t.tap(find.text(song.title).first);
+    await t.pump();
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('Cần mạng · NAS'),
+      ),
+      findsOneWidget,
+    );
+    expect(host.playback.calls, isEmpty);
+
+    await t.fling(find.text(song.title).first, const Offset(-400, 0), 1200);
+    await t.pumpAndSettle();
+    expect(host.playback.calls, isEmpty);
+  });
+
   testWidgets('deleted cloud account offers re-add instead of playing', (
     t,
   ) async {

@@ -107,6 +107,9 @@ class _FakeSync extends Fake implements CloudSyncController {
 
   @override
   void reportAuthFailed(String uid) {}
+
+  @override
+  void reportReachable(String uid) {}
 }
 
 class _FakeDetailBrowse implements LibraryCloudBrowse {

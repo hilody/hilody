@@ -102,6 +102,15 @@ class FakeFolderSync extends Fake implements CloudSyncController, AccountSync {
   }
 
   @override
+  void reportReachable(String uid) {
+    final current = status(uid);
+    if (current.phase == SyncPhase.failed &&
+        current.error?.kind != SourceErrorKind.offline) {
+      setStatus(uid, const CloudSyncStatus(SyncPhase.idle));
+    }
+  }
+
+  @override
   Future<T> exclusive<T>(String uid, Future<T> Function() change) => change();
 
   @override

@@ -153,6 +153,15 @@ class _FakeSync extends Fake implements CloudSyncController {
     yield* ctrl.stream;
   }
 
+  @override
+  void reportReachable(String uid) {
+    final current = status(uid);
+    if (current.phase == SyncPhase.failed &&
+        current.error?.kind != SourceErrorKind.offline) {
+      setStatus(uid, const CloudSyncStatus(SyncPhase.idle));
+    }
+  }
+
   void setStatus(String uid, CloudSyncStatus next) {
     _statuses[uid] = next;
     _controllers[uid]?.add(next);

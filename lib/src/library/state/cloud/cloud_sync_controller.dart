@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Variable;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -58,12 +59,15 @@ class _Session {
   final queue = SerialChain();
   final retry = EnrichRetry();
   CancelToken? running;
+  int queuedStarts = 0;
   bool blocked = false, paused = false;
   bool pendingFull = false;
   int epoch = 0;
   int retryAttempt = 0;
   DateTime? retryAt;
   CloudSyncStatus status = const CloudSyncStatus(SyncPhase.idle);
+
+  bool get busy => running != null || queuedStarts > 0;
 }
 
 class CloudSyncController implements AccountSync {
@@ -186,6 +190,16 @@ class CloudSyncController implements AccountSync {
           uid,
           CloudSyncStatus(SyncPhase.waitingUnmetered, pending: counts.pending),
         );
+      } else if (s.paused && counts.pending > 0) {
+        _set(
+          uid,
+          CloudSyncStatus(
+            SyncPhase.enrichPaused,
+            count: counts.count,
+            pending: counts.pending,
+            lastSyncAt: account.mount.lastScanAt,
+          ),
+        );
       } else {
         _set(
           uid,
@@ -252,7 +266,6 @@ class CloudSyncController implements AccountSync {
     s.paused = true;
     final current = s.status;
     if (current.phase == SyncPhase.enriching) {
-      s.epoch++;
       s.running?.cancel();
       _set(
         uid,
@@ -298,9 +311,11 @@ class CloudSyncController implements AccountSync {
     final s = _session(uid);
     final epoch = s.epoch;
     bool stopped() => _disposed || s.blocked || epoch != s.epoch;
+    s.queuedStarts++;
     return s.queue.run(() async {
-      if (stopped()) return;
+      final cancel = CancelToken();
       try {
+        if (stopped()) return;
         final CloudAccount account;
         if (background) {
           final found = await accounts.find(uid);
@@ -318,7 +333,6 @@ class CloudSyncController implements AccountSync {
           if (full) s.pendingFull = true;
           return;
         }
-        final cancel = CancelToken();
         s.running = cancel;
         final src = account.source;
         final roots = LibraryFolders(
@@ -427,19 +441,22 @@ class CloudSyncController implements AccountSync {
           );
         }
       } on SourceError catch (error) {
-        if (!stopped()) reportError(uid, error);
+        if (!stopped() && !(s.paused && cancel.isCancelled)) {
+          reportError(uid, error);
+        }
       } catch (error) {
         // Background scans have no awaiting caller. Publish a safe error
         // without leaking addresses or raw server messages.
         if (background) {
           _log.warning('cloud sync background failed (${error.runtimeType})');
         }
-        if (!stopped()) {
+        if (!stopped() && !(s.paused && cancel.isCancelled)) {
           reportError(uid, const SourceError(SourceErrorKind.protocol));
         }
         if (!background) rethrow;
       } finally {
-        s.running = null;
+        if (identical(s.running, cancel)) s.running = null;
+        s.queuedStarts--;
       }
     });
   }
@@ -448,8 +465,7 @@ class CloudSyncController implements AccountSync {
     if (_disposed) return;
     for (final entry in _sessions.entries) {
       final session = entry.value;
-      if (session.running == null &&
-          session.status.phase == SyncPhase.waitingUnmetered) {
+      if (!session.busy && session.status.phase == SyncPhase.waitingUnmetered) {
         unawaited(_start(entry.key, background: true));
       }
     }
@@ -474,15 +490,26 @@ class CloudSyncController implements AccountSync {
         }
         for (final row in rows) {
           if (_disposed) return;
-          if (row.kind == SourceKind.webdav &&
-              _session(row.uid).running == null) {
-            await _start(row.uid, background: true);
+          if (row.kind == SourceKind.webdav && !_session(row.uid).busy) {
+            unawaited(_start(row.uid, background: true));
           }
         }
       } finally {
         _scheduling = false;
       }
     });
+  }
+
+  @visibleForTesting
+  Future<void> whenIdle([String? uid]) async {
+    if (uid != null) {
+      await _sessions[uid]?.queue.whenIdle();
+      return;
+    }
+    await _schedule.whenIdle();
+    for (final s in _sessions.values.toList()) {
+      await s.queue.whenIdle();
+    }
   }
 
   void startSchedule({Duration every = const Duration(minutes: 5)}) {

@@ -34,12 +34,17 @@ import '../../../support/hilody_ui_finders.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
-CloudAccountView _account(String uid, String name) => (
+CloudAccountView _account(
+  String uid,
+  String name, {
+  String account = 'user',
+  String? root,
+}) => (
   uid: uid,
   kind: 'subsonic',
   name: name,
-  account: 'user',
-  root: 'http://192.168.1.10:4533/$uid',
+  account: account,
+  root: root ?? 'http://192.168.1.10:4533/$uid',
   addedAt: 1000,
   lastScanAt: null,
 );
@@ -90,6 +95,9 @@ class _FakeSync extends Fake implements CloudSyncController {
 
   @override
   void reportAuthFailed(String uid) {}
+
+  @override
+  void reportReachable(String uid) {}
 }
 
 class _FakeLibraryBrowse implements LibraryCloudBrowse {
@@ -213,6 +221,7 @@ class _Env {
 Future<_Env> _pumpSubsonic(
   WidgetTester tester, {
   List<CloudAccountView>? accounts,
+  Stream<List<CloudAccountView>>? accountsStream,
   required Map<String, _FakeLibraryBrowse> adapters,
   double width = 412,
   double textScale = 1,
@@ -252,7 +261,9 @@ Future<_Env> _pumpSubsonic(
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
       cloudSyncProvider.overrideWithValue(sync),
-      cloudAccountsProvider.overrideWith((ref) => Stream.value(list)),
+      cloudAccountsProvider.overrideWith(
+        (ref) => accountsStream ?? Stream.value(list),
+      ),
       installedPluginsProvider.overrideWith(
         (ref) => Stream.value(const <PluginRow>[]),
       ),
@@ -691,6 +702,70 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Blinding Lights'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'editing the viewed account username with the same UID reissues the active search once',
+    (tester) async {
+      final queries = <String>[];
+      var call = 0;
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, _) async {
+          queries.add(query);
+          call++;
+          if (call == 1) {
+            return const Ok(
+              CloudLibrarySearchResult(
+                songs: BrowsePage(items: []),
+                albums: BrowsePage(items: []),
+                artists: BrowsePage(items: []),
+              ),
+            );
+          }
+          return Ok(
+            CloudLibrarySearchResult(
+              songs: BrowsePage(
+                items: [_song('sub-1', 's-1', 'Blinding Lights', 'The Weeknd')],
+              ),
+              albums: const BrowsePage(items: []),
+              artists: const BrowsePage(items: []),
+            ),
+          );
+        },
+      );
+      final initial = [_account('sub-1', 'Navidrome Home', account: 'alice')];
+      final accounts = StreamController<List<CloudAccountView>>.broadcast();
+      addTearDown(accounts.close);
+
+      await _pumpSubsonic(
+        tester,
+        accounts: initial,
+        accountsStream: () async* {
+          yield initial;
+          yield* accounts.stream;
+        }(),
+        adapters: {'sub-1': browse},
+      );
+
+      await tester.enterText(find.byType(TextField), 'Blinding');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+      expect(queries, ['Blinding']);
+      expect(find.text('Không có kết quả cho “Blinding”.'), findsOneWidget);
+
+      accounts.add([_account('sub-1', 'Navidrome Home', account: 'bob')]);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      expect(queries, ['Blinding', 'Blinding']);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'Blinding',
+      );
     },
   );
 

@@ -314,6 +314,7 @@ void main() {
       [bad],
     );
     await sync.scheduled();
+    await sync.whenIdle();
     expect(sync.status(bad).phase, SyncPhase.failed);
     expect(sync.status(uid).count, 8);
   });
@@ -333,6 +334,7 @@ void main() {
   test('Subsonic never constructs a runner', () async {
     await setup(Fixture(), kind: 'subsonic');
     await sync.scheduled();
+    await sync.whenIdle();
     await expectLater(sync.trigger(uid), throwsStateError);
     await expectLater(sync.fullRescan(uid), throwsStateError);
     await expectLater(sync.pauseEnrich(uid), throwsStateError);
@@ -368,6 +370,7 @@ void main() {
     expect(sync.status(uid).phase, SyncPhase.needsLogin);
     f.probeError = null;
     await sync.scheduled();
+    await sync.whenIdle();
     expect(created, 1);
     sync.clearAuthFailed(uid);
     await sync.trigger(uid);
@@ -396,6 +399,7 @@ void main() {
     expect(read, 4);
     expect(denied, 1);
     await sync.scheduled();
+    await sync.whenIdle();
     await sync.fullRescan(uid);
     expect(created, 1);
     expect(read, 4);
@@ -616,12 +620,15 @@ void main() {
       metered = true;
       await sync.fullRescan(uid);
       await sync.scheduled();
+      await sync.whenIdle();
       expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
       expect(fixture.listings, 1);
       metered = false;
       await sync.scheduled();
+      await sync.whenIdle();
       expect(fixture.listings, 2);
       await sync.scheduled();
+      await sync.whenIdle();
       expect(fixture.listings, 2);
     },
   );
@@ -733,6 +740,7 @@ void main() {
       await waitFor(controller, SyncPhase.idle);
       expect(fixture.listings, 2);
       await controller.scheduled();
+      await controller.whenIdle();
       expect(fixture.listings, 2);
     },
   );
@@ -863,6 +871,7 @@ void main() {
       reader = (_, _) async =>
           throw StateError('https://secret.example/token=abc123');
       await sync.scheduled();
+      await sync.whenIdle();
       expect(sync.status(uid).phase, SyncPhase.failed);
       final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
       expect(warnings, hasLength(1));
@@ -890,17 +899,45 @@ void main() {
     },
   );
 
-  test('overlapping scheduled passes are serialized', () async {
+  test('pausing mid-enrichment keeps a queued full rescan', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    await f.repo.addLibraryFolder(uid, '');
+    final entered = Completer<void>();
+    reader = (t, c) async {
+      if (!entered.isCompleted) entered.complete();
+      final done = Completer<void>();
+      c.listen(() {
+        if (!done.isCompleted) done.complete();
+      });
+      await done.future;
+      throw const SourceError(SourceErrorKind.cancelled);
+    };
+    final scan = sync.trigger(uid);
+    await entered.future;
+    expect(fixture.listings, 1);
+    expect(sync.status(uid).phase, SyncPhase.enriching);
+
+    final rescan = sync.fullRescan(uid);
+    await sync.pauseEnrich(uid);
+    await Future.wait([scan, rescan]);
+    expect(fixture.listings, 2);
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 8);
+  });
+
+  test('scheduled passes start other accounts while one is busy and never queue the same account twice', () async {
     final slow = Slow();
     await setup(slow);
     await f.repo.addLibraryFolder(uid, '');
     final fast = await f.add('webdav', 'https://fast');
     await f.repo.addLibraryFolder(fast, '');
-    // Put slow first in newest-first order so the first pass enters slow before fast.
+    // Put slow first in newest-first order so the pass reaches slow before fast.
     await f.db.customStatement(
       'UPDATE sources SET added_at = added_at + 1000 WHERE uid = ?',
       [uid],
     );
+    var slowScans = 0;
     var fastScans = 0;
     final serialSync = CloudSyncController(
       f.db,
@@ -912,6 +949,7 @@ void main() {
             probes: {'': const ScanProbe(caps: caps)},
           );
         }
+        slowScans++;
         return slow;
       },
       (p) => EnrichRunner(f.db, reader),
@@ -921,16 +959,40 @@ void main() {
     );
     addTearDown(serialSync.dispose);
 
-    final firstPass = serialSync.scheduled();
+    await serialSync.scheduled();
     await slow.entered.future;
-    final secondPass = serialSync.scheduled();
-    await pumpEventQueue();
-    expect(fastScans, 0);
+    await serialSync.whenIdle(fast);
+    expect(fastScans, 1);
+
+    // A second pass while slow still runs scans fast again without re-queueing slow.
+    await serialSync.scheduled();
+    await serialSync.whenIdle(fast);
+    expect(fastScans, 2);
 
     slow.released.complete();
-    await Future.wait([firstPass, secondPass]);
-    expect(fastScans, greaterThanOrEqualTo(1));
+    await serialSync.whenIdle(uid);
+    expect(slowScans, 1);
   });
+
+  test(
+    'scheduled passes do not queue an account that already has a pending start',
+    () async {
+      final fixture = CountingFixture();
+      await setup(fixture);
+      await f.repo.addLibraryFolder(uid, '');
+
+      // Hold the account queue in exclusive so running stays null while starts queue.
+      final gate = Completer<void>();
+      final hold = sync.exclusive<void>(uid, () => gate.future);
+      await sync.scheduled();
+      await sync.scheduled();
+      gate.complete();
+      await hold;
+      await sync.whenIdle(uid);
+      expect(created, 1);
+      expect(fixture.listings, 1);
+    },
+  );
 
   test('scheduled pass handles account stream errors cleanly', () async {
     await setup(Fixture());
@@ -976,12 +1038,14 @@ void main() {
 
     clock = clock.add(const Duration(minutes: 2));
     await timedSync.scheduled();
+    await timedSync.whenIdle();
     expect(fixture.listings, 2);
     expect(timedSync.status(uid).phase, SyncPhase.idle);
 
     // Next scheduled pass does not repeat the full rescan.
     clock = clock.add(const Duration(minutes: 5));
     await timedSync.scheduled();
+    await timedSync.whenIdle();
     expect(fixture.listings, 2);
   });
 
@@ -1034,5 +1098,37 @@ void main() {
     await sync.exclusive<void>(uid, () async {});
     // 8 present - 2 excluded - 1 duplicate-hidden + 2 saved remote = 7.
     expect(sync.status(uid).count, 7);
+  });
+
+  test('removing the last folder with saved pending tracks keeps enrichPaused with recomputed progress', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    await sync.pauseEnrich(uid);
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 8);
+
+    final sourceId = (await f.repo.accounts.live(uid)).source.id;
+    await f.db.customStatement(
+      "UPDATE tracks SET in_library = 1 WHERE source_id = ? AND locator IN ('song0', 'song1', 'song2', 'song3', 'song4')",
+      [sourceId],
+    );
+
+    await repo.removeLibraryFolder(uid, '');
+    expect(sync.status(uid).phase, SyncPhase.enrichPaused);
+    expect(sync.status(uid).pending, 5);
+    expect(sync.status(uid).done, 0);
+    expect(sync.status(uid).count, 5);
+
+    // Waiting for Wi-Fi and login failure still take precedence over pause.
+    metered = true;
+    await sync.trigger(uid);
+    expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+    await sync.exclusive<void>(uid, () async {});
+    expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+
+    sync.reportAuthFailed(uid);
+    await sync.exclusive<void>(uid, () async {});
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
   });
 }

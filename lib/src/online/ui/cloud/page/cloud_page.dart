@@ -61,6 +61,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
   final _search = TextEditingController();
   final _accountButtonKey = GlobalKey();
   String _query = '';
+  bool _reissueScheduled = false;
 
   @override
   void dispose() {
@@ -106,18 +107,28 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     // Keep the auto-disposed search controller alive while this page is mounted
     // so setQuery from a blank state is not disposed before results mount.
     ref.listen(_searchProvider, (_, _) {});
-    ref.listen<String?>(viewedCloudAccountUidProvider(kind.name), (prev, next) {
-      if (prev != null &&
-          next != null &&
-          prev != next &&
-          _query.trim().isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _query.trim().isNotEmpty) {
-            ref.read(_searchProvider.notifier).setQuery(_query);
-          }
-        });
-      }
-    });
+    ref.listen<(String, String?, String?)?>(
+      viewedCloudAccountProvider(kind.name).select(
+        (account) => account == null
+            ? null
+            : (account.uid, account.root, account.account),
+      ),
+      (prev, next) {
+        if (prev != null &&
+            next != null &&
+            prev != next &&
+            _query.trim().isNotEmpty &&
+            !_reissueScheduled) {
+          _reissueScheduled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _reissueScheduled = false;
+            if (mounted && _query.trim().isNotEmpty) {
+              ref.read(_searchProvider.notifier).setQuery(_query);
+            }
+          });
+        }
+      },
+    );
 
     final accountsAsync = ref.watch(cloudAccountsProvider);
     if (accountsAsync.hasError && !accountsAsync.hasValue) {
@@ -180,7 +191,9 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     final offline = netLevel == NetworkCostLevel.offline;
     final status =
         ref.watch(cloudStatusProvider(viewed.uid)).value ??
-        const CloudSyncStatus(SyncPhase.idle);
+        (ref.read(cloudSyncProvider.exists)
+            ? ref.read(cloudSyncProvider).status(viewed.uid)
+            : const CloudSyncStatus(SyncPhase.idle));
 
     return CloudPageHeader(
       kind: kind,

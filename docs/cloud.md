@@ -81,8 +81,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   (after confirming drops) or in-memory `DifferentRoot` prefill without cancelling
   active scan; other errors abort. Connection edits keep uid and invalidate device
   scan state. Subsonic retry applies only the latest attempt for an unchanged
-  account. Changing server or username cancels active browse requests and
-  invalidates cached pages, details, covers and local search entries for that UID.
+  account. Changing server or username cancels active browse requests,
+  invalidates cached pages, details, covers and local search entries for that
+  UID, and reissues an active search query once on the rebuilt runner.
 - **Subsonic scope:** connection + saved refs only; sync skips Subsonic and
   folder/scan reject it (errors publish via `CloudSyncController`).
 - **Selection prefs (`cloud.accounts`):** selected uid/kind + last-use
@@ -122,17 +123,21 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `duplicateHidingProvider.apply()` + `collectOrphanTracks`.
   `reportAuthFailed` cancels token, invalidates queued scans, blocks retries until
   `clearAuthFailed`. 429/503 honour `Retry-After` (1 min fallback). Pausing
-  enrichment keeps pending work so resume skips listing. Late progress and
-  cancellation leave Resume available. A full request during backoff runs on
-  the next permitted listing. Edits retain a pending Wi-Fi wait.
-  Scheduler passes run serially and skip missing accounts. Unexpected scheduler,
-  background scan, reconcile, paged list and search errors log operation and type only.
+  enrichment cancels only the active task (keeping queued full rescans) and
+  preserves pending work so resume skips listing. Late progress, cancellation,
+  and folder-removal reconciliation leave Resume available while paused pending
+  work remains (with Wi-Fi waiting and login precedence). A full request during
+  backoff runs on the next permitted listing. Edits retain a pending Wi-Fi wait.
+  Scheduler passes run serially, launching each idle WebDAV account without
+  awaiting it (a per-account busy check stops duplicate queueing), and skip
+  missing accounts. Unexpected scheduler, background scan, reconcile, paged list
+  and search errors log operation and type only.
   Account totals follow live visible library membership (including saved remote
   songs), while tag progress uses completed plus remaining work.
 - **Connection recovery:** a successful stream open, online browse or retry
   clears the account's stale unreachable status immediately. Dimmed unreachable
-  songs still attempt playback on tap. Offline, login, removed and gone rows
-  keep their existing actions.
+  songs still attempt playback on tap, swipe, grid card, and queue row. Offline,
+  login, removed and gone rows keep their existing actions.
 
 ## Playback, play touch, and lyrics
 

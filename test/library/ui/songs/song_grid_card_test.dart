@@ -29,6 +29,7 @@ const _context = PlayContext(PlayContextKind.home, ref: 'recent');
 Future<(LibraryHarness, FakePlaybackCommands)> _pump(
   WidgetTester tester,
   TrackInfo Function(int localId) info, {
+  CloudAvailability availability = CloudAvailability.removed,
   void Function(String)? reAdd,
   required bool selectable,
 }) async {
@@ -45,7 +46,7 @@ Future<(LibraryHarness, FakePlaybackCommands)> _pump(
             uid: 'old',
             kind: 'webdav',
             name: 'NAS',
-            availability: CloudAvailability.removed,
+            availability: availability,
           ),
         ),
         openCloudAccountReAddProvider.overrideWithValue((_, uid) => reAdd(uid)),
@@ -104,6 +105,22 @@ TrackInfo _local(int id) => TrackInfo(
 );
 
 void main() {
+  testWidgets('a dimmed unreachable cloud account still plays on tap', (
+    t,
+  ) async {
+    final (_, playback) = await _pump(
+      t,
+      (id) => localSong(id: id),
+      selectable: true,
+      availability: CloudAvailability.unreachable,
+      reAdd: (_) {},
+    );
+    expect(_card(t).dimmed, isTrue);
+    await t.tap(find.text('Blinding Lights').first);
+    await t.pump();
+    expect(playback.calls.single, isA<PlayTracksCall>());
+  });
+
   testWidgets('deleted cloud account offers re-add instead of playing', (
     t,
   ) async {

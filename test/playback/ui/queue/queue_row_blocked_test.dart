@@ -51,6 +51,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     RemoteSources? sources,
+    CloudAvailability availability = CloudAvailability.removed,
     void Function(String)? reAdd,
     QueueRowSelection? selection,
   }) async {
@@ -68,7 +69,7 @@ void main() {
               uid: 'old',
               kind: 'webdav',
               name: 'NAS',
-              availability: CloudAvailability.removed,
+              availability: availability,
             ),
           ),
           openCloudAccountReAddProvider.overrideWithValue(
@@ -83,6 +84,16 @@ void main() {
       await tester.pump();
     }
   }
+
+  testWidgets('a dimmed unreachable upcoming cloud row still plays on tap', (
+    t,
+  ) async {
+    await pump(t, availability: CloudAvailability.unreachable, reAdd: (_) {});
+    expect(_card(t, 'Song 5').dimmed, isTrue);
+    await t.tap(find.text('Song 5').first);
+    await t.pump();
+    expect(player.played, [6]);
+  });
 
   testWidgets('deleted cloud account offers re-add instead of playing', (
     t,
