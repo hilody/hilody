@@ -183,4 +183,122 @@ void main() {
     // ignore: avoid_print
     print('10k FLAC plans in ${timer.elapsedMilliseconds} ms');
   });
+
+  List<int> mp4Box(String type, List<int> body, {bool wide = false}) => [
+    ...number(wide ? 1 : 8 + body.length),
+    ...type.codeUnits,
+    if (wide) ...number(16 + body.length, bytes: 8),
+    ...body,
+  ];
+
+  test('MP4 locates nested moov/udta/meta/ilst/covr picture box', () {
+    final coverPayload = List<int>.filled(64, 0xAB);
+    final covr = mp4Box('covr', coverPayload);
+    final nam = mp4Box('©nam', List<int>.filled(12, 0x11));
+    final ilst = mp4Box('ilst', [...nam, ...covr]);
+    final hdlr = mp4Box('hdlr', List<int>.filled(16, 0x22));
+    // meta is a FullBox: 4 zero bytes of version/flags before children.
+    final meta = mp4Box('meta', [0, 0, 0, 0, ...hdlr, ...ilst]);
+    final free = mp4Box('free', List<int>.filled(8, 0));
+    final udta = mp4Box('udta', [...free, ...meta]);
+    final mvhd = mp4Box('mvhd', List<int>.filled(24, 0));
+    final moov = mp4Box('moov', [...mvhd, ...udta]);
+
+    final data = Uint8List(65536)..setAll(0, moov);
+    final expectedStart = moov.length - coverPayload.length;
+    plan(
+      'a.m4a',
+      data,
+      picture: (start: expectedStart, length: coverPayload.length),
+    );
+  });
+
+  test('MP4 locates covr using 64-bit box sizes and extend-to-end boxes inside moov', () {
+    final coverPayload = List<int>.filled(48, 0xCD);
+    // covr uses 64-bit largesize (rawLen == 1); ilst uses rawLen == 0 (to parent end).
+    final covr = mp4Box('covr', coverPayload, wide: true);
+    final sibling64 = mp4Box('free', List<int>.filled(10, 0), wide: true);
+    final ilst = [...number(0), ...'ilst'.codeUnits, ...sibling64, ...covr];
+    final meta = mp4Box('meta', [0, 0, 0, 0, ...ilst], wide: true);
+    final udta = mp4Box('udta', meta, wide: true);
+    final moov = mp4Box('moov', udta);
+
+    final data = Uint8List(65536)..setAll(0, moov);
+    final expectedStart = moov.length - coverPayload.length;
+    plan(
+      'a.m4a',
+      data,
+      picture: (start: expectedStart, length: coverPayload.length),
+    );
+  });
+
+  test('MP4 refuses truncated, oversized, and 64-bit overflowing child boxes without throwing', () {
+    // Signed 64-bit overflow: at p=8, 8 + 0x7FFFFFFFFFFFFFFA wraps negative.
+    final overflowingSibling = [
+      ...number(1),
+      ...'free'.codeUnits,
+      0x7F,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFF,
+      0xFA,
+    ];
+    final validCovr = mp4Box(
+      'udta',
+      mp4Box('meta', [
+        0,
+        0,
+        0,
+        0,
+        ...mp4Box('ilst', mp4Box('covr', List<int>.filled(16, 0x55))),
+      ]),
+    );
+    final cases = <List<int>>[
+      // Signed 64-bit overflow on sibling box inside moov.
+      mp4Box('moov', [...overflowingSibling, ...validCovr]),
+      // Unsigned 64-bit size with MSB set (negative signed 64-bit).
+      mp4Box('moov', [
+        ...number(1),
+        ...'free'.codeUnits,
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF,
+        ...validCovr,
+      ]),
+      // Truncated 64-bit header (fewer than 16 bytes remain in parent).
+      mp4Box('moov', [...number(1), ...'udta'.codeUnits, 0, 0, 0, 0]),
+      // Oversized 32-bit child box extending past moov end.
+      mp4Box('moov', [...number(99999), ...'udta'.codeUnits, 0, 0, 0, 0]),
+      // Undersized 32-bit child box (< 8 header bytes).
+      mp4Box('moov', [...number(4), ...'free'.codeUnits, ...validCovr]),
+      // Truncated meta FullBox (< 4 version/flags bytes).
+      mp4Box('moov', mp4Box('udta', mp4Box('meta', [0, 0]))),
+      // Empty covr box (0 payload bytes).
+      mp4Box(
+        'moov',
+        mp4Box(
+          'udta',
+          mp4Box('meta', [
+            0,
+            0,
+            0,
+            0,
+            ...mp4Box('ilst', mp4Box('covr', const [])),
+          ]),
+        ),
+      ),
+    ];
+    for (final moov in cases) {
+      final data = Uint8List(65536)..setAll(0, moov);
+      plan('a.m4a', data, picture: null);
+    }
+  });
 }

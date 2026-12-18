@@ -2,7 +2,7 @@ import 'tag_budget.dart';
 
 void mp4Boxes(TagBudget b) {
   var p = 0;
-  while (p + 8 <= b.size) {
+  while (b.size - p >= 8) {
     b.ensure(p, 8, readAhead: TagBudget.head);
     final kind = b.code(p + 4, 4);
     var header = 8;
@@ -35,7 +35,7 @@ void _recordMp4Cover(TagBudget b, int start, int end) {
   final udta = _findChildBox(b, start, end, 'udta');
   if (udta == null) return;
   final meta = _findChildBox(b, udta.bodyStart, udta.end, 'meta');
-  if (meta == null || meta.bodyStart + 4 > meta.end) return;
+  if (meta == null || meta.end - meta.bodyStart < 4) return;
   // `meta` is a FullBox with 4 bytes of version + flags before its children.
   final ilst = _findChildBox(b, meta.bodyStart + 4, meta.end, 'ilst');
   if (ilst == null) return;
@@ -51,19 +51,19 @@ void _recordMp4Cover(TagBudget b, int start, int end) {
   String target,
 ) {
   var p = start;
-  while (p + 8 <= end) {
+  while (end - p >= 8) {
     final rawLen = b.number(p, 4);
     final kind = b.code(p + 4, 4);
-    int header = 8;
-    int length = rawLen;
+    var header = 8;
+    var length = rawLen;
     if (rawLen == 1) {
-      if (p + 16 > end) return null;
+      if (end - p < 16) return null;
       header = 16;
       length = b.number(p + 8, 8);
     } else if (rawLen == 0) {
       length = end - p;
     }
-    if (length < header || p + length > end) return null;
+    if (length < header || length > end - p) return null;
     if (kind == target) {
       return (bodyStart: p + header, end: p + length);
     }
