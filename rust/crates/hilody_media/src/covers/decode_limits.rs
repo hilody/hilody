@@ -63,6 +63,12 @@ pub(crate) fn scaled_plan(
     if side <= SCALED_DECODE_ABOVE || header.sampling.len() == 4 {
         return None;
     }
+    let coeff_bytes = progressive_coefficient_bytes(&header);
+    // Progressive coefficients stay at full size regardless of output scale,
+    // so no coarser scale can bring the decode within the cap.
+    if coeff_bytes >= MAX_DECODE_BYTES {
+        return None;
+    }
     let mut decoder = jpeg_decoder::Decoder::new(Cursor::new(bytes));
     let (want_width, want_height) = match crop_side.filter(|&side| side > 0) {
         // The decoder scales by the smallest factor that reaches the request
@@ -78,20 +84,26 @@ pub(crate) fn scaled_plan(
             (side, side)
         }
     };
+    let min_width = header.width.div_ceil(8);
+    let mut prev_width = None;
     let mut request = want_width;
     let (width, height, output) = loop {
         let (width, height) = decoder.scale(request, want_height).ok()?;
+        if prev_width.is_some_and(|prev| width >= prev) {
+            return None;
+        }
         let output = u64::from(width) * u64::from(height) * header.sampling.len() as u64;
         // The output is held about twice: component planes, then the
         // interleaved pixels.
-        if progressive_coefficient_bytes(&header) + 2 * output <= MAX_DECODE_BYTES {
+        if coeff_bytes + 2 * output <= MAX_DECODE_BYTES {
             break (width, height, output);
         }
         // When asked, give up resolution rather than the cover: try the next
         // coarser scale, down to 1/8.
-        if !degrade || crop_side.is_none() || u32::from(width) * 8 <= u32::from(header.width) {
+        if !degrade || crop_side.is_none() || width <= min_width {
             return None;
         }
+        prev_width = Some(width);
         request = width.div_ceil(2);
     };
     Some(ScaledPlan {
@@ -287,5 +299,74 @@ mod tests {
         assert!(!full_decode_fits(&jpeg(4096, Rgb, true), ImageFormat::Jpeg));
         assert!(full_decode_fits(&jpeg(4096, Rgb, false), ImageFormat::Jpeg));
         assert!(full_decode_fits(b"not a jpeg", ImageFormat::Jpeg));
+    }
+
+    /// Synthetic 4:2:0 JPEG header (SOI, SOF0 or SOF2, SOS, EOI) for `width` x `height`.
+    fn synthetic_yuv420_jpeg(width: u16, height: u16, progressive: bool) -> Vec<u8> {
+        let sof = if progressive { 0xC2 } else { 0xC0 };
+        let mut bytes = vec![0xFF, 0xD8];
+        bytes.extend_from_slice(&[0xFF, sof, 0x00, 0x11, 8]);
+        bytes.extend_from_slice(&height.to_be_bytes());
+        bytes.extend_from_slice(&width.to_be_bytes());
+        bytes.extend_from_slice(&[3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+        bytes.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xD9]);
+        bytes
+    }
+
+    /// Runs [`scaled_plan`] on a worker thread with a short timeout so a
+    /// non-terminating scale loop fails the test instead of hanging CI.
+    fn plan_size_within(
+        bytes: Vec<u8>,
+        crop_side: Option<u32>,
+        degrade: bool,
+    ) -> Option<(u16, u16)> {
+        use std::sync::mpsc;
+        use std::thread;
+        use std::time::Duration;
+
+        let (tx, rx) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let plan = scaled_plan(&bytes, ImageFormat::Jpeg, crop_side, degrade);
+            let _ = tx.send(plan.map(|p| (p.width, p.height)));
+        });
+        let timeout = Duration::from_secs(2);
+        let size = rx.recv_timeout(timeout).expect("scaled_plan timed out");
+        worker.join().expect("scaled_plan thread panicked");
+        size
+    }
+
+    #[test]
+    fn over_budget_progressive_non_multiple_of_8_degrade_stops() {
+        // 4501 x 6000 4:2:0: width not divisible by 8 and progressive
+        // coefficients (~77 MiB) already exceed MAX_DECODE_BYTES.
+        let over_cap = synthetic_yuv420_jpeg(4501, 6000, true);
+        let over_header = jpeg_header::parse(&over_cap).unwrap();
+        assert!(progressive_coefficient_bytes(&over_header) > MAX_DECODE_BYTES);
+        assert_eq!(plan_size_within(over_cap, Some(4000), true), None);
+
+        // 4001 x 5500 4:2:0: width not divisible by 8; coefficients (~63.2 MiB)
+        // fit under MAX_DECODE_BYTES on their own, so the loop runs down to 1/8
+        // (501 x 688, where 501 * 8 > 4001) and still exceeds the cap.
+        let near_cap = synthetic_yuv420_jpeg(4001, 5500, true);
+        let near_header = jpeg_header::parse(&near_cap).unwrap();
+        let coeff = progressive_coefficient_bytes(&near_header);
+        assert!(coeff < MAX_DECODE_BYTES);
+        let min_output = u64::from(4001u16.div_ceil(8)) * u64::from(5500u16.div_ceil(8)) * 3;
+        assert!(coeff + 2 * min_output > MAX_DECODE_BYTES);
+        assert_eq!(plan_size_within(near_cap, Some(4000), true), None);
+    }
+
+    #[test]
+    fn large_baseline_non_multiple_of_8_still_scales() {
+        // 4501 x 6000 (~27 MP, over 8 MP) baseline JPEG with odd width.
+        let bytes = synthetic_yuv420_jpeg(4501, 6000, false);
+        let plan = scaled_plan(&bytes, ImageFormat::Jpeg, None, false).expect("plan");
+        assert_eq!((plan.width, plan.height), (1126, 1500));
+
+        // A 1024 px crop first asks for 1/1 (twice 81 MB, over the cap), then
+        // degrades cleanly to 1/2 (2251 x 3000, twice 20.3 MB, within the cap).
+        assert!(scaled_plan(&bytes, ImageFormat::Jpeg, Some(1024), false).is_none());
+        let plan = scaled_plan(&bytes, ImageFormat::Jpeg, Some(1024), true).expect("degraded");
+        assert_eq!((plan.width, plan.height), (2251, 3000));
     }
 }
