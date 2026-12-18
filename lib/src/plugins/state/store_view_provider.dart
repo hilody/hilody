@@ -9,6 +9,7 @@ import 'alerts_provider.dart';
 import 'async_join.dart';
 import 'plugin_store_providers.dart';
 import 'store_items_provider.dart';
+import 'store_ops.dart';
 import 'store_view_models.dart';
 import 'updates_provider.dart';
 
@@ -38,6 +39,7 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
   };
   final manifests = ref.watch(pluginRowsProvider);
   final repoRows = repos.value ?? const [];
+  final pluginRepoCount = ref.watch(pluginStoreFilterReposProvider).length;
   // Every installed plugin with a catalog entry, whatever the filter hides.
   final known = {
     for (final item
@@ -103,7 +105,7 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
       notInstalled: notInstalled,
       updateAllCount: updates?.updateAllCount ?? 0,
       needsNewerAppCount: newerApp.length,
-      repoCount: repoRows.length,
+      repoCount: pluginRepoCount,
       installedCount: rows.length,
     ),
   );

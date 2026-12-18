@@ -16,13 +16,19 @@ Future<void> showAddRepositoryDialog(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
-  final added = await showKDialog<({String name, int count})>(
+  final added = await showKDialog<({String name, int plugins, int skins})>(
     context,
     maxWidth: KLayout.dialogWide - 100,
     builder: (_) => _AddRepositoryDialog(initialUrl: initialUrl),
   );
   if (added == null) return;
-  showAppSnackBarOn(messenger, l10n.pluginsAddedRepo(added.count, added.name));
+  showAppSnackBarOn(
+    messenger,
+    l10n.pluginsAddedRepo(
+      repoCountsLabel(l10n, added.plugins, added.skins),
+      added.name,
+    ),
+  );
 }
 
 class _AddRepositoryDialog extends ConsumerStatefulWidget {
@@ -65,8 +71,11 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
       case RepoAdded(:final repoId):
         final repo = await ops.describe(repoId);
         if (!mounted) return;
-        Navigator.of(context)
-            .pop((name: repo?.name ?? text, count: repo?.pluginCount ?? 0));
+        Navigator.of(context).pop((
+          name: repo?.name ?? text,
+          plugins: repo?.pluginCount ?? 0,
+          skins: repo?.skinCount ?? 0,
+        ));
     }
   }
 

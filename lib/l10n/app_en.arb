@@ -5945,6 +5945,25 @@
       }
     }
   },
+  "pluginsRepoSkinCount": "{count, plural, one{1 skin} other{{count} skins}}",
+  "@pluginsRepoSkinCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsRepoCounts": "{plugins} · {skins}",
+  "@pluginsRepoCounts": {
+    "placeholders": {
+      "plugins": {
+        "type": "String"
+      },
+      "skins": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsRepoLastError": "Last load failed: {reason}",
   "@pluginsRepoLastError": {
     "placeholders": {
@@ -5969,11 +5988,11 @@
   "pluginsAddDialogConfirm": "Add",
   "pluginsAddDialogLoading": "Loading…",
   "pluginsCancel": "Cancel",
-  "pluginsAddedRepo": "{count, plural, one{Added {name} · 1 plugin} other{Added {name} · {count} plugins}}",
+  "pluginsAddedRepo": "Added {name} · {counts}",
   "@pluginsAddedRepo": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "counts": {
+        "type": "String"
       },
       "name": {
         "type": "String"

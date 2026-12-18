@@ -99,7 +99,7 @@ class RepositoryRow extends StatelessWidget {
               child: KErrorAction(label: l10n.pluginsRetry, onPressed: onRetry),
             ),
           ] else
-            Text(l10n.pluginsRepoPluginCount(repo.pluginCount)),
+            Text(repoCountsLabel(l10n, repo.pluginCount, repo.skinCount)),
         ],
       ),
       trailing: KIconButton(

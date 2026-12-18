@@ -72,6 +72,7 @@ class RepoView {
     required this.name,
     required this.url,
     required this.pluginCount,
+    this.skinCount = 0,
     this.errorKind,
     this.refreshedAt,
   });
@@ -82,6 +83,7 @@ class RepoView {
   /// As the user entered it (canonical), never masked.
   final String url;
   final int pluginCount;
+  final int skinCount;
 
   /// The kind of the last failed fetch (a `RepoError` name), null when the
   /// last fetch worked.
@@ -89,6 +91,12 @@ class RepoView {
 
   /// Milliseconds since the epoch of the last good fetch; null before one.
   final int? refreshedAt;
+
+  /// True when the cached catalog lists at least one plugin entry.
+  bool get hasPlugins => pluginCount > 0;
+
+  /// True when the cached catalog lists at least one skin entry.
+  bool get hasSkins => skinCount > 0;
 }
 
 /// The values the filter offers, from every known plugin (not filtered).

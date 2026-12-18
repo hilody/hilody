@@ -291,4 +291,26 @@ void main() {
     expect(panel.right, closeTo(button.right, 1));
     expect(panel.width, 360);
   });
+
+  testWidgets('Lọc › Repository omits skins-only repositories (C4)', (
+    tester,
+  ) async {
+    final fixture = StoreFixture(
+      items: [itemOf('l', StoreItemState.notInstalled, name: 'Lyr')],
+      repos: const [
+        RepoView(id: 1, name: 'Plugins Repo', url: 'u1', pluginCount: 1),
+        RepoView(
+          id: 2,
+          name: 'Hilody Skins',
+          url: 'u2',
+          pluginCount: 0,
+          skinCount: 28,
+        ),
+      ],
+    );
+    await pumpPlugins(tester, fixture);
+    await _open(tester);
+    expect(_chip('Plugins Repo'), findsOneWidget);
+    expect(_chip('Hilody Skins'), findsNothing);
+  });
 }
