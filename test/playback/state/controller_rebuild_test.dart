@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -5,8 +7,11 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/data/play_log_writer.dart';
+import 'package:hilody/src/playback/data/queue_repository.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/state/audio_engine_provider.dart';
+import 'package:hilody/src/playback/state/listen_recorder.dart';
 import 'package:hilody/src/playback/state/media_session_bridge.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -15,6 +20,23 @@ import '../../database/support/test_db.dart';
 import '../../support/memory_settings_store.dart';
 import '../support/controller_harness.dart';
 import '../support/fake_audio_engine.dart';
+
+class _SpyListenRecorder extends ListenRecorder {
+  _SpyListenRecorder({
+    required super.writer,
+    required super.deviceId,
+    super.wallClock,
+    super.monotonic,
+  });
+
+  int observeCalls = 0;
+
+  @override
+  void observe(ListenObservation? o) {
+    observeCalls++;
+    super.observe(o);
+  }
+}
 
 void main() {
   late AppDatabase db;
@@ -95,5 +117,102 @@ void main() {
     container.dispose();
     await pumpEventQueue();
     expect(engine.disposed, isTrue);
+  });
+
+  test('a hung engine load does not block dispose and its late return writes nothing', () async {
+    late _SpyListenRecorder spyListens;
+    final h = await Harness.create(
+      makeListens: (h) {
+        spyListens = _SpyListenRecorder(
+          writer: PlayLogWriter(h.db),
+          deviceId: () => 'test-device',
+          wallClock: () => h.now,
+          monotonic: () => h.mono,
+        );
+        return spyListens;
+      },
+    );
+    final loadGate = Completer<void>();
+    addTearDown(() async {
+      if (!loadGate.isCompleted) loadGate.complete();
+      await h.close();
+    });
+
+    h.engine.loadGate = loadGate.future;
+    await h.play();
+    await pumpEventQueue();
+    expect(h.engine.loads, hasLength(1));
+
+    final closedStreams = <String>{};
+    final subs = [
+      h.c.nowPlaying.listen((_) {}, onDone: () => closedStreams.add('now')),
+      h.c.openedPlaying.listen(
+        (_) {},
+        onDone: () => closedStreams.add('opened'),
+      ),
+      h.c.queueView.listen((_) {}, onDone: () => closedStreams.add('view')),
+      h.c.position.listen((_) {}, onDone: () => closedStreams.add('pos')),
+      h.c.transport.listen(
+        (_) {},
+        onDone: () => closedStreams.add('transport'),
+      ),
+      h.c.loading.listen((_) {}, onDone: () => closedStreams.add('loading')),
+      h.c.seeks.listen((_) {}, onDone: () => closedStreams.add('seeks')),
+      h.c.notices.listen((_) {}, onDone: () => closedStreams.add('notices')),
+      h.c.queueReplaced.listen(
+        (_) {},
+        onDone: () => closedStreams.add('replaced'),
+      ),
+      h.c.trackEnds.listen((_) {}, onDone: () => closedStreams.add('ends')),
+    ];
+    addTearDown(() async {
+      for (final s in subs) {
+        await s.cancel();
+      }
+    });
+
+    Object? removeError;
+    final removed = h.c.remove({h.c.queueState.items.first.entryId});
+    unawaited(
+      removed.then<void>((_) {}, onError: (Object e) => removeError = e),
+    );
+    var dCompleted = false;
+    final d = h.c.dispose().then((_) => dCompleted = true);
+    await pumpEventQueue();
+    expect(dCompleted, isFalse);
+
+    h.failureTicker.fireFor(const Duration(seconds: 5));
+    await pumpEventQueue();
+    expect(dCompleted, isTrue);
+    await d;
+    expect(h.engine.disposed, isTrue);
+    expect(closedStreams, {
+      'now',
+      'opened',
+      'view',
+      'pos',
+      'transport',
+      'loading',
+      'seeks',
+      'notices',
+      'replaced',
+      'ends',
+    });
+
+    final repo = QueueRepository(h.db);
+    final rowsBefore = await repo.load(shuffled: false);
+    final changed = <String>[];
+    final settingsSub = h.settings.changes.listen(changed.add);
+    addTearDown(settingsSub.cancel);
+    final observeBefore = spyListens.observeCalls;
+    final commandsBefore = h.engine.commands.length;
+
+    loadGate.complete();
+    await pumpEventQueue();
+    expect(removeError, isA<StateError>());
+    expect(await repo.load(shuffled: false), rowsBefore);
+    expect(changed, isEmpty);
+    expect(spyListens.observeCalls, observeBefore);
+    expect(h.engine.commands.length, commandsBefore);
   });
 }

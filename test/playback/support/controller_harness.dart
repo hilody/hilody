@@ -126,6 +126,9 @@ class Harness {
     /// The platform has a system volume (Android): the engine level is 100
     /// unless the own-volume setting is on.
     bool systemVolume = false,
+
+    /// Replaces the listen recorder (tests spy on `observe` with it).
+    ListenRecorder Function(Harness h)? makeListens,
   }) async {
     final db = openTestDb();
     final ids = <TrackId>[];
@@ -174,6 +177,7 @@ class Harness {
     h._durations = durations;
     h._startGuard = startGuard?.call(h);
     h._systemVolume = systemVolume;
+    h._makeListens = makeListens;
     await prepare?.call(h);
     h._makeController();
     return h;
@@ -186,6 +190,7 @@ class Harness {
   RemoteDurationStore? _durations;
   StartGuard? _startGuard;
   bool _systemVolume = false;
+  ListenRecorder Function(Harness h)? _makeListens;
 
   late final SongSpeedStore _songSpeeds;
   AudioEngine? _playbackEngine;
@@ -207,12 +212,14 @@ class Harness {
       titles: _wrapTitles == null
           ? DbTrackTitleLookup(db)
           : _wrapTitles!(DbTrackTitleLookup(db)),
-      listens: ListenRecorder(
-        writer: PlayLogWriter(db),
-        deviceId: () => 'test-device',
-        wallClock: () => now,
-        monotonic: () => mono,
-      ),
+      listens:
+          _makeListens?.call(this) ??
+          ListenRecorder(
+            writer: PlayLogWriter(db),
+            deviceId: () => 'test-device',
+            wallClock: () => now,
+            monotonic: () => mono,
+          ),
       clock: () => now,
       periodic: ticker.call,
       random: Random(7),

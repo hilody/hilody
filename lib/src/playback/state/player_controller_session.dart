@@ -8,14 +8,17 @@ extension _Session on PlayerController {
   /// written; the restored state stays frozen until the file loads or the
   /// user acts.
   Future<void> _restore() async {
+    if (_abandoned) return;
     _volume = readSetting(_settings, volumeSetting);
     _ownVolume = readSetting(_settings, ownVolumeSetting);
     _speed = readSetting(_settings, speedSetting);
     await _restoreSpeeds();
+    if (_abandoned) return;
     _volumeBeforeMute = _volume == 0
         ? readSetting(_settings, volumeBeforeMuteSetting)
         : null;
     final session = await loadSession(repo: _repo, settings: _settings);
+    if (_abandoned) return;
     if (session == null) {
       // Nothing to put back, but shuffle and repeat are the user's modes.
       _queue = emptyQueueWithModes(_settings);

@@ -4,6 +4,7 @@ part of 'player_controller.dart';
 /// of an older load are dropped.
 extension _Events on PlayerController {
   Future<void> _onEngineEvent(EngineEvent e) async {
+    if (_abandoned) return;
     _dirty = true;
     switch (e) {
       case EngineLoaded(:final token, :final duration):

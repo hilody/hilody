@@ -39,7 +39,7 @@ extension _SleepFade on PlayerController {
 
   /// Starts (or restarts, from the current level) the ramp to silence.
   Future<void> _startFade(Duration length) async {
-    if (_intent != PlayIntent.playing) return;
+    if (_disposed || _intent != PlayIntent.playing) return;
     _cancelRamp();
     _fadeStartGain = _gain;
     _fadeFromMs = nowMs;
