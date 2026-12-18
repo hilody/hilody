@@ -7,7 +7,7 @@ import '../package/package_problem.dart';
 import '../package/seekbar_spec_read.dart';
 import 'skin_limits.dart';
 import 'skin_manifest.dart';
-import 'skin_warning.dart';
+import '../package/skin_warning.dart';
 
 // Format characters (Cf: bidi overrides/isolates, zero-width chars, BOM).
 final _formatChars = RegExp(r'\p{Cf}', unicode: true);

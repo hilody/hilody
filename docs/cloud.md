@@ -92,8 +92,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **Library folders (WebDAV):** the account edit page lists them
   (`online/ui/cloud/accounts/library_section.dart`: rows like Settings › Music
   folders, × with the shared remove dialog, "Thêm thư mục" through the shared
-  picker; the whole-account row is titled with the account name); Subsonic has
-  none. Listing reads live roots/run; empty key covers
+  picker; the whole-account row is titled with the account name); live library
+  folders appear as roots in Library › Folders (`docs/library.md`); Subsonic
+  has none. Listing reads live roots/run; empty key covers
   whole account. Adding parent absorbs children and returns undo receipt;
   `coverOf` checks opaque ids + trail; DB scope uses `libraryFolderTracks` indexed
   ranges. Mutations cancel + drain account queue first: removal hides ordinary

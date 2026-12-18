@@ -54,7 +54,16 @@ class RepoRefresher {
   /// Forgotten after a refresh, so a changed network is looked at again.
   final RepoAddressGuard? _guard;
   final void Function()? _onRefreshedAll;
+  final _refreshedAllListeners = <void Function()>[];
   final int Function() _clock;
+
+  /// Registers a listener invoked after every [refreshAll] run.
+  void addOnRefreshedAll(void Function() listener) =>
+      _refreshedAllListeners.add(listener);
+
+  /// Unregisters a previously registered [listener].
+  void removeOnRefreshedAll(void Function() listener) =>
+      _refreshedAllListeners.remove(listener);
 
   Future<List<RepoRefreshResult>>? _all;
   final _one = <int, Future<RepoRefreshResult?>>{};
@@ -106,6 +115,9 @@ class RepoRefresher {
     final results = await _refreshIds(ids);
     _guard?.clear();
     _onRefreshedAll?.call();
+    for (final listener in List<void Function()>.of(_refreshedAllListeners)) {
+      listener();
+    }
     return results;
   }
 

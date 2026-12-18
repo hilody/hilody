@@ -355,4 +355,96 @@ void main() {
       );
     },
   );
+
+  test('desktop breadcrumb keeps the folder name of a cloud root and drops it for a whole account', () {
+    const subCloud = CloudFolderRoot(
+      sourceId: 1,
+      sourceUid: 'cloud1',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      host: '192.168.1.20',
+      folderKey: 'Music/Albums',
+      displayPath: 'Music/Albums',
+    );
+    const wholeCloud = CloudFolderRoot(
+      sourceId: 2,
+      sourceUid: 'cloud2',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      host: '192.168.1.20',
+      folderKey: '',
+      displayPath: '',
+    );
+    final localAlbums = LocalFolderRoot(
+      _folder(3, 'Albums', '/home/u/Albums', _home),
+    );
+    final localNextcloud = LocalFolderRoot(
+      _folder(4, 'Nextcloud', '/home/u/Nextcloud', _home),
+    );
+    final cloudRows = [
+      _row(1, 'Music/Albums/Adele/21/a.flac'),
+      _row(2, 'Adele/b.flac'),
+      _row(3, 'c.flac'),
+      _row(4, 'd.flac'),
+    ];
+
+    List<KBreadcrumbSegment> desktopSegs(
+      List<FolderRootSource> sources,
+      FolderLocation at, {
+      void Function(FolderLocation)? jump,
+    }) => folderSegments(
+      _l10n,
+      resolveFolderPlace(
+        buildSourceTrees(sources, cloudRows),
+        at,
+        FolderView.tree,
+      ),
+      mobile: false,
+      jump: jump ?? (_) {},
+    );
+
+    // One cloud folder root: account · folder name, then subfolders.
+    final jumps = <FolderLocation>[];
+    final single = desktopSegs(
+      [subCloud],
+      const FolderLocation(sourceUid: 'cloud1', key: 'Music/Albums/Adele/21'),
+      jump: jumps.add,
+    );
+    expect(_labels(single), ['Nextcloud · Albums', 'Adele', '21']);
+    single.first.onTap!();
+    expect(
+      jumps.single,
+      const FolderLocation(sourceUid: 'cloud1', key: 'Music/Albums'),
+    );
+
+    // Multi-root with an ambiguous cloud folder root keeps the folder name.
+    expect(
+      _labels(
+        desktopSegs(
+          [localAlbums, subCloud],
+          const FolderLocation(sourceUid: 'cloud1', key: 'Music/Albums/Adele'),
+        ),
+      ),
+      ['All folders', 'Nextcloud · Albums', 'Adele'],
+    );
+
+    // Whole-account cloud root uses only the account name (single & multi-root).
+    expect(
+      _labels(
+        desktopSegs([
+          wholeCloud,
+        ], const FolderLocation(sourceUid: 'cloud2', key: 'Adele')),
+      ),
+      ['Nextcloud', 'Adele'],
+    );
+    expect(
+      _labels(
+        desktopSegs([
+          localNextcloud,
+          wholeCloud,
+        ], const FolderLocation(sourceUid: 'cloud2', key: 'Adele')),
+      ),
+      ['All folders', 'Nextcloud', 'Adele'],
+    );
+  });
 }

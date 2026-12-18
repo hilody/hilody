@@ -135,4 +135,168 @@ void main() {
       expect(await foldersOf(db, const SongScope.all()), isEmpty);
     },
   );
+
+  test('extracts host from source root with explicit ports only and no credentials or path', () async {
+    final plain = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-plain',
+      name: 'A-Plain',
+      root: 'https://192.168.1.20/remote.php/dav/files/an',
+    );
+    final defaultHttps = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-https443',
+      name: 'B-Https443',
+      root: 'https://192.168.1.20:443/remote.php/dav',
+    );
+    final defaultHttp = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-http80',
+      name: 'C-Http80',
+      root: 'http://nas.local:80/dav',
+    );
+    final explicitPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-port',
+      name: 'D-Port',
+      root: 'https://192.168.1.20:8443/remote.php/dav',
+    );
+    final withCreds = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-creds',
+      name: 'E-Creds',
+      root: 'https://alice:secret@cloud.example.com:8080/dav/files/alice',
+    );
+    final withCredsNoPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-creds-noport',
+      name: 'E2-CredsNoPort',
+      root: 'https://a:b@Host/x?token=1#f',
+    );
+    final ipv6NoPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6',
+      name: 'E3-Ipv6',
+      root: 'https://[fd00::1]/dav',
+    );
+    final ipv6DefaultPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6-443',
+      name: 'E4-Ipv6DefaultPort',
+      root: 'https://[::1]:443/dav',
+    );
+    final ipv6ExplicitPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6-port',
+      name: 'E5-Ipv6Port',
+      root: 'https://[fd00::1]:8443/dav',
+    );
+    final ipv6CredsPort = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-ipv6-creds',
+      name: 'E6-Ipv6Creds',
+      root: 'https://alice:secret@[2001:db8::1]:8443/dav',
+    );
+    final noRoot = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-null',
+      name: 'F-Null',
+    );
+    final badRoot = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-bad',
+      name: 'G-Bad',
+      root: ':::',
+    );
+    final pathOnly = await addSource(
+      db,
+      kind: 'webdav',
+      uid: 'dav-path',
+      name: 'H-Path',
+      root: '/just/a/path',
+    );
+    for (final id in [
+      plain,
+      defaultHttps,
+      defaultHttp,
+      explicitPort,
+      withCreds,
+      withCredsNoPort,
+      ipv6NoPort,
+      ipv6DefaultPort,
+      ipv6ExplicitPort,
+      ipv6CredsPort,
+      noRoot,
+      badRoot,
+      pathOnly,
+    ]) {
+      await addRemoteLibraryFolder(db, id, 'Music', 'Music', 1);
+    }
+    final byUid = {
+      for (final r in await cloudFolderRoots(db)) r.sourceUid: r.host,
+    };
+    expect(byUid['dav-plain'], '192.168.1.20');
+    expect(byUid['dav-https443'], '192.168.1.20');
+    expect(byUid['dav-http80'], 'nas.local');
+    expect(byUid['dav-port'], '192.168.1.20:8443');
+    expect(byUid['dav-creds'], 'cloud.example.com:8080');
+    expect(byUid['dav-creds'], isNot(contains('alice')));
+    expect(byUid['dav-creds'], isNot(contains('secret')));
+    expect(byUid['dav-creds'], isNot(contains('/dav')));
+    expect(byUid['dav-creds-noport'], 'host');
+    expect(byUid['dav-ipv6'], '[fd00::1]');
+    expect(byUid['dav-ipv6-443'], '[::1]');
+    expect(byUid['dav-ipv6-port'], '[fd00::1]:8443');
+    expect(byUid['dav-ipv6-creds'], '[2001:db8::1]:8443');
+    expect(byUid['dav-null'], '');
+    expect(byUid['dav-bad'], '');
+    expect(byUid['dav-path'], '');
+  });
+
+  test('flat folders under a cloud root start with the account name once', () {
+    const folderRoot = CloudFolderRoot(
+      sourceId: 1,
+      sourceUid: 'dav-folder',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      host: '192.168.1.20',
+      folderKey: 'Music/Albums',
+      displayPath: 'Music/Albums',
+    );
+    const wholeRoot = CloudFolderRoot(
+      sourceId: 2,
+      sourceUid: 'dav-whole',
+      kind: 'webdav',
+      accountName: 'NAS',
+      host: '192.168.1.30',
+      folderKey: '',
+      displayPath: '',
+    );
+    final roots = buildSourceTrees(
+      const [folderRoot, wholeRoot],
+      const [
+        (sourceId: 1, locator: 'Music/Albums/top.flac', coverKey: null),
+        (sourceId: 1, locator: 'Music/Albums/Adele/21/a.flac', coverKey: null),
+        (sourceId: 2, locator: 'root.flac', coverKey: null),
+        (sourceId: 2, locator: 'Adele/21/b.flac', coverKey: null),
+      ],
+    );
+    final flat = flatFolders(roots);
+    expect(
+      [for (final f in flat) '${f.name}|${f.ancestors.join('/')}'],
+      ['Albums|Nextcloud', '21|Nextcloud/Albums/Adele', 'NAS|', '21|NAS/Adele'],
+    );
+  });
 }

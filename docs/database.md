@@ -11,15 +11,18 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (`1` pre-release). The app relies on the
-  bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY` such as
-  `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL; never
-  use a system SQLite library).
+  owns `hilody.db` and `schemaVersion` (currently `2`; every schema change
+  bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
+  on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
+  such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
+  never use a system SQLite library).
 - **Pragmas and order:** `configureConnection` (top-level function passed to
   `setup:` so it runs on the database isolate) sets pragmas in this exact order:
   1. `PRAGMA busy_timeout = 5000` (first, because switching to WAL needs a lock
      another process may hold);
-  2. `PRAGMA journal_mode = WAL` (file-persistent; in-memory reports `memory`);
+  2. `PRAGMA journal_mode = WAL` (file-persistent; in-memory reports `memory`).
+     **Skipped for a v1 file:** WAL is switched on only after the v1 → v2 upgrade
+     commits, so a refused v1 file keeps its journal mode;
   3. `PRAGMA synchronous = NORMAL` (app crash loses nothing; only power/OS crash
      can drop trailing commits);
   4. `PRAGMA journal_size_limit = 8388608` (shrinks `-wal` to 8 MiB);
@@ -50,20 +53,33 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   unwrap helper exists in `lib/src/database/` yet; `writeWithTrackUidFallback`
   in `lib/src/database/track_snapshot.dart` still catches `SqliteException`
   directly (known gap vs [code-standards.md](code-standards.md), audit 13-01).
-- **Pre-release schema guard:** While `schemaVersion == 1`, `beforeOpen` runs
-  `verifyDevSchema` (`lib/src/database/schema_guard.dart`), comparing
-  `dumpSchema` of a fresh in-memory `_ReferenceAppDatabase` against the opened
-  file (skipping in-memory DBs and FTS5 shadow tables). Tables/indexes/triggers
+- **Migrations and schema guard:** `AppDatabase.migration` runs `onCreate`
+  for fresh files, refuses downgrades (`from > to`) immediately with
+  `newerSchemaMessage` without modifying the file or triggering old-schema
+  recovery, and runs `onUpgrade` step by step for older versions (each step is
+  idempotent so an interrupted upgrade reopens cleanly; v1 → v2 creates `skins`
+  and `skins_repo_entry`). **v1 → v2:** a read-only pre-check compares the file
+  with the supported v1 baseline and refuses case-insensitive name collisions
+  with the objects it creates; known additive gaps (missing indexes) are
+  repaired and the skin tables created inside one `BEGIN IMMEDIATE`
+  transaction, then both new objects are verified (owner table and SQL). Any
+  other difference, or a uniqueness conflict while repairing, rolls back and
+  fails with the distinct "incompatible database" error (no move-aside, version
+  stays 1); busy and I/O errors are rethrown unchanged. `beforeOpen` runs `verifyDevSchema`
+  (`lib/src/database/schema_guard.dart`) only when no migration ran
+  (`details.versionBefore == details.versionNow`), comparing `dumpSchema` of a
+  fresh in-memory `_ReferenceAppDatabase` against the opened file (skipping
+  in-memory DBs and FTS5 shadow tables). Every migration step's test must assert
+  `verifySchemaMatchesReference()` right after migrating. Tables/indexes/triggers
   belonging only to extension tables are allowed; extra indexes or triggers on
-  public tables or a missing `play_stats_ctl` seed row fail with
-  `oldSchemaMessage`. Once `schemaVersion > 1`, migrations take over and the
-  guard switches off.
+  public tables, unmigrated drift, or a missing `play_stats_ctl` seed row fail
+  with `oldSchemaMessage`.
 - **iOS recovery:** On iOS, `recoverOldDatabase` (`lib/hilody_ios_start.dart`)
   checks `isOldSchemaError` and calls `setDatabaseAside`
   (`old_database_file.dart`) to move `hilody.db-wal`, `hilody.db-shm`,
-  `databaseCompanions` (`custom_covers`, `plugins`, `plugin-logs`), then
-  `hilody.db` last (so interrupted moves resume) into `old-<timestamp>/`, and
-  resets `currentEntrySetting` and `playNextRunSetting`. Any new data folder
+  `databaseCompanions` (`custom_covers`, `plugins`, `plugin-logs`, `skins`),
+  then `hilody.db` last (so interrupted moves resume) into `old-<timestamp>/`,
+  and resets `currentEntrySetting` and `playNextRunSetting`. Any new data folder
   whose files are referenced only by the DB must be added to
   `databaseCompanions`.
 - **Device ID:** Not stored in any table. `FileDeviceId` (`deviceIdProvider`)
@@ -79,8 +95,8 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `tracks` `rating` / `missing_since`, `song_speeds.speed_pct`,
   `custom_covers.kind`, `track_lyrics_choices.mode`, `lyrics_pins` body,
   `online_lyrics.status`, `lyrics_translations` / `track_translation_prefs`
-  language shape & size cap, `plugins.origin`, `plugin_repos.address_class`,
-  `play_stats_ctl`). Open-ended kinds (`sources.kind`, `playlists.kind`,
+  language shape & size cap, `plugins.origin`, `skins.origin`,
+  `plugin_repos.address_class`, `play_stats_ctl`). Open-ended kinds (`sources.kind`, `playlists.kind`,
   `saved_items.kind`, `plugins.kind`, `ai_conversations.permission`,
   `ai_messages.role`, `ai_messages.state`) are validated by Dart constants so
   adding values needs no table rebuild.
@@ -434,15 +450,16 @@ Owner: `lyrics` (see [lyrics.md](lyrics.md), [lyrics-online.md](lyrics-online.md
 | `lyrics_translations` | cache | Cached line-map translations (`complete = 1` reused) | PK `(content_hash, install_id, target_lang)`; `lyrics_translations_lookup`; CHECK `target_lang` length 2..7 and `lines_json` <= `TranslationLimits.maxLinesJsonLength` (2 097 152 chars); no FK. |
 | `track_translation_prefs` | per device | Per-track target language override | PK `track_id`; CHECK `target_lang` length 2..7; owned child of `tracks` (RESTRICT). |
 
-### Plugins, AI, and extensions (`plugin_tables.dart`, `ai_tables.dart`, `extension_tables.dart`)
+### Plugins, skins, AI, and extensions (`plugin_tables.dart`, `skin_tables.dart`, `ai_tables.dart`, `extension_tables.dart`)
 
 Owner: `plugins` ([plugins.md](plugins.md)), `ai` ([ai.md](ai.md)), `database`.
 
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
-| `plugin_repos` | per device | Added plugin repositories and normalized catalog cache | Unique `url`; CHECK `address_class` (`PluginAddressClassValues`). |
+| `plugin_repos` | per device | Added plugin and skin repositories and normalized catalog cache | Unique `url`; CHECK `address_class` (`PluginAddressClassValues`). |
 | `plugins` | per device | Installed and tombstoned (`removed_at`) plugins | PK `install_id`; `plugins_repo_entry` (unique `(repo_url, repo_slug)`); CHECK `origin` (`PluginOriginValues`), `plugins_origin_repo`, `plugins_origin_link`; no CHECK on `kind` (`PluginKindValues` checked by test). |
 | `plugin_data` | per device | Plugin config, custom select choices, and script storage (`storage_rev`) | PK `install_id`; FK `plugins` (`install_id`) RESTRICT; `custom_choices_json` <= 64 KiB, never read by a script. |
+| `skins` | per device | Installed and tombstoned (`removed_at`) skins | PK `install_id`; `skins_repo_entry` (unique `(repo_url, id)`); CHECK `origin` (`SkinOriginValues`), `skins_origin_repo`. |
 | `ai_conversations` | per device | AI chat threads (`install_id`, `install_generation`, `permission`) | `ai_conversations_last_message`; no FK to `plugins`; hard `DELETE` cascades messages. |
 | `ai_messages` | per device | Ordered chat messages, tool calls, events (`parts_json`, `live_text`, `provider_json`) | `ai_messages_conversation_seq` (unique `(conversation_id, seq)`); FK `conversation_id -> ai_conversations.id` CASCADE; no FK to `tracks` (uses snapshots). |
 | `extension_schema` | per device | Per-extension manual migration version table (`extension_id`, `version`) | PK `extension_id`. |
@@ -468,7 +485,7 @@ Three planned groups remain uncoded (all lyrics/translation tables above are cod
   `track_duplicates.dart`, and `watchCustomCoverKey`
   (`custom_covers_store.dart`), which take `AppDatabase`.
 - **Barrel (`lib/src/database/database.dart`):** Exports `app_database.dart`,
-  all 32 coded Drift tables (`tables.dart`), and the core stores/helpers
+  all 33 coded Drift tables (`tables.dart`), and the core stores/helpers
   (including `saved_queue_store.dart`, `writeTrackNames` /
   `writeTrackNamesBatch` in `track_names_write.dart`, `runPlayStatsBulk` only
   from `play_stats_bulk.dart`, and `CustomCoverKinds` — the typed
@@ -494,8 +511,8 @@ Three planned groups remain uncoded (all lyrics/translation tables above are cod
   5. Run `flutter pub run build_runner build --delete-conflicting-outputs`.
   6. Update `docs/database.md` so every new table, index, and trigger is named.
   7. Run `test/database/schema_doc_test.dart`, `test/database/foreign_keys_test.dart`,
-     `test/database/schema_shape_test.dart`, and affected
+     `test/database/schema_shape_test.dart`, the migration test, and affected
      `test/library/browse/*_plan_test.dart` tests.
-  8. Pre-release (`schemaVersion == 1`): delete local `hilody.db`,
-     `hilody.db-wal`, and `hilody.db-shm` together. Post-release: bump
-     `schemaVersion` and add a migration step instead of editing in place.
+  8. Bump `schemaVersion` in `AppDatabase` and add an `onUpgrade` step instead
+     of editing tables in place, and cover the upgrade with a migration test
+     opening a real database file from the previous version.

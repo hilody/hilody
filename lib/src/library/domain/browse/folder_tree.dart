@@ -77,6 +77,7 @@ final class CloudFolderRoot extends FolderRootSource {
     required this.sourceUid,
     required this.kind,
     required this.accountName,
+    this.host = '',
     required this.folderKey,
     required this.displayPath,
   });
@@ -87,13 +88,14 @@ final class CloudFolderRoot extends FolderRootSource {
   final String kind;
   @override
   final String accountName;
+  final String host;
   @override
   final String folderKey;
   @override
   final String displayPath;
-  String get folderName => folderKey.isEmpty || displayPath.isEmpty
-      ? accountName
-      : displayPath.split('/').last;
+  bool get isWholeAccount => folderKey.isEmpty || displayPath.isEmpty;
+  String get folderName =>
+      isWholeAccount ? accountName : displayPath.split('/').last;
   @override
   String get name => folderName;
   @override
@@ -218,7 +220,6 @@ class _Dir {
   _Dir(this.key);
   final String key;
   int songs = 0;
-  int deep = 0;
   final covers = <String, int>{};
   final children = <_Dir>[];
 }
@@ -310,7 +311,8 @@ List<FolderNode> compactChain(FolderNode child) {
 }
 
 /// A folder with files of its own, for the flat view. [ancestors] are the
-/// names above it, starting with the music folder's name.
+/// names above it, starting with the music folder's name (or the account name
+/// for a cloud folder root).
 class FlatFolder {
   const FlatFolder({
     required this.root,
@@ -342,7 +344,13 @@ List<FlatFolder> flatFolders(List<FolderRoot> roots) {
       }
     }
 
-    walk(root.node, const []);
+    final above = switch (root.source) {
+      CloudFolderRoot(:final accountName, :final isWholeAccount)
+          when !isWholeAccount =>
+        [accountName],
+      _ => const <String>[],
+    };
+    walk(root.node, above);
   }
   return out;
 }

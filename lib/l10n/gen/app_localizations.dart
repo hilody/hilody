@@ -12063,6 +12063,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 plugin} other{{count} plugins}}'**
   String pluginsRepoPluginCount(int count);
 
+  /// No description provided for @pluginsRepoSkinCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 skin} other{{count} skins}}'**
+  String pluginsRepoSkinCount(int count);
+
+  /// No description provided for @pluginsRepoCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugins} · {skins}'**
+  String pluginsRepoCounts(String plugins, String skins);
+
   /// No description provided for @pluginsRepoLastError.
   ///
   /// In en, this message translates to:
@@ -12126,8 +12138,8 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsAddedRepo.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{Added {name} · 1 plugin} other{Added {name} · {count} plugins}}'**
-  String pluginsAddedRepo(int count, String name);
+  /// **'Added {name} · {counts}'**
+  String pluginsAddedRepo(String counts, String name);
 
   /// No description provided for @pluginsAddErrNeedsHttps.
   ///

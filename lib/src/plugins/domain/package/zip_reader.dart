@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
-import '../skins/skin_limits.dart' show skinPreviewPathPattern;
 import 'capped_output.dart';
 import 'icon_check.dart';
 import 'package_limits.dart';

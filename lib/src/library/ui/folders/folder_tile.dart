@@ -24,6 +24,7 @@ class FolderTile extends StatelessWidget {
     this.onMenu,
     this.onPlay,
     this.playEnabled = true,
+    this.dimmed = false,
   });
 
   /// Folder name, or a chain's names joined with ` › `.
@@ -51,6 +52,9 @@ class FolderTile extends StatelessWidget {
   /// False dims the ▶ (a music folder with no songs yet).
   final bool playEnabled;
 
+  /// Dims the whole row (an unreachable or signed-out cloud root).
+  final bool dimmed;
+
   @override
   Widget build(BuildContext context) {
     final menu = onMenu;
@@ -64,6 +68,7 @@ class FolderTile extends StatelessWidget {
       onAction: onPlay,
       actionEnabled: playEnabled,
       actionLabel: AppLocalizations.of(context).libraryPlayAll,
+      dimmed: dimmed,
       onTap: onTap,
     );
     return menu == null
@@ -75,15 +80,24 @@ class FolderTile extends StatelessWidget {
   }
 }
 
-/// Icon of a music folder in the root list.
+/// Icon of a music folder or cloud root in the root list.
 class RootIcon extends StatelessWidget {
-  const RootIcon({super.key, required this.volume});
+  const RootIcon({super.key, required StorageVolume this.volume})
+    : _icon = null;
 
-  final StorageVolume volume;
+  const RootIcon.cloud({super.key}) : volume = null, _icon = KIcons.cloud;
+
+  final StorageVolume? volume;
+  final IconData? _icon;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final icon =
+        _icon ??
+        (volume?.kind == StorageVolumeKind.sdCard
+            ? KIcons.sdCard
+            : KIcons.folders);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.secondaryContainer,
@@ -91,15 +105,25 @@ class RootIcon extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: FolderArt.size,
-        child: Icon(
-          volume.kind == StorageVolumeKind.sdCard
-              ? KIcons.sdCard
-              : KIcons.folders,
-          color: scheme.onSecondaryContainer,
-        ),
+        child: Icon(icon, color: scheme.onSecondaryContainer),
       ),
     );
   }
+}
+
+/// Where a cloud root lives, for line 2 of the root list. Mobile shows the
+/// account name (or host for a whole-account root); desktop shows the host
+/// followed by the segments of `displayPath` (only the host for a whole
+/// account). Falls back to the account name when the host is empty.
+String cloudRootLocationLabel(CloudFolderRoot source, {required bool mobile}) {
+  final head = source.host.isEmpty ? source.accountName : source.host;
+  if (source.isWholeAccount) return head;
+  if (mobile) return source.accountName;
+  return [
+    head,
+    for (final part in source.displayPath.split('/'))
+      if (part.isNotEmpty) part,
+  ].join(' › ');
 }
 
 /// Where a music folder lives, for the second line of the root list and the

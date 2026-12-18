@@ -148,13 +148,21 @@ void main() {
       {'parts': <Object?>[]},
       {'path': 'ftp://cdn.example.com/skin.zip'},
       {'sha256': 'nope'},
+      {'sha256': null},
       {'size': 0},
+      {'size': null},
       {'size': maxSkinPackageBytes + 1},
     ];
+    final missingSha = Map<String, Object?>.of(_skinEntry({'id': 'nosha'}))
+      ..remove('sha256');
+    final missingSize = Map<String, Object?>.of(_skinEntry({'id': 'nosize'}))
+      ..remove('size');
     final catalog = okCatalog(
       _catalogWithSkins([
         for (var i = 0; i < bad.length; i++)
           _skinEntry({'id': 'bad$i', ...bad[i]}),
+        missingSha,
+        missingSize,
         _skinEntry({
           'id': 'good',
           'version': 1000000,
@@ -165,7 +173,7 @@ void main() {
     expect(catalog.skins.map((s) => s.id), ['good']);
     expect(catalog.skins.single.version, 1000000);
     expect(catalog.skins.single.size, maxSkinPackageBytes);
-    expect(catalog.droppedSkins, bad.length);
+    expect(catalog.droppedSkins, bad.length + 2);
   });
 
   test('a bad root skins value drops only skins, never data', () {

@@ -8,12 +8,12 @@ import '../package/image_header.dart';
 import '../package/package_limits.dart';
 import '../package/package_problem.dart';
 import '../package/seekbar_assets.dart';
+import '../package/skin_warning.dart';
 import '../package/zip_reader.dart';
 import 'skin_limits.dart';
 import 'skin_manifest.dart';
 import 'skin_manifest_parser.dart';
 import 'skin_package.dart';
-import 'skin_warning.dart';
 
 /// Reads a skin zip entirely in memory: safe unpack, `skin.json` lenient
 /// parse with warnings, referenced seekbar assets inflated and header/Lottie

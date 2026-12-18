@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ backup and device transfer. The device id must be new on a restored phone. Custom cover images are left out of cloud backup only, where they could pass the 25 MB quota (rows restore, the automatic cover shows until the user picks again); device transfer has no such quota, so they move with the phone. Plugin packages and plugin logs are left out of cloud backup only: the database restores the installed list and each package installs again from its source, logs are not worth backing up; device transfer moves them with the phone. -->
+<!-- Android 12+ backup and device transfer. The device id must be new on a restored phone. Custom cover images are left out of cloud backup only, where they could pass the 25 MB quota (rows restore, the automatic cover shows until the user picks again); device transfer has no such quota, so they move with the phone. Plugin packages, plugin logs and skin packages are left out of cloud backup only: the database restores the installed lists and each repository package installs again from its source, logs are not worth backing up; device transfer moves them with the phone. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device_id"/>
         <exclude domain="file" path="data/custom_covers"/>
         <exclude domain="file" path="data/plugins"/>
         <exclude domain="file" path="data/plugin-logs"/>
+        <exclude domain="file" path="data/skins"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="data/device_id"/>
