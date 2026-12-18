@@ -138,6 +138,7 @@ Widget _foldersPage(GoRouterState state) {
       location: location,
       entry: extra.entry,
       left: extra.left,
+      keepFilter: extra.keepFilter,
     ),
     FolderLocation() => FoldersPage(location: location, entry: extra),
     _ => FoldersPage(location: location, entry: location),

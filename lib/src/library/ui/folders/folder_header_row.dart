@@ -40,9 +40,10 @@ class FolderHeaderRow extends ConsumerWidget {
     final segments = model.canJump
         ? folderSegments(l10n, place, mobile: true, jump: openUp)
         : const <KBreadcrumbSegment>[];
-    // A sheet with no place to go to (a single music folder at its root) is
-    // not offered.
-    final canJump = segments.any((s) => s.onTap != null);
+    // Offered whenever there is a level to show (including a single music
+    // folder at its root, which lists that folder selected). "All folders"
+    // has `model.canJump == false` so `segments` is empty.
+    final canJump = segments.isNotEmpty;
     return KFolderHeader(
       title: model.title,
       parentPath: model.parentPath,

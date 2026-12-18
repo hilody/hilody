@@ -63,7 +63,7 @@ void main() {
   }
 
   test(
-    'one music folder starts at its location: desktop path, mobile volume',
+    'one music folder starts at its location on desktop, its name on mobile',
     () {
       final one = [_folder(1, 'Music', '/home/u/Music', _home)];
       const at = FolderLocation(sourceUid: 'uid1', key: 'V-Pop/Singles');
@@ -72,11 +72,15 @@ void main() {
         'V-Pop',
         'Singles',
       ]);
+      expect(_labels(segments(one, at, mobile: true)), [
+        'Music',
+        'V-Pop',
+        'Singles',
+      ]);
       final phone = [
         _folder(1, 'Music', '/storage/emulated/0/Music', _internal),
       ];
       expect(_labels(segments(phone, at, mobile: true)), [
-        'Internal storage',
         'Music',
         'V-Pop',
         'Singles',
@@ -245,17 +249,110 @@ void main() {
     final rows = tester
         .widgetList<SelectionRow>(find.byType(SelectionRow))
         .toList();
-    expect(rows, hasLength(4));
+    expect(rows, hasLength(3));
     expect(
       find.descendant(
         of: find.byType(SelectionRow),
         matching: find.text('Internal storage'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
-    expect([for (final r in rows) r.selected], [false, false, false, true]);
+    expect([for (final r in rows) r.selected], [false, false, true]);
     await tester.tap(find.text('Music'));
     await tester.pumpAndSettle();
     expect(jumps.single, const FolderLocation(sourceUid: 'uid1'));
   });
+
+  testWidgets(
+    '"Go to folder" on mobile for one cloud music folder starts at its folder name',
+    (tester) async {
+      const subCloud = CloudFolderRoot(
+        sourceId: 1,
+        sourceUid: 'cloud1',
+        kind: 'webdav',
+        accountName: 'My Drive',
+        folderKey: 'Music',
+        displayPath: 'Music',
+      );
+      final subRoots = buildSourceTrees(
+        [subCloud],
+        [_row(1, 'Music/V-Pop/Singles/a.flac')],
+      );
+      final jumps = <FolderLocation>[];
+      final s = folderSegments(
+        _l10n,
+        resolveFolderPlace(
+          subRoots,
+          const FolderLocation(sourceUid: 'cloud1', key: 'Music/V-Pop/Singles'),
+          FolderView.tree,
+        ),
+        mobile: true,
+        jump: jumps.add,
+      );
+      expect(_labels(s), ['Music', 'V-Pop', 'Singles']);
+
+      const wholeCloud = CloudFolderRoot(
+        sourceId: 2,
+        sourceUid: 'cloud2',
+        kind: 'webdav',
+        accountName: 'My Drive',
+        folderKey: '',
+        displayPath: '',
+      );
+      final wholeRoots = buildSourceTrees(
+        [wholeCloud],
+        [_row(2, 'V-Pop/a.flac')],
+      );
+      final wholeSegs = folderSegments(
+        _l10n,
+        resolveFolderPlace(
+          wholeRoots,
+          const FolderLocation(sourceUid: 'cloud2', key: 'V-Pop'),
+          FolderView.tree,
+        ),
+        mobile: true,
+        jump: (_) {},
+      );
+      expect(_labels(wholeSegs), ['My Drive', 'V-Pop']);
+
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showGoToFolder(context, all: s),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final rows = tester
+          .widgetList<SelectionRow>(find.byType(SelectionRow))
+          .toList();
+      expect(rows, hasLength(3));
+      expect(
+        find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text('My Drive'),
+        ),
+        findsNothing,
+      );
+      expect([for (final r in rows) r.selected], [false, false, true]);
+      await tester.tap(find.text('Music'));
+      await tester.pumpAndSettle();
+      expect(
+        jumps.single,
+        const FolderLocation(sourceUid: 'cloud1', key: 'Music'),
+      );
+    },
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -10,7 +12,9 @@ import '../../domain/browse/list_sections.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/library_tabs.dart';
+import '../../domain/browse/list_view_prefs.dart';
 import '../../state/browse/list_prefs_providers.dart';
+import '../../state/browse/song_list_providers.dart';
 import '../../domain/browse/natural_compare.dart';
 import '../browse/fast_scroll_wiring.dart';
 import '../browse/library_fast_scroll.dart';
@@ -44,11 +48,13 @@ class FoldersPage extends ConsumerWidget {
     required this.location,
     required this.entry,
     this.left,
+    this.keepFilter = false,
   });
 
   final FolderLocation location;
   final FolderLocation entry;
   final FolderLocation? left;
+  final bool keepFilter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,6 +67,10 @@ class FoldersPage extends ConsumerWidget {
     // A row tap, a menu link or the view switch moves sideways or down: no
     // folder was left. Only a move up carries the folder it left.
     void open(FolderLocation to) => moveToFolder(context, to, entry: entry);
+    void openKeep(FolderLocation to) =>
+        moveToFolder(context, to, entry: entry, keepFilter: true);
+    void searchAll() =>
+        unawaited(switchFolderView(ref, context, FolderView.flat, openKeep));
     void openUp(FolderLocation to) {
       final place = ref.read(folderPlaceProvider(key)).value;
       moveToFolder(
@@ -76,8 +86,10 @@ class FoldersPage extends ConsumerWidget {
       child: LibraryListFrame(
         list: BrowseList.folders,
         filterHint: l10n.libraryFilterFoldersHint,
+        filterScope: location,
+        keepFilter: keepFilter,
         viewBuilder: (context, input) =>
-            FoldersViewSwitch(placeKey: key, open: open),
+            FoldersViewSwitch(placeKey: key, open: openKeep),
         headerBuilder: (context, input) =>
             FormFactor.of(context) == FormFactor.mobile
             ? FolderHeaderRow(placeKey: key, openUp: openUp)
@@ -90,6 +102,7 @@ class FoldersPage extends ConsumerWidget {
             entry: entry,
             left: left,
             open: open,
+            onSearchAll: searchAll,
           ),
         ),
       ),
@@ -104,6 +117,7 @@ class _FoldersBody extends ConsumerWidget {
     required this.entry,
     required this.left,
     required this.open,
+    required this.onSearchAll,
   });
 
   final FolderPlaceKey placeKey;
@@ -111,6 +125,7 @@ class _FoldersBody extends ConsumerWidget {
   final FolderLocation entry;
   final FolderLocation? left;
   final FolderNavigator open;
+  final VoidCallback onSearchAll;
 
   static const Widget _bottom = SelectionInsetSliver();
 
@@ -143,6 +158,9 @@ class _FoldersBody extends ConsumerWidget {
 
   Widget _content(BuildContext context, WidgetRef ref, FolderPlace place) {
     final l10n = AppLocalizations.of(context);
+    final mobile = FormFactor.of(context) == FormFactor.mobile;
+    final filtering = input.filter.isNotEmpty;
+    final songSort = folderSongSort(input.sort);
     switch (place) {
       case NoFoldersPlace():
         return const SizedBox.shrink();
@@ -165,7 +183,23 @@ class _FoldersBody extends ConsumerWidget {
           builder: (context, scroll, targets) => CustomScrollView(
             controller: scroll,
             slivers: [
+              if (!mobile && filtering)
+                folderCountSliver(
+                  context,
+                  child: CollectionBarLeading(
+                    text: l10n.libraryCountOf(
+                      shown.length,
+                      roots.length,
+                      l10n.libraryUnitMusicFolders,
+                    ),
+                  ),
+                ),
               rootsSliver(context, ref, shown, open, target: targets.single),
+              if (filtering && shown.isEmpty)
+                FolderNoMatch(
+                  message: l10n.libraryFoldersNoMatch,
+                  onSearchAll: onSearchAll,
+                ),
               _bottom,
             ],
           ),
@@ -199,6 +233,8 @@ class _FoldersBody extends ConsumerWidget {
                 open,
                 target: targets.single,
               ),
+              if (filtering && rows.isEmpty)
+                FolderNoMatch(message: l10n.libraryFoldersNoMatch),
               _bottom,
             ],
           ),
@@ -212,16 +248,26 @@ class _FoldersBody extends ConsumerWidget {
           )),
         );
         final rows = level?.rows ?? const <FolderRowItem>[];
-        final scope = SongScope.folder(
-          place.root.source.sourceId,
-          place.node.key,
-          direct: true,
-        );
+        final scope = levelSongScope(place);
+        final freshSongs = !filtering
+            ? null
+            : place.node.directSongs == 0
+            ? 0
+            : ref
+                  .watch(
+                    songIdsProvider((
+                      scope: scope,
+                      sort: songSort,
+                      filter: input.filter,
+                    )),
+                  )
+                  .value
+                  ?.length;
         return SongList(
           // A new level starts at the top, with its own rows.
           key: ValueKey('level ${place.sourceUid}:${place.node.key}'),
           scope: scope,
-          sort: folderSongSort,
+          sort: songSort,
           filter: input.filter,
           playContext: levelPlayContext(place),
           lead: SongListLead(
@@ -237,6 +283,19 @@ class _FoldersBody extends ConsumerWidget {
               (r) => naturalKeyOf(r.label).folded,
             ),
             slivers: (target) => [
+              if (!mobile &&
+                  filtering &&
+                  (place.node.children.isNotEmpty ||
+                      place.node.directSongs > 0))
+                folderCountSliver(
+                  context,
+                  child: FolderFilterCount(
+                    placeKey: placeKey,
+                    place: place,
+                    input: input,
+                    desktop: true,
+                  ),
+                ),
               levelFoldersSliver(
                 context,
                 ref,
@@ -249,9 +308,15 @@ class _FoldersBody extends ConsumerWidget {
                 SliverToBoxAdapter(
                   child: FolderSongsHeader(
                     scope: scope,
+                    sort: songSort,
                     filter: input.filter,
                     direct: false,
                   ),
+                ),
+              if (filtering && rows.isEmpty && freshSongs == 0)
+                FolderNoMatch(
+                  message: l10n.libraryFolderNoMatch,
+                  onSearchAll: onSearchAll,
                 ),
             ],
           ),
@@ -268,13 +333,14 @@ class _FoldersBody extends ConsumerWidget {
         return SongList(
           key: ValueKey('flat ${root.source.sourceUid}:${node.key}'),
           scope: scope,
-          sort: folderSongSort,
+          sort: songSort,
           filter: input.filter,
           playContext: flatPlayContext(place),
           leadingSlivers: [
             SliverToBoxAdapter(
               child: FolderSongsHeader(
                 scope: scope,
+                sort: songSort,
                 filter: input.filter,
                 direct: true,
                 pathLine: node.key.isEmpty ? path : '$path/${node.key}',

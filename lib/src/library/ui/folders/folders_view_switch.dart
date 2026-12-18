@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,17 @@ import '../browse/library_view_toggle.dart';
 import 'folder_locations.dart';
 import 'folder_place.dart';
 import 'folder_slivers.dart';
+
+/// Switches the Folders tab between tree and flat view and moves to the top.
+Future<void> switchFolderView(
+  WidgetRef ref,
+  BuildContext context,
+  FolderView view,
+  FolderNavigator open,
+) async {
+  await ref.read(libraryListViewsProvider.notifier).setFolderView(view);
+  if (context.mounted) open(FolderLocation.top);
+}
 
 /// The tree / flat switch of the Folders bar.
 class FoldersViewSwitch extends ConsumerWidget {
@@ -36,10 +49,8 @@ class FoldersViewSwitch extends ConsumerWidget {
         ViewOption(FolderView.tree, KIcons.tree, l10n.libraryViewTree),
         ViewOption(FolderView.flat, KIcons.flatList, l10n.libraryViewFlat),
       ],
-      onChanged: (view) async {
-        await ref.read(libraryListViewsProvider.notifier).setFolderView(view);
-        if (context.mounted) open(FolderLocation.top);
-      },
+      onChanged: (view) =>
+          unawaited(switchFolderView(ref, context, view, open)),
     );
   }
 }

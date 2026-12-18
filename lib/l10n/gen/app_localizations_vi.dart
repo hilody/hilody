@@ -1229,6 +1229,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryUnitFolders => 'thư mục';
 
   @override
+  String get libraryUnitMusicFolders => 'thư mục nhạc';
+
+  @override
   String get libraryPlayAll => 'Phát';
 
   @override
@@ -1614,6 +1617,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryFolderNoSubfolders => 'Không có thư mục con';
+
+  @override
+  String get libraryFolderNoMatch =>
+      'Không có thư mục hay bài nào khớp trong thư mục này.';
+
+  @override
+  String get libraryFoldersNoMatch => 'Không có thư mục nào khớp.';
+
+  @override
+  String get libraryFolderSearchAll => 'Tìm trong mọi thư mục';
 
   @override
   String libraryMenuExcludeNamed(String name) {
