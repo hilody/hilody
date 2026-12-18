@@ -7,7 +7,7 @@ enum CloudKind {
   subsonic(
     'Subsonic',
     'Subsonic / Navidrome',
-    KIcons.server,
+    KIcons.musicServer,
     CloudBrowseView.library,
   ),
   webdav('WebDAV', 'WebDAV', KIcons.cloud, CloudBrowseView.folder);

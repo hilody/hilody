@@ -472,7 +472,7 @@ void main() {
     final subsonicButton = tester.widget<KIconButton>(
       byIconButton('Nguồn: Subsonic / Navidrome'),
     );
-    expect(subsonicButton.icon, CloudKind.subsonic.icon);
+    expect(subsonicButton.icon, KIcons.musicServer);
 
     await tester.tap(byIconButton('Nguồn: Subsonic / Navidrome'));
     await tester.pumpAndSettle();
